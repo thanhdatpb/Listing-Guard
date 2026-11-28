@@ -99,7 +99,8 @@ public class ListingImportService {
      * a guess is a default the person confirms.
      */
     public MappingView mappingView(Actor actor, UUID accountId, TemplateKind kind, SheetGrid grid, int fieldRow) {
-        SellerAccount account = accounts.find(actor.clientId(), accountId).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        SellerAccount account = accounts.find(actor.clientId(), accountId).filter(found -> access.sees(actor, found))
+                .orElseThrow(() -> new WorkspaceException("account.unknown"));
         List<String> cells = grid.row(fieldRow);
         int width = TemplateService.trimmedWidth(cells);
         List<TemplateColumn> columns = WorkspaceTemplates.columnsOf(cells, width);
@@ -191,7 +192,11 @@ public class ListingImportService {
 
     Prepared prepare(Actor actor, Params p, SheetGrid grid) {
         Prepared prep = new Prepared();
-        prep.account = accounts.find(actor.clientId(), p.accountId()).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        prep.account = accounts.find(actor.clientId(), p.accountId()).filter(found -> access.sees(actor, found))
+                .orElseThrow(() -> new WorkspaceException("account.unknown"));
+        // ADR-066: what an ADMIN did for every account (templates, the responsible person, other people's listings) is, with the projects on, what the
+        // person may manage in the project of this account; with them off it is exactly "is an ADMIN"
+        boolean manager = access.canManage(actor, p.accountId());
         if (!prep.account.enabled()) {
             throw new WorkspaceException("account.disabled");
         }
@@ -212,6 +217,11 @@ public class ListingImportService {
         }
         List<TemplateColumn> fileColumns = WorkspaceTemplates.columnsOf(fieldCells, width);
         String blocking = null;
+        if (access.projects() != null && !access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.IMPORT,
+                p.accountId(), null)) {
+            // ADR-066: writing listings into an account needs the right to write in its project
+            blocking = "forbidden";
+        }
         List<String> added = List.of();
         List<String> removed = List.of();
 
@@ -234,7 +244,7 @@ public class ListingImportService {
                 added = fileColumns.stream().map(TemplateColumn::header).filter(h -> !before.contains(h)).limit(HEADER_DIFF_SHOWN).toList();
                 removed = current.columns().stream().map(TemplateColumn::header).filter(h -> !after.contains(h)).limit(HEADER_DIFF_SHOWN).toList();
             }
-            if (action != TemplateAction.USE_EXISTING && !actor.admin()) {
+            if (action != TemplateAction.USE_EXISTING && !manager) {
                 blocking = "template.admin_required";
             }
             prep.columns = action == TemplateAction.USE_EXISTING ? current.columns() : fileColumns;
@@ -245,7 +255,7 @@ public class ListingImportService {
         // what each column of the file is
         List<ColumnUse> uses = new ArrayList<>();
         Map<String, String> separators = new LinkedHashMap<>();
-        boolean useChosen = actor.admin() || p.kind() == TemplateKind.ETSY_FIELDS || current == null;
+        boolean useChosen = manager || p.kind() == TemplateKind.ETSY_FIELDS || current == null;
         if (p.kind() == TemplateKind.ETSY_FIELDS) {
             Map<String, Integer> seen = new HashMap<>();
             Map<String, String> sourceMap = new LinkedHashMap<>();
@@ -395,6 +405,11 @@ public class ListingImportService {
         List<EditedRow> edited = new ArrayList<>();
 
         List<RowIssue> issues = new ArrayList<>();
+        // ADR-066: a row whose own brand column differs from the brand of the account is warned about, never refused: the listing is still written
+        List<RowIssue> warnings = new ArrayList<>();
+        int warned = 0;
+        String accountBrand = access.projects() == null || prep.account.brandId() == null || prep.account.brand() == null ? null
+                : normalizeBrand(prep.account.brand());
         List<Draft> drafts = new ArrayList<>();
         int created = 0;
         int updated = 0;
@@ -422,9 +437,9 @@ public class ListingImportService {
             UUID owner = null;
             boolean explicit = false;
             if (code == null) {
-                if (!actor.admin()) {
+                if (!access.canManage(actor, p.accountId())) {
                     owner = old != null ? old.ownerAccountId() : actor.accountId();
-                    if (old != null && !access.canEdit(actor, old.ownerAccountId())) {
+                    if (old != null && !access.canEdit(actor, p.accountId(), old.ownerAccountId())) {
                         code = "not_owner";
                     }
                 } else if (!built.ownerEmail().isEmpty()) {
@@ -443,6 +458,13 @@ public class ListingImportService {
                     issues.add(new RowIssue(row.line(), built.sku(), code));
                 }
                 continue;
+            }
+            if (accountBrand != null && built.fields().hasNonNull("brand") && !built.fields().get("brand").asText().isBlank()
+                    && !accountBrand.equals(normalizeBrand(built.fields().get("brand").asText()))) {
+                warned++;
+                if (warnings.size() < ISSUES_KEPT) {
+                    warnings.add(new RowIssue(row.line(), built.sku(), "brand_differs"));
+                }
             }
             ListingRole role = built.explicitRole() != null ? built.explicitRole()
                     : !built.parentSku().isEmpty() ? ListingRole.CHILD
@@ -470,7 +492,12 @@ public class ListingImportService {
         }
         prep.drafts = drafts;
         prep.plan = new Plan(new Counts(rows.size(), created, updated, unchanged, errors), issues, prep.action, blocking, ignored, 0, 0,
-                added, removed, edited);
+                added, removed, edited, warnings, warned);
+    }
+
+    /** A brand compared as the person sees it: surrounding space, repeated space and case do not make two brands. */
+    static String normalizeBrand(String brand) {
+        return brand.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     /** The content hash of a row: {@link ListingContent#hash}, shared with the editor and the clone (ADR-062 §1). */
@@ -590,7 +617,7 @@ public class ListingImportService {
                 created = true;
             }
         }
-        if (!created && prep.mappingChanged && actor.admin() && p.kind() != TemplateKind.ETSY_FIELDS) {
+        if (!created && prep.mappingChanged && access.canManage(actor, p.accountId()) && p.kind() != TemplateKind.ETSY_FIELDS) {
             templates.updateMapping(actor.clientId(), template.id(), prep.mapping);
         }
         if (p.kind() == TemplateKind.ETSY_FIELDS && !prep.mapping.source().isEmpty()

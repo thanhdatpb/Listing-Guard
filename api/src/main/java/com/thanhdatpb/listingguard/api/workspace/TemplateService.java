@@ -48,6 +48,14 @@ public class TemplateService {
     private final StandardTargets targets;
     private final WorkspaceProperties properties;
 
+    /** The rules of who manages an account's templates (ADR-066); null where the service is built by hand, and then it is an ADMIN's. */
+    private WorkspaceAccess access;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setAccess(WorkspaceAccess access) {
+        this.access = access;
+    }
+
     public TemplateService(WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, EtsyFields etsy,
                            StandardTargets targets, WorkspaceProperties properties) {
         this.accounts = accounts;
@@ -99,7 +107,7 @@ public class TemplateService {
     @Transactional
     public Created createFromFile(Actor actor, UUID accountId, TemplateKind kind, SheetGrid grid, int fieldRow, int firstDataRow,
                                   SourceFile file, Map<Integer, String> targets, Map<String, String> separators) {
-        if (!actor.admin()) {
+        if (access == null ? !actor.admin() : !access.canManage(actor, accountId)) {
             throw new WorkspaceException("forbidden");
         }
         if (kind == TemplateKind.ETSY_FIELDS) {

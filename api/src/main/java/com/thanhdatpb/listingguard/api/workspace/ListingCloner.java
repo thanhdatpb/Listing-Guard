@@ -103,6 +103,17 @@ public class ListingCloner {
     private final ListingContent content;
     private final StandardTargets targets;
     private final ApplicationEventPublisher events;
+    /** The project rules (ADR-066); null where the cloner is built by hand (a unit test), and then it reads the repositories as before. */
+    private WorkspaceAccess access;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setAccess(WorkspaceAccess access) {
+        this.access = access;
+    }
+
+    private Map<UUID, Listing> visible(Actor actor, java.util.Collection<UUID> ids) {
+        return access == null ? listings.findMany(actor.clientId(), ids) : access.listings(actor, ids);
+    }
 
     public ListingCloner(WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, TemplateService templateService,
                          ListingContent content, StandardTargets targets, ApplicationEventPublisher events) {
@@ -136,7 +147,7 @@ public class ListingCloner {
     private Prepared prepare(Actor actor, Request request) {
         Prepared prep = new Prepared();
         List<String> problems = new ArrayList<>();
-        Map<UUID, Listing> loaded = listings.findMany(actor.clientId(), new LinkedHashSet<>(request.listingIds()));
+        Map<UUID, Listing> loaded = visible(actor, new LinkedHashSet<>(request.listingIds()));
         if (request.listingIds().isEmpty() || loaded.size() != new HashSet<>(request.listingIds()).size()) {
             throw new WorkspaceException("clone.listing.unknown");
         }
@@ -168,7 +179,13 @@ public class ListingCloner {
         prep.sources = sources;
 
         SellerAccount source = accounts.find(actor.clientId(), sourceAccountId).orElseThrow(() -> new WorkspaceException("account.unknown"));
-        SellerAccount target = accounts.find(actor.clientId(), request.targetAccountId()).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        SellerAccount target = (access == null ? accounts.find(actor.clientId(), request.targetAccountId())
+                : access.account(actor, request.targetAccountId())).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        if (access != null && access.projects() != null
+                && !access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.IMPORT, target.id(), null)) {
+            // ADR-066: a clone writes new listings into the target account, so the person must be able to write there
+            throw new WorkspaceException("forbidden");
+        }
         if (!target.enabled()) {
             throw new WorkspaceException("account.disabled");
         }

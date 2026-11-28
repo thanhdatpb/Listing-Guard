@@ -269,7 +269,7 @@ public class WorkspaceExports {
                 templateId = custom.get(l.sku()).templateId();
             }
             String why = null;
-            if (!access.canEdit(actor, l.ownerAccountId())) {
+            if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
                 why = "forbidden";
             } else if (l.status() != ListingStatus.READY_TO_EXPORT) {
                 why = "not_ready";
@@ -649,7 +649,7 @@ public class WorkspaceExports {
      */
     @Transactional
     public PostOutcome markPosted(Actor actor, UUID id) {
-        Listing l = listings.find(actor.clientId(), id).orElse(null);
+        Listing l = access.listing(actor, id).orElse(null);
         if (l == null) {
             return new PostOutcome(PostResult.UNKNOWN, Set.of());
         }
@@ -657,7 +657,7 @@ public class WorkspaceExports {
         if (account.marketplace() != Marketplace.ETSY) {
             return new PostOutcome(PostResult.NOT_ETSY, Set.of());
         }
-        if (!access.canEdit(actor, l.ownerAccountId())) {
+        if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
             return new PostOutcome(PostResult.FORBIDDEN, Set.of());
         }
         if (l.status() != ListingStatus.READY_TO_EXPORT) {
@@ -683,8 +683,8 @@ public class WorkspaceExports {
     /** "On sale" for a listing that was exported: a person says the marketplace has it. False when it is not exported, not the person's, or changed. */
     @Transactional
     public boolean markLive(Actor actor, UUID id) {
-        Listing l = listings.find(actor.clientId(), id).orElseThrow(() -> new WorkspaceException("listing.unknown"));
-        if (!access.canEdit(actor, l.ownerAccountId())) {
+        Listing l = access.listing(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
         }
         return l.status() == ListingStatus.EXPORTED && listings.markLive(actor.clientId(), id, l.version(), actor.accountId());
