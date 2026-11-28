@@ -180,7 +180,10 @@ class WorkspaceRulesTest {
         assertThat(editor).containsOnlyOnce("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         // V60 (ADR-063) creates the export log and adds two nullable columns; its shape is held by ExportSchemaTest
         String export = Files.readString(Path.of("src/main/resources/db/migration/V60__workspace_export.sql"), StandardCharsets.UTF_8);
-        String all = sql + "\n" + editor + "\n" + export;
+        // V63 (ADR-066) creates the projects, brands, people, settings, the project watchlist, the picker's memory and the transfers (all workspace_*, each with client_id) and
+        // adds two nullable columns and their keys to the account; its one DROP replaces the check of the console role (OWNER). Its shape is held by ProjectsSchemaTest.
+        String projects = Files.readString(Path.of("src/main/resources/db/migration/V63__workspace_projects_brands_roles.sql"), StandardCharsets.UTF_8);
+        String all = sql + "\n" + editor + "\n" + export + "\n" + projects;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

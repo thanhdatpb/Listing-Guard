@@ -149,11 +149,11 @@ public class ConsoleWorkspaceEditorController {
     }
 
     private Listing listing(Actor actor, UUID id) {
-        return listings.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     private SellerAccount account(Actor actor, UUID id) {
-        return accounts.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return access.account(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     /** The values of the form, by column key: the parameters {@code v.<key>}. */
@@ -242,8 +242,10 @@ public class ConsoleWorkspaceEditorController {
         Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();
         SellerAccount account = account(actor, listing.accountId());
         Map<UUID, String> emails = roles.emails(actor.clientId());
-        boolean canEdit = access.canEdit(actor, listing.ownerAccountId());
-        ListingComparison.Comparison compared = comparison.of(actor.clientId(), listing, template, account).orElse(null);
+        boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
+        // ADR-066: a clone of a listing of a project the person may not see is not compared with it (its text is not theirs to read)
+        ListingComparison.Comparison compared = access.projects() != null && listing.clonedFrom() != null && access.listing(actor, listing.clonedFrom()).isEmpty() ? null
+                : comparison.of(actor.clientId(), listing, template, account).orElse(null);
         ListingEditor.Layout layout = editor.layout(template, account, listing.data(), false);
         EditorLimits limits = limits(account, listing);
         List<GroupView> groups = groups(layout, typed, compared, limits, labels, account, canEdit);
@@ -258,7 +260,7 @@ public class ConsoleWorkspaceEditorController {
         model.addAttribute("groups", groups);
         model.addAttribute("passthrough", passthrough);
         model.addAttribute("canEdit", canEdit);
-        model.addAttribute("admin", actor.admin());
+        model.addAttribute("admin", access.canOpenGate(actor, listing.accountId()));
         releaseViews.fill(model, actor, listing, account);
         model.addAttribute("error", error != null ? error : model.getAttribute("error"));
         model.addAttribute("conflict", conflict);
@@ -363,7 +365,7 @@ public class ConsoleWorkspaceEditorController {
         UUID id = uuid(accountId);
         if (id == null) {
             model.addAttribute("choosing", true);
-            model.addAttribute("sellerAccounts", accounts.list(actor.clientId()).stream().filter(SellerAccount::enabled).toList());
+            model.addAttribute("sellerAccounts", access.accounts(actor).stream().filter(SellerAccount::enabled).toList());
             return "console/workspace-new";
         }
         fillNew(model, actor, id, Map.of(), null);
@@ -499,7 +501,7 @@ public class ConsoleWorkspaceEditorController {
     private ListingCloner.Request request(Actor actor, List<UUID> ids, MultiValueMap<String, String> params) {
         UUID target = uuid(params.getFirst("target"));
         if (target == null) {
-            Listing first = ids.isEmpty() ? null : listings.find(actor.clientId(), ids.get(0)).orElse(null);
+            Listing first = ids.isEmpty() ? null : access.listing(actor, ids.get(0)).orElse(null);
             if (first == null) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
@@ -574,7 +576,7 @@ public class ConsoleWorkspaceEditorController {
         Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();
         Map<UUID, String> emails = roles.emails(actor.clientId());
         List<HistoryEntry> entries = history.versions(actor.clientId(), id);
-        boolean canEdit = access.canEdit(actor, listing.ownerAccountId());
+        boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
         List<VersionRow> versions = new ArrayList<>();
         for (HistoryEntry entry : entries) {
             versions.add(new VersionRow(entry.version(), messages.get("workspace.change." + entry.kind().name().toLowerCase(java.util.Locale.ROOT)),
@@ -680,7 +682,7 @@ public class ConsoleWorkspaceEditorController {
                 response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
             }
         }
-        Map<UUID, Listing> found = listings.findMany(actor.clientId(), ids);
+        Map<UUID, Listing> found = access.listings(actor, ids);
         Map<UUID, ListingStatusService.Verdict> verdicts = statusService.verdictsOf(actor.clientId(), found.values());
         Map<UUID, String> emails = roles.emails(actor.clientId());
         List<StatusRow> rows = new ArrayList<>();
@@ -697,7 +699,8 @@ public class ConsoleWorkspaceEditorController {
         model.addAttribute("rows", rows);
         model.addAttribute("ids", ids);
         model.addAttribute("applied", apply);
-        model.addAttribute("admin", actor.admin());
+        model.addAttribute("admin", access.projects() == null ? actor.admin()
+                : access.projects().canAnywhere(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.OPEN_GATE));
         model.addAttribute("gate", statusService.gateActive());
         model.addAttribute("auditOff", !statusService.auditActive());
         model.addAttribute("anyBlocked", rows.stream().anyMatch(r -> !r.mayGo()));

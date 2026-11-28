@@ -24,10 +24,23 @@ public class ConsoleAccountRoles {
 
     private final ConsoleAccountRepository accounts;
     private final ClientRepository clients;
+    private final boolean ownersAllowed;
 
     public ConsoleAccountRoles(ConsoleAccountRepository accounts, ClientRepository clients) {
+        this(accounts, clients, false);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ConsoleAccountRoles(ConsoleAccountRepository accounts, ClientRepository clients,
+                               @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.projects.enabled:false}") boolean ownersAllowed) {
         this.accounts = accounts;
         this.clients = clients;
+        this.ownersAllowed = ownersAllowed;
+    }
+
+    /** Whether the role OWNER can be given (ADR-066): only while the projects are on; with the flag off the role does not exist for a job. */
+    public boolean ownersAllowed() {
+        return ownersAllowed;
     }
 
     /** The signed-in account, only while it still belongs to the client of its session. */
@@ -72,6 +85,9 @@ public class ConsoleAccountRoles {
      */
     @Transactional
     public ConsoleRole setRole(String email, ConsoleRole role) {
+        if (role == ConsoleRole.OWNER && !ownersAllowed) {
+            throw new IllegalArgumentException("The role OWNER needs listing-guard.workspace.projects.enabled=true.");
+        }
         ConsoleAccount account = accounts.findByEmail(MagicLinkService.normalizeEmail(email))
                 .orElseThrow(() -> new IllegalArgumentException("No console account has this email."));
         ConsoleRole previous = account.getRole();

@@ -177,12 +177,12 @@ public class ListingEditor {
      */
     @Transactional
     public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted) {
-        Listing first = listings.find(actor.clientId(), listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
-        if (!access.canEdit(actor, first.ownerAccountId())) {
+        Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
         }
         listings.lockAccount(first.accountId());
-        Listing listing = listings.find(actor.clientId(), listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        Listing listing = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (listing.version() != expectedVersion) {
             throw new VersionConflict(listing);
         }
@@ -212,11 +212,11 @@ public class ListingEditor {
                 listing.ownerAccountId(), status, listing.source(), listing.clonedFrom(), listing.version(), listing.createdAt(),
                 listing.updatedAt(), null);
         if (!listings.updateContent(actor.clientId(), new Write(listing.id(), state, kind, actor.accountId(), expectedVersion))) {
-            throw new VersionConflict(listings.find(actor.clientId(), listing.id()).orElseThrow(() -> new WorkspaceException("listing.unknown")));
+            throw new VersionConflict(access.listing(actor, listing.id()).orElseThrow(() -> new WorkspaceException("listing.unknown")));
         }
         events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), listing.id()));
         log.info("Workspace listing {} of client {} written as {} (version {})", listing.id(), actor.clientId(), kind, expectedVersion + 1);
-        return new Saved(listings.find(actor.clientId(), listing.id()).orElseThrow(), true, wasReady);
+        return new Saved(access.listing(actor, listing.id()).orElseThrow(), true, wasReady);
     }
 
     /**
@@ -285,6 +285,15 @@ public class ListingEditor {
     @Transactional
     public Listing create(Actor actor, UUID accountId, Map<String, String> posted) {
         SellerAccount account = accounts.find(actor.clientId(), accountId).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        if (access.projects() != null) {
+            // ADR-066: a new listing is written into the account's project, so the person must be able to write there (and to see it at all)
+            if (!access.sees(actor, account)) {
+                throw new WorkspaceException("account.unknown");
+            }
+            if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.IMPORT, accountId, null)) {
+                throw new WorkspaceException("forbidden");
+            }
+        }
         if (!account.enabled()) {
             throw new WorkspaceException("account.disabled");
         }
@@ -321,6 +330,6 @@ public class ListingEditor {
         listings.insertAll(actor.clientId(), List.of(new Write(id, state, ChangeKind.NEW, actor.accountId(), 0)));
         events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), id));
         log.info("Workspace listing {} of client {} created in account {}", id, actor.clientId(), accountId);
-        return listings.find(actor.clientId(), id).orElseThrow();
+        return access.listing(actor, id).orElseThrow();
     }
 }

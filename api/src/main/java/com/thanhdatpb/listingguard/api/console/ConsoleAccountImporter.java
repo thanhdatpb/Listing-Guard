@@ -80,6 +80,13 @@ public class ConsoleAccountImporter {
     private final ClientProvisioning provisioning;
     private final TransactionTemplate transactions;
     private final ObjectProvider<ConsoleProperties> properties;
+    private boolean ownersAllowed;
+
+    /** ADR-066: the role OWNER is accepted only while the projects are on; with the flag off the file is read exactly as before. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setOwnersAllowed(@org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.projects.enabled:false}") boolean allowed) {
+        this.ownersAllowed = allowed;
+    }
 
     public ConsoleAccountImporter(ConsoleAccountRepository accounts, ClientRepository clients, ClientProvisioning provisioning,
                                   TransactionTemplate transactions, ObjectProvider<ConsoleProperties> properties) {
@@ -98,7 +105,7 @@ public class ConsoleAccountImporter {
     public Result importTable(String text, boolean dryRun, boolean createClients) {
         List<String> problems = new ArrayList<>();
         List<Parsed> parsed = new ArrayList<>();
-        boolean displayNames = read(text, problems, parsed);
+        boolean displayNames = read(text, problems, parsed, ownersAllowed);
         List<String> emails = parsed.stream().map(Parsed::email).distinct().toList();
         if (!problems.isEmpty() && parsed.isEmpty()) {
             return new Result(dryRun, List.of(), sorted(problems), emails, notAllowed(emails), displayNames);
@@ -174,7 +181,7 @@ public class ConsoleAccountImporter {
     }
 
     /** The checks that need no database. @return whether the file has a {@code display_name} column */
-    private static boolean read(String text, List<String> problems, List<Parsed> parsed) {
+    private static boolean read(String text, List<String> problems, List<Parsed> parsed, boolean ownersAllowed) {
         char delimiter = DelimitedText.detectDelimiter(text);
         List<DelimitedText.Row> table;
         try {
@@ -216,9 +223,10 @@ public class ConsoleAccountImporter {
             } else if (email.length() > EMAIL_MAX || !EMAIL.matcher(email).matches()) {
                 problems.add("line " + row.line() + ": '" + shown(email) + "' is not an e-mail address");
             }
-            Optional<ConsoleRole> role = ConsoleRole.parse(roleCell);
+            Optional<ConsoleRole> role = ConsoleRole.parse(roleCell).filter(r -> ownersAllowed || r != ConsoleRole.OWNER);
             if (role.isEmpty()) {
-                problems.add("line " + row.line() + ": the role '" + shown(roleCell) + "' is not ADMIN or MEMBER");
+                problems.add("line " + row.line() + ": the role '" + shown(roleCell) + "' is not "
+                        + (ownersAllowed ? "OWNER, ADMIN or MEMBER" : "ADMIN or MEMBER"));
             }
             if (!ClientProvisioning.isValidName(client)) {
                 problems.add("line " + row.line() + ": '" + shown(client) + "' is not a client name (1 to 32 characters from "

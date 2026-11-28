@@ -56,7 +56,10 @@ public class WorkspaceDataCommands {
     /** The workspace tables in delete order (children first). */
     static final List<String> TABLES = List.of("workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
             "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_listing_history", "workspace_customization", "workspace_listing",
-            "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account");
+            "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account",
+            // ADR-066 (V63): the brands and projects come after the accounts that point to them
+            "workspace_brand", "workspace_listing_transfer", "workspace_project_pref", "workspace_project_watchlist_entry", "workspace_project_watchlist",
+            "workspace_project_setting", "workspace_project_member", "workspace_project");
 
     private final JdbcTemplate jdbc;
     private final ClientRepository clients;
@@ -255,6 +258,10 @@ public class WorkspaceDataCommands {
         if (exportRows > 0) {
             manifest.put("export_log_rows", exportRows).put("export_log", "export-log.tsv");
         }
+        // the projects (ADR-066): a client that never used them has no file and no member
+        if (writeProjects(clientId, emails, directory)) {
+            manifest.put("projects", "projects.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -262,6 +269,70 @@ public class WorkspaceDataCommands {
         out.println("Exported " + listingRows + " listings and " + customizationRows + " customization rows in " + templates.size()
                 + " template versions to " + directory);
         return directory;
+    }
+
+    /**
+     * The projects of the client in {@code projects.json} (ADR-066): each project with its settings, brands, people (by e-mail, with the role), the
+     * seller accounts placed in it, its own watchlist and the history of moves of listings. Values are written as stored; no listing text is in it.
+     * @return whether the client has a project
+     */
+    private boolean writeProjects(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        var projects = root.putArray("projects");
+        jdbc.query("SELECT id, name, code, description, enabled FROM workspace_project WHERE client_id = ? ORDER BY lower(name)", rs -> {
+            UUID id = rs.getObject("id", UUID.class);
+            ObjectNode project = projects.addObject();
+            project.put("id", id.toString()).put("name", rs.getString("name")).put("code", rs.getString("code")).put("enabled", rs.getBoolean("enabled"));
+            if (rs.getString("description") != null) {
+                project.put("description", rs.getString("description"));
+            }
+            ObjectNode settings = project.putObject("settings");
+            jdbc.query("SELECT setting_key, setting_value FROM workspace_project_setting WHERE client_id = ? AND project_id = ? ORDER BY setting_key",
+                    r -> {
+                        settings.put(r.getString(1), r.getString(2));
+                    }, clientId, id);
+            var brands = project.putArray("brands");
+            jdbc.query("SELECT name, code, enabled FROM workspace_brand WHERE client_id = ? AND project_id = ? ORDER BY lower(name)", r -> {
+                brands.addObject().put("name", r.getString(1)).put("code", r.getString(2)).put("enabled", r.getBoolean(3));
+            }, clientId, id);
+            var members = project.putArray("members");
+            jdbc.query("SELECT account_id, role FROM workspace_project_member WHERE client_id = ? AND project_id = ? ORDER BY role, account_id", r -> {
+                UUID person = r.getObject(1, UUID.class);
+                members.addObject().put("email", emails.getOrDefault(person, person.toString())).put("role", r.getString(2));
+            }, clientId, id);
+            var accounts = project.putArray("accounts");
+            jdbc.query("SELECT a.name, a.marketplace, b.name AS brand FROM workspace_account a LEFT JOIN workspace_brand b ON b.id = a.brand_id "
+                    + "AND b.client_id = a.client_id WHERE a.client_id = ? AND a.project_id = ? ORDER BY lower(a.name)", r -> {
+                ObjectNode account = accounts.addObject().put("name", r.getString(1)).put("marketplace", r.getString(2));
+                if (r.getString(3) != null) {
+                    account.put("brand", r.getString(3));
+                }
+            }, clientId, id);
+            var watchlist = project.putArray("watchlist");
+            jdbc.query("SELECT mark, aliases::text AS aliases, nice_classes::text AS classes, serial_number, enabled FROM workspace_project_watchlist_entry "
+                    + "WHERE client_id = ? AND project_id = ? ORDER BY position", r -> {
+                ObjectNode entry = watchlist.addObject().put("mark", r.getString("mark")).put("aliases", r.getString("aliases"))
+                        .put("niceClasses", r.getString("classes")).put("enabled", r.getBoolean("enabled"));
+                if (r.getString("serial_number") != null) {
+                    entry.put("serialNumber", r.getString("serial_number"));
+                }
+            }, clientId, id);
+            var transfers = project.putArray("transfers");
+            jdbc.query("SELECT created_at, from_account, to_account, moved_by, listings FROM workspace_listing_transfer WHERE client_id = ? AND project_id = ? "
+                    + "ORDER BY created_at", r -> {
+                UUID from = r.getObject("from_account", UUID.class);
+                UUID to = r.getObject("to_account", UUID.class);
+                UUID by = r.getObject("moved_by", UUID.class);
+                transfers.addObject().put("at", String.valueOf(r.getObject("created_at", java.time.OffsetDateTime.class)))
+                        .put("from", from == null ? "" : emails.getOrDefault(from, from.toString())).put("to", to == null ? "" : emails.getOrDefault(to, to.toString()))
+                        .put("by", by == null ? "" : emails.getOrDefault(by, by.toString())).put("listings", r.getInt("listings"));
+            }, clientId, id);
+        }, clientId);
+        if (projects.isEmpty()) {
+            return false;
+        }
+        Files.writeString(directory.resolve("projects.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
     }
 
     private long writeExportLog(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {

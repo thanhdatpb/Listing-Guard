@@ -184,8 +184,10 @@ public final class AdminCommands {
     }
 
     private void setRole(String email, String roleArgument) {
-        ConsoleRole role = ConsoleRole.parse(roleArgument).orElseThrow(() -> usage("Unknown role '" + roleArgument
-                + "'. The roles are " + Arrays.toString(ConsoleRole.values()) + "."));
+        boolean owners = accounts != null && accounts.ownersAllowed();
+        ConsoleRole role = ConsoleRole.parse(roleArgument).filter(parsed -> owners || parsed != ConsoleRole.OWNER)
+                .orElseThrow(() -> usage("Unknown role '" + roleArgument + "'. The roles are "
+                        + Arrays.toString(Arrays.stream(ConsoleRole.values()).filter(r -> owners || r != ConsoleRole.OWNER).toArray()) + "."));
         ConsoleRole previous;
         try {
             previous = accounts().setRole(email, role);

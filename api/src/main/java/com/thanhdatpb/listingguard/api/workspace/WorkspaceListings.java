@@ -78,6 +78,27 @@ public class WorkspaceListings {
                 clientId).stream().findFirst();
     }
 
+    /** A listing with the project of its seller account (ADR-066), read in one statement. */
+    public record InProject(Listing listing, UUID projectId) {
+    }
+
+    public Optional<InProject> findInProject(UUID clientId, UUID id) {
+        return jdbc.query("SELECT " + COLUMNS + ", (SELECT a.project_id FROM workspace_account a WHERE a.id = workspace_listing.account_id "
+                + "AND a.client_id = workspace_listing.client_id) AS project_id FROM workspace_listing WHERE id = ? AND client_id = ? AND deleted_at IS NULL",
+                (rs, n) -> new InProject(mapper.mapRow(rs, n), rs.getObject("project_id", UUID.class)), id, clientId).stream().findFirst();
+    }
+
+    /** When a listing was last exported or posted (null: never) and whether it must be exported again, in one statement. */
+    public record ReleaseInfo(Instant exportedAt, boolean needsReexport) {
+    }
+
+    public ReleaseInfo releaseInfo(UUID clientId, UUID id) {
+        return jdbc.query("SELECT exported_at, (deleted_at IS NULL AND status IN ('EXPORTED', 'LIVE') AND exported_hash IS NOT NULL "
+                + "AND exported_hash <> content_hash) AS needs FROM workspace_listing WHERE client_id = ? AND id = ?",
+                (rs, n) -> new ReleaseInfo(instant(rs.getObject("exported_at", OffsetDateTime.class)), rs.getBoolean("needs")), clientId, id).stream()
+                .findFirst().orElse(new ReleaseInfo(null, false));
+    }
+
     /** The listings of an account that have these SKUs and are not deleted, by SKU. */
     public Map<String, Existing> existing(UUID clientId, UUID accountId, Collection<String> skus) {
         Map<String, Existing> found = new HashMap<>();
@@ -247,6 +268,32 @@ public class WorkspaceListings {
         return changed == 1;
     }
 
+    /** How many live listings of the accounts of a project one person is responsible for (the preview of a transfer, ADR-066). */
+    public long countOwned(UUID clientId, UUID projectId, UUID ownerAccountId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_listing l WHERE l.client_id = ? AND l.owner_account_id = ? AND l.deleted_at IS NULL "
+                + "AND l.account_id IN (SELECT a.id FROM workspace_account a WHERE a.client_id = l.client_id AND a.project_id = ?)", Long.class,
+                clientId, ownerAccountId, projectId);
+    }
+
+    /**
+     * Gives every live listing of the accounts of a project that one person is responsible for to another (ADR-066), one history entry each, in the
+     * caller's transaction. Returns how many moved. The versions grow, so an editor that was open on one of them is told it changed.
+     */
+    public int reassign(UUID clientId, UUID projectId, UUID from, UUID to, UUID changedBy) {
+        List<UUID> moved = jdbc.query("UPDATE workspace_listing l SET owner_account_id = ?, version = version + 1, updated_at = ? WHERE l.client_id = ? "
+                + "AND l.owner_account_id = ? AND l.deleted_at IS NULL AND l.account_id IN (SELECT a.id FROM workspace_account a "
+                + "WHERE a.client_id = l.client_id AND a.project_id = ?) RETURNING l.id", (rs, n) -> rs.getObject(1, UUID.class), to,
+                Timestamp.from(clock.instant()), clientId, from, projectId);
+        for (int at = 0; at < moved.size(); at += 1000) {
+            UUID[] chunk = moved.subList(at, Math.min(moved.size(), at + 1000)).toArray(UUID[]::new);
+            jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
+                    + "changed_by, changed_at) SELECT client_id, id, version, 'OWNER', data, fields, status, owner_account_id, ?, ? FROM workspace_listing "
+                    + "WHERE client_id = ? AND id = ANY (?)", changedBy, Timestamp.from(clock.instant()), clientId, chunk);
+        }
+        trimHistory(clientId, moved);
+        return moved.size();
+    }
+
     /** Soft delete. The row stays, so its history can be exported; only {@code workspace purge} removes it. */
     public boolean softDelete(UUID clientId, UUID listingId, long expectedVersion, UUID changedBy) {
         int changed = jdbc.update("UPDATE workspace_listing SET deleted_at = ?, version = version + 1, updated_at = ? WHERE id = ? "
@@ -268,6 +315,11 @@ public class WorkspaceListings {
         trimHistory(clientId, List.of(listingId));
     }
 
+    /** {@code ?, ?, ?}: the markers of a short IN list (a handful of project ids), so no array type is needed. */
+    public static String placeholders(int count) {
+        return String.join(", ", java.util.Collections.nCopies(count, "?"));
+    }
+
     /** The FROM and WHERE of a list and its arguments: the one place the filters of the list are turned into SQL. */
     private record Filtered(String from, List<Object> args) {
     }
@@ -279,6 +331,15 @@ public class WorkspaceListings {
         if (filter.accountId() != null) {
             where.append(" AND l.account_id = ?");
             args.add(filter.accountId());
+        }
+        if (filter.projectIds() != null) {
+            // ADR-066: the projects the reader may see (or chose); an empty set matches nothing
+            if (filter.projectIds().isEmpty()) {
+                where.append(" AND FALSE");
+            } else {
+                where.append(" AND a.project_id IN (").append(placeholders(filter.projectIds().size())).append(')');
+                args.addAll(filter.projectIds());
+            }
         }
         if (filter.marketplace() != null) {
             where.append(" AND a.marketplace = ?");

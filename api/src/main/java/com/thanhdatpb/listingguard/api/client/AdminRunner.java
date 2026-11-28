@@ -41,8 +41,18 @@ public class AdminRunner implements ApplicationRunner {
     @Autowired(required = false)
     private com.thanhdatpb.listingguard.api.workspace.WorkspaceDataCommands workspace;
 
+    @Autowired(required = false)
+    private com.thanhdatpb.listingguard.api.workspace.project.ProjectDataCommands projects;
+
     @Override
     public void run(ApplicationArguments args) {
+        if (args.getNonOptionArgs().stream().findFirst().filter("project"::equals).isPresent()) {
+            if (projects == null) {
+                throw new IllegalArgumentException("The project commands need listing-guard.workspace.projects.enabled=true (and the workspace on).");
+            }
+            projects.execute(args);
+            return;
+        }
         if (args.getNonOptionArgs().stream().findFirst().filter("demo"::equals).isPresent()) {
             if (demo == null) {
                 throw new IllegalArgumentException("Demo workspace is disabled.");

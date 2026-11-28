@@ -13,7 +13,7 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <header th:replace="~{console/layout :: nav(${mode == 'template'} ? 'workspace-accounts' : 'workspace-import')}"></header>
 <main class="lg-page" id="workspace-import">
-    <span id="main" tabindex="-1"></span>
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
     <div class="lg-page__head">
         <div>
             <h1 th:text="${mode == 'template'} ? #{workspace.template.heading} : #{workspace.import.heading}"></h1>

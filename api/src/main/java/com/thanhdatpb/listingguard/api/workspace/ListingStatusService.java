@@ -170,7 +170,9 @@ public class ListingStatusService {
     public List<Outcome> markReady(Actor actor, java.util.Collection<UUID> ids, boolean open, String reason) {
         String why = reason == null ? "" : reason.strip();
         if (open) {
-            if (!actor.admin()) {
+            // an ADMIN opens a blocked listing; with the projects on, a lead of the project or an OWNER does, and an ADMIN does not (ADR-066)
+            var rules = access.projects();
+            if (rules == null ? !actor.admin() : !rules.canAnywhere(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.OPEN_GATE)) {
                 throw new WorkspaceException("status.open.admin");
             }
             if (why.isEmpty() || why.codePointCount(0, why.length()) > WorkspaceOverrides.REASON_MAX) {
@@ -178,7 +180,7 @@ public class ListingStatusService {
             }
         }
         Set<UUID> wanted = new LinkedHashSet<>(ids);
-        Map<UUID, Listing> found = listings.findMany(actor.clientId(), wanted);
+        Map<UUID, Listing> found = access.listings(actor, wanted);
         Map<UUID, Verdict> verdicts = verdictsOf(actor.clientId(), found.values());
         List<Outcome> outcomes = new ArrayList<>();
         for (UUID id : wanted) {
@@ -189,12 +191,15 @@ public class ListingStatusService {
             }
             Verdict verdict = verdicts.get(id);
             Result result;
-            if (!access.canEdit(actor, l.ownerAccountId())) {
+            if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
                 result = Result.FORBIDDEN;
             } else if (l.status() != ListingStatus.DRAFT) {
                 result = Result.NOT_DRAFT;
             } else if (!verdict.mayGo() && !open) {
                 result = Result.BLOCKED;
+            } else if (!verdict.mayGo() && !access.canOpenGate(actor, l.accountId())) {
+                // the person may open a gate somewhere, not in this listing's project
+                result = Result.FORBIDDEN;
             } else if (listings.changeStatus(actor.clientId(), id, ListingStatus.READY_TO_EXPORT, l.version(), actor.accountId())) {
                 result = Result.MOVED;
                 if (!verdict.mayGo()) {
@@ -219,8 +224,8 @@ public class ListingStatusService {
      */
     @Transactional
     public boolean markDraft(Actor actor, UUID id) {
-        Listing l = listings.find(actor.clientId(), id).orElseThrow(() -> new WorkspaceException("listing.unknown"));
-        if (!access.canEdit(actor, l.ownerAccountId())) {
+        Listing l = access.listing(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
         }
         return l.status() != ListingStatus.DRAFT && listings.changeStatus(actor.clientId(), id, ListingStatus.DRAFT, l.version(), actor.accountId());

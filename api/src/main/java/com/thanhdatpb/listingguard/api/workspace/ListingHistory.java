@@ -101,12 +101,12 @@ public class ListingHistory {
      */
     @Transactional
     public Restored restore(Actor actor, UUID listingId, long version, long expectedVersion) {
-        Listing first = listings.find(actor.clientId(), listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
-        if (!access.canEdit(actor, first.ownerAccountId())) {
+        Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
         }
         listings.lockAccount(first.accountId());
-        Listing listing = listings.find(actor.clientId(), listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        Listing listing = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (listing.version() != expectedVersion) {
             throw new ListingEditor.VersionConflict(listing);
         }

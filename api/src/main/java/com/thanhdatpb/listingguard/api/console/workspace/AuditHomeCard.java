@@ -30,6 +30,15 @@ public class AuditHomeCard {
     }
 
     public Optional<Card> of(ConsoleUser user) {
-        return access.actor(user).map(actor -> new Card(store.newRiskCount(actor.clientId(), actor.admin() ? null : actor.accountId()), !actor.admin()));
+        return access.actor(user).map(actor -> {
+            var rules = access.projects();
+            if (rules == null) {
+                return new Card(store.newRiskCount(actor.clientId(), actor.admin() ? null : actor.accountId()), !actor.admin());
+            }
+            // ADR-066: a person who runs a project (an OWNER, an ADMIN, a lead) counts every listing of the projects they see; anyone else their own
+            boolean manager = rules.canAnywhere(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.MANAGE_ACCOUNTS);
+            var visible = rules.visibleProjects(actor).stream().map(project -> project.id()).toList();
+            return new Card(store.newRiskCount(actor.clientId(), manager ? null : actor.accountId(), visible), !manager);
+        });
     }
 }

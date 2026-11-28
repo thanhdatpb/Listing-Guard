@@ -72,6 +72,18 @@ their own variable). `LG_CHROMIUM_PATH` points at an installed Chromium when Pla
 at the Python command. The command, the screenshots and the synthetic dataset are in [workspace.md](workspace.md#10-chụp-lại-ảnh).
 Install Playwright in the session (`python3 -m pip install playwright pillow`), never into the repository.
 
+## Projects, brands and project roles (ADR-066)
+
+- `ProjectPermissionsTest` writes the matrix (role × operation) as a table, one cell each; `ProjectsConsoleIntegrationTest` runs the flag **on**: a seller sees only their project (list, search, detail, editor, history, export, watchlist,
+  a project not allowed is a 404), an owner sees all and the picker remembers the choice, a reviewer never edits, the pages of the projects and who may open them, the menu, brands (unique in the project, one per Amazon account, the database
+  refuses another project's brand), moving an account, moving a person's listings (preview, history), the move of a client that existed before the projects, the brand warning at import, both languages, the watchlist scope.
+  `ProjectAuditIntegrationTest` (in `workspace/audit`) asserts in the database that a project's watchlist queues runs for that project's accounts only, and who gets the alert e-mail. `ProjectsDataIntegrationTest` covers `project import`,
+  the export and the purge of the new tables and the role OWNER. `ProjectsDisabledIntegrationTest` is the flag **off**: no bean, 404, no word of projects on a page, the V63 tables stay empty, `OWNER` cannot be given. The golden files
+  `ConsoleClassic*GoldenTest` and the rest of the workspace suite also run with the flag off and hold the Console byte for byte.
+- `ConsoleProjectsQueryBudgetTest` holds the list, a listing page and the home page to the budget with the projects on (the number of statements of each is in the log: `[query budget] ...`).
+- Browser: `ProjectsBrowserIntegrationTest` (the picker, Projects, People, Brands, the accounts page, for an OWNER and a SELLER, both themes) and `ProjectsBeforeBrowserIntegrationTest` (the "before" pictures), both through
+  `scripts/capture-workspace-screens.py` (`"projects"` and `"projectsBefore"` forms); same switches as above (`LG_RUN_WORKSPACE_BROWSER=1`, `LG_CHROMIUM_PATH`, `LG_WORKSPACE_SCREENSHOTS`).
+
 ## Performance budget and the component library (ADR-065)
 
 - `api/src/test/java/.../perf/`: `QueryCounter` wraps the data source of the test (`CountingDataSourceConfig`, no library) and counts the SQL statements of a request. `ConsoleClassicQueryBudgetTest`,

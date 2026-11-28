@@ -16,8 +16,8 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <header th:replace="~{console/layout :: nav('workspace')}"></header>
 <main class="lg-page" id="workspace-page">
-    <span id="main" tabindex="-1"></span>
-    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.heading}, subtitle=#{workspace.intro}, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.heading}, subtitle=(${projectsOn == true} ? #{workspace.intro.projects} : #{workspace.intro}), crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
 
     <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
 

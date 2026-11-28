@@ -26,17 +26,27 @@ public class AuditContexts {
      * @param watchlistVersion the hash of the client's enabled watchlist entries, null when it has none
      * @param watchlistRevision the revision of the list (0 when it has none)
      * @param catalogAvailability why the catalog is or is not served (ADR-063); it is not part of {@link #key()}
+     * @param projectId       the project the context is for (ADR-066), null for none. Not part of {@link #key()}: what of the project matters is
+     *                        {@code watchlistVersion}, the hash of the client's and the project's entries together, so a project's watchlist moves the key of
+     *                        that project's accounts and of no others
      * @param cloneLeftover   the version and hash of the pack {@code clone-leftover} (ADR-039) when the comparison of a clone with its original is on, otherwise
      *                        null. It changes {@link #key()} (so a run is queued when the switch is turned on) but not {@link #analysisVersion}: only a clone's own
      *                        analysis version holds it ({@link #cloneAnalysisVersion})
      */
     public record Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
-                          long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover) {
+                          long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId) {
 
         /** A context without the comparison of clones: what every context was before ADR-039. */
         public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
                        long watchlistRevision, CatalogAvailability catalogAvailability) {
-            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, null);
+            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, null, null);
+        }
+
+        /** A context that belongs to no project (ADR-066 is off, or the account has none). */
+        public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
+                       long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover) {
+            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, cloneLeftover,
+                    null);
         }
 
         /** The catalog the client's checks are served from: ready, not set up (nothing is configured or activated), or not ready now. */
@@ -93,11 +103,16 @@ public class AuditContexts {
     }
 
     public Context of(UUID clientId, String marketplace) {
+        return of(clientId, marketplace, null);
+    }
+
+    /** The context of a project's accounts (ADR-066): the watchlist is the client's and the project's together. */
+    public Context of(UUID clientId, String marketplace, UUID projectId) {
         String code = marketplace.toUpperCase(java.util.Locale.ROOT);
         String rules = rulesets.find(RulesetConfig.DEFAULT_PACK_ID, code).map(active -> active.config().version()).orElse("none");
         TrademarkCatalogRuntime.Status status = catalog.demoStatus(clientId).orElseGet(catalog::status);
         String catalogVersion = status.state() == TrademarkCatalogRuntime.State.READY ? status.detail() : null;
-        WatchlistService.Active watchlist = watchlists.active(clientId);
+        WatchlistService.Active watchlist = watchlists.activeFor(clientId, projectId);
         String watchlistVersion = watchlist.watchlist().isEmpty() ? null : watchlist.watchlist().contentHash();
         Context.CatalogAvailability availability = switch (status.state()) {
             case READY -> Context.CatalogAvailability.READY;
@@ -107,6 +122,6 @@ public class AuditContexts {
                     : Context.CatalogAvailability.NOT_CONFIGURED;
         };
         return new Context(code, rules, trademarkRulesets.ruleset().version(), catalogVersion, watchlistVersion, watchlist.revision(),
-                availability, properties.cloneLeftover() ? clonePack.identity() : null);
+                availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId);
     }
 }

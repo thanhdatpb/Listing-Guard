@@ -8,6 +8,13 @@ With "components": true in the manifest (ConsoleStyleGuideBrowserIntegrationTest
 Vietnamese and in both themes (components-<language>-<theme>.png), and drives its parts: the filter bar that keeps its state in the address, the selection of rows with its
 bar, the dialog and the drawer (focus in, Escape out, focus back), the keyboard shortcuts and the toast.
 
+With "projects": true in the manifest (ProjectsBrowserIntegrationTest, ADR-066) it takes the project picker, the Projects page, one project with its settings, the people of a project, its
+brands and the accounts page, for an OWNER and for a SELLER, in both themes, in English and (a check) in Vietnamese, and drives the picker, a setting and the pages a seller may not open:
+project-<name>-<role>-<theme>.png.
+
+With "projectsBefore": true (ProjectsBeforeBrowserIntegrationTest) it takes the list and the accounts page with the projects OFF, the "before" pictures of the same two pages that the "projects" run takes
+with the projects on: workspace-before and workspace-accounts-before.
+
 With "menu": true in the manifest (ConsoleMenuBrowserBase, ADR-064) it takes only the menu of the Console in its mode ("mode": "classic" or "workspace") for an ADMIN and a
 MEMBER, in both themes, and checks which entries and which paths the mode shows: console-menu-<mode>-<role>-<theme>.png (English; the Vietnamese menu is held by
 ConsoleWorkspaceModeTest).
@@ -276,6 +283,98 @@ def signing(origin, assertion):
     return handler
 
 
+def project_screens(page, manifest, role, folder, theme):
+    """The pages of the projects (ADR-066) for one person in one theme. An OWNER drives the picker, the projects, a setting, the people and the brands; a SELLER
+    sees one project, no picker to choose from and no page of the projects. Nothing here saves anything but the one setting the OWNER's run changes back."""
+    def open_project_page(path, main, language="en"):
+        response = page.goto(path, wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Project page failed: {path} ({None if response is None else response.status})")
+        expect(page.locator(f"main#{main}")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        set_theme(page, theme)
+
+    alpha, beta = manifest["alpha"], manifest["beta"]
+    # the choice of the picker is kept for the person and shared by the pages, so a run starts from "all projects" for an owner
+    open_project_page(f"{WORKSPACE}?lang=en" + ("&project=all" if role == "owner" else ""), "workspace-page")
+    expect(page.locator("#project-scope")).to_be_visible()
+    if role == "owner":
+        picker = page.locator("#project-scope select")
+        expect(picker).to_be_visible()
+        expect(page.locator("#workspace-table")).to_contain_text("ALPHA-1")
+        expect(page.locator("#workspace-table")).to_contain_text("BETA-1")
+        save_screen(page, folder, "project-picker-all", theme)
+        picker.select_option(beta)
+        page.wait_for_url(re.compile(r"[?&]project=" + beta))
+        expect(page.locator("#workspace-table")).to_contain_text("BETA-1")
+        expect(page.locator("#workspace-table")).not_to_contain_text("ALPHA-1")
+        save_screen(page, folder, "project-picker-beta", theme)
+        picker.select_option("all")
+        page.wait_for_url(re.compile(r"[?&]project=all"))
+        expect(page.locator("#workspace-table")).to_contain_text("ALPHA-1")
+        open_project_page("/console/projects?lang=en", "projects-page")
+        expect(page.locator("#projects-table")).to_contain_text("Alpha")
+        expect(page.locator("#projects-table")).to_contain_text("Beta")
+        expect(page.locator("#project-create")).to_be_visible()
+        save_screen(page, folder, "project-list", theme)
+        open_project_page(f"/console/projects/{alpha}?lang=en", "project-page")
+        page.locator("#setting-export\\.permission").select_option("LEAD_ONLY")
+        page.locator("#project-settings button[type=submit]").click()
+        expect(page.locator("#notice")).to_contain_text("The settings were saved.")
+        expect(page.locator("#setting-export\\.permission")).to_have_value("LEAD_ONLY")
+        save_screen(page, folder, "project-detail", theme)
+        page.locator("#setting-export\\.permission").select_option("OWNER_AFTER_APPROVAL")
+        page.locator("#project-settings button[type=submit]").click()
+        expect(page.locator("#notice")).to_contain_text("The settings were saved.")
+        open_project_page(f"/console/project-members?project={alpha}&lang=en", "project-members-page")
+        expect(page.locator("#members-table")).to_contain_text(manifest["leadEmail"])
+        expect(page.locator("#member-add")).to_be_visible()
+        expect(page.locator("#member-transfer")).to_be_visible()
+        save_screen(page, folder, "project-members", theme)
+        open_project_page(f"/console/project-members?project={alpha}&from={manifest['sellerId']}&to={manifest['leadId']}&lang=en", "project-members-page")
+        expect(page.locator("#transfer-preview")).to_contain_text("listings of")
+        save_screen(page, folder, "project-transfer-preview", theme)
+        open_project_page(f"/console/project-brands?project={alpha}&lang=en", "project-brands-page")
+        expect(page.locator("#brands-table")).to_contain_text("Alpha Brand")
+        expect(page.locator("#brand-create")).to_be_visible()
+        save_screen(page, folder, "project-brands", theme)
+        open_project_page("/console/workspace/accounts?lang=en", "workspace-accounts")
+        expect(page.locator("#account-create select[name=project]")).to_be_visible()
+        expect(page.locator("#account-create select[name=brandId]")).to_be_visible()
+        save_screen(page, folder, "project-accounts", theme)
+        open_project_page("/console/projects?lang=vi", "projects-page", "vi")
+        expect(page.locator("#project-create")).to_contain_text("Project mới")
+        expect(page.locator("main")).not_to_contain_text("??")
+    else:
+        # a seller is in one project: the picker only names it, and the pages of the projects are not theirs
+        expect(page.locator("#project-scope select")).to_have_count(0)
+        expect(page.locator("#project-scope .lg-pill")).to_contain_text("Alpha")
+        expect(page.locator("#workspace-table")).to_contain_text("ALPHA-1")
+        expect(page.locator("#workspace-table")).not_to_contain_text("BETA-1")
+        expect(page.locator(".app-side a[href='/console/projects']")).to_have_count(0)
+        expect(page.locator(".app-side a[href^='/console/project-members']")).to_have_count(0)
+        save_screen(page, folder, "project-picker-seller", theme)
+        for path in ("/console/projects", "/console/project-members", "/console/project-brands"):
+            response = page.goto(path + "?lang=en", wait_until="domcontentloaded")
+            if response is None or response.status != 403:
+                raise RuntimeError(f"A seller must not open {path}")
+        response = page.goto(f"{WORKSPACE}/listings/{manifest['betaListing']}?lang=en", wait_until="domcontentloaded")
+        if response is None or response.status != 404:
+            raise RuntimeError("A seller must not see a listing of another project")
+
+
+def before_screens(page, folder, theme):
+    """The two pages that the projects change, with the projects off (ADR-066): the list and the accounts page."""
+    for path, main, name in ((f"{WORKSPACE}?lang=en", "workspace-page", "workspace-before"), (f"{WORKSPACE}/accounts?lang=en", "workspace-accounts", "workspace-accounts-before")):
+        response = page.goto(path, wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Page failed: {path}")
+        expect(page.locator(f"main#{main}")).to_be_visible()
+        expect(page.locator("#project-scope")).to_have_count(0)
+        set_theme(page, theme)
+        save_screen(page, folder, name, theme)
+
+
 def menu_screens(page, manifest, role, folder, theme):
     """console-menu-<mode>-<role>: the home page with its menu, in the mode of the server.
 
@@ -428,6 +527,17 @@ def main():
                     for language in ("en", "vi"):
                         for theme in ("light", "dark"):
                             components_screens(guide, staged, theme, language, interact=(theme == "light"))
+            elif manifest.get("projectsBefore"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        before_screens(signed.new_page(), staged, theme)
+            elif manifest.get("projects"):
+                for role, assertion in (("owner", os.environ["LG_WORKSPACE_TEST_ASSERTION"]), ("seller", os.environ["LG_WORKSPACE_MEMBER_ASSERTION"])):
+                    with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                        signed.route("**/*", signing(origin, assertion))
+                        for theme in ("light", "dark"):
+                            project_screens(signed.new_page(), manifest, role, staged, theme)
             elif manifest.get("menu"):
                 for role, assertion in (("admin", os.environ["LG_WORKSPACE_TEST_ASSERTION"]), ("member", os.environ["LG_WORKSPACE_MEMBER_ASSERTION"])):
                     with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
@@ -445,6 +555,10 @@ def main():
         browser.close()
     if manifest.get("components"):
         print("Passed: the style guide of the component library in English and Vietnamese, in both themes, with its parts driven.")
+    elif manifest.get("projectsBefore"):
+        print("Passed: the list and the accounts page with the projects off, in both themes.")
+    elif manifest.get("projects"):
+        print("Passed: the project picker, the projects, their settings, people and brands for an owner and a seller in both themes.")
     elif manifest.get("menu"):
         print(f"Passed: the {manifest['mode']} console menu for an administrator and a member in both themes.")
     else:

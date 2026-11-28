@@ -68,6 +68,31 @@
         <p class="lg-text-muted" th:if="${moreIssues > 0}" th:text="#{workspace.preview.more(${#strings.toString(moreIssues)})}"></p>
     </section>
 
+    <section class="lg-card lg-section" id="preview-warnings" aria-labelledby="warnings-heading" th:if="${warnings != null and !warnings.isEmpty()}">
+        <h2 id="warnings-heading" class="lg-card__title" th:text="#{workspace.preview.warnings}"></h2>
+        <p class="lg-text-muted" th:text="#{workspace.preview.warnings.text}"></p>
+        <div class="lg-table-wrap">
+            <table class="lg-table lg-table--scroll lg-table--dense">
+                <caption class="lg-sr-only" th:text="#{workspace.preview.warnings}"></caption>
+                <thead>
+                <tr>
+                    <th scope="col" class="lg-num" th:text="#{workspace.preview.line}"></th>
+                    <th scope="col" th:text="#{workspace.col.sku}"></th>
+                    <th scope="col" th:text="#{workspace.preview.warning}"></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="warning : ${warnings}">
+                    <td class="lg-num" th:text="${warning.line()}"></td>
+                    <td class="lg-sku"><code class="lg-code" th:text="${warning.sku()}"></code></td>
+                    <td><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg> <span th:text="${warning.text()}"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="lg-text-muted" th:if="${moreWarnings > 0}" th:text="#{workspace.preview.more(${#strings.toString(moreWarnings)})}"></p>
+    </section>
+
     <form class="lg-actions" id="commit-form" method="post" th:action="@{/console/workspace/import/commit}">
         <th:block th:replace="~{console/workspace-fragments :: carry(${carry})}"></th:block>
         <section class="lg-card lg-section" id="preview-edited" aria-labelledby="edited-heading" th:if="${!editedRows.isEmpty()}">

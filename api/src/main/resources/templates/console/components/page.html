@@ -65,9 +65,9 @@
     </li>
 </ol>
 
-<!-- Scope switcher: the frame of the project picker (P-1). A GET form that puts the chosen scope on the address, so a link keeps it. action: where it goes. name: the query
+<!-- Scope switcher: the project picker (ADR-066). The model attribute scopeKeep (optional, a map) puts the fields of the page it is on back as hidden fields, so a switch keeps them. A GET form that puts the chosen scope on the address, so a link keeps it. action: where it goes. name: the query
      parameter. current: the value in use. options: a list of maps with value and label (null or empty: the scope cannot be changed here, and only its name shows). -->
-<form class="lg-scope" method="get" th:fragment="scopeSwitcher(id, action, name, current, currentLabel, options)" th:id="${id}" th:action="${action}" role="group" th:aria-labelledby="${id + '-label'}">
+<form class="lg-scope" method="get" th:fragment="scopeSwitcher(id, action, name, current, currentLabel, options)" th:id="${id}" th:action="${action}" role="group" th:aria-labelledby="${id + '-label'}"><input type="hidden" th:each="k : ${scopeKeep}" th:name="${k.key}" th:value="${k.value}">
     <span class="lg-scope__label" th:id="${id + '-label'}" th:text="#{cmp.scope.label}"></span>
     <select class="lg-select" th:name="${name}" th:if="${options != null and !options.isEmpty()}" th:aria-labelledby="${id + '-label'}" data-autosubmit>
         <option th:each="o : ${options}" th:value="${o.value}" th:selected="${o.value == current}" th:text="${o.label}"></option>

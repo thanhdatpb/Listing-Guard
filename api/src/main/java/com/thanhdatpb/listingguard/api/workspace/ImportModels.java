@@ -67,10 +67,19 @@ public final class ImportModels {
     /** The result of reading a file against the workspace without writing: the four numbers of the preview and every problem. */
     public record Plan(Counts counts, List<RowIssue> issues, TemplateAction templateAction, String blocking, int ignoredCells,
                        int customizationsUnlinked, int customizationRows, List<String> headerAdded, List<String> headerRemoved,
-                       List<EditedRow> edited) {
+                       List<EditedRow> edited, List<RowIssue> warnings, int warningCount) {
 
         public Plan {
             edited = List.copyOf(edited);
+            warnings = List.copyOf(warnings);
+        }
+
+        /** A plan with no warnings: the plan of before the projects (ADR-066). */
+        public Plan(Counts counts, List<RowIssue> issues, TemplateAction templateAction, String blocking, int ignoredCells,
+                    int customizationsUnlinked, int customizationRows, List<String> headerAdded, List<String> headerRemoved,
+                    List<EditedRow> edited) {
+            this(counts, issues, templateAction, blocking, ignoredCells, customizationsUnlinked, customizationRows, headerAdded, headerRemoved, edited,
+                    List.of(), 0);
         }
 
         /** A plan with no row changed in the workspace: the plan of before the editor. */

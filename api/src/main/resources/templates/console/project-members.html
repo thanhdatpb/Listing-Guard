@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{project.members.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- The people of one project (ADR-066): the list with each role, adding a person, and moving every listing of one person to another with a preview
+     first. A new person is not made here (the account import and the Cloudflare Access list are in the pilot checklist). No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('project-members')}"></header>
+<main class="lg-page" id="project-members-page" th:attr="data-project=${projectId}">
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{project.members.heading}, subtitle=#{project.members.intro(${projectName})}, crumb=null, trail=null, actions=null)}"></th:block>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <th:block th:if="${members.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('members-empty', null, #{project.members.empty.title}, #{project.members.empty.text}, null)}"></div></th:block>
+
+    <th:block th:unless="${members.isEmpty()}"><div class="lg-section"><div th:replace="~{console/components/data :: dataTable('members-table', #{project.members.caption}, true, false, ~{::memberHead}, ~{::memberBody})}"></div></div></th:block>
+
+    <section class="lg-card lg-section" id="member-add" aria-labelledby="member-add-heading">
+        <h2 id="member-add-heading" class="lg-card__title" th:text="#{project.members.add}"></h2>
+        <p class="lg-text-muted" th:text="#{project.members.add.hint}"></p>
+        <form class="lg-form" method="post" th:action="@{/console/project-members/add}">
+            <input type="hidden" name="project" th:value="${projectId}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="member-email" th:text="#{project.members.email}"></label>
+                <input class="lg-input" type="email" id="member-email" name="email" required maxlength="254" autocomplete="off">
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="member-role" th:text="#{project.members.role}"></label>
+                <select class="lg-select" id="member-role" name="role">
+                    <option th:each="r : ${roleChoices}" th:value="${r[0]}" th:text="${r[1]}"></option>
+                </select>
+                <p class="lg-field__hint" th:text="#{project.members.role.hint}"></p>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--primary" th:text="#{project.members.add.submit}"></button></div>
+        </form>
+    </section>
+
+    <section class="lg-card lg-section" id="member-transfer" aria-labelledby="member-transfer-heading">
+        <h2 id="member-transfer-heading" class="lg-card__title" th:text="#{project.transfer}"></h2>
+        <p class="lg-text-muted" th:text="#{project.transfer.intro}"></p>
+        <div class="lg-banner lg-banner--error lg-section" role="alert" th:if="${error != null}"><p th:text="${error}"></p></div>
+        <form class="lg-form" method="get" th:action="@{/console/project-members}">
+            <input type="hidden" name="project" th:value="${projectId}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="transfer-from" th:text="#{project.transfer.from}"></label>
+                <select class="lg-select" id="transfer-from" name="from">
+                    <option th:each="m : ${members}" th:value="${m.accountId()}" th:text="${m.email()}"></option>
+                </select>
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="transfer-to" th:text="#{project.transfer.to}"></label>
+                <select class="lg-select" id="transfer-to" name="to">
+                    <option th:each="m : ${receivers}" th:value="${m[0]}" th:text="${m[1]}"></option>
+                </select>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{project.transfer.preview}"></button></div>
+        </form>
+        <div class="lg-section"></div>
+        <div class="lg-banner lg-banner--info lg-section" id="transfer-preview" role="status" th:if="${preview != null}">
+            <div class="lg-banner__body">
+                <p th:text="#{project.transfer.preview.text(${#strings.toString(preview.listings())}, ${previewFrom}, ${previewTo})}"></p>
+                <form method="post" class="lg-actions" th:action="@{/console/project-members/transfer}" th:if="${preview.listings() > 0}">
+                    <input type="hidden" name="project" th:value="${projectId}">
+                    <input type="hidden" name="from" th:value="${preview.from()}">
+                    <input type="hidden" name="to" th:value="${preview.to()}">
+                    <button type="submit" class="lg-btn lg-btn--primary" th:text="#{project.transfer.apply}"></button>
+                </form>
+            </div>
+        </div>
+        <div class="lg-section">
+            <h3 class="lg-section-title" th:text="#{project.transfer.history}"></h3>
+            <p class="lg-text-muted" th:if="${history.isEmpty()}" th:text="#{project.transfer.history.empty}"></p>
+            <th:block th:unless="${history.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('transfer-history', #{project.transfer.history}, true, true, ~{::historyHead}, ~{::historyBody})}"></div></th:block>
+        </div>
+    </section>
+</main>
+
+<!--/* The slots of the tables (a fragment each), written once and removed from the page. */-->
+<th:block th:remove="all">
+    <th:block th:fragment="memberHead">
+        <tr>
+            <th scope="col" th:text="#{project.members.email}"></th>
+            <th scope="col" th:text="#{project.members.role}"></th>
+            <th scope="col" th:text="#{project.members.since}"></th>
+            <th scope="col"><span class="lg-sr-only" th:text="#{project.actions}"></span></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="memberBody">
+        <tr th:each="m : ${members}" th:attr="data-member=${m.accountId()}">
+            <th scope="row" class="lg-wrap"><span th:text="${m.email()}"></span></th>
+            <td>
+                <form method="post" class="lg-inline" th:action="@{/console/project-members/role}">
+                    <input type="hidden" name="project" th:value="${projectId}">
+                    <input type="hidden" name="account" th:value="${m.accountId()}">
+                    <select class="lg-select" name="role" th:aria-label="#{project.members.role}">
+                        <option th:each="r : ${roleChoices}" th:value="${r[0]}" th:selected="${r[0] == m.role()}" th:text="${r[1]}"></option>
+                    </select>
+                    <button type="submit" class="lg-btn lg-btn--small" th:text="#{project.members.change}"></button>
+                </form>
+            </td>
+            <td class="lg-nowrap" th:text="${m.since()}"></td>
+            <td>
+                <form method="post" class="lg-inline" th:action="@{/console/project-members/remove}" th:unless="${m.self()}">
+                    <input type="hidden" name="project" th:value="${projectId}">
+                    <input type="hidden" name="account" th:value="${m.accountId()}">
+                    <button type="submit" class="lg-btn lg-btn--small" th:text="#{project.members.remove}"></button>
+                </form>
+            </td>
+        </tr>
+    </th:block>
+    <th:block th:fragment="historyHead">
+        <tr>
+            <th scope="col" th:text="#{project.transfer.when}"></th>
+            <th scope="col" th:text="#{project.transfer.from}"></th>
+            <th scope="col" th:text="#{project.transfer.to}"></th>
+            <th scope="col" th:text="#{project.transfer.by}"></th>
+            <th scope="col" class="lg-num" th:text="#{project.transfer.count}"></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="historyBody">
+        <tr th:each="h : ${history}">
+            <td class="lg-nowrap" th:text="${h.when()}"></td>
+            <td th:text="${h.from()}"></td>
+            <td th:text="${h.to()}"></td>
+            <td th:text="${h.by()}"></td>
+            <td class="lg-num" th:text="${h.listings()}"></td>
+        </tr>
+    </th:block>
+</th:block>
+</body>
+</html>

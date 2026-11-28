@@ -14,15 +14,15 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <header th:replace="~{console/layout :: nav('watchlist')}"></header>
 <main class="lg-page" id="watchlist-page">
-    <span id="main" tabindex="-1"></span>
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
     <div class="lg-page__head">
         <div>
             <h1 th:text="#{watchlist.heading}"></h1>
             <p class="lg-page__sub" th:text="#{watchlist.intro}"></p>
         </div>
         <div class="lg-actions" th:if="${admin and planRefused == null}">
-            <a class="lg-btn" id="import-open" th:href="@{/console/watchlist(import=1)}" th:text="#{watchlist.import.open}"></a>
-            <a class="lg-btn" id="add-open" th:href="@{/console/watchlist(add=1)} + '#entry-form'"
+            <a class="lg-btn" id="import-open" th:href="@{/console/watchlist(import=1)} + ${pqa}" th:text="#{watchlist.import.open}"></a>
+            <a class="lg-btn" id="add-open" th:href="@{/console/watchlist(add=1)} + ${pqa} + '#entry-form'"
                th:classappend="${total > 0 and !formOpen and !importOpen and preview == null} ? 'lg-btn--primary'" th:text="#{watchlist.add}"></a>
         </div>
     </div>
@@ -69,12 +69,12 @@
                     </tbody>
                 </table>
             </div>
-            <form id="apply-form" data-console-submit class="lg-actions" method="post" th:action="@{/console/watchlist/import}" th:if="${previewCanApply}">
+            <form id="apply-form" data-console-submit class="lg-actions" method="post" th:action="@{/console/watchlist/import}" th:if="${previewCanApply}"><input type="hidden" name="project" th:if="${watchlistProject != null}" th:value="${watchlistProject}">
                 <input type="hidden" name="data" th:value="${previewData}">
                 <input type="hidden" name="delimiter" th:value="${previewDelimiter}">
                 <input type="hidden" name="revision" th:value="${revision}">
                 <button type="submit" class="lg-btn lg-btn--primary" th:text="#{watchlist.preview.apply}"></button>
-                <a class="lg-btn" th:href="@{/console/watchlist}" th:text="#{watchlist.preview.cancel}"></a>
+                <a class="lg-btn" th:href="@{/console/watchlist} + ${pq1}" th:text="#{watchlist.preview.cancel}"></a>
             </form>
             <p class="lg-banner lg-banner--warning" id="preview-cannot" th:unless="${previewCanApply}" th:text="#{watchlist.preview.cannot}"></p>
         </section>
@@ -82,7 +82,7 @@
         <!-- the add form and the edit form: the same fields, opened by ?add or ?edit=, or kept open after a refusal -->
         <section class="lg-card lg-section" id="entry-form" tabindex="-1" aria-labelledby="entry-form-heading" th:if="${admin and formOpen}">
             <h2 id="entry-form-heading" class="lg-card__title" th:text="${form.id == null} ? #{watchlist.form.add.heading} : #{watchlist.form.edit.heading}"></h2>
-            <form id="save-form" data-console-submit class="lg-form" method="post" th:action="@{/console/watchlist/entries}">
+            <form id="save-form" data-console-submit class="lg-form" method="post" th:action="@{/console/watchlist/entries}"><input type="hidden" name="project" th:if="${watchlistProject != null}" th:value="${watchlistProject}">
                 <input type="hidden" name="revision" th:value="${revision}">
                 <input type="hidden" name="id" th:if="${form.id != null}" th:value="${form.id}">
                 <div class="lg-field">
@@ -115,7 +115,7 @@
                 </div>
                 <div class="lg-actions">
                     <button type="submit" class="lg-btn lg-btn--primary" th:text="${form.id == null} ? #{watchlist.form.add.submit} : #{watchlist.form.save.submit}"></button>
-                    <a class="lg-btn" th:href="@{/console/watchlist}" th:text="#{watchlist.form.cancel}"></a>
+                    <a class="lg-btn" th:href="@{/console/watchlist} + ${pq1}" th:text="#{watchlist.form.cancel}"></a>
                 </div>
             </form>
         </section>
@@ -124,7 +124,7 @@
         <section class="lg-card lg-section" id="import" tabindex="-1" aria-labelledby="import-heading" th:if="${admin and importOpen and preview == null}">
             <h2 id="import-heading" class="lg-card__title" th:text="#{watchlist.import.heading}"></h2>
             <p class="lg-text-muted" th:text="#{watchlist.import.intro}"></p>
-            <form id="import-form" data-console-submit class="lg-form" method="post" enctype="multipart/form-data" th:action="@{/console/watchlist/import/preview}">
+            <form id="import-form" data-console-submit class="lg-form" method="post" enctype="multipart/form-data" th:action="@{/console/watchlist/import/preview}"><input type="hidden" name="project" th:if="${watchlistProject != null}" th:value="${watchlistProject}">
                 <div class="lg-field">
                     <label class="lg-field__label" for="pasted" th:text="#{watchlist.import.paste}"></label>
                     <textarea class="lg-textarea lg-textarea--mono" id="pasted" name="pasted" rows="6" spellcheck="false" aria-describedby="pasted-hint"></textarea>
@@ -138,7 +138,7 @@
                 </div>
                 <div class="lg-actions">
                     <button type="submit" class="lg-btn lg-btn--primary" th:text="#{watchlist.import.submit}"></button>
-                    <a class="lg-btn" th:href="@{/console/watchlist}" th:text="#{watchlist.form.cancel}"></a>
+                    <a class="lg-btn" th:href="@{/console/watchlist} + ${pq1}" th:text="#{watchlist.form.cancel}"></a>
                 </div>
             </form>
         </section>
@@ -147,12 +147,12 @@
         <div class="lg-empty" id="no-entries" th:if="${total == 0}">
             <h2 class="lg-empty__title" th:text="#{watchlist.none}"></h2>
             <p class="lg-empty__text" th:text="#{watchlist.none.text}"></p>
-            <p th:if="${admin and !formOpen and !importOpen and preview == null}"><a class="lg-btn lg-btn--primary" th:href="@{/console/watchlist(add=1)} + '#entry-form'" th:text="#{watchlist.add}"></a></p>
+            <p th:if="${admin and !formOpen and !importOpen and preview == null}"><a class="lg-btn lg-btn--primary" th:href="@{/console/watchlist(add=1)} + ${pqa} + '#entry-form'" th:text="#{watchlist.add}"></a></p>
         </div>
 
         <th:block th:if="${total > 0}">
             <form class="lg-filters" id="watchlist-filters" method="get" role="search" th:action="@{/console/watchlist}"
-                  th:aria-label="#{watchlist.filters.aria}">
+                  th:aria-label="#{watchlist.filters.aria}"><input type="hidden" name="project" th:if="${watchlistProject != null}" th:value="${watchlistProject}">
                 <input class="lg-input lg-filters__search" type="search" name="q" th:value="${filters.q}" autocomplete="off"
                        th:placeholder="#{watchlist.search.placeholder}" th:aria-label="#{watchlist.search.aria}">
                 <select class="lg-select" name="class" th:aria-label="#{watchlist.filter.class}">
@@ -165,7 +165,7 @@
                     <option value="off" th:selected="${filters.status == 'off'}" th:text="#{watchlist.filter.status.off}"></option>
                 </select>
                 <button type="submit" class="lg-btn lg-btn--small" th:text="#{history.filter}"></button>
-                <a class="lg-btn lg-btn--link" id="watchlist-reset" th:if="${filters.active()}" th:href="@{/console/watchlist}" th:text="#{history.reset}"></a>
+                <a class="lg-btn lg-btn--link" id="watchlist-reset" th:if="${filters.active()}" th:href="@{/console/watchlist} + ${pq1}" th:text="#{history.reset}"></a>
             </form>
 
             <div class="lg-empty" id="no-matches" th:if="${rows.isEmpty()}">
@@ -202,7 +202,7 @@
                         <td class="lg-nowrap"><code class="lg-code" th:if="${row.serialNumber != null}" th:text="${row.serialNumber}"></code><span class="lg-text-muted" th:if="${row.serialNumber == null}">&mdash;</span></td>
                         <td class="lg-wrap"><span th:if="${row.note != null and !row.note.isEmpty()}" th:text="${row.note}"></span><span class="lg-text-muted" th:if="${row.note == null or row.note.isEmpty()}">&mdash;</span></td>
                         <td>
-                            <form data-console-submit class="lg-inline" method="post" th:if="${admin}" th:action="@{/console/watchlist/entries/{id}/toggle(id=${row.id})}">
+                            <form data-console-submit class="lg-inline" method="post" th:if="${admin}" th:action="@{/console/watchlist/entries/{id}/toggle(id=${row.id})}"><input type="hidden" name="project" th:if="${watchlistProject != null}" th:value="${watchlistProject}">
                                 <input type="hidden" name="revision" th:value="${revision}">
                                 <button type="submit" class="lg-switch" role="switch" th:classappend="${row.enabled} ? 'lg-switch--on'"
                                         th:attr="aria-checked=${row.enabled},aria-label=#{watchlist.switch.aria(${row.mark})}"></button>
@@ -211,9 +211,9 @@
                                   th:attr="aria-label=${row.enabled} ? #{watchlist.status.enabled} : #{watchlist.status.disabled}"></span>
                         </td>
                         <td class="lg-nowrap" th:if="${admin}">
-                            <a class="lg-btn lg-btn--small" th:href="@{/console/watchlist(edit=${row.id})} + '#entry-form'" th:text="#{watchlist.edit}"
+                            <a class="lg-btn lg-btn--small" th:href="@{/console/watchlist(edit=${row.id})} + ${pqa} + '#entry-form'" th:text="#{watchlist.edit}"
                                th:aria-label="#{watchlist.edit.aria(${row.mark})}"></a>
-                            <form data-console-submit class="lg-inline" method="post" th:action="@{/console/watchlist/entries/{id}/delete(id=${row.id})}">
+                            <form data-console-submit class="lg-inline" method="post" th:action="@{/console/watchlist/entries/{id}/delete(id=${row.id})}"><input type="hidden" name="project" th:if="${watchlistProject != null}" th:value="${watchlistProject}">
                                 <input type="hidden" name="revision" th:value="${revision}">
                                 <button type="submit" class="lg-btn lg-btn--small" th:text="#{watchlist.delete}"
                                         th:aria-label="#{watchlist.delete.aria(${row.mark})}"></button>
@@ -227,7 +227,7 @@
             <div class="lg-pager" role="group" th:aria-label="#{console.pagination}">
                 <p class="lg-small lg-text-muted" id="entry-count"
                    th:text="${filters.active()} ? #{watchlist.count.shown(${#strings.toString(rows.size())}, ${#strings.toString(total)})} : #{watchlist.count(${#strings.toString(total)}, ${#strings.toString(enabledCount)}, ${#strings.toString(limits.maxEntries)})}"></p>
-                <a class="lg-btn lg-btn--small" id="export" th:href="@{/console/watchlist/export.csv}">
+                <a class="lg-btn lg-btn--small" id="export" th:href="@{/console/watchlist/export.csv} + ${pq1}">
                     <svg class="lg-icon lg-btn__icon" aria-hidden="true" focusable="false"><use href="#lg-i-download"/></svg>
                     <th:block th:text="#{watchlist.export}"></th:block>
                 </a>

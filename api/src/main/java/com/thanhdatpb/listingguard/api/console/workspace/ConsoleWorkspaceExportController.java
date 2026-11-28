@@ -118,7 +118,7 @@ public class ConsoleWorkspaceExportController {
     }
 
     private SellerAccount account(Actor actor, UUID id) {
-        return accounts.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return access.account(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     // ------------------------------------------------------------------ the form
@@ -138,7 +138,7 @@ public class ConsoleWorkspaceExportController {
     private void fillForm(Model model, Actor actor, SellerAccount selected, String status, String owner, String query, String error) {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         List<AccountOption> options = new ArrayList<>();
-        for (SellerAccount a : accounts.list(actor.clientId())) {
+        for (SellerAccount a : access.accounts(actor)) {
             if (a.marketplace() == Marketplace.AMAZON && a.enabled()) {
                 options.add(new AccountOption(a.id(), a.name(), labels.format(a.exportFormat().name())));
             }
@@ -195,7 +195,7 @@ public class ConsoleWorkspaceExportController {
         String query = params.getFirst("q") == null ? "" : params.getFirst("q");
         if (accountId == null && !ids.isEmpty()) {
             // a selection of the list: its account is the account of its listings, and a selection of several is refused
-            Map<UUID, Listing> found = listings.findMany(actor.clientId(), ids);
+            Map<UUID, Listing> found = access.listings(actor, ids);
             List<UUID> accountsOf = found.values().stream().map(Listing::accountId).distinct().toList();
             if (accountsOf.size() > 1) {
                 fillForm(model, actor, null, status, owner, query, labels.error("export.accounts"));
@@ -335,7 +335,7 @@ public class ConsoleWorkspaceExportController {
     @PostMapping("/listings/{id}/posted")
     public String posted(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, RedirectAttributes redirect) {
         Actor actor = actor(user);
-        listings.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         WorkspaceExports.PostOutcome outcome = exports.markPosted(actor, id);
         switch (outcome.result()) {
             case UNKNOWN -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -350,7 +350,7 @@ public class ConsoleWorkspaceExportController {
     @PostMapping("/listings/{id}/live")
     public String live(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, RedirectAttributes redirect) {
         Actor actor = actor(user);
-        listings.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         try {
             boolean done = exports.markLive(actor, id);
             redirect.addFlashAttribute(done ? "notice" : "error", messages.get(done ? "workspace.live.done" : "workspace.live.no"));

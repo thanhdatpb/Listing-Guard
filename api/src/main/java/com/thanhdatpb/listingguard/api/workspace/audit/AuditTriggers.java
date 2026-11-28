@@ -55,8 +55,10 @@ public class AuditTriggers {
             if (store.hasOpenRun(account.clientId(), account.accountId())) {
                 continue;
             }
-            Context now = cache.computeIfAbsent(account.clientId() + "|" + account.marketplace(),
-                    k -> contexts.of(account.clientId(), account.marketplace()));
+            // ADR-066: the watchlist of a project is part of the context of its accounts, so the context is read once for each client, marketplace
+            // and project
+            Context now = cache.computeIfAbsent(account.clientId() + "|" + account.marketplace() + "|" + account.projectId(),
+                    k -> contexts.of(account.clientId(), account.marketplace(), account.projectId()));
             Optional<Run> last = store.lastFinished(account.clientId(), account.accountId());
             Reason reason = last.isEmpty() ? Reason.IMPORT : reasonOf(last.get(), now);
             if (reason != null) {

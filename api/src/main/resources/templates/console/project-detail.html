@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${project.name()}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- One project (ADR-066): its record, switching it off, and its settings (typed key and value: a later change adds a key, never a column).
+     No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('projects')}"></header>
+<main class="lg-page" id="project-page" th:attr="data-project=${project.id()}">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${project.name()}, subtitle=#{project.detail.intro}, crumb=null, trail=${trail}, actions=null)}"></th:block>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <section class="lg-card lg-section" aria-labelledby="project-record-heading">
+        <h2 id="project-record-heading" class="lg-card__title" th:text="#{project.record}"></h2>
+        <ul class="lg-kv">
+            <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{project.status}"></span><span class="lg-kv__value"><span th:replace="~{console/components/page :: statusChip(${project.enabled()} ? 'success' : 'warning', ${project.enabled()} ? #{project.on} : #{project.off})}"></span></span></li>
+            <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{project.accounts}"></span><span class="lg-kv__value lg-num" th:text="${summary.accounts()}"></span></li>
+            <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{project.brands}"></span><span class="lg-kv__value lg-num" th:text="${summary.brands()}"></span></li>
+            <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{project.members}"></span><span class="lg-kv__value lg-num" th:text="${summary.members()}"></span></li>
+        </ul>
+        <form class="lg-form" method="post" th:action="@{/console/projects/{id}(id=${project.id()})}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="edit-name" th:text="#{project.name}"></label>
+                <input class="lg-input" type="text" id="edit-name" name="name" required th:maxlength="${nameMax}" th:value="${project.name()}">
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="edit-code" th:text="#{project.code}"></label>
+                <input class="lg-input" type="text" id="edit-code" name="code" required th:maxlength="${codeMax}" th:value="${project.code()}">
+                <p class="lg-field__hint" th:text="#{project.code.hint}"></p>
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="edit-description" th:text="#{project.description}"></label>
+                <input class="lg-input" type="text" id="edit-description" name="description" th:maxlength="${descriptionMax}" th:value="${project.description()}">
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label"><input type="checkbox" name="enabled" value="on" th:checked="${project.enabled()}"> <span th:text="#{project.enabled}"></span></label>
+                <p class="lg-field__hint" th:text="#{project.enabled.hint}"></p>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--primary" th:text="#{project.save}"></button></div>
+        </form>
+    </section>
+
+    <section class="lg-card lg-section" id="project-settings" aria-labelledby="project-settings-heading">
+        <h2 id="project-settings-heading" class="lg-card__title" th:text="#{project.settings}"></h2>
+        <p class="lg-text-muted" th:text="#{project.settings.intro}"></p>
+        <form class="lg-form" method="post" th:action="@{/console/projects/{id}/settings(id=${project.id()})}">
+            <div class="lg-field" th:each="s : ${settings}">
+                <th:block th:if="${s.type() == 'ENUM'}">
+                    <label class="lg-field__label" th:for="${'setting-' + s.key()}" th:text="${s.label()}"></label>
+                    <select class="lg-select" th:id="${'setting-' + s.key()}" th:name="${s.key()}">
+                        <option th:each="o : ${s.options()}" th:value="${o[0]}" th:selected="${o[0] == s.value()}" th:text="${o[1]}"></option>
+                    </select>
+                </th:block>
+                <th:block th:if="${s.type() == 'BOOLEAN'}">
+                    <label class="lg-field__label"><input type="checkbox" th:name="${s.key()}" value="true" th:checked="${s.value() == 'true'}"> <span th:text="${s.label()}"></span></label>
+                </th:block>
+                <th:block th:if="${s.type() != 'ENUM' and s.type() != 'BOOLEAN'}">
+                    <label class="lg-field__label" th:for="${'setting-' + s.key()}" th:text="${s.label()}"></label>
+                    <input class="lg-input" type="text" th:id="${'setting-' + s.key()}" th:name="${s.key()}" th:value="${s.value()}" maxlength="500">
+                </th:block>
+                <p class="lg-field__hint" th:text="${s.hint()}"></p>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--primary" th:text="#{project.settings.save}"></button></div>
+        </form>
+    </section>
+
+    <p class="lg-actions">
+        <a class="lg-btn" th:href="@{/console/project-members(project=${project.id()})}" th:text="#{nav.project.members}"></a>
+        <a class="lg-btn" th:href="@{/console/project-brands(project=${project.id()})}" th:text="#{nav.project.brands}"></a>
+        <a class="lg-btn" th:href="@{/console/projects}" th:text="#{project.back}"></a>
+    </p>
+</main>
+</body>
+</html>

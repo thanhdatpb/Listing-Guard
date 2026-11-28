@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.console.project.ProjectViews;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
@@ -25,6 +26,10 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.AuditView;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +38,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.ContentDisposition;
@@ -85,7 +91,21 @@ public class ConsoleWorkspaceController {
                               int columns, boolean current) {
     }
 
-    public record AccountRow(SellerAccount account, String marketplace, String formatLabel, long listings, List<TemplateRow> templates, boolean etsy) {
+    public record AccountRow(SellerAccount account, String marketplace, String formatLabel, long listings, List<TemplateRow> templates, boolean etsy,
+                             boolean manage, String projectName, String brandName) {
+
+        /** A row as it was before the projects (ADR-066): the person may manage it when they are an ADMIN, which the page decides. */
+        public AccountRow(SellerAccount account, String marketplace, String formatLabel, long listings, List<TemplateRow> templates, boolean etsy) {
+            this(account, marketplace, formatLabel, listings, templates, etsy, true, null, null);
+        }
+    }
+
+    /** An entry of a select of the accounts page. */
+    public record Choice(String value, String label) {
+    }
+
+    /** The brands of one project, for the select of a form. */
+    public record BrandGroup(String projectId, String project, List<Choice> brands, List<String> names) {
     }
 
     private final WorkspaceAccess access;
@@ -95,6 +115,19 @@ public class ConsoleWorkspaceController {
     private final TemplateService templateService;
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
+    /** The projects (ADR-066); null while they are off, and then the pages are what they were. */
+    private ProjectService projects;
+
+    @Autowired(required = false)
+    void setProjects(ProjectService projects) {
+        this.projects = projects;
+    }
+
+    private String projectNameOf(Actor actor, SellerAccount account) {
+        return account.projectId() == null ? null : access.projects().visibleProjects(actor).stream()
+                .filter(p -> p.id().equals(account.projectId())).map(p -> p.name()).findFirst().orElse(null);
+    }
+
     /** The background audit's parts (ADR-061); empty while the audit is off, and then the pages are what they were. */
     private ObjectProvider<WorkspaceAuditViews> auditViews;
     private ObjectProvider<AuditStore> auditStore;
@@ -159,10 +192,12 @@ public class ConsoleWorkspaceController {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         String owner = params.getOrDefault("owner", "");
         UUID ownerId = "me".equals(owner) ? actor.accountId() : uuid(owner);
+        // ADR-066: the projects of the reader (and the one they chose); empty while the projects are off, and then the filter reads the whole client
+        Optional<ProjectAccess.Scope> scope = access.scope(actor, params.get("project"));
         ListingFilter filter = new ListingFilter(uuid(params.get("account")),
                 WorkspaceTypes.parse(Marketplace.class, params.get("marketplace")).orElse(null),
                 WorkspaceTypes.parse(ListingStatus.class, params.get("status")).orElse(null), ownerId, "none".equals(owner),
-                params.getOrDefault("q", "").strip());
+                params.getOrDefault("q", "").strip()).within(scope.map(ProjectAccess.Scope::effective).orElse(null));
         int pageNumber = 0;
         try {
             pageNumber = Math.max(0, Integer.parseInt(params.getOrDefault("page", "0")));
@@ -184,7 +219,8 @@ public class ConsoleWorkspaceController {
                     s.parentSku(), audit == null ? null : audit.of(auditOf.get(s.id())).code(),
                     audit == null ? null : audit.of(auditOf.get(s.id())).label()));
         }
-        List<SellerAccount> sellerAccounts = accounts.list(actor.clientId());
+        List<SellerAccount> sellerAccounts = scope.isEmpty() ? accounts.list(actor.clientId())
+                : access.accounts(actor).stream().filter(a -> scope.get().effective().contains(a.projectId())).toList();
         List<String[]> statuses = new ArrayList<>();
         for (ListingStatus status : ListingStatus.values()) {
             statuses.add(new String[] {status.name(), labels.status(status)});
@@ -200,7 +236,8 @@ public class ConsoleWorkspaceController {
         model.addAttribute("filterStatus", filter.status() == null ? "" : filter.status().name());
         model.addAttribute("filterOwner", owner);
         model.addAttribute("filterQuery", filter.query());
-        model.addAttribute("filtered", !filter.equals(ListingFilter.none()) && (filter.accountId() != null || filter.marketplace() != null
+        scope.ifPresent(found -> ProjectViews.fill(model, found, "/console/workspace", messages));
+        model.addAttribute("filtered", !filter.within(null).equals(ListingFilter.none()) && (filter.accountId() != null || filter.marketplace() != null
                 || filter.status() != null || filter.owner() != null || filter.noOwner() || !filter.query().isEmpty()) || check != null);
         if (audit != null) {
             List<String[]> checks = new ArrayList<>();
@@ -237,7 +274,7 @@ public class ConsoleWorkspaceController {
     public String detail(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, Model model, HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
-        Listing listing = listings.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();
         SellerAccount account = accounts.find(actor.clientId(), listing.accountId()).orElseThrow();
@@ -279,10 +316,14 @@ public class ConsoleWorkspaceController {
         model.addAttribute("updated", ConsoleDates.dateTime(messages, listing.updatedAt()));
         model.addAttribute("children", listing.sku() == null ? List.of() : listings.children(actor.clientId(), listing.accountId(), listing.sku()));
         model.addAttribute("parent", listing.parentSku() == null ? null : listings.existing(actor.clientId(), listing.accountId(), List.of(listing.parentSku())).get(listing.parentSku()));
-        model.addAttribute("clonedFrom", listing.clonedFrom() == null ? null : listings.find(actor.clientId(), listing.clonedFrom()).orElse(null));
+        model.addAttribute("clonedFrom", listing.clonedFrom() == null ? null : access.listing(actor, listing.clonedFrom()).orElse(null));
         model.addAttribute("customization", listings.customization(actor.clientId(), listing.accountId(), listing.sku()).orElse(null));
-        model.addAttribute("admin", actor.admin());
-        model.addAttribute("canEdit", access.canEdit(actor, listing.ownerAccountId()));
+        // ADR-066: with the projects on, "admin" is what the person may do in this listing's project (the responsible person, deleting); off: an ADMIN
+        model.addAttribute("admin", access.canChangeOwner(actor, listing.accountId()));
+        model.addAttribute("canEdit", access.canEdit(actor, listing.accountId(), listing.ownerAccountId()));
+        if (access.projects() != null) {
+            model.addAttribute("brandName", account.brand());
+        }
         releaseViews.fill(model, actor, listing, account);
         WorkspaceAuditViews audit = auditViews == null ? null : auditViews.getIfAvailable();
         if (audit != null) {
@@ -311,14 +352,15 @@ public class ConsoleWorkspaceController {
     @PostMapping("/listings/{id}/owner")
     public String changeOwner(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam(defaultValue = "") String owner,
                               @RequestParam long version, RedirectAttributes redirect) {
-        Actor actor = admin(user);
+        Actor actor = actor(user);
+        Listing target = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!access.canChangeOwner(actor, target.accountId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         UUID ownerId = uuid(owner);
-        if (ownerId != null && !roles.emails(actor.clientId()).containsKey(ownerId)) {
+        if (ownerId != null && (!roles.emails(actor.clientId()).containsKey(ownerId) || !access.mayBeResponsible(actor, target.accountId(), ownerId))) {
             redirect.addFlashAttribute("error", new WorkspaceLabels(messages).error("owner.unknown"));
             return "redirect:/console/workspace/listings/" + id;
-        }
-        if (listings.find(actor.clientId(), id).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if (listings.changeOwner(actor.clientId(), id, ownerId, version, actor.accountId())) {
             redirect.addFlashAttribute("notice", messages.get("workspace.detail.owner.saved"));
@@ -331,9 +373,10 @@ public class ConsoleWorkspaceController {
     @PostMapping("/listings/{id}/delete")
     public String delete(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam long version,
                          RedirectAttributes redirect) {
-        Actor actor = admin(user);
-        if (listings.find(actor.clientId(), id).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        Actor actor = actor(user);
+        Listing target = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!access.canChangeOwner(actor, target.accountId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (listings.softDelete(actor.clientId(), id, version, actor.accountId())) {
             redirect.addFlashAttribute("notice", messages.get("workspace.detail.deleted"));
@@ -351,7 +394,8 @@ public class ConsoleWorkspaceController {
         Actor actor = actor(user);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         List<AccountRow> rows = new ArrayList<>();
-        for (SellerAccount account : accounts.list(actor.clientId())) {
+        ProjectAccess rules = access.projects();
+        for (SellerAccount account : access.accounts(actor)) {
             List<TemplateRow> versions = new ArrayList<>();
             Map<TemplateKind, Integer> newest = new LinkedHashMap<>();
             List<Template> all = templates.list(actor.clientId(), account.id());
@@ -363,11 +407,33 @@ public class ConsoleWorkspaceController {
                         t.fileSha256() == null ? null : t.fileSha256().substring(0, 12), ConsoleDates.dateTime(messages, t.createdAt()),
                         t.hasFile(), t.columns().size(), t.version() == newest.get(t.kind())));
             }
-            rows.add(new AccountRow(account, labels.marketplace(account.marketplace()), labels.format(account.exportFormat().name()), listings.count(actor.clientId(), account.id()),
-                    versions, account.marketplace() == Marketplace.ETSY));
+            boolean etsy = account.marketplace() == Marketplace.ETSY;
+            rows.add(rules == null
+                    ? new AccountRow(account, labels.marketplace(account.marketplace()), labels.format(account.exportFormat().name()), listings.count(actor.clientId(), account.id()),
+                            versions, etsy)
+                    : new AccountRow(account, labels.marketplace(account.marketplace()), labels.format(account.exportFormat().name()), listings.count(actor.clientId(), account.id()),
+                            versions, etsy, access.canManage(actor, account.id()), projectNameOf(actor, account), account.brand()));
         }
         model.addAttribute("rows", rows);
-        model.addAttribute("admin", actor.admin());
+        model.addAttribute("admin", access.canManageSomewhere(actor));
+        access.scope(actor, null).ifPresent(found -> {
+            ProjectViews.fill(model, found, "/console/workspace/accounts", messages);
+            List<Choice> places = new ArrayList<>();
+            List<BrandGroup> groups = new ArrayList<>();
+            for (var project : found.projects()) {
+                if (project.enabled() && rules.can(actor, Operation.MANAGE_ACCOUNTS, project.id(), null)) {
+                    places.add(new Choice(project.id().toString(), project.name()));
+                    List<Choice> brands = new ArrayList<>();
+                    projects.brands(actor, project.id()).stream().filter(b -> b.enabled())
+                            .forEach(b -> brands.add(new Choice(b.id().toString(), b.name() + " (" + b.code() + ")")));
+                    groups.add(new BrandGroup(project.id().toString(), project.name(), brands, projects.brands(actor, project.id()).stream().filter(b -> b.enabled()).map(b -> b.name()).toList()));
+                }
+            }
+            model.addAttribute("accountProjects", places);
+            model.addAttribute("brandGroups", groups);
+
+            model.addAttribute("unbranded", found.projects().stream().mapToLong(p -> projects.accountsWithoutBrand(actor, p.id()).size()).sum());
+        });
         model.addAttribute("marketplaces", List.of(new String[] {"AMAZON", labels.marketplace(Marketplace.AMAZON)},
                 new String[] {"ETSY", labels.marketplace(Marketplace.ETSY)}));
         model.addAttribute("formats", List.of(new String[] {"XLSM", labels.format("XLSM")}, new String[] {"TXT", labels.format("TXT")}));
@@ -377,19 +443,31 @@ public class ConsoleWorkspaceController {
     @PostMapping("/accounts")
     public String createAccount(@AuthenticationPrincipal ConsoleUser user, @RequestParam String name, @RequestParam String marketplace,
                                 @RequestParam(defaultValue = "") String brand, @RequestParam(defaultValue = "XLSM") String exportFormat,
+                                @RequestParam(defaultValue = "") String project, @RequestParam(defaultValue = "") String brandId,
                                 RedirectAttributes redirect) {
-        Actor actor = admin(user);
+        Actor actor = projects == null ? admin(user) : actor(user);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         try {
             Marketplace m = WorkspaceTypes.parse(Marketplace.class, marketplace).orElseThrow(() -> new WorkspaceException("marketplace.unknown"));
             ExportFormat format = WorkspaceTypes.parse(ExportFormat.class, exportFormat).orElse(ExportFormat.XLSM);
-            SellerAccount created = accounts.create(actor.clientId(), m, name, brand, format);
+            SellerAccount created;
+            if (projects == null) {
+                created = accounts.create(actor.clientId(), m, name, brand, format);
+            } else {
+                UUID projectId = uuid(project);
+                if (projectId == null || access.projects().visibleProjects(actor).stream().noneMatch(p -> p.id().equals(projectId))) {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                }
+                created = projects.createAccount(actor, m, name, format, projectId, uuid(brandId));
+            }
             if (m == Marketplace.ETSY) {
                 templateService.ensureEtsy(actor.clientId(), created.id());
             }
             redirect.addFlashAttribute("notice", messages.get("workspace.accounts.created"));
         } catch (WorkspaceException e) {
             redirect.addFlashAttribute("error", labels.error(e.code()));
+        } catch (ProjectException e) {
+            redirect.addFlashAttribute("error", messages.get("project.error." + e.code()));
         }
         return "redirect:/console/workspace/accounts";
     }
@@ -397,17 +475,37 @@ public class ConsoleWorkspaceController {
     @PostMapping("/accounts/{id}")
     public String updateAccount(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam String name,
                                 @RequestParam(defaultValue = "") String brand, @RequestParam(defaultValue = "XLSM") String exportFormat,
-                                @RequestParam(defaultValue = "") String enabled, RedirectAttributes redirect) {
-        Actor actor = admin(user);
+                                @RequestParam(defaultValue = "") String enabled, @RequestParam(defaultValue = "") String project,
+                                @RequestParam(defaultValue = "") String brandId, @RequestParam(required = false) String brandName,
+                                RedirectAttributes redirect) {
+        Actor actor = projects == null ? admin(user) : actor(user);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         try {
             ExportFormat format = WorkspaceTypes.parse(ExportFormat.class, exportFormat).orElse(ExportFormat.XLSM);
+            SellerAccount current = access.account(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (projects != null) {
+                if (!access.canManage(actor, id)) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+                }
+                // the free-text brand follows the brand row (ADR-066): the form has no such field
+                brand = current.brand() == null ? "" : current.brand();
+            }
             if (!accounts.update(actor.clientId(), id, name, brand, format, "on".equals(enabled) || "true".equals(enabled))) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            if (projects != null && (!project.isBlank() || !brandId.isBlank() || brandName != null)) {
+                if (uuid(brandId) == null && brandName != null) {
+                    // the field of the form is a name (or a short code) typed or picked from the one list of the project, not a select for each account
+                    projects.assignAccountByBrandName(actor, id, uuid(project), brandName);
+                } else {
+                    projects.assignAccount(actor, id, uuid(project), uuid(brandId));
+                }
             }
             redirect.addFlashAttribute("notice", messages.get("workspace.accounts.saved"));
         } catch (WorkspaceException e) {
             redirect.addFlashAttribute("error", labels.error(e.code()));
+        } catch (ProjectException e) {
+            redirect.addFlashAttribute("error", messages.get("project.error." + e.code()));
         }
         return "redirect:/console/workspace/accounts";
     }
@@ -415,8 +513,11 @@ public class ConsoleWorkspaceController {
     /** The original file of a template, byte for byte (an ADMIN's download: it may hold the seller's own data). */
     @GetMapping("/templates/{id}/file")
     public ResponseEntity<byte[]> templateFile(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id) {
-        Actor actor = admin(user);
+        Actor actor = actor(user);
         Template template = templates.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!access.canManage(actor, template.accountId())) {
+            throw new ResponseStatusException(access.account(actor, template.accountId()).isPresent() ? HttpStatus.FORBIDDEN : HttpStatus.NOT_FOUND);
+        }
         byte[] bytes = templates.fileBytes(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String extension = "XLSM".equals(template.sourceFormat()) ? "xlsm" : "xlsx";
         return ResponseEntity.ok()

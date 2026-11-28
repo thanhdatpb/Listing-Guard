@@ -38,7 +38,7 @@ Từ [ADR-065](../adr/ADR-065-console-ui-foundation-and-performance-budget.md), 
 | | `kpiCard(id, label, value, valueClass, note, extra)` | Một con số và nó đếm gì |
 | | `tabs(id, label, tabs, current)` | Chuyển giữa các cách xem (liên kết, địa chỉ nói tab nào đang mở) |
 | | `stepper(label, steps, current)` | Luồng nhiều bước |
-| | `scopeSwitcher(id, action, name, current, currentLabel, options)` | Khung cho bộ chọn project (P-1); `options` rỗng thì chỉ hiện tên phạm vi |
+| | `scopeSwitcher(id, action, name, current, currentLabel, options)` | Bộ chọn project (ADR-066); `options` rỗng thì chỉ hiện tên phạm vi. Thuộc tính model `scopeKeep` (tuỳ chọn, một map) đặt lại các trường của trang thành input ẩn để đổi phạm vi không mất chúng. `ProjectViews.fill` đổ `projectsOn`, `projectScope*` vào model; trang dùng `workspace-fragments :: projectScope` |
 | `data.html` | `filterBar(id, action, target, label, fields, filtered, resetHref)` | Form lọc GET; có `target` thì htmx đổi khối kết quả và đẩy địa chỉ (`hx-push-url`) |
 | | `dataTable(id, caption, scroll, dense, head, body)`, `selectAllHeader`, `rowSelect(name, value, label)`, `sortHeader(label, href, dir, target)` | Bảng có tiêu đề dính, chọn dòng, sắp xếp |
 | | `selectionBar(id, label, total, pageCount, filterAllowed, actions)` | Thanh thao tác hàng loạt: chọn cả trang, chọn "tất cả theo bộ lọc" |
