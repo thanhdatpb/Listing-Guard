@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
  * page writes the address with {@code ?v=}{@link BrandAssets#version()}, which hashes these same bytes.
  */
 @Controller
+@io.swagger.v3.oas.annotations.Hidden
 public class BrandStyleController {
 
     private static final MediaType CSS = new MediaType("text", "css", StandardCharsets.UTF_8);
