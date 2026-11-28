@@ -386,6 +386,17 @@ public class AuditStore {
         return new StateCounts(n[0], n[1], n[2], n[3], n[4], n[5]);
     }
 
+    /**
+     * How many live listings of the client have a new risk nobody has seen (optionally only those of one person): the same figure as {@code counts(...).newRisk()}, from the
+     * index of the new risks (V62) instead of a count of every listing of the client. The menu of the workspace mode asks for it on every page (ADR-065).
+     */
+    public long newRiskCount(UUID clientId, UUID ownerId) {
+        String owner = ownerId == null ? "" : " AND l.owner_account_id = ?";
+        Object[] args = ownerId == null ? new Object[] {clientId} : new Object[] {clientId, ownerId};
+        return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_listing_audit a JOIN workspace_listing l ON l.id = a.listing_id AND l.client_id = a.client_id "
+                + "WHERE a.client_id = ? AND a.state = 'NEW_RISK' AND l.deleted_at IS NULL" + owner, Long.class, args);
+    }
+
     /** The most recent time a listing of the client was audited, or null. */
     public Instant lastAuditedAt(UUID clientId) {
         return instant(jdbc.queryForObject("SELECT max(audited_at) FROM workspace_listing_audit WHERE client_id = ?", OffsetDateTime.class, clientId));

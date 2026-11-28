@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Synthetic data for the Console performance budget (ADR-065): one client "perfsynth" with 30 seller accounts and 100,000 workspace
+# listings, a background-audit state for most of them, ten Console accounts and a few thousand checks over the last eight weeks, so the
+# list, a listing page and the home page are measured on a table of a realistic size.
+#
+#   eval "$(scripts/test-db-local.sh)"        # a local PostgreSQL 16 with pgvector and a NEW database (lg_test_*)
+#   <start the API once against that database so Flyway makes the schema, e.g. ./mvnw -pl api spring-boot:run>
+#   scripts/seed-perf-data.sh                  # reads LG_TEST_JDBC_URL; or --database lg_perf_x --port 54329
+#   scripts/measure-console-pages.sh --help    # then measure
+#
+# What it never does: it writes only rows of the client "perfsynth" (and its children), it refuses a host that is not this machine and a
+# database whose name does not start with lg_test_ or lg_perf_, and it never reads or changes the rows of any other client. The text is made
+# of invented words ("Synthetic Amber Mug 00042"): no real listing, brand or buyer. Run it again with --replace to delete the client
+# "perfsynth" and its rows first.
+#
+# Options: --host H (default 127.0.0.1), --port N (default 54329), --database D (default: the one of LG_TEST_JDBC_URL), --user U
+# (default listingguard), --listings N (100000), --accounts N (30), --checks N (20000), --replace, -h.
+# The password is read from LG_TEST_JDBC_PASSWORD (default listingguard), only for this process.
+set -euo pipefail
+
+HOST=127.0.0.1
+PORT="${LG_TEST_PGPORT:-54329}"
+DB=""
+USER_NAME="${LG_TEST_JDBC_USER:-listingguard}"
+LISTINGS=100000
+ACCOUNTS=30
+CHECKS=20000
+REPLACE=0
+
+if [ -n "${LG_TEST_JDBC_URL:-}" ]; then
+  # jdbc:postgresql://127.0.0.1:54329/lg_test_20261128_120519
+  rest="${LG_TEST_JDBC_URL#jdbc:postgresql://}"
+  HOST="${rest%%[:/]*}"
+  hostport="${rest%%/*}"
+  case "$hostport" in *:*) PORT="${hostport##*:}" ;; esac
+  DB="${rest#*/}"
+  DB="${DB%%\?*}"
+fi
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --host) HOST="${2:?}"; shift ;;
+    --port) PORT="${2:?}"; shift ;;
+    --database) DB="${2:?}"; shift ;;
+    --user) USER_NAME="${2:?}"; shift ;;
+    --listings) LISTINGS="${2:?}"; shift ;;
+    --accounts) ACCOUNTS="${2:?}"; shift ;;
+    --checks) CHECKS="${2:?}"; shift ;;
+    --replace) REPLACE=1 ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+case "$HOST" in
+  127.0.0.1|localhost|::1) ;;
+  *) echo "seed-perf-data: refusing host '$HOST': only this machine (127.0.0.1) is allowed" >&2; exit 1 ;;
+esac
+[ -n "$DB" ] || { echo "seed-perf-data: no database: run eval \"\$(scripts/test-db-local.sh)\" first or pass --database" >&2; exit 1; }
+case "$DB" in
+  lg_test_*|lg_perf_*) ;;
+  *) echo "seed-perf-data: refusing database '$DB': the name must start with lg_test_ or lg_perf_" >&2; exit 1 ;;
+esac
+for n in "$LISTINGS" "$ACCOUNTS" "$CHECKS"; do
+  case "$n" in ''|*[!0-9]*) echo "seed-perf-data: a count must be a number" >&2; exit 2 ;; esac
+done
+[ "$ACCOUNTS" -ge 1 ] && [ "$ACCOUNTS" -le 99 ] || { echo "seed-perf-data: --accounts is 1 to 99" >&2; exit 2; }
+
+PSQL="$(command -v psql || true)"
+[ -n "$PSQL" ] || PSQL=/usr/lib/postgresql/16/bin/psql
+[ -x "$PSQL" ] || { echo "seed-perf-data: psql not found" >&2; exit 1; }
+export PGPASSWORD="${LG_TEST_JDBC_PASSWORD:-listingguard}"
+sql() { "$PSQL" -h "$HOST" -p "$PORT" -U "$USER_NAME" -d "$DB" -v ON_ERROR_STOP=1 -q "$@"; }
+
+[ "$(sql -At -c "SELECT count(*) FROM information_schema.tables WHERE table_name = 'workspace_listing'")" = "1" ] \
+  || { echo "seed-perf-data: the schema is not there: start the API once against $DB so Flyway runs" >&2; exit 1; }
+
+exists="$(sql -At -c "SELECT count(*) FROM client WHERE name = 'perfsynth'")"
+if [ "$exists" != "0" ]; then
+  if [ "$REPLACE" -ne 1 ]; then
+    echo "seed-perf-data: the client perfsynth exists already; use --replace to delete it and its rows first" >&2
+    exit 1
+  fi
+  echo "seed-perf-data: deleting the client perfsynth and its rows" >&2
+  sql <<'SQL'
+DO $$
+DECLARE cid uuid := (SELECT id FROM client WHERE name = 'perfsynth');
+BEGIN
+  DELETE FROM workspace_listing_audit WHERE client_id = cid;
+  DELETE FROM workspace_listing_history WHERE client_id = cid;
+  DELETE FROM workspace_listing WHERE client_id = cid;
+  DELETE FROM workspace_template WHERE client_id = cid;
+  DELETE FROM workspace_account WHERE client_id = cid;
+  DELETE FROM listing_check WHERE client_id = cid;
+  DELETE FROM account WHERE client_id = cid;
+  DELETE FROM client WHERE id = cid;
+END $$;
+SQL
+fi
+
+echo "seed-perf-data: $LISTINGS listings, $ACCOUNTS seller accounts, $CHECKS checks into $DB ($HOST:$PORT)" >&2
+start="$(date +%s)"
+sql -v listings="$LISTINGS" -v accounts="$ACCOUNTS" -v checks="$CHECKS" <<'SQL'
+BEGIN;
+
+INSERT INTO client (name) VALUES ('perfsynth');
+
+-- Console sign-ins: an ADMIN, a MEMBER and eight people who own listings.
+INSERT INTO account (email, client_id, role)
+SELECT 'perf-admin@example.test', id, 'ADMIN' FROM client WHERE name = 'perfsynth';
+INSERT INTO account (email, client_id, role)
+SELECT 'perf-member@example.test', id, 'MEMBER' FROM client WHERE name = 'perfsynth';
+INSERT INTO account (email, client_id, role)
+SELECT 'perf-owner-' || n || '@example.test', c.id, 'MEMBER' FROM client c, generate_series(1, 8) n WHERE c.name = 'perfsynth';
+
+-- Seller accounts (alternating Amazon and Etsy) and one built-in template each.
+INSERT INTO workspace_account (client_id, marketplace, name, brand)
+SELECT c.id, CASE WHEN n % 3 = 0 THEN 'ETSY' ELSE 'AMAZON' END, 'Perf Account ' || lpad(n::text, 2, '0'), 'Synthetic Brand ' || n
+FROM client c, generate_series(1, :accounts) n WHERE c.name = 'perfsynth';
+
+INSERT INTO workspace_template (client_id, account_id, kind, version, source_format, field_row, first_data_row, header_rows, columns,
+                                header_hash)
+SELECT a.client_id, a.id, CASE WHEN a.marketplace = 'ETSY' THEN 'ETSY_FIELDS' ELSE 'AMAZON_BULK' END, 1, 'BUILTIN', 1, 2,
+       '[]'::jsonb, '[]'::jsonb, repeat('0', 64)
+FROM workspace_account a JOIN client c ON c.id = a.client_id WHERE c.name = 'perfsynth';
+
+-- Listings: a family is a parent and four children. Words are invented.
+WITH ctx AS (
+  SELECT c.id AS client_id,
+         (SELECT array_agg(id ORDER BY name) FROM workspace_account WHERE client_id = c.id) AS accts,
+         (SELECT array_agg(id ORDER BY email) FROM account WHERE client_id = c.id AND email LIKE 'perf-owner-%') AS owners
+  FROM client c WHERE c.name = 'perfsynth'
+), rows AS (
+  SELECT g AS n, ctx.client_id,
+         ctx.accts[1 + (g % :accounts)] AS account_id,
+         ctx.owners[1 + (g % 8)] AS owner_id,
+         (g / :accounts) AS seq
+  FROM ctx, generate_series(1, :listings) g
+), made AS (
+  SELECT r.*, 'PERF-' || lpad((1 + (r.n % :accounts))::text, 2, '0') || '-' || lpad(r.seq::text, 6, '0') AS sku,
+         (ARRAY['Amber','Cobalt','Linen','Sage','Ivory','Slate','Coral','Olive','Plum','Teal'])[1 + (r.n % 10)] AS w1,
+         (ARRAY['Mug','Tote Bag','Poster','Pillow Cover','Candle','Notebook','Apron','Blanket','Tumbler','Print'])[1 + ((r.n / 10) % 10)] AS w2
+  FROM rows r
+)
+INSERT INTO workspace_listing (client_id, account_id, template_id, sku, parent_sku, role, title, data, fields, content_hash, owner_account_id,
+                               status, source, updated_at)
+SELECT m.client_id, m.account_id, t.id, m.sku,
+       CASE WHEN m.seq % 5 = 0 THEN NULL
+            ELSE 'PERF-' || lpad((1 + (m.n % :accounts))::text, 2, '0') || '-' || lpad((m.seq - (m.seq % 5))::text, 6, '0') END,
+       CASE WHEN m.seq % 5 = 0 THEN 'PARENT' ELSE 'CHILD' END,
+       'Synthetic ' || m.w1 || ' ' || m.w2 || ' ' || lpad(m.n::text, 6, '0'),
+       jsonb_build_object('item_sku', m.sku, 'item_name', 'Synthetic ' || m.w1 || ' ' || m.w2 || ' ' || lpad(m.n::text, 6, '0')),
+       jsonb_build_object('title', 'Synthetic ' || m.w1 || ' ' || m.w2 || ' ' || lpad(m.n::text, 6, '0'), 'sku', m.sku),
+       encode(sha256(convert_to(m.sku, 'UTF8')), 'hex'),
+       CASE WHEN m.n % 7 = 0 THEN NULL ELSE m.owner_id END,
+       CASE WHEN m.n % 100 < 70 THEN 'DRAFT' WHEN m.n % 100 < 90 THEN 'READY_TO_EXPORT' WHEN m.n % 100 < 97 THEN 'EXPORTED' ELSE 'LIVE' END,
+       'IMPORT',
+       now() - (m.n % 90) * interval '1 day' - (m.n % 1440) * interval '1 minute'
+FROM made m JOIN workspace_template t ON t.account_id = m.account_id AND t.client_id = m.client_id;
+
+-- The state of the latest background audit of 80% of them.
+INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, state, input_hash, analysis_version, trademark_ran, listing_version,
+                                     error_count, warning_count, new_count, audited_at)
+SELECT l.id, l.client_id, l.account_id,
+       CASE WHEN h < 60 THEN 'CLEAN' WHEN h < 75 THEN 'WARNING' WHEN h < 82 THEN 'ERROR' WHEN h < 85 THEN 'NEW_RISK' ELSE 'INCOMPLETE' END,
+       l.content_hash, repeat('a', 64), true, 0,
+       CASE WHEN h BETWEEN 75 AND 81 THEN 1 ELSE 0 END, CASE WHEN h BETWEEN 60 AND 74 THEN 1 ELSE 0 END, CASE WHEN h BETWEEN 82 AND 84 THEN 1 ELSE 0 END,
+       l.updated_at
+FROM (SELECT l.*, abs(hashtext(l.sku)) % 100 AS h FROM workspace_listing l JOIN client c ON c.id = l.client_id WHERE c.name = 'perfsynth') l
+WHERE l.h < 100 AND abs(hashtext(l.sku || 'x')) % 100 < 80;
+
+-- A few thousand checks over the last eight weeks, for the home page (the health report reads listing_check by client and date).
+INSERT INTO listing_check (content_hash, marketplace_code, status, created_at, ruleset_version_id, client_id, pack_id, analysis_version)
+SELECT encode(sha256(convert_to('check-' || g, 'UTF8')), 'hex'), 'AMAZON', 'COMPLETED',
+       now() - (g % 56) * interval '1 day' - (g % 1440) * interval '1 minute',
+       (SELECT id FROM ruleset_version ORDER BY id LIMIT 1), c.id, 'listing-rules', repeat('b', 64)
+FROM client c, generate_series(1, :checks) g WHERE c.name = 'perfsynth';
+
+COMMIT;
+ANALYZE workspace_listing;
+ANALYZE workspace_listing_audit;
+ANALYZE workspace_account;
+ANALYZE listing_check;
+SQL
+
+echo "seed-perf-data: done in $(( $(date +%s) - start )) s" >&2
+sql -At -c "SELECT 'listings ' || count(*) FROM workspace_listing l JOIN client c ON c.id = l.client_id WHERE c.name = 'perfsynth'" >&2
+sql -At -c "SELECT 'audits ' || count(*) FROM workspace_listing_audit a JOIN client c ON c.id = a.client_id WHERE c.name = 'perfsynth'" >&2
+echo "Sign in as perf-admin@example.test (ADMIN) or perf-member@example.test; measure with scripts/measure-console-pages.sh" >&2
