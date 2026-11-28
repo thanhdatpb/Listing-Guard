@@ -28,18 +28,22 @@ public class ProjectNavAdvice {
      * @param brands    the page of the brands of a project
      * @param accounts  the page of the seller accounts and their templates
      * @param watchlist the page of the trademark watchlist (the client's own for an OWNER or an ADMIN, a project's own for its lead)
+     * @param ruleProfile the page of the project's rule profile (ADR-067): false while the profiles are off
      */
-    public record ProjectNav(boolean projects, boolean members, boolean brands, boolean accounts, boolean watchlist) {
+    public record ProjectNav(boolean projects, boolean members, boolean brands, boolean accounts, boolean watchlist, boolean ruleProfile) {
 
         public boolean any() {
-            return projects || members || brands || accounts || watchlist;
+            return projects || members || brands || accounts || watchlist || ruleProfile;
         }
     }
 
     private final WorkspaceAccess access;
+    private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileService> profiles;
 
-    public ProjectNavAdvice(WorkspaceAccess access) {
+    public ProjectNavAdvice(WorkspaceAccess access,
+                            org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileService> profiles) {
         this.access = access;
+        this.profiles = profiles;
     }
 
     @ModelAttribute("projectNav")
@@ -52,7 +56,8 @@ public class ProjectNavAdvice {
             var rules = access.projects();
             boolean runs = actor.role() == ConsoleRole.OWNER || actor.role() == ConsoleRole.ADMIN;
             return new ProjectNav(runs, rules.canAnywhere(actor, Operation.MANAGE_MEMBERS), rules.canAnywhere(actor, Operation.MANAGE_BRANDS),
-                    rules.canAnywhere(actor, Operation.MANAGE_ACCOUNTS), runs || rules.canAnywhere(actor, Operation.MANAGE_WATCHLIST));
+                    rules.canAnywhere(actor, Operation.MANAGE_ACCOUNTS), runs || rules.canAnywhere(actor, Operation.MANAGE_WATCHLIST),
+                    profiles.getIfAvailable() != null && rules.canAnywhere(actor, Operation.MANAGE_RULE_PROFILE));
         }).orElse(null);
     }
 }

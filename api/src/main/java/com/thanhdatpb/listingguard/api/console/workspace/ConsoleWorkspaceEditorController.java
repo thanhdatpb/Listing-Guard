@@ -274,7 +274,7 @@ public class ConsoleWorkspaceEditorController {
         WorkspaceAuditViews audit = auditViews.getIfAvailable();
         if (audit != null) {
             model.addAttribute("auditOn", true);
-            model.addAttribute("audit", audit.detail(actor.clientId(), listing).orElse(null));
+            model.addAttribute("audit", audit.detail(actor.clientId(), listing, account).orElse(null));
         }
         model.addAttribute("limitsKnown", limits != null);
     }

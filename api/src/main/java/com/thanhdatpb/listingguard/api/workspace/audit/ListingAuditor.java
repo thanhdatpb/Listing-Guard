@@ -20,6 +20,9 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleLevel;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts.Context;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
@@ -95,9 +98,12 @@ public class ListingAuditor {
         final String analysisVersion;
         final Template template;
         private final Supplier<Map<UUID, Instant>> entryTimes;
+        /** The project's rule profile (ADR-067), read once for the run; null with the profiles off or for an account without a project. */
+        final RuleProfiles.View profile;
 
         Env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Set<String> scopeFields, Context context,
-            Supplier<Map<UUID, Instant>> entryTimes) {
+            Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile) {
+            this.profile = profile;
             this.template = template;
             this.clientId = clientId;
             this.accountId = accountId;
@@ -124,10 +130,13 @@ public class ListingAuditor {
     private final Clock clock;
     private final ListingComparison comparison;
     private final CloneLeftoverFinder cloneLeftovers;
+    private final org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles;
 
     public ListingAuditor(CheckService checks, TrademarkCheckService trademarks, AuditStore store, ReauditBaselines baselines,
                           StandardTargets targets, EtsyFields etsyFields, AuditProperties properties, TrademarkRulesets rulesets, Clock clock,
-                          ListingComparison comparison, CloneLeftoverPack clonePack) {
+                          ListingComparison comparison, CloneLeftoverPack clonePack,
+                          org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles) {
+        this.profiles = profiles;
         this.comparison = comparison;
         this.cloneLeftovers = new CloneLeftoverFinder(clonePack, targets);
         this.checks = checks;
@@ -165,7 +174,10 @@ public class ListingAuditor {
 
     public Env env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Context context,
                    Supplier<Map<UUID, Instant>> entryTimes) {
-        return new Env(clientId, accountId, marketplace, template, scopeFields(marketplace, template), context, entryTimes);
+        // ADR-067: the profile of the account's project, read once here. The context says whether there is one (its token is set only then)
+        RuleProfiles ruleProfiles = context.ruleProfile() == null || context.projectId() == null ? null : profiles.getIfAvailable();
+        RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.view(clientId, context.projectId());
+        return new Env(clientId, accountId, marketplace, template, scopeFields(marketplace, template), context, entryTimes, profile);
     }
 
     /** Audits {@code listing} (a live listing of {@code env}'s client and account) and stores the result, unless it is already up to date. */
@@ -229,7 +241,7 @@ public class ListingAuditor {
                 if (result.watchlist() != null) {
                     watchlistVersion = result.watchlist().version();
                 }
-                trademarkFindings(result, texts, found);
+                trademarkFindings(env, result, texts, found);
             } catch (QuotaExceededException e) {
                 return new Result(Outcome.QUOTA, null);
             } catch (PlanNotAllowedException e) {
@@ -256,7 +268,8 @@ public class ListingAuditor {
         StoredAudit audit = new StoredAudit(listing.id(), env.clientId, env.accountId, runId, state, inputHash, analysisVersion, rulesAnalysis,
                 trademarkAnalysis, trademarkRan, listing.version(), catalogVersion, watchlistVersion, errors, warnings, fresh, now,
                 nothingNewlyNew ? prior.map(StoredAudit::alertedAt).orElse(null) : null,
-                fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason);
+                fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
+                env.profile == null ? null : env.profile.version());
         List<NewFinding> kept = findings.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
         boolean saved = store.save(audit, kept);
         return new Result(saved ? Outcome.AUDITED : Outcome.STALE, saved ? audit : null);
@@ -275,8 +288,11 @@ public class ListingAuditor {
     // ------------------------------------------------------------------ the rules
 
     private void ruleFindings(Env env, CheckRequest request, CheckResult result, Map<String, String> texts, List<NewFinding> found) {
+        // with a rule profile (ADR-067) every severity is read and the project's level decides; without one only ERROR and WARNING are, as ever
         List<CheckResult.FindingView> problems = result.findings().stream()
-                .filter(f -> f.severity() == Severity.ERROR || f.severity() == Severity.WARNING).toList();
+                .filter(f -> env.profile != null || f.severity() == Severity.ERROR || f.severity() == Severity.WARNING)
+                .filter(f -> env.profile == null || profileLevel(env, RuleCatalog.LISTING_PACK, env.marketplace.name(), f.ruleId(), levelOf(f.severity())) != null)
+                .toList();
         List<Finding> positioned = new ArrayList<>();
         if (problems.stream().anyMatch(f -> f.value() != null && f.field() != null)) {
             // the check API does not carry a position; the rule engine run that stores nothing does
@@ -302,9 +318,31 @@ public class ListingAuditor {
                     }
                 }
             }
-            found.add(new NewFinding(RULES_PACK, problem.ruleId(), problem.severity() == Severity.ERROR ? Level.ERROR : Level.WARNING, Source.RULE,
+            Level level = env.profile == null ? (problem.severity() == Severity.ERROR ? Level.ERROR : Level.WARNING)
+                    : profileLevel(env, RuleCatalog.LISTING_PACK, env.marketplace.name(), problem.ruleId(), levelOf(problem.severity()));
+            found.add(new NewFinding(RULES_PACK, problem.ruleId(), level, Source.RULE,
                     problem.field(), start, end, null, null, null, null, null, problem.message(), problem.suggestion(), false));
         }
+    }
+
+    // ------------------------------------------------------------------ the project's rule profile (ADR-067)
+
+    private static RuleLevel levelOf(Severity severity) {
+        return RuleLevel.of(severity);
+    }
+
+    /**
+     * The level a finding of a rule carries in this project, or null when the project turned the rule off. A rule the catalog does not know keeps the
+     * level its ruleset gave it. Never asked for a trademark finding: the scanner's level is not read from a profile.
+     */
+    private static Level profileLevel(Env env, String pack, String marketplace, String ruleId, RuleLevel own) {
+        RuleLevel level = env.profile.level(pack, marketplace, ruleId).orElse(own);
+        return switch (level) {
+            case OFF -> null;
+            case INFO -> Level.INFO;
+            case WARNING -> Level.WARNING;
+            case ERROR -> Level.ERROR;
+        };
     }
 
     // ------------------------------------------------------------------ the comparison with the original (ADR-039 §4)
@@ -314,17 +352,28 @@ public class ListingAuditor {
      * stored text of its field. It adds findings and changes none: the rule findings above are exactly what the check API gives.
      */
     private void cloneFindings(Env env, ListingComparison.Alignment alignment, Listing listing, Map<String, String> texts, List<NewFinding> found) {
+        Level level = env.profile == null ? Level.WARNING
+                : profileLevel(env, CloneLeftoverPack.PACK, RuleCatalog.ANY, CloneLeftoverPack.RULE_ID, RuleLevel.WARNING);
+        if (level == null) {
+            return;
+        }
         for (CloneLeftoverFinder.Leftover leftover : cloneLeftovers.find(env.marketplace, alignment, listing, texts)) {
-            found.add(new NewFinding(CloneLeftoverPack.PACK, CloneLeftoverPack.RULE_ID, Level.WARNING, Source.RULE, leftover.field(), leftover.start(),
+            found.add(new NewFinding(CloneLeftoverPack.PACK, CloneLeftoverPack.RULE_ID, level, Source.RULE, leftover.field(), leftover.start(),
                     leftover.end(), null, null, null, null, null, leftover.message(), leftover.suggestion(), false));
         }
     }
 
     // ------------------------------------------------------------------ the trademark part
 
-    private void trademarkFindings(TrademarkCheckResult result, Map<String, String> texts, List<NewFinding> found) {
+    private void trademarkFindings(Env env, TrademarkCheckResult result, Map<String, String> texts, List<NewFinding> found) {
         for (TrademarkCheckResult.FindingView finding : result.findings()) {
             if (finding.risk() != RiskLevel.HIGH && finding.risk() != RiskLevel.MEDIUM) {
+                continue;
+            }
+            // ADR-067 §4: a catalog mark the project allows (with a reason and a history) is not reported for this project. Nothing else about a
+            // trademark finding is read from the profile: its level is the scanner's, and a watchlist entry is never skipped
+            if (env.profile != null && finding.watchlistEntry() == null && finding.source() != null && "CATALOG".equals(finding.source().name())
+                    && finding.mark() != null && env.profile.allows(normalizer.normalizeMark(finding.mark()))) {
                 continue;
             }
             Integer start = null;

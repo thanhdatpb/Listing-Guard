@@ -14,7 +14,8 @@ import org.springframework.util.unit.DataSize;
  */
 @Configuration
 @EnableConfigurationProperties({WorkspaceProperties.class, WorkspaceExportProperties.class,
-        com.thanhdatpb.listingguard.api.workspace.project.ProjectProperties.class})
+        com.thanhdatpb.listingguard.api.workspace.project.ProjectProperties.class,
+        com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileProperties.class})
 public class WorkspaceConfig {
 
     @Bean

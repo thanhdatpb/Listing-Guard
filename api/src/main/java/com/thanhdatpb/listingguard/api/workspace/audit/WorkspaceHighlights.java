@@ -57,7 +57,8 @@ public final class WorkspaceHighlights {
     private static Field field(String path, String text, List<StoredFinding> findings) {
         List<Integer> mine = new ArrayList<>();
         for (int i = 0; i < findings.size(); i++) {
-            if (path.equals(findings.get(i).field())) {
+            // an INFO finding (a project's choice, ADR-067) is in the table of findings and never marks the text
+            if (path.equals(findings.get(i).field()) && findings.get(i).level() != com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level.INFO) {
                 mine.add(i);
             }
         }
@@ -117,7 +118,7 @@ public final class WorkspaceHighlights {
 
     /** The tone's class suffix: {@code severe} for an error or a high risk, {@code caution} for a warning or a medium one. */
     public static String severity(String tone) {
-        return "error".equals(tone) || "high".equals(tone) ? "severe" : "caution";
+        return "error".equals(tone) || "high".equals(tone) ? "severe" : "info".equals(tone) ? "note" : "caution";
     }
 
     /** The findings by field, for a page that lists them under their field. */

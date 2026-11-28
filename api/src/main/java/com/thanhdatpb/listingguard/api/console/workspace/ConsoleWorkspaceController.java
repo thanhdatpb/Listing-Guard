@@ -328,7 +328,7 @@ public class ConsoleWorkspaceController {
         WorkspaceAuditViews audit = auditViews == null ? null : auditViews.getIfAvailable();
         if (audit != null) {
             model.addAttribute("auditOn", true);
-            model.addAttribute("audit", audit.detail(actor.clientId(), listing).orElse(null));
+            model.addAttribute("audit", audit.detail(actor.clientId(), listing, account).orElse(null));
         }
         return "console/workspace-detail";
     }

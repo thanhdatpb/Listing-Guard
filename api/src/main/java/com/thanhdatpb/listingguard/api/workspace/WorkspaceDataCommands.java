@@ -59,6 +59,8 @@ public class WorkspaceDataCommands {
             "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account",
             // ADR-066 (V63): the brands and projects come after the accounts that point to them
             "workspace_brand", "workspace_listing_transfer", "workspace_project_pref", "workspace_project_watchlist_entry", "workspace_project_watchlist",
+            // ADR-067 (V64): the history, the allowlist, the levels and the profile come before the project they point to
+            "workspace_rule_event", "workspace_rule_allow", "workspace_rule_level", "workspace_rule_profile",
             "workspace_project_setting", "workspace_project_member", "workspace_project");
 
     private final JdbcTemplate jdbc;
@@ -271,6 +273,49 @@ public class WorkspaceDataCommands {
         return directory;
     }
 
+    /** The rule profile of a project (ADR-067): version, levels with their reasons, the allowlist and the history. The words of the people who wrote them, no listing text. */
+    private void writeRuleProfile(UUID clientId, UUID projectId, Map<UUID, String> emails, ObjectNode project) {
+        Integer version = jdbc.query("SELECT version FROM workspace_rule_profile WHERE client_id = ? AND project_id = ?", r -> r.next() ? r.getInt(1) : null,
+                clientId, projectId);
+        if (version == null) {
+            return;
+        }
+        ObjectNode profile = project.putObject("ruleProfile");
+        profile.put("version", version);
+        ObjectNode levels = profile.putObject("levels");
+        jdbc.query("SELECT rule_key, level, reason FROM workspace_rule_level WHERE client_id = ? AND project_id = ? ORDER BY rule_key", r -> {
+            ObjectNode level = levels.putObject(r.getString(1));
+            level.put("level", r.getString(2));
+            if (r.getString(3) != null) {
+                level.put("reason", r.getString(3));
+            }
+        }, clientId, projectId);
+        var allowed = profile.putArray("allowlist");
+        jdbc.query("SELECT mark_label, reason, created_at, created_by, removed_at, removed_by FROM workspace_rule_allow WHERE client_id = ? AND project_id = ? "
+                + "ORDER BY created_at", r -> {
+            UUID by = r.getObject("created_by", UUID.class);
+            UUID removedBy = r.getObject("removed_by", UUID.class);
+            ObjectNode entry = allowed.addObject().put("mark", r.getString(1)).put("reason", r.getString(2))
+                    .put("at", String.valueOf(r.getObject("created_at", java.time.OffsetDateTime.class))).put("by", by == null ? "" : emails.getOrDefault(by, by.toString()));
+            if (r.getObject("removed_at", java.time.OffsetDateTime.class) != null) {
+                entry.put("removedAt", String.valueOf(r.getObject("removed_at", java.time.OffsetDateTime.class)))
+                        .put("removedBy", removedBy == null ? "" : emails.getOrDefault(removedBy, removedBy.toString()));
+            }
+        }, clientId, projectId);
+        var events = profile.putArray("events");
+        jdbc.query("SELECT kind, rule_key, mark_label, from_level, to_level, reason, profile_version, created_at, created_by FROM workspace_rule_event "
+                + "WHERE client_id = ? AND project_id = ? ORDER BY id", r -> {
+            UUID by = r.getObject("created_by", UUID.class);
+            ObjectNode event = events.addObject().put("kind", r.getString("kind")).put("version", r.getInt("profile_version"))
+                    .put("at", String.valueOf(r.getObject("created_at", java.time.OffsetDateTime.class))).put("by", by == null ? "" : emails.getOrDefault(by, by.toString()));
+            for (String column : new String[] {"rule_key", "mark_label", "from_level", "to_level", "reason"}) {
+                if (r.getString(column) != null) {
+                    event.put(column, r.getString(column));
+                }
+            }
+        }, clientId, projectId);
+    }
+
     /**
      * The projects of the client in {@code projects.json} (ADR-066): each project with its settings, brands, people (by e-mail, with the role), the
      * seller accounts placed in it, its own watchlist and the history of moves of listings. Values are written as stored; no listing text is in it.
@@ -327,6 +372,7 @@ public class WorkspaceDataCommands {
                         .put("from", from == null ? "" : emails.getOrDefault(from, from.toString())).put("to", to == null ? "" : emails.getOrDefault(to, to.toString()))
                         .put("by", by == null ? "" : emails.getOrDefault(by, by.toString())).put("listings", r.getInt("listings"));
             }, clientId, id);
+            writeRuleProfile(clientId, id, emails, project);
         }, clientId);
         if (projects.isEmpty()) {
             return false;

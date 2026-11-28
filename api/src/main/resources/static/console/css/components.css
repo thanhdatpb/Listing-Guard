@@ -478,7 +478,7 @@
   .lg-chip--audit-warning { background: var(--warning-subtle); color: var(--warning); }
   .lg-chip--audit-error { background: var(--danger-subtle); color: var(--danger); }
   .lg-chip--audit-new_risk { background: var(--danger-subtle); color: var(--danger); box-shadow: 0 0 0 1px var(--danger); font-weight: 700; }
-  .lg-chip--audit-incomplete, .lg-chip--audit-none { background: var(--hover); color: var(--ink-soft); font-weight: 400; }
+  .lg-chip--audit-incomplete, .lg-chip--audit-none, .lg-chip--audit-info { background: var(--hover); color: var(--ink-soft); font-weight: 400; }
   .lg-state-counts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
   .lg-state-counts li { display: flex; align-items: center; gap: var(--space-2); }
   /* The progress of a run: a native bar with x of y beside it. */

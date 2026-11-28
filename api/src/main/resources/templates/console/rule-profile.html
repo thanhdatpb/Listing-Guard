@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{rules.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- The rule profile of one project (ADR-067): the level of every rule with where it comes from, the allowlist of trademark marks, the history and the copy of
+     another project's levels. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('rule-profile')}"></header>
+<main class="lg-page" id="rule-profile-page" th:attr="data-project=${projectId},data-version=${version}">
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{rules.heading}, subtitle=#{rules.intro(${projectName}, ${#strings.toString(version)})}, crumb=null, trail=null, actions=null)}"></th:block>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <section class="lg-card lg-section" id="rules-filter" aria-labelledby="rules-filter-heading">
+        <h2 id="rules-filter-heading" class="lg-card__title" th:text="#{rules.filter.heading}"></h2>
+        <form method="get" class="lg-form" th:action="@{/console/rule-profile}">
+            <input type="hidden" name="project" th:value="${projectId}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="rules-market" th:text="#{rules.filter.market}"></label>
+                <select class="lg-select" id="rules-market" name="market">
+                    <option value="" th:selected="${market.isEmpty()}" th:text="#{rules.filter.all}"></option>
+                    <option value="AMAZON" th:selected="${market == 'AMAZON'}" th:text="#{rules.market.amazon}"></option>
+                    <option value="ETSY" th:selected="${market == 'ETSY'}" th:text="#{rules.market.etsy}"></option>
+                    <option value="ANY" th:selected="${market == 'ANY'}" th:text="#{rules.market.any}"></option>
+                </select>
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label"><input type="checkbox" name="review" value="on" th:checked="${onlyReview}"> <span th:text="#{rules.filter.review(${threshold}, ${minVerdicts})}"></span></label>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{rules.filter.apply}"></button></div>
+        </form>
+    </section>
+
+    <th:block th:if="${rules.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('rules-empty', null, #{rules.empty.title}, #{rules.empty.text}, null)}"></div></th:block>
+    <th:block th:unless="${rules.isEmpty()}"><div class="lg-section"><div th:replace="~{console/components/data :: dataTable('rules-table', #{rules.caption}, true, true, ~{::ruleHead}, ~{::ruleBody})}"></div></div></th:block>
+
+    <section class="lg-card lg-section" id="rules-trademark" aria-labelledby="rules-trademark-heading">
+        <h2 id="rules-trademark-heading" class="lg-card__title" th:text="#{rules.trademark.heading}"></h2>
+        <p class="lg-text-muted" th:text="#{rules.trademark.intro}"></p>
+        <ul class="lg-list">
+            <li th:each="t : ${trademark}" th:attr="data-rule=${t.key()}"><span th:text="${t.name()}"></span> <code class="lg-code" th:text="${t.ruleId()}"></code> <span class="lg-pill" th:text="${t.level()}"></span></li>
+        </ul>
+    </section>
+
+    <section class="lg-card lg-section" id="rules-allow" aria-labelledby="rules-allow-heading">
+        <h2 id="rules-allow-heading" class="lg-card__title" th:text="#{rules.allow.heading}"></h2>
+        <p class="lg-text-muted" th:text="#{rules.allow.intro}"></p>
+        <th:block th:if="${allowed.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('rules-allow-empty', null, #{rules.allow.empty.title}, #{rules.allow.empty.text}, null)}"></div></th:block>
+        <th:block th:unless="${allowed.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('rules-allow-table', #{rules.allow.caption}, true, true, ~{::allowHead}, ~{::allowBody})}"></div></th:block>
+        <form class="lg-form" method="post" th:action="@{/console/rule-profile/allow}">
+            <input type="hidden" name="project" th:value="${projectId}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="allow-mark" th:text="#{rules.allow.mark}"></label>
+                <input class="lg-input" type="text" id="allow-mark" name="mark" required th:maxlength="${markMax}" autocomplete="off">
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="allow-reason" th:text="#{rules.reason}"></label>
+                <input class="lg-input" type="text" id="allow-reason" name="reason" required th:maxlength="${reasonMax}" autocomplete="off">
+                <p class="lg-field__hint" th:text="#{rules.reason.hint}"></p>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--primary" th:text="#{rules.allow.submit}"></button></div>
+        </form>
+    </section>
+
+    <section class="lg-card lg-section" id="rules-copy" aria-labelledby="rules-copy-heading">
+        <h2 id="rules-copy-heading" class="lg-card__title" th:text="#{rules.copy.heading}"></h2>
+        <p class="lg-text-muted" th:text="#{rules.copy.intro}"></p>
+        <p class="lg-text-muted" th:if="${copySources.isEmpty()}" th:text="#{rules.copy.none}"></p>
+        <form class="lg-form" method="post" th:action="@{/console/rule-profile/copy}" th:unless="${copySources.isEmpty()}">
+            <input type="hidden" name="project" th:value="${projectId}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="copy-source" th:text="#{rules.copy.source}"></label>
+                <select class="lg-select" id="copy-source" name="source" required>
+                    <option th:each="c : ${copySources}" th:value="${c[0]}" th:text="${c[1]}"></option>
+                </select>
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="copy-reason" th:text="#{rules.reason}"></label>
+                <input class="lg-input" type="text" id="copy-reason" name="reason" required th:maxlength="${reasonMax}" autocomplete="off">
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{rules.copy.submit}"></button></div>
+        </form>
+    </section>
+
+    <section class="lg-card lg-section" id="rules-history" aria-labelledby="rules-history-heading">
+        <h2 id="rules-history-heading" class="lg-card__title" th:text="#{rules.history.heading}"></h2>
+        <th:block th:if="${events.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('rules-history-empty', null, #{rules.history.empty.title}, #{rules.history.empty.text}, null)}"></div></th:block>
+        <th:block th:unless="${events.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('rules-history-table', #{rules.history.caption}, true, true, ~{::eventHead}, ~{::eventBody})}"></div></th:block>
+    </section>
+</main>
+
+<!--/* The slots of the tables (a fragment each), written once and removed from the page. */-->
+<th:block th:remove="all">
+    <th:block th:fragment="ruleHead">
+        <tr>
+            <th scope="col" th:text="#{rules.col.rule}"></th>
+            <th scope="col" th:text="#{rules.col.market}"></th>
+            <th scope="col" th:text="#{rules.col.source}"></th>
+            <th scope="col" th:text="#{rules.col.base}"></th>
+            <th scope="col" th:text="#{rules.col.level}"></th>
+            <th scope="col" class="lg-num" th:text="#{rules.col.count(${occurrenceDays})}"></th>
+            <th scope="col" th:text="#{rules.col.fp(${feedbackDays})}"></th>
+            <th scope="col"><span class="lg-sr-only" th:text="#{project.actions}"></span></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="ruleBody">
+        <tr th:each="r : ${rules}" th:attr="data-rule=${r.key()},data-level=${r.levelCode()}">
+            <th scope="row" class="lg-wrap"><span th:text="${r.name()}"></span><br><code class="lg-code" th:text="${r.ruleId()}"></code></th>
+            <td th:text="${r.market()}"></td>
+            <td class="lg-wrap"><span th:text="${r.kind()}"></span><br><span class="lg-text-muted lg-small" th:text="${r.source()}"></span></td>
+            <td th:text="${r.base()}"></td>
+            <td class="lg-wrap">
+                <span th:replace="~{console/components/page :: statusChip(${r.levelCode() == 'ERROR' ? 'error' : r.levelCode() == 'WARNING' ? 'warning' : r.levelCode() == 'INFO' ? 'info' : 'neutral'}, ${r.level()})}"></span>
+                <span class="lg-text-muted lg-small" th:if="${r.reason() != null}" th:text="${r.reason()}"></span>
+                <span class="lg-text-muted lg-small" th:if="${r.reason() == null and r.defaultNote() != null}" th:text="${r.defaultNote()}"></span>
+            </td>
+            <td class="lg-num" th:text="${r.occurrences()}"></td>
+            <td class="lg-wrap"><span th:text="${r.rate()}"></span> <th:block th:if="${r.review()}"><span th:replace="~{console/components/page :: statusChip('warning', #{rules.review.chip})}"></span></th:block></td>
+            <td>
+                <details class="lg-disclosure">
+                    <summary th:text="#{rules.change}"></summary>
+                    <form method="post" class="lg-form" th:action="@{/console/rule-profile/level}">
+                        <input type="hidden" name="project" th:value="${projectId}">
+                        <input type="hidden" name="rule" th:value="${r.key()}">
+                        <div class="lg-field">
+                            <label class="lg-field__label" th:for="${'lv-' + r.key()}" th:text="#{rules.change.level}"></label>
+                            <select class="lg-select" th:id="${'lv-' + r.key()}" name="level">
+                                <option th:each="c : ${r.choices()}" th:value="${c.code()}" th:text="${c.label()}" th:selected="${c.code() == r.levelCode()}"></option>
+                            </select>
+                        </div>
+                        <div class="lg-field">
+                            <label class="lg-field__label" th:for="${'rs-' + r.key()}" th:text="#{rules.reason}"></label>
+                            <input class="lg-input" type="text" th:id="${'rs-' + r.key()}" name="reason" required th:maxlength="${reasonMax}" autocomplete="off">
+                            <p class="lg-field__hint" th:text="#{rules.reason.hint}"></p>
+                        </div>
+                        <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{rules.change.submit}"></button></div>
+                    </form>
+                </details>
+            </td>
+        </tr>
+    </th:block>
+    <th:block th:fragment="allowHead">
+        <tr>
+            <th scope="col" th:text="#{rules.allow.mark}"></th>
+            <th scope="col" th:text="#{rules.reason}"></th>
+            <th scope="col" th:text="#{rules.allow.col.by}"></th>
+            <th scope="col" th:text="#{rules.allow.col.state}"></th>
+            <th scope="col"><span class="lg-sr-only" th:text="#{project.actions}"></span></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="allowBody">
+        <tr th:each="a : ${allowed}" th:attr="data-allow=${a.id()},data-active=${a.active()}">
+            <th scope="row" class="lg-wrap" th:text="${a.mark()}"></th>
+            <td class="lg-wrap" th:text="${a.reason()}"></td>
+            <td class="lg-wrap"><span th:text="${a.by()}"></span><br><span class="lg-text-muted lg-small" th:text="${a.at()}"></span></td>
+            <td class="lg-wrap"><span th:replace="~{console/components/page :: statusChip(${a.active()} ? 'success' : 'neutral', ${a.active()} ? #{rules.allow.active} : #{rules.allow.ended})}"></span><span class="lg-text-muted lg-small" th:if="${!a.active()}" th:text="#{rules.allow.ended.by(${a.removedBy()}, ${a.removedAt()})}"></span></td>
+            <td>
+                <details class="lg-disclosure" th:if="${a.active()}">
+                    <summary th:text="#{rules.allow.remove}"></summary>
+                    <form method="post" class="lg-form" th:action="@{/console/rule-profile/allow/remove}">
+                        <input type="hidden" name="project" th:value="${projectId}">
+                        <input type="hidden" name="entry" th:value="${a.id()}">
+                        <div class="lg-field">
+                            <label class="lg-field__label" th:for="${'rr-' + a.id()}" th:text="#{rules.reason}"></label>
+                            <input class="lg-input" type="text" th:id="${'rr-' + a.id()}" name="reason" required th:maxlength="${reasonMax}" autocomplete="off">
+                        </div>
+                        <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--destructive" th:text="#{rules.allow.remove.submit}"></button></div>
+                    </form>
+                </details>
+            </td>
+        </tr>
+    </th:block>
+    <th:block th:fragment="eventHead">
+        <tr>
+            <th scope="col" th:text="#{rules.history.col.time}"></th>
+            <th scope="col" th:text="#{rules.history.col.who}"></th>
+            <th scope="col" th:text="#{rules.history.col.what}"></th>
+            <th scope="col" th:text="#{rules.history.col.change}"></th>
+            <th scope="col" th:text="#{rules.reason}"></th>
+            <th scope="col" class="lg-num" th:text="#{rules.history.col.version}"></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="eventBody">
+        <tr th:each="e : ${events}">
+            <td th:text="${e.at()}"></td>
+            <td class="lg-wrap" th:text="${e.by()}"></td>
+            <td class="lg-wrap"><span th:text="${e.kind()}"></span><span th:if="${!e.what().isEmpty()}"> &middot; </span><span th:text="${e.what()}"></span></td>
+            <td class="lg-wrap" th:text="${e.change()}"></td>
+            <td class="lg-wrap" th:text="${e.reason()}"></td>
+            <td class="lg-num" th:text="${e.version()}"></td>
+        </tr>
+    </th:block>
+</th:block>
+</body>
+</html>

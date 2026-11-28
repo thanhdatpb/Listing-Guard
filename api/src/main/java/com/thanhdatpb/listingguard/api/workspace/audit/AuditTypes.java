@@ -23,9 +23,11 @@ public final class AuditTypes {
         CLEAN, WARNING, ERROR, NEW_RISK, INCOMPLETE
     }
 
-    /** The level of one finding: a rule's ERROR and WARNING, a trademark finding's HIGH and MEDIUM. */
+    /** The level of one finding: a rule's ERROR and WARNING (and INFO, when a project's profile says so), a trademark finding's HIGH and MEDIUM. */
     public enum Level {
-        ERROR("error", 3), HIGH("high", 3), WARNING("warning", 2), MEDIUM("medium", 2);
+        ERROR("error", 3), HIGH("high", 3), WARNING("warning", 2), MEDIUM("medium", 2),
+        /** A rule a project set to INFO (ADR-067): in the table of findings, never marked, counted or blocking. */
+        INFO("info", 1);
 
         private final String code;
         private final int weight;

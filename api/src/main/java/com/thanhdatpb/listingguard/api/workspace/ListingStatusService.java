@@ -98,9 +98,20 @@ public class ListingStatusService {
     private final WorkspaceOverrides overrides;
     private final ObjectProvider<AuditStore> audits;
     private final boolean blockOnError;
+    private final ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles> profiles;
 
+    /** The gate without rule profiles (ADR-067 is off): every result is as fresh as its text. */
     public ListingStatusService(WorkspaceAccess access, WorkspaceListings listings, WorkspaceOverrides overrides, ObjectProvider<AuditStore> audits,
-                                @Value("${listing-guard.workspace.block-on-error:true}") boolean blockOnError) {
+                                boolean blockOnError) {
+        this(access, listings, overrides, audits, blockOnError,
+                new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles.class));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ListingStatusService(WorkspaceAccess access, WorkspaceListings listings, WorkspaceOverrides overrides, ObjectProvider<AuditStore> audits,
+                                @Value("${listing-guard.workspace.block-on-error:true}") boolean blockOnError,
+                                ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles> profiles) {
+        this.profiles = profiles;
         this.access = access;
         this.listings = listings;
         this.overrides = overrides;
@@ -131,10 +142,16 @@ public class ListingStatusService {
         AuditStore store = audits.getIfAvailable();
         Map<UUID, StoredAudit> stored = store == null ? Map.of() : store.audits(clientId, found.stream().map(Listing::id).toList());
         Map<UUID, Override> opened = overrides.latest(clientId, found.stream().map(Listing::id).toList());
+        // ADR-067 §6: with the rule profiles on, a result counts only if it applied the version of its project's profile that is current now (one statement
+        // for the batch); a profile changed and not yet audited again holds the listing back as unchecked, so the gate never decides on levels the project
+        // no longer has. Off: every result is as fresh as its text, as before
+        var ruleProfiles = profiles.getIfAvailable();
+        Map<UUID, Integer> profileVersions = ruleProfiles == null || found.isEmpty() ? Map.of() : ruleProfiles.versionsByAccount(clientId);
         for (Listing l : found) {
             Set<Block> blocks = EnumSet.noneOf(Block.class);
             StoredAudit audit = stored.get(l.id());
-            boolean current = audit != null && audit.inputHash().equals(AuditHasher.input(l.fields()));
+            boolean current = audit != null && audit.inputHash().equals(AuditHasher.input(l.fields()))
+                    && (ruleProfiles == null || java.util.Objects.equals(audit.ruleProfileVersion(), profileVersions.get(l.accountId())));
             String state = audit == null ? "NONE" : current ? audit.state().name() : "STALE";
             if (gateActive()) {
                 if (!current) {

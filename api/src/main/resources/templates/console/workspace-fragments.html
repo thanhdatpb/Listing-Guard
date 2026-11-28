@@ -59,12 +59,12 @@
                 <tbody>
                 <tr th:each="f : ${audit.findings}" th:attr="data-new=${f.fresh},data-positioned=${f.positioned}">
                     <td class="lg-num" th:text="${f.number}"></td>
-                    <td><span class="lg-chip lg-chip--audit" th:classappend="${f.severity == 'severe'} ? 'lg-chip--audit-error' : 'lg-chip--audit-warning'"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${f.severity == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.levelLabel}"></span></span> <span class="lg-chip lg-chip--audit lg-chip--audit-new_risk" th:if="${f.fresh}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-new"/></svg><span th:text="#{workspace.audit.state.new_risk}"></span></span></td>
+                    <td><span class="lg-chip lg-chip--audit" th:classappend="${f.severity == 'severe'} ? 'lg-chip--audit-error' : (${f.severity == 'note'} ? 'lg-chip--audit-info' : 'lg-chip--audit-warning')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${f.severity == 'severe' ? '#lg-i-risk-severe' : f.severity == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${f.levelLabel}"></span></span> <span class="lg-chip lg-chip--audit lg-chip--audit-new_risk" th:if="${f.fresh}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-new"/></svg><span th:text="#{workspace.audit.state.new_risk}"></span></span></td>
                     <td th:text="${f.fieldLabel}"></td>
                     <td class="lg-wrap"><span th:if="${f.mark != null}" th:text="${f.mark}"></span><code class="lg-code" th:if="${f.mark == null}" th:text="${f.rule}"></code></td>
-                    <td th:text="${f.source}"></td>
+                    <td th:if="${f.ruleSource == null}" th:text="${f.source}"></td><td th:if="${f.ruleSource != null}" class="lg-wrap"><span th:text="${f.source}"></span><br><span class="lg-text-muted lg-small rule-source" th:text="${f.ruleSource}"></span></td>
                     <td><span th:if="${f.serial != null}" th:text="${f.serial}"></span><a th:if="${f.tsdrUrl != null and #strings.startsWith(f.tsdrUrl, 'https://')}" th:href="${f.tsdrUrl}" rel="noopener noreferrer" target="_blank" th:text="#{workspace.audit.tsdr}"></a><span class="lg-text-muted" th:if="${f.serial == null and f.tsdrUrl == null}">&mdash;</span></td>
-                    <td class="lg-wrap"><span th:text="${f.message}"></span><span class="lg-text-muted" th:if="${!f.positioned}" th:text="${f.knownPlace} ? #{workspace.audit.place.field} : #{workspace.audit.place.other}"></span></td>
+                    <td class="lg-wrap"><span th:text="${f.message}"></span><span class="lg-text-muted rule-level-note" th:if="${f.levelNote != null}" th:text="${f.levelNote}"></span><span class="lg-text-muted" th:if="${!f.positioned}" th:text="${f.knownPlace} ? #{workspace.audit.place.field} : #{workspace.audit.place.other}"></span></td>
                 </tr>
                 </tbody>
             </table>

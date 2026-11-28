@@ -40,10 +40,12 @@ public class ProjectStore {
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    public ProjectStore(JdbcTemplate jdbc, Clock clock) {
+    public ProjectStore(JdbcTemplate jdbc, Clock clock, org.springframework.context.ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.events = events;
     }
 
     private Timestamp now() {
@@ -85,6 +87,7 @@ public class ProjectStore {
             throw new ProjectException(e.getMessage() != null && e.getMessage().contains("uq_workspace_project_code") ? "project.code.duplicate"
                     : "project.name.duplicate");
         }
+        events.publishEvent(new ProjectCreated(clientId, id));
         return project(clientId, id).orElseThrow();
     }
 
