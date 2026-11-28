@@ -260,6 +260,24 @@ class ProjectsConsoleIntegrationTest {
     }
 
     @Test
+    void aCloneOfAListingOfAnotherProjectIsNotComparedWithItForSomeoneWhoCannotReadIt() throws Exception {
+        Studio s = studio();
+        // the owner clones a listing of Beta into Alpha's shop (the clone is the owner's); a seller of Alpha reads the clone but not its original
+        UUID cloneId = UUID.randomUUID();
+        Listing original = s.beta1();
+        jdbc.update("INSERT INTO workspace_listing (id, client_id, account_id, template_id, sku, role, title, data, fields, content_hash, owner_account_id, status, source, "
+                + "cloned_from, version) SELECT ?, client_id, ?, (SELECT template_id FROM workspace_listing WHERE id = ?), 'CLONE-1', role, title, data, fields, content_hash, "
+                + "?, 'DRAFT', 'CLONE', id, 0 FROM workspace_listing WHERE id = ?", cloneId, s.etsyAlpha().id(), s.alpha1().id(), s.seller().getId(), original.id());
+        String seller = page(s.user(s.seller()), "/console/workspace/listings/" + cloneId + "/edit");
+        assertThat(seller).doesNotContain("id=\"edit-compared\"").doesNotContain(original.id().toString());
+        String owner = page(s.user(s.owner()), "/console/workspace/listings/" + cloneId + "/edit");
+        assertThat(owner).contains("id=\"edit-compared\"");
+        // and the detail page does not link to an original the person may not open
+        assertThat(page(s.user(s.seller()), "/console/workspace/listings/" + cloneId)).doesNotContain(original.id().toString());
+        assertThat(page(s.user(s.owner()), "/console/workspace/listings/" + cloneId)).contains(original.id().toString());
+    }
+
+    @Test
     void theRulesAnswerTheSameAsTheTable() {
         Studio s = studio();
         com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor seller = actor(s, s.seller());
@@ -452,6 +470,43 @@ class ProjectsConsoleIntegrationTest {
         accounts.assign(s.client().getId(), s.etsyAlpha().id(), s.beta().id(), null, null);
         assertThat(page(s.user(s.lead()), "/console/workspace")).doesNotContain("ALPHA-1");
         assertThat(page(s.user(s.sellerB()), "/console/workspace")).contains("ALPHA-1", "BETA-1");
+    }
+
+    @Test
+    void theBrandOfAnAccountIsTypedOrPickedFromOneListOfTheProjectAndThePageStaysSmall() throws Exception {
+        Studio s = studio();
+        ConsoleUser lead = s.user(s.lead());
+        String project = s.alpha().id().toString();
+        // a name, ignoring case, or a short code, of a brand of the project
+        MvcResult byName = send(lead, "/console/workspace/accounts/" + s.etsyAlpha().id(), "name", "Etsy Alpha", "exportFormat", "XLSM", "brandName", "alpha BRAND");
+        assertThat(flash(byName, "notice")).isEqualTo("The account was saved.");
+        assertThat(accounts.find(s.client().getId(), s.etsyAlpha().id()).orElseThrow().brandId()).isEqualTo(s.alphaBrand().id());
+        assertThat(accounts.find(s.client().getId(), s.etsyAlpha().id()).orElseThrow().brand()).isEqualTo("Alpha Brand");
+        MvcResult none = send(lead, "/console/workspace/accounts/" + s.etsyAlpha().id(), "name", "Etsy Alpha", "exportFormat", "XLSM", "brandName", "");
+        assertThat(flash(none, "notice")).isEqualTo("The account was saved.");
+        assertThat(accounts.find(s.client().getId(), s.etsyAlpha().id()).orElseThrow().brandId()).isNull();
+        // a brand that is not the project's is refused, and so is an Amazon account left without one
+        assertThat(flash(send(lead, "/console/workspace/accounts/" + s.etsyAlpha().id(), "name", "Etsy Alpha", "exportFormat", "XLSM", "brandName", "Beta Brand"), "error"))
+                .isEqualTo("This brand is not one of the project.");
+        assertThat(flash(send(lead, "/console/workspace/accounts/" + s.amazonAlpha().id(), "name", "Amazon Alpha", "exportFormat", "XLSM", "brandName", ""), "error"))
+                .isEqualTo("An Amazon account needs exactly one brand.");
+        assertThat(accounts.find(s.client().getId(), s.amazonAlpha().id()).orElseThrow().brandId()).isEqualTo(s.alphaBrand().id());
+        // many accounts, each with its own brand: one list of the brands for the page, not one for each account, so the page grows by what an account is (about
+        // 4 KB: its card and its form) and not by the number of brands as well (ADR-065 holds HTML to 150 KB; the page of 30 accounts was 129 KB before the projects)
+        for (int i = 0; i < 20; i++) {
+            Brand brand = store.createBrand(s.client().getId(), s.alpha().id(), "Bulk Brand " + i, "BK" + i);
+            accounts.create(s.client().getId(), Marketplace.AMAZON, "Bulk Account " + i, brand.name(), ExportFormat.XLSM, s.alpha().id(), brand.id());
+        }
+        int few = page(lead, "/console/workspace/accounts").getBytes(StandardCharsets.UTF_8).length;
+        for (int i = 20; i < 60; i++) {
+            Brand brand = store.createBrand(s.client().getId(), s.alpha().id(), "Bulk Brand " + i, "BK" + i);
+            accounts.create(s.client().getId(), Marketplace.AMAZON, "Bulk Account " + i, brand.name(), ExportFormat.XLSM, s.alpha().id(), brand.id());
+        }
+        String html = page(lead, "/console/workspace/accounts");
+        assertThat(html).contains("Bulk Account 59").contains("<datalist id=\"brands-" + project + "\"").contains("Bulk Brand 59");
+        int perAccount = (html.getBytes(StandardCharsets.UTF_8).length - few) / 40;
+        assertThat(perAccount).as("bytes that each further account (with its own brand) adds to the page").isLessThan(5_000);
+        assertThat(html.split("<option value=\"Bulk Brand 7\"", -1)).as("each brand is listed once for the page").hasSize(2);
     }
 
     @Test
