@@ -632,6 +632,75 @@ trò, tài khoản và brand, watchlist project, lịch sử chuyển; không c�
 ### 15.7 Chưa làm, chưa đo
 
 - Chưa chạy bằng Docker/Testcontainers (chạy trên PostgreSQL cục bộ); CI chạy các test cần Docker.
-- Luồng duyệt và góp ý (REVIEWER hôm nay chỉ đọc), hồ sơ rule theo project, bộ sản phẩm và mẫu SKU là các PR sau. `review.self-approve` chỉ lưu.
+- Luồng duyệt và góp ý (REVIEWER hôm nay chỉ đọc), bộ sản phẩm và mẫu SKU là các PR sau (hồ sơ rule theo project: [mục 16](#16-hồ-sơ-rule-theo-project-adr-067)). `review.self-approve` chỉ lưu.
 - Chữ VI và EN chưa được người bản ngữ xem lại. Tên cột `brand_name` là giả định chưa xác minh với file Amazon thật của HappyC.
 - Số đo hiệu năng trên 100.000 listing ở [deploy-readiness](deploy-readiness.md#console-hiệu-năng-adr-065) (mục project).
+
+## 16. Hồ sơ rule theo project (ADR-067)
+
+Mỗi project có một **hồ sơ rule**: mức hiệu lực `Tắt | Thông tin | Cảnh báo | Lỗi` của từng rule. Lý do: mỗi project viết listing một kiểu, nên chỉ vài yêu cầu bắt buộc của sàn mới nên là **Lỗi** (Lỗi chặn
+"Sẵn sàng xuất"), còn cảnh báo thì phải đúng, không thì seller mất tin. Tắt mặc định. **Khi tắt: không có trang Hồ sơ rule (404), không có mục menu, không có nguồn và mức trong bảng phát hiện, các bảng V64 không
+được đọc hay ghi, khoá phân tích và kết quả rà nền là đúng như trước.** Quyết định thiết kế ở [ADR-067](adr/ADR-067-project-rule-profiles-and-warning-precision.md).
+
+### 16.1 Bật
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LISTING_GUARD_WORKSPACE_RULE_PROFILES_ENABLED` | `false` | Bật hồ sơ rule. Cần `LISTING_GUARD_WORKSPACE_ENABLED=true`, `LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true` và Console. Đọc lúc khởi động. |
+| `LISTING_GUARD_WORKSPACE_RULE_PROFILES_OCCURRENCE_DAYS` | `30` | Số ngày đếm "số lần xuất hiện" của rule trong project. |
+| `LISTING_GUARD_WORKSPACE_RULE_PROFILES_FEEDBACK_DAYS` | `90` | Số ngày phản hồi (ADR-034) tính tỉ lệ Báo nhầm. |
+| `LISTING_GUARD_WORKSPACE_RULE_PROFILES_FALSE_POSITIVE_THRESHOLD` | `0.20` | Rule có tỉ lệ Báo nhầm **trên** ngưỡng này được đánh dấu "cần xem lại". |
+| `LISTING_GUARD_WORKSPACE_RULE_PROFILES_MIN_VERDICTS` | `10` | Số phản hồi tối thiểu để tính tỉ lệ. |
+
+**Lần bật đầu tiên**: mỗi project được tạo hồ sơ mặc định (phiên bản 1) lúc khởi động; project mới được tạo hồ sơ ngay khi tạo. Khoá phân tích của mọi tài khoản trong project đổi, nên **mọi listing được rà lại một lần**
+(như khi bật ADR-039 hay ADR-063). Trong lúc đó, listing có kết quả cũ bị chặn như "Chưa kiểm" (khoảng 30 giây cộng thời gian rà), vì cổng không quyết định theo mức của hồ sơ cũ.
+
+### 16.2 Mức mặc định
+
+Mặc định theo nguồn của rule trong ruleset đang chạy (bảng từng rule ở [rulesets](rulesets.md#default-level-per-project-adr-067)):
+
+| Rule | Mặc định | Project đặt được tối đa |
+| --- | --- | --- |
+| Yêu cầu bắt buộc của sàn: mức gốc `ERROR` **và** nguồn `verified` | **Lỗi** | Lỗi |
+| Mức gốc `ERROR` nhưng nguồn `secondary`/`unverified` (ví dụ `tag_count`, `tag_length` của Etsy) | Cảnh báo | Cảnh báo |
+| Mức gốc `WARNING` | Cảnh báo | Lỗi nếu nguồn verified, ngược lại Cảnh báo |
+| Rule nội bộ (hygiene, so với bản gốc) | Cảnh báo | Cảnh báo; project bật/tắt được |
+| Mức gốc `INFO` | Tắt (rà nền chưa bao giờ hiện INFO) | như trên |
+| Rule trademark của scanner | mức của scanner | **không đổi được** |
+
+Ở Amazon chỉ `required_fields` (`product_type`) là Lỗi theo mặc định; ở Etsy là các rule có nguồn verified ([danh sách](rulesets.md#default-level-per-project-adr-067)). Rule đã tắt trong ruleset (`banned_words`
+của Etsy, `bullet_length` của Amazon) không có trong hồ sơ. **Chưa có** trong rà nền: kiểm "trùng tiêu đề" và "giá trị hợp lệ của template" (cái sau chỉ là cảnh báo lúc xuất), nên chưa có dòng nào cho chúng.
+
+### 16.3 Trang "Hồ sơ rule"
+
+`/console/rule-profile?project=<id>`: **LEAD của project mình và OWNER của mọi project** (ADMIN không phải thành viên thì không vào được; project không được phép là 404, vai trò không đủ là 403).
+Bảng có: tên rule (và `ruleId`), sàn, nguồn (chính sách sàn kèm liên kết và trạng thái verified/nguồn phụ/chưa xác minh, hoặc "quy tắc nội bộ"), mức gốc, **mức hiệu lực**, số lần xuất hiện trong 30 ngày của project,
+tỉ lệ Báo nhầm kèm số phản hồi và chip **"Cần xem lại"** khi tỉ lệ **trên** 20% từ ít nhất 10 phản hồi. Lọc theo sàn và "chỉ rule cần xem lại".
+
+- **Đổi mức**: chọn mức trong các mức rule cho phép, **bắt buộc có lý do** (tối đa 300 ký tự, đừng dán nội dung listing). Ghi hàng, ghi lịch sử, tăng phiên bản hồ sơ trong một giao dịch.
+- **Nhãn bỏ qua** (allowlist): chỉ nhãn của **catalog** (không bao giờ mục của watchlist), mỗi mục có lý do, người thêm và thời điểm; gỡ cũng cần lý do và mục được giữ trong lịch sử. Nhãn bỏ qua làm finding
+  của nhãn đó không được ghi cho project này; project khác vẫn thấy ở mức của scanner. Mức của rule trademark **không đổi được**.
+- **Sao chép hồ sơ từ project khác**: chỉ từ project mà người đó cũng quản lý (OWNER: mọi project); sao chép mức và lý do của từng rule, **không** sao chép nhãn bỏ qua.
+- **Lịch sử**: 50 thay đổi gần nhất (ai, lúc nào, rule hay nhãn, từ mức nào sang mức nào, lý do, phiên bản).
+
+Tỉ lệ Báo nhầm lấy từ phản hồi của cả client ([ADR-034](adr/ADR-034-finding-feedback-and-value-dashboard.md) không ghi project); số lần xuất hiện là của project.
+
+### 16.4 Áp dụng
+
+- **Rà nền** (và "lưu rồi rà ngay" của trình soạn): rule `Tắt` không sinh finding; mức khác được ghi vào finding. Trang listing hiện **nguồn** của từng finding (chính sách sàn kèm liên kết và trạng thái, hoặc "quy tắc
+  nội bộ của project") và, khi mức khác mức gốc của ruleset, mức gốc, mức của project và **lý do**. Finding `Thông tin` có trong bảng phát hiện, không tô đỏ, không đếm.
+- **Khoá phân tích** có phiên bản hồ sơ của project: đổi hồ sơ rà lại listing của **project đó** (lý do lượt rà ghi `RULESET`), không project khác.
+- **Cổng "Sẵn sàng xuất"**: vẫn chỉ chặn Lỗi (và HIGH của trademark). Kết quả rà chỉ được tính khi nó áp đúng phiên bản hồ sơ hiện tại của project; hồ sơ vừa đổi mà chưa rà lại thì listing bị chặn như "Chưa kiểm".
+- `/api/v1/checks`, SDK, MCP, ruleset và `analysisVersion` của `/checks` **không đổi**.
+
+### 16.5 Sao lưu, xuất, xoá
+
+Bốn bảng V64 (`workspace_rule_profile`, `_level`, `_allow`, `_event`) đều `workspace_*` và mang `client_id`: `workspace purge` xoá chúng trước project; `workspace export` ghi hồ sơ (mức, lý do, nhãn bỏ qua, lịch sử,
+không có text listing) vào `projects.json`.
+
+### 16.6 Chưa làm, chưa đo
+
+- UX-1 (kiểm thử trước khi lưu) chưa có trên `main`; khi có nó phải dùng cùng hồ sơ của project (như "lưu rồi rà ngay").
+- Kiểm "trùng tiêu đề" và "giá trị hợp lệ của template" chưa là finding của rà nền, nên chưa có mức hiệu lực.
+- Ngưỡng 20% / 10 phản hồi chưa đo trên dữ liệu thật; chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy).
+

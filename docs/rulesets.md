@@ -5,26 +5,26 @@
 `rule-engine/src/main/resources/rulesets/etsy-2026-12.yaml` holds every threshold, word list and
 severity. Each rule records where its values come from:
 
-| Rule | Severity | Source status |
-|---|---|---|
-| `title_length` (max 140) | ERROR | verified |
-| `title_characters` | ERROR | verified: Etsy Open API `createDraftListing` |
-| `title_repeated_special_chars` (`%` `:` `&`, once each) | WARNING | secondary: the same API text also lists `+`, not checked here |
-| `tag_count` (max 13), `tag_length` (max 20) | ERROR | secondary: help.etsy.com blocks automated access |
-| `tag_characters` | ERROR | verified: Etsy Open API `createDraftListing` |
-| `required_fields` | ERROR | verified: Etsy Open API `createDraftListing` |
-| `price_quantity_positive` | ERROR | verified: Etsy Open API `createDraftListing` |
-| `duplicate_tags` | WARNING | unverified |
-| `title_word_count` (over 15 words) | INFO | secondary: Etsy Seller Handbook of August 2025, read in an article; advice, not an Etsy limit |
-| `title_repeated_words` (a word more than once, articles, prepositions, conjunctions exempt) | WARNING | secondary: same article ("Try not to repeat words", no number: once is our reading); the exempt list is ours |
-| `title_promotional_terms` (`free shipping`, `sale`, `% off`, `discount`, ...) | WARNING | secondary: same article (price, shipping and sales are badged by Etsy); the term list is ours |
-| `personalization_question_count` (max 5 questions, max 1 upload) | ERROR | verified: Etsy developer guide "Personalization migration" |
-| `personalization_question_text` (1 to 45 characters) | ERROR | verified: same guide |
-| `personalization_dropdown_options` (1 to 30 options, each 1 to 20 characters, no label twice) | ERROR | verified: same guide; whether "Red" and "red" are the same label is not stated, so only exact repeats are reported |
-| `personalization_upload_files` (max 10 files, a labeled upload at least 2) | ERROR | verified: same guide |
-| `personalization_instructions_length` (max 120 characters) | WARNING | secondary: the guide says 120, an Etsy account in discussion 1551 of the open-api repository says 256 still applies until the general launch |
-| `personalization_free_text_sensitive` (a free text question with `name`, `number`, `team` or `player`) | INFO, never higher | unverified: our own reminder that a dropdown keeps buyers from typing a team or player that is a trademark; no trademark verdict |
-| `banned_words` | WARNING, **switched off** | unverified: sample list only, never backed by an Etsy policy |
+| Rule | Severity | Source status | Default per project (ADR-067) |
+|---|---|---|---|
+| `title_length` (max 140) | ERROR | verified | ERROR |
+| `title_characters` | ERROR | verified: Etsy Open API `createDraftListing` | ERROR |
+| `title_repeated_special_chars` (`%` `:` `&`, once each) | WARNING | secondary: the same API text also lists `+`, not checked here | WARNING |
+| `tag_count` (max 13), `tag_length` (max 20) | ERROR | secondary: help.etsy.com blocks automated access | WARNING (source is secondary) |
+| `tag_characters` | ERROR | verified: Etsy Open API `createDraftListing` | ERROR |
+| `required_fields` | ERROR | verified: Etsy Open API `createDraftListing` | ERROR |
+| `price_quantity_positive` | ERROR | verified: Etsy Open API `createDraftListing` | ERROR |
+| `duplicate_tags` | WARNING | unverified | WARNING |
+| `title_word_count` (over 15 words) | INFO | secondary: Etsy Seller Handbook of August 2025, read in an article; advice, not an Etsy limit | OFF |
+| `title_repeated_words` (a word more than once, articles, prepositions, conjunctions exempt) | WARNING | secondary: same article ("Try not to repeat words", no number: once is our reading); the exempt list is ours | WARNING |
+| `title_promotional_terms` (`free shipping`, `sale`, `% off`, `discount`, ...) | WARNING | secondary: same article (price, shipping and sales are badged by Etsy); the term list is ours | WARNING |
+| `personalization_question_count` (max 5 questions, max 1 upload) | ERROR | verified: Etsy developer guide "Personalization migration" | ERROR |
+| `personalization_question_text` (1 to 45 characters) | ERROR | verified: same guide | ERROR |
+| `personalization_dropdown_options` (1 to 30 options, each 1 to 20 characters, no label twice) | ERROR | verified: same guide; whether "Red" and "red" are the same label is not stated, so only exact repeats are reported | ERROR |
+| `personalization_upload_files` (max 10 files, a labeled upload at least 2) | ERROR | verified: same guide | ERROR |
+| `personalization_instructions_length` (max 120 characters) | WARNING | secondary: the guide says 120, an Etsy account in discussion 1551 of the open-api repository says 256 still applies until the general launch | WARNING |
+| `personalization_free_text_sensitive` (a free text question with `name`, `number`, `team` or `player`) | INFO, never higher | unverified: our own reminder that a dropdown keeps buyers from typing a team or player that is a trademark; no trademark verdict | OFF |
+| `banned_words` | WARNING, **switched off** | unverified: sample list only, never backed by an Etsy policy | not in the profile (switched off in the ruleset) |
 
 `etsy-2026-12` adds the optional `personalization` input block (see [input schema](input-schema.md)): a listing that does not send it is
 hashed exactly as before. `tag_count_underused` is not in it (it needs a fix action that adds a value, ADR-014).
@@ -42,24 +42,24 @@ Custom products (see [input schema](input-schema.md)) and the five `customizatio
 hashed exactly as before, and every other rule is copied unchanged from `amazon-2026-12`. `amazon-2026-12c` adds one rule,
 `description_length`, whose number is `unverified` (see the table): it is a WARNING, never an ERROR, and has no fix suggestion.
 
-| Rule | Severity | Source status |
-|---|---|---|
-| `required_fields` (`product_type`) | ERROR | verified: Listings Items API model |
-| `title_length` (max 75) | WARNING | secondary: Seller Forums announcement of June 10, 2026, read in an article (the official page needs a Seller Central login). Media is exempt at Amazon; here it needs an override, none yet |
-| `title_repeated_words` (max 2, articles, prepositions, conjunctions exempt) | WARNING | secondary; the exempt list is ours |
-| `title_forbidden_chars` (`! $ ? _ { } ^ ¬ ¦`, unless in the brand) | WARNING | secondary |
-| `bullet_count` (max 5) | WARNING | unverified |
-| `bullet_length` | WARNING, **switched off** | unverified: sources disagree |
-| `item_highlights_length` (max 125 characters) | WARNING | secondary: same announcement; no fix suggestion |
-| `description_length` (max 2000 characters) | WARNING | **unverified**: no official page readable, no Amazon text names the number; two old Seller Forums posts by ordinary sellers say 2000 and the unit is not defined; no fix suggestion |
-| `search_terms_length` (max 249 bytes) | WARNING | secondary: Amazon staff, Seller Forums |
-| `prohibited_content` (web addresses, emails; title, description, bullets and `item_highlights`) | WARNING | secondary; scanning `item_highlights` is our extension of the same ban |
-| `customization_text_input_count` (max 10 text inputs, all surfaces together) | WARNING | secondary: two articles on Amazon Custom (ecomcrew, sellersnap); the Seller Central page needs a login |
-| `customization_dropdown_options` (max 100 options per print surface; no label twice in one dropdown) | WARNING | secondary: same articles; the repeated-label check is ours and reports only exact repeats |
-| `customization_image_input_count` (max 10 image inputs per print surface) | WARNING | secondary: same articles |
-| `customization_text_input_max_chars` (a text input without `max_chars`) | WARNING | unverified: our own check, the text can overflow the print area |
-| `customization_free_text_sensitive` (a text input whose label has `name`, `number`, `team` or `player`) | INFO, never higher | unverified: our own reminder to use a dropdown or limit the kinds of characters; no trademark verdict; shares its matching with the Etsy rule |
-| `category_not_covered` | INFO | not an Amazon rule: the product type has no overrides (only reported when the ruleset has some) |
+| Rule | Severity | Source status | Default per project (ADR-067) |
+|---|---|---|---|
+| `required_fields` (`product_type`) | ERROR | verified: Listings Items API model | ERROR |
+| `title_length` (max 75) | WARNING | secondary: Seller Forums announcement of June 10, 2026, read in an article (the official page needs a Seller Central login). Media is exempt at Amazon; here it needs an override, none yet | WARNING |
+| `title_repeated_words` (max 2, articles, prepositions, conjunctions exempt) | WARNING | secondary; the exempt list is ours | WARNING |
+| `title_forbidden_chars` (`! $ ? _ { } ^ ¬ ¦`, unless in the brand) | WARNING | secondary | WARNING |
+| `bullet_count` (max 5) | WARNING | unverified | WARNING |
+| `bullet_length` | WARNING, **switched off** | unverified: sources disagree | not in the profile (switched off in the ruleset) |
+| `item_highlights_length` (max 125 characters) | WARNING | secondary: same announcement; no fix suggestion | WARNING |
+| `description_length` (max 2000 characters) | WARNING | **unverified**: no official page readable, no Amazon text names the number; two old Seller Forums posts by ordinary sellers say 2000 and the unit is not defined; no fix suggestion | WARNING |
+| `search_terms_length` (max 249 bytes) | WARNING | secondary: Amazon staff, Seller Forums | WARNING |
+| `prohibited_content` (web addresses, emails; title, description, bullets and `item_highlights`) | WARNING | secondary; scanning `item_highlights` is our extension of the same ban | WARNING |
+| `customization_text_input_count` (max 10 text inputs, all surfaces together) | WARNING | secondary: two articles on Amazon Custom (ecomcrew, sellersnap); the Seller Central page needs a login | WARNING |
+| `customization_dropdown_options` (max 100 options per print surface; no label twice in one dropdown) | WARNING | secondary: same articles; the repeated-label check is ours and reports only exact repeats | WARNING |
+| `customization_image_input_count` (max 10 image inputs per print surface) | WARNING | secondary: same articles | WARNING |
+| `customization_text_input_max_chars` (a text input without `max_chars`) | WARNING | unverified: our own check, the text can overflow the print area | WARNING |
+| `customization_free_text_sensitive` (a text input whose label has `name`, `number`, `team` or `player`) | INFO, never higher | unverified: our own reminder to use a dropdown or limit the kinds of characters; no trademark verdict; shares its matching with the Etsy rule | OFF |
+| `category_not_covered` | INFO | not an Amazon rule: the product type has no overrides (only reported when the ruleset has some) | OFF |
 
 `variation-checks-2026-11.yaml` (in `variation-checks/`) is the ruleset of the variation checks
 ([ADR-015](adr/ADR-015-variation-checks.md)). No official page could be read, so **no value is `verified`** and no
@@ -87,6 +87,30 @@ so **every source is `unverified`**, no finding is an `ERROR`, and **the two shi
 | `unsupported_characters` (a character outside the profile's classes: emoji, symbols, letters with marks the profile does not allow; with a capitals-only profile, lowercase letters) | WARNING; INFO for lowercase on a capitals-only profile | unverified |
 | `too_long` (more characters than the profile allows for the field, by label or the default) | WARNING | unverified |
 | `whitespace_issue` (space at the start or end, several in a row; nothing is removed) | INFO | unverified |
+
+## Default level per project (ADR-067)
+
+The levels above are the ruleset's own. A project has a **rule profile** (page "Hồ sơ rule", [workspace guide](workspace.md#16-hồ-sơ-rule-theo-project-adr-067), behind
+`LISTING_GUARD_WORKSPACE_RULE_PROFILES_ENABLED`) with an effective level `OFF`, `INFO`, `WARNING` or `ERROR` for each rule of the active ruleset of each marketplace. The default is:
+
+- **ERROR only when the rule is a requirement of the marketplace**: its ruleset severity is `ERROR` **and** its source is `verified`. Nothing else is an ERROR by default, and nothing whose source is
+  `secondary` or `unverified` can be raised above WARNING.
+- A rule whose ruleset severity is `ERROR` and whose source is `secondary` or `unverified` is a **WARNING** by default (`tag_count`, `tag_length` of Etsy). A WARNING never holds back "ready to export".
+- An internal quality rule (ADR-039 and `clone_leftover_from_source`) is at most a **WARNING** and the project may switch it off.
+- An INFO rule is **OFF** by default (the background audit never showed one); a project may show it as INFO.
+- A rule switched off in the ruleset (`enabled: false`: `banned_words` of Etsy, `bullet_length` of Amazon) is not in the profile, so a project cannot turn it on.
+- Trademark rules are the scanner's: no level of a profile applies. A project may skip one **catalog** mark with a reason (allowlist); a watchlist entry is never skipped.
+
+The ERROR rules by default, with the source of each (the ruleset of the pilot, `etsy-2026-12b` and `amazon-2026-12d`):
+
+| Marketplace | Rule | Source |
+|---|---|---|
+| Etsy | `title_length`, `title_characters`, `tag_characters`, `required_fields`, `price_quantity_positive` | verified: Etsy Open API `createDraftListing` |
+| Etsy | `personalization_question_count`, `personalization_question_text`, `personalization_dropdown_options`, `personalization_upload_files` | verified: Etsy developer guide "Personalization migration" |
+| Amazon | `required_fields` (`product_type`) | verified: Listings Items API model |
+
+Every other rule of either marketplace is a WARNING, or OFF when the ruleset says INFO. The Amazon rules are all WARNING because their sources are `secondary` or `unverified`: the
+Seller Central pages need a login, so no Amazon title, bullet or search-term limit has a `verified` source.
 
 ## Content hygiene and clone-leftover rules (ADR-039)
 

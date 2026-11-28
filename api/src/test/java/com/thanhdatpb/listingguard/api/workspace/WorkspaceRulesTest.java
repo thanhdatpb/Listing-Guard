@@ -183,7 +183,9 @@ class WorkspaceRulesTest {
         // V63 (ADR-066) creates the projects, brands, people, settings, the project watchlist, the picker's memory and the transfers (all workspace_*, each with client_id) and
         // adds two nullable columns and their keys to the account; its one DROP replaces the check of the console role (OWNER). Its shape is held by ProjectsSchemaTest.
         String projects = Files.readString(Path.of("src/main/resources/db/migration/V63__workspace_projects_brands_roles.sql"), StandardCharsets.UTF_8);
-        String all = sql + "\n" + editor + "\n" + export + "\n" + projects;
+        // V64 (ADR-067) creates the four tables of the rule profiles (all workspace_*, each with client_id) and adds one nullable column and widens one check; its shape is held by RuleProfilesSchemaTest.
+        String profiles = Files.readString(Path.of("src/main/resources/db/migration/V64__workspace_rule_profiles.sql"), StandardCharsets.UTF_8);
+        String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

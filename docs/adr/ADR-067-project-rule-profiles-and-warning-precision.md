@@ -116,11 +116,11 @@ Trang chi tiết listing (bảng phát hiện) thêm hai ô cho mỗi finding c�
   thì không mở được (403; project không được phép là 404). Project đang tắt: vẫn quản lý được (như các thao tác `MANAGE_*`).
 - **Bảng** (component `dataTable`): tên rule tiếng Việt (và `ruleId` nhỏ bên dưới), sàn, nguồn (chính sách sàn kèm trạng thái, hoặc nội bộ), mức gốc, **mức hiệu lực** (chọn trong các mức cho phép, kèm lý do), số lần
   xuất hiện 30 ngày của project (đếm finding hiện lưu của listing được rà trong 30 ngày), **tỉ lệ Báo nhầm** (từ `finding_verdict`, ADR-034: `FALSE_POSITIVE / tất cả phản hồi`, kèm số phản hồi), chip "cần xem lại"
-  khi tỉ lệ > ngưỡng (mặc định 20%) và số phản hồi ≥ tối thiểu (mặc định 10). Lọc theo sàn, loại và "chỉ rule cần xem lại"; rule trademark ở nhóm riêng, hàng khoá ghi lý do khoá.
+  khi tỉ lệ > ngưỡng (mặc định 20%) và số phản hồi ≥ tối thiểu (mặc định 10). Lọc theo sàn và "chỉ rule cần xem lại"; rule trademark ở nhóm riêng (không đổi được, ghi lý do khoá).
 - **Đổi mức** là một `POST` với lý do bắt buộc; kiểm ở dịch vụ (quyền, rule có trong danh mục, mức nằm trong khoảng cho phép, không phải hàng khoá), ghi hàng, ghi sự kiện, tăng version, trong một giao dịch.
 - **Allowlist**, **lịch sử** (50 dòng gần nhất: ai, lúc nào, rule hoặc nhãn, từ → đến, lý do) và **"Sao chép hồ sơ từ project khác"**: chọn project nguồn trong số project mà người đó cũng quản lý được
   (OWNER: mọi project), lý do bắt buộc; sao chép mức và lý do của từng rule (không sao chép allowlist, §4) và ghi một sự kiện `COPY` cùng một sự kiện cho mỗi rule đổi.
-- Giao diện dùng thư viện component (ADR-065), chỉ biến CSS, trạng thái có chữ và hình, chữ là key VI/EN, không thêm framework JS (htmx cho đổi mức không tải lại cả trang).
+- Giao diện dùng thư viện component (ADR-065), chỉ biến CSS, trạng thái có chữ và hình, chữ là key VI/EN, không thêm framework JS và không script riêng: mỗi thay đổi là một form `POST` rồi chuyển hướng về trang (như trang Brand).
 
 **Tỉ lệ báo nhầm là của client, không phải của project**: `finding_verdict` (V37) không có project và phản hồi đến từ API, trình soạn và kiểm hàng loạt; ADR này không đổi bảng đó. Số lần xuất hiện thì theo project.
 Hai cửa sổ cấu hình được (`rule-profiles.occurrence-days` 30, `rule-profiles.feedback-days` 90).
@@ -132,7 +132,7 @@ project/rule/nhãn của client khác là 404. Không đổi `ProjectAccess` ngo
 
 ### 10. Ngân sách hiệu năng
 
-Hồ sơ đọc bằng **một** câu cho mỗi lượt rà và **một** câu cho mỗi lần dựng bảng của cổng (version theo tài khoản); trang listing đọc hồ sơ một câu (mức và lý do của các rule có finding). Trang Hồ sơ rule thêm hai
+Hồ sơ đọc bằng **ba** câu cho mỗi lượt rà của một tài khoản (version, mức đã lưu, allowlist) và **một** câu cho mỗi lần dựng bảng của cổng (version theo tài khoản); trang listing đọc hồ sơ ba câu như vậy khi có finding. Ngân sách số câu SQL của trang listing đo lại ở PR. Trang Hồ sơ rule thêm hai
 câu thống kê (xuất hiện, phản hồi) cho cả bảng, không N+1. Ngân sách ADR-065 không đổi; số đo ghi trong [deploy-readiness](../deploy-readiness.md).
 
 ## Hệ quả

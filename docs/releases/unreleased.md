@@ -24,6 +24,25 @@ of the old text, members become sellers; nobody becomes an owner). **Flag off: t
 - To turn on for the HappyC pilot: set `LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true` and `LISTING_GUARD_WORKSPACE_IMPORT_ROLES=ADMIN,MEMBER`, then follow step 5c of the pilot checklist.
 - The ADMIN who wants to edit or export listings with the projects on must be made a member of the project (or an OWNER): this is deliberate (ADR-066 §3).
 
+## Project rule profiles and warning precision (ADR-067)
+
+V64, behind `listing-guard.workspace.rule-profiles.enabled` (`LISTING_GUARD_WORKSPACE_RULE_PROFILES_ENABLED`, default false; needs the workspace and the projects). Each project has a **rule profile**: an effective level
+`OFF | INFO | WARNING | ERROR` for every rule of the active rulesets, the internal quality rules (ADR-039) and the clone comparison, a version that moves with each change, an allowlist of catalog trademark marks and a history.
+**Default: only a rule that is a requirement of the marketplace (ruleset severity ERROR and a `verified` source) is an ERROR; a rule with a `secondary` or `unverified` source is at most a WARNING; an internal rule is
+at most a WARNING and the project may switch it off; the trademark scanner's level is never read from a profile, and a watchlist entry is never skipped.** The background audit stores the effective level (an OFF rule makes no
+finding), the analysis key holds the profile version (changing a project's profile audits that project's listings again and no other project's, reason `RULESET`), and the gate holds a listing back as unchecked while its
+result applied an older profile version. The listing page says where each finding comes from (marketplace policy with its link and how well it is backed, or an internal rule of the project) and, when the level is not
+the ruleset's, the project's level and the reason. New Console page "Hồ sơ rule" (`/console/rule-profile`, a LEAD of the project and an OWNER): table of rules with the occurrences of the last 30 days and the false-positive rate
+of the verdicts of ADR-034 (a rule above 20% from at least 10 verdicts is marked "to review"), a reason and a history for every change, the allowlist, and a copy of another project's profile. See the
+[workspace guide](../workspace.md#16-hồ-sơ-rule-theo-project-adr-067), the [ADR](../adr/ADR-067-project-rule-profiles-and-warning-precision.md) and the [default per rule](../rulesets.md#default-level-per-project-adr-067).
+
+- **Flag off: nothing changes** (no bean, the page is a 404, no V64 row is written, the analysis key and the stored results are the old ones; `RuleProfilesDisabledIntegrationTest`, the golden files, the whole workspace suite).
+- **Turning it on audits every project's listings once** and shows fewer ERRORs than before: an ERROR of the ruleset whose source is not verified (Etsy `tag_count`, `tag_length`) is a WARNING and no longer holds back "ready to export".
+- `Level.INFO` is new in the audit (`ck_workspace_listing_finding_level` also allows `info`); `Operation.MANAGE_RULE_PROFILE` is a new column of the permission matrix; `ProjectStore` publishes `ProjectCreated`.
+- Contract (ADR-022): no `/api/v1` change, so no additive or breaking line; OpenAPI, SDK, MCP, rulesets and every `analysisVersion` of `/checks` are untouched (`./mvnw -B -pl contract-tools verify`).
+- Not done: the checks "duplicate title" and "valid values of the template" are not findings of the audit yet, so they have no level; UX-1 (test before save) is not on `main`; the false-positive rate is the client's, not the project's.
+- Not verified: the default ERROR list is read from the rulesets (no one compared each rule with the marketplace page by hand); the 20% and 10 are defaults not measured on real data; the VI/EN words were not read by a native speaker.
+
 ## Phrase screening
 
 ADR-055 adds batch checks for seller keywords and print text, with shared exact and bounded fuzzy lookups, tenant watchlists

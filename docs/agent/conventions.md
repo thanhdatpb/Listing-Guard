@@ -405,3 +405,11 @@ contract tools and release workflow continue to discover exactly one active base
   writes through JPA must be `REQUIRES_NEW`. Content that changes sends a "ready to export" listing back to a draft, and a reason of an ADMIN for a blocked listing counts only while the
   listing's `content_hash` is the one stored with it. The standard fields are never sent to an LLM (ADR-059 §1): suggestions are the rules' stored `suggestion`. A new table is `workspace_*`, has
   the composite key `(listing_id, client_id)` and is in `WorkspaceDataCommands.TABLES`; `ck_workspace_history_kind` equals `WorkspaceTypes.ChangeKind` (`WorkspaceRulesTest`).
+- **Project rule profiles** (ADR-067): `listing-guard.workspace.rule-profiles.enabled` defaults to false and needs the workspace and the projects; every bean carries `@RuleProfilesEnabled`, and with the flag off no V64 table is read or
+  written, `/console/rule-profile` is a 404, `AuditContexts.Context.ruleProfile` is null (so `key()` and `analysisVersion` are the old formulas, `AuditContextKeyTest`) and `RuleProfilesDisabledIntegrationTest` holds the rest. The level of a rule
+  is read only by `ListingAuditor` (one `RuleProfiles.View` for each run) and the gate (`ListingStatusService`, through the profile version of the result); **never from `CheckService`, `rule-engine` or `trademark-scanner`**
+  (`RuleDefaultsTest` scans `api/check`). The default of a rule comes from `RuleDefaults` (ERROR only for a ruleset ERROR with a `verified` source; the rest at most WARNING; an internal rule at most WARNING; INFO off) and the catalog from the
+  active rulesets: a rule is not named in Java. A trademark rule has no level of a profile; the allowlist skips a **catalog** mark only (never a watchlist entry) and always has a reason and a history line. A change of a profile writes its row,
+  its `workspace_rule_event` line and the version bump in one transaction, and needs a reason. The four V64 tables are in `WorkspaceDataCommands.TABLES` (before `workspace_project`) and in `projects.json`. A new rule id still needs its
+  `rule.<id>` explanation **and** `rules.name.<id>` (both languages) for the profile page. A new check of the audit adds a catalog entry (and a `rules.name.` key) so a project can set its level.
+
