@@ -64,7 +64,7 @@
                     <td class="lg-wrap"><span th:if="${f.mark != null}" th:text="${f.mark}"></span><code class="lg-code" th:if="${f.mark == null}" th:text="${f.rule}"></code></td>
                     <td th:if="${f.ruleSource == null}" th:text="${f.source}"></td><td th:if="${f.ruleSource != null}" class="lg-wrap"><span th:text="${f.source}"></span><br><span class="lg-text-muted lg-small rule-source" th:text="${f.ruleSource}"></span></td>
                     <td><span th:if="${f.serial != null}" th:text="${f.serial}"></span><a th:if="${f.tsdrUrl != null and #strings.startsWith(f.tsdrUrl, 'https://')}" th:href="${f.tsdrUrl}" rel="noopener noreferrer" target="_blank" th:text="#{workspace.audit.tsdr}"></a><span class="lg-text-muted" th:if="${f.serial == null and f.tsdrUrl == null}">&mdash;</span></td>
-                    <td class="lg-wrap"><span th:text="${f.message}"></span><span class="lg-text-muted rule-level-note" th:if="${f.levelNote != null}" th:text="${f.levelNote}"></span><span class="lg-text-muted" th:if="${!f.positioned}" th:text="${f.knownPlace} ? #{workspace.audit.place.field} : #{workspace.audit.place.other}"></span></td>
+                    <td class="lg-wrap"><span th:text="${f.message}"></span><br th:if="${f.levelNote != null}"><span class="lg-text-muted rule-level-note" th:if="${f.levelNote != null}" th:text="${f.levelNote}"></span><span class="lg-text-muted" th:if="${!f.positioned}" th:text="${f.knownPlace} ? #{workspace.audit.place.field} : #{workspace.audit.place.other}"></span></td>
                 </tr>
                 </tbody>
             </table>

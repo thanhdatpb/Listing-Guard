@@ -119,7 +119,8 @@ public class ConsoleRuleProfileController {
             case TRADEMARK -> messages.get("rules.kind.trademark");
             case PLATFORM -> {
                 String line = sources.listingRule(entry.marketplace(), entry.ruleId());
-                yield line == null ? messages.get("rules.source.platform") : messages.get("rules.source.platform.line", line);
+                // the column before says "Marketplace policy": here only where the number comes from
+                yield line == null ? "—" : line;
             }
         };
     }
@@ -144,7 +145,8 @@ public class ConsoleRuleProfileController {
         List<RuleView> trademark = new ArrayList<>();
         for (RuleProfileService.Row row : data.rows()) {
             RuleEntry entry = row.entry();
-            if (!wanted.isEmpty() && !wanted.equals(entry.marketplace())) {
+            // a rule of no marketplace ruleset (the scanner's, the comparison of a clone) is shown under every filter
+            if (!wanted.isEmpty() && !wanted.equals(entry.marketplace()) && !RuleCatalog.ANY.equals(entry.marketplace())) {
                 continue;
             }
             if (onlyReview && !row.review()) {

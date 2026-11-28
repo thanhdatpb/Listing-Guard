@@ -744,3 +744,17 @@ bằng người dùng ADMIN (thấy mọi project: bộ lọc project có mặt 
 - Dữ liệu thật của HappyC (kích thước `title`, số cột trong `data`, số lượt kiểm thực): dữ liệu tổng hợp có tiêu đề ~40 ký tự và `data` hai khoá.
 - Bộ nhớ của JVM khi 30 người dùng cùng mở danh sách; bộ đệm trang chủ (`home-cache-ttl`) chưa chạy ở tải thật.
 - Trình duyệt thật đo thời gian vẽ (LCP, INP): chưa có. Ngân sách ở đây chỉ là phía server, kích thước và số câu SQL.
+
+### Hồ sơ rule theo project (ADR-067)
+
+Số câu SQL của một request (đếm bằng `api/src/test/.../perf/`, trạng thái ổn định sau một request khởi động), cờ `LISTING_GUARD_WORKSPACE_RULE_PROFILES_ENABLED` bật cùng project và rà nền (`ConsoleRuleProfilesQueryBudgetTest`), so với cờ hồ sơ tắt (`ConsoleProjectsQueryBudgetTest`):
+
+| Trang | Hồ sơ tắt | Hồ sơ bật | Ngân sách |
+| --- | --- | --- | --- |
+| Trang chủ `/console` | 31 | 31 | giới hạn hiện có 32 |
+| Danh sách `/console/workspace` (100–5.000 listing, lọc hay không) | 12 | 12 | 15 |
+| Trang listing (cha / con) | 14 / 15 | 14 / 15 | 15 |
+| **Hồ sơ rule** `/console/rule-profile` (trang mới) | — | 13 (không đổi khi thêm 100 phản hồi và 12 dòng lịch sử) | 20 (test) |
+
+Các listing của fixture chưa có finding, nên trang listing chưa đọc hồ sơ; với một listing có finding, trang đọc thêm 3 câu (version, mức, allowlist) và vẫn ≤ 15 trong các ca đã chạy (trang chi tiết có 3 finding: kiểm bằng tay trong `RuleProfileConsoleIntegrationTest`, **chưa đo bằng bộ đếm**).
+**Chưa đo**: p95 thời gian của trang Hồ sơ rule và của trang listing trên 100.000 listing (`scripts/seed-perf-data.sh`, `scripts/measure-console-pages.sh` cần một server chạy lâu; không làm trong phiên này), và chi phí rà lại toàn bộ khi bật cờ lần đầu.

@@ -685,10 +685,15 @@ tỉ lệ Báo nhầm kèm số phản hồi và chip **"Cần xem lại"** khi 
 
 Tỉ lệ Báo nhầm lấy từ phản hồi của cả client ([ADR-034](adr/ADR-034-finding-feedback-and-value-dashboard.md) không ghi project); số lần xuất hiện là của project.
 
+Ảnh chụp bằng trình duyệt thật (`scripts/capture-workspace-screens.py`, dữ liệu tổng hợp; xem [mục 10](#10-chụp-lại-ảnh)): danh sách rule của Etsy
+([sáng](images/console/rule-profile-list-light.png), [tối](images/console/rule-profile-list-dark.png)), rule cần xem lại ([sáng](images/console/rule-profile-review-light.png)), nhãn bỏ qua
+([sáng](images/console/rule-profile-allowlist-light.png)), lịch sử ([tối](images/console/rule-profile-history-dark.png)), trang bằng tiếng Việt ([sáng](images/console/rule-profile-vi-light.png)).
+
 ### 16.4 Áp dụng
 
 - **Rà nền** (và "lưu rồi rà ngay" của trình soạn): rule `Tắt` không sinh finding; mức khác được ghi vào finding. Trang listing hiện **nguồn** của từng finding (chính sách sàn kèm liên kết và trạng thái, hoặc "quy tắc
-  nội bộ của project") và, khi mức khác mức gốc của ruleset, mức gốc, mức của project và **lý do**. Finding `Thông tin` có trong bảng phát hiện, không tô đỏ, không đếm.
+  nội bộ của project") và, khi mức khác mức gốc của ruleset, mức gốc, mức của project và **lý do**. Finding `Thông tin` có trong bảng phát hiện, không tô đỏ, không đếm. Bảng phát hiện **trước** ([sáng](images/console/rule-profile-listing-before-light.png)) và **sau**
+  ([sáng](images/console/rule-profile-listing-light.png), [tối](images/console/rule-profile-listing-dark.png)).
 - **Khoá phân tích** có phiên bản hồ sơ của project: đổi hồ sơ rà lại listing của **project đó** (lý do lượt rà ghi `RULESET`), không project khác.
 - **Cổng "Sẵn sàng xuất"**: vẫn chỉ chặn Lỗi (và HIGH của trademark). Kết quả rà chỉ được tính khi nó áp đúng phiên bản hồ sơ hiện tại của project; hồ sơ vừa đổi mà chưa rà lại thì listing bị chặn như "Chưa kiểm".
 - `/api/v1/checks`, SDK, MCP, ruleset và `analysisVersion` của `/checks` **không đổi**.

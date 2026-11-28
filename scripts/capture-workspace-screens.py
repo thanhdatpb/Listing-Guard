@@ -76,6 +76,22 @@ def save_screen(page, folder, name, theme, max_height=MAX_IMAGE_HEIGHT):
     optimize_png(folder / f"{name}-{theme}.png")
 
 
+def save_element(page, locator, folder, name, theme, width=None):
+    """A picture of one part of a long page (the findings table of a listing); a wider window shows every column of a wide table."""
+    if folder is None:
+        return
+    page.evaluate("document.fonts.ready")
+    page.add_style_tag(content=".lg-table-wrap { max-block-size: none; }")
+    if width:
+        page.set_viewport_size({"width": width, "height": VIEWPORT["height"]})
+    try:
+        locator.scroll_into_view_if_needed()
+        locator.screenshot(path=folder / f"{name}-{theme}.png", animations="disabled", scale="css")
+    finally:
+        page.set_viewport_size(VIEWPORT)
+    optimize_png(folder / f"{name}-{theme}.png")
+
+
 def optimize_png(path):
     try:
         from PIL import Image
@@ -386,7 +402,7 @@ def rule_profile_screens(page, manifest, role, folder, theme):
         if response is None or response.status != 403:
             raise RuntimeError("A seller must not open the rule profile")
         return
-    open_page_of(f"/console/rule-profile?project={alpha}&lang=en", "rule-profile-page")
+    open_page_of(f"/console/rule-profile?project={alpha}&market=ETSY&lang=en", "rule-profile-page")
     expect(page.locator(".app-side a[href^='/console/rule-profile']").first).to_be_visible()
     table = page.locator("#rules-table")
     expect(table).to_contain_text("Title length")
@@ -397,7 +413,12 @@ def rule_profile_screens(page, manifest, role, folder, theme):
     expect(page.locator("#rules-trademark")).to_contain_text("Exact catalog mark")
     expect(page.locator("#rules-trademark")).to_contain_text("cannot be changed")
     save_screen(page, folder, "rule-profile-list", theme)
-
+    open_page_of(f"/console/rule-profile?project={alpha}&market=ETSY&review=on&lang=en", "rule-profile-page")
+    expect(page.locator("#rules-table tbody tr")).to_have_count(1)
+    expect(page.locator("#rules-table")).to_contain_text("33%")
+    save_element(page, page.locator("#rules-table"), folder, "rule-profile-review", theme, width=1700)
+    open_page_of(f"/console/rule-profile?project={alpha}&lang=en", "rule-profile-page")
+    table = page.locator("#rules-table")
     row = table.locator(f"tr[data-rule='{title_rule}']")
     row.locator("summary").click()
     row.locator("select[name=level]").select_option("WARNING")
@@ -406,7 +427,7 @@ def rule_profile_screens(page, manifest, role, folder, theme):
     expect(page.locator("#notice")).to_contain_text("Level saved")
     expect(page.locator(f"tr[data-rule='{title_rule}']")).to_have_attribute("data-level", "WARNING")
     expect(page.locator("#rules-history")).to_contain_text("Alpha writes long titles on purpose")
-    save_screen(page, folder, "rule-profile-changed", theme)
+    save_element(page, page.locator("#rules-history"), folder, "rule-profile-history", theme, width=1500)
     # put it back, with its own line of history
     row = page.locator(f"tr[data-rule='{title_rule}']")
     row.locator("summary").click()
@@ -425,7 +446,7 @@ def rule_profile_screens(page, manifest, role, folder, theme):
     page.locator("#rules-allow button[type=submit]").first.click()
     expect(page.locator("#notice")).to_contain_text("Mark added")
     expect(page.locator("#rules-allow-table")).to_contain_text("Qualmark")
-    save_screen(page, folder, "rule-profile-allowlist", theme)
+    save_element(page, page.locator("#rules-allow"), folder, "rule-profile-allowlist", theme)
     entry = page.locator("#rules-allow-table tr[data-active=true]").first
     entry.locator("summary").click()
     entry.locator("input[name=reason]").fill("Not needed any more")
@@ -437,7 +458,7 @@ def rule_profile_screens(page, manifest, role, folder, theme):
     table = page.locator("#audit-table")
     expect(table).to_contain_text("Marketplace policy")
     expect(table.locator(".rule-level-note").first).to_contain_text("Ruleset level: Error")
-    save_screen(page, folder, "rule-profile-listing", theme)
+    save_element(page, page.locator("#audit-findings"), folder, "rule-profile-listing", theme)
 
     open_page_of(f"/console/rule-profile?project={alpha}&lang=vi", "rule-profile-page", "vi")
     expect(page.locator("#rules-table")).to_contain_text("Độ dài tiêu đề")
@@ -455,7 +476,7 @@ def rule_profile_before_screens(page, manifest, folder, theme):
     set_theme(page, theme)
     expect(page.locator("#audit-table")).to_be_visible()
     expect(page.locator("#audit-table .rule-source")).to_have_count(0)
-    save_screen(page, folder, "rule-profile-listing-before", theme)
+    save_element(page, page.locator("#audit-findings"), folder, "rule-profile-listing-before", theme)
 
 
 def before_screens(page, folder, theme):

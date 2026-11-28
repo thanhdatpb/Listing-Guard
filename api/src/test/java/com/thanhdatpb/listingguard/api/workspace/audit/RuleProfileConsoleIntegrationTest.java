@@ -148,7 +148,7 @@ class RuleProfileConsoleIntegrationTest extends AuditIntegrationBase {
         String path = "/console/rule-profile?project=" + s.alpha().id();
         String vi = html(run(in(get(path).with(signedIn(s.leadAlpha())), "vi")));
         String en = html(run(in(get(path).with(signedIn(s.leadAlpha())), "en")));
-        assertThat(vi).contains("Hồ sơ rule").contains("Mức hiệu lực").contains("Độ dài tiêu đề").contains("Chính sách của sàn").contains("Quy tắc nội bộ");
+        assertThat(vi).contains("Hồ sơ rule").contains("Mức hiệu lực").contains("Độ dài tiêu đề").contains("Chính sách sàn").contains("Quy tắc nội bộ");
         assertThat(en).contains("Rule profile").contains("Effective level").contains("Title length").contains("Marketplace policy").contains("Internal rule");
         for (String body : List.of(vi, en)) {
             assertThat(body).doesNotContain("??").doesNotContainPattern("\\?\\?[a-z.]+\\?\\?");

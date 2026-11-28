@@ -53,7 +53,7 @@
         <p class="lg-text-muted" th:text="#{rules.allow.intro}"></p>
         <th:block th:if="${allowed.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('rules-allow-empty', null, #{rules.allow.empty.title}, #{rules.allow.empty.text}, null)}"></div></th:block>
         <th:block th:unless="${allowed.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('rules-allow-table', #{rules.allow.caption}, true, true, ~{::allowHead}, ~{::allowBody})}"></div></th:block>
-        <form class="lg-form" method="post" th:action="@{/console/rule-profile/allow}">
+        <form class="lg-form lg-section" method="post" th:action="@{/console/rule-profile/allow}">
             <input type="hidden" name="project" th:value="${projectId}">
             <div class="lg-field">
                 <label class="lg-field__label" for="allow-mark" th:text="#{rules.allow.mark}"></label>
