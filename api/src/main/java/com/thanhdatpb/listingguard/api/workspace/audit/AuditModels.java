@@ -106,6 +106,12 @@ public final class AuditModels {
 
     /** One row of a person's alert summary before it becomes text. */
     public record AlertRow(UUID listingId, String sku, UUID accountId, String accountName, UUID ownerId, String field, String mark, Level level,
-                           Integer spanStart, Integer spanEnd) {
+                           Integer spanStart, Integer spanEnd, UUID projectId) {
+
+        /** A row of before the projects (ADR-066): the account is in no project. */
+        public AlertRow(UUID listingId, String sku, UUID accountId, String accountName, UUID ownerId, String field, String mark, Level level,
+                        Integer spanStart, Integer spanEnd) {
+            this(listingId, sku, accountId, accountName, ownerId, field, mark, level, spanStart, spanEnd, null);
+        }
     }
 }

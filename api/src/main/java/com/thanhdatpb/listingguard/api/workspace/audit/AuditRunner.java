@@ -86,7 +86,7 @@ public class AuditRunner {
             store.finish(clientId, run.id(), Progress.start(0), NOTE_ACCOUNT, null, null, null, null, null);
             return;
         }
-        Context context = contexts.of(clientId, account.get().marketplace().name());
+        Context context = contexts.of(clientId, account.get().marketplace().name(), account.get().projectId());
         List<UUID> ids = store.liveListingIds(clientId, run.accountId(), run.listingIds());
         Progress progress = Progress.start(ids.size());
         int done = 0;

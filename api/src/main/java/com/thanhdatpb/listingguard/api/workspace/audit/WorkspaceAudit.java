@@ -74,7 +74,7 @@ public class WorkspaceAudit {
             if (account.isEmpty() || template.isEmpty()) {
                 return Optional.empty();
             }
-            AuditContexts.Context context = contexts.of(clientId, account.get().marketplace().name());
+            AuditContexts.Context context = contexts.of(clientId, account.get().marketplace().name(), account.get().projectId());
             ListingAuditor.Env env = auditor.env(clientId, account.get().id(), account.get().marketplace(), template.get(), context,
                     java.util.Collections::emptyMap);
             ListingAuditor.Result result = auditor.audit(env, listing.get(), null);

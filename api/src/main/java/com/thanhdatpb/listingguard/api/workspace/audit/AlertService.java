@@ -46,6 +46,23 @@ public class AlertService {
     private final ConsoleLocales locales;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess> projects;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AlertService(AuditStore store, ConsoleAccountRepository accounts, AlertMailer mailer, AlertProperties properties,
+                        ConsoleProperties console, ConsoleMessages messages, ConsoleLocales locales, ObjectMapper mapper, Clock clock,
+                        org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess> projects) {
+        this.store = store;
+        this.accounts = accounts;
+        this.mailer = mailer;
+        this.properties = properties;
+        this.console = console;
+        this.messages = messages;
+        this.locales = locales;
+        this.mapper = mapper;
+        this.clock = clock;
+        this.projects = projects;
+    }
 
     public AlertService(AuditStore store, ConsoleAccountRepository accounts, AlertMailer mailer, AlertProperties properties,
                         ConsoleProperties console, ConsoleMessages messages, ConsoleLocales locales, ObjectMapper mapper, Clock clock) {
@@ -58,6 +75,7 @@ public class AlertService {
         this.locales = locales;
         this.mapper = mapper;
         this.clock = clock;
+        this.projects = null;
     }
 
     /**
@@ -85,9 +103,15 @@ public class AlertService {
         String base = console.baseUrl().replaceAll("/+$", "");
         Set<UUID> told = new LinkedHashSet<>();
         int sent = 0;
+        // ADR-066: with the projects on, a person is told of the listings of the projects they run (an OWNER and an ADMIN: every project; a lead: theirs)
+        // and of their own; with them off an ADMIN is told of every listing, as before
+        var rules = projects == null ? null : projects.getIfAvailable();
+        Map<UUID, Set<UUID>> runners = rules == null ? null : rules.runners(clientId, people);
         for (ConsoleAccount person : people) {
-            boolean admin = person.getRole() == ConsoleRole.ADMIN;
-            List<AlertRow> mine = rows.stream().filter(r -> admin || person.getId().equals(r.ownerId())).toList();
+            boolean admin = runners == null ? person.getRole() == ConsoleRole.ADMIN
+                    : runners.values().stream().anyMatch(ids -> ids.contains(person.getId()));
+            List<AlertRow> mine = rows.stream().filter(r -> (runners == null ? admin
+                    : runners.getOrDefault(r.projectId(), Set.of()).contains(person.getId())) || person.getId().equals(r.ownerId())).toList();
             if (mine.isEmpty() || off.contains(person.getId())
                     || store.sentOn(clientId, person.getId(), today) >= properties.dailyCap()) {
                 continue;

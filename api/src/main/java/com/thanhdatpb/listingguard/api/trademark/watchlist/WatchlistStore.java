@@ -141,4 +141,35 @@ public class WatchlistStore {
         }
         return values;
     }
+
+    /** The client's own list as a {@link WatchlistBacking}. */
+    public WatchlistBacking of(UUID clientId) {
+        WatchlistStore store = this;
+        return new WatchlistBacking() {
+            @Override
+            public Optional<Header> header() {
+                return store.header(clientId);
+            }
+
+            @Override
+            public List<StoredEntry> entries() {
+                return store.entries(clientId);
+            }
+
+            @Override
+            public List<StoredEntry> enabledEntries() {
+                return store.enabledEntries(clientId);
+            }
+
+            @Override
+            public long lock() {
+                return store.lock(clientId);
+            }
+
+            @Override
+            public void replace(long revision, String actor, Instant now, List<StoredEntry> entries) {
+                store.replace(clientId, revision, actor, now, entries);
+            }
+        };
+    }
 }

@@ -214,9 +214,9 @@ public class ListingAuditor {
         String trademarkAnalysis = null;
         String catalogVersion = env.context.catalogVersion();
         String watchlistVersion = env.context.watchlistVersion();
-        if (trademarks.available(env.clientId)) {
+        if (trademarks.available(env.clientId, env.context.projectId())) {
             try {
-                TrademarkCheckResult result = trademarks.check(env.clientId, request);
+                TrademarkCheckResult result = trademarks.check(env.clientId, env.context.projectId(), request, null);
                 trademarkAnalysis = result.analysisVersion();
                 trademarkRan = result.completeness() == Completeness.COMPLETE && result.catalogStatus() == TrademarkCheckResult.CatalogStatus.SERVED;
                 trademarkReason = trademarkRan ? TrademarkReason.RAN

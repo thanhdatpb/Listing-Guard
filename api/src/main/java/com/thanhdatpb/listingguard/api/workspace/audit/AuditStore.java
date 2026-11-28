@@ -204,6 +204,34 @@ public class AuditStore {
                 rs.getString("account_name"), rs.getString("marketplace"), runMapper.mapRow(rs, n)), clientId);
     }
 
+    /**
+     * {@code  AND <alias>.account_id IN (the accounts of these projects)} and its arguments (ADR-066), or nothing when {@code projectIds} is null. An
+     * empty collection matches nothing.
+     */
+    static String inProjects(String alias, java.util.Collection<UUID> projectIds, List<Object> args) {
+        if (projectIds == null) {
+            return "";
+        }
+        if (projectIds.isEmpty()) {
+            return " AND FALSE";
+        }
+        args.addAll(projectIds);
+        return " AND " + alias + ".account_id IN (SELECT pa.id FROM workspace_account pa WHERE pa.client_id = " + alias + ".client_id AND pa.project_id IN ("
+                + String.join(", ", java.util.Collections.nCopies(projectIds.size(), "?")) + "))";
+    }
+
+    /** The history of the client's runs of the accounts of these projects (ADR-066), newest first. */
+    public List<AccountRun> history(UUID clientId, int limit, java.util.Collection<UUID> projectIds) {
+        List<Object> args = new ArrayList<>();
+        args.add(clientId);
+        String scope = inProjects("r", projectIds, args);
+        args.add(limit);
+        return jdbc.query("SELECT a.name AS account_name, a.marketplace, " + RUN_COLUMNS.replaceAll("(^|, )(\\w+)", "$1r.$2")
+                + " FROM workspace_audit_run r JOIN workspace_account a ON a.id = r.account_id AND a.client_id = r.client_id "
+                + "WHERE r.client_id = ?" + scope + " ORDER BY r.created_at DESC LIMIT ?", (rs, n) -> new AccountRun(rs.getObject("account_id", UUID.class),
+                rs.getString("account_name"), rs.getString("marketplace"), runMapper.mapRow(rs, n)), args.toArray());
+    }
+
     /** The history of the client's runs, newest first. */
     public List<AccountRun> history(UUID clientId, int limit) {
         return jdbc.query("SELECT a.name AS account_name, a.marketplace, " + RUN_COLUMNS.replaceAll("(^|, )(\\w+)", "$1r.$2")
@@ -224,14 +252,18 @@ public class AuditStore {
     }
 
     /** One enabled seller account that has a live listing, for the drift check and the periodic audit. */
-    public record AccountRef(UUID clientId, UUID accountId, String marketplace) {
+    public record AccountRef(UUID clientId, UUID accountId, String marketplace, UUID projectId) {
+
+        public AccountRef(UUID clientId, UUID accountId, String marketplace) {
+            this(clientId, accountId, marketplace, null);
+        }
     }
 
     public List<AccountRef> accountsWithListings() {
-        return jdbc.query("SELECT a.client_id, a.id, a.marketplace FROM workspace_account a WHERE a.enabled AND EXISTS "
+        return jdbc.query("SELECT a.client_id, a.id, a.marketplace, a.project_id FROM workspace_account a WHERE a.enabled AND EXISTS "
                 + "(SELECT 1 FROM workspace_listing l WHERE l.account_id = a.id AND l.client_id = a.client_id AND l.deleted_at IS NULL) "
                 + "ORDER BY a.client_id, a.id", (rs, n) -> new AccountRef(rs.getObject("client_id", UUID.class), rs.getObject("id", UUID.class),
-                rs.getString("marketplace")));
+                rs.getString("marketplace"), rs.getObject("project_id", UUID.class)));
     }
 
     /** The ids of the live listings of an account, in a stable order; when {@code only} is given, those of them that are in it. */
@@ -368,8 +400,20 @@ public class AuditStore {
     // ------------------------------------------------------------------ counts for the pages
 
     public StateCounts counts(UUID clientId, UUID ownerId) {
-        String owner = ownerId == null ? "" : " AND l.owner_account_id = ?";
-        Object[] args = ownerId == null ? new Object[] {clientId} : new Object[] {clientId, ownerId};
+        return counts(clientId, ownerId, null);
+    }
+
+    /** {@code projectIds} limits the count to the listings of the accounts of those projects (ADR-066); null counts the whole client. */
+    public StateCounts counts(UUID clientId, UUID ownerId, java.util.Collection<UUID> projectIds) {
+        List<Object> list = new ArrayList<>();
+        list.add(clientId);
+        String owner = "";
+        if (ownerId != null) {
+            owner = " AND l.owner_account_id = ?";
+            list.add(ownerId);
+        }
+        owner += inProjects("l", projectIds, list);
+        Object[] args = list.toArray();
         long[] n = new long[6];
         jdbc.query("SELECT a.state, COUNT(*) AS n FROM workspace_listing l LEFT JOIN workspace_listing_audit a ON a.listing_id = l.id "
                 + "AND a.client_id = l.client_id WHERE l.client_id = ? AND l.deleted_at IS NULL" + owner + " GROUP BY a.state", rs -> {
@@ -391,13 +435,33 @@ public class AuditStore {
      * index of the new risks (V62) instead of a count of every listing of the client. The menu of the workspace mode asks for it on every page (ADR-065).
      */
     public long newRiskCount(UUID clientId, UUID ownerId) {
-        String owner = ownerId == null ? "" : " AND l.owner_account_id = ?";
-        Object[] args = ownerId == null ? new Object[] {clientId} : new Object[] {clientId, ownerId};
+        return newRiskCount(clientId, ownerId, null);
+    }
+
+    /** The same, only for the accounts of these projects (ADR-066); null reads the whole client. */
+    public long newRiskCount(UUID clientId, UUID ownerId, java.util.Collection<UUID> projectIds) {
+        List<Object> list = new ArrayList<>();
+        list.add(clientId);
+        String owner = "";
+        if (ownerId != null) {
+            owner = " AND l.owner_account_id = ?";
+            list.add(ownerId);
+        }
+        owner += inProjects("l", projectIds, list);
+        Object[] args = list.toArray();
         return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_listing_audit a JOIN workspace_listing l ON l.id = a.listing_id AND l.client_id = a.client_id "
                 + "WHERE a.client_id = ? AND a.state = 'NEW_RISK' AND l.deleted_at IS NULL" + owner, Long.class, args);
     }
 
     /** The most recent time a listing of the client was audited, or null. */
+    public Instant lastAuditedAt(UUID clientId, java.util.Collection<UUID> projectIds) {
+        List<Object> args = new ArrayList<>();
+        args.add(clientId);
+        String scope = inProjects("au", projectIds, args);
+        return instant(jdbc.queryForObject("SELECT max(au.audited_at) FROM workspace_listing_audit au WHERE au.client_id = ?" + scope,
+                OffsetDateTime.class, args.toArray()));
+    }
+
     public Instant lastAuditedAt(UUID clientId) {
         return instant(jdbc.queryForObject("SELECT max(audited_at) FROM workspace_listing_audit WHERE client_id = ?", OffsetDateTime.class, clientId));
     }
@@ -406,7 +470,7 @@ public class AuditStore {
 
     /** The new risks nobody was told about yet, one row per finding. Every row is of this client. */
     public List<AlertRow> unalerted(UUID clientId) {
-        return jdbc.query("SELECT l.id AS listing_id, l.sku, a.id AS account_id, a.name AS account_name, l.owner_account_id, f.field, f.mark, "
+        return jdbc.query("SELECT l.id AS listing_id, l.sku, a.id AS account_id, a.name AS account_name, a.project_id, l.owner_account_id, f.field, f.mark, "
                 + "f.level, f.span_start, f.span_end FROM workspace_listing_audit au "
                 + "JOIN workspace_listing l ON l.id = au.listing_id AND l.client_id = au.client_id AND l.deleted_at IS NULL "
                 + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
@@ -414,7 +478,8 @@ public class AuditStore {
                 + "WHERE au.client_id = ? AND au.state = 'NEW_RISK' AND au.alerted_at IS NULL ORDER BY a.name, l.sku, f.position",
                 (rs, n) -> new AlertRow(rs.getObject("listing_id", UUID.class), rs.getString("sku"), rs.getObject("account_id", UUID.class),
                         rs.getString("account_name"), rs.getObject("owner_account_id", UUID.class), rs.getString("field"), rs.getString("mark"),
-                        Level.of(rs.getString("level")).orElseThrow(), (Integer) rs.getObject("span_start"), (Integer) rs.getObject("span_end")),
+                        Level.of(rs.getString("level")).orElseThrow(), (Integer) rs.getObject("span_start"), (Integer) rs.getObject("span_end"),
+                        rs.getObject("project_id", UUID.class)),
                 clientId);
     }
 

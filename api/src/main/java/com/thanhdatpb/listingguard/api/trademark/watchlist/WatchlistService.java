@@ -122,6 +122,13 @@ public class WatchlistService {
     private final TextNormalizer normalizer;
     private final PlanService plans;
     private final TransactionTemplate transactions;
+    /** The lists of the projects (ADR-066); null while the projects are off, and then every method below is what it was. */
+    private WatchlistBacking.Projects projectLists;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setProjectLists(WatchlistBacking.Projects projectLists) {
+        this.projectLists = projectLists;
+    }
 
     public WatchlistService(WatchlistStore store, WatchlistProperties properties, WatchlistSettings settings,
                             TrademarkRulesets rulesets, PlanService plans, TransactionTemplate transactions) {
@@ -162,6 +169,32 @@ public class WatchlistService {
      */
     public WatchlistView replace(UUID clientId, List<EntryInput> entries, String actor, Long expectedRevision) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        return replaceIn(store.of(clientId), entries, actor, expectedRevision);
+    }
+
+    /**
+     * Replaces the whole list of one project (ADR-066), with the checks and the revision guard of {@link #replace}. The caller has checked that the
+     * person may change this project's list and that the project belongs to the client.
+     */
+    public WatchlistView replaceProject(UUID clientId, UUID projectId, List<EntryInput> entries, String actor, Long expectedRevision) {
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        return replaceIn(projectBacking(clientId, projectId), entries, actor, expectedRevision);
+    }
+
+    /** One project's own list (revision 0 when it never had one). */
+    public WatchlistView readProject(UUID clientId, UUID projectId) {
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        return view(projectBacking(clientId, projectId));
+    }
+
+    private WatchlistBacking projectBacking(UUID clientId, UUID projectId) {
+        if (projectLists == null) {
+            throw new IllegalStateException("The projects are off.");
+        }
+        return projectLists.of(clientId, projectId);
+    }
+
+    private WatchlistView replaceIn(WatchlistBacking backing, List<EntryInput> entries, String actor, Long expectedRevision) {
         List<EntryInput> cleaned = clean(entries);
         List<Problem> problems = validate(cleaned);
         if (!problems.isEmpty()) {
@@ -169,11 +202,11 @@ public class WatchlistService {
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         return transactions.execute(status -> {
-            long current = store.lock(clientId);
+            long current = backing.lock();
             if (expectedRevision != null && expectedRevision != current) {
                 throw new RevisionMismatchException(expectedRevision, current);
             }
-            List<StoredEntry> existing = store.entries(clientId);
+            List<StoredEntry> existing = backing.entries();
             Map<String, StoredEntry> byForm = new HashMap<>();
             existing.forEach(entry -> byForm.put(normalizer.normalizeMark(entry.mark()), entry));
             List<StoredEntry> next = new ArrayList<>();
@@ -191,9 +224,9 @@ public class WatchlistService {
                 }
             }
             if (!next.equals(existing)) {
-                store.replace(clientId, current + 1, actor, now, next);
+                backing.replace(current + 1, actor, now, next);
             }
-            return view(clientId);
+            return view(backing);
         });
     }
 
@@ -208,6 +241,43 @@ public class WatchlistService {
         }
         long revision = store.header(clientId).map(WatchlistStore.Header::revision).orElse(0L);
         return new Active(revision, new Watchlist(settings, enabled.stream().map(WatchlistService::entry).toList()));
+    }
+
+    /**
+     * What a scan of a listing of one project needs (ADR-066): the client's enabled entries and the project's own, as one list. A project entry
+     * whose mark or alias has the same normalized form as one of the client's is left out (the client's wins), so the scan never reports one
+     * thing twice. With no project, or a project with no enabled entry, this is exactly {@link #active(UUID)}. The revision is the sum of the two
+     * revisions: it moves when either list changes. The version of the result is the hash of the merged entries, so a change of the project's
+     * list changes the analysis context of that project's accounts and of no other project's.
+     */
+    public Active activeFor(UUID clientId, UUID projectId) {
+        Active client = active(clientId);
+        if (projectId == null || projectLists == null) {
+            return client;
+        }
+        WatchlistBacking backing = projectLists.of(clientId, projectId);
+        List<StoredEntry> own = backing.enabledEntries();
+        if (own.isEmpty()) {
+            return client;
+        }
+        Set<String> taken = new java.util.HashSet<>();
+        for (WatchlistEntry entry : client.watchlist().entries()) {
+            taken.add(normalizer.normalizeMark(entry.mark()));
+            entry.aliases().forEach(alias -> taken.add(normalizer.normalizeMark(alias)));
+        }
+        List<WatchlistEntry> merged = new ArrayList<>(client.watchlist().entries());
+        for (StoredEntry entry : own) {
+            boolean clash = taken.contains(normalizer.normalizeMark(entry.mark()))
+                    || entry.aliases().stream().anyMatch(alias -> taken.contains(normalizer.normalizeMark(alias)));
+            if (!clash) {
+                merged.add(entry(entry));
+            }
+        }
+        if (merged.size() == client.watchlist().entries().size()) {
+            return client;
+        }
+        long revision = client.revision() + backing.header().map(WatchlistStore.Header::revision).orElse(0L);
+        return new Active(revision, new Watchlist(settings, merged));
     }
 
     /** The normalized form of a mark or alias, as the scan and the identity of an entry use it. */
@@ -315,8 +385,12 @@ public class WatchlistService {
     }
 
     private WatchlistView view(UUID clientId) {
-        List<StoredEntry> entries = store.entries(clientId);
-        WatchlistStore.Header header = store.header(clientId).orElse(null);
+        return view(store.of(clientId));
+    }
+
+    private WatchlistView view(WatchlistBacking backing) {
+        List<StoredEntry> entries = backing.entries();
+        WatchlistStore.Header header = backing.header().orElse(null);
         List<WatchlistEntry> enabled = entries.stream().filter(StoredEntry::enabled).map(WatchlistService::entry).toList();
         String version = enabled.isEmpty() ? null : new Watchlist(settings, enabled).contentHash();
         return new WatchlistView(header == null ? 0 : header.revision(), version, header == null ? null : header.updatedAt(),

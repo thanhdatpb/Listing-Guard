@@ -120,19 +120,28 @@ public class TrademarkCheckService {
      *         the request is refused before the cache, the quota or any work, and before the catalog is looked at
      */
     public TrademarkCheckResult check(UUID clientId, CheckRequest request, String requestedProductType) {
-        // the last TSDR status is added to the answer only (ADR-009, "TSDR status check"): never stored, never cached, and
-        // nothing when the deployment has not turned it on
-        return withTsdrStatus(checkStored(clientId, request, requestedProductType));
+        return check(clientId, null, request, requestedProductType);
     }
 
-    private TrademarkCheckResult checkStored(UUID clientId, CheckRequest request, String requestedProductType) {
+    /**
+     * A check of a listing of one project (ADR-066): the watchlist is the client's and the project's together ({@link WatchlistService#activeFor}), and
+     * its version is part of the analysis version, so the same listing in two projects whose watchlists differ is two analyses. With a null project
+     * this is the check above.
+     */
+    public TrademarkCheckResult check(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
+        // the last TSDR status is added to the answer only (ADR-009, "TSDR status check"): never stored, never cached, and
+        // nothing when the deployment has not turned it on
+        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType));
+    }
+
+    private TrademarkCheckResult checkStored(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
         PlanService.Admission admission = plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
         String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
         // an undeclared product type is the client's mistake: refuse it, never scan as if none had been named
         String productType = productType(requestedProductType);
-        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.active(clientId);
+        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
         // the watchlist and, when the LLM judge is on (ADR-036), its prompt and models are part of the analysis version; with both
         // absent the map is empty and the fingerprint is the one a check always had
         var watchlistComponents = watchlist.watchlist().fingerprintComponents();
@@ -234,8 +243,13 @@ public class TrademarkCheckService {
      * the check can run without one (ADR-031). The batch job and the console use it before they call {@link #check}.
      */
     public boolean available(UUID clientId) {
+        return available(clientId, null);
+    }
+
+    /** The same for a listing of one project (ADR-066): the project's own watchlist also lets a check run without a catalog. */
+    public boolean available(UUID clientId, UUID projectId) {
         return runtime.demoStatus(clientId).map(status -> status.state() == TrademarkCatalogRuntime.State.READY)
-                .orElseGet(() -> runtime.ready() || (watchlists != null && !watchlists.active(clientId).watchlist().isEmpty()));
+                .orElseGet(() -> runtime.ready() || (watchlists != null && !watchlists.activeFor(clientId, projectId).watchlist().isEmpty()));
     }
 
     private TrademarkCheckResult withTsdrStatus(TrademarkCheckResult result) {
