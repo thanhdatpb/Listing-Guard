@@ -6,6 +6,24 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Projects, brands and project roles (ADR-066)
+
+V63, behind `listing-guard.workspace.projects.enabled` (default false; needs the workspace). Projects with brands (name and short code for the SKU template of a later change), people with a project
+role (`SELLER`, `REVIEWER`, `LEAD`), typed project settings (`export.permission`, `review.self-approve`), the client role `OWNER` (the CCO: every project, what a lead does in each; ADMIN keeps system
+configuration and is not by itself a reviewer, editor or exporter of listings), and **one permission service** (`ProjectAccess`) that every list, page, export, audit view and alert asks. A project the person may not see is a
+404. The watchlist has a client part and a project part; a scan of a project's listing uses the union, the analysis key holds both, and changing a project's list audits only that project's accounts again. Import
+chooses the project first and warns, row by row and without blocking, when the brand column of a file differs from the brand of the account. The Console has a project picker (the `scopeSwitcher` component, kept per person),
+pages for Projects, People of a project (with a previewed move of a person's listings and its history) and Brands, a brand field on the accounts page, and a menu that shows only what the person may do. The admin job has
+`project import <file.csv> --client=…` and `project list`; `workspace purge` and `export` handle the new tables. The first time the flag is on, a client's seller accounts move into the project "Mặc định" (brands made
+of the old text, members become sellers; nobody becomes an owner). **Flag off: the Console is unchanged byte for byte** (the golden files, the whole workspace suite and `ProjectsDisabledIntegrationTest`).
+`/api/v1`, the SDK, MCP, the rules and every `analysisVersion` of `/checks` are unchanged. See the [workspace guide](../workspace.md#15-project-brand-và-vai-trò-adr-066), the [ADR](../adr/ADR-066-projects-brands-and-project-roles.md)
+(with the permission matrix) and the [setup checklist](../pilot-setup-checklist.md).
+
+- Admin job (new, only with the flag on): `project import <file.csv> --client=<id|name> [--dry-run]`, `project list --client=<id|name>`; `account role <email> OWNER` and `account import` accept `OWNER` only with the flag on.
+- The alert e-mail goes to the person responsible for a listing and to the people who run its project (every OWNER and ADMIN, and the leads of that project), never to the lead of another project.
+- To turn on for the HappyC pilot: set `LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true` and `LISTING_GUARD_WORKSPACE_IMPORT_ROLES=ADMIN,MEMBER`, then follow step 5c of the pilot checklist.
+- The ADMIN who wants to edit or export listings with the projects on must be made a member of the project (or an OWNER): this is deliberate (ADR-066 §3).
+
 ## Phrase screening
 
 ADR-055 adds batch checks for seller keywords and print text, with shared exact and bounded fuzzy lookups, tenant watchlists

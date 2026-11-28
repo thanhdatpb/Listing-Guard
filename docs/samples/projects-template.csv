@@ -1,0 +1,7 @@
+project,project_code,brand,brand_code,email,role
+Happy,HAPPY,Happy Tees,HT,lead-happy@example.com,LEAD
+Happy,,Happy Mugs,HM,seller-1@example.com,SELLER
+Creative,CREATIVE,Creative Studio,CS,,
+Creative,,,,reviewer@example.com,REVIEWER
+Global,GLOBAL,Global Goods,GG,,
+Pilot Website,PILOT,,,,

@@ -2,7 +2,7 @@
 
 Tài liệu này mô tả kho listing của ADR-059: nơi lưu listing để hệ thống rà và cảnh báo trên dữ liệu đã lưu, thay cho Google Sheet. PR nền này
 làm **kho, template theo tài khoản và nhập dữ liệu**. **Rà nền, tô đỏ và email cảnh báo (W2, ADR-061) có ở [mục 9](#9-rà-nền-tô-đỏ-và-email-adr-061)** và tắt mặc định.
-**Trình soạn, tạo mới, nhân bản, lịch sử, trạng thái "Sẵn sàng xuất" và xung đột khi nhập lại (W3, ADR-062) có ở [mục 11](#11-trình-soạn-tạo-mới-nhân-bản-adr-062).** **Xuất file theo template của tài khoản, xuất Amazon Custom, copy từng mục Etsy và cổng điều chỉnh (W4, ADR-063) có ở [mục 12](#12-xuất-theo-template-của-tài-khoản-adr-063).**
+**Trình soạn, tạo mới, nhân bản, lịch sử, trạng thái "Sẵn sàng xuất" và xung đột khi nhập lại (W3, ADR-062) có ở [mục 11](#11-trình-soạn-tạo-mới-nhân-bản-adr-062).** **Xuất file theo template của tài khoản, xuất Amazon Custom, copy từng mục Etsy và cổng điều chỉnh (W4, ADR-063) có ở [mục 12](#12-xuất-theo-template-của-tài-khoản-adr-063).** **Project, brand và vai trò theo project (P-1, ADR-066) có ở [mục 15](#15-project-brand-và-vai-trò-adr-066)** và tắt mặc định.
 
 > **Chưa xác minh với template Amazon thật.** Repo chưa có template Amazon của HappyC. Mọi fixture là tổng hợp, và danh sách tên cột dùng để
 > *đoán* (`api/src/main/resources/workspace/standard-targets.yaml`) đều ghi `unverified`. Đoán chỉ điền sẵn, người dùng luôn xác nhận.
@@ -536,3 +536,102 @@ File `.xlsm`/`.xlsx`/`.txt` không đổi. `classic` không có hộp này và g
 
 - Chưa thử với seller thật; thứ tự menu theo yêu cầu của HappyC. Trang Thông báo và hàng đợi việc là UX-4.
 - Ảnh menu chụp từ dữ liệu tổng hợp ở chế độ pilot, tiếng Anh (`ConsoleMenu*BrowserIntegrationTest`); menu tiếng Việt do `ConsoleWorkspaceModeTest` kiểm.
+
+## 15. Project, brand và vai trò (ADR-066)
+
+Tắt mặc định. **Khi tắt: không có bộ chọn project, không có trang Project/Thành viên/Brand (404), không có ô brand, các bảng V63 không được đọc hay ghi, và console hiển thị như cũ từng byte** (test chứng minh).
+Quyết định thiết kế, mô hình dữ liệu và **ma trận quyền đầy đủ** nằm ở [ADR-066](adr/ADR-066-projects-brands-and-project-roles.md).
+
+### 15.1 Bật
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED` | `false` | Bật project, brand và vai trò theo project. Cần `LISTING_GUARD_WORKSPACE_ENABLED=true` và Console. Đọc lúc khởi động. |
+| `LISTING_GUARD_WORKSPACE_IMPORT_ROLES` | (xem [mục 2](#2-bật-tính-năng)) | Vai trò cấp client được nhập file. Đặt `ADMIN,MEMBER` để SELLER và LEAD nhập được; `OWNER` luôn được khi cờ bật. Việc được ghi vào tài khoản nào còn do project quyết định. |
+
+**Lần bật đầu tiên**, mỗi client có tài khoản bán được chuyển vào project **"Mặc định"**: mọi tài khoản vào đó, mỗi chữ brand cũ khác nhau thành một brand (cột chữ cũ vẫn giữ), mọi MEMBER thành SELLER của project (nên ai xem
+được gì trước đây vẫn xem được). ADMIN không được thêm làm thành viên và không ai tự thành OWNER (gán bằng `account role <email> OWNER`). Các tài khoản Amazon chưa có brand hiện ở đầu trang **Tài khoản và template**
+và ở trang **Brand** để lead gán. Chạy lại không đổi gì.
+
+### 15.2 Vai trò
+
+| Cấp | Vai trò | Làm được gì |
+| --- | --- | --- |
+| Client | **OWNER** (CCO) | Mọi project, việc của LEAD ở mọi project, tạo/sửa/tắt project. |
+| Client | **ADMIN** (quản trị hệ thống) | Cấu hình, catalog, khoá API, tạo project, người dùng, thấy mọi project để cấu hình. **Không** mặc nhiên sửa, nhập, xuất hay duyệt listing: cần là thành viên (hoặc OWNER). |
+| Client | MEMBER | Chỉ thấy project được giao. |
+| Project | **SELLER** | Viết listing; sửa và xuất listing mình phụ trách (xuất theo `export.permission`). |
+| Project | **REVIEWER** | Đọc mọi listing của project, góp ý (luồng ở PR sau); **không sửa nội dung**. |
+| Project | **LEAD** | Điều hành project: thành viên, brand, tài khoản bán, template, người phụ trách, xuất mọi listing, mở chặn "Sẵn sàng xuất". |
+
+Mọi quyết định đi qua một dịch vụ (`ProjectAccess`); quyền đọc từ DB ở mỗi request. **Project không được phép là 404**, không phải 403: một seller mở listing, trang sửa, lịch sử, xuất hay watchlist của project khác
+đều nhận 404, và danh sách, tìm kiếm, xuất, rà nền, thẻ rủi ro mới và email cảnh báo không bao giờ chứa listing của project đó. Project đang tắt chỉ đọc cho mọi người.
+
+**Cài đặt project** (trang một project): `export.permission` (mặc định `OWNER_AFTER_APPROVAL`: người phụ trách xuất listing của mình sau khi được duyệt, LEAD/OWNER xuất mọi listing; `LEAD_ONLY`; `ANY_SELLER`) và
+`review.self-approve` (mặc định tắt; để dành cho luồng duyệt).
+
+### 15.3 Các trang
+
+- **Bộ chọn project** ở đầu danh sách, Rà nền, Nhập, Tài khoản, Watchlist, Thành viên, Brand. Project đang chọn nằm trong địa chỉ (`?project=<id>` hoặc `all`) và được nhớ theo người dùng. OWNER và ADMIN có "Tất cả
+  project"; người có một project chỉ thấy tên.
+
+  ![Danh sách với bộ chọn project, OWNER chọn tất cả project](images/projects/workspace-after-light.png)
+
+  Trước khi có project (cùng dữ liệu, cờ tắt):
+
+  ![Danh sách khi cờ tắt](images/projects/workspace-before-light.png)
+
+- **Project** `/console/projects` (OWNER, ADMIN): danh sách, tạo, và trang một project (hồ sơ, tắt, cài đặt).
+
+  ![Trang Project](images/projects/project-list-light.png)
+
+- **Thành viên** `/console/project-members` (LEAD project mình; OWNER và ADMIN mọi project): thêm người **đã có tài khoản console của client** với một vai trò, đổi vai trò, gỡ, và **chuyển toàn bộ listing của một
+  người sang người khác** (xem trước số lượng, rồi mới chuyển; mỗi lần chuyển ghi vào lịch sử của project và vào lịch sử từng listing, mục "Người phụ trách"). Người nhận phải là SELLER hoặc LEAD của project.
+
+  ![Thành viên của một project](images/projects/project-members-light.png)
+
+- **Brand** `/console/project-brands` (LEAD, OWNER, ADMIN): tên và **mã ngắn** (duy nhất trong project, không phân biệt hoa thường; dùng trong mẫu SKU ở PR sau), các tài khoản bán đang gắn, và danh sách tài khoản Amazon
+  chưa có brand để gán.
+
+  ![Brand của một project](images/projects/project-brands-light.png)
+
+- **Tài khoản và template**: ô project và brand. Tài khoản Amazon **bắt buộc đúng một brand** của project; shop Etsy có thể không có; một brand gắn được nhiều tài khoản; DB không cho gắn brand của project khác.
+
+  ![Tài khoản và template với project và brand](images/projects/workspace-accounts-after-light.png)
+
+- **Watchlist**: chọn phạm vi "cả client" hoặc một project. Một lần quét listing của project dùng **phần hợp** của watchlist client và watchlist project (mục trùng thì lấy của client). Đổi watchlist một project chỉ rà lại
+  tài khoản của project đó. ADMIN và OWNER đổi watchlist client; LEAD, OWNER và ADMIN đổi watchlist project; người khác chỉ đọc.
+- **Nhập**: chọn project rồi tài khoản (chỉ các tài khoản mình được ghi). Cột brand trong file (ví dụ `brand_name`) khác brand của tài khoản thì **mỗi dòng đó có cảnh báo ở bước xem trước**; dòng vẫn được ghi.
+- **Menu** chỉ hiện việc mình làm được: seller không thấy mục project nào; lead thấy Thành viên, Brand, Tài khoản; OWNER thấy cả Project.
+
+### 15.4 Người dùng mới và danh sách email của Cloudflare Access
+
+Trang Thành viên **không tạo người dùng**. Tài khoản console tạo bằng `account import` ([ADR-053](adr/ADR-053-pilot-onboarding-kit.md)), và email phải nằm trong **chính sách Allow của Cloudflare Access** của ứng dụng pilot
+cùng `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` (hoặc `..._ALLOWED_DOMAINS`). Thứ tự khi thêm một người: (1) thêm email vào chính sách Allow của Cloudflare Access (Zero Trust → Access → Applications → Policies);
+(2) chạy `account import` với `role=MEMBER` (lệnh in danh sách email để dán vào `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` nếu dùng danh sách riêng); (3) mở **Thành viên** và thêm người đó vào project với vai trò.
+Gỡ một người: gỡ khỏi project (mất quyền xem project ngay), rồi gỡ khỏi chính sách Allow nếu họ nghỉ hẳn; trước đó dùng **Chuyển listing** để giao lại listing họ phụ trách.
+
+### 15.5 Lệnh admin: thiết lập lần đầu từ CSV
+
+```bash
+docker compose --env-file .env.pilot -p listing-guard-pilot --profile prod --profile admin run --rm \
+  -v "$PWD/projects.csv:/data/projects.csv:ro" admin project import /data/projects.csv --client=<tên-client> --dry-run
+# đọc kết quả; khi không còn "Problem", bỏ --dry-run để ghi
+docker compose ... admin project list --client=<tên-client>
+```
+
+Cột (dòng đầu là tiêu đề, thứ tự tuỳ ý): `project` (bắt buộc), `project_code`, `brand`, `brand_code`, `email`, `role` (`SELLER`, `REVIEWER`, `LEAD`). Một dòng có thể chỉ có project, hoặc project và brand, hoặc project và một
+người (email + vai trò). Project hoặc brand đã có (cùng tên, không phân biệt hoa thường) được giữ nguyên; người đã ở trong project nhận vai trò trong file. Người trong file phải có sẵn tài khoản console của client. Tất cả hoặc không
+gì cả, chạy lại cùng file không đổi gì. Mẫu: [`docs/samples/projects-template.csv`](samples/projects-template.csv). Lệnh chỉ có khi cờ bật.
+
+### 15.6 Sao lưu, xuất, xoá
+
+Các bảng V63 đều `workspace_*` và mang `client_id`: `workspace purge` xoá thêm chúng (tài khoản trước brand, brand trước project) và `workspace export` ghi thêm `projects.json` (project, cài đặt, brand, người theo email và vai
+trò, tài khoản và brand, watchlist project, lịch sử chuyển; không có text listing) chỉ khi client có project. Hai lệnh dùng được cả khi cờ đã tắt.
+
+### 15.7 Chưa làm, chưa đo
+
+- Chưa chạy bằng Docker/Testcontainers (chạy trên PostgreSQL cục bộ); CI chạy các test cần Docker.
+- Luồng duyệt và góp ý (REVIEWER hôm nay chỉ đọc), hồ sơ rule theo project, bộ sản phẩm và mẫu SKU là các PR sau. `review.self-approve` chỉ lưu.
+- Chữ VI và EN chưa được người bản ngữ xem lại. Tên cột `brand_name` là giả định chưa xác minh với file Amazon thật của HappyC.
+- Số đo hiệu năng trên 100.000 listing ở [deploy-readiness](deploy-readiness.md#console-hiệu-năng-adr-065) (mục project).

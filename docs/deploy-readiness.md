@@ -712,6 +712,32 @@ scripts/measure-console-pages.sh --url http://localhost:8099 --log server.log --
   vượt 15.** Lý do là báo cáo sức khỏe 8 tuần (14 câu gộp). Với `LISTING_GUARD_CONSOLE_HOME_CACHE_TTL=30s` lần mở thứ hai trong 30 giây gửi 7 câu (test giữ ≤ 15). Mặc định là `0s`.
 - Số đo `history` có lần p95 1,4 s ở một lần đo đầu (p50 ~110 ms): một lần dừng của JVM hoặc của PostgreSQL trên máy đo, chỉ thấy ở lần đầu của mỗi bản build; chưa tìm nguyên nhân, trang này không thuộc ngân sách.
 
+### Project và vai trò (ADR-066): số đo (2026-11-28, cùng dữ liệu 100.000 listing, 30 tài khoản, 20 lần mỗi trang, p50 / p95 ms)
+
+Cùng bản build, hai lần chạy: cờ `LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED` tắt, rồi bật (lần bật đầu chuyển 30 tài khoản vào project "Mặc định"). Chạy bằng `scripts/seed-perf-data.sh` và `scripts/measure-console-pages.sh` như trên,
+bằng người dùng ADMIN (thấy mọi project: bộ lọc project có mặt trong câu SQL).
+
+| Trang | Cờ tắt | Cờ bật | Ngân sách |
+| --- | --- | --- | --- |
+| Trang chủ | 81 / 95 | 76 / 95 | < 800 |
+| Danh sách (trang 1) | 149 / 174 | 147 / 174 | < 500 |
+| Danh sách, tìm "amber mug" | 78 / 106 | 87 / 109 | < 500 |
+| Danh sách, lọc trạng thái + sàn | 65 / 96 | 73 / 98 | < 500 |
+| Danh sách, **trang cuối** | 384 / 425 | 398 / 422 | < 500 |
+| Một listing | 27 / 39 | 32 / 40 | < 400 |
+| Tài khoản bán và template (30 tài khoản), HTML | 74 / 94, 129 KB | 86 / 115, **148 KB** | không có (ngưỡng chung 150 KB) |
+
+- **Đạt ngân sách, chênh lệch nằm trong nhiễu của máy đo (±20 ms).** Điều kiện project là một vị từ `a.project_id IN (…)` trên bảng tài khoản (30 hàng) đã nối sẵn; PostgreSQL cho cùng kế hoạch (`EXPLAIN ANALYZE`: 67 ms so với 65 ms ở trang đầu).
+- **Một bài học đo: thiếu thống kê.** Ở lần đo đầu, ngay sau khi 30 tài khoản vừa được chuyển vào project và chưa có `ANALYZE`, danh sách lên 322 / 359 ms và trang cuối **922 ms (vượt 500)**; sau `ANALYZE workspace_account` cùng truy vấn
+  về 140 / 169 ms và 372 / 432 ms. Vì vậy `ProjectMigration` chạy `ANALYZE workspace_account` ngay sau lần chuyển đầu (bảng ngắn, rẻ). Một bản triển khai thật có autovacuum sẽ tự làm việc này, nhưng không nên để lần mở đầu tiên chịu giá.
+- **Trang tài khoản bán**: 129 KB lên 148 KB (mỗi tài khoản thêm dòng project, ô project và ô brand). Brand của mỗi tài khoản là một ô nhập chung **một** `<datalist>` cho cả project, không phải một danh sách trong từng tài khoản: bản đầu dùng `<select>` mỗi dòng
+  ra 230 KB với 30 brand. Test `theBrandOfAnAccountIsTypedOrPicked…` giữ mức tăng mỗi tài khoản dưới 5 KB.
+- **JavaScript**: danh sách 19 KB lên 20 KB truyền đi (thêm `auto-submit.js` của bộ chọn), dưới 30 KB.
+- **Câu SQL** (`ConsoleProjectsQueryBudgetTest`, workspace + rà nền + project bật): danh sách 12 (10 khi tắt), listing cha 14 và **listing con 15 (đúng ngưỡng; 14 khi tắt)**, trang chủ 29 (28 khi tắt; giới hạn hiện có của test này là 32).
+  Quyền của một request đọc bằng **một** câu (project, vai trò của người đó và cài đặt `export.permission`); listing và project của tài khoản đọc bằng một câu; hai câu "xuất lúc nào" và "cần xuất lại" của trang listing được gộp thành một
+  (cũng giảm một câu khi cờ tắt: 13 và 14).
+- Chưa đo: người dùng MEMBER có nhiều project trên 100.000 listing (vị từ có vài giá trị trong `IN`, cùng hình), nhiều trăm project.
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.
