@@ -211,6 +211,19 @@ public class ConsoleWorkspaceController {
             model.addAttribute("checks", checks);
             model.addAttribute("filterCheck", check == null ? "" : check);
         }
+        org.springframework.web.util.UriComponentsBuilder href = org.springframework.web.util.UriComponentsBuilder.fromPath("/console/workspace");
+        String[][] kept = {{"account", filter.accountId() == null ? "" : filter.accountId().toString()},
+                {"marketplace", filter.marketplace() == null ? "" : filter.marketplace().name()},
+                {"status", filter.status() == null ? "" : filter.status().name()}, {"owner", owner},
+                {"check", audit == null || check == null ? "" : check}, {"q", filter.query()}};
+        for (String[] pair : kept) {
+            if (!pair[1].isEmpty()) {
+                href.queryParam(pair[0], pair[1]);
+            }
+        }
+        model.addAttribute("prevHref", page.page() > 0 ? href.cloneBuilder().queryParam("page", page.page() - 1).build().encode().toUriString() : null);
+        model.addAttribute("nextHref", page.page() + 1 < page.pages()
+                ? href.cloneBuilder().queryParam("page", page.page() + 1).build().encode().toUriString() : null);
         model.addAttribute("admin", actor.admin());
         model.addAttribute("hasAccounts", !sellerAccounts.isEmpty());
         model.addAttribute("first", page.total() == 0 ? 0 : (long) page.page() * page.pageSize() + 1);

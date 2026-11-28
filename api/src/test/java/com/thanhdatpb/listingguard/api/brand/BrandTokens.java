@@ -13,13 +13,14 @@ import java.util.regex.Pattern;
 
 /**
  * Reads the design tokens (ADR-040) the way a browser would resolve them, for tests: {@code static/brand/tokens.css} (light, and
- * dark from the {@code prefers-color-scheme: dark} block) plus the shades {@code app.css} derives with {@code color-mix(in srgb, ...)}.
+ * dark from the {@code prefers-color-scheme: dark} block) plus the shades the base sheet derives with {@code color-mix(in srgb, ...)}.
  * Colors are {@code int[]{r, g, b}}; the mix is the browser's, a straight interpolation of the sRGB channels.
  */
 public final class BrandTokens {
 
     public static final Path BRAND = Path.of("src/main/resources/static/brand");
-    public static final Path APP_CSS = Path.of("src/main/resources/static/console/app.css");
+    /** The files of the console's base sheet, by layer (ADR-065); {@link #appCss()} is what {@code /brand/app.css} serves. */
+    public static final Path APP_CSS_DIR = Path.of("src/main/resources/static/console/css");
     public static final Path DESIGN = Path.of("..", "docs", "design");
 
     private static final Pattern DECLARATION = Pattern.compile("--([a-z0-9-]+)\\s*:\\s*([^;]+);");
@@ -33,6 +34,11 @@ public final class BrandTokens {
     private BrandTokens() {
     }
 
+    /** The base sheet as it is served: the files of {@code css/} joined in the order of the layers. */
+    public static String appCss() {
+        return new String(com.thanhdatpb.listingguard.api.brand.ConsoleStyleBundle.read(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     public static BrandTokens load() {
         BrandTokens tokens = new BrandTokens();
         String css = read(BRAND.resolve("tokens.css"));
@@ -43,7 +49,7 @@ public final class BrandTokens {
         collect(css.substring(css.indexOf(":root"), dark), tokens.light);
         tokens.dark.putAll(tokens.light);
         collect(css.substring(dark), tokens.dark);
-        tokens.derive(read(APP_CSS));
+        tokens.derive(appCss());
         return tokens;
     }
 
@@ -60,7 +66,7 @@ public final class BrandTokens {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        tokens.derive(read(APP_CSS));
+        tokens.derive(appCss());
         return tokens;
     }
 

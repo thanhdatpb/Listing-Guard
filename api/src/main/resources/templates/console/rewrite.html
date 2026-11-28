@@ -8,7 +8,7 @@
 
 <!-- The script of the feature, linked only while it is on. It holds no text: the "copied" word is a data attribute. -->
 <th:block th:fragment="assets">
-    <script th:src="@{/console/rewrite.js}" defer></script>
+    <script th:src="@{/console/rewrite.js(v=${assetVersion})}" defer></script>
 </th:block>
 
 <!-- The finding the press came from (ADR-034), so the run can say which finding it started from. -->

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 1: the parts of a page (ADR-065). Every fragment says in its first comment what it takes; a parameter that does not apply is
+     passed as null. No text is written here (ADR-028): a sentence is a key of messages.properties and messages_vi.properties, resolved by the caller
+     (th:replace of a pageHeader fragment with named parameters) or by the fragment from a cmp.* key. A fragment never reads the model of a
+     page: everything it shows is a parameter. docs/design/README.md has the list and the way to add one. -->
+
+<!-- Page header. title: the h1 text. subtitle, crumb: a line of text under or over it, or null. trail: the breadcrumb (a list of [label, href]; the last
+     item is the page, its href null), or null. actions: a fragment expression with the buttons (th:replace="~{::name}" style), or null.
+     The lines are written at the depth they have on a page (the head at 4 spaces, its parts at 8 and 12): the home page of the classic console is held byte for byte
+     (ADR-064) and uses this fragment, so the whitespace of this block is part of what the golden files compare. -->
+    <div class="lg-page__head" th:fragment="pageHeader(title, subtitle, crumb, trail, actions)">
+        <div>
+            <th:block th:if="${trail != null}"><th:block th:replace="~{console/components/page :: breadcrumb(${trail})}"></th:block></th:block><p class="lg-page__crumb" th:if="${crumb != null}" th:text="${crumb}"></p>
+            <h1 th:text="${title}"></h1>
+            <p class="lg-page__sub" th:if="${subtitle != null}" th:text="${subtitle}"></p>
+        </div>
+        <div class="lg-actions" th:if="${actions != null}">
+            <th:block th:replace="${actions}"></th:block>
+        </div>
+    </div>
+
+<!-- Breadcrumb. trail: a list of two-element arrays [label, href]; the last one has no href and is marked as the current page. -->
+<nav class="lg-breadcrumb" th:fragment="breadcrumb(trail)" th:aria-label="#{cmp.breadcrumb.aria}">
+    <ol>
+        <li th:each="item, it : ${trail}"><a th:if="${!it.last and item[1] != null}" th:href="${item[1]}" th:text="${item[0]}"></a><span th:if="${it.last or item[1] == null}" th:attr="aria-current=${it.last} ? 'page'" th:text="${item[0]}"></span></li>
+    </ol>
+</nav>
+
+<!-- Status chip: a word and a shape, never a color alone. kind is neutral, success, warning, error or info; label is the word. The shape is drawn by CSS
+     for success (a check), warning (a triangle), error (a diamond) and info (a dot). -->
+<span th:fragment="statusChip(kind, label)" th:class="${kind == 'success' ? 'lg-pill lg-pill--clean' : kind == 'warning' ? 'lg-pill lg-pill--warn' : kind == 'error' ? 'lg-pill lg-pill--error' : kind == 'info' ? 'lg-pill lg-pill--info' : 'lg-pill'}" th:text="${label}"></span>
+
+<!-- Empty state: an invitation, not an apology. id: the id of the block. title, text: the two lines. actions: a fragment with the one thing to do first, or null.
+     headingId: the id the heading gets, so the block is named for a screen reader (null for a block with no landmark). -->
+<div class="lg-empty" th:fragment="emptyState(id, headingId, title, text, actions)" th:id="${id}">
+    <h2 class="lg-empty__title" th:id="${headingId}" th:text="${title}"></h2>
+    <p class="lg-empty__text" th:if="${text != null}" th:text="${text}"></p>
+    <p th:if="${actions != null}"><th:block th:replace="${actions}"></th:block></p>
+</div>
+
+<!-- KPI card: one figure and what it is. id: the id of the card. label, value: the two texts. valueClass: an extra class of the value (lg-stat__value--error, --trademark,
+     --clean) or null. note: a short line under it, or null. extra: a fragment under the figure (a short list of what it is made of), or null. -->
+<div class="lg-card lg-stat" th:fragment="kpiCard(id, label, value, valueClass, note, extra)" th:id="${id}">
+    <p class="lg-stat__label" th:text="${label}"></p>
+    <p class="lg-stat__value" th:classappend="${valueClass}" th:text="${value}"></p>
+    <p class="lg-stat__note" th:if="${note != null}" th:text="${note}"></p>
+    <th:block th:if="${extra != null}"><th:block th:replace="${extra}"></th:block></th:block>
+</div>
+
+<!-- Tabs: each tab is a page (a link), so the address says which one is open and htmx or a plain click both work. id, label: the group and its name for a screen reader.
+     tabs: a list of maps with label, href and optionally count; current: the label of the open one's href. -->
+<nav class="lg-tabs lg-seg" th:fragment="tabs(id, label, tabs, current)" th:id="${id}" th:aria-label="${label}">
+    <a class="lg-seg__item" th:each="tab : ${tabs}" th:href="${tab.href}" th:attr="aria-current=${tab.href == current} ? 'page'"><span th:text="${tab.label}"></span><span class="lg-seg__count" th:if="${tab.count != null}" th:text="${tab.count}"></span></a>
+</nav>
+
+<!-- Stepper: where the person is in a flow of steps. label: the name of the flow. steps: a list of maps with label; current: the 1-based number of the open step.
+     A finished step says so in a word a screen reader hears, and shows a check. -->
+<ol class="lg-stepper" th:fragment="stepper(label, steps, current)" th:aria-label="${label}">
+    <li class="lg-stepper__item" th:each="step, it : ${steps}" th:classappend="${it.count < current} ? 'lg-stepper__item--done'" th:attr="aria-current=${it.count == current} ? 'step'">
+        <span class="lg-stepper__num" aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" width="14" height="14" focusable="false" th:if="${it.count < current}"><path d="M5 12l5 5 9-10"/></svg><th:block th:unless="${it.count < current}" th:text="${it.count}"></th:block></span>
+        <span th:text="${step.label}"></span>
+        <span class="lg-sr-only" th:text="${it.count < current} ? #{cmp.stepper.done} : (${it.count == current} ? #{cmp.stepper.current} : #{cmp.stepper.todo})"></span>
+    </li>
+</ol>
+
+<!-- Scope switcher: the frame of the project picker (P-1). A GET form that puts the chosen scope on the address, so a link keeps it. action: where it goes. name: the query
+     parameter. current: the value in use. options: a list of maps with value and label (null or empty: the scope cannot be changed here, and only its name shows). -->
+<form class="lg-scope" method="get" th:fragment="scopeSwitcher(id, action, name, current, currentLabel, options)" th:id="${id}" th:action="${action}" role="group" th:aria-labelledby="${id + '-label'}">
+    <span class="lg-scope__label" th:id="${id + '-label'}" th:text="#{cmp.scope.label}"></span>
+    <select class="lg-select" th:name="${name}" th:if="${options != null and !options.isEmpty()}" th:aria-labelledby="${id + '-label'}" data-autosubmit>
+        <option th:each="o : ${options}" th:value="${o.value}" th:selected="${o.value == current}" th:text="${o.label}"></option>
+    </select>
+    <span class="lg-pill" th:if="${options == null or options.isEmpty()}" th:text="${currentLabel}"></span>
+    <noscript><button type="submit" class="lg-btn lg-btn--small" th:if="${options != null and !options.isEmpty()}" th:text="#{cmp.filter.apply}"></button></noscript>
+</form>
+</body>
+</html>

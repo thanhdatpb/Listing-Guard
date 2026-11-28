@@ -1,0 +1,102 @@
+/* The component library (ADR-065): the parts that templates/console/components/ builds, in the components layer after the older components. A part is a class
+   with the lg- prefix; every color, space and radius is a token; a state is a word and a shape, never a color alone. docs/design/README.md says how to add one. */
+@layer components {
+  /* ---------- breadcrumb ---------- */
+  .lg-breadcrumb { margin: 0 0 var(--space-1); }
+  .lg-breadcrumb ol { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-breadcrumb li + li::before { content: "/" / ""; margin-right: var(--space-2); }
+  .lg-breadcrumb [aria-current="page"] { color: var(--ink); font-weight: 600; }
+
+  /* ---------- status chip: a word and a shape (the pills of ADR-040) ---------- */
+  .lg-pill--info { background: var(--brand-subtle); color: var(--brand-text); padding-left: 8px; }
+  .lg-pill--info::before { content: ""; flex: none; width: 10px; height: 10px; background: currentColor; clip-path: circle(50%); }
+
+  /* ---------- tabs (links: each tab is a page of its own) ---------- */
+  .lg-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-4); }
+  .lg-tabs .lg-seg__count { margin-left: var(--space-2); font-weight: 400; color: var(--ink-muted); }
+
+  /* ---------- scope switcher: the frame of the project picker ---------- */
+  .lg-scope { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+  .lg-scope__label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-soft); }
+  .lg-scope .lg-select { width: auto; min-width: 10rem; min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; line-height: 18px; }
+
+  /* ---------- stepper ---------- */
+  .lg-stepper { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+  .lg-stepper__item { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 14px; line-height: 20px; }
+  .lg-stepper__num { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-1); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lg-stepper__item[aria-current="step"] { color: var(--ink); font-weight: 600; }
+  .lg-stepper__item[aria-current="step"] .lg-stepper__num { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+  .lg-stepper__item--done { color: var(--success); }
+  .lg-stepper__item--done .lg-stepper__num { border-color: var(--success); background: var(--success-subtle); color: var(--success); }
+
+  /* ---------- data table: select column, sort header, selection and bulk bar, skeleton ---------- */
+  .lg-table .lg-table__select { width: 2.5rem; padding-right: 0; }
+  .lg-table th[aria-sort] { padding: 0; }
+  .lg-sort { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-3) var(--space-4); color: inherit; font: inherit; text-decoration: none; }
+  .lg-table--dense th[aria-sort] .lg-sort { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .lg-sort:hover { color: var(--ink); }
+  .lg-sort__icon { flex: none; width: 10px; height: 10px; background: currentColor; opacity: 0.35; clip-path: polygon(50% 0, 100% 45%, 0 45%, 50% 100%, 100% 55%, 0 55%); }
+  th[aria-sort="ascending"] .lg-sort__icon { opacity: 1; clip-path: polygon(50% 10%, 100% 90%, 0 90%); }
+  th[aria-sort="descending"] .lg-sort__icon { opacity: 1; clip-path: polygon(0 10%, 100% 10%, 50% 90%); }
+  .lg-bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-1); }
+  .lg-bulkbar[hidden] { display: none; }
+  .lg-bulkbar--active { border-color: var(--brand); background: var(--brand-subtle); color: var(--brand-text); }
+  .lg-bulkbar__count { font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lg-bulkbar__all { margin: 0; font-size: 13px; line-height: 18px; }
+  .lg-skeleton { display: block; block-size: 1em; max-inline-size: 100%; border-radius: var(--radius-sm); background: var(--hover); }
+  .lg-skeleton--short { inline-size: 40%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .lg-skeleton { animation: lg-skeleton-pulse 1.4s ease-in-out infinite; }
+  }
+  @keyframes lg-skeleton-pulse { 50% { opacity: 0.45; } }
+  [aria-busy="true"] > .lg-table-wrap { opacity: 0.6; }
+
+  /* ---------- dialog and drawer (the native dialog element) ---------- */
+  .lg-dialog { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-card); overflow: hidden; }
+  .lg-dialog[open] { display: flex; flex-direction: column; }
+  .lg-dialog::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+  .lg-dialog--drawer { width: min(28rem, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: 0; }
+  .lg-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3); border-bottom: 1px solid var(--line-soft); }
+  .lg-dialog__title { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
+  .lg-dialog__body { flex: 1 1 auto; overflow: auto; padding: var(--space-4); }
+  .lg-dialog__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line-soft); }
+
+  /* ---------- toast ---------- */
+  .lg-toast-region { position: fixed; inset-block-end: var(--space-4); inset-inline-end: var(--space-4); z-index: 40; display: grid; gap: var(--space-2); max-inline-size: min(24rem, calc(100vw - 2rem)); }
+  .lg-toast-region:empty { display: none; }
+  .lg-toast__close { margin-left: auto; }
+
+  /* ---------- diff viewer, by column ---------- */
+  .lg-diff { width: 100%; }
+  .lg-diff td, .lg-diff th { vertical-align: top; }
+  .lg-diff__old, .lg-diff__new { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .lg-diff__old del { padding: 0 2px; border-radius: var(--radius-sm); background: var(--danger-subtle); color: var(--danger); text-decoration-line: line-through; text-decoration-thickness: 2px; }
+  .lg-diff__new ins { padding: 0 2px; border-radius: var(--radius-sm); background: var(--success-subtle); color: var(--success); text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .lg-diff__same { color: var(--ink-muted); }
+
+  /* ---------- comment thread ---------- */
+  .lg-thread { margin: 0; padding: 0; list-style: none; }
+  .lg-comment { padding: var(--space-3) 0; border-top: 1px solid var(--line-soft); }
+  .lg-comment:first-child { padding-top: 0; border-top: 0; }
+  .lg-comment__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-comment__author { color: var(--ink); font-weight: 600; }
+  .lg-comment__body { margin: var(--space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* ---------- charts drawn on the server: line and columns, with the numbers in a table ---------- */
+  .lg-figure { margin: 0; }
+  .lg-figure > figcaption { margin-bottom: var(--space-2); font-weight: 600; }
+  .lg-chart__line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .lg-chart__line--b { stroke: var(--ink-muted); stroke-dasharray: 6 4; }
+  .lg-chart__line--c { stroke: var(--ink); stroke-dasharray: 2 5; }
+  .lg-chart__dot { fill: var(--surface-1); stroke: var(--brand); stroke-width: 2; }
+  .lg-chart__dot--b { stroke: var(--ink-muted); }
+  .lg-chart__dot--c { stroke: var(--ink); }
+  .lg-chart__bar--c { fill: var(--surface-1); stroke: var(--ink); stroke-dasharray: 3 2; }
+  .lg-chart__bar--b { fill: var(--surface-2); stroke: var(--ink-muted); }
+  .lg-legend__key--a { background: var(--brand); }
+  .lg-legend__key--b { background: var(--ink-muted); }
+  .lg-legend__key--c { background: var(--ink); }
+
+  /* ---------- the style guide: a usage line under each part ---------- */
+  pre.lg-code { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-0); white-space: pre-wrap; }
+}

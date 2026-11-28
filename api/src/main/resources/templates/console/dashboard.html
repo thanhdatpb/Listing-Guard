@@ -15,24 +15,7 @@
 <main class="lg-page" id="home"
       th:with="pilotHome=${pilotCapabilities != null},overview=${pilotCapabilities == null or consoleNavigation.manage}">
     <span id="main" tabindex="-1"></span>
-    <div class="lg-page__head">
-        <div>
-            <p class="lg-page__crumb" th:if="${overview}" th:with="pattern=#{format.date}" th:text="#{home.week(${#temporals.format(home.weekFrom, pattern)}, ${#temporals.format(home.today, pattern)})}"></p>
-            <h1 th:text="#{dashboard.heading}"></h1>
-            <p class="lg-page__sub" th:if="${overview}" th:text="#{home.sub}"></p>
-        </div>
-        <div class="lg-actions">
-            <!-- One brand button on a screen: with no data yet it is the empty state's button, so this one is plain. -->
-            <a class="lg-btn" th:classappend="${!pilotHome and !home.empty} ? 'lg-btn--primary'" th:href="@{/console/check}">
-                <svg class="lg-icon lg-btn__icon" aria-hidden="true" focusable="false"><use href="#lg-i-check"/></svg>
-                <th:block th:text="#{nav.check}"></th:block>
-            </a>
-            <a th:if="${phraseScreeningEnabled == true}" id="home-phrase-screening" class="lg-btn" th:href="@{/console/phrase-screening}">
-                <svg class="lg-icon lg-btn__icon" aria-hidden="true" focusable="false"><use href="#lg-i-bulk"/></svg>
-                <th:block th:text="#{phrase.heading}"></th:block>
-            </a>
-        </div>
-    </div>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{dashboard.heading}, subtitle=${overview} ? #{home.sub} : null, crumb=${overview} ? #{home.week(${#temporals.format(home.weekFrom, #messages.msg('format.date'))}, ${#temporals.format(home.today, #messages.msg('format.date'))})} : null, trail=null, actions=~{::homeActions})}"></th:block>
 
     <section th:if="${pilotCapabilities != null}" id="pilot-capabilities" class="lg-card lg-section" aria-labelledby="pilot-heading">
         <h2 class="lg-section-title" id="pilot-heading" th:text="#{pilot.badge}"></h2>
@@ -69,34 +52,10 @@
         <section class="lg-section" id="home-cards" aria-labelledby="cards-heading">
             <h2 id="cards-heading" class="lg-sr-only" th:text="#{home.cards.heading}"></h2>
             <div class="lg-grid lg-grid--stats">
-                <div class="lg-card lg-stat" id="card-checked">
-                    <p class="lg-stat__label" th:text="#{home.card.checked}"></p>
-                    <p class="lg-stat__value" th:text="${home.checked}"></p>
-                    <p class="lg-stat__note" th:text="#{home.card.checked.note}"></p>
-                </div>
-                <div class="lg-card lg-stat" id="card-error">
-                    <p class="lg-stat__label" th:text="#{home.card.error}"></p>
-                    <p class="lg-stat__value" th:text="${home.withError}"></p>
-                    <p class="lg-stat__note" th:if="${home.errorRate != null}"
-                       th:text="#{home.card.error.note(${#numbers.formatPercent(home.errorRate, 1, 0)})}"></p>
-                    <p class="lg-stat__note" th:if="${home.errorRate == null}" th:text="#{home.card.none}"></p>
-                </div>
-                <div class="lg-card lg-stat" id="card-trademark">
-                    <p class="lg-stat__label" th:text="#{home.card.trademark}"></p>
-                    <p class="lg-stat__value lg-stat__value--trademark" th:text="${home.trademarkHolds}"></p>
-                    <ul class="lg-stat__note lg-stat__list">
-                        <li th:text="#{home.card.trademark.watchlist(${#strings.toString(home.holdsWatchlist)})}"></li>
-                        <li th:text="#{home.card.trademark.catalog(${#strings.toString(home.holdsCatalog)})}"></li>
-                        <li th:text="#{home.card.trademark.rule(${#strings.toString(home.holdsRule)})}"></li>
-                    </ul>
-                </div>
-                <div class="lg-card lg-stat" id="card-feedback">
-                    <p class="lg-stat__label" th:text="#{home.card.feedback}"></p>
-                    <p class="lg-stat__value" th:text="${home.falsePositiveRate == null} ? '&mdash;' : ${#numbers.formatPercent(home.falsePositiveRate, 1, 0)}"></p>
-                    <p class="lg-stat__note" th:if="${home.verdicts > 0}"
-                       th:text="#{home.card.feedback.note(${#strings.toString(home.falsePositives)}, ${#strings.toString(home.verdicts)})}"></p>
-                    <p class="lg-stat__note" th:if="${home.verdicts == 0}" th:text="#{home.card.feedback.none}"></p>
-                </div>
+                <div th:replace="~{console/components/page :: kpiCard('card-checked', #{home.card.checked}, ${home.checked}, null, #{home.card.checked.note}, null)}"></div>
+                <div th:replace="~{console/components/page :: kpiCard('card-error', #{home.card.error}, ${home.withError}, null, ${home.errorRate != null} ? #{home.card.error.note(${#numbers.formatPercent(home.errorRate, 1, 0)})} : #{home.card.none}, null)}"></div>
+                <div th:replace="~{console/components/page :: kpiCard('card-trademark', #{home.card.trademark}, ${home.trademarkHolds}, 'lg-stat__value--trademark', null, ~{::trademarkSources})}"></div>
+                <div th:replace="~{console/components/page :: kpiCard('card-feedback', #{home.card.feedback}, ${home.falsePositiveRate == null} ? '&mdash;' : ${#numbers.formatPercent(home.falsePositiveRate, 1, 0)}, null, ${home.verdicts > 0} ? #{home.card.feedback.note(${#strings.toString(home.falsePositives)}, ${#strings.toString(home.verdicts)})} : #{home.card.feedback.none}, null)}"></div>
             </div>
         </section>
 
@@ -267,6 +226,23 @@
             <li class="lg-kv__item"><span class="lg-kv__label"><span th:text="#{dashboard.reset}"></span> <time th:with="pattern=#{format.date}" th:datetime="${usage.resetAt}" th:text="${#temporals.format(usage.resetAt, pattern)}"></time></span></li>
         </ul>
     </section>
-</main>
+</main><!--/* The slots of the components above (a fragment each), written once and removed from the page; the first is the buttons of the header, at the depth they had in the page. This block follows the main element with no blank line: the golden files of the classic console compare these bytes. */--><th:block th:remove="all">
+    <th:block th:fragment="homeActions"><!-- One brand button on a screen: with no data yet it is the empty state's button, so this one is plain. -->
+            <a class="lg-btn" th:classappend="${!pilotHome and !home.empty} ? 'lg-btn--primary'" th:href="@{/console/check}">
+                <svg class="lg-icon lg-btn__icon" aria-hidden="true" focusable="false"><use href="#lg-i-check"/></svg>
+                <th:block th:text="#{nav.check}"></th:block>
+            </a>
+            <a th:if="${phraseScreeningEnabled == true}" id="home-phrase-screening" class="lg-btn" th:href="@{/console/phrase-screening}">
+                <svg class="lg-icon lg-btn__icon" aria-hidden="true" focusable="false"><use href="#lg-i-bulk"/></svg>
+                <th:block th:text="#{phrase.heading}"></th:block>
+            </a></th:block>
+    <th:block th:fragment="trademarkSources">
+                    <ul class="lg-stat__note lg-stat__list">
+                        <li th:text="#{home.card.trademark.watchlist(${#strings.toString(home.holdsWatchlist)})}"></li>
+                        <li th:text="#{home.card.trademark.catalog(${#strings.toString(home.holdsCatalog)})}"></li>
+                        <li th:text="#{home.card.trademark.rule(${#strings.toString(home.holdsRule)})}"></li>
+                    </ul>
+    </th:block>
+</th:block>
 </body>
 </html>

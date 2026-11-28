@@ -173,7 +173,7 @@ class ConsoleWorkspaceEditorIntegrationTest {
 
         String html = page(get(edit(child.id())).with(signedIn(team.admin())), 200);
 
-        assertThat(html).contains("id=\"editor-form\"").contains("id=\"edit-save\"").contains("<script src=\"/console/editor.js\" defer>")
+        assertThat(html).contains("id=\"editor-form\"").contains("id=\"edit-save\"").contains("<script src=\"/console/editor.js?v=")
                 .containsPattern("<fieldset class=\"lg-edit-group\" data-target=\"bullet_points\"")
                 .containsPattern("<fieldset class=\"lg-edit-group\" data-target=\"title\"")
                 .contains("name=\"v.bullet_point1\"").contains("name=\"v.bullet_point2\"").contains("name=\"v.generic_keywords\"")
@@ -520,7 +520,7 @@ class ConsoleWorkspaceEditorIntegrationTest {
                     .param("medium", "CLIPBOARD").param("withHeader", "1").param("confirm", Integer.toString(ids.size()));
             ids.forEach(id -> go.param("listing", id.toString()));
             String html = page(go, 200);
-            assertThat(html).contains("id=\"paste-text\"").contains("data-copy-from=\"paste-text\"").contains("/console/copy.js").contains("Y-P1");
+            assertThat(html).contains("id=\"paste-text\"").contains("data-copy-from=\"paste-text\"").contains("/console/js/clipboard.js").contains("Y-P1");
             if ("en".equals(language)) {
                 assertThat(html).contains("Copy the text");
                 assertThat(listing(team, account, "Y-S2").status()).isEqualTo(ListingStatus.EXPORTED);
@@ -549,7 +549,7 @@ class ConsoleWorkspaceEditorIntegrationTest {
 
         String html = page(get("/console/workspace/listings/" + mug.id()).with(signedIn(team.member())), 200);
         assertThat(html).contains("id=\"etsy-copy-table\"").contains("id=\"copy-title\"").contains("id=\"copy-tags\"").contains("mug, ceramic, gift")
-                .contains("/console/copy.js").doesNotContain("id=\"release-posted\"");
+                .contains("/console/js/clipboard.js").doesNotContain("id=\"release-posted\"");
         assertThat(html.indexOf("copy-title")).isLessThan(html.indexOf("copy-description")).isLessThan(html.indexOf("copy-tags"));
         assertThat(html.indexOf("copy-tags")).isLessThan(html.indexOf("copy-price"));
         assertThat(page(get(edit(mug.id())).with(signedIn(team.member())), 200)).contains("id=\"etsy-copy-table\"");

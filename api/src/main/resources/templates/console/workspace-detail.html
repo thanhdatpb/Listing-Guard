@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{workspace.detail.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
-    <script th:src="@{/console/copy.js}" defer></script>
+    <script type="module" th:src="@{/console/js/clipboard.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- One listing of the workspace, read only (ADR-059): its facts, its fields in the order of its template (a column no standard field was given

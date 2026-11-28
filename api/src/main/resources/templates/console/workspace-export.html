@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{workspace.export.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
-    <script th:src="@{/console/copy.js}" defer></script>
+    <script type="module" th:src="@{/console/js/clipboard.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <div th:replace="~{console/layout :: demoBanner}"></div>

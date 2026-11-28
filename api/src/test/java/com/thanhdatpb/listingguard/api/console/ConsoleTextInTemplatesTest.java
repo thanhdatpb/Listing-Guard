@@ -45,12 +45,25 @@ class ConsoleTextInTemplatesTest {
     private static final Pattern VISIBLE_ATTRIBUTE =
             Pattern.compile("\\s(aria-label|aria-description|title|alt|placeholder|label|summary)\\s*=\\s*\"([^\"]*)\"");
 
+    /**
+     * The files of a folder with this suffix, and those of the folder of the component library next to it ({@code components/} for the templates, {@code js/} for the
+     * scripts, ADR-065): a part of the library holds no sentence either.
+     */
     private static List<Path> files(Path directory, String suffix) {
-        try (Stream<Path> paths = Files.list(directory)) {
-            return paths.filter(path -> path.getFileName().toString().endsWith(suffix)).sorted().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        List<Path> found = new ArrayList<>();
+        List<Path> folders = new ArrayList<>(List.of(directory));
+        folders.add(directory.resolve(suffix.equals(".html") ? "components" : "js"));
+        for (Path folder : folders) {
+            if (!Files.isDirectory(folder)) {
+                continue;
+            }
+            try (Stream<Path> paths = Files.list(folder)) {
+                paths.filter(path -> path.getFileName().toString().endsWith(suffix)).forEach(found::add);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
+        return found.stream().sorted().toList();
     }
 
     private static String read(Path path) {

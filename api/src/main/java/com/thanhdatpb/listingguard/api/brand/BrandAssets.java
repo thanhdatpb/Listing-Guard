@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The version of the console's visual assets (ADR-040): a short SHA-256 over the files of {@code static/brand/} and the console
- * style sheet {@code static/console/app.css}, computed once at start-up from the class path. Pages write it as {@code ?v=} on the
+ * style sheet of the layers ({@link ConsoleStyleBundle}, the bytes of {@code /brand/app.css}) and the scripts and sheets of the console pages
+ * ({@code static/console/}, which {@link com.thanhdatpb.listingguard.api.console.ConsoleAssetCache} caches for a year), computed once at start-up from the class path. Pages write it as {@code ?v=} on the
  * address of the style sheets, the logos and the icons, so those files can be cached for a year ({@link BrandResources}) and a
  * new build, which changes the hash, still reaches every browser at once.
  *
@@ -25,7 +26,9 @@ import org.springframework.stereotype.Component;
 public class BrandAssets {
 
     static final String BRAND_PATTERN = "classpath*:static/brand/**";
-    static final String APP_CSS = "classpath:static/console/app.css";
+    /** The scripts and style sheets of the console pages (ADR-065): they are cached for a year under this version, so a change of any of them must change it. */
+    static final String CONSOLE_PATTERN = "classpath*:static/console/**";
+    private static final String CONSOLE_ROOT = "static/console/";
     private static final String BRAND_ROOT = "static/brand/";
     private static final int VERSION_LENGTH = 12;
 
@@ -49,10 +52,14 @@ public class BrandAssets {
                     .filter(BrandAssets::isFile)
                     .sorted(Comparator.comparing(BrandAssets::relativeName))
                     .forEach(resource -> add(digest, relativeName(resource), resource));
-            Resource app = resolver.getResource(APP_CSS);
-            if (app.exists()) {
-                add(digest, "console/app.css", app);
-            }
+            Resource[] console = resolver.getResources(CONSOLE_PATTERN);
+            Arrays.stream(console)
+                    .filter(BrandAssets::isFile)
+                    .sorted(Comparator.comparing(resource -> relativeName(resource, CONSOLE_ROOT)))
+                    .forEach(resource -> add(digest, "console/" + relativeName(resource, CONSOLE_ROOT), resource));
+            digest.update("console/app.css".getBytes(StandardCharsets.UTF_8));
+            digest.update(ConsoleStyleBundle.read());
+            digest.update(("htmx " + com.thanhdatpb.listingguard.api.console.ConsoleVendorResources.HTMX_VERSION).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest()).substring(0, VERSION_LENGTH);
         } catch (IOException e) {
             throw new UncheckedIOException("The brand assets could not be listed", e);
@@ -70,10 +77,14 @@ public class BrandAssets {
     }
 
     private static String relativeName(Resource resource) {
+        return relativeName(resource, BRAND_ROOT);
+    }
+
+    private static String relativeName(Resource resource, String root) {
         try {
             String url = resource.getURL().toString();
-            int at = url.lastIndexOf(BRAND_ROOT);
-            return at < 0 ? url : url.substring(at + BRAND_ROOT.length());
+            int at = url.lastIndexOf(root);
+            return at < 0 ? url : url.substring(at + root.length());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

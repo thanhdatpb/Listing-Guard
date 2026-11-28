@@ -1,0 +1,48 @@
+/* Utilities: one purpose each, and the print overrides; the last layer, so they win over a component. */
+@layer utilities {
+  .lg-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .lg-text-muted { color: var(--ink-muted); }
+  .lg-text-soft { color: var(--ink-soft); }
+  .lg-mono { font-family: var(--font-mono); font-size: 13px; line-height: 20px; }
+  .lg-num { text-align: right; font-variant-numeric: tabular-nums; }
+  @media print {
+    .app-side, .app-skip, .app-theme, .lg-working, .lg-lockup > picture, .lg-lockup__dark { display: none; }
+    .lg-lockup__light { display: block; }
+    body .lg-table-wrap { overflow: visible; max-block-size: none; }
+    .lg-table thead th { position: static; }
+    body:has(> .app-side) { padding-left: 0; }
+    #pilot-print {
+      page: pilot;
+      padding: 0;
+      max-width: none;
+      color-scheme: light;
+      color: CanvasText;
+      background: Canvas;
+      font-size: 10pt;
+
+    }
+    #pilot-print .pilot-screen { display: none; }
+    #pilot-print .lg-table-wrap { overflow: visible; }
+    #pilot-print table { width: 100%; font-size: 9pt; }
+    #pilot-print th, #pilot-print td { padding: 3pt; }
+    #pilot-print tr { break-inside: avoid; }
+  }
+  .lg-small { font-size: 13px; line-height: 18px; }
+  .lg-nowrap { white-space: nowrap; }
+  .lg-wrap { overflow-wrap: break-word; }
+}
+
+/* The page of the manager report: an at-rule that is not part of the cascade, so it stays outside a layer. */
+@media print {
+  @page pilot { size: A4 portrait; margin: 12mm; }
+}

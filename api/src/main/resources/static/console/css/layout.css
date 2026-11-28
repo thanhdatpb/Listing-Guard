@@ -1,0 +1,190 @@
+/* Layout: the page shell (the sidebar and its bar), the page and its header, grids and splits, the sign-in page. */
+@layer layout {
+  /* ---------- the page shell: the sidebar and its small-screen bar ---------- */
+  /* A page that has the sidebar leaves its room; a page without one (sign-in) does not. */
+  body:has(> .app-side) { padding-left: var(--side-width); }
+  .app-skip {
+    position: fixed;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 100;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--brand);
+    color: var(--on-brand);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-300%);
+  }
+  .app-skip:focus { transform: none; color: var(--on-brand); }
+  .app-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: var(--side-width);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 14px;
+    overflow-y: auto;
+    background: var(--surface-1);
+    border-right: 1px solid var(--border);
+  }
+  .app-side__brand { display: block; margin: var(--space-1) var(--space-2) var(--space-6); }
+  .app-side__logo { display: block; height: 28px; width: auto; }
+  .lg-lockup__light, .lg-lockup__dark { display: none; }
+  @media screen {
+    :root[data-console-theme] .lg-lockup > picture { display: none; }
+    :root[data-console-theme="light"] .lg-lockup__light,
+      :root[data-console-theme="dark"] .lg-lockup__dark { display: block; }
+  }
+  .app-theme { margin: 0 var(--space-2) var(--space-3); }
+  .app-theme .lg-select { min-width: 0; width: 100%; }
+  .app-nav__label--icon { display: flex; align-items: center; gap: var(--space-2); }
+  .app-side__toggle, .app-side__menu { display: none; }
+  .app-side__panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .app-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+  .app-nav__label {
+    margin: 18px 10px 6px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .app-nav__label:first-child { margin-top: 0; }
+  .app-nav__link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: var(--radius-md);
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .app-nav__link:hover { background: var(--hover); color: var(--ink); }
+  .app-nav__link[aria-current="page"] { background: var(--brand-subtle); color: var(--brand-text); font-weight: 600; }
+  .app-nav__icon { order: -1; width: 18px; height: 18px; }
+  .app-nav__count { margin-left: auto; white-space: nowrap; }
+  .app-side__foot {
+    margin-top: auto;
+    padding-top: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+  .app-account { display: flex; align-items: center; gap: 10px; padding: 0 10px; min-width: 0; }
+  .app-account__avatar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-full);
+    background: var(--brand-subtle);
+    color: var(--brand-text);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+  }
+  .app-account__who { min-width: 0; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .app-account__who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-account__client { color: var(--ink); font-weight: 600; }
+  .app-side__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 10px; font-size: 13px; }
+  .app-side__actions .lang { display: flex; gap: var(--space-1); color: var(--ink-muted); }
+  .app-side__actions .lang a[aria-current="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .app-side__actions form { margin: 0; }
+  /* Below 860px the sidebar becomes a bar on top. The menu is a checkbox with a label: it opens and closes with no script, and the
+     checkbox keeps the keyboard (Tab to it, Space to toggle). */
+  @media (max-width: 860px) {
+    body:has(> .app-side) { padding-left: 0; }
+    .app-side {
+      position: static;
+      inset: auto;
+      width: auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: var(--space-2) var(--space-4);
+      overflow: visible;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+
+    }
+    .app-side__brand { margin: 0; }
+    .app-side__toggle {
+      display: block;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+
+    }
+    .app-side__menu {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      margin-left: auto;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface-1);
+      color: var(--ink);
+      cursor: pointer;
+
+    }
+    .app-theme { margin: 0 var(--space-2); }
+    .app-side__menu:hover { background: var(--hover); }
+    .app-side__toggle:focus-visible + .app-side__menu { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .app-side__toggle:checked + .app-side__menu { background: var(--brand-subtle); color: var(--brand-text); }
+    .app-side__panel { display: none; flex: 1 0 100%; padding: var(--space-3) 0 var(--space-2); }
+    .app-side__toggle:checked ~ .app-side__panel { display: flex; }
+    .app-side__foot { margin-top: var(--space-4); }
+  }
+  /* ---------- page header and layout helpers ---------- */
+  .lg-page { max-width: 80rem; margin: 0 auto; padding: 28px 36px 48px; }
+  .lg-page__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+  .lg-page__crumb { margin-bottom: var(--space-1); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-page__sub { margin-top: var(--space-1); color: var(--ink-muted); font-size: 14px; line-height: 22px; }
+  .lg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .lg-stack > * + * { margin-top: var(--space-4); }
+  .lg-grid { display: grid; gap: var(--space-4); }
+  .lg-grid--stats { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+  @media (max-width: 860px) {
+    .lg-page { padding: 20px var(--space-4) var(--space-8); }
+  }
+  /* ---------- work pages: split layout, code, disclosure, key-value list ---------- */
+  /* Two columns that stack on a narrow screen: the listing on the left, what was found on the right. */
+  .lg-split { display: grid; gap: var(--space-4); align-items: start; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .lg-split--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg-split--wide { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .lg-split > * { min-width: 0; }
+  @media (max-width: 960px) {
+    .lg-split, .lg-split--even, .lg-split--wide { grid-template-columns: 1fr; }
+  }
+  /* ---------- sign-in and confirmation pages ---------- */
+  /* The page is a column so that the demo banner, when there is one, takes its height and the card is centered in what is left. */
+  body:has(> .lg-auth) { display: flex; flex-direction: column; min-height: 100vh; }
+  .lg-auth { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; padding: var(--space-6); }
+  .lg-auth__logo { display: block; height: 30px; width: auto; margin-bottom: 28px; }
+  .lg-auth__title { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
+  .lg-auth__lead { margin: 6px 0 var(--space-6); color: var(--ink-muted); font-size: 14px; line-height: 22px; }
+  .lg-auth__note { margin-top: var(--space-4); color: var(--ink-muted); font-size: 13px; line-height: 20px; }
+  .lg-auth__message { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--brand-subtle); color: var(--brand-text); font-size: 14px; line-height: 22px; }
+  .lg-auth__error { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--danger-subtle); color: var(--danger); font-size: 14px; line-height: 22px; font-weight: 600; }
+  .lg-auth__foot { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line-soft); display: flex; justify-content: flex-end; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-auth__foot .lang { display: flex; gap: var(--space-1); }
+  .lg-auth__foot .lang a[aria-current="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
+  /* Under a table: how much is shown, and the way to the next page. */
+  .lg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }
+  .lg-pager p { margin: 0; }
+  /* Review of the pages (ADR-042): the text of a header stays a line a person can read, so the buttons of the page sit beside it and not under it;
+     a cell with an address or a note has room to be read; a filter does not stretch to the longest e-mail it lists. */
+  .lg-page__sub { max-width: 46rem; }
+  .lg-page__head > :first-child { flex: 1 1 24rem; min-width: 0; }
+  .lg-page__sub .lg-code { white-space: nowrap; }
+}

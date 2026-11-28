@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 3: what sits over a page (ADR-065). dialog and drawer are the native dialog element: the browser traps the focus inside, closes it on Esc and
+     gives the page behind it the inert state, so nothing here re-implements that. dialog.js opens one from a button with data-dialog-open="<id>", closes it from a button with
+     data-dialog-close, and gives the focus back to the button that opened it. toast is a message that appears without taking the focus. No text is written here (ADR-028). -->
+
+<!-- Dialog (a centered box). id; title: the heading, which names the dialog; body: a fragment; footer: a fragment with the buttons, or null. -->
+<dialog class="lg-dialog" th:fragment="dialogBox(id, title, body, footer)" th:id="${id}" th:aria-labelledby="${id + '-title'}">
+    <div class="lg-dialog__head">
+        <h2 class="lg-dialog__title" th:id="${id + '-title'}" th:text="${title}"></h2>
+        <button type="button" class="lg-btn lg-btn--icon lg-btn--small" data-dialog-close th:aria-label="#{cmp.dialog.close}"><svg class="lg-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="lg-dialog__body"><th:block th:replace="${body}"></th:block></div>
+    <div class="lg-dialog__foot" th:if="${footer != null}"><th:block th:replace="${footer}"></th:block></div>
+</dialog>
+
+<!-- Drawer (a panel at the right edge, the whole height of the window): the same parts as the dialog, for a detail that sits beside the list. -->
+<dialog class="lg-dialog lg-dialog--drawer" th:fragment="drawerPanel(id, title, body, footer)" th:id="${id}" th:aria-labelledby="${id + '-title'}">
+    <div class="lg-dialog__head">
+        <h2 class="lg-dialog__title" th:id="${id + '-title'}" th:text="${title}"></h2>
+        <button type="button" class="lg-btn lg-btn--icon lg-btn--small" data-dialog-close th:aria-label="#{cmp.dialog.close}"><svg class="lg-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="lg-dialog__body"><th:block th:replace="${body}"></th:block></div>
+    <div class="lg-dialog__foot" th:if="${footer != null}"><th:block th:replace="${footer}"></th:block></div>
+</dialog>
+
+<!-- The place toasts appear: one per page, near the end of the body. role=status, so a screen reader reads what lands here without the focus moving. -->
+<div class="lg-toast-region" id="toast-region" role="status" aria-live="polite" th:fragment="toastRegion"></div>
+
+<!-- A toast. kind: success, info, warning or error (an error is announced at once, role=alert). text: the sentence. The button removes it (dialog.js). -->
+<div class="lg-banner" th:fragment="toast(kind, text)" th:classappend="${'lg-banner--' + kind + (kind == 'success' ? ' lg-toast' : '')}" th:attr="role=${kind == 'error'} ? 'alert'">
+    <span th:text="${text}"></span>
+    <button type="button" class="lg-btn lg-btn--link lg-toast__close" data-toast-dismiss th:text="#{cmp.toast.dismiss}"></button>
+</div>
+</body>
+</html>

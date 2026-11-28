@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{bulk.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
-    <link rel="stylesheet" th:href="@{/console/bulk.css}">
-    <script th:src="@{/console/bulk.js}" defer></script>
+    <link rel="stylesheet" th:href="@{/console/bulk.css(v=${assetVersion})}">
+    <script th:src="@{/console/bulk.js(v=${assetVersion})}" defer></script>
     <th:block th:replace="~{console/layout :: htmx}"></th:block>
     <th:block th:if="${rewriteAvailable}"><th:block th:replace="~{console/rewrite :: assets}"></th:block></th:block>
 </head>

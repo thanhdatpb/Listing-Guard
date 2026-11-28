@@ -29,10 +29,19 @@ class ConsolePageCssTest {
     private static final Set<String> OLD_NAMES = Set.of("--bg", "--fg", "--muted", "--line", "--card", "--accent-fg", "--error", "--info",
             "--ok", "--mark");
 
+    /** The sheets of the pages: the ones next to the folder of the base sheet, and those of {@code css/pages/} (ADR-065). */
     private static List<Path> sheets() throws IOException {
-        try (Stream<Path> files = Files.list(CONSOLE)) {
-            return files.filter(path -> path.getFileName().toString().endsWith(".css")).sorted().toList();
+        List<Path> sheets = new ArrayList<>();
+        try (Stream<Path> files = Files.list(CONSOLE); Stream<Path> pages = Files.list(CONSOLE.resolve("css/pages"))) {
+            files.filter(path -> path.getFileName().toString().endsWith(".css")).forEach(sheets::add);
+            pages.filter(path -> path.getFileName().toString().endsWith(".css")).forEach(sheets::add);
         }
+        return sheets.stream().sorted(java.util.Comparator.comparing(path -> path.getFileName().toString())).toList();
+    }
+
+    /** The files of the base sheet by layer. */
+    private static List<Path> layerSheets() {
+        return com.thanhdatpb.listingguard.api.brand.ConsoleStyleBundle.FILES.stream().map(CONSOLE::resolve).toList();
     }
 
     private static String source(Path sheet) {
@@ -42,7 +51,7 @@ class ConsolePageCssTest {
     @Test
     void thePageSheetsAreTheOnesThatAreStillNeeded() throws IOException {
         assertThat(sheets()).extracting(path -> path.getFileName().toString())
-                .containsExactly("app.css", "bulk.css", "editor.css", "role-home.css");
+                .containsExactly("bulk.css", "editor.css", "role-home.css", "workspace-listing.css");
     }
 
     @Test
@@ -59,7 +68,7 @@ class ConsolePageCssTest {
 
     @Test
     void noSheetUsesTheOldColorNamesOrAVariableNobodyDeclares() throws IOException {
-        String tokens = BrandTokens.read(BrandTokens.BRAND.resolve("tokens.css")) + "\n" + BrandTokens.read(BrandTokens.APP_CSS);
+        String tokens = BrandTokens.read(BrandTokens.BRAND.resolve("tokens.css")) + "\n" + BrandTokens.appCss();
         Set<String> known = new TreeSet<>();
         Matcher declared = Pattern.compile("(--[a-z0-9-]+)\\s*:").matcher(tokens);
         while (declared.find()) {
@@ -74,10 +83,8 @@ class ConsolePageCssTest {
             }
             assertThat(used).as(sheet + ": old color names").doesNotContainAnyElementsOf(OLD_NAMES);
             assertThat(used).as(sheet + ": variables that nothing declares").isSubsetOf(known);
-            if (!sheet.getFileName().toString().equals("app.css")) {
-                assertThat(Pattern.compile("(?m)^\\s*--[a-z0-9-]+\\s*:").matcher(css).find())
-                        .as(sheet + " declares a variable of its own").isFalse();
-            }
+            assertThat(Pattern.compile("(?m)^\\s*--[a-z0-9-]+\\s*:").matcher(css).find())
+                    .as(sheet + " declares a variable of its own").isFalse();
         }
     }
 
@@ -86,9 +93,13 @@ class ConsolePageCssTest {
     void noTemplateAndNoScriptWritesAColorOrUsesAnOldColorName() throws IOException {
         List<Path> files = new ArrayList<>();
         try (Stream<Path> templates = Files.list(Path.of("src/main/resources/templates/console"));
-             Stream<Path> scripts = Files.list(CONSOLE)) {
+             Stream<Path> parts = Files.list(Path.of("src/main/resources/templates/console/components"));
+             Stream<Path> scripts = Files.list(CONSOLE);
+             Stream<Path> modules = Files.list(CONSOLE.resolve("js"))) {
             templates.filter(path -> path.getFileName().toString().endsWith(".html")).forEach(files::add);
+            parts.filter(path -> path.getFileName().toString().endsWith(".html")).forEach(files::add);
             scripts.filter(path -> path.getFileName().toString().endsWith(".js")).forEach(files::add);
+            modules.filter(path -> path.getFileName().toString().endsWith(".js")).forEach(files::add);
         }
         assertThat(files).isNotEmpty();
         for (Path file : files) {

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{sg.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/selection.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/clipboard.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/unsaved-changes.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The style guide of the Console (ADR-065): every part of the component library (templates/console/components/) with sample data, in the language and the theme of the
+     reader. It exists only while listing-guard.console.style-guide.enabled is true, and then only for an ADMIN. The words are messages (sg.*, cmp.*); the sample
+     rows are invented. Nothing here reads a client's data and nothing is stored. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('components')}"></header>
+<main class="lg-page" id="style-guide">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{sg.title}, subtitle=#{sg.intro}, crumb=null, trail=${trail}, actions=~{::headerActions})}"></th:block>
+
+    <section class="lg-card lg-section" id="sg-header" aria-labelledby="sg-header-h">
+        <h2 class="lg-card__title" id="sg-header-h" th:text="#{sg.header.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.header.text}"></p>
+        <pre class="lg-code" th:text="${usage['header']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-chips" aria-labelledby="sg-chips-h">
+        <h2 class="lg-card__title" id="sg-chips-h" th:text="#{sg.chips.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.chips.text}"></p>
+        <div class="lg-actions">
+            <span th:replace="~{console/components/page :: statusChip('neutral', #{sg.chip.neutral})}"></span>
+            <span th:replace="~{console/components/page :: statusChip('success', #{sg.chip.success})}"></span>
+            <span th:replace="~{console/components/page :: statusChip('warning', #{sg.chip.warning})}"></span>
+            <span th:replace="~{console/components/page :: statusChip('error', #{sg.chip.error})}"></span>
+            <span th:replace="~{console/components/page :: statusChip('info', #{sg.chip.info})}"></span>
+        </div>
+        <pre class="lg-code" th:text="${usage['chip']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-kpi" aria-labelledby="sg-kpi-h">
+        <h2 class="lg-card__title" id="sg-kpi-h" th:text="#{sg.kpi.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.kpi.text}"></p>
+        <div class="lg-grid lg-grid--stats">
+            <div th:replace="~{console/components/page :: kpiCard('sg-kpi-1', #{sg.kpi.one}, '1284', null, #{sg.kpi.one.note}, null)}"></div>
+            <div th:replace="~{console/components/page :: kpiCard('sg-kpi-2', #{sg.kpi.two}, '37', 'lg-stat__value--error', #{sg.kpi.two.note}, null)}"></div>
+            <div th:replace="~{console/components/page :: kpiCard('sg-kpi-3', #{sg.kpi.three}, '92%', 'lg-stat__value--clean', null, null)}"></div>
+        </div>
+        <pre class="lg-code" th:text="${usage['kpi']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-tabs" aria-labelledby="sg-tabs-h">
+        <h2 class="lg-card__title" id="sg-tabs-h" th:text="#{sg.tabs.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.tabs.text}"></p>
+        <div th:replace="~{console/components/page :: tabs('sg-tab-group', #{sg.tabs.aria}, ${tabs}, ${tabs[0].href})}"></div>
+        <ol class="lg-stepper" th:replace="~{console/components/page :: stepper(#{sg.stepper.aria}, ${steps}, 2)}"></ol>
+        <form th:replace="~{console/components/page :: scopeSwitcher('sg-scope', @{/console/_components}, 'scope', ${scopeOptions[0].value}, ${scopeOptions[0].label}, ${scopeOptions})}"></form>
+        <pre class="lg-code" th:text="${usage['tabs']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-empty" aria-labelledby="sg-empty-h">
+        <h2 class="lg-card__title" id="sg-empty-h" th:text="#{sg.empty.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.empty.text}"></p>
+        <div th:replace="~{console/components/page :: emptyState('sg-empty-demo', null, #{sg.empty.demo.title}, #{sg.empty.demo.text}, ~{::emptyAction})}"></div>
+        <pre class="lg-code" th:text="${usage['empty']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-list" aria-labelledby="sg-list-h">
+        <h2 class="lg-card__title" id="sg-list-h" th:text="#{sg.list.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.list.text}"></p>
+        <div id="sg-results">
+            <div th:replace="~{console/components/data :: filterBar('sg-filters', @{/console/_components}, '#sg-results', #{sg.list.filters}, ~{::filterFields}, ${q != null}, @{/console/_components})}"></div>
+            <form id="sg-select-form" method="post" th:action="@{/console/_components}">
+                <div th:replace="~{console/components/data :: selectionBar('sg-bulk', #{sg.list.bulk}, 1284, ${rows.size()}, true, ~{::bulkActions})}"></div>
+                <div th:replace="~{console/components/data :: dataTable('sg-table', #{sg.list.caption}, true, true, ~{::tableHead}, ~{::tableBody})}"></div>
+            </form>
+            <div th:replace="~{console/components/data :: pager('sg-shown', #{sg.list.shown('1', ${#strings.toString(rows.size())}, '1284')}, 0, 26, null, @{/console/_components(page=1)}, '#sg-results')}"></div>
+        </div>
+        <h3 th:text="#{sg.skeleton.title}"></h3>
+        <div th:replace="~{console/components/data :: skeleton(3, 4)}"></div>
+        <pre class="lg-code" th:text="${usage['list']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-overlay" aria-labelledby="sg-overlay-h">
+        <h2 class="lg-card__title" id="sg-overlay-h" th:text="#{sg.overlay.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.overlay.text}"></p>
+        <div class="lg-actions">
+            <button type="button" class="lg-btn" id="sg-open-dialog" data-dialog-open="sg-dialog" th:text="#{sg.overlay.dialog}"></button>
+            <button type="button" class="lg-btn" id="sg-open-drawer" data-dialog-open="sg-drawer" th:text="#{sg.overlay.drawer}"></button>
+        </div>
+        <div th:replace="~{console/components/overlay :: toast('success', #{sg.toast.success})}"></div>
+        <div th:replace="~{console/components/overlay :: toast('info', #{sg.toast.info})}"></div>
+        <div th:replace="~{console/components/overlay :: toast('warning', #{sg.toast.warning})}"></div>
+        <div th:replace="~{console/components/overlay :: toast('error', #{sg.toast.error})}"></div>
+        <pre class="lg-code" th:text="${usage['overlay']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-review" aria-labelledby="sg-review-h">
+        <h2 class="lg-card__title" id="sg-review-h" th:text="#{sg.review.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.review.text}"></p>
+        <div th:replace="~{console/components/review :: diffViewer('sg-diff', #{sg.diff.caption}, ${diff})}"></div>
+        <div class="lg-section"></div>
+        <section th:replace="~{console/components/review :: commentThread('sg-thread', #{sg.thread.title}, ${comments}, ~{::reply})}"></section>
+        <pre class="lg-code" th:text="${usage['review']}"></pre>
+    </section>
+
+    <section class="lg-card lg-section" id="sg-charts" aria-labelledby="sg-charts-h">
+        <h2 class="lg-card__title" id="sg-charts-h" th:text="#{sg.charts.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.charts.text}"></p>
+        <div class="lg-split lg-split--even">
+            <figure th:replace="~{console/components/chart :: lineChart(${line}, 'sg-line', #{sg.charts.line})}"></figure>
+            <figure th:replace="~{console/components/chart :: columnChart(${columns}, 'sg-columns', #{sg.charts.columns})}"></figure>
+        </div>
+        <pre class="lg-code" th:text="${usage['chart']}"></pre>
+    </section>
+</main>
+
+<dialog th:replace="~{console/components/overlay :: dialogBox('sg-dialog', #{sg.dialog.title}, ~{::dialogBody}, ~{::dialogFoot})}"></dialog>
+<dialog th:replace="~{console/components/overlay :: drawerPanel('sg-drawer', #{sg.drawer.title}, ~{::drawerBody}, null)}"></dialog>
+<dialog th:replace="~{console/components/overlay :: dialogBox('sg-shortcuts', #{sg.shortcuts.title}, ~{::shortcutsBody}, null)}"></dialog>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<!--/* The slots the components above take (a fragment each): they are written here once and removed from the page, so they show only where a component puts them. */-->
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions">
+        <a class="lg-btn" href="#sg-list" data-shortcut="l" th:text="#{sg.list.title}"></a>
+        <button type="button" class="lg-btn" data-dialog-open="sg-shortcuts" data-shortcut="?" th:text="#{sg.shortcuts.open}"></button>
+    </th:block>
+        <th:block th:fragment="emptyAction"><a class="lg-btn lg-btn--primary" href="#sg-list" th:text="#{sg.empty.demo.action}"></a></th:block>
+                <th:block th:fragment="filterFields">
+                    <input class="lg-input lg-filters__search" type="search" name="q" th:value="${q}" autocomplete="off" data-shortcut="/" data-unsaved-ignore
+                           th:placeholder="#{sg.list.search}" th:aria-label="#{sg.list.search}">
+                </th:block>
+                <th:block th:fragment="bulkActions">
+                    <button type="button" class="lg-btn lg-btn--small" th:text="#{sg.list.bulk.one}"></button>
+                    <button type="button" class="lg-btn lg-btn--small" th:text="#{sg.list.bulk.two}"></button>
+                </th:block>
+                <th:block th:fragment="tableHead">
+                    <tr>
+                        <th th:replace="~{console/components/data :: selectAllHeader}"></th>
+                        <th th:replace="~{console/components/data :: sortHeader(#{sg.col.sku}, @{/console/_components(sort='sku')}, 'ascending', null)}"></th>
+                        <th th:replace="~{console/components/data :: sortHeader(#{sg.col.title}, @{/console/_components(sort='title')}, 'none', null)}"></th>
+                        <th scope="col" th:text="#{sg.col.status}"></th>
+                        <th scope="col" class="lg-num" th:text="#{sg.col.length}"></th>
+                    </tr>
+                </th:block>
+                <th:block th:fragment="tableBody">
+                    <tr th:each="row : ${rows}">
+                        <td th:replace="~{console/components/data :: rowSelect('listing', ${row.sku}, ${row.sku})}"></td>
+                        <td class="lg-sku"><code class="lg-code" th:text="${row.sku}"></code></td>
+                        <td class="lg-ellip" th:title="${row.title}" th:text="${row.title}"></td>
+                        <td><span th:replace="~{console/components/page :: statusChip(${row.kind}, ${row.label})}"></span></td>
+                        <td class="lg-num" th:text="${row.length}"></td>
+                    </tr>
+                </th:block>
+        <th:block th:fragment="reply">
+            <form class="lg-form" method="post" th:action="@{/console/_components}" data-unsaved-guard>
+                <label class="lg-field__label" for="sg-reply" th:text="#{sg.thread.reply}"></label>
+                <textarea class="lg-textarea" id="sg-reply" name="reply" rows="3"></textarea>
+                <p><button type="button" class="lg-btn lg-btn--small" th:text="#{sg.thread.send}"></button></p>
+            </form>
+        </th:block>
+<th:block th:fragment="dialogBody"><p th:text="#{sg.dialog.text}"></p></th:block>
+<th:block th:fragment="dialogFoot"><button type="button" class="lg-btn" data-dialog-close th:text="#{sg.dialog.cancel}"></button><button type="button" class="lg-btn lg-btn--primary" data-dialog-close th:text="#{sg.dialog.confirm}"></button></th:block>
+<th:block th:fragment="drawerBody"><p th:text="#{sg.drawer.text}"></p></th:block>
+<th:block th:fragment="shortcutsBody">
+    <dl class="lg-kv">
+        <div class="lg-kv__item"><dt class="lg-kv__label" th:text="#{sg.shortcuts.search}"></dt><dd class="lg-kv__value"><kbd>/</kbd></dd></div>
+        <div class="lg-kv__item"><dt class="lg-kv__label" th:text="#{sg.shortcuts.list}"></dt><dd class="lg-kv__value"><kbd th:text="${'l'}"></kbd></dd></div>
+        <div class="lg-kv__item"><dt class="lg-kv__label" th:text="#{sg.shortcuts.help}"></dt><dd class="lg-kv__value"><kbd>?</kbd></dd></div>
+    </dl>
+</th:block>
+</th:block>
+</body>
+</html>

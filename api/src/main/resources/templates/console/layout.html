@@ -56,6 +56,13 @@
     <script th:src="@{/console/vendor/htmx.min.js}" defer></script>
 </th:block>
 
+<!-- The same, for a page that is not held byte for byte (ADR-065): the file of htmx is asked for with the version of the build, so the browser keeps it for a year (ConsoleAssetCache). -->
+<th:block th:fragment="htmxCached">
+    <meta name="htmx-config"
+          content='{"includeIndicatorStyles":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[4]..","swap":true,"error":false},{"code":"...","swap":false,"error":true}]}'>
+    <script th:src="@{/console/vendor/htmx.min.js(v=${assetVersion})}" defer></script>
+</th:block>
+
 <!-- The sidebar of a signed-in page (a bar on top below 860px, see app.css): the skip link, the lockup, the two groups of pages, then
      the account, the language and sign out. "active" is dashboard, check, bulk, history, reaudit, watchlist, stats, report or keys.
      The icons are one set of strokes, drawn once in the sprite below and used with <use>; they are decorative, the words are the links.

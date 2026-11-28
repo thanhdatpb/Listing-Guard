@@ -6,7 +6,7 @@
     <title th:text="#{edit.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmx}"></th:block>
-    <script th:src="@{/console/edit-mode.js}" defer></script>
+    <script th:src="@{/console/edit-mode.js(v=${assetVersion})}" defer></script>
 </head>
 <body>
 <!-- Edit mode (ADR-033, ADR-041): the listing before and after a change side by side, then what the change did to the findings: new ones,
