@@ -163,7 +163,7 @@ class ConsoleApiKeysIntegrationTest {
         String html = create(mine, "", 200);
 
         assertThat(html).doesNotContainPattern("<script(?![^>]*\\bsrc=)").doesNotContainPattern("(?i)\\son[a-z]+=\"").doesNotContain("javascript:");
-        assertThat(html).containsPattern("<script[^>]*src=\"/console/keys\\.js\"");
+        assertThat(html).containsPattern("<script[^>]*src=\"/console/keys\\.js(?:\\?v=[0-9a-f]+)?\"");
         String script = mvc.perform(get("/console/keys.js").with(signedIn(mine.user()))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(script).contains("navigator.clipboard").doesNotContain("fetch(").doesNotContain("XMLHttpRequest");

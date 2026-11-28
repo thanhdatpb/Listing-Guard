@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${creating} ? #{workspace.new.title} : #{workspace.edit.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
-    <script th:src="@{/console/editor.js}" defer></script>
-    <script th:src="@{/console/copy.js}" defer></script>
+    <script th:src="@{/console/editor.js(v=${assetVersion})}" defer></script>
+    <script type="module" th:src="@{/console/js/clipboard.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- The editor and the new-listing form of the workspace (ADR-062). The columns are those of the template, grouped by the standard field they were given

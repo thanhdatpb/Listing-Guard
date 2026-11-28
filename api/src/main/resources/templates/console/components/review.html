@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 4: what a reviewer reads (ADR-065). The text of a listing in a comment or a difference is the seller's own: it is always printed with th:text (escaped),
+     never th:utext. No text is written here (ADR-028). -->
+
+<!-- Diff viewer, by column: for each column of a template, what it was and what it is. rows: a list of maps with label (the column), before, after (strings, null for empty) and changed
+     (boolean). A changed row shows the old text struck through and the new one underlined, and says "Changed" in a word; an unchanged row shows the text once, dimmed. -->
+<div class="lg-table-wrap" th:fragment="diffViewer(id, caption, rows)">
+    <table class="lg-table lg-diff" th:id="${id}">
+        <caption class="lg-sr-only" th:text="${caption}"></caption>
+        <thead>
+        <tr>
+            <th scope="col" th:text="#{cmp.diff.column}"></th>
+            <th scope="col" th:text="#{cmp.diff.before}"></th>
+            <th scope="col" th:text="#{cmp.diff.after}"></th>
+            <th scope="col"><span class="lg-sr-only" th:text="#{cmp.diff.state}"></span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${rows}" th:attr="data-changed=${row.changed}">
+            <th scope="row" th:text="${row.label}"></th>
+            <td class="lg-diff__old"><del th:if="${row.changed and !#strings.isEmpty(row.before)}" th:text="${row.before}"></del><span class="lg-diff__same" th:if="${!row.changed and !#strings.isEmpty(row.before)}" th:text="${row.before}"></span><span class="lg-text-muted" th:if="${#strings.isEmpty(row.before)}" th:text="#{cmp.diff.empty}"></span></td>
+            <td class="lg-diff__new"><ins th:if="${row.changed and !#strings.isEmpty(row.after)}" th:text="${row.after}"></ins><span class="lg-text-muted" th:if="${row.changed and #strings.isEmpty(row.after)}" th:text="#{cmp.diff.empty}"></span><span class="lg-diff__same" th:if="${!row.changed and !#strings.isEmpty(row.after)}" th:text="${row.after}"></span><span class="lg-text-muted" th:if="${!row.changed and #strings.isEmpty(row.after)}" th:text="#{cmp.diff.empty}"></span></td>
+            <td><span th:replace="~{console/components/page :: statusChip(${row.changed ? 'info' : 'neutral'}, ${row.changed} ? #{cmp.diff.changed} : #{cmp.diff.same})}"></span></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Comment thread. id; title: the heading. comments: a list of maps with author, role (a word, or null), at (the time, written for the reader), iso (the machine time) and body. form: a fragment
+     with the box to answer (a form with a textarea and a button), or null when the reader may not write. -->
+<section class="lg-card" th:fragment="commentThread(id, title, comments, form)" th:id="${id}" th:attr="aria-labelledby=${id + '-heading'}">
+    <h2 class="lg-card__title" th:id="${id + '-heading'}" th:text="${title}"></h2>
+    <p class="lg-text-muted" th:if="${comments.isEmpty()}" th:text="#{cmp.thread.empty}"></p>
+    <ol class="lg-thread" th:unless="${comments.isEmpty()}">
+        <li class="lg-comment" th:each="comment : ${comments}">
+            <div class="lg-comment__head">
+                <span class="lg-comment__author" th:text="${comment.author}"></span>
+                <span class="lg-pill" th:if="${comment.role != null}" th:text="${comment.role}"></span>
+                <time th:datetime="${comment.iso}" th:text="${comment.at}"></time>
+            </div>
+            <p class="lg-comment__body" th:text="${comment.body}"></p>
+        </li>
+    </ol>
+    <th:block th:if="${form != null}"><th:block th:replace="${form}"></th:block></th:block>
+</section>
+</body>
+</html>

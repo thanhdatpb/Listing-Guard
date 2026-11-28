@@ -32,8 +32,25 @@ public class ConsoleAccountRoles {
 
     /** The signed-in account, only while it still belongs to the client of its session. */
     public Optional<ConsoleAccount> account(ConsoleUser user) {
-        return accounts.findByEmail(user.email()).filter(account -> account.getClientId().equals(user.clientId()));
+        // A page asks for the account several times (the menu, the permission of the page, the buttons): the first answer is kept for the rest of
+        // the request, never longer, so the role is still read from the database at each request (ADR-031) and the page sends one statement for it.
+        var request = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        String key = REQUEST_KEY + user.clientId() + ":" + user.email();
+        if (request != null) {
+            @SuppressWarnings("unchecked")
+            Optional<ConsoleAccount> kept = (Optional<ConsoleAccount>) request.getAttribute(key, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+            if (kept != null) {
+                return kept;
+            }
+        }
+        Optional<ConsoleAccount> found = accounts.findByEmail(user.email()).filter(account -> account.getClientId().equals(user.clientId()));
+        if (request != null) {
+            request.setAttribute(key, found, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        }
+        return found;
     }
+
+    private static final String REQUEST_KEY = ConsoleAccountRoles.class.getName() + ".account:";
 
     /** Whether the signed-in account may change its client's shared settings. */
     public boolean isAdmin(ConsoleUser user) {

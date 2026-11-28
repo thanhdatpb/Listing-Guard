@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 5: charts drawn on the server (ADR-065), as the weekly chart of the home page is: an inline SVG with no script, and the same numbers in a table under it, which is
+     the text alternative (a screen reader reads the table, not the picture). The model is a ChartModel (ChartModel.line or ChartModel.columns). The series are told apart by the shape of their
+     line or the fill of their columns and by the legend, never by the color alone. id: unique on the page; title: the name of the chart. No text is written here (ADR-028). -->
+
+<!-- Line chart. chart: a ChartModel; id; title. -->
+<figure class="lg-figure" th:fragment="lineChart(chart, id, title)" th:id="${id}">
+    <figcaption th:id="${id + '-title'}" th:text="${title}"></figcaption>
+    <svg class="lg-chart" role="img" focusable="false" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"
+         th:attr="viewBox=|0 0 ${chart.width} ${chart.height}|,aria-labelledby=${id + '-title'}">
+        <g th:each="tick : ${chart.ticks}">
+            <line class="lg-chart__axis" th:attr="x1=${chart.left},x2=${chart.width - 12},y1=${tick.y},y2=${tick.y}"></line>
+            <text class="lg-chart__label" text-anchor="end" th:attr="x=${chart.left - 6},y=${tick.y + 4}" th:text="${tick.value}"></text>
+        </g>
+        <g th:each="series : ${chart.series}">
+            <polyline class="lg-chart__line" th:classappend="${series.index > 0} ? ${'lg-chart__line' + chart.style(series)}" th:attr="points=${series.points}"></polyline>
+            <circle th:each="dot : ${series.dots}" class="lg-chart__dot" th:classappend="${series.index > 0} ? ${'lg-chart__dot' + chart.style(series)}" r="4" th:attr="cx=${dot.x},cy=${dot.y}"><title th:text="${dot.title}"></title></circle>
+        </g>
+        <text th:each="label : ${chart.labels}" class="lg-chart__label" text-anchor="middle" th:attr="x=${label.x},y=${chart.baseline + 18}" th:text="${label.text}"></text>
+    </svg>
+    <ul class="lg-legend" th:if="${chart.series.size() > 1}">
+        <li th:each="series : ${chart.series}"><span class="lg-legend__key" th:classappend="${'lg-legend__key--' + (series.index == 0 ? 'a' : series.index == 1 ? 'b' : 'c')}" aria-hidden="true"></span><span th:text="${series.name}"></span></li>
+    </ul>
+    <details class="lg-disclosure" th:replace="~{console/components/chart :: chartData(${chart}, ${id})}"></details>
+</figure>
+
+<!-- Column chart: one column for each category and series, side by side. Same parameters. -->
+<figure class="lg-figure" th:fragment="columnChart(chart, id, title)" th:id="${id}">
+    <figcaption th:id="${id + '-title'}" th:text="${title}"></figcaption>
+    <svg class="lg-chart" role="img" focusable="false" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"
+         th:attr="viewBox=|0 0 ${chart.width} ${chart.height}|,aria-labelledby=${id + '-title'}">
+        <g th:each="tick : ${chart.ticks}">
+            <line class="lg-chart__axis" th:attr="x1=${chart.left},x2=${chart.width - 12},y1=${tick.y},y2=${tick.y}"></line>
+            <text class="lg-chart__label" text-anchor="end" th:attr="x=${chart.left - 6},y=${tick.y + 4}" th:text="${tick.value}"></text>
+        </g>
+        <g th:each="series : ${chart.series}">
+            <rect th:each="bar : ${series.bars}" class="lg-chart__bar" th:classappend="${'lg-chart__bar' + chart.barStyle(series)}" rx="3"
+                  th:attr="x=${bar.x},y=${bar.y},width=${bar.width},height=${bar.height}"><title th:text="${bar.title}"></title></rect>
+        </g>
+        <text th:each="label : ${chart.labels}" class="lg-chart__label" text-anchor="middle" th:attr="x=${label.x},y=${chart.baseline + 18}" th:text="${label.text}"></text>
+    </svg>
+    <ul class="lg-legend" th:if="${chart.series.size() > 1}">
+        <li th:each="series : ${chart.series}"><span class="lg-legend__key" th:classappend="${'lg-legend__key--' + (series.index == 0 ? 'a' : series.index == 1 ? 'b' : 'c')}" aria-hidden="true"></span><span th:text="${series.name}"></span></li>
+    </ul>
+    <details class="lg-disclosure" th:replace="~{console/components/chart :: chartData(${chart}, ${id})}"></details>
+</figure>
+
+<!-- The numbers of a chart as a table: a row for each category, a column for each series. It is inside a disclosure under the chart. -->
+<details class="lg-disclosure" th:fragment="chartData(chart, id)">
+    <summary th:text="#{cmp.chart.data}"></summary>
+    <div class="lg-table-wrap">
+        <table class="lg-table" th:id="${id + '-table'}">
+            <caption class="lg-sr-only" th:text="#{cmp.chart.data}"></caption>
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{cmp.chart.category}"></th>
+                <th scope="col" class="lg-num" th:each="series : ${chart.series}" th:text="${series.name}"></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="category, row : ${chart.categories}">
+                <th scope="row" th:text="${category}"></th>
+                <td class="lg-num" th:each="series : ${chart.series}" th:text="${series.values.get(row.index)}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</details>
+</body>
+</html>

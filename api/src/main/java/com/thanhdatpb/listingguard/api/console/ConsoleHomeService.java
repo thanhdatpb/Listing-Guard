@@ -71,7 +71,41 @@ public class ConsoleHomeService {
         this.jdbc = jdbc;
     }
 
+    /**
+     * How long the home page of a client is kept (ADR-065): {@code 0s}, the default, reads the database at each page as before. A value (the
+     * pilot suggests {@code 30s}) shares one reading between the pages a client opens within that time, which takes the 25 statements of the home page
+     * out of every page after the first; the figures are then up to that old. Read at start-up.
+     */
+    @org.springframework.beans.factory.annotation.Value("${listing-guard.console.home-cache-ttl:0s}")
+    private java.time.Duration cacheTtl = java.time.Duration.ZERO;
+
+    /** At most this many clients are kept; the oldest reading goes first. */
+    static final int CACHE_MAX = 500;
+
+    private record Reading(HomeView view, Instant at) {
+    }
+
+    private final java.util.Map<UUID, Reading> readings = new java.util.concurrent.ConcurrentHashMap<>();
+
     public HomeView home(UUID clientId) {
+        if (cacheTtl.isZero() || cacheTtl.isNegative()) {
+            return read(clientId);
+        }
+        Instant now = clock.instant();
+        Reading kept = readings.get(clientId);
+        if (kept != null && kept.at().plus(cacheTtl).isAfter(now)) {
+            return kept.view();
+        }
+        HomeView view = read(clientId);
+        if (readings.size() >= CACHE_MAX) {
+            readings.entrySet().stream().min(java.util.Map.Entry.comparingByValue(java.util.Comparator.comparing(Reading::at)))
+                    .ifPresent(oldest -> readings.remove(oldest.getKey()));
+        }
+        readings.put(clientId, new Reading(view, now));
+        return view;
+    }
+
+    private HomeView read(UUID clientId) {
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));

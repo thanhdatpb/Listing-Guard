@@ -1,0 +1,38 @@
+/* Listing Guard console: the base style sheet (ADR-040), split into layers by ADR-065. Plain CSS, no build step, no script.
+
+   Served as ONE file, /brand/app.css (ConsoleStyleBundle joins the files below in this order, once, at start-up), so a page still loads one sheet:
+     layers.css      the order of the layers and the derived shades of the tokens (this file)
+     base.css        the reset and the plain elements
+     layout.css      the shell (sidebar and its bar), the page and its header, grids, the sign-in page
+     components.css  one class for each thing a page is made of (button, card, table, chip, banner)
+     library.css     the parts of the component library (templates/console/components/): table sort and selection, dialog, drawer, stepper, diff...
+     utilities.css   one purpose each (muted text, a number, a margin) and the print overrides: the last layer, so they win over a component
+   A page that needs more has its own sheet in css/pages/ (put in the components layer, loaded after this one by the pages that use it).
+
+   Rules, held by tests (ConsoleAppCssTest, ConsolePageCssTest, ConsoleCssLayersTest, ConsoleContrastTest):
+   - Every color, space, radius and shadow is a variable of /brand/tokens.css. No file writes a color code of its own (no hex, no
+     rgb(), no hsl()); a shade the tokens lack is derived below from tokens with color-mix().
+   - The tokens follow the system unless the Console theme control selects a scheme. Printing uses the light tokens.
+   - No gradient, no emoji, no one-sided colored border on a card, no red except for a problem (red is --danger, --accent only marks).
+   - A component is a class with the "lg-" prefix (BEM: lg-card, lg-card__head, lg-btn--primary), so it cannot meet the class names of
+     the pages that were written before it. The shell of the page has the "app-" prefix.
+   - Every rule is inside a layer. A rule outside one beats all layers whatever its specificity: only the style sheets of the pages
+     (editor.css, bulk.css, role-home.css) are written that way, on purpose, and they name classes of their own.
+   - A rule that overrides a component on the same element (a sidebar count that is also a chip) belongs to the components layer, after the
+     component: a lower layer would lose to it whatever its specificity.
+
+   Load order on a console page: /brand/tokens.css, then this bundle, then the page's own sheet when it has one. */
+@layer tokens, base, layout, components, utilities;
+
+@layer tokens {
+  :root {
+    --side-width: 240px;
+    /* Shades the tokens do not name, derived from them so both schemes follow. Pairs of text and ground that use them are checked for
+       contrast by ConsoleContrastTest; keep the two lists together. */
+    --hover: color-mix(in srgb, var(--border) 55%, var(--surface-1));
+    --surface-2: color-mix(in srgb, var(--border) 25%, var(--surface-1));
+    --line-soft: color-mix(in srgb, var(--border) 60%, var(--surface-1));
+    --ink-soft: color-mix(in srgb, var(--ink) 75%, var(--ink-muted));
+    --border-strong: color-mix(in srgb, var(--ink-muted) 70%, var(--surface-1));
+  }
+}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Cases of the component library (ADR-065), rendered by ConsoleComponentTemplateTest with its own template engine: each part with the values the test gives it, so what a part does
+     with a value (escapes it, drops it, marks it) is held apart from the style guide. The values are made up by the test. -->
+<div id="case-header"><th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=${subtitle}, crumb=${crumb}, trail=${trail}, actions=~{::buttonSlot})}"></th:block></div>
+<div id="case-header-bare"><th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=null, crumb=null, trail=null, actions=null)}"></th:block></div>
+<div id="case-chips"><th:block th:each="kind : ${kinds}"><span th:replace="~{console/components/page :: statusChip(${kind}, ${title})}"></span></th:block></div>
+<div id="case-empty"><div th:replace="~{console/components/page :: emptyState('empty-one', 'empty-head', ${title}, ${subtitle}, ~{::actionSlot})}"></div></div>
+<div id="case-empty-bare"><div th:replace="~{console/components/page :: emptyState('empty-two', null, ${title}, null, null)}"></div></div>
+<div id="case-kpi"><div th:replace="~{console/components/page :: kpiCard('kpi-one', ${title}, '42', 'lg-stat__value--error', ${subtitle}, null)}"></div><div th:replace="~{console/components/page :: kpiCard('kpi-two', ${title}, '7', null, null, null)}"></div></div>
+<div id="case-tabs"><div th:replace="~{console/components/page :: tabs('tabs-one', 'Views', ${tabs}, '/two')}"></div></div>
+<div id="case-stepper"><ol th:replace="~{console/components/page :: stepper('Steps', ${steps}, 2)}"></ol></div>
+<div id="case-scope"><form th:replace="~{console/components/page :: scopeSwitcher('scope-one', '/go', 'scope', 'b', 'Bee', ${options})}"></form><form th:replace="~{console/components/page :: scopeSwitcher('scope-two', '/go', 'scope', 'a', 'Only one', null)}"></form></div>
+<div id="case-filter"><form th:replace="~{console/components/data :: filterBar('filters-one', '/list', '#results', 'Filters', ~{::fieldSlot}, true, '/list')}"></form><form th:replace="~{console/components/data :: filterBar('filters-two', '/list', null, 'Plain', ~{::fieldSlot}, false, '/list')}"></form></div>
+<div id="case-table"><div th:replace="~{console/components/data :: dataTable('table-one', 'Rows', true, true, ~{::headSlot}, ~{::bodySlot})}"></div><div th:replace="~{console/components/data :: dataTable(null, 'Plain rows', false, false, ~{::headSlot}, ~{::bodySlot})}"></div></div>
+<div id="case-bar"><div th:replace="~{console/components/data :: selectionBar('bar-one', 'Bar', 120, 50, true, ~{::buttonSlot})}"></div></div>
+<div id="case-pager-first"><div th:replace="~{console/components/data :: pager('shown-one', 'Showing 1 to 50', 0, 3, null, '/list?page=1', '#results')}"></div></div>
+<div id="case-pager-last"><div th:replace="~{console/components/data :: pager(null, 'Showing 101 to 120', 2, 3, '/list?page=1', null, null)}"></div></div>
+<div id="case-pager-single"><div th:replace="~{console/components/data :: pager('shown-three', 'Showing 1 to 5', 0, 1, null, null, null)}"></div></div>
+<div id="case-skeleton"><div th:replace="~{console/components/data :: skeleton(2, 3)}"></div></div>
+<div id="case-dialog"><dialog th:replace="~{console/components/overlay :: dialogBox('dialog-one', ${title}, ~{::actionSlot}, ~{::buttonSlot})}"></dialog><dialog th:replace="~{console/components/overlay :: drawerPanel('drawer-one', ${title}, ~{::actionSlot}, null)}"></dialog></div>
+<div id="case-toasts"><div th:replace="~{console/components/overlay :: toast('success', ${title})}"></div><div th:replace="~{console/components/overlay :: toast('error', ${title})}"></div><div th:replace="~{console/components/overlay :: toast('info', ${title})}"></div></div>
+<div id="case-diff"><div th:replace="~{console/components/review :: diffViewer('diff-one', 'Changes', ${diff})}"></div></div>
+<div id="case-thread"><section th:replace="~{console/components/review :: commentThread('thread-one', ${title}, ${comments}, ~{::actionSlot})}"></section><section th:replace="~{console/components/review :: commentThread('thread-two', ${title}, ${none}, null)}"></section></div>
+<div id="case-line"><figure th:replace="~{console/components/chart :: lineChart(${line}, 'line-one', ${title})}"></figure></div>
+<div id="case-columns"><figure th:replace="~{console/components/chart :: columnChart(${columns}, 'columns-one', ${title})}"></figure></div>
+<th:block th:remove="all">
+    <th:block th:fragment="buttonSlot"><a class="lg-btn" href="/x">Act</a></th:block>
+    <th:block th:fragment="actionSlot"><a class="lg-btn" href="/y">Do</a></th:block>
+    <th:block th:fragment="fieldSlot"><input type="search" name="q" aria-label="Search"></th:block>
+    <th:block th:fragment="headSlot"><tr><th scope="col">One</th><th scope="col">Two</th></tr></th:block>
+    <th:block th:fragment="bodySlot"><tr th:each="row : ${rows}"><td th:text="${row}"></td><td>x</td></tr></th:block>
+</th:block>
+</body>
+</html>

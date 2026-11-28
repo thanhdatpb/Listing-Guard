@@ -30,6 +30,6 @@ public class AuditHomeCard {
     }
 
     public Optional<Card> of(ConsoleUser user) {
-        return access.actor(user).map(actor -> new Card(store.counts(actor.clientId(), actor.admin() ? null : actor.accountId()).newRisk(), !actor.admin()));
+        return access.actor(user).map(actor -> new Card(store.newRiskCount(actor.clientId(), actor.admin() ? null : actor.accountId()), !actor.admin()));
     }
 }

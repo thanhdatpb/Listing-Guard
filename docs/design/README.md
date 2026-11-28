@@ -24,6 +24,59 @@ Nguồn thiết kế chính thức cho console và mọi bề mặt của Listin
 - Font và logo tự host, không tải từ CDN.
 - Logo: không đổi màu, không kéo giãn, khoảng trống tối thiểu bằng chiều cao chữ "x"; dưới 120px chiều rộng chỉ dùng `symbol`.
 
+## Thư viện component
+
+Từ [ADR-065](../adr/ADR-065-console-ui-foundation-and-performance-budget.md), mọi trang console mới dựng từ các fragment Thymeleaf trong
+`api/src/main/resources/templates/console/components/`, không viết markup riêng cho một trang. Trang xem mẫu: `/console/_components` (chỉ có khi
+`listing-guard.console.style-guide.enabled=true`, và chỉ cho ADMIN), hiện từng component với dữ liệu mẫu, sáng và tối, VI và EN.
+
+| File | Fragment (tham số) | Dùng cho |
+| --- | --- | --- |
+| `page.html` | `pageHeader(title, subtitle, crumb, trail, actions)`, `breadcrumb(trail)` | Đầu trang: tiêu đề, mô tả, đường dẫn, hành động |
+| | `statusChip(kind, label)` | Trạng thái: chữ + hình (neutral, success, warning, error, info) |
+| | `emptyState(id, headingId, title, text, actions)` | Danh sách hoặc trang chưa có dữ liệu |
+| | `kpiCard(id, label, value, valueClass, note, extra)` | Một con số và nó đếm gì |
+| | `tabs(id, label, tabs, current)` | Chuyển giữa các cách xem (liên kết, địa chỉ nói tab nào đang mở) |
+| | `stepper(label, steps, current)` | Luồng nhiều bước |
+| | `scopeSwitcher(id, action, name, current, currentLabel, options)` | Khung cho bộ chọn project (P-1); `options` rỗng thì chỉ hiện tên phạm vi |
+| `data.html` | `filterBar(id, action, target, label, fields, filtered, resetHref)` | Form lọc GET; có `target` thì htmx đổi khối kết quả và đẩy địa chỉ (`hx-push-url`) |
+| | `dataTable(id, caption, scroll, dense, head, body)`, `selectAllHeader`, `rowSelect(name, value, label)`, `sortHeader(label, href, dir, target)` | Bảng có tiêu đề dính, chọn dòng, sắp xếp |
+| | `selectionBar(id, label, total, pageCount, filterAllowed, actions)` | Thanh thao tác hàng loạt: chọn cả trang, chọn "tất cả theo bộ lọc" |
+| | `pager(shownId, shown, page, pages, prevHref, nextHref, target)`, `skeleton(rows, cols)` | Phân trang, khung chờ |
+| `overlay.html` | `dialogBox(id, title, body, footer)`, `drawerPanel(...)` | `<dialog>` gốc: focus trap và Esc do trình duyệt; `dialog.js` mở bằng `data-dialog-open="id"` |
+| | `toastRegion`, `toast(kind, text)` | Thông báo `role=status` (lỗi là `role=alert`) |
+| `review.html` | `diffViewer(id, caption, rows)`, `commentThread(id, title, comments, form)` | Khác biệt theo cột, chuỗi bình luận (chữ người dùng luôn `th:text`) |
+| `chart.html` | `lineChart(chart, id, title)`, `columnChart(chart, id, title)` | SVG vẽ ở server từ `ChartModel`, kèm bảng số liệu thay thế |
+
+### Cách dùng
+
+```html
+<th:block th:replace="~{console/components/page :: pageHeader(title=#{x.title}, subtitle=#{x.intro}, crumb=null, trail=null, actions=~{::actions})}"></th:block>
+<!-- ở cuối trang, một khối bỏ đi chứa các "ô" (slot) mà component nhận: -->
+<th:block th:remove="all"><th:block th:fragment="actions"> <a class="lg-btn" ...></a> </th:block></th:block>
+```
+
+- Tham số không áp dụng thì truyền `null`. Chữ là key `messages*.properties` (VI và EN, ADR-028); component chỉ nhận chuỗi đã dịch hoặc dùng key `cmp.*` của chính nó.
+- **Đặt tên fragment khác tên thẻ HTML** (`dataTable`, không phải `table`; `dialogBox`, không phải `dialog`): bộ chọn fragment của Thymeleaf cũng khớp thẻ cùng tên.
+- **Không đặt `th:if` cùng `th:replace` trên một thẻ**: `th:replace` chạy trước và bỏ `th:if`. Bọc bằng `<th:block th:if>`.
+- Trang đóng băng từng byte (trang chủ classic, ADR-064) dùng component với whitespace đã khớp file golden: sửa `pageHeader` là phải chạy `ConsoleClassic*GoldenTest`.
+
+### Thêm một component
+
+1. Viết fragment vào đúng file của nhóm (hoặc file mới trong `components/`), comment đầu fragment nói nó nhận gì. Không viết câu chữ trong template (`ConsoleTextInTemplatesTest` quét cả thư mục này và `static/console/js/`).
+2. CSS vào `static/console/css/library.css` (lớp `components`): chỉ biến token, không mã hex, trạng thái có chữ + hình. Không viết `border-left` hay viền một phía trên thẻ.
+3. Chữ vào `messages.properties` và `messages_vi.properties`: `cmp.*` cho chữ của component, `js.*` cho câu mà script điền.
+4. Thêm một mục mẫu vào `style-guide.html` (và `StyleGuideSamples` nếu cần dữ liệu), thêm trường hợp vào `templates/console-test/component-cases.html` và một test trong `ConsoleComponentTemplateTest`.
+5. Script nhỏ (ES module) vào `static/console/js/`, nạp bằng `<script type="module" th:src="@{/console/js/x.js(v=${assetVersion})}">`, bám vào thuộc tính `data-*`; không câu chữ trong script.
+6. Chụp lại style guide: `LG_RUN_WORKSPACE_BROWSER=1 LG_WORKSPACE_SCREENSHOTS=docs/images/console ./mvnw -B -pl api -Dtest=ConsoleStyleGuideBrowserIntegrationTest test`, mở xem từng ảnh.
+
+### CSS theo lớp
+
+`static/console/css/` chứa `layers.css` (thứ tự lớp `tokens, base, layout, components, utilities`), `base.css`, `layout.css`, `components.css`, `library.css` và `utilities.css`.
+Server ghép chúng một lần lúc khởi động và phát thành **một file** `/brand/app.css` (cache một năm theo `?v=`). CSS riêng của một trang nằm ở `static/console/css/pages/` (vẫn trong lớp
+`components`) hoặc ở `static/console/<trang>.css` (không lớp, thắng mọi lớp, chỉ dùng class của riêng trang). Một rule ghi đè component trên cùng một phần tử phải ở lớp `components`, sau component đó:
+lớp thấp hơn luôn thua bất kể độ đặc hiệu. `scripts/compare-console-styles.py` so style tính toán của từng phần tử trước và sau một thay đổi CSS.
+
 ## Ảnh màn hình hiện tại
 
 Gallery chụp giao diện thật của client DEMO ở 1440 px, gồm ảnh sáng, tối và bản in báo cáo quản lý. Script từ chối
@@ -41,3 +94,8 @@ py scripts/capture-console-gallery.py --email demo-admin@example.test
 Script đăng nhập bằng magic link lấy từ log API dev. Có thể truyền `--storage-state <file>` để dùng phiên ADMIN
 demo đã đăng nhập và `--member-state <file>` để chụp thêm trang Việc của tôi. Giữ file phiên trên máy cục bộ. Nếu đổi
 cổng, truyền `--url http://localhost:<cổng>`. Xem lại ảnh rồi commit các file ảnh và index do script tạo.
+
+### Ảnh trước và sau khi chuyển ba trang sang component (ADR-065)
+
+Chụp từ dữ liệu tổng hợp 100.000 listing bằng `scripts/compare-console-styles.py` (`docs/images/ui-foundation/<trang>-before|after-<sáng|tối>.png`): trang chủ và trang tài khoản bán **không đổi** (chỉ khác vài pixel nhiễu của Chromium);
+danh sách kho đổi có chủ đích (ô chọn cả trang, thanh thao tác có viền và đếm số dòng đã chọn, nút "Áp dụng"). Style guide: `docs/images/console/components-<en|vi>-<light|dark>.png`.

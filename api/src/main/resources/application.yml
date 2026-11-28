@@ -100,6 +100,11 @@ listing-guard:
     # ADR-064: classic (the menu, the home and the paths of every earlier version, unchanged) or workspace (the Console starts from the listing workspace and hides the
     # Sheet tools). workspace takes effect only while listing-guard.workspace.enabled is true. Read at start-up.
     mode: ${LISTING_GUARD_CONSOLE_MODE:classic}
+    # ADR-065: the style guide of the component library, /console/_components. Off: the path is a 404 for everyone. On: ADMIN accounts only.
+    style-guide:
+      enabled: ${LISTING_GUARD_CONSOLE_STYLE_GUIDE_ENABLED:false}
+    # ADR-065: how long the home page data of a client is shared between the pages it opens (a duration such as 30s). 0s, the default, reads the database at each page.
+    home-cache-ttl: ${LISTING_GUARD_CONSOLE_HOME_CACHE_TTL:0s}
     # ADR-064: true keeps the Sheet tools (bulk check, edit before/after, re-audit by file, history of checks) in the workspace mode. The classic mode never hides them.
     sheet-tools: ${LISTING_GUARD_CONSOLE_SHEET_TOOLS:false}
     policy-changes-enabled: ${LISTING_GUARD_CONSOLE_POLICY_CHANGES_ENABLED:true}
@@ -427,6 +432,14 @@ spring:
       preferred-json-mapper: jackson2
 
 server:
+  # ADR-065: the text the console sends (pages, style sheets, scripts, SVG) is compressed by the server when the browser asks for it and the answer is
+  # at least 1 KB. JSON, CSV and files are not listed: the /api/v1 answers and the downloads are left as they were. Cloudflare compresses at the edge
+  # too (and in front of the tunnel it takes the compressed answer as it is); this setting is for the browsers that reach the server some other way
+  # and for the hop between the tunnel and the server. Set LISTING_GUARD_COMPRESSION_ENABLED=false to turn it off.
+  compression:
+    enabled: ${LISTING_GUARD_COMPRESSION_ENABLED:true}
+    min-response-size: 1KB
+    mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml,text/plain
   tomcat:
     accesslog:
       # Use the path-only token, never the request line (`%r` includes query parameters such as magic-link tokens).

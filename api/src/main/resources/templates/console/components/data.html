@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 2: lists and tables (ADR-065). The pieces are small so a page builds the table it needs and the server keeps the shape of its own rows:
+     filterBar (the form over a list), table (the frame, with a sticky header), selectAllHeader, rowSelect, sortHeader, selectionBar (the bulk action bar), pager,
+     skeleton (the table while it waits). All of them work without a script: the filter is a GET form, the sort and the pager are links, a bulk button is a submit.
+     htmx and the ES module selection.js only improve them: the filter keeps its state in the address (hx-push-url), a click on a header or a page swaps the results
+     and not the whole page, and the selection counts its rows. No text is written here (ADR-028). -->
+
+<!-- Filter bar: a GET form over a list. id; action: the list's address; target: the css selector of the block of results (for example "#workspace-results"), which the
+     answer replaces while the address is pushed (hx-push-url), or null for a plain form; label: its name for a screen reader; fields: a fragment with the controls (each one
+     has an aria-label); filtered: whether a filter is on; resetHref: the list without a filter. -->
+<form class="lg-filters" method="get" role="search" th:fragment="filterBar(id, action, target, label, fields, filtered, resetHref)" th:id="${id}" th:action="${action}" th:aria-label="${label}"
+      th:attr="hx-get=${target != null} ? ${action},hx-target=${target},hx-select=${target},hx-swap=${target != null} ? 'outerHTML',hx-push-url=${target != null} ? 'true',hx-trigger=${target != null} ? 'submit, change, input changed delay:350ms from:find input[type=search]'">
+    <th:block th:replace="${fields}"></th:block>
+    <button type="submit" class="lg-btn lg-btn--small" th:text="#{cmp.filter.apply}"></button>
+    <a class="lg-btn lg-btn--link" th:if="${filtered}" th:href="${resetHref}" th:text="#{cmp.filter.reset}"></a>
+</form>
+
+<!-- The frame of a data table: it scrolls inside its box and keeps its header in view (ADR-060). id (or null); caption: the name of the table for a screen reader; scroll: a minimum width, so a narrow screen scrolls the table sideways instead of squeezing the columns;
+     dense: less padding for many columns; head: a fragment with the header row (tr); body: a fragment with the rows (a th:block of tr). -->
+<div class="lg-table-wrap" th:fragment="dataTable(id, caption, scroll, dense, head, body)">
+    <table class="lg-table" th:classappend="(${scroll} ? 'lg-table--scroll' : '') + (${dense} ? ' lg-table--dense' : '')" th:id="${id}">
+        <caption class="lg-sr-only" th:text="${caption}"></caption>
+        <thead><th:block th:replace="${head}"></th:block></thead>
+        <tbody><th:block th:replace="${body}"></th:block></tbody>
+    </table>
+</div>
+
+<!-- The header cell that selects every row of the page (selection.js sets it half-checked when only some are). -->
+<th scope="col" class="lg-table__select" th:fragment="selectAllHeader"><input type="checkbox" data-select-all th:aria-label="#{cmp.table.select.page}"></th>
+
+<!-- The cell that selects a row. name, value: what the form sends; label: the name of the row for a screen reader (its SKU). -->
+<td class="lg-table__select" th:fragment="rowSelect(name, value, label)"><input type="checkbox" data-select-row th:name="${name}" th:value="${value}" th:aria-label="${label}"></td>
+
+<!-- A header cell that sorts. label; href: the address of the list sorted by this column, in the opposite direction when it is the sorted one; dir: ascending, descending or
+     none (the state of the column, said to a screen reader by aria-sort and shown by a shape); target: as in filterBar, or null. -->
+<th scope="col" th:fragment="sortHeader(label, href, dir, target)" th:attr="aria-sort=${dir}">
+    <a class="lg-sort" th:href="${href}" th:attr="hx-get=${target != null} ? ${href},hx-target=${target},hx-select=${target},hx-swap=${target != null} ? 'outerHTML',hx-push-url=${target != null} ? 'true'"><span th:text="${label}"></span><span class="lg-sort__icon" aria-hidden="true"></span></a>
+</th>
+
+<!-- The bulk action bar over a table: how many rows are selected and the actions on them. id; label: its name; total: how many rows the filter matches in all (more than
+     the page when there is a next page); pageCount: the rows of this page; filterAllowed: true when the action behind the bar accepts "every row that matches the filter" (the
+     form then sends selection=filter next to the filter); actions: a fragment with the buttons (type submit, in the form of the table). selection.js does the counting; without
+     it the bar shows its buttons and the checkboxes of the form still work. -->
+<div class="lg-bulkbar" role="group" th:fragment="selectionBar(id, label, total, pageCount, filterAllowed, actions)" th:id="${id}" th:aria-label="${label}" data-selection-bar
+     th:attr="data-total=${total},data-page=${pageCount},data-filter-allowed=${filterAllowed},data-i18n-count=#{js.selection.count},data-i18n-none=#{js.selection.none},data-i18n-filter=#{js.selection.filter}">
+    <span class="lg-bulkbar__count" data-selection-count role="status" aria-live="polite" th:text="#{js.selection.none}"></span>
+    <th:block th:replace="${actions}"></th:block>
+    <p class="lg-bulkbar__all" hidden data-selection-more>
+        <span th:text="#{cmp.selection.page(${#strings.toString(pageCount)})}"></span>
+        <button type="button" class="lg-btn lg-btn--link" data-select-filter th:text="#{cmp.selection.all.filter(${#strings.toString(total)})}"></button>
+    </p>
+    <button type="button" class="lg-btn lg-btn--link" hidden data-select-clear th:text="#{cmp.selection.clear}"></button>
+    <input type="hidden" name="selection" value="filter" disabled data-select-filter-input>
+</div>
+
+<!-- The line under a table: how much is shown, and the way to the other pages. shownId: the id of the line (null for none); shown: its text; page, pages: the 0-based page and how many
+     there are; prevHref, nextHref: the addresses; target: as in filterBar, or null. -->
+<div class="lg-pager" th:fragment="pager(shownId, shown, page, pages, prevHref, nextHref, target)">
+    <p class="lg-small lg-text-muted" th:id="${shownId}" th:text="${shown}"></p>
+    <nav class="lg-actions" th:if="${pages > 1}" th:aria-label="#{cmp.pager.aria}">
+        <a class="lg-btn lg-btn--small" rel="prev" th:if="${page > 0}" th:href="${prevHref}" th:text="#{cmp.pager.previous}"
+           th:attr="hx-get=${target != null} ? ${prevHref},hx-target=${target},hx-select=${target},hx-swap=${target != null} ? 'outerHTML',hx-push-url=${target != null} ? 'true'"></a>
+        <span class="lg-btn lg-btn--small" aria-disabled="true" th:if="${page == 0}" th:text="#{cmp.pager.previous}"></span>
+        <span class="lg-small lg-text-muted" th:text="#{cmp.pager.page(${#strings.toString(page + 1)}, ${#strings.toString(pages)})}"></span>
+        <a class="lg-btn lg-btn--small" rel="next" th:if="${page + 1 < pages}" th:href="${nextHref}" th:text="#{cmp.pager.next}"
+           th:attr="hx-get=${target != null} ? ${nextHref},hx-target=${target},hx-select=${target},hx-swap=${target != null} ? 'outerHTML',hx-push-url=${target != null} ? 'true'"></a>
+        <span class="lg-btn lg-btn--small" aria-disabled="true" th:if="${page + 1 >= pages}" th:text="#{cmp.pager.next}"></span>
+    </nav>
+</div>
+
+<!-- The table while it waits: rows and cols of grey blocks, and one sentence for a screen reader. The blocks pulse unless the reader asks for less motion. -->
+<div class="lg-table-wrap" role="status" aria-busy="true" th:fragment="skeleton(rows, cols)">
+    <span class="lg-sr-only" th:text="#{cmp.table.loading}"></span>
+    <table class="lg-table" aria-hidden="true">
+        <tbody>
+        <tr th:each="r : ${#numbers.sequence(1, rows)}"><td th:each="c : ${#numbers.sequence(1, cols)}"><span class="lg-skeleton" th:classappend="${c == cols} ? 'lg-skeleton--short'"></span></td></tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

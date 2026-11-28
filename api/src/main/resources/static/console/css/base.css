@@ -1,0 +1,33 @@
+/* Base: the reset and the look of the plain elements. */
+@layer base {
+  /* ---------- reset and base ---------- */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--surface-0);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 24px;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Paragraphs and lists keep the browser's margins: the pages written before this sheet rely on them. */
+  h1, h2, h3, h4, figure, blockquote { margin: 0 0 var(--space-1); }
+  h1 { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; line-height: 26px; font-weight: 600; }
+  h3 { font-size: 15px; line-height: 24px; font-weight: 600; }
+  img, svg { max-width: 100%; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  code, kbd, samp, pre { font-family: var(--font-mono); font-size: 13px; line-height: 20px; }
+  a { color: var(--brand-text); text-underline-offset: 2px; }
+  a:hover { color: var(--brand-strong); }
+  hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-6) 0; }
+  table { border-collapse: collapse; }
+  ::placeholder { color: var(--ink-muted); opacity: 1; }
+  ::selection { background: var(--brand-subtle); color: var(--brand-text); }
+  /* A focus ring everyone can see, on every control and in both schemes. */
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  main:focus { outline: none; }
+}

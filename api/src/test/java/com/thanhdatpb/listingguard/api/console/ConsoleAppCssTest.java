@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  */
 class ConsoleAppCssTest {
 
-    private static final String SOURCE = withoutComments(BrandTokens.read(BrandTokens.APP_CSS));
+    private static final String SOURCE = withoutComments(BrandTokens.appCss());
     private static final Pattern COLOR_CODE = Pattern.compile("#[0-9a-fA-F]{3,8}(?![\\w-])|\\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\\(");
     private static final Pattern RULE = Pattern.compile("([^{}]+)\\{([^{}]*)\\}");
     private static final Pattern NAMED_COLOR = Pattern.compile(

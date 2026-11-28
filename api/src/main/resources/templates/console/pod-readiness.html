@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{pod.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
-    <script th:src="@{/console/pod-readiness.js}" defer></script>
+    <script th:src="@{/console/pod-readiness.js(v=${assetVersion})}" defer></script>
 </head>
 <body>
 <div th:replace="~{console/layout :: demoBanner}"></div>
