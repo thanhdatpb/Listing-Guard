@@ -26,7 +26,8 @@ public class WorkspaceAccounts {
     private static final RowMapper<SellerAccount> MAPPER = (rs, n) -> new SellerAccount(rs.getObject("id", UUID.class),
             rs.getObject("client_id", UUID.class), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("name"),
             rs.getString("brand"), ExportFormat.valueOf(rs.getString("default_export_format")), rs.getBoolean("enabled"),
-            rs.getObject("created_at", OffsetDateTime.class).toInstant());
+            rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getObject("project_id", UUID.class),
+            rs.getObject("brand_id", UUID.class));
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -62,6 +63,36 @@ public class WorkspaceAccounts {
 
     public Optional<SellerAccount> find(UUID clientId, UUID id) {
         return jdbc.query("SELECT * FROM workspace_account WHERE id = ? AND client_id = ?", MAPPER, id, clientId).stream().findFirst();
+    }
+
+    /**
+     * Creates an account inside a project with its brand (ADR-066). The brand row must belong to the same project; the free-text brand column
+     * is kept in step with the brand's name, so the exports and the files that read it say what the brand says.
+     */
+    public SellerAccount create(UUID clientId, Marketplace marketplace, String name, String brandText, ExportFormat format, UUID projectId,
+                                UUID brandId) {
+        SellerAccount created = create(clientId, marketplace, name, brandText, format);
+        jdbc.update("UPDATE workspace_account SET project_id = ?, brand_id = ? WHERE id = ? AND client_id = ?", projectId, brandId, created.id(),
+                clientId);
+        return find(clientId, created.id()).orElseThrow();
+    }
+
+    /** Sets the project and brand of an account (ADR-066). The composite keys of V63 refuse a brand of another project. */
+    public boolean assign(UUID clientId, UUID id, UUID projectId, UUID brandId, String brandText) {
+        return jdbc.update("UPDATE workspace_account SET project_id = ?, brand_id = ?, brand = ?, updated_at = ? WHERE id = ? AND client_id = ?",
+                projectId, brandId, blankToNull(brandText), Timestamp.from(clock.instant()), id, clientId) == 1;
+    }
+
+    /** The accounts of the client that sit in one of these projects, in the order of the list. */
+    public List<SellerAccount> list(UUID clientId, java.util.Collection<UUID> projectIds) {
+        if (projectIds.isEmpty()) {
+            return List.of();
+        }
+        List<Object> args = new java.util.ArrayList<>();
+        args.add(clientId);
+        args.addAll(projectIds);
+        return jdbc.query("SELECT * FROM workspace_account WHERE client_id = ? AND project_id IN (" + WorkspaceListings.placeholders(projectIds.size())
+                + ") ORDER BY marketplace, lower(name)", MAPPER, args.toArray());
     }
 
     public List<SellerAccount> list(UUID clientId) {

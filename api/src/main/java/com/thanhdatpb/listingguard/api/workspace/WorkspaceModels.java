@@ -21,7 +21,13 @@ public final class WorkspaceModels {
 
     /** A seller account on a marketplace of a client (an Amazon seller account, an Etsy shop). Not a console login. */
     public record SellerAccount(UUID id, UUID clientId, Marketplace marketplace, String name, String brand, ExportFormat exportFormat,
-                                boolean enabled, Instant createdAt) {
+                                boolean enabled, Instant createdAt, UUID projectId, UUID brandId) {
+
+        /** An account as it was before the projects (ADR-066): no project and no brand row. */
+        public SellerAccount(UUID id, UUID clientId, Marketplace marketplace, String name, String brand, ExportFormat exportFormat,
+                             boolean enabled, Instant createdAt) {
+            this(id, clientId, marketplace, name, brand, exportFormat, enabled, createdAt, null, null);
+        }
     }
 
     /**
@@ -94,10 +100,24 @@ public final class WorkspaceModels {
     }
 
     /** The filters of the list; every field is optional. {@code owner} is an account id, or {@code none} for no one. */
-    public record ListingFilter(UUID accountId, Marketplace marketplace, ListingStatus status, UUID owner, boolean noOwner, String query) {
+    public record ListingFilter(UUID accountId, Marketplace marketplace, ListingStatus status, UUID owner, boolean noOwner, String query,
+                                java.util.Set<UUID> projectIds) {
+
+        /**
+         * A filter without a project scope: what every filter was before the projects (ADR-066). {@code projectIds} null reads every
+         * project; a set reads only the accounts of those projects, so an empty set matches nothing.
+         */
+        public ListingFilter(UUID accountId, Marketplace marketplace, ListingStatus status, UUID owner, boolean noOwner, String query) {
+            this(accountId, marketplace, status, owner, noOwner, query, null);
+        }
 
         public static ListingFilter none() {
             return new ListingFilter(null, null, null, null, false, "");
+        }
+
+        /** The same filter limited to the accounts of these projects. */
+        public ListingFilter within(java.util.Set<UUID> projects) {
+            return new ListingFilter(accountId, marketplace, status, owner, noOwner, query, projects == null ? null : java.util.Set.copyOf(projects));
         }
     }
 

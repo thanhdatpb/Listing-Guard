@@ -13,7 +13,8 @@ import org.springframework.util.unit.DataSize;
  * exists only while {@code listing-guard.workspace.enabled} is true.
  */
 @Configuration
-@EnableConfigurationProperties({WorkspaceProperties.class, WorkspaceExportProperties.class})
+@EnableConfigurationProperties({WorkspaceProperties.class, WorkspaceExportProperties.class,
+        com.thanhdatpb.listingguard.api.workspace.project.ProjectProperties.class})
 public class WorkspaceConfig {
 
     @Bean

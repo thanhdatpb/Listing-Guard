@@ -42,8 +42,11 @@ public class ConsoleMode {
     private final boolean workspace;
     private final boolean sheetTools;
     private final Set<ConsoleRole> importRoles;
+    private final boolean projects;
 
     public ConsoleMode(Environment environment) {
+        this.projects = environment.getProperty("listing-guard.workspace.projects.enabled", Boolean.class, false)
+                && environment.getProperty("listing-guard.workspace.enabled", Boolean.class, false);
         this.requested = Mode.parse(environment.getProperty("listing-guard.console.mode"));
         boolean workspaceOn = environment.getProperty("listing-guard.workspace.enabled", Boolean.class, false);
         this.workspace = requested == Mode.WORKSPACE && workspaceOn;
@@ -72,7 +75,7 @@ public class ConsoleMode {
 
     /** Whether a person of this role may import data into the workspace (ADR-064 §2). An ADMIN always may: the setting lets MEMBERs in. */
     public boolean mayImport(ConsoleRole role) {
-        return role == ConsoleRole.ADMIN || importRoles.contains(role);
+        return role == ConsoleRole.ADMIN || (projects && role == ConsoleRole.OWNER) || importRoles.contains(role);
     }
 
     /** The roles that may import: what {@code import-roles} says, else ADMIN in the workspace console and both roles in the classic one (ADR-059). */
