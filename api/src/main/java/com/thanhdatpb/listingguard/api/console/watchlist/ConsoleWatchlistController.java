@@ -125,6 +125,72 @@ public class ConsoleWatchlistController {
     private final WatchlistService watchlists;
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
+    /** The projects (ADR-066); both null while they are off, and then the page is the client's list as it always was. */
+    private com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess projects;
+    private com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess workspace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setProjects(com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess projects,
+                     com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess workspace) {
+        this.projects = projects;
+        this.workspace = workspace;
+    }
+
+    /** The scope of this request: the {@code project} parameter, blank for the client's own list. A project the person may not see is a 404. */
+    private UUID project(ConsoleUser user) {
+        if (projects == null) {
+            return null;
+        }
+        var request = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        String text = request instanceof org.springframework.web.context.request.ServletRequestAttributes servlet
+                ? servlet.getRequest().getParameter("project") : null;
+        if (text == null || text.isBlank() || "client".equalsIgnoreCase(text.strip())) {
+            return null;
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(text.strip());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        var actor = workspace.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (!projects.canView(actor, id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return id;
+    }
+
+    /** The list this request reads and changes: the project's own, or the client's. */
+    private WatchlistView read(ConsoleUser user) {
+        UUID project = project(user);
+        return project == null ? watchlists.read(user.clientId()) : watchlists.readProject(user.clientId(), project);
+    }
+
+    private WatchlistView replace(ConsoleUser user, List<EntryInput> entries, String actor, long revision) {
+        UUID project = project(user);
+        return project == null ? watchlists.replace(user.clientId(), entries, actor, revision)
+                : watchlists.replaceProject(user.clientId(), project, entries, actor, revision);
+    }
+
+    /** Whether the person may change the list of this scope: the client's list is an ADMIN's (and an OWNER's); a project's is its lead's, an OWNER's or an ADMIN's. */
+    private boolean mayEdit(ConsoleUser user) {
+        if (projects == null) {
+            return roles.isAdmin(user);
+        }
+        var actor = workspace.actor(user).orElse(null);
+        if (actor == null) {
+            return false;
+        }
+        UUID project = project(user);
+        return project == null ? actor.role() == com.thanhdatpb.listingguard.api.console.ConsoleRole.ADMIN || actor.role() == com.thanhdatpb.listingguard.api.console.ConsoleRole.OWNER
+                : projects.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.MANAGE_WATCHLIST, project, null);
+    }
+
+    /** {@code ""} or {@code &project=<id>} (to follow a query) and {@code ""} or {@code ?project=<id>} (to start one): the links keep the scope. */
+    private String projectQuery(ConsoleUser user, String start) {
+        UUID project = project(user);
+        return project == null ? "" : start + "project=" + project;
+    }
 
     public ConsoleWatchlistController(WatchlistService watchlists, ConsoleAccountRoles roles, ConsoleMessages messages) {
         this.watchlists = watchlists;
@@ -181,7 +247,7 @@ public class ConsoleWatchlistController {
         if (classList == null) {
             return refused(model, user, response, form, List.of(messages.get("watchlist.error.classes-format", classes)));
         }
-        WatchlistView current = watchlists.read(user.clientId());
+        WatchlistView current = read(user);
         List<EntryInput> entries = new ArrayList<>(current.entries().stream().map(WatchlistTable::input).toList());
         boolean adding = id == null || id.isBlank();
         if (adding) {
@@ -200,7 +266,7 @@ public class ConsoleWatchlistController {
                          @RequestParam(name = "revision") long revision, Model model, HttpServletResponse response,
                          RedirectAttributes redirect) {
         String actor = requireAdmin(user);
-        WatchlistView current = watchlists.read(user.clientId());
+        WatchlistView current = read(user);
         int index = indexOf(current, id);
         List<EntryInput> entries = new ArrayList<>(current.entries().stream().map(WatchlistTable::input).toList());
         EntryInput entry = entries.get(index);
@@ -216,7 +282,7 @@ public class ConsoleWatchlistController {
                          @RequestParam(name = "revision") long revision, Model model, HttpServletResponse response,
                          RedirectAttributes redirect) {
         String actor = requireAdmin(user);
-        WatchlistView current = watchlists.read(user.clientId());
+        WatchlistView current = read(user);
         int index = indexOf(current, id);
         List<EntryInput> entries = new ArrayList<>(current.entries().stream().map(WatchlistTable::input).toList());
         EntryInput removed = entries.remove(index);
@@ -263,7 +329,7 @@ public class ConsoleWatchlistController {
         noStore(response);
         String actor = requireAdmin(user);
         char delimiter = delimiter(delimiterName);
-        WatchlistView current = watchlists.read(user.clientId());
+        WatchlistView current = read(user);
         WatchlistTable.Merge merge;
         try {
             merge = WatchlistTable.merge(current.entries(), WatchlistTable.read(data, delimiter), watchlists::normalizedForm);
@@ -275,19 +341,19 @@ public class ConsoleWatchlistController {
         }
         long changed = merge.rows().stream().filter(row -> row.outcome() != WatchlistTable.Outcome.UNCHANGED).count();
         try {
-            watchlists.replace(user.clientId(), merge.entries(), actor, revision);
+            replace(user, merge.entries(), actor, revision);
         } catch (WatchlistService.InvalidWatchlistException e) {
             return showPreview(model, user, response, data, delimiter);
         } catch (WatchlistService.RevisionMismatchException e) {
             return conflict(model, user, response);
         }
         redirect.addFlashAttribute("notice", messages.get("watchlist.notice.imported", merge.rows().size(), changed));
-        return "redirect:/console/watchlist";
+        return "redirect:/console/watchlist" + projectQuery(user, "?");
     }
 
     @GetMapping("/console/watchlist/export.csv")
     public ResponseEntity<byte[]> export(@AuthenticationPrincipal ConsoleUser user) {
-        WatchlistView view = watchlists.read(user.clientId());
+        WatchlistView view = read(user);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("trademark-watchlist.csv").build().toString())
@@ -300,7 +366,13 @@ public class ConsoleWatchlistController {
     /** Fills what every rendering of the page needs; null when the client's plan has no trademark pack. */
     private WatchlistView populate(Model model, ConsoleUser user, HttpServletResponse response) {
         model.addAttribute("email", user.email());
-        model.addAttribute("admin", roles.isAdmin(user));
+        model.addAttribute("admin", mayEdit(user));
+        model.addAttribute("pqa", projectQuery(user, "&"));
+        model.addAttribute("pq1", projectQuery(user, "?"));
+        model.addAttribute("watchlistProject", project(user));
+        if (projects != null) {
+            fillPicker(model, user);
+        }
         model.addAttribute("formOpen", false);
         model.addAttribute("importOpen", false);
         model.addAttribute("filters", Filters.none());
@@ -308,7 +380,7 @@ public class ConsoleWatchlistController {
         model.addAttribute("classOptions", List.of());
         WatchlistView view;
         try {
-            view = watchlists.read(user.clientId());
+            view = read(user);
         } catch (PlanNotAllowedException e) {
             response.setStatus(HttpStatus.FORBIDDEN.value());
             model.addAttribute("planRefused", messages.get("watchlist.plan", e.plan()));
@@ -330,6 +402,28 @@ public class ConsoleWatchlistController {
         Locale language = org.springframework.context.i18n.LocaleContextHolder.getLocale();
         model.addAttribute("minimumLabel", messages.get("bulk.level." + minimum.toLowerCase(Locale.ROOT)).toLowerCase(language));
         return view;
+    }
+
+    /** The picker of the scope (ADR-066): the client's own list, then each project the person sees. */
+    private void fillPicker(Model model, ConsoleUser user) {
+        var actor = workspace.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        UUID selected = project(user);
+        List<Map<String, String>> options = new ArrayList<>();
+        options.add(Map.of("value", "client", "label", messages.get("project.watchlist.client")));
+        String label = messages.get("project.watchlist.client");
+        for (var project : projects.visibleProjects(actor)) {
+            options.add(Map.of("value", project.id().toString(), "label", project.name()));
+            if (project.id().equals(selected)) {
+                label = project.name();
+            }
+        }
+        model.addAttribute("projectsOn", true);
+        model.addAttribute("projectScopeId", "project-scope");
+        model.addAttribute("projectScopeAction", "/console/watchlist");
+        model.addAttribute("projectScopeCurrent", selected == null ? "client" : selected.toString());
+        model.addAttribute("projectScopeLabel", label);
+        model.addAttribute("projectScopeOptions", options.size() > 1 ? options : null);
+        model.addAttribute("watchlistScopeLabel", label);
     }
 
     private EntryRow row(EntryView entry, Map<UUID, String> emails) {
@@ -356,7 +450,7 @@ public class ConsoleWatchlistController {
                          HttpServletResponse response, RedirectAttributes redirect, EntryForm form, String noticeKey,
                          String mark) {
         try {
-            watchlists.replace(user.clientId(), entries, actor, revision);
+            replace(user, entries, actor, revision);
         } catch (WatchlistService.InvalidWatchlistException e) {
             List<EntryInput> cleaned = WatchlistService.clean(entries);
             return refused(model, user, response, form, e.problems().stream().map(p -> describe(p, cleaned)).toList());
@@ -364,7 +458,7 @@ public class ConsoleWatchlistController {
             return conflict(model, user, response);
         }
         redirect.addFlashAttribute("notice", messages.get(noticeKey, mark));
-        return "redirect:/console/watchlist";
+        return "redirect:/console/watchlist" + projectQuery(user, "?");
     }
 
     private String refused(Model model, ConsoleUser user, HttpServletResponse response, EntryForm form, List<String> problems) {
@@ -466,7 +560,7 @@ public class ConsoleWatchlistController {
     /** The actor of a change by this account; a {@code MEMBER} (or an account that left the client) is refused with 403. */
     private String requireAdmin(ConsoleUser user) {
         ConsoleAccount account = roles.account(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-        if (!roles.isAdmin(user)) {
+        if (!mayEdit(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return "console:" + account.getId();

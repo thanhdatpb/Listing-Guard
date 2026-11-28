@@ -100,7 +100,7 @@
                 <td th:text="${run.reason()}"></td>
                 <td class="lg-num" th:text="${run.newRiskListings()}"></td>
                 <td th:if="${admin}">
-                    <form method="post" th:action="@{/console/workspace/audit/accounts/{id}(id=${run.accountId()})}"
+                    <form th:if="${manageAccounts == null or manageAccounts.contains(run.accountId())}" method="post" th:action="@{/console/workspace/audit/accounts/{id}(id=${run.accountId()})}"
                           th:attr="hx-post=@{/console/workspace/audit/accounts/{id}(id=${run.accountId()})},hx-target='#audit-progress',hx-swap='outerHTML',hx-disabled-elt='find button'">
                         <button type="submit" class="lg-btn lg-btn--small" th:disabled="${run.running()}" th:text="#{workspace.audit.run}"></button>
                     </form>
@@ -168,5 +168,7 @@
     <p class="lg-small" id="copy-status" role="status" aria-live="polite"></p>
     <p class="lg-text-muted lg-small" th:unless="${etsyLimitsKnown}" th:text="#{workspace.copy.nolimits}"></p>
 </section>
+<!-- The project picker (ADR-066): printed only while the projects are on, and then by the switcher component. -->
+<th:block th:fragment="projectScope"><th:block th:if="${projectsOn == true}"><div class="lg-section" id="project-scope-bar"><form th:replace="~{console/components/page :: scopeSwitcher(${projectScopeId}, @{${projectScopeAction}}, 'project', ${projectScopeCurrent}, ${projectScopeLabel}, ${projectScopeOptions})}"></form></div><script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script></th:block></th:block>
 </body>
 </html>

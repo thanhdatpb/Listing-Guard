@@ -36,6 +36,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import com.thanhdatpb.listingguard.api.console.project.ProjectViews;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
+import java.time.Instant;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -87,24 +90,33 @@ public class ConsoleWorkspaceAuditController {
     }
 
     @GetMapping
-    public String page(@AuthenticationPrincipal ConsoleUser user, Model model, HttpServletResponse response) {
+    public String page(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "project", required = false) String project, Model model,
+                       HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
-        List<SellerAccount> sellerAccounts = accounts.list(actor.clientId());
+        // ADR-066: the projects of the reader (or the one they chose); empty while the projects are off, and then every statement is the one of before
+        java.util.Optional<ProjectAccess.Scope> scope = access.scope(actor, project);
+        java.util.Set<UUID> projectIds = scope.map(ProjectAccess.Scope::effective).orElse(null);
+        List<SellerAccount> sellerAccounts = access.accounts(actor).stream().filter(a -> projectIds == null || projectIds.contains(a.projectId())).toList();
         List<RunRow> progress = progress(actor, sellerAccounts);
-        StateCounts counts = store.counts(actor.clientId(), null);
+        StateCounts counts = projectIds == null ? store.counts(actor.clientId(), null) : store.counts(actor.clientId(), null, projectIds);
         List<RunRow> history = new ArrayList<>();
-        store.history(actor.clientId(), 20).forEach(run -> history.add(row(run, runStatusFor(run.run()))));
+        (projectIds == null ? store.history(actor.clientId(), 20) : store.history(actor.clientId(), 20, projectIds))
+                .forEach(run -> history.add(row(run, runStatusFor(run.run()))));
+        scope.ifPresent(found -> {
+            ProjectViews.fill(model, found, "/console/workspace/audit", messages);
+            model.addAttribute("manageAccounts", sellerAccounts.stream().filter(a -> access.canManage(actor, a.id())).map(SellerAccount::id).collect(java.util.stream.Collectors.toSet()));
+        });
         model.addAttribute("progress", progress);
         model.addAttribute("running", progress.stream().anyMatch(RunRow::running));
         model.addAttribute("history", history);
         model.addAttribute("counts", counts);
         model.addAttribute("hasAccounts", !sellerAccounts.isEmpty());
-        model.addAttribute("admin", actor.admin());
+        model.addAttribute("admin", access.canManageSomewhere(actor));
         model.addAttribute("alertsOn", alerts.getIfAvailable() != null);
         model.addAttribute("emailEnabled", store.emailEnabled(actor.clientId(), actor.accountId()));
-        model.addAttribute("lastAudited", store.lastAuditedAt(actor.clientId()) == null ? null
-                : ConsoleDates.dateTime(messages, store.lastAuditedAt(actor.clientId())));
+        Instant lastAudited = projectIds == null ? store.lastAuditedAt(actor.clientId()) : store.lastAuditedAt(actor.clientId(), projectIds);
+        model.addAttribute("lastAudited", lastAudited == null ? null : ConsoleDates.dateTime(messages, lastAudited));
         return "console/workspace-audit";
     }
 
@@ -113,10 +125,14 @@ public class ConsoleWorkspaceAuditController {
     public String progress(@AuthenticationPrincipal ConsoleUser user, Model model, HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
-        List<RunRow> progress = progress(actor, accounts.list(actor.clientId()));
+        List<SellerAccount> visible = access.accounts(actor);
+        List<RunRow> progress = progress(actor, visible);
         model.addAttribute("progress", progress);
         model.addAttribute("running", progress.stream().anyMatch(RunRow::running));
-        model.addAttribute("admin", actor.admin());
+        model.addAttribute("admin", access.canManageSomewhere(actor));
+        if (access.projects() != null) {
+            model.addAttribute("manageAccounts", visible.stream().filter(a -> access.canManage(actor, a.id())).map(SellerAccount::id).collect(java.util.stream.Collectors.toSet()));
+        }
         return "console/workspace-fragments :: progress";
     }
 
@@ -127,17 +143,24 @@ public class ConsoleWorkspaceAuditController {
                       HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
-        if (!access.canManage(actor)) {
+        if (access.account(actor, id).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!access.canManage(actor, id)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (audit.request(actor.clientId(), id, Reason.MANUAL, null, actor.accountId()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if (htmx != null) {
-            List<RunRow> progress = progress(actor, accounts.list(actor.clientId()));
+            List<SellerAccount> visible = access.accounts(actor);
+            List<RunRow> progress = progress(actor, visible);
             model.addAttribute("progress", progress);
             model.addAttribute("running", true);
             model.addAttribute("admin", true);
+            if (access.projects() != null) {
+                model.addAttribute("manageAccounts", visible.stream().filter(a -> access.canManage(actor, a.id())).map(SellerAccount::id).collect(java.util.stream.Collectors.toSet()));
+            }
             return "console/workspace-fragments :: progress";
         }
         redirect.addFlashAttribute("notice", messages.get("workspace.audit.queued"));
@@ -157,8 +180,8 @@ public class ConsoleWorkspaceAuditController {
     @PostMapping("/listings/{id}/ack")
     public String acknowledge(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, RedirectAttributes redirect) {
         Actor actor = actor(user);
-        Listing listing = listings.find(actor.clientId(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!access.canEdit(actor, listing.ownerAccountId())) {
+        Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (store.acknowledge(actor.clientId(), id)) {

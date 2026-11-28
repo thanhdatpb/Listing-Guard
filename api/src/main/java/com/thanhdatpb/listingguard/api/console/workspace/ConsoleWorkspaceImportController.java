@@ -56,6 +56,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import com.thanhdatpb.listingguard.api.console.project.ProjectViews;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -128,7 +131,7 @@ public class ConsoleWorkspaceImportController {
     /** The signed-in account in the capacity it acts in; every step of an import is refused to a role that {@code import-roles} does not list (ADR-064 §2). */
     private Actor actor(ConsoleUser user) {
         Actor actor = access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-        if (!consoleMode.mayImport(actor.admin() ? ConsoleRole.ADMIN : ConsoleRole.MEMBER)) {
+        if (!consoleMode.mayImport(actor.role())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return actor;
@@ -136,7 +139,7 @@ public class ConsoleWorkspaceImportController {
 
     private Actor actorFor(ConsoleUser user, String mode) {
         Actor actor = actor(user);
-        if (TEMPLATE.equals(mode) && !access.canManage(actor)) {
+        if (TEMPLATE.equals(mode) && !(access.projects() == null ? access.canManage(actor) : access.canManageSomewhere(actor))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return actor;
@@ -176,8 +179,16 @@ public class ConsoleWorkspaceImportController {
         Actor actor = actorFor(user, mode);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         model.addAttribute("mode", mode);
-        model.addAttribute("admin", actor.admin());
-        model.addAttribute("sellerAccounts", accounts.list(actor.clientId()).stream().filter(SellerAccount::enabled).toList());
+        // ADR-066: with the projects on the person picks the project first (the switcher), then one of its accounts they may write in
+        java.util.Optional<ProjectAccess.Scope> scope = access.scope(actor, params.get("project"));
+        model.addAttribute("admin", access.canManageSomewhere(actor));
+        model.addAttribute("sellerAccounts", access.accounts(actor).stream().filter(SellerAccount::enabled)
+                .filter(a -> scope.isEmpty() || scope.get().effective().contains(a.projectId()))
+                .filter(a -> scope.isEmpty() || access.can(actor, TEMPLATE.equals(mode) ? Operation.MANAGE_ACCOUNTS : Operation.IMPORT, a.id(), null)).toList());
+        scope.ifPresent(found -> {
+            ProjectViews.fill(model, found, "/console/workspace/import", messages);
+            model.addAttribute("scopeKeep", Map.of("mode", mode));
+        });
         model.addAttribute("owners", roles.emails(actor.clientId()));
         model.addAttribute("me", actor.accountId());
         model.addAttribute("selectedAccount", params.getOrDefault("account", ""));
@@ -208,8 +219,11 @@ public class ConsoleWorkspaceImportController {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         UUID account = uuid(params.get("account"));
         try {
-            if (account == null || accounts.find(actor.clientId(), account).isEmpty()) {
+            if (account == null || access.account(actor, account).isEmpty()) {
                 throw new WorkspaceException("account.unknown");
+            }
+            if (access.projects() != null && !access.can(actor, TEMPLATE.equals(mode) ? Operation.MANAGE_ACCOUNTS : Operation.IMPORT, account, null)) {
+                throw new WorkspaceException("forbidden");
             }
             if (WorkspaceTypes.parse(TemplateKind.class, params.get("kind")).isEmpty()) {
                 throw new WorkspaceException("params.invalid");
@@ -256,7 +270,7 @@ public class ConsoleWorkspaceImportController {
             return "redirect:/console/workspace/import";
         }
         try {
-            SellerAccount account = accounts.find(actor.clientId(), uuid(params.get("account"))).orElseThrow(() -> new WorkspaceException("account.unknown"));
+            SellerAccount account = access.account(actor, uuid(params.get("account"))).orElseThrow(() -> new WorkspaceException("account.unknown"));
             WorkbookInfo info = SheetReader.inspect(stage.bytes(), properties.limits(TEMPLATE.equals(mode)));
             WorkbookInfo.SheetInfo chosen = info.sheets().stream().filter(s -> s.name().equals(params.getOrDefault("sheet", ""))).findFirst()
                     .orElse(guessSheet(info));
@@ -306,7 +320,7 @@ public class ConsoleWorkspaceImportController {
             model.addAttribute("macro", info.macroProject());
             model.addAttribute("format", info.format().name());
             model.addAttribute("fileName", stage.fileName());
-            model.addAttribute("admin", actor.admin());
+            model.addAttribute("admin", access.canManageSomewhere(actor));
             return "console/workspace-sheet";
         } catch (WorkspaceException e) {
             redirect.addFlashAttribute("error", labels.error(e.code()));
@@ -368,7 +382,7 @@ public class ConsoleWorkspaceImportController {
                 rows.add(new MappingRow(column.index(), WorkspaceTemplates.letters(column.index()), column.header(), target, origin,
                         labels.origin(origin)));
             }
-            boolean readOnly = !actor.admin() && base.kind() != TemplateKind.ETSY_FIELDS;
+            boolean readOnly = !access.canManage(actor, base.accountId()) && base.kind() != TemplateKind.ETSY_FIELDS;
             if (readOnly && view.current() == null) {
                 throw new WorkspaceException("template.admin_required");
             }
@@ -404,7 +418,7 @@ public class ConsoleWorkspaceImportController {
             model.addAttribute("separators", separators);
             model.addAttribute("separatorOptions", separatorOptions);
             model.addAttribute("readOnly", readOnly);
-            model.addAttribute("admin", actor.admin());
+            model.addAttribute("admin", access.canManageSomewhere(actor));
             model.addAttribute("hasTemplate", view.current() != null);
             model.addAttribute("kindLabel", labels.kind(base.kind()));
             return "console/workspace-mapping";
@@ -450,6 +464,11 @@ public class ConsoleWorkspaceImportController {
             model.addAttribute("plan", plan);
             model.addAttribute("issues", issues);
             model.addAttribute("moreIssues", Math.max(0, plan.issues().size() - ISSUES_SHOWN));
+            // ADR-066: rows whose own brand differs from the brand of the account; a warning, the rows are still written
+            List<IssueRow> warnings = new ArrayList<>();
+            plan.warnings().stream().limit(ISSUES_SHOWN).forEach(w -> warnings.add(new IssueRow(w.line(), w.sku(), labels.issue(w.code()))));
+            model.addAttribute("warnings", warnings);
+            model.addAttribute("moreWarnings", Math.max(0, plan.warningCount() - warnings.size()));
             model.addAttribute("blocking", plan.blocking() == null ? null : labels.error(plan.blocking()));
             model.addAttribute("actionLabel", labels.action(plan.templateAction().name()));
             model.addAttribute("customize", p.kind() == TemplateKind.AMAZON_CUSTOM);

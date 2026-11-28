@@ -65,11 +65,12 @@ public class WorkspaceReleaseViews {
      */
     public void fill(Model model, Actor actor, Listing listing, SellerAccount account) {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
-        Instant exported = listings.exportedAt(actor.clientId(), List.of(listing.id())).get(listing.id());
-        boolean canRelease = access.canEdit(actor, listing.ownerAccountId());
+        WorkspaceListings.ReleaseInfo release = listings.releaseInfo(actor.clientId(), listing.id());
+        Instant exported = release.exportedAt();
+        boolean canRelease = access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, listing.accountId(), listing.ownerAccountId());
         model.addAttribute("exportedAt", exported == null ? null : ConsoleDates.dateTime(messages, exported));
         model.addAttribute("canRelease", canRelease);
-        model.addAttribute("needsReexport", !listings.needsReexport(actor.clientId(), List.of(listing.id())).isEmpty());
+        model.addAttribute("needsReexport", release.needsReexport());
         model.addAttribute("isDraft", listing.status() == ListingStatus.DRAFT);
         model.addAttribute("isReady", listing.status() == ListingStatus.READY_TO_EXPORT);
         model.addAttribute("isExported", listing.status() == ListingStatus.EXPORTED);

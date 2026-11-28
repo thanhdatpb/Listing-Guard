@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{project.brands.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- The brands of one project (ADR-066): name and short code, the seller accounts attached to each, and the Amazon accounts that still have no brand.
+     No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('project-brands')}"></header>
+<main class="lg-page" id="project-brands-page" th:attr="data-project=${projectId}">
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{project.brands.heading}, subtitle=#{project.brands.intro(${projectName})}, crumb=null, trail=null, actions=null)}"></th:block>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <div class="lg-banner lg-banner--warning lg-section" id="brands-loose" role="status" th:if="${!loose.isEmpty()}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="#{project.brands.loose.title(${#strings.toString(loose.size())})}"></p>
+            <p th:text="#{project.brands.loose.text}"></p>
+            <ul class="lg-list">
+                <li th:each="a : ${loose}" th:attr="data-account=${a.id()}">
+                    <form method="post" class="lg-inline" th:action="@{/console/project-brands/assign}">
+                        <input type="hidden" name="project" th:value="${projectId}">
+                        <input type="hidden" name="account" th:value="${a.id()}">
+                        <span th:text="${a.name()}"></span>
+                        <span class="lg-text-muted lg-small" th:if="${a.text() != null}" th:text="${a.text()}"></span>
+                        <select class="lg-select" name="brand" required th:aria-label="#{project.brands.assign}">
+                            <option th:each="c : ${choices}" th:value="${c[0]}" th:text="${c[1]}"></option>
+                        </select>
+                        <button type="submit" class="lg-btn lg-btn--small" th:text="#{project.brands.assign}"></button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <th:block th:if="${brands.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('brands-empty', null, #{project.brands.empty.title}, #{project.brands.empty.text}, null)}"></div></th:block>
+
+    <th:block th:unless="${brands.isEmpty()}"><div class="lg-section"><div th:replace="~{console/components/data :: dataTable('brands-table', #{project.brands.caption}, true, false, ~{::brandHead}, ~{::brandBody})}"></div></div></th:block>
+
+    <section class="lg-card lg-section" id="brand-create" aria-labelledby="brand-create-heading">
+        <h2 id="brand-create-heading" class="lg-card__title" th:text="#{project.brands.create}"></h2>
+        <form class="lg-form" method="post" th:action="@{/console/project-brands/create}">
+            <input type="hidden" name="project" th:value="${projectId}">
+            <div class="lg-field">
+                <label class="lg-field__label" for="brand-name" th:text="#{project.brands.name}"></label>
+                <input class="lg-input" type="text" id="brand-name" name="name" required th:maxlength="${nameMax}" autocomplete="off">
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="brand-code" th:text="#{project.brands.code}"></label>
+                <input class="lg-input" type="text" id="brand-code" name="code" th:maxlength="${codeMax}" autocomplete="off">
+                <p class="lg-field__hint" th:text="#{project.brands.code.hint}"></p>
+            </div>
+            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--primary" th:text="#{project.brands.create.submit}"></button></div>
+        </form>
+    </section>
+</main>
+
+<!--/* The slots of the table (a fragment each), written once and removed from the page. */-->
+<th:block th:remove="all">
+    <th:block th:fragment="brandHead">
+        <tr>
+            <th scope="col" th:text="#{project.brands.name}"></th>
+            <th scope="col" th:text="#{project.brands.code}"></th>
+            <th scope="col" th:text="#{project.status}"></th>
+            <th scope="col" th:text="#{project.brands.accounts}"></th>
+            <th scope="col"><span class="lg-sr-only" th:text="#{project.actions}"></span></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="brandBody">
+        <tr th:each="b : ${brands}" th:attr="data-brand=${b.id()}">
+            <th scope="row" class="lg-wrap"><span th:text="${b.name()}"></span></th>
+            <td><code class="lg-code" th:text="${b.code()}"></code></td>
+            <td><span th:replace="~{console/components/page :: statusChip(${b.enabled()} ? 'success' : 'warning', ${b.enabled()} ? #{project.on} : #{project.off})}"></span></td>
+            <td class="lg-wrap"><span th:if="${b.accounts().isEmpty()}" class="lg-text-muted">&mdash;</span><span th:each="a, it : ${b.accounts()}"><span th:text="${a}"></span><span th:unless="${it.last}">, </span></span></td>
+            <td>
+                <details class="lg-disclosure">
+                    <summary th:text="#{project.brands.edit}"></summary>
+                    <form method="post" class="lg-form" th:action="@{/console/project-brands/update}">
+                        <input type="hidden" name="project" th:value="${projectId}">
+                        <input type="hidden" name="brand" th:value="${b.id()}">
+                        <div class="lg-field">
+                            <label class="lg-field__label" th:for="${'bn-' + b.id()}" th:text="#{project.brands.name}"></label>
+                            <input class="lg-input" type="text" th:id="${'bn-' + b.id()}" name="name" required th:maxlength="${nameMax}" th:value="${b.name()}">
+                        </div>
+                        <div class="lg-field">
+                            <label class="lg-field__label" th:for="${'bc-' + b.id()}" th:text="#{project.brands.code}"></label>
+                            <input class="lg-input" type="text" th:id="${'bc-' + b.id()}" name="code" required th:maxlength="${codeMax}" th:value="${b.code()}">
+                        </div>
+                        <div class="lg-field">
+                            <label class="lg-field__label"><input type="checkbox" name="enabled" value="on" th:checked="${b.enabled()}"> <span th:text="#{project.brands.enabled}"></span></label>
+                        </div>
+                        <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{project.save}"></button></div>
+                    </form>
+                </details>
+            </td>
+        </tr>
+    </th:block>
+</th:block>
+</body>
+</html>
