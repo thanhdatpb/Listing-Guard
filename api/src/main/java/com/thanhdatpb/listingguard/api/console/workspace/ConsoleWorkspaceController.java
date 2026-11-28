@@ -105,7 +105,7 @@ public class ConsoleWorkspaceController {
     }
 
     /** The brands of one project, for the select of a form. */
-    public record BrandGroup(String projectId, String project, List<Choice> brands) {
+    public record BrandGroup(String projectId, String project, List<Choice> brands, List<String> names) {
     }
 
     private final WorkspaceAccess access;
@@ -426,17 +426,12 @@ public class ConsoleWorkspaceController {
                     List<Choice> brands = new ArrayList<>();
                     projects.brands(actor, project.id()).stream().filter(b -> b.enabled())
                             .forEach(b -> brands.add(new Choice(b.id().toString(), b.name() + " (" + b.code() + ")")));
-                    groups.add(new BrandGroup(project.id().toString(), project.name(), brands));
+                    groups.add(new BrandGroup(project.id().toString(), project.name(), brands, projects.brands(actor, project.id()).stream().filter(b -> b.enabled()).map(b -> b.name()).toList()));
                 }
             }
             model.addAttribute("accountProjects", places);
             model.addAttribute("brandGroups", groups);
-            // each account's form lists the brands of its own project only (a long page of many accounts stays short); moving it leaves the brand to the new project's lead
-            Map<String, List<Choice>> brandsOf = new LinkedHashMap<>();
-            for (BrandGroup group : groups) {
-                brandsOf.put(group.projectId(), group.brands());
-            }
-            model.addAttribute("brandsOf", brandsOf);
+
             model.addAttribute("unbranded", found.projects().stream().mapToLong(p -> projects.accountsWithoutBrand(actor, p.id()).size()).sum());
         });
         model.addAttribute("marketplaces", List.of(new String[] {"AMAZON", labels.marketplace(Marketplace.AMAZON)},
@@ -481,7 +476,8 @@ public class ConsoleWorkspaceController {
     public String updateAccount(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam String name,
                                 @RequestParam(defaultValue = "") String brand, @RequestParam(defaultValue = "XLSM") String exportFormat,
                                 @RequestParam(defaultValue = "") String enabled, @RequestParam(defaultValue = "") String project,
-                                @RequestParam(defaultValue = "") String brandId, RedirectAttributes redirect) {
+                                @RequestParam(defaultValue = "") String brandId, @RequestParam(required = false) String brandName,
+                                RedirectAttributes redirect) {
         Actor actor = projects == null ? admin(user) : actor(user);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         try {
@@ -497,8 +493,13 @@ public class ConsoleWorkspaceController {
             if (!accounts.update(actor.clientId(), id, name, brand, format, "on".equals(enabled) || "true".equals(enabled))) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
-            if (projects != null && (!project.isBlank() || !brandId.isBlank())) {
-                projects.assignAccount(actor, id, uuid(project), uuid(brandId));
+            if (projects != null && (!project.isBlank() || !brandId.isBlank() || brandName != null)) {
+                if (uuid(brandId) == null && brandName != null) {
+                    // the field of the form is a name (or a short code) typed or picked from the one list of the project, not a select for each account
+                    projects.assignAccountByBrandName(actor, id, uuid(project), brandName);
+                } else {
+                    projects.assignAccount(actor, id, uuid(project), uuid(brandId));
+                }
             }
             redirect.addFlashAttribute("notice", messages.get("workspace.accounts.saved"));
         } catch (WorkspaceException e) {

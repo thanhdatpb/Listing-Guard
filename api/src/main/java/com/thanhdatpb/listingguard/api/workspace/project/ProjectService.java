@@ -168,6 +168,34 @@ public class ProjectService {
         log.info("Brand {} of project {} changed by account {}", brandId, brand.projectId(), actor.accountId());
     }
 
+    /** The brand of the project with this name or short code, ignoring case and surrounding space (what a person typed in the brand field of an account). */
+    public Optional<Brand> findBrand(Actor actor, UUID projectId, String text) {
+        requireView(actor, projectId);
+        String wanted = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
+        if (wanted.isEmpty()) {
+            return Optional.empty();
+        }
+        return store.brands(actor.clientId(), projectId).stream()
+                .filter(b -> b.name().strip().toLowerCase(Locale.ROOT).equals(wanted) || b.code().toLowerCase(Locale.ROOT).equals(wanted)).findFirst();
+    }
+
+    /**
+     * {@link #assignAccount} with the brand given as the text of a form field: a name or a short code of a brand of the target project, ignoring case; an empty text is
+     * no brand. A text that names no brand of the project is refused, unless the account is moving to another project (then it simply has none yet).
+     */
+    public void assignAccountByBrandName(Actor actor, UUID accountId, UUID projectId, String brandText) {
+        SellerAccount account = accounts.find(actor.clientId(), accountId).orElseThrow(() -> new ProjectException("not-found"));
+        UUID target = projectId == null ? account.projectId() : projectId;
+        if (target == null) {
+            throw new ProjectException("not-found");
+        }
+        Optional<Brand> typed = findBrand(actor, target, brandText);
+        if (typed.isEmpty() && brandText != null && !brandText.isBlank() && target.equals(account.projectId())) {
+            throw new ProjectException("brand.unknown");
+        }
+        assignAccount(actor, accountId, target, typed.map(Brand::id).orElse(null));
+    }
+
     /** The Amazon accounts of the project that have no brand yet: what a lead still has to assign (ADR-066 §2). */
     public List<SellerAccount> accountsWithoutBrand(Actor actor, UUID projectId) {
         requireView(actor, projectId);

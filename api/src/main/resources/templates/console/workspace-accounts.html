@@ -17,7 +17,7 @@
     <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.accounts.heading}, subtitle=#{workspace.accounts.intro}, crumb=null, trail=null, actions=null)}"></th:block>
 
     <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
-    <div class="lg-banner lg-banner--warning lg-section" id="accounts-unbranded" role="status" th:if="${projectsOn == true and unbranded > 0}"><p th:text="#{project.unbranded(${#strings.toString(unbranded)})}"></p></div><div class="lg-banner lg-banner--info lg-section" id="accounts-readonly" th:unless="${admin}"><p th:text="#{workspace.accounts.readonly}"></p></div>
+    <p class="lg-text-muted lg-section" id="accounts-move-hint" th:if="${projectsOn == true and admin}" th:text="#{project.brand.move}"></p><div class="lg-banner lg-banner--warning lg-section" id="accounts-unbranded" role="status" th:if="${projectsOn == true and unbranded > 0}"><p th:text="#{project.unbranded(${#strings.toString(unbranded)})}"></p></div><div class="lg-banner lg-banner--info lg-section" id="accounts-readonly" th:unless="${admin}"><p th:text="#{workspace.accounts.readonly}"></p></div>
 
     <section class="lg-card lg-section" id="account-create" aria-labelledby="create-heading" th:if="${admin}">
         <h2 id="create-heading" class="lg-card__title" th:text="#{workspace.accounts.create}"></h2>
@@ -48,7 +48,7 @@
         </form>
     </section>
 
-    <th:block th:if="${rows.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('accounts-empty', null, #{workspace.accounts.empty.title}, #{workspace.accounts.empty.text}, null)}"></div></th:block>
+    <datalist th:each="g : ${brandGroups}" th:if="${projectsOn == true}" th:id="${'brands-' + g.projectId()}"><option th:each="n : ${g.names()}" th:value="${n}"></option></datalist><th:block th:if="${rows.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('accounts-empty', null, #{workspace.accounts.empty.title}, #{workspace.accounts.empty.text}, null)}"></div></th:block>
 
     <section class="lg-card lg-section" th:each="row : ${rows}" th:attr="data-account=${row.account().id()}" th:aria-labelledby="${'account-' + row.account().id()}">
         <h2 class="lg-card__title" th:id="${'account-' + row.account().id()}"><span th:text="${row.account().name()}"></span> <span class="lg-pill lg-pill--brand" th:text="${row.marketplace()}"></span>
@@ -74,7 +74,7 @@
                 <div class="lg-field">
                     <label class="lg-field__label" th:for="${'name-' + row.account().id()}" th:text="#{workspace.accounts.name}"></label>
                     <input class="lg-input" type="text" th:id="${'name-' + row.account().id()}" name="name" required maxlength="120" th:value="${row.account().name()}">
-                </div><div class="lg-field" th:if="${projectsOn == true}"><label class="lg-field__label" th:for="${'project-' + row.account().id()}" th:text="#{project.field}"></label><select class="lg-select" th:id="${'project-' + row.account().id()}" name="project"><option th:each="p : ${accountProjects}" th:value="${p.value()}" th:selected="${p.value() == (row.account().projectId() == null ? '' : row.account().projectId().toString())}" th:text="${p.label()}"></option></select></div><div class="lg-field" th:if="${projectsOn == true}"><label class="lg-field__label" th:for="${'brandid-' + row.account().id()}" th:text="#{project.brand.label}"></label><select class="lg-select" th:id="${'brandid-' + row.account().id()}" name="brandId"><option value="" th:text="#{project.brand.none}"></option><option th:each="b : ${brandsOf.get(row.account().projectId() == null ? '' : row.account().projectId().toString())}" th:value="${b.value()}" th:selected="${b.value() == (row.account().brandId() == null ? '' : row.account().brandId().toString())}" th:text="${b.label()}"></option></select><p class="lg-field__hint" th:text="#{project.brand.move}"></p></div>
+                </div><div class="lg-field" th:if="${projectsOn == true}"><label class="lg-field__label" th:for="${'project-' + row.account().id()}" th:text="#{project.field}"></label><select class="lg-select" th:id="${'project-' + row.account().id()}" name="project"><option th:each="p : ${accountProjects}" th:value="${p.value()}" th:selected="${p.value() == (row.account().projectId() == null ? '' : row.account().projectId().toString())}" th:text="${p.label()}"></option></select></div><div class="lg-field" th:if="${projectsOn == true}"><label class="lg-field__label" th:for="${'brandid-' + row.account().id()}" th:text="#{project.brand.label}"></label><input class="lg-input" type="text" th:id="${'brandid-' + row.account().id()}" name="brandName" maxlength="120" autocomplete="off" th:attr="list=${row.account().projectId() == null ? null : 'brands-' + row.account().projectId()}" th:value="${row.account().brand()}"></div>
                 <div class="lg-field" th:if="${projectsOn != true}">
                     <label class="lg-field__label" th:for="${'brand-' + row.account().id()}" th:text="#{workspace.accounts.brand}"></label>
                     <input class="lg-input" type="text" th:id="${'brand-' + row.account().id()}" name="brand" maxlength="120" th:value="${row.account().brand()}">

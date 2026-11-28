@@ -243,7 +243,9 @@ public class ConsoleWorkspaceEditorController {
         SellerAccount account = account(actor, listing.accountId());
         Map<UUID, String> emails = roles.emails(actor.clientId());
         boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
-        ListingComparison.Comparison compared = comparison.of(actor.clientId(), listing, template, account).orElse(null);
+        // ADR-066: a clone of a listing of a project the person may not see is not compared with it (its text is not theirs to read)
+        ListingComparison.Comparison compared = access.projects() != null && listing.clonedFrom() != null && access.listing(actor, listing.clonedFrom()).isEmpty() ? null
+                : comparison.of(actor.clientId(), listing, template, account).orElse(null);
         ListingEditor.Layout layout = editor.layout(template, account, listing.data(), false);
         EditorLimits limits = limits(account, listing);
         List<GroupView> groups = groups(layout, typed, compared, limits, labels, account, canEdit);
