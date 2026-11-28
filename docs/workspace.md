@@ -100,6 +100,7 @@ Giới hạn mặc định: 10.000 dòng, 20 MB, 1.500 cột. File có mật kh�
   <img src="images/console/workspace-list-light.png" alt="Danh sách listing của các tài khoản bán với bộ lọc, listing cha và con, người phụ trách, trạng thái Nháp hoặc Sẵn sàng xuất và cột Kiểm tra gồm Sạch, Cảnh báo, Lỗi, Rủi ro mới và Chưa rà đủ.">
 </picture>
 
+- **Danh sách dựng từ thư viện component (ADR-065)**: bộ lọc là form GET vẫn chạy khi không có script; có script thì htmx chỉ đổi khối kết quả và đẩy địa chỉ (nút Back và liên kết giữ bộ lọc). Hộp ở đầu cột chọn cả trang (nửa chọn khi chỉ chọn vài dòng), thanh thao tác đếm số dòng đã chọn, phím `/` đưa con trỏ vào ô tìm. Tìm theo SKU hoặc tiêu đề dùng chỉ mục trigram (V62): từ khoá từ ba chữ trở lên đọc chỉ mục, ngắn hơn thì quét bảng như trước. Bảng listing 100.000 dòng đo ở [deploy-readiness](deploy-readiness.md#console-hiệu-năng-adr-065).
 - **Rà nền** (chỉ khi bật): tiến độ x/y theo tài khoản bán, lịch sử lượt rà, nút Rà lại tài khoản (ADMIN), công tắc email của riêng bạn.
 - **Chi tiết**: các trường theo thứ tự template (cột passthrough có nhãn), listing con, dòng Amazon Custom, lịch sử, và nút **Sửa**, **Nhân bản**, **Lịch sử**. ADMIN đổi người phụ trách hoặc xoá. Cột đầu của danh sách là ô chọn: **Nhân bản đã chọn** và **Chuyển Sẵn sàng xuất**; nút **Tạo listing mới** ở đầu trang.
 - **Tài khoản và template**: danh sách tài khoản, các version template (ADMIN tải được file gốc), form thêm/sửa tài khoản.

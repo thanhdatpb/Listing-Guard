@@ -72,6 +72,20 @@ their own variable). `LG_CHROMIUM_PATH` points at an installed Chromium when Pla
 at the Python command. The command, the screenshots and the synthetic dataset are in [workspace.md](workspace.md#10-chụp-lại-ảnh).
 Install Playwright in the session (`python3 -m pip install playwright pillow`), never into the repository.
 
+## Performance budget and the component library (ADR-065)
+
+- `api/src/test/java/.../perf/`: `QueryCounter` wraps the data source of the test (`CountingDataSourceConfig`, no library) and counts the SQL statements of a request. `ConsoleClassicQueryBudgetTest`,
+  `ConsoleWorkspaceModeQueryBudgetTest` and `ConsoleCachedHomeQueryBudgetTest` hold the home page, the list and a listing page to at most 15 statements (the home page, which sends the 14 statements of the
+  eight-week report, is held to the number it sends today unless `console.home-cache-ttl` is on) and to the same number whatever the rows of the page. `WorkspaceSearchIndexIntegrationTest` asks PostgreSQL for the
+  plan of the search statement of the list on 100,000 listings and fails on a full scan. They need the database (Docker, or `scripts/test-db-local.sh`).
+- `ConsoleComponentTemplateTest` renders every part of the library with its own template engine (no Spring, no database) over `src/test/resources/templates/console-test/component-cases.html`.
+  `ConsoleStyleGuideIntegrationTest` renders the style guide in both languages (ids unique, every aria reference exists, no inline style); `ConsoleCssLayersTest` holds the shape of the CSS layers;
+  `ConsoleAssetCacheIntegrationTest` and `ConsoleCompressionIntegrationTest` hold the cache and compression headers (the second starts a server on a random port).
+- Browser: `ConsoleStyleGuideBrowserIntegrationTest` (with `LG_RUN_WORKSPACE_BROWSER=1`, see above) drives the style guide in Chromium in English and Vietnamese, light and dark; `LG_WORKSPACE_SCREENSHOTS=docs/images/console` keeps
+  `components-<language>-<theme>.png`.
+- `scripts/compare-console-styles.py` takes 17 pages in both themes (and, with `--styles`, the computed style of every element) from two servers on one database and lists the differences: use it for any change of CSS that
+  must not change a pixel. `scripts/seed-perf-data.sh` and `scripts/measure-console-pages.sh` make and measure the 100,000-listing data (local PostgreSQL only).
+
 ## Documentation links
 
 `docs/check-doc-links.ps1` (PowerShell) and `python3 scripts/check-doc-links.py` (Linux) check that every relative link, image and `<source>` of `README.md` and `docs/**/*.md` exists.

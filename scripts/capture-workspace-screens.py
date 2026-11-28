@@ -4,6 +4,10 @@ Started by WorkspaceBrowserIntegrationTest, which seeds the dataset (WorkspaceDe
 
     python3 scripts/capture-workspace-screens.py <manifest.json>
 
+With "components": true in the manifest (ConsoleStyleGuideBrowserIntegrationTest, ADR-065) it takes only the style guide /console/_components of the component library, in English and
+Vietnamese and in both themes (components-<language>-<theme>.png), and drives its parts: the filter bar that keeps its state in the address, the selection of rows with its
+bar, the dialog and the drawer (focus in, Escape out, focus back), the keyboard shortcuts and the toast.
+
 With "menu": true in the manifest (ConsoleMenuBrowserBase, ADR-064) it takes only the menu of the Console in its mode ("mode": "classic" or "workspace") for an ADMIN and a
 MEMBER, in both themes, and checks which entries and which paths the mode shows: console-menu-<mode>-<role>-<theme>.png (English; the Vietnamese menu is held by
 ConsoleWorkspaceModeTest).
@@ -16,6 +20,7 @@ preview, a clone at its preview, a status change before the button. Screenshots 
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -42,7 +47,7 @@ def open_page(page, path, main):
     checked_page(page, main)
 
 
-def save_screen(page, folder, name, theme):
+def save_screen(page, folder, name, theme, max_height=MAX_IMAGE_HEIGHT):
     if folder is None:
         return
     page.evaluate("document.fonts.ready")
@@ -51,7 +56,7 @@ def save_screen(page, folder, name, theme):
     # The side bar is as tall as the window: give the window the height of the page (at most MAX_IMAGE_HEIGHT; a longer page shows its top).
     page.set_viewport_size(VIEWPORT)
     height = page.evaluate("Math.max(document.documentElement.scrollHeight, (document.querySelector('.app-side') || document.body).scrollHeight)")
-    page.set_viewport_size({"width": VIEWPORT["width"], "height": min(max(height, VIEWPORT["height"]), MAX_IMAGE_HEIGHT)})
+    page.set_viewport_size({"width": VIEWPORT["width"], "height": min(max(height, VIEWPORT["height"]), max_height)})
     try:
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=folder / f"{name}-{theme}.png", animations="disabled", scale="css")
@@ -306,6 +311,82 @@ def menu_screens(page, manifest, role, folder, theme):
             raise RuntimeError(f"{path} answered {status} in the {mode} console")
 
 
+def components_screens(page, folder, theme, language, interact):
+    """The style guide of the component library (ADR-065) in one language and theme; the first run of a language also drives the parts."""
+    response = page.goto(f"/console/_components?lang={language}", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The style guide did not open: is listing-guard.console.style-guide.enabled on, and is the account an ADMIN?")
+    expect(page.locator("main#style-guide")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", language)
+    set_theme(page, theme)
+    for section in ("sg-header", "sg-chips", "sg-kpi", "sg-tabs", "sg-empty", "sg-list", "sg-overlay", "sg-review", "sg-charts"):
+        expect(page.locator(f"#{section}")).to_be_visible()
+    # every state is a word as well as a shape: each chip has text
+    for chip in page.locator("#sg-chips .lg-pill").all():
+        if not chip.inner_text().strip():
+            raise RuntimeError("A status chip has no word")
+    # a chart has its numbers in a table
+    expect(page.locator("#sg-line-table")).to_be_attached()
+    expect(page.locator("#sg-columns-table")).to_be_attached()
+    if interact:
+        drive_components(page, language)
+    # the style guide is one long page: the picture takes all of it (up to 6,000 px)
+    save_screen(page, folder, f"components-{language}", theme, max_height=6000)
+
+
+def drive_components(page, language):
+    # selection: the page, then every row that matches the filter
+    rows = page.locator("#sg-table input[data-select-row]")
+    count = rows.count()
+    # the count says what the bar's own attribute says (in the language of the page): the script holds no sentence either
+    expect(page.locator("[data-selection-count]")).to_have_text(page.locator("[data-selection-bar]").get_attribute("data-i18n-none"))
+    page.locator("#sg-table input[data-select-all]").check()
+    expect(page.locator("[data-selection-bar]")).to_have_class(re.compile("lg-bulkbar--active"))
+    expect(page.locator("[data-selection-count]")).to_contain_text(str(count))
+    expect(page.locator("[data-selection-more]")).to_be_visible()
+    page.locator("[data-select-filter]").click()
+    expect(page.locator("[data-selection-count]")).to_contain_text("1284")
+    expect(page.locator("[data-select-filter-input]")).to_be_enabled()
+    rows.first.uncheck()
+    expect(page.locator("[data-select-filter-input]")).to_be_disabled()
+    expect(page.locator("#sg-table input[data-select-all]")).not_to_be_checked()
+    page.locator("[data-select-clear]").click()
+    expect(page.locator("#sg-table input[data-select-row]:checked")).to_have_count(0)
+    # the filter bar keeps its state in the address and swaps the results only
+    page.locator("#sg-filters input[type=search]").fill("mug")
+    page.wait_for_url(re.compile(r"[?&]q=mug"))
+    expect(page.locator("#sg-filters input[type=search]")).to_have_value("mug")
+    # a dialog: focus goes in, Escape closes it, focus comes back to the button
+    opener = page.locator("#sg-open-dialog")
+    opener.click()
+    expect(page.locator("#sg-dialog")).to_be_visible()
+    if not page.evaluate("document.getElementById('sg-dialog').contains(document.activeElement)"):
+        raise RuntimeError("The dialog did not take the focus")
+    page.keyboard.press("Escape")
+    expect(page.locator("#sg-dialog")).to_be_hidden()
+    expect(opener).to_be_focused()
+    page.locator("#sg-open-drawer").click()
+    expect(page.locator("#sg-drawer")).to_be_visible()
+    page.locator("#sg-drawer [data-dialog-close]").first.click()
+    expect(page.locator("#sg-drawer")).to_be_hidden()
+    # a toast goes away on its button
+    toast = page.locator("#sg-overlay .lg-banner--info")
+    toast.locator("[data-toast-dismiss]").click()
+    expect(toast).to_have_count(0)
+    # the shortcuts: the slash key puts the focus in the search box, the question mark opens the list
+    page.locator("main").click(position={"x": 4, "y": 4})
+    page.keyboard.press("/")
+    expect(page.locator("#sg-filters input[type=search]")).to_be_focused()
+    page.keyboard.press("Escape")
+    page.keyboard.press("?")
+    expect(page.locator("#sg-shortcuts")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#sg-shortcuts")).to_be_hidden()
+    # leave the search box empty again for the picture
+    page.locator("#sg-filters input[type=search]").fill("")
+    page.wait_for_timeout(600)
+
+
 def inspect(page, manifest, folder, theme):
     import_screens(page, manifest, folder, theme)
     list_screen(page, folder, theme)
@@ -340,7 +421,14 @@ def main():
             }) if route.request.url.startswith(origin + "/") else route.abort())
             page = context.new_page()
             staged = Path(temp) if dest else None
-            if manifest.get("menu"):
+            if manifest.get("components"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    guide = signed.new_page()
+                    for language in ("en", "vi"):
+                        for theme in ("light", "dark"):
+                            components_screens(guide, staged, theme, language, interact=(theme == "light"))
+            elif manifest.get("menu"):
                 for role, assertion in (("admin", os.environ["LG_WORKSPACE_TEST_ASSERTION"]), ("member", os.environ["LG_WORKSPACE_MEMBER_ASSERTION"])):
                     with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
                         signed.route("**/*", signing(origin, assertion))
@@ -355,7 +443,9 @@ def main():
                 for file in sorted(staged.glob("*.png")):
                     (output / file.name).write_bytes(file.read_bytes())
         browser.close()
-    if manifest.get("menu"):
+    if manifest.get("components"):
+        print("Passed: the style guide of the component library in English and Vietnamese, in both themes, with its parts driven.")
+    elif manifest.get("menu"):
         print(f"Passed: the {manifest['mode']} console menu for an administrator and a member in both themes.")
     else:
         print("Passed: import, list, detail, editor, clone, compare, history, status, conflict, audit, export and Etsy copy pages in both themes.")

@@ -59,6 +59,12 @@ Do not use `-DforkCount=0` in this repository: it can change the test working-di
 - Maintain additive `/api/v1` contracts and RFC 7807 errors. Follow the OpenAPI refresh, compatibility report and release-baseline
   sequence in [ADR-022](docs/adr/ADR-022-api-contract-and-compatibility.md) and the detailed conventions.
 - Keep the Console in Spring MVC with Thymeleaf, htmx, shared design tokens and VI/EN messages.
+- A new Console page is built from the component library in `templates/console/components/` (page header, filter bar, data table, selection bar, status chip, empty state, dialog, ...) and its sheet of
+  `static/console/css/` (layers, ADR-065); it writes no markup of its own for what a component does, and what is missing is added to the library and to `/console/_components`, not to the page.
+  Scripts are small ES modules of `static/console/js/`, linked with `?v=${assetVersion}`. See [the design pack](docs/design/README.md#thư-viện-component).
+- Performance budget of a Console request (ADR-065, measured in [docs/deploy-readiness.md](docs/deploy-readiness.md)): server p95 < 500 ms for the list of 100,000 listings, < 400 ms for a listing page, < 800 ms for
+  the home page, HTML < 150 KB, JavaScript < 30 KB per page (transferred), at most 15 SQL statements and no N+1. `api/src/test/.../perf/` counts the statements of the home page, the list and a listing page: a new
+  page or a new query that raises them fails there. A search over listing text needs a trigram index (V62), never a new `ILIKE '%...%'` without one.
 - Follow every rule in the [detailed engineering conventions](docs/agent/conventions.md), including artifacts, evidence and release gates.
 
 ## Document map

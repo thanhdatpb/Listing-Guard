@@ -182,3 +182,23 @@ start-up log warns once. An unknown value stops the start. See the [workspace gu
 - Contract (ADR-022): no `/api/v1` change, so no additive or breaking line; OpenAPI, SDK and MCP are untouched (`./mvnw -B -pl contract-tools verify` is run in the pull request).
 - Not verified: the order and the words of the menu have not been tried by sellers. The Vietnamese menu is held by a test, not photographed. Not measured: the cost of the "New risks" count in the menu on a very large workspace.
   Not run here: the Docker-only tests (see the pull request).
+
+## Console UI foundation and performance budget
+
+[ADR-065](../adr/ADR-065-console-ui-foundation-and-performance-budget.md), V62. No change of `/api/v1`, the SDK, the MCP server, rulesets or `analysisVersion` (`contract-tools` reports nothing to record).
+
+- **Component library** in `templates/console/components/` (page header, breadcrumb, filter bar with `hx-push-url`, data table with sticky header, row selection and bulk bar, pager, skeleton, status chip, empty state,
+  KPI card, tabs, stepper, scope switcher, dialog, drawer, toast, column diff, comment thread, SVG line and column charts with a data table). The workspace list, the classic home page and the seller accounts page use it;
+  the home page of the classic console is byte for byte what it was (the golden files of ADR-064 still pass).
+- **Style guide** at `/console/_components`: off unless `LISTING_GUARD_CONSOLE_STYLE_GUIDE_ENABLED=true` (404 for everyone), then ADMIN only.
+- **CSS in layers** (`tokens, base, layout, components, utilities`) in `static/console/css/`, still served as one file, `/brand/app.css`. The computed style of every element of 17 pages in both themes is unchanged.
+- **Scripts as small ES modules** in `static/console/js/` (`clipboard` replaces `copy.js`, `selection`, `shortcuts`, `dialog`, `unsaved-changes`, `auto-submit`).
+- **Cache and compression.** Console scripts and sheets asked for with the `?v=` of the build are cached for a year (`immutable`), without it they revalidate; the server compresses text (HTML, CSS, JS, SVG) from 1 KB
+  (`LISTING_GUARD_COMPRESSION_ENABLED=false` turns it off; JSON and CSV are not touched). On the measuring machine this costs about 30 ms at the first byte of the 84 KB list page and takes the wire size from 84 KB to 8 KB.
+- **V62**: `pg_trgm` GIN indexes on `workspace_listing.sku` and `title` (live rows) for the search box of the list (p95 227 ms to 63 ms on 100,000 listings), and a partial index of the new risks for the menu number of the workspace mode.
+- **Performance budget** and its measurement (`scripts/seed-perf-data.sh`, `scripts/measure-console-pages.sh`, the statement counter of `api/src/test/.../perf/`); numbers in [deploy-readiness](../deploy-readiness.md#console-hiệu-năng-adr-065).
+- **Setting that changes nothing by default:** `LISTING_GUARD_CONSOLE_HOME_CACHE_TTL` (default `0s`): shares the home page data of a client between the pages it opens within that time (the pilot may set `30s`).
+- Changes you can see at the default settings: the list of the workspace and the seller accounts page are built from components (same ids and functions; the bulk bar has a border and counts the selected rows; a select-all box and
+  the `/` key for the search box are new); the files of the console carry `?v=` in their addresses; the menu number "new risk" of the workspace mode reads an index.
+- Not done here: sort and "select all that match the filter" are in the library but no endpoint uses them yet; the other Console pages stay as they are.
+

@@ -649,3 +649,72 @@ them, so the number of findings says nothing about real listings. Command:
   **Rà lại tài khoản** and read the start and finish times of the run in the history table (or `SELECT started_at, finished_at, total, done FROM workspace_audit_run ORDER BY created_at DESC`);
   read the peak memory with `docker stats` while it runs.
 - **The real USPTO catalog and real listings**, the **ARM64 server**, **real SMTP** and a **browser** (no Playwright run for the new pages).
+
+## Console: hiệu năng (ADR-065)
+
+Ngân sách của một request Console và số đo thật trên máy phát triển. **Một máy duy nhất**: PostgreSQL 16, server Spring Boot và `curl` cùng chạy trong một container cloud, bộ nhớ đệm đã nóng, dữ liệu tổng hợp.
+**Chưa đo** trên Oracle A1 qua Cloudflare Tunnel (xem "Chưa đo" bên dưới).
+
+| Chỉ tiêu | Ngân sách |
+| --- | --- |
+| Danh sách kho, 100.000 listing, p95 phía server (`time_starttransfer`) | < 500 ms |
+| Trang một listing, p95 | < 400 ms |
+| Trang chủ / bảng điều hành, p95 | < 800 ms |
+| HTML của một trang | < 150 KB |
+| JavaScript của một trang | < 30 KB truyền đi (đã nén) |
+| Câu SQL của một request | ≤ 15, không N+1 |
+
+### Cách đo lại
+
+```bash
+eval "$(scripts/test-db-local.sh)"                      # PostgreSQL 16 + pgvector cục bộ, một database mới lg_test_*
+./mvnw -B -pl api -am -DskipTests package
+LISTING_GUARD_CONSOLE_ENABLED=true LISTING_GUARD_CONSOLE_COOKIE_SECURE=false LISTING_GUARD_CONSOLE_BASE_URL=http://localhost:8099 \
+  LISTING_GUARD_WORKSPACE_ENABLED=true LISTING_GUARD_MULTIPART_MAX_FILE_SIZE=25MB LISTING_GUARD_MULTIPART_MAX_REQUEST_SIZE=60MB \
+  SPRING_DATASOURCE_URL=$LG_TEST_JDBC_URL SPRING_DATASOURCE_USERNAME=listingguard SPRING_DATASOURCE_PASSWORD=listingguard SERVER_PORT=8099 \
+  java -jar api/target/listing-guard-api.jar --spring.profiles.active=dev > server.log 2>&1 &   # lần đầu chạy Flyway, tạo schema
+scripts/seed-perf-data.sh                                # 100.000 listing, 30 tài khoản bán, 20.000 lượt kiểm; chỉ client "perfsynth", chỉ trên 127.0.0.1
+scripts/measure-console-pages.sh --url http://localhost:8099 --log server.log --runs 20 --strict
+# chế độ workspace có rà nền: thêm LISTING_GUARD_CONSOLE_MODE=workspace LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=true LISTING_GUARD_WORKSPACE_AUDIT_AUTO_START=false
+```
+
+Đăng nhập là link của profile `dev` trong log (đúng cách các script trình duyệt đăng nhập); mỗi email chỉ được xin link 5 lần trong 15 phút, nên khi đo nhiều lần liên tiếp thì
+`DELETE FROM console_login_rate_limit` ở database đo (bảng của database tạm này, không phải của client thật).
+
+### Số đo (2026-11-28, 100.000 listing, 30 tài khoản, 20 lần mỗi trang, p50 / p95 ms)
+
+"Trước" là `main` (không chỉ mục trigram, không nén); "sau" là nhánh này, lần đo thứ hai sau khi làm nóng. Hai cột sau là hai lần đo của cùng bản build, để thấy độ nhiễu của máy (khoảng ±20 ms).
+
+| Trang | Trước | Sau, lần 1 | Sau, lần 2 | Ngân sách |
+| --- | --- | --- | --- | --- |
+| Trang chủ | 51 / 65 | 53 / 62 | 70 / 88 | < 800 |
+| Danh sách (trang 1) | 79 / 91 | 111 / 125 | 127 / 155 | < 500 |
+| Danh sách, tìm "amber mug" | **180 / 227** | **57 / 63** | **68 / 95** | < 500 |
+| Danh sách, lọc trạng thái + sàn | 22 / 27 | 50 / 65 | 55 / 74 | < 500 |
+| Danh sách, **trang cuối** (offset 99.950) | 297 / 349 | 308 / 336 | 342 / 413 | < 500 |
+| Một listing | 18 / 26 | 24 / 43 | 24 / 31 | < 400 |
+| Tài khoản bán và template (30 tài khoản) | 35 / 44 | 62 / 86 | 54 / 80 | không có |
+| Thống kê / Khoá API | 14 / 18; 10 / 12 | 16 / 22; 15 / 17 | 18 / 24; 16 / 22 | không có |
+
+- **Tìm kiếm nhanh hơn 3 đến 4 lần** nhờ V62 (`COUNT` từ 94 ms xuống 0,3 ms, trang từ 61 ms xuống 4 ms trong `EXPLAIN ANALYZE`); từ khoá dưới ba chữ vẫn quét bảng (95 ms ở `COUNT`).
+- **Danh sách và các trang khác chậm hơn khoảng 30 ms: đó là nén gzip, không phải template.** Trên cùng bản build, danh sách trang 1 là 81 / 100 ms nếu client không xin gzip và 110 / 129 ms nếu có; gzip đưa trang 84 KB xuống
+  8 KB. Nén thêm 30 ms ở byte đầu (Tomcat nén trước khi gửi byte đầu) và bớt 76 KB ở dây: với mạng 5 Mbps là khoảng 120 ms. Cloudflare cũng nén ở cạnh biên; nếu thấy 30 ms đáng kể hơn dây, tắt bằng
+  `LISTING_GUARD_COMPRESSION_ENABLED=false`. Mọi chỉ tiêu vẫn nằm trong ngân sách với nén bật.
+- **Trang cuối** (tệ nhất của OFFSET) p95 336–413 ms < 500: **giữ OFFSET, không dùng keyset** (ADR-065 §6). Ở SQL: trang 229 ms + `COUNT` 44 ms (`EXPLAIN ANALYZE`, trước khi nén); đây là chỗ gần ngân sách nhất. Nửa triệu listing trên máy này sẽ vượt.
+- **Chế độ workspace có rà nền** (menu đếm "rủi ro mới" ở mọi trang): thêm khoảng 25 ms mỗi trang (home 120 / 146, danh sách 141 / 162, trang cuối 342 / 387, một listing 50 / 67, Khoá API 40 / 50). Trước khi có chỉ mục
+  `ix_workspace_listing_audit_new_risk` cùng bản build thêm khoảng 70 ms (nó đếm trạng thái của cả 100.000 listing ở mọi trang). Phần còn lại là PostgreSQL chọn hash join với quét bảng cho 2.380 dòng "rủi ro mới" (25 ms);
+  chưa tối ưu thêm.
+- **HTML**: 18–85 KB cho trang listing và danh sách; **trang tài khoản bán với 30 tài khoản là 129 KB (136 KB trước), gần ngưỡng 150 KB**: mỗi tài khoản là một thẻ và một bảng template. Cần phân trang hoặc thu gọn nếu
+  số tài khoản tăng gấp đôi. Nén: 129 KB còn 7 KB.
+- **JavaScript truyền đi**: trang danh sách 19 KB (htmx 17 KB nén + `selection.js` và `shortcuts.js`), các trang khác 1–5 KB; cả hai dưới 30 KB. Chưa nén, htmx một mình là 50 KB.
+- **Câu SQL** (`api/src/test/.../perf/`, đếm qua `DataSource`, in ở log của build): danh sách 8 câu (classic) hoặc 10 (workspace có rà nền) dù trang có 12 hay 50 dòng và dù có lọc (không N+1); trang một listing 12–13 (classic)
+  hoặc 14 (listing cha) và **15 (listing con) ở chế độ workspace có rà nền: đúng ngưỡng**, từ 16 trước khi `ConsoleAccountRoles.account` nhớ kết quả trong một request. **Trang chủ gửi 25 câu (28 ở chế độ workspace có rà nền):
+  vượt 15.** Lý do là báo cáo sức khỏe 8 tuần (14 câu gộp). Với `LISTING_GUARD_CONSOLE_HOME_CACHE_TTL=30s` lần mở thứ hai trong 30 giây gửi 7 câu (test giữ ≤ 15). Mặc định là `0s`.
+- Số đo `history` có lần p95 1,4 s ở một lần đo đầu (p50 ~110 ms): một lần dừng của JVM hoặc của PostgreSQL trên máy đo, chỉ thấy ở lần đầu của mỗi bản build; chưa tìm nguyên nhân, trang này không thuộc ngân sách.
+
+### Chưa đo
+
+- Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.
+- Dữ liệu thật của HappyC (kích thước `title`, số cột trong `data`, số lượt kiểm thực): dữ liệu tổng hợp có tiêu đề ~40 ký tự và `data` hai khoá.
+- Bộ nhớ của JVM khi 30 người dùng cùng mở danh sách; bộ đệm trang chủ (`home-cache-ttl`) chưa chạy ở tải thật.
+- Trình duyệt thật đo thời gian vẽ (LCP, INP): chưa có. Ngân sách ở đây chỉ là phía server, kích thước và số câu SQL.
