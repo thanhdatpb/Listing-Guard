@@ -505,16 +505,25 @@ public class WorkspaceListings {
         Filtered filtered = filtered(clientId, filter, check);
         String from = filtered.from();
         List<Object> args = filtered.args();
-        long total = jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT 1" + from + " GROUP BY a.id, " + FAMILY_KEY + ") families", Long.class, args.toArray());
         int safePage = Math.max(0, page);
         List<Object> pageArgs = new ArrayList<>(args);
         pageArgs.add(PAGE_SIZE);
         pageArgs.add((long) safePage * PAGE_SIZE);
-        List<FamilyHead> items = jdbc.query("SELECT a.id AS account_id, a.name AS account_name, a.marketplace, " + FAMILY_KEY + " AS fam" + from
+        // the count of families comes with the page (a window over the grouped rows), so the listings are read and grouped once, not twice
+        long[] total = {-1};
+        List<FamilyHead> items = jdbc.query("SELECT a.id AS account_id, a.name AS account_name, a.marketplace, " + FAMILY_KEY + " AS fam, COUNT(*) OVER () AS total" + from
                 + " GROUP BY a.id, a.name, a.marketplace, " + FAMILY_KEY + " ORDER BY a.marketplace, lower(a.name), a.id, " + FAMILY_KEY + " LIMIT ? OFFSET ?",
-                (rs, n) -> new FamilyHead(rs.getObject("account_id", UUID.class), rs.getString("account_name"), Marketplace.valueOf(rs.getString("marketplace")),
-                        rs.getString("fam")), pageArgs.toArray());
-        return new Page<>(items, total, safePage, PAGE_SIZE);
+                (rs, n) -> {
+                    total[0] = rs.getLong("total");
+                    return new FamilyHead(rs.getObject("account_id", UUID.class), rs.getString("account_name"), Marketplace.valueOf(rs.getString("marketplace")),
+                            rs.getString("fam"));
+                }, pageArgs.toArray());
+        if (items.isEmpty()) {
+            // a page past the end (or no family at all) has no row to carry the count
+            total[0] = safePage == 0 ? 0 : jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT 1" + from + " GROUP BY a.id, " + FAMILY_KEY + ") families", Long.class,
+                    args.toArray());
+        }
+        return new Page<>(items, total[0], safePage, PAGE_SIZE);
     }
 
     /**

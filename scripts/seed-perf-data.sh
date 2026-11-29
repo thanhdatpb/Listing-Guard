@@ -185,7 +185,7 @@ tpl AS (
 INSERT INTO workspace_listing (client_id, account_id, template_id, sku, parent_sku, role, title, data, fields, content_hash, owner_account_id, status, source)
 SELECT b.client_id, b.account_id, b.template_id, b.sku, CASE WHEN b.g = 0 THEN NULL ELSE 'PERF-BIG-P' END, CASE WHEN b.g = 0 THEN 'PARENT' ELSE 'CHILD' END,
        'Synthetic Jersey ' || b.color || ' ' || b.size,
-       jsonb_build_object('item_sku', b.sku, 'parent_sku', CASE WHEN b.g = 0 THEN NULL ELSE 'PERF-BIG-P' END, 'item_name', 'Synthetic Jersey ' || b.color || ' ' || b.size,
+       jsonb_strip_nulls(jsonb_build_object('item_sku', b.sku, 'parent_sku', CASE WHEN b.g = 0 THEN NULL ELSE 'PERF-BIG-P' END, 'item_name', 'Synthetic Jersey ' || b.color || ' ' || b.size,
               'bullet_point1', 'Soft synthetic fabric that keeps its shape wash after wash, for every season. ' || repeat('Invented words. ', 4),
               'bullet_point2', 'Made up of invented words only, in a cut that fits most people, with a size table. ' || repeat('Invented words. ', 4),
               'bullet_point3', 'Colour ' || b.color || ' and size ' || b.size || '. ' || repeat('Invented words. ', 6),
@@ -193,7 +193,7 @@ SELECT b.client_id, b.account_id, b.template_id, b.sku, CASE WHEN b.g = 0 THEN N
               'bullet_point5', 'A gift for anyone who likes synthetic things. ' || repeat('Invented words. ', 5),
               'product_description', repeat('A synthetic jersey made of invented words for the measurement of a page. ', 22),
               'generic_keywords', 'synthetic jersey invented words size colour gift shirt sport team fan fabric soft',
-              'standard_price', '24.90', 'quantity', '25', 'color_name', b.color, 'size_name', b.size),
+              'standard_price', '24.90', 'quantity', '25', 'color_name', b.color, 'size_name', b.size)),
        jsonb_build_object('title', 'Synthetic Jersey ' || b.color || ' ' || b.size, 'sku', b.sku),
        encode(sha256(convert_to(b.sku, 'UTF8')), 'hex'),
        (SELECT id FROM account WHERE client_id = b.client_id AND email = 'perf-owner-1@example.test'), 'DRAFT', 'IMPORT'
