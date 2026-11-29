@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{workspace.fexport.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/family-export.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The export of whole sets by scope (ADR-070 §4): the rows of each scope with their number, the rows that go grouped by set with why, the rows the gate holds back apart, and the
+     file. The dialog of the page of a set and of the screen of changes load "body" (htmx); without a script this is a page and every choice is a button. Every value goes through
+     th:text or th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="family-export-page">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.fexport.title}, subtitle=null, crumb=null, trail=null, actions=null)}"></th:block>
+    <div th:replace="~{::exportDialog}"></div>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+
+<th:block th:remove="all">
+    <div id="family-export-body" th:fragment="exportDialog">
+        <p class="lg-banner lg-banner--warning" id="fexport-fatal" role="alert" th:if="${fatal != null}" th:text="${fatal}"></p>
+        <th:block th:if="${fatal == null}">
+            <p class="lg-banner lg-banner--warning" id="fexport-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+            <form method="post" id="fexport-form" th:action="@{/console/workspace/families/export}"
+                  th:attr="hx-post=@{/console/workspace/families/export},hx-trigger='change',hx-target='#family-export-body',hx-swap='outerHTML',data-i18n-done=#{workspace.fexport.done('{n}')},data-i18n-redo=#{workspace.fexport.redo},data-i18n-failed=#{workspace.fexport.failed}">
+                <input type="hidden" name="member" th:each="m : ${members}" th:value="${m}">
+                <input type="hidden" name="shown" value="1">
+                <input type="hidden" name="escapeShown" value="1" th:if="${workspaceMode}">
+                <input type="hidden" name="confirm" th:value="${exportable}">
+                <p class="lg-text-muted" th:text="#{workspace.fexport.sets(${plan.families().size()}, ${account.name()})}"></p>
+
+                <fieldset class="lg-field" id="fexport-scopes">
+                    <legend class="lg-field__label" th:text="#{workspace.fexport.scope.legend}"></legend>
+                    <label class="lg-check" th:each="s : ${scopes}"><input type="radio" name="scope" th:value="${s.code()}" th:checked="${s.checked()}"> <span th:text="${s.label() + ' — ' + #messages.msg('workspace.fexport.rows', s.rows())}"></span></label>
+                </fieldset>
+
+                <fieldset class="lg-field" id="fexport-kind">
+                    <legend class="lg-field__label" th:text="#{workspace.fexport.kind.legend}"></legend>
+                    <label class="lg-check"><input type="radio" name="kind" value="BULK" th:checked="${options.kind().name() == 'BULK'}"> <span th:text="#{workspace.fexport.kind.bulk}"></span></label>
+                    <label class="lg-check"><input type="radio" name="kind" value="CUSTOM" th:checked="${options.kind().name() == 'CUSTOM'}"> <span th:text="#{workspace.fexport.kind.custom}"></span></label>
+                    <p class="lg-field__hint" th:if="${options.kind().name() == 'CUSTOM'}" th:text="#{workspace.fexport.kind.custom.hint}"></p>
+                </fieldset>
+
+                <div class="lg-field">
+                    <label class="lg-check"><input type="checkbox" name="withParent" value="1" th:checked="${options.withParent()}"> <span th:text="#{workspace.fexport.parent}"></span></label>
+                    <label class="lg-check" th:if="${options.kind().name() == 'BULK'}"><input type="checkbox" name="withStopped" value="1" th:checked="${options.withStopped()}" th:disabled="${!operationColumn}"> <span th:text="#{workspace.fexport.stopped(${plan.stoppedPending()})}"></span></label>
+                    <p class="lg-field__hint" th:if="${!operationColumn and options.kind().name() == 'BULK'}" th:text="#{workspace.fexport.operation.none}"></p>
+                </div>
+
+                <div class="lg-field" id="fexport-operation" th:if="${operationColumn and options.kind().name() == 'BULK'}">
+                    <label class="lg-field__label" for="fexport-update" th:text="#{workspace.fexport.update.label}"></label>
+                    <input class="lg-input" type="text" id="fexport-update" name="updateValue" autocomplete="off" maxlength="60" th:value="${options.updateValue()}" th:placeholder="#{workspace.fexport.update.placeholder}">
+                    <label class="lg-field__label" for="fexport-delete" th:if="${options.withStopped()}" th:text="#{workspace.fexport.delete.label}"></label>
+                    <input class="lg-input" type="text" id="fexport-delete" name="deleteValue" autocomplete="off" maxlength="60" th:if="${options.withStopped()}" th:value="${options.deleteValue()}">
+                    <p class="lg-field__hint"><span class="lg-chip lg-chip--audit lg-chip--audit-info"><span th:text="#{workspace.fexport.unverified}"></span></span> <span th:text="#{workspace.fexport.operation.hint}"></span></p>
+                </div>
+
+                <fieldset class="lg-field" id="fexport-medium" th:if="${!media.isEmpty()}">
+                    <legend class="lg-field__label" th:text="#{workspace.fexport.format.legend}"></legend>
+                    <label class="lg-check" th:each="m : ${media}"><input type="radio" name="medium" th:value="${m.code()}" th:checked="${m.code() == medium}" th:disabled="${m.disabled()}"> <span th:text="${m.label()}"></span></label>
+                    <th:block th:if="${medium == 'TXT'}">
+                        <label class="lg-field__label" for="fexport-encoding" th:text="#{workspace.export.encoding}"></label>
+                        <select class="lg-select" id="fexport-encoding" name="encoding"><option th:each="e : ${encodings}" th:value="${e.code()}" th:selected="${e.code() == encoding}" th:text="${e.label()}"></option></select>
+                    </th:block>
+                    <label class="lg-check" th:if="${medium == 'CLIPBOARD'}"><input type="checkbox" name="withHeader" value="1" th:checked="${options.withHeader()}"> <span th:text="#{workspace.export.withheader}"></span></label>
+                    <label class="lg-check" th:if="${medium == 'CLIPBOARD' and workspaceMode}"><input type="checkbox" name="escape" value="1" th:checked="${options.escapeFormulas()}"> <span th:text="#{workspace.export.escape}"></span></label>
+                    <label class="lg-check"><input type="checkbox" name="checkValues" value="1" th:checked="${options.checkValues()}"> <span th:text="#{workspace.export.checkvalues}"></span></label>
+                </fieldset>
+
+                <ul class="lg-plain" id="fexport-problems" role="alert" th:if="${!problems.isEmpty()}"><li th:each="p : ${problems}" th:text="${p}"></li></ul>
+
+                <section class="lg-section" id="fexport-rows" aria-labelledby="fexport-rows-title" aria-live="polite">
+                    <h3 id="fexport-rows-title" class="lg-card__title" th:text="#{workspace.fexport.rows.title(${plan.selected()})}"></h3>
+                    <p class="lg-text-muted" th:if="${sets.isEmpty()}" th:text="#{workspace.fexport.rows.none}"></p>
+                    <div class="lg-section" th:each="set : ${sets}">
+                        <h4 class="lg-field__label"><a th:href="${set.href()}"><code class="lg-code" th:text="${set.parentSku()}"></code></a> <span class="lg-text-muted" th:text="#{workspace.fexport.rows(${set.rows().size()})}"></span></h4>
+                        <ul class="lg-plain" th:id="${'fexport-set-' + set.parentSku()}">
+                            <li th:each="r : ${set.rows()}"><a th:href="${r.href()}"><code class="lg-code" th:text="${r.sku()}"></code></a>
+                                <span class="lg-chip lg-chip--audit" th:classappend="${r.why() == 'stopped'} ? 'lg-chip--audit-warning' : (${r.why() == 'issue'} ? 'lg-chip--audit-warning' : 'lg-chip--audit-info')"><span th:text="${r.whyLabel()}"></span></span>
+                                <span class="lg-small lg-text-muted lg-wrap" th:text="${#strings.abbreviate(r.title() == null ? '' : r.title(), 70)}" th:title="${r.title()}"></span></li>
+                        </ul>
+                    </div>
+                </section>
+
+                <section class="lg-section" id="fexport-held" aria-labelledby="fexport-held-title" th:if="${!held.isEmpty()}">
+                    <h3 id="fexport-held-title" class="lg-card__title" th:text="#{workspace.fexport.held.title(${held.size()})}"></h3>
+                    <p class="lg-text-muted" th:text="#{workspace.fexport.held.text}"></p>
+                    <ul class="lg-plain">
+                        <li th:each="h : ${held}"><a th:if="${h.href() != null}" th:href="${h.href()}"><code class="lg-code" th:text="${h.sku()}"></code></a><code class="lg-code" th:if="${h.href() == null}" th:text="${h.sku()}"></code>
+                            <span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="${h.reason()}"></span></span>
+                            <span class="lg-small" th:text="${#strings.listJoin(h.blocks(), ', ')}"></span></li>
+                    </ul>
+                </section>
+
+                <ul class="lg-listing__facts lg-fam-flat" id="fexport-facts" th:if="${plan.preview() != null}">
+                    <li th:if="${untrademarked > 0}" th:text="#{workspace.export.n.untrademarked} + ': ' + ${untrademarked}"></li>
+                    <li th:if="${uncatalogued > 0}" th:text="#{workspace.export.n.uncatalogued} + ': ' + ${uncatalogued}"></li>
+                    <li th:if="${opened > 0}" th:text="#{workspace.export.n.opened} + ': ' + ${opened}"></li>
+                    <li th:if="${missingCustom > 0}" th:text="#{workspace.export.n.nocustom} + ': ' + ${missingCustom}"></li>
+                </ul>
+                <p class="lg-text-muted" id="fexport-gate" th:if="${plan.preview() != null and !gateOn}" th:text="#{workspace.status.gate.off}"></p>
+                <p class="lg-text-muted" id="fexport-audit" th:if="${plan.preview() != null and !auditOn}" th:text="#{workspace.status.audit.off}"></p>
+
+                <div class="lg-actions">
+                    <button type="submit" class="lg-btn" id="fexport-refresh" name="step" value="preview" th:text="#{workspace.fexport.refresh}"></button>
+                    <button type="submit" class="lg-btn lg-btn--primary" id="fexport-go" name="step" value="export" th:disabled="${!canExport}" th:text="#{workspace.fexport.go(${exportable})}"></button>
+                </div>
+            </form>
+        </th:block>
+    </div>
+</th:block>
+</body>
+</html>

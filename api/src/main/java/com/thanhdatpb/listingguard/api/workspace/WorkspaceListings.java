@@ -772,6 +772,26 @@ public class WorkspaceListings {
                         rs.getObject("changed_at", OffsetDateTime.class).toInstant()), clientId, listingId, version).stream().findFirst();
     }
 
+    /** A kept version of a listing: its number, what changed it and its columns. */
+    public record Past(long version, ChangeKind kind, Map<String, String> data) {
+    }
+
+    /**
+     * The kept versions (the history keeps the newest {@code history-keep}) of these listings, newest first, by listing id. One statement for all of them: a screen that
+     * compares each listing with the version it was exported in (ADR-070 §5) reads them once.
+     */
+    public Map<UUID, List<Past>> pasts(UUID clientId, Collection<UUID> listingIds) {
+        Map<UUID, List<Past>> found = new HashMap<>();
+        List<UUID> all = new ArrayList<>(listingIds);
+        for (int from = 0; from < all.size(); from += 1000) {
+            jdbc.query("SELECT listing_id, version, change_kind, data::text AS data FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?) "
+                    + "ORDER BY listing_id, id DESC", (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.computeIfAbsent(rs.getObject("listing_id", UUID.class),
+                    k -> new ArrayList<>()).add(new Past(rs.getLong("version"), ChangeKind.valueOf(rs.getString("change_kind")), json.stringMap(rs.getString("data")))),
+                    clientId, all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new));
+        }
+        return found;
+    }
+
     /** The kinds of change that put content into a listing from inside the workspace rather than from a sheet. */
     static final List<String> WORKSPACE_KINDS = List.of("EDIT", "NEW", "CLONE", "RESTORE");
 
@@ -896,6 +916,70 @@ public class WorkspaceListings {
     public long countCustomizations(UUID clientId, UUID accountId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_customization WHERE client_id = ? AND account_id = ?", Long.class, clientId,
                 accountId);
+    }
+
+    // ---------------------------------------------------------------- added, stopped and exported again (V67, ADR-070)
+
+    /** The marks of a listing that say what has not been exported yet: when it was added to a set, when it was stopped, and what its last export was. */
+    public record Marks(UUID id, Instant addedAt, Instant discontinuedAt, Instant exportedAt, String exportedHash, String contentHash, ListingStatus status) {
+    }
+
+    /** The marks of these listings, by id; a listing of another client or a deleted one is absent. */
+    public Map<UUID, Marks> marks(UUID clientId, Collection<UUID> ids) {
+        Map<UUID, Marks> found = new HashMap<>();
+        List<UUID> all = new ArrayList<>(ids);
+        for (int from = 0; from < all.size(); from += 1000) {
+            jdbc.query("SELECT id, added_at, discontinued_at, exported_at, exported_hash, content_hash, status FROM workspace_listing WHERE client_id = ? "
+                    + "AND id = ANY (?) AND deleted_at IS NULL", (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(rs.getObject("id", UUID.class),
+                    new Marks(rs.getObject("id", UUID.class), instant(rs.getObject("added_at", OffsetDateTime.class)),
+                            instant(rs.getObject("discontinued_at", OffsetDateTime.class)), instant(rs.getObject("exported_at", OffsetDateTime.class)),
+                            rs.getString("exported_hash"), rs.getString("content_hash"), ListingStatus.valueOf(rs.getString("status")))), clientId,
+                    all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new));
+        }
+        return found;
+    }
+
+    /** Marks listings that were just written as children added to a set that exists, and ties their first history entry to the save of the family. The caller holds the transaction. */
+    public void markAdded(UUID clientId, Collection<UUID> ids, UUID familySaveId) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        UUID[] array = ids.toArray(UUID[]::new);
+        jdbc.update("UPDATE workspace_listing SET added_at = ? WHERE client_id = ? AND id = ANY (?)", Timestamp.from(clock.instant()), clientId, array);
+        if (familySaveId != null) {
+            jdbc.update("UPDATE workspace_listing_history SET family_save_id = ? WHERE client_id = ? AND listing_id = ANY (?) AND family_save_id IS NULL",
+                    familySaveId, clientId, array);
+        }
+    }
+
+    /**
+     * Stops a listing (a child of a set that is not sold any more), or takes the stop back: sets or clears {@code discontinued_at}, guarded by the version, with a STATUS
+     * entry in its history. The listing is never deleted. False when it changed meanwhile or is gone.
+     */
+    public boolean stop(UUID clientId, UUID listingId, boolean stopped, long expectedVersion, UUID changedBy, UUID familySaveId) {
+        int changed = jdbc.update("UPDATE workspace_listing SET discontinued_at = ?, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? "
+                + "AND version = ? AND deleted_at IS NULL", stopped ? Timestamp.from(clock.instant()) : null, Timestamp.from(clock.instant()), listingId, clientId,
+                expectedVersion);
+        if (changed == 1) {
+            snapshot(clientId, listingId, ChangeKind.STATUS, changedBy, familySaveId);
+        }
+        return changed == 1;
+    }
+
+    /**
+     * A listing leaves the workspace in a file of a whole set (ADR-070 §4): a listing that is "ready to export" moves to {@code to} like {@link #release}; one that is
+     * exported or live keeps its status and gets the time and the hash of this export, so what has not been exported yet is counted from here. Guarded by the version;
+     * stamps {@code exported_at}, bumps the version and records an EXPORT entry. False when it is none of the three statuses or changed meanwhile.
+     */
+    public boolean exportRow(UUID clientId, UUID listingId, ListingStatus to, long expectedVersion, UUID changedBy) {
+        Timestamp now = Timestamp.from(clock.instant());
+        int changed = jdbc.update("UPDATE workspace_listing SET status = CASE WHEN status = 'READY_TO_EXPORT' THEN ? ELSE status END, exported_at = ?, "
+                + "exported_hash = content_hash, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
+                + "AND status IN ('READY_TO_EXPORT', 'EXPORTED', 'LIVE') AND deleted_at IS NULL", to.name(), now, now, listingId, clientId, expectedVersion);
+        if (changed == 1) {
+            snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
+        }
+        return changed == 1;
     }
 
     /** Takes the lock that serializes the writes of one seller account until the transaction ends (ADR-059). */

@@ -28,11 +28,22 @@ public final class ProjectSettings {
     /** Whether a person may approve their own listing (the review flow of a later change reads it; this change only stores it). */
     public static final String REVIEW_SELF_APPROVE = "review.self-approve";
 
+    /**
+     * The pattern of the SKU of a parent and of a child of a project (ADR-070): text with tokens ({@code {BRAND}{MM}{YY}{SEQ:2}}, {@code {PARENT}N{CHILD}}); empty means
+     * the project has none and a SKU is typed or made the way it always was. They are settings of the project but are not in {@link #all()}: the SKU patterns have a
+     * page of their own (with the tokens, the preview and the checks) and the generic list of settings does not show them.
+     */
+    public static final String SKU_PARENT_PATTERN = "sku.parent-pattern";
+    public static final String SKU_CHILD_PATTERN = "sku.child-pattern";
+
     private static final Map<String, Definition> KNOWN = new LinkedHashMap<>();
+    private static final Map<String, Definition> PATTERNS = new LinkedHashMap<>();
 
     static {
         add(new Definition(EXPORT_PERMISSION, Type.ENUM, OWNER_AFTER_APPROVAL, List.of(OWNER_AFTER_APPROVAL, LEAD_ONLY, ANY_SELLER)));
         add(new Definition(REVIEW_SELF_APPROVE, Type.BOOLEAN, "false", List.of()));
+        PATTERNS.put(SKU_PARENT_PATTERN, new Definition(SKU_PARENT_PATTERN, Type.STRING, "", List.of()));
+        PATTERNS.put(SKU_CHILD_PATTERN, new Definition(SKU_CHILD_PATTERN, Type.STRING, "", List.of()));
     }
 
     private ProjectSettings() {
@@ -47,7 +58,8 @@ public final class ProjectSettings {
     }
 
     public static Optional<Definition> find(String key) {
-        return Optional.ofNullable(KNOWN.get(key));
+        Definition known = KNOWN.get(key);
+        return Optional.ofNullable(known != null ? known : PATTERNS.get(key));
     }
 
     /** The value as it is stored for this definition, or empty when the text does not fit its type. */

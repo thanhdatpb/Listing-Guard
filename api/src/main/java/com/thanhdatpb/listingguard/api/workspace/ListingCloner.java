@@ -111,6 +111,19 @@ public class ListingCloner {
         this.access = access;
     }
 
+    /** The SKU patterns of the projects (ADR-070); null while the variations are off, and then the SKU modes are the ones of ADR-062. */
+    private org.springframework.beans.factory.ObjectProvider<CloneSkuPatterns> skuPatterns;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSkuPatterns(org.springframework.beans.factory.ObjectProvider<CloneSkuPatterns> skuPatterns) {
+        this.skuPatterns = skuPatterns;
+    }
+
+    /** The patterns of the projects, when they are on. */
+    public java.util.Optional<CloneSkuPatterns> patterns() {
+        return skuPatterns == null ? java.util.Optional.empty() : java.util.Optional.ofNullable(skuPatterns.getIfAvailable());
+    }
+
     private Map<UUID, Listing> visible(Actor actor, java.util.Collection<UUID> ids) {
         return access == null ? listings.findMany(actor.clientId(), ids) : access.listings(actor, ids);
     }
@@ -130,7 +143,7 @@ public class ListingCloner {
 
     /** What the clone would write, with every problem; nothing is written. */
     public Preview preview(Actor actor, Request request) {
-        return prepare(actor, request).preview;
+        return prepare(actor, request, false).preview;
     }
 
     /** The working state of one reading of a request. */
@@ -144,7 +157,7 @@ public class ListingCloner {
         boolean etsy;
     }
 
-    private Prepared prepare(Actor actor, Request request) {
+    private Prepared prepare(Actor actor, Request request, boolean take) {
         Prepared prep = new Prepared();
         List<String> problems = new ArrayList<>();
         Map<UUID, Listing> loaded = visible(actor, new LinkedHashSet<>(request.listingIds()));
@@ -230,8 +243,13 @@ public class ListingCloner {
         // the SKUs
         List<Item> items = new ArrayList<>();
         List<String> skus = new ArrayList<>();
-        for (int i = 0; i < sources.size(); i++) {
-            skus.add(request.sku().apply(sources.get(i).id(), sources.get(i).sku(), i));
+        if (request.sku().mode() == SkuPlan.Mode.PROJECT) {
+            // ADR-070 §2: the patterns of the project of the target account; the counter of the sets is only taken by the write
+            skus.addAll(patterns().orElseThrow(() -> new WorkspaceException("sku.pattern.none")).forClone(actor, target, sources, take));
+        } else {
+            for (int i = 0; i < sources.size(); i++) {
+                skus.add(request.sku().apply(sources.get(i).id(), sources.get(i).sku(), i));
+            }
         }
         Map<String, Existing> taken = listings.existing(actor.clientId(), target.id(), skus.stream().filter(s -> !s.isEmpty()).toList());
         Map<String, Integer> times = new HashMap<>();
@@ -404,7 +422,7 @@ public class ListingCloner {
     public List<Listing> clone(Actor actor, Request request) {
         SellerAccount targetAccount = accounts.find(actor.clientId(), request.targetAccountId()).orElseThrow(() -> new WorkspaceException("account.unknown"));
         listings.lockAccount(targetAccount.id());
-        Prepared prep = prepare(actor, request);
+        Prepared prep = prepare(actor, request, true);
         if (!prep.preview.canWrite()) {
             throw new WorkspaceException("clone.invalid");
         }

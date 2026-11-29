@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{sku.pattern.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/sku-pattern.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The SKU patterns of a project (ADR-070 §1): the pattern of a parent and of a child, the chips that put a token in a field, what is wrong with a pattern under its field,
+     the next three SKUs, and the explanation of the tokens in a drawer. The fields ask for the preview on each change (htmx) and, without a script, the Preview button asks
+     the same thing. Every value is printed with th:text or th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('projects')}"></header>
+<main class="lg-page" id="sku-pattern-page">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{sku.pattern.title}, subtitle=${project.name()}, crumb=null, trail=${trail}, actions=~{::headerActions})}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <form class="lg-form" id="sku-pattern-form" method="post" th:action="@{/console/projects/{id}/sku-patterns(id=${project.id()})}"
+          th:attr="hx-post=@{/console/projects/{id}/sku-patterns/preview(id=${project.id()})},hx-trigger='input changed delay:300ms, change',hx-target='#sku-pattern-feedback',hx-swap='outerHTML'">
+        <p class="lg-text-muted" th:text="#{sku.pattern.intro}"></p>
+
+        <div class="lg-field" id="sku-parent-field">
+            <label class="lg-field__label" for="sku-parent" th:text="#{sku.pattern.parent}"></label>
+            <input class="lg-input" type="text" id="sku-parent" name="parent" autocomplete="off" spellcheck="false" th:value="${parent.text()}" th:attr="maxlength=${patternMax},aria-describedby='sku-parent-hint sku-parent-problems'" th:readonly="${!canSave}">
+            <div class="lg-actions" role="group" th:attr="aria-label=#{sku.pattern.chips}" th:if="${canSave}">
+                <button type="button" class="lg-btn lg-btn--small" th:each="t : ${tokens}" th:unless="${t == '{PARENT}' or t == '{CHILD}'}" data-sku-token th:attr="data-sku-token=${t},data-sku-target='sku-parent'" th:text="${t}"></button>
+                <button type="button" class="lg-btn lg-btn--small lg-btn--link" data-sku-example th:attr="data-sku-example=${exampleParent},data-sku-target='sku-parent'" th:text="#{sku.pattern.example}"></button>
+            </div>
+            <p class="lg-field__hint" id="sku-parent-hint" th:text="#{sku.pattern.parent.hint}"></p>
+        </div>
+
+        <div class="lg-field" id="sku-child-field">
+            <label class="lg-field__label" for="sku-child" th:text="#{sku.pattern.child}"></label>
+            <input class="lg-input" type="text" id="sku-child" name="child" autocomplete="off" spellcheck="false" th:value="${child.text()}" th:attr="maxlength=${patternMax},aria-describedby='sku-child-hint sku-child-problems'" th:readonly="${!canSave}">
+            <div class="lg-actions" role="group" th:attr="aria-label=#{sku.pattern.chips}" th:if="${canSave}">
+                <button type="button" class="lg-btn lg-btn--small" th:each="t : ${tokens}" th:if="${t == '{PARENT}' or t == '{CHILD}' or t == '{BRAND}'}" data-sku-token th:attr="data-sku-token=${t},data-sku-target='sku-child'" th:text="${t}"></button>
+                <button type="button" class="lg-btn lg-btn--small lg-btn--link" data-sku-example th:attr="data-sku-example=${exampleChild},data-sku-target='sku-child'" th:text="#{sku.pattern.example}"></button>
+            </div>
+            <p class="lg-field__hint" id="sku-child-hint" th:text="#{sku.pattern.child.hint}"></p>
+        </div>
+
+        <div class="lg-field" th:if="${!brands.isEmpty()}">
+            <label class="lg-field__label" for="sku-brand" th:text="#{sku.pattern.brand}"></label>
+            <select class="lg-select" id="sku-brand" name="brand">
+                <option th:each="b : ${brands}" th:value="${b.id()}" th:selected="${b.id() == brandId}" th:text="${b.name() + ' (' + b.code() + ')'}"></option>
+            </select>
+        </div>
+
+        <div th:replace="~{::feedback}"></div>
+
+        <div class="lg-actions">
+            <button type="submit" class="lg-btn lg-btn--primary" id="sku-pattern-save" th:if="${canSave}" th:text="#{sku.pattern.save}"></button>
+            <button type="submit" class="lg-btn" id="sku-pattern-preview" th:formaction="@{/console/projects/{id}/sku-patterns/preview(id=${project.id()})}" th:text="#{sku.pattern.preview.button}"></button>
+            <a class="lg-btn" th:href="@{/console/projects/{id}(id=${project.id()})}" th:text="#{project.back}"></a>
+        </div>
+        <p class="lg-text-muted" th:if="${!canSave}" th:text="#{sku.pattern.readonly}"></p>
+    </form>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:replace="~{console/components/overlay :: drawerPanel('sku-tokens-drawer', #{sku.pattern.tokens.title}, ~{::tokensBody}, null)}"></th:block>
+
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions">
+        <button type="button" class="lg-btn" id="sku-tokens-open" data-dialog-open="sku-tokens-drawer" th:text="#{sku.pattern.tokens.open}"></button>
+    </th:block>
+
+    <!-- What is under the fields: the problems of each pattern and the next SKUs. It is the live region the preview replaces. -->
+    <div id="sku-pattern-feedback" aria-live="polite" th:fragment="feedback">
+        <ul class="lg-plain" id="sku-parent-problems" th:if="${!parent.problems().isEmpty()}">
+            <li th:each="p : ${parent.problems()}"><span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="#{sku.pattern.parent}"></span></span> <span th:text="${p}"></span></li>
+        </ul>
+        <ul class="lg-plain" id="sku-child-problems" th:if="${!child.problems().isEmpty()}">
+            <li th:each="p : ${child.problems()}"><span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="#{sku.pattern.child}"></span></span> <span th:text="${p}"></span></li>
+        </ul>
+        <section class="lg-card lg-section" id="sku-preview" aria-labelledby="sku-preview-heading">
+            <h2 id="sku-preview-heading" class="lg-card__title" th:text="#{sku.pattern.next.title}"></h2>
+            <p class="lg-banner lg-banner--info" id="sku-preview-brand" th:if="${preview.brandMissing()}" th:text="#{sku.pattern.next.brand}"></p>
+            <th:block th:if="${!preview.brandMissing()}">
+                <p class="lg-text-muted" th:if="${preview.parentSkus().isEmpty() and preview.childSkus().isEmpty()}" th:text="#{sku.pattern.next.none}"></p>
+                <div class="lg-field" th:if="${!preview.parentSkus().isEmpty()}">
+                    <p class="lg-field__label" th:text="#{sku.pattern.next.parent(${monthLabel})}"></p>
+                    <ul class="lg-plain lg-nowrap" id="sku-preview-parents"><li th:each="s : ${preview.parentSkus()}"><code class="lg-code" th:text="${s}"></code></li></ul>
+                </div>
+                <div class="lg-field" th:if="${!preview.childSkus().isEmpty()}">
+                    <p class="lg-field__label" th:text="#{sku.pattern.next.child}"></p>
+                    <ul class="lg-plain lg-nowrap" id="sku-preview-children"><li th:each="s : ${preview.childSkus()}"><code class="lg-code" th:text="${s}"></code></li></ul>
+                </div>
+            </th:block>
+        </section>
+    </div>
+
+    <th:block th:fragment="tokensBody">
+        <p class="lg-text-muted" th:text="#{sku.pattern.tokens.intro}"></p>
+        <div class="lg-table-wrap">
+            <table class="lg-table lg-table--dense" id="sku-tokens-table">
+                <caption class="lg-sr-only" th:text="#{sku.pattern.tokens.title}"></caption>
+                <thead><tr><th scope="col" th:text="#{sku.pattern.tokens.token}"></th><th scope="col" th:text="#{sku.pattern.tokens.meaning}"></th><th scope="col" th:text="#{sku.pattern.tokens.used}"></th></tr></thead>
+                <tbody>
+                <tr th:each="t : ${tokenRows}"><th scope="row"><code class="lg-code" th:text="${t.token()}"></code></th><td class="lg-wrap" th:text="${t.meaning()}"></td><td class="lg-wrap" th:text="${t.used()}"></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="lg-text-muted" th:text="#{sku.pattern.tokens.fixed}"></p>
+        <p class="lg-text-muted" th:text="#{sku.pattern.tokens.rule}"></p>
+    </th:block>
+</th:block>
+</body>
+</html>

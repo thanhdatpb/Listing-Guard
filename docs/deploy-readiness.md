@@ -795,6 +795,26 @@ Cùng máy, cùng dữ liệu tổng hợp (100.000 listing, 30 tài khoản) c�
   chứ không in ở mỗi ô (tiết kiệm khoảng 60 KB). Không đạt ngân sách HTML: ghi ở đây, không che.
 - **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; trang bộ khi 65 child đều có nhiều phát hiện (kiểm thử toàn bộ 66 dòng cùng lúc: `DraftChecker` đo ở ADR-068 cho một listing); trình duyệt thật với 66 dòng (thời gian dựng DOM).
 
+### Bộ sản phẩm Amazon (ADR-070: thêm child, xuất theo bộ)
+
+Cùng máy, cùng dữ liệu tổng hợp như mục ADR-069 nhưng seed bằng `scripts/seed-perf-data.sh --exported` (100.066 listing; listing đã xuất hoặc live được đánh dấu đã xuất, một trong năm đã đổi từ đó; bộ `PERF-BIG-P` 65 child đã xuất với 10 child đổi,
+5 child mới thêm và 3 child ngừng), Console ở chế độ workspace có rà nền, cờ `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED=true`. 20 lần mỗi trang sau 3 lần khởi động, `scripts/measure-console-pages.sh` (có thêm hai dòng
+`workspace-changes` và `workspace-family-export-dialog-65`). p50 / p95 ms:
+
+| Trang | p50 | p95 | HTML (KB) | HTML nén (KB) | JS nén (KB) | Ngân sách |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Thay đổi chưa xuất** `/console/workspace/changes` | 226 | **255** | 71 | 8 | 21 | **< 500 ms: đạt** |
+| **Hộp thoại xuất** của bộ 65 child | 42 | **45** | 34 | 5 | 19 | **< 1 s: đạt** |
+| Trang bộ 65 child (cờ bật) | 58 | 79 | 292 | 14 | 20 | < 600 ms: đạt; HTML vượt 150 KB như ở ADR-069 |
+| Danh sách theo bộ / theo từng dòng | 234 / 132 | 264 / 156 | 141 / 90 | 11 / 9 | 20 | đạt (không đổi so với ADR-069) |
+
+- **Câu SQL** (`ConsoleVariationsQueryBudgetTest`, bộ 65 child đã xuất, 1 hoặc 40 child đổi, cùng thêm 5 và ngừng 3): màn Thay đổi chưa xuất **9** (đếm theo bộ bằng một câu gom nhóm, không phụ thuộc số bộ trong trang; diff của từng bộ chỉ đọc khi mở hàng),
+  hộp thoại xuất **17**, trang bộ **16**. Số câu **không đổi** giữa 1 và 40 child đổi (không N+1).
+- **Hai chỗ vượt 15, nói rõ**: trang bộ có thêm **hai** câu so với ADR-069 khi cờ bật (dấu của các thành viên: mới, đổi, ngừng; và hai mẫu SKU của project), nên 16 chứ không phải 14. "Cần xuất lại" của trang lấy từ chính các dấu đó nên không tốn câu riêng.
+  Hộp thoại xuất (một mảnh htmx, không có thanh menu) đọc bộ, tài khoản, dấu, kết quả rà, cổng và template **một lần cho kế hoạch** rồi xem trước bản xuất đọc lại listing, rà soát và cổng của chính nó (`WorkspaceExports.preview`): 17. Lần đo đầu cho **29**
+  vì lần nhìn đầu tính kế hoạch hai lần (một lần để đếm phạm vi, một lần cho phạm vi đã chọn); nay chỉ tính lại khi không có gì chưa xuất. Gộp thêm cần đổi `WorkspaceExports.preview` để nhận dữ liệu đã đọc: chưa làm, ghi ở Roadmap.
+- **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; xuất thật một bộ 65 child ra tệp `.xlsm` (thời gian ghi tệp; `workspace roundtrip --simulate-changed` kiểm đúng các dòng nhưng không đo giờ); màn Thay đổi chưa xuất khi mở diff của cả trăm bộ cùng lúc (mỗi diff tải khi mở một hàng).
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.

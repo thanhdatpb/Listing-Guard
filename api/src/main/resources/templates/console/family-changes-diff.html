@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{workspace.changes.diff.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- What each row of one set changed since its export (ADR-070 §5), as a page: the same as the opened row of the screen of changes, for a browser without a script. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="changes-diff-page">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.changes.diff.title}, subtitle=null, crumb=null, trail=null, actions=~{::back})}"></th:block>
+    <th:block th:replace="~{console/family-changes :: diff}"></th:block>
+</main>
+<th:block th:remove="all">
+    <th:block th:fragment="back"><a class="lg-btn" th:href="@{/console/workspace/changes}" th:text="#{workspace.changes.title}"></a></th:block>
+</th:block>
+</body>
+</html>

@@ -50,7 +50,7 @@ public class WorkspaceDataCommands {
     public static final String USAGE = """
               workspace export --client=<id|name> [--out=<dir>] [--include-deleted]   (ADR-059: TSV per template version with the full JSON, template files, manifest)
               workspace purge --client=<id|name> [--confirm=<code>]   (ADR-059: deletes every workspace row of the client; run once to see the counts and the code)
-              workspace roundtrip --file=<template> [--sheet=<name>] [--field-row=<n>] [--clone-to=<template 2>]   (ADR-063: export the file again into a temporary folder and report every difference; touches no database)
+              workspace roundtrip --file=<template> [--sheet=<name>] [--field-row=<n>] [--clone-to=<template 2>] [--simulate-changed=<sku,sku>] [--simulate-stopped=<sku,sku>] [--simulate-no-parent] [--simulate-update=<text>] [--simulate-delete=<text>]   (ADR-063: export the file again into a temporary folder and report every difference; ADR-070: also make the file of an export of only the new or changed rows; touches no database)
             """;
 
     /** The workspace tables in delete order (children first). */
@@ -59,6 +59,8 @@ public class WorkspaceDataCommands {
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account",
+            // ADR-070 (V67): the counters of the numbers of the sets point at a brand and a project
+            "workspace_sku_counter",
             // ADR-066 (V63): the brands and projects come after the accounts that point to them
             "workspace_brand", "workspace_listing_transfer", "workspace_project_pref", "workspace_project_watchlist_entry", "workspace_project_watchlist",
             // ADR-067 (V64): the history, the allowlist, the levels and the profile come before the project they point to
@@ -92,8 +94,12 @@ public class WorkspaceDataCommands {
         if ("roundtrip".equals(args.get(1))) {
             // reads a file and writes into a temporary folder; no client, no database
             try {
+                WorkspaceRoundtrip.Simulate simulate = arguments.containsOption("simulate-changed") || arguments.containsOption("simulate-stopped")
+                        ? new WorkspaceRoundtrip.Simulate(WorkspaceRoundtrip.Simulate.skus(option(arguments, "simulate-changed")),
+                        WorkspaceRoundtrip.Simulate.skus(option(arguments, "simulate-stopped")), !arguments.containsOption("simulate-no-parent"),
+                        option(arguments, "simulate-update"), option(arguments, "simulate-delete")) : null;
                 WorkspaceRoundtrip.run(option(arguments, "file"), option(arguments, "sheet"), option(arguments, "field-row"),
-                        option(arguments, "clone-to"), out);
+                        option(arguments, "clone-to"), simulate, out);
             } catch (java.io.IOException e) {
                 throw new IllegalStateException("The round trip cannot be written: " + e.getMessage(), e);
             }
@@ -270,6 +276,10 @@ public class WorkspaceDataCommands {
         if (writeFamilySaves(clientId, emails, directory)) {
             manifest.put("family_saves", "family-saves.json");
         }
+        // the numbers of the sets (ADR-070): which number the next set of each brand and month gets; numbers only
+        if (writeSkuCounters(clientId, directory)) {
+            manifest.put("sku_counters", "sku-counters.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -409,6 +419,21 @@ public class WorkspaceDataCommands {
         return true;
     }
 
+    /** The counters of the numbers of the sets in {@code sku-counters.json} (ADR-070): project, brand code, month and the next number. No file when there is none. */
+    private boolean writeSkuCounters(UUID clientId, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        var counters = root.putArray("sku_counters");
+        jdbc.query("SELECT p.name AS project, b.code AS brand, c.period, c.next_value FROM workspace_sku_counter c JOIN workspace_project p ON p.id = c.project_id AND p.client_id = c.client_id "
+                + "JOIN workspace_brand b ON b.id = c.brand_id AND b.project_id = c.project_id WHERE c.client_id = ? ORDER BY p.name, b.code, c.period", rs -> {
+            counters.addObject().put("project", rs.getString("project")).put("brand", rs.getString("brand")).put("period", rs.getString("period")).put("next", rs.getInt("next_value"));
+        }, clientId);
+        if (counters.isEmpty()) {
+            return false;
+        }
+        Files.writeString(directory.resolve("sku-counters.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
     private long writeExportLog(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
         StringBuilder tsv = new StringBuilder();
         appendRow(tsv, List.of("id", "exported_at", "account", "template_kind", "template_version", "format", "encoding", "listings", "blocked",
@@ -448,7 +473,7 @@ public class WorkspaceDataCommands {
                                 StringBuilder tsv) {
         long[] count = {0};
         jdbc.query("SELECT l.id, l.sku, l.parent_sku, l.role, l.data::text AS data, l.fields::text AS fields, l.owner_account_id, l.status, "
-                + "l.source, l.cloned_from, l.version, l.created_at, l.updated_at, l.deleted_at, l.exported_at, l.exported_hash, a.state AS audit_state, a.trademark_reason AS audit_reason, "
+                + "l.source, l.cloned_from, l.version, l.created_at, l.updated_at, l.deleted_at, l.exported_at, l.exported_hash, l.added_at, l.discontinued_at, a.state AS audit_state, a.trademark_reason AS audit_reason, "
                 + "a.audited_at AS audit_at, a.catalog_version AS audit_catalog, a.watchlist_version AS audit_watchlist, "
                 + "(SELECT COALESCE(json_agg(json_build_object('rule', f.rule_id, 'level', f.level, 'source', f.source, 'field', f.field, "
                 + "'start', f.span_start, 'end', f.span_end, 'mark', f.mark, 'serial', f.serial, 'new', f.is_new) ORDER BY f.position)::text, '[]') "
@@ -484,6 +509,13 @@ public class WorkspaceDataCommands {
                     // the content hash at that export (ADR-064 §4); a listing whose content hash differs needs to be exported again
                     json.put("exported_hash", rs.getString("exported_hash"));
                 }
+            }
+            // ADR-070: when a child was added to a set that was posted, and when it was stopped; a listing that was neither has no member
+            if (rs.getObject("added_at") != null) {
+                json.put("added_at", String.valueOf(rs.getObject("added_at", java.time.OffsetDateTime.class)));
+            }
+            if (rs.getObject("discontinued_at") != null) {
+                json.put("discontinued_at", String.valueOf(rs.getObject("discontinued_at", java.time.OffsetDateTime.class)));
             }
             json.set("data", data);
             json.set("fields", parse(rs.getString("fields")));

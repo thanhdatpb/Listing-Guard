@@ -11,7 +11,7 @@
     <script type="module" th:src="@{/console/js/unsaved-changes.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
-    <script type="module" th:src="@{/console/js/family-grid.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/family-grid.js(v=${assetVersion})}"></script><script type="module" th:if="${fv != null}" th:src="@{/console/js/family-variations.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- The page of an Amazon product family (ADR-069): the parent and its children as one grid. A row is a listing, a column is a column of the template that a seller edits across a
@@ -29,9 +29,9 @@
         <span th:if="${page.projectName != null}"><span class="lg-text-muted" th:text="#{workspace.page.project}"></span> <strong th:text="${page.projectName}"></strong></span>
         <span><span class="lg-text-muted" th:text="#{workspace.detail.account}"></span> <strong th:text="${account.name()}"></strong> <span class="lg-text-muted" th:text="${marketplaceLabel}"></span></span>
         <span th:if="${brandName != null and !brandName.isBlank()}" id="family-brand"><span class="lg-text-muted" th:text="#{workspace.page.brand}"></span> <strong th:text="${brandName}"></strong></span>
-        <span id="family-count"><strong th:text="#{workspace.family.children.count(${page.head.children})}"></strong></span>
+        <span id="family-count"><strong th:text="#{workspace.family.children.count(${page.head.children})}"></strong></span><span id="family-pending" th:if="${fv != null and fv.hasChanges()}"><a class="lg-chip lg-chip--audit lg-chip--audit-warning" th:href="${fv.changesHref}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="${fv.parentPending} ? #{workspace.changes.pending.rows(${fv.total()})} : #{workspace.changes.pending.children(${fv.total()})}"></span></a></span>
         <span><span class="lg-text-muted" th:text="#{workspace.detail.owner}"></span> <strong th:if="${page.ownerEmail != null}" th:text="${page.ownerEmail}"></strong><span class="lg-text-muted" th:if="${page.ownerEmail == null}" th:text="#{workspace.owner.none}"></span></span>
-        <span id="family-status" th:if="${!orphan}"><span th:replace="~{console/workspace-fragments :: status(${statusCode}, ${statusLabel})}"></span></span>
+        <span id="family-status" th:if="${!orphan}"><span th:replace="~{console/workspace-fragments :: status(${statusCode}, ${statusLabel})}"></span></span><span id="family-changed" th:if="${fv != null and fv.hasChanges() and !orphan}"><span class="lg-chip lg-chip--audit lg-chip--audit-warning"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.changes.chip}"></span></span></span>
         <span class="lg-chip lg-chip--audit lg-chip--audit-warning" id="family-orphan-chip" th:if="${orphan}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.family.orphan.chip}"></span></span>
     </div>
     <ul class="lg-listing__facts lg-fam-flat" id="family-summary" th:attr="aria-label=#{workspace.family.summary.aria}" th:if="${page.auditOn}">
@@ -58,7 +58,7 @@
             <p th:text="#{workspace.family.divergent.text}"></p>
         </div>
     </section>
-    <div class="lg-banner lg-banner--info lg-section" id="family-other-template" th:if="${page.otherTemplates}"><p th:text="#{workspace.family.other.template}"></p></div>
+    <div class="lg-banner lg-banner--info lg-section" id="family-other-template" th:if="${page.otherTemplates}"><p th:text="#{workspace.family.other.template}"></p></div><div class="lg-banner lg-banner--info lg-section" id="family-off-pattern" th:if="${fv != null and !fv.offPattern().isEmpty()}"><div class="lg-banner__body"><p class="lg-banner__title" th:text="#{workspace.variations.offpattern.title(${fv.offPattern().size()})}"></p><p th:text="#{workspace.variations.offpattern.text}"></p><p class="lg-small"><code class="lg-code" th:each="sku : ${fv.offPattern()}" th:text="${sku + ' '}"></code></p></div></div>
     <section class="lg-banner lg-banner--info lg-section" id="family-readonly" th:if="${!canEdit}">
         <div class="lg-banner__body"><p th:text="#{workspace.family.readonly}"></p></div>
     </section>
@@ -168,15 +168,15 @@
 <div th:replace="~{console/components/overlay :: toastRegion}"></div>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('family-cell-drawer', #{workspace.family.cell.drawer}, ~{::cellBody}, ~{::cellFoot})}"></th:block>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('family-findings-drawer', #{workspace.family.findings.drawer}, ~{::findingsBody}, null)}"></th:block>
-<th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>
+<th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block><th:block th:if="${fv != null}"><th:block th:replace="~{console/components/overlay :: drawerPanel('family-add-drawer', #{workspace.variations.title}, ~{::addBody}, null)}"></th:block><th:block th:replace="~{console/components/overlay :: dialogBox('family-export-dialog', #{workspace.fexport.title}, ~{::exportBody}, null)}"></th:block><th:block th:replace="~{console/components/overlay :: dialogBox('family-stop-dialog', #{workspace.variations.stop.title}, ~{::stopBody}, ~{::stopFoot})}"></th:block></th:block>
 
 <th:block th:remove="all">
     <th:block th:fragment="headerActions">
         <button type="submit" form="family-form" class="lg-btn lg-btn--primary" id="family-save" th:if="${canEdit and !page.cols.isEmpty()}" th:text="#{workspace.family.save}"></button>
         <button type="submit" form="family-form" class="lg-btn" id="family-check" th:if="${canCheck and !page.cols.isEmpty()}" th:attr="formaction=@{/console/workspace/families/{id}/check(id=${rootId})} + ${hereQuery},formmethod='post'" th:text="#{workspace.page.check}"></button>
         <form method="post" th:if="${canClone}" th:action="@{/console/workspace/clone}"><input type="hidden" name="listing" th:value="${rootId}"><input type="hidden" name="family" value="1"><button type="submit" class="lg-btn" id="family-clone" th:text="#{workspace.family.clone}"></button></form>
-        <form method="post" th:if="${canExport and !orphan}" th:action="@{/console/workspace/export}"><input type="hidden" name="account" th:value="${account.id()}"><input type="hidden" name="listing" th:each="member : ${exportIds}" th:value="${member}"><button type="submit" class="lg-btn" id="family-export" th:text="#{workspace.page.export}"></button></form>
-        <a class="lg-btn" id="family-history" th:href="${history}" th:text="#{workspace.edit.history}"></a>
+        <form method="post" th:if="${canExport and !orphan and fv == null}" th:action="@{/console/workspace/export}"><input type="hidden" name="account" th:value="${account.id()}"><input type="hidden" name="listing" th:each="member : ${exportIds}" th:value="${member}"><button type="submit" class="lg-btn" id="family-export" th:text="#{workspace.page.export}"></button></form>
+        <a class="lg-btn" id="family-history" th:href="${history}" th:text="#{workspace.edit.history}"></a><a class="lg-btn" id="family-add" th:if="${fv != null and fv.canAdd()}" th:href="@{/console/workspace/families/{id}/add-children(id=${rootId})}" data-dialog-open="family-add-drawer" th:attr="hx-get=@{/console/workspace/families/{id}/add-children(id=${rootId})},hx-target='#family-add-body',hx-swap='outerHTML'" th:text="#{workspace.variations.open}"></a><a class="lg-btn" id="family-export-open" th:if="${fv != null and fv.canExport()}" th:href="@{/console/workspace/families/export(member=${rootId})}" data-dialog-open="family-export-dialog" th:attr="hx-get=@{/console/workspace/families/export(member=${rootId})},hx-target='#family-export-body',hx-swap='outerHTML'" th:text="#{workspace.fexport.open}"></a><button type="button" class="lg-btn" id="family-stop-open" th:if="${fv != null and fv.canStop()}" data-dialog-open="family-stop-dialog" th:text="#{workspace.variations.stop.open}"></button>
         <button type="button" class="lg-btn lg-btn--small" id="family-shortcuts" data-dialog-open="shortcuts-drawer" data-shortcut="?" th:text="#{workspace.page.shortcuts}"></button>
     </th:block>
 
@@ -205,15 +205,15 @@
 
     <!-- A row for the parent and each child. A cell is an input of the form named v.<listing>.<column>; a row that the person may not change, or whose template is not the grid's, shows its text and sends nothing. -->
     <th:block th:fragment="gridBody">
-        <tr th:each="r : ${page.rows}" th:id="${'row-' + r.id}" th:attr="data-row=${r.id},data-rules=${r.rules}" th:classappend="(${r.parent} ? 'lg-fam-row--parent ' : '') + (${r.focus} ? 'lg-fam-row--focus' : '')"
+        <tr th:each="r : ${page.rows}" th:id="${'row-' + r.id}" th:attr="data-row=${r.id},data-rules=${r.rules}" th:classappend="(${r.parent} ? 'lg-fam-row--parent ' : '') + (${r.focus} ? 'lg-fam-row--focus' : '') + (${fv != null and fv.change().get(r.id) == 'new'} ? ' lg-fam-row--new' : '')"
             th:hidden="${ruleFilter != null and !#strings.contains(r.rules, ruleFilter)}">
             <th scope="row" class="lg-fam-sku">
-                <code class="lg-code" th:text="${r.sku}"></code>
+                <code class="lg-code" th:text="${r.sku}"></code><input type="checkbox" form="family-stop-form" name="child" th:if="${fv != null and fv.canStop() and !r.parent}" th:value="${r.id}" data-stop-child th:attr="aria-label=#{workspace.variations.stop.row(${r.sku})}">
                 <span class="lg-small lg-text-muted" th:if="${r.parent}" th:text="#{workspace.role.parent}"></span>
                 <input type="hidden" th:if="${r.editable}" th:name="${'ver.' + r.id}" th:value="${r.version}">
                 <th:block th:if="${page.auditOn}"><span th:replace="~{console/workspace-fragments :: auditState(${r.auditCode}, ${r.auditLabel})}"></span></th:block>
                 <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.stale}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.family.stale}"></span></span>
-                <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.needsExport}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.reexport.chip}"></span></span>
+                <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.needsExport}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.reexport.chip}"></span></span><span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${fv != null and fv.change().get(r.id) == 'new'}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg><span th:text="#{workspace.variations.chip.new}"></span></span><span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${fv != null and fv.stoppedAll().contains(r.id)}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.variations.chip.stopped}"></span></span><span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${fv != null and fv.offIds().contains(r.id)}"><span th:text="#{workspace.variations.chip.offpattern}"></span></span>
                 <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.divergent}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.family.row.divergent}"></span></span>
                 <span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${r.otherTemplate}"><span th:text="#{workspace.family.row.template}"></span></span>
                 <button type="button" class="lg-btn lg-btn--small" th:if="${r.findingsHref != null}" data-dialog-open="family-findings-drawer"
@@ -298,6 +298,20 @@
     </th:block>
     <th:block th:fragment="findingsBody">
         <div id="family-findings-body"></div>
+    </th:block>
+
+    <!-- ADR-070: the places the drawer of the children to add and the dialog of the export load into, and the confirmation of stopping the children that were chosen. -->
+    <th:block th:fragment="addBody"><div id="family-add-body" class="lg-text-muted" th:text="#{workspace.variations.loading}"></div></th:block>
+    <th:block th:fragment="exportBody"><div id="family-export-body" class="lg-text-muted" th:text="#{workspace.fexport.loading}"></div></th:block>
+    <th:block th:fragment="stopBody">
+        <p th:text="#{workspace.variations.stop.text}"></p>
+        <p><strong id="family-stop-count" aria-live="polite" th:text="#{workspace.variations.stop.count(0)}" th:attr="data-template=#{workspace.variations.stop.count('{n}')}"></strong></p>
+        <form method="post" id="family-stop-form" th:action="@{/console/workspace/families/{id}/stop(id=${rootId})}"></form>
+    </th:block>
+    <th:block th:fragment="stopFoot">
+        <button type="submit" form="family-stop-form" class="lg-btn lg-btn--primary" id="family-stop-confirm" name="to" value="stop" th:text="#{workspace.variations.stop.confirm}"></button>
+        <button type="submit" form="family-stop-form" class="lg-btn" id="family-resume-confirm" name="to" value="resume" th:text="#{workspace.variations.resume.confirm}"></button>
+        <button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button>
     </th:block>
 
     <th:block th:fragment="shortcutsBody">

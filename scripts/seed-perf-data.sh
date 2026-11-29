@@ -14,7 +14,9 @@
 # "perfsynth" and its rows first.
 #
 # Options: --host H (default 127.0.0.1), --port N (default 54329), --database D (default: the one of LG_TEST_JDBC_URL), --user U
-# (default listingguard), --listings N (100000), --accounts N (30), --checks N (20000), --replace, -h.
+# (default listingguard), --listings N (100000), --accounts N (30), --checks N (20000), --exported, --replace, -h.
+# --exported (ADR-070) also marks the exported and live listings as exported (an `exported_hash` and a time), one in five of them as changed since, and makes the big
+# family "PERF-BIG-P" an exported family with 10 changed, 5 added and 3 stopped children: the data of the screen "changes not exported yet".
 # The password is read from LG_TEST_JDBC_PASSWORD (default listingguard), only for this process.
 set -euo pipefail
 
@@ -26,6 +28,7 @@ LISTINGS=100000
 ACCOUNTS=30
 CHECKS=20000
 REPLACE=0
+EXPORTED=0
 
 if [ -n "${LG_TEST_JDBC_URL:-}" ]; then
   # jdbc:postgresql://127.0.0.1:54329/lg_test_20261128_120519
@@ -46,6 +49,7 @@ while [ $# -gt 0 ]; do
     --listings) LISTINGS="${2:?}"; shift ;;
     --accounts) ACCOUNTS="${2:?}"; shift ;;
     --checks) CHECKS="${2:?}"; shift ;;
+    --exported) EXPORTED=1 ;;
     --replace) REPLACE=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -223,6 +227,28 @@ ANALYZE workspace_listing_audit;
 ANALYZE workspace_account;
 ANALYZE listing_check;
 SQL
+
+if [ "$EXPORTED" -eq 1 ]; then
+  sql <<'SQL'
+BEGIN;
+-- ADR-070: what was exported, and what changed since. One in five of the exported and live listings changed after its export.
+UPDATE workspace_listing l SET exported_at = l.updated_at - interval '1 day', exported_hash = l.content_hash
+  FROM client c WHERE c.id = l.client_id AND c.name = 'perfsynth' AND l.status IN ('EXPORTED', 'LIVE');
+UPDATE workspace_listing l SET exported_hash = encode(sha256(convert_to(l.sku || '-old', 'UTF8')), 'hex')
+  FROM client c WHERE c.id = l.client_id AND c.name = 'perfsynth' AND l.exported_hash IS NOT NULL AND abs(hashtext(l.sku)) % 5 = 0;
+-- the big family was exported whole; since then ten children changed, five were added and three were stopped
+UPDATE workspace_listing l SET status = 'EXPORTED', exported_at = now() - interval '2 days', exported_hash = l.content_hash
+  FROM client c WHERE c.id = l.client_id AND c.name = 'perfsynth' AND (l.sku = 'PERF-BIG-P' OR l.parent_sku = 'PERF-BIG-P');
+UPDATE workspace_listing l SET exported_hash = encode(sha256(convert_to(l.sku || '-old', 'UTF8')), 'hex')
+  FROM client c WHERE c.id = l.client_id AND c.name = 'perfsynth' AND l.parent_sku = 'PERF-BIG-P' AND right(l.sku, 2)::int BETWEEN 1 AND 10;
+UPDATE workspace_listing l SET exported_hash = NULL, exported_at = NULL, added_at = now() - interval '1 hour'
+  FROM client c WHERE c.id = l.client_id AND c.name = 'perfsynth' AND l.parent_sku = 'PERF-BIG-P' AND right(l.sku, 2)::int BETWEEN 11 AND 15;
+UPDATE workspace_listing l SET discontinued_at = now() - interval '1 hour'
+  FROM client c WHERE c.id = l.client_id AND c.name = 'perfsynth' AND l.parent_sku = 'PERF-BIG-P' AND right(l.sku, 2)::int BETWEEN 16 AND 18;
+COMMIT;
+ANALYZE workspace_listing;
+SQL
+fi
 
 echo "seed-perf-data: done in $(( $(date +%s) - start )) s" >&2
 sql -At -c "SELECT 'listings ' || count(*) FROM workspace_listing l JOIN client c ON c.id = l.client_id WHERE c.name = 'perfsynth'" >&2

@@ -76,13 +76,29 @@ public class WorkspaceExports {
     }
 
     /**
+     * The export of the rows of whole sets (ADR-070 §4). The statuses a row may have are those of a set that was posted ({@code READY_TO_EXPORT}, {@code EXPORTED},
+     * {@code LIVE}; a draft is still held back), the rows leave through {@link WorkspaceListings#exportRow} (a row that was posted keeps its status and gets the hash
+     * of this export), and the rows named in {@code actions} carry that text in the column of the template given the standard field {@code operation} (Update,
+     * PartialUpdate, Delete): which values the marketplace accepts is unverified. A row not named keeps the value it has.
+     *
+     * @param actions the text of the operation column by listing id
+     */
+    public record FamilyMode(Map<UUID, String> actions) {
+
+        public FamilyMode {
+            actions = actions == null ? Map.of() : Map.copyOf(actions);
+        }
+    }
+
+    /**
      * @param medium       null: the account's default format
      * @param encoding     null: the configured one; only for TXT
      * @param templateId   null: every version the listings use, one file each; set: only the listings of that version
      * @param confirmCount null at the preview; the number of listings the confirmation showed, at the export
+     * @param family       null for the export of ADR-063; set for the export of whole sets
      */
     public record Request(UUID accountId, Kind kind, Medium medium, TextEncoding encoding, UUID templateId, List<UUID> listingIds,
-                          boolean checkValues, boolean withHeader, Integer confirmCount, boolean escapeFormulas) {
+                          boolean checkValues, boolean withHeader, Integer confirmCount, boolean escapeFormulas, FamilyMode family) {
 
         public Request {
             listingIds = List.copyOf(new LinkedHashSet<>(listingIds));
@@ -92,7 +108,13 @@ public class WorkspaceExports {
         /** A request that does not escape the cells of the text for a spreadsheet: the export as it was before ADR-064. */
         public Request(UUID accountId, Kind kind, Medium medium, TextEncoding encoding, UUID templateId, List<UUID> listingIds,
                        boolean checkValues, boolean withHeader, Integer confirmCount) {
-            this(accountId, kind, medium, encoding, templateId, listingIds, checkValues, withHeader, confirmCount, false);
+            this(accountId, kind, medium, encoding, templateId, listingIds, checkValues, withHeader, confirmCount, false, null);
+        }
+
+        /** The export of ADR-063/064: whatever is chosen is a "ready to export" listing, and no row carries an operation. */
+        public Request(UUID accountId, Kind kind, Medium medium, TextEncoding encoding, UUID templateId, List<UUID> listingIds,
+                       boolean checkValues, boolean withHeader, Integer confirmCount, boolean escapeFormulas) {
+            this(accountId, kind, medium, encoding, templateId, listingIds, checkValues, withHeader, confirmCount, escapeFormulas, null);
         }
     }
 
@@ -271,7 +293,7 @@ public class WorkspaceExports {
             String why = null;
             if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
                 why = "forbidden";
-            } else if (l.status() != ListingStatus.READY_TO_EXPORT) {
+            } else if (request.family() == null ? l.status() != ListingStatus.READY_TO_EXPORT : l.status() == ListingStatus.DRAFT) {
                 why = "not_ready";
             } else if (!verdict.mayGo()) {
                 why = "gate";
@@ -312,6 +334,31 @@ public class WorkspaceExports {
         for (UUID templateId : plan.heldByTemplate.keySet()) {
             if (!plan.templates.containsKey(templateId)) {
                 templates.find(clientId, templateId).filter(t -> t.kind() == wantedKind).ifPresent(t -> plan.templates.put(templateId, t));
+            }
+        }
+
+        if (request.family() != null && request.kind() == Kind.BULK && !request.family().actions().isEmpty()) {
+            for (Map.Entry<UUID, List<Listing>> entry : byTemplate.entrySet()) {
+                Template template = plan.templates.get(entry.getKey());
+                if (template == null) {
+                    continue;
+                }
+                String key = operationKey(template);
+                for (Listing l : entry.getValue()) {
+                    String action = request.family().actions().get(l.id());
+                    if (action == null || action.isBlank()) {
+                        continue;
+                    }
+                    if (key == null) {
+                        if (!problems.contains("operation.nocolumn")) {
+                            problems.add("operation.nocolumn");
+                        }
+                        break;
+                    }
+                    Map<String, String> data = new LinkedHashMap<>(l.data());
+                    data.put(key, action.strip());
+                    plan.customData.put(l.id(), data);
+                }
             }
         }
 
@@ -376,6 +423,11 @@ public class WorkspaceExports {
                 groups, held, wanted.size(), exportable, opened, untrademarked, missingCustom, otherVersion, outside, problems,
                 status.gateActive(), status.auditActive(), uncatalogued, request.escapeFormulas());
         return plan;
+    }
+
+    /** The key of the column of a template that was given the standard field {@code operation} (what the file asks the marketplace to do with the row), or null. */
+    public static String operationKey(Template template) {
+        return template.mapping().targets().entrySet().stream().filter(e -> "operation".equals(e.getValue())).map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
     /** The parents first, each followed by its children, families by SKU. */
@@ -520,7 +572,8 @@ public class WorkspaceExports {
                 // the listings leave "ready" first, guarded by their version: one that was changed meanwhile is not in the file
                 List<Listing> released = new ArrayList<>();
                 for (Listing l : going) {
-                    if (listings.release(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())) {
+                    if (request.family() == null ? listings.release(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())
+                            : listings.exportRow(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())) {
                         released.add(l);
                     } else {
                         conflicts++;

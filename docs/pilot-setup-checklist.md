@@ -61,6 +61,18 @@ HappyC có bốn project: **Happy, Creative, Global, Pilot Website** (và sẽ t
    rà lại tài khoản của project đó.
 7. **Kiểm tra cách ly.** Đăng nhập bằng một seller của Happy: danh sách, tìm kiếm và Xuất chỉ có listing của Happy; mở listing của Global ra 404.
 
+**5d. Cấu hình mẫu SKU cho từng project (khi bật bộ sản phẩm và `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED=true`, [ADR-070](adr/ADR-070-family-sku-patterns-added-variations-and-export.md)).** Làm sau 5c; chi tiết ở [workspace.md mục 19](workspace.md#19-mẫu-sku-thêm-child-xuất-theo-bộ-và-thay-đổi-chưa-xuất-adr-070).
+Mỗi project của HappyC đặt SKU một kiểu; hỏi lead của project **một ví dụ thật** (SKU parent và SKU child của một bộ đang bán) trước khi viết mẫu.
+
+1. **Mã ngắn của brand.** Mẫu có `{BRAND}` đọc **mã ngắn** của brand của tài khoản bán. Mở **Brand** của project và kiểm mỗi brand có mã đúng như seller vẫn gõ vào SKU (ví dụ `HP`). Tài khoản Amazon phải có brand. Kiểm tra: không còn dòng "Còn N tài khoản Amazon chưa có brand".
+2. **Viết mẫu.** Mở **Project → (project) → Mẫu SKU** (OWNER hoặc ADMIN). Mẫu gợi ý của HappyC: parent `{BRAND}{MM}{YY}{SEQ:2}`, child `{PARENT}N{CHILD}`. Bấm các chip token, đọc lỗi dưới ô, rồi so **3 SKU kế tiếp** với ví dụ thật của lead.
+   Kiểm tra: SKU xem trước giống kiểu seller vẫn dùng; nếu project đặt kiểu khác (không có tháng, hay số bộ không đệm 0) thì sửa mẫu cho khớp **trước khi** lưu. Để trống hai ô nếu project chưa chốt kiểu: kho làm SKU như trước.
+3. **Số bộ của tháng này.** Bộ đếm bắt đầu từ 1 cho mỗi project, brand và tháng. Project đang có bộ tháng này mà SKU do người gõ tay vẫn dùng được: số nào SKU đã có sẽ bị bỏ qua, không gây trùng.
+4. **Cột thao tác của template.** Mở **Tài khoản và template → ánh xạ cột** của template Amazon bulk và gán cột `update_delete` (hay tên cột tương đương) vào trường **"Thao tác của dòng"**. Không có cột này thì xuất theo bộ vẫn chạy nhưng không ghi được dòng **xoá** cho child đã ngừng.
+5. **Thử trên file thật trước khi tin.** Chạy `workspace roundtrip --file=<template thật> --simulate-changed=<vài SKU> --simulate-stopped=<một SKU>` ([workspace.md mục 19.7](workspace.md#197-kiểm-với-template-thật-workspace-roundtrip---simulate-)) và tải file `simulate.*` thử lên sàn: các giá trị cột thao tác (`Update`, `PartialUpdate`, `Delete`) và việc
+   sàn có nhận dòng parent kèm child đổi đều **chưa được xác minh**.
+6. **Phân quyền.** Thêm child cần quyền nhập vào tài khoản (SELLER/LEAD của project cần nằm trong `LISTING_GUARD_WORKSPACE_IMPORT_ROLES`); xuất cần quyền xuất (`export.permission` của project). Kiểm tra: một seller thêm 2 child và xuất phần đã đổi ở bộ của mình.
+
 **6. Gửi hướng dẫn cho seller.** Gửi [hướng dẫn một trang](pilot-seller-guide.md) và địa chỉ pilot. Nhắc seller ba điều: bảng chỉ cần cột `SKU`, `Title`, `Description`, `Tags` (kiểm nội dung);
 **Đạt (nội dung)** chưa phải sẵn sàng đăng; liên kết **Giải thích kết quả** ở trang kết quả nói rõ ý nghĩa và lời miễn trừ.
 

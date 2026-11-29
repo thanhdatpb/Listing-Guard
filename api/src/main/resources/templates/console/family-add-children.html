@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{workspace.variations.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- Children added to a set (ADR-070 §3), in three steps: the sample to copy, the column that tells the new children apart with the values, the preview of what will be made with the
+     test of each child. The drawer of the page of the set loads "body" (htmx); without a script this is a page. What was chosen in a step travels as hidden fields. Every value goes
+     through th:text or th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="family-add-page">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.variations.title}, subtitle=${parentSku}, crumb=null, trail=null, actions=null)}"></th:block>
+    <div th:replace="~{::addSteps}"></div>
+</main>
+
+<th:block th:remove="all">
+    <div id="family-add-body" th:fragment="addSteps">
+        <th:block th:replace="~{console/components/page :: stepper(${stepLabel}, ${steps}, ${step})}"></th:block>
+        <p class="lg-banner lg-banner--warning" id="add-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+        <form method="post" id="add-form" th:action="@{/console/workspace/families/{id}/add-children(id=${rootId})}"
+              th:attr="hx-post=@{/console/workspace/families/{id}/add-children(id=${rootId})},hx-target='#family-add-body',hx-swap='outerHTML'">
+
+            <!-- the choices of the steps that are done -->
+            <input type="hidden" name="sample" th:value="${sampleId}" th:if="${step > 1}">
+            <input type="hidden" name="column" th:value="${column}" th:if="${step > 2}">
+            <input type="hidden" name="pasted" th:value="${pasted}" th:if="${step > 2}">
+            <input type="hidden" name="title" th:value="${titleTemplate}" th:if="${step > 2}">
+
+            <!-- step 1: the sample -->
+            <section id="add-step-1" aria-labelledby="add-step-1-title" th:if="${step == 1}">
+                <h3 id="add-step-1-title" class="lg-card__title" th:text="#{workspace.variations.step.sample}"></h3>
+                <p class="lg-text-muted" th:text="#{workspace.variations.sample.hint}"></p>
+                <div class="lg-field">
+                    <label class="lg-field__label" for="add-sample" th:text="#{workspace.variations.sample.label}"></label>
+                    <select class="lg-select" id="add-sample" name="sample" th:attr="hx-post=@{/console/workspace/families/{id}/add-children(id=${rootId})},hx-vals='{&quot;step&quot;:&quot;sample&quot;}',hx-target='#family-add-body',hx-swap='outerHTML',hx-include='closest form'">
+                        <option th:each="s : ${samples}" th:value="${s[0]}" th:selected="${s[0] == sampleId.toString()}" th:text="${s[1]}"></option>
+                    </select>
+                </div>
+                <div class="lg-table-wrap">
+                    <table class="lg-table lg-table--dense" id="add-sample-table">
+                        <caption class="lg-sr-only" th:text="#{workspace.variations.sample.caption(${sample.sku()})}"></caption>
+                        <thead><tr><th scope="col" th:text="#{workspace.variations.sample.column}"></th><th scope="col" th:text="#{workspace.variations.sample.value}"></th></tr></thead>
+                        <tbody><tr th:each="c : ${sample.cells()}"><th scope="row" th:text="${c.header()}"></th><td class="lg-wrap" th:text="${c.value()}"></td></tr></tbody>
+                    </table>
+                </div>
+                <div class="lg-actions">
+                    <button type="submit" class="lg-btn" name="step" value="sample" th:text="#{workspace.variations.sample.update}"></button>
+                    <button type="submit" class="lg-btn lg-btn--primary" id="add-next-1" name="step" value="values" th:text="#{workspace.variations.next}"></button>
+                </div>
+            </section>
+
+            <!-- step 2: the column and the values -->
+            <section id="add-step-2" aria-labelledby="add-step-2-title" th:if="${step == 2}">
+                <h3 id="add-step-2-title" class="lg-card__title" th:text="#{workspace.variations.step.values}"></h3>
+                <p class="lg-text-muted" th:text="#{workspace.variations.values.hint}"></p>
+                <div class="lg-field">
+                    <label class="lg-field__label" for="add-column" th:text="#{workspace.variations.column.label}"></label>
+                    <select class="lg-select" id="add-column" name="column">
+                        <option value="" th:selected="${column == ''}" th:text="#{workspace.variations.column.choose}"></option>
+                        <option th:each="c : ${columns}" th:value="${c.key()}" th:selected="${c.key() == column}" th:text="${c.header() + (c.sampleValue().isBlank() ? '' : ' (' + #strings.abbreviate(c.sampleValue(), 24) + ')')}"></option>
+                    </select>
+                </div>
+                <div class="lg-field">
+                    <label class="lg-field__label" for="add-pasted" th:text="#{workspace.variations.pasted.label}"></label>
+                    <textarea class="lg-textarea" id="add-pasted" name="pasted" rows="10" autocomplete="off" th:text="${pasted}"
+                              th:attr="hx-post=@{/console/workspace/families/{id}/add-children(id=${rootId})},hx-vals='{&quot;step&quot;:&quot;values&quot;}',hx-trigger='input changed delay:400ms',hx-target='#add-counts',hx-select='#add-counts',hx-swap='outerHTML',hx-include='closest form'"></textarea>
+                    <p class="lg-field__hint" th:text="#{workspace.variations.pasted.hint}"></p>
+                </div>
+                <div class="lg-field">
+                    <label class="lg-field__label" for="add-title" th:text="#{workspace.variations.title.label}"></label>
+                    <input class="lg-input" type="text" id="add-title" name="title" autocomplete="off" th:value="${titleTemplate}" th:placeholder="#{workspace.family.pattern.placeholder}">
+                    <p class="lg-field__hint" th:text="#{workspace.variations.title.hint}"></p>
+                </div>
+
+                <div id="add-counts" aria-live="polite">
+                    <th:block th:if="${plan != null}">
+                        <ul class="lg-listing__facts lg-fam-flat" id="add-counts-list" th:attr="aria-label=#{workspace.variations.counts.aria}">
+                            <li><span th:replace="~{console/components/page :: statusChip('success', #{workspace.variations.counts.usable(${plan.values().usable().size()})})}"></span></li>
+                            <li th:if="${!plan.values().existing().isEmpty()}"><span th:replace="~{console/components/page :: statusChip('warning', #{workspace.variations.counts.existing(${plan.values().existing().size()})})}"></span></li>
+                            <li th:if="${!plan.values().repeated().isEmpty()}"><span th:replace="~{console/components/page :: statusChip('warning', #{workspace.variations.counts.repeated(${plan.values().repeated().size()})})}"></span></li>
+                            <li th:if="${plan.values().blank() > 0}"><span th:replace="~{console/components/page :: statusChip('info', #{workspace.variations.counts.blank(${plan.values().blank()})})}"></span></li>
+                        </ul>
+                        <p class="lg-text-muted" id="add-room" th:text="#{workspace.variations.room(${have}, ${max})}"></p>
+                        <ul class="lg-plain" id="add-plan-problems" th:if="${planProblems != null and !planProblems.isEmpty()}"><li th:each="p : ${planProblems}" th:text="${p}"></li></ul>
+                        <ul class="lg-plain" id="add-title-problems" th:if="${titleProblems != null and !titleProblems.isEmpty()}"><li th:each="p : ${titleProblems}" th:text="${p}"></li></ul>
+                    </th:block>
+                    <p class="lg-text-muted" th:if="${plan == null}" th:text="#{workspace.variations.counts.none}"></p>
+                </div>
+                <div class="lg-actions">
+                    <button type="submit" class="lg-btn" name="step" value="sample" th:text="#{workspace.variations.back}"></button>
+                    <button type="submit" class="lg-btn lg-btn--primary" id="add-next-2" name="step" value="preview" th:text="#{workspace.variations.next.preview}"></button>
+                </div>
+            </section>
+
+            <!-- step 3: the preview -->
+            <section id="add-step-3" aria-labelledby="add-step-3-title" th:if="${step == 3 and plan != null}">
+                <h3 id="add-step-3-title" class="lg-card__title" th:text="#{workspace.variations.step.preview}"></h3>
+                <p class="lg-text-muted" th:text="#{workspace.variations.preview.hint(${plan.children().size()})}"></p>
+                <p class="lg-banner lg-banner--info" id="add-no-pattern" th:if="${!plan.patternSkus()}" th:text="#{workspace.variations.nopattern}"></p>
+                <ul class="lg-plain" id="add-plan-problems-3" th:if="${planProblems != null and !planProblems.isEmpty()}"><li th:each="p : ${planProblems}" th:text="${p}"></li></ul>
+                <ul class="lg-plain" id="add-title-problems-3" th:if="${titleProblems != null and !titleProblems.isEmpty()}"><li th:each="p : ${titleProblems}" th:text="${p}"></li></ul>
+                <div class="lg-table-wrap">
+                    <table class="lg-table lg-table--dense" id="add-preview-table">
+                        <caption class="lg-sr-only" th:text="#{workspace.variations.preview.caption}"></caption>
+                        <thead><tr>
+                            <th scope="col" th:text="#{workspace.col.sku}"></th>
+                            <th scope="col" th:text="#{workspace.variations.preview.value}"></th>
+                            <th scope="col" th:text="#{workspace.variations.preview.title}"></th>
+                            <th scope="col" th:text="#{workspace.variations.preview.check}"></th>
+                        </tr></thead>
+                        <tbody>
+                        <tr th:each="c : ${plan.children()}" th:id="${'add-row-' + c.index()}">
+                            <th scope="row">
+                                <input class="lg-input lg-fam-input" type="text" autocomplete="off" th:name="${'sku.' + c.index()}" th:value="${c.sku()}" th:attr="aria-label=#{workspace.variations.preview.sku.aria(${c.value()})}">
+                                <span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${c.skuFromPattern()}"><span th:text="#{workspace.variations.preview.pattern}"></span></span>
+                                <ul class="lg-plain" th:if="${!c.problems().isEmpty()}"><li th:each="p : ${c.problems()}"><span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="${problemText.getOrDefault(p, p)}"></span></span></li></ul>
+                            </th>
+                            <td class="lg-wrap" th:text="${c.value()}"></td>
+                            <td class="lg-wrap" th:text="${c.title()}"></td>
+                            <td>
+                                <th:block th:if="${c.check() != null and c.check().valid()}">
+                                    <span th:replace="~{console/workspace-fragments :: auditState(${#strings.toLowerCase(c.check().state().name())}, #{${'workspace.audit.state.' + #strings.toLowerCase(c.check().state().name())}})}"></span>
+                                    <span class="lg-small lg-text-muted" th:text="#{workspace.variations.preview.findings(${c.check().findings().size()})}"></span>
+                                </th:block>
+                                <span class="lg-text-muted" th:if="${c.check() == null}" th:text="#{workspace.variations.preview.nocheck}"></span>
+                                <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${c.check() != null and !c.check().valid()}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.variations.preview.invalid}"></span></span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="lg-text-muted" th:text="#{workspace.variations.preview.nowrite}"></p>
+                <input type="hidden" name="confirm" th:value="${plan.children().size()}">
+                <div class="lg-actions">
+                    <button type="submit" class="lg-btn" name="step" value="values" th:text="#{workspace.variations.back}"></button>
+                    <button type="submit" class="lg-btn" name="step" value="preview" id="add-recheck" th:text="#{workspace.variations.recheck}"></button>
+                    <button type="submit" class="lg-btn lg-btn--primary" id="add-create" name="step" value="create" th:disabled="${!plan.canCreate()}" th:text="#{workspace.variations.create(${plan.children().size()})}"></button>
+                </div>
+            </section>
+        </form>
+    </div>
+    <div th:fragment="redirect"></div>
+</th:block>
+</body>
+</html>

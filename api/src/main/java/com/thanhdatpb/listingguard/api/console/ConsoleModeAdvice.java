@@ -58,6 +58,9 @@ public class ConsoleModeAdvice {
             if (p.equals("/console/workspace/export") || p.startsWith("/console/workspace/export/")) {
                 return "export";
             }
+            if (p.equals("/console/workspace/changes") || p.startsWith("/console/workspace/changes/")) {
+                return "changes";
+            }
             return "listings";
         }
 

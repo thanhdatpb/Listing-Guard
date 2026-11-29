@@ -42,6 +42,11 @@ public class ListingContent {
         return WorkspaceJson.contentHash(new TreeMap<>(data), role.name());
     }
 
+    /** The identity of the content of an Amazon Custom row (ADR-062 §4): its columns, in code point order of their keys. Written the same way by the import, the clone and the customization of a set. */
+    public static String customHash(Map<String, String> data) {
+        return WorkspaceJson.contentHash(new TreeMap<>(data), "CUSTOM");
+    }
+
     /**
      * What each column of {@code data} is, in the order the columns were read when the listing was imported: an Amazon template's columns in
      * their order (the keys of a column without a value are simply absent from {@code data}); for the fixed Etsy fields, each field with its

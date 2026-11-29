@@ -73,4 +73,57 @@ class WorkspaceRoundtripTest {
                 .contains("columns of the first template with nowhere to go:").contains("x_custom_flag")
                 .contains("columns of the second template that nothing fills:").contains("extra_column");
     }
+
+    // ------------------------------------------------------------------ the export of the changed rows (ADR-070 §7)
+
+    private static Path setsFile(boolean withOperation) throws IOException {
+        Path dir = Files.createTempDirectory("lg-rt-sim");
+        Path file = dir.resolve("template.tsv");
+        String tail = withOperation ? "\tupdate_delete" : "";
+        String blank = withOperation ? "\t" : "";
+        String text = "TemplateType=synthetic\tVersion=0.0\n"
+                + "Label of item_sku\tLabel of parent_sku\tLabel of parent_child\tLabel of item_name" + (withOperation ? "\tLabel of update_delete" : "") + "\n"
+                + "item_sku\tparent_sku\tparent_child\titem_name" + tail + "\n"
+                + "P1\t\tparent\tMug" + blank + "\n"
+                + "P1-1\tP1\tchild\tMug red" + blank + "\n"
+                + "P1-2\tP1\tchild\tMug blue" + blank + "\n"
+                + "P1-3\tP1\tchild\tMug green" + blank + "\n"
+                + "P2\t\tparent\tCup" + blank + "\n"
+                + "P2-1\tP2\tchild\tCup tall" + blank + "\n";
+        Files.writeString(file, text);
+        return file;
+    }
+
+    private static String simulate(Path file, WorkspaceRoundtrip.Simulate simulate) throws IOException {
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        WorkspaceRoundtrip.run(file.toString(), null, "3", null, simulate, new PrintStream(captured, true, StandardCharsets.UTF_8));
+        return captured.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void simulateMakesTheFileOfTheChangedRowsWithTheirParentAndTheOperationOfEachRow() throws IOException {
+        Path file = setsFile(true);
+        String report = simulate(file, new WorkspaceRoundtrip.Simulate(List.of("P1-2"), List.of("P1-3"), true, "PartialUpdate", "Delete"));
+        assertThat(report).contains("Simulated export of the new or changed rows").contains("Not verified with a real Amazon file").contains("Operation column: update_delete")
+                .contains("3 rows of the 6 of the file").contains("1 parent rows");
+        assertThat(report).contains("P1  [parent or alone]  operation: PartialUpdate").contains("P1-2  [child of P1]  operation: PartialUpdate")
+                .contains("P1-3  [child of P1]  operation: Delete").doesNotContain("P2").doesNotContain("P1-1");
+        String written = report.lines().filter(l -> l.trim().startsWith("Wrote ") && l.contains("simulate.txt")).findFirst().orElseThrow();
+        Path out = Path.of(written.trim().substring("Wrote ".length()).split(": ")[0]);
+        List<String> lines = Files.readAllLines(out);
+        // the three rows of the template, then the parent and its two rows, parent first
+        assertThat(lines).hasSize(6);
+        assertThat(lines.get(3)).startsWith("P1\t").endsWith("PartialUpdate");
+        assertThat(lines.get(5)).startsWith("P1-3\t").endsWith("Delete");
+    }
+
+    @Test
+    void simulateWithoutTheParentLeavesItOutAndWithoutAnOperationColumnSaysSo() throws IOException {
+        String noParent = simulate(setsFile(true), new WorkspaceRoundtrip.Simulate(List.of("P1-2"), List.of(), false, "", ""));
+        assertThat(noParent).contains("1 rows of the 6").contains("1 parent rows left out").contains("P1-2  [child of P1]").doesNotContain("[parent or alone]");
+        String none = simulate(setsFile(false), new WorkspaceRoundtrip.Simulate(List.of("P1-2"), List.of("P1-3"), true, "PartialUpdate", "Delete"));
+        assertThat(none).contains("No column was guessed to be the operation").contains("Operation column: none");
+        String unknown = simulate(setsFile(true), new WorkspaceRoundtrip.Simulate(List.of("NOPE"), List.of(), true, "", ""));
+        assertThat(unknown).contains("Not found in the file (left out): NOPE");
+    }
 }

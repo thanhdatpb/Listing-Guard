@@ -17,7 +17,8 @@ import org.springframework.util.unit.DataSize;
         com.thanhdatpb.listingguard.api.workspace.project.ProjectProperties.class,
         com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileProperties.class,
         com.thanhdatpb.listingguard.api.workspace.page.ListingPageProperties.class,
-        com.thanhdatpb.listingguard.api.workspace.family.FamilyProperties.class})
+        com.thanhdatpb.listingguard.api.workspace.family.FamilyProperties.class,
+        com.thanhdatpb.listingguard.api.workspace.family.VariationProperties.class})
 public class WorkspaceConfig {
 
     @Bean

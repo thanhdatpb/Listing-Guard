@@ -158,6 +158,14 @@ public class ConsoleWorkspaceFamilyController {
         this.clock = clock;
     }
 
+    /** What ADR-070 adds to the page (the marks of the rows, the head, the buttons); null while the variations are off, and then the page is what it was. */
+    private ObjectProvider<FamilyVariationViews> variationViews;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setVariationViews(ObjectProvider<FamilyVariationViews> variationViews) {
+        this.variationViews = variationViews;
+    }
+
     private Actor actor(ConsoleUser user) {
         return access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
@@ -279,7 +287,9 @@ public class ConsoleWorkspaceFamilyController {
     private void fill(Model model, Actor actor, Family family, FamilyPageViews.Typed typed, Map<UUID, DraftChecker.Item> drafts, Preview preview,
                       List<RowConflict> conflict, Map<String, String> params) {
         SellerAccount account = account(actor, family);
-        FamilyPageViews.Page page = views.build(actor, family, account, typed, drafts, params.get("focus"));
+        FamilyVariationViews varViews = variationViews == null ? null : variationViews.getIfAvailable();
+        Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks = varViews == null ? null : varViews.marks(actor, family);
+        FamilyPageViews.Page page = views.build(actor, family, account, typed, drafts, params.get("focus"), marks);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         Listing parent = family.parent();
         Listing first = parent != null ? parent : family.children().get(0);
@@ -315,8 +325,14 @@ public class ConsoleWorkspaceFamilyController {
         model.addAttribute("back", back);
         model.addAttribute("hereQuery", query(params, null));
         model.addAttribute("trail", List.of(new String[] {messages.get("workspace.detail.back"), back}, new String[] {family.parentSku(), null}));
-        model.addAttribute("pageTabs", List.of(new Tab(messages.get("workspace.page.tab.content"), here + query(params, null), null),
+        FamilyVariationViews.View fv = varViews == null ? null : varViews.build(actor, family, account, marks);
+        List<Tab> tabs = new ArrayList<>(List.of(new Tab(messages.get("workspace.page.tab.content"), here + query(params, null), null),
                 new Tab(messages.get("workspace.page.tab.history"), here + "/history", null)));
+        if (fv != null && !family.orphan()) {
+            tabs.add(new Tab(messages.get("workspace.customize.tab"), here + "/customize", null));
+        }
+        model.addAttribute("fv", fv);
+        model.addAttribute("pageTabs", tabs);
         model.addAttribute("focus", params.get("focus"));
         model.addAttribute("ruleFilter", params.get("rule"));
         model.addAttribute("gateView", new GateView(statusService.gateActive(), !statusService.auditActive(), page.gate().isEmpty(), page.gate().stream().anyMatch(g -> g.opened()),

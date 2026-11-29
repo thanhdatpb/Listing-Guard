@@ -47,7 +47,7 @@
             <h2 id="clone-sku-heading" class="lg-card__title" th:text="#{workspace.clone.sku}"></h2>
             <fieldset class="lg-edit-group">
                 <legend th:text="#{workspace.clone.sku.mode}"></legend>
-                <label class="lg-check"><input type="radio" name="skuMode" value="pattern" th:checked="${!manual}"> <span th:text="#{workspace.clone.sku.pattern}"></span></label>
+                <label class="lg-check" th:if="${projectSku == true}"><input type="radio" name="skuMode" value="project" th:checked="${projectMode == true}"> <span th:text="#{workspace.clone.sku.project}"></span></label><label class="lg-check"><input type="radio" name="skuMode" value="pattern" th:checked="${!manual and projectMode != true}"> <span th:text="#{workspace.clone.sku.pattern}"></span></label>
                 <label class="lg-check"><input type="radio" name="skuMode" value="manual" th:checked="${manual}"> <span th:text="#{workspace.clone.sku.manual}"></span></label>
             </fieldset>
             <div class="lg-edit-group__fields" id="clone-pattern">
