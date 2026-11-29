@@ -7,7 +7,7 @@
   #family-grid .lg-fam-sku { position: sticky; left: 0; z-index: 1; background: var(--surface-1); min-width: 11rem; vertical-align: top; }
   #family-grid thead .lg-fam-sku { z-index: 3; }
   #family-grid td, #family-grid th { vertical-align: top; }
-  #family-grid th[data-long="true"], #family-grid td.lg-fam-cell { min-width: 12rem; }
+  #family-grid th[data-long="true"], #family-grid td { min-width: 8rem; }
   .lg-fam-input { width: 100%; min-width: 8rem; font: inherit; }
   textarea.lg-fam-input { resize: vertical; min-height: 3.2rem; }
   .lg-fam-ro { white-space: pre-wrap; overflow-wrap: anywhere; }

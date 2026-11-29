@@ -357,6 +357,42 @@ public class AuditStore {
                         rs.getString("message"), rs.getString("suggestion"), rs.getBoolean("is_new")), clientId, listingId);
     }
 
+    /** The audits and the findings of many listings, read together. */
+    public record AuditsAndFindings(Map<UUID, StoredAudit> audits, Map<UUID, List<StoredFinding>> findings) {
+    }
+
+    /**
+     * The latest audits and the findings of these listings in **one** statement (ADR-069: the page of a family is held to a number of statements): what
+     * {@link #audits} and {@link #findingsOf} give, from one join. A listing without an audit is absent from both maps.
+     */
+    public AuditsAndFindings auditsAndFindings(UUID clientId, Collection<UUID> listingIds) {
+        Map<UUID, StoredAudit> audits = new HashMap<>();
+        Map<UUID, List<StoredFinding>> findings = new HashMap<>();
+        List<UUID> all = new ArrayList<>(listingIds);
+        for (int from = 0; from < all.size(); from += 1000) {
+            UUID[] chunk = all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new);
+            jdbc.query("SELECT a.*, f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
+                    + "f.field AS f_field, f.span_start AS f_span_start, f.span_end AS f_span_end, f.mark AS f_mark, f.serial AS f_serial, "
+                    + "f.catalog_version AS f_catalog_version, f.watchlist_entry AS f_watchlist_entry, f.tsdr_url AS f_tsdr_url, f.message AS f_message, "
+                    + "f.suggestion AS f_suggestion, f.is_new AS f_is_new FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
+                    + "ON f.listing_id = a.listing_id AND f.client_id = a.client_id WHERE a.client_id = ? AND a.listing_id = ANY (?) ORDER BY a.listing_id, f.position",
+                    (RowCallbackHandler) rs -> {
+                        UUID id = rs.getObject("listing_id", UUID.class);
+                        if (!audits.containsKey(id)) {
+                            audits.put(id, auditMapper.mapRow(rs, 0));
+                        }
+                        if (rs.getObject("f_id") != null) {
+                            findings.computeIfAbsent(id, k -> new ArrayList<>()).add(new StoredFinding(rs.getLong("f_id"), rs.getInt("f_position"), rs.getString("f_pack"),
+                                    rs.getString("f_rule_id"), Level.of(rs.getString("f_level")).orElseThrow(), Source.valueOf(rs.getString("f_source")), rs.getString("f_field"),
+                                    (Integer) rs.getObject("f_span_start"), (Integer) rs.getObject("f_span_end"), rs.getString("f_mark"), rs.getString("f_serial"),
+                                    rs.getString("f_catalog_version"), rs.getObject("f_watchlist_entry", UUID.class), rs.getString("f_tsdr_url"), rs.getString("f_message"),
+                                    rs.getString("f_suggestion"), rs.getBoolean("f_is_new")));
+                        }
+                    }, clientId, chunk);
+        }
+        return new AuditsAndFindings(audits, findings);
+    }
+
     /** The findings of these listings in the order of each audit, by listing, in one statement (the page of a family, ADR-069); a listing without findings is absent. */
     public Map<UUID, List<StoredFinding>> findingsOf(UUID clientId, Collection<UUID> listingIds) {
         Map<UUID, List<StoredFinding>> found = new HashMap<>();

@@ -78,7 +78,7 @@
 
     <div class="lg-listing__layout">
         <div class="lg-listing__main">
-            <form id="family-form" method="post" th:action="@{/console/workspace/families/{id}(id=${rootId})} + ${hereQuery}" data-unsaved-guard th:attr="data-ops=@{/console/workspace/families/{id}/ops(id=${rootId})},data-check=@{/console/workspace/families/{id}/check(id=${rootId})}">
+            <form id="family-form" method="post" th:action="@{/console/workspace/families/{id}(id=${rootId})} + ${hereQuery}" data-unsaved-guard th:attr="data-i18n-open=#{workspace.family.cell.open}">
                 <button type="submit" class="lg-sr-only" tabindex="-1" aria-hidden="true" th:if="${canEdit}" th:text="#{workspace.edit.save}"></button>
 
                 <section class="lg-card lg-section" id="family-preview" aria-labelledby="family-preview-heading" th:if="${preview != null}">
@@ -218,16 +218,7 @@
                 <button type="button" class="lg-btn lg-btn--small" th:if="${r.findingsHref != null}" data-dialog-open="family-findings-drawer"
                         th:attr="hx-get=${r.findingsHref},hx-target='#family-findings-body',hx-swap='innerHTML'" th:text="#{workspace.family.findings.open(${r.errors + r.warnings})}"></button>
             </th>
-            <td th:each="c, s : ${r.cells}" class="lg-fam-cell" th:classappend="(${c.mark != null} ? ('lg-fam-cell--' + ${c.mark} + ' ') : '') + (${c.changed} ? 'lg-fam-cell--changed' : '')">
-                <th:block th:if="${c.editable}">
-                    <textarea class="lg-input lg-fam-input" rows="2" th:if="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}" th:text="${c.value}"></textarea>
-                    <input class="lg-input lg-fam-input" type="text" autocomplete="off" th:unless="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:value="${c.value}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}">
-                    <button type="button" class="lg-btn lg-btn--small lg-fam-open" hidden th:if="${page.cols[s.index].longText}" data-cell-open th:text="#{workspace.family.cell.open}"></button>
-                </th:block>
-                <div class="lg-fam-ro" th:unless="${c.editable}" th:id="${c.mark != null} ? ${c.id}" th:text="${c.value}"></div>
-                <span class="lg-fam-mark" th:if="${c.mark != null}" th:classappend="${'lg-fam-mark--' + c.mark}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${c.mark == 'severe' ? '#lg-i-risk-severe' : c.mark == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${c.markText}"></span></span>
-                <span class="lg-fam-edited" th:if="${c.changed}"><span th:text="#{workspace.family.cell.changed}"></span></span>
-            </td>
+            <td th:each="c, s : ${r.cells}" th:classappend="(${c.mark != null} ? ('lg-fam-cell--' + ${c.mark} + ' ') : '') + (${c.changed} ? 'lg-fam-cell--changed' : '')"><th:block th:if="${c.editable}"><textarea class="lg-input lg-fam-input" rows="2" th:if="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}" th:text="${c.value}"></textarea><input class="lg-input lg-fam-input" type="text" autocomplete="off" th:unless="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:value="${c.value}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}"></th:block><div class="lg-fam-ro" th:unless="${c.editable}" th:id="${c.mark != null} ? ${c.id}" th:text="${c.value}"></div><span class="lg-fam-mark" th:if="${c.mark != null}" th:classappend="${'lg-fam-mark--' + c.mark}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${c.mark == 'severe' ? '#lg-i-risk-severe' : c.mark == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${c.markText}"></span></span><span class="lg-fam-edited" th:if="${c.changed}"><span th:text="#{workspace.family.cell.changed}"></span></span></td>
         </tr>
     </th:block>
 

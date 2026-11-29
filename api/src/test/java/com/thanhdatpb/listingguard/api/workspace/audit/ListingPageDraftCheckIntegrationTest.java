@@ -107,16 +107,16 @@ class ListingPageDraftCheckIntegrationTest extends ListingPageBase {
     }
 
     @Test
-    void aSetOfUpTo65ListingsIsOneTestAndMoreIsRefused() {
+    void aSetOfUpTo66ListingsIsOneTestAndMoreIsRefused() {
         World w = world();
         Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "D-4", "Plain mug", "Plain.", "gift");
-        List<Draft> sixtyFive = new ArrayList<>();
+        List<Draft> set = new ArrayList<>();
         for (int i = 0; i < DraftChecker.MAX_LISTINGS; i++) {
-            sixtyFive.add(new Draft(listing.id(), Map.of("title", "Mug " + i)));
+            set.add(new Draft(listing.id(), Map.of("title", "Mug " + i)));
         }
-        assertThat(checker.check(actorOf(w.seller()), sixtyFive).items()).hasSize(65);
-        sixtyFive.add(new Draft(listing.id(), Map.of()));
-        assertThatThrownBy(() -> checker.check(actorOf(w.seller()), sixtyFive)).isInstanceOfSatisfying(WorkspaceException.class, e -> assertThat(e.code()).isEqualTo("check.too_many"));
+        assertThat(checker.check(actorOf(w.seller()), set).items()).hasSize(66);
+        set.add(new Draft(listing.id(), Map.of()));
+        assertThatThrownBy(() -> checker.check(actorOf(w.seller()), set)).isInstanceOfSatisfying(WorkspaceException.class, e -> assertThat(e.code()).isEqualTo("check.too_many"));
         assertThatThrownBy(() -> checker.check(actorOf(w.seller()), List.of())).isInstanceOfSatisfying(WorkspaceException.class, e -> assertThat(e.code()).isEqualTo("check.empty"));
     }
 

@@ -89,7 +89,7 @@ class FamilyPageViews {
 
     /** The page of a family: everything the template prints. */
     record Page(Family family, SellerAccount account, Template template, List<Col> cols, List<GridRow> rows, List<RuleLine> rules, List<GateLine> gate,
-                Head head, String parentStatus, Map<UUID, ListingStatusService.Verdict> verdicts, List<ListingEditor.Field> choices, Set<String> chosen,
+                Head head, String parentStatus, Map<UUID, String> emails, Map<UUID, ListingStatusService.Verdict> verdicts, List<ListingEditor.Field> choices, Set<String> chosen,
                 boolean gateActive, boolean auditOn, boolean anyEditable, boolean anyTyped, boolean otherTemplates, int divergent, String ownerEmail,
                 String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid) {
     }
@@ -225,12 +225,16 @@ class FamilyPageViews {
         AuditStore audits = auditStore.getIfAvailable();
         WorkspaceAuditViews audit = auditViews.getIfAvailable();
         List<UUID> ids = members.stream().map(Listing::id).toList();
-        Map<UUID, StoredAudit> stored = audits == null ? Map.of() : audits.audits(actor.clientId(), ids);
-        Map<UUID, List<StoredFinding>> findings = audits == null ? Map.of() : audits.findingsOf(actor.clientId(), ids);
+        AuditStore.AuditsAndFindings read = audits == null ? null : audits.auditsAndFindings(actor.clientId(), ids);
+        Map<UUID, StoredAudit> stored = read == null ? Map.of() : read.audits();
+        Map<UUID, List<StoredFinding>> findings = read == null ? Map.of() : read.findings();
         RuleProfiles.View profile = audit == null ? null : audit.profileOf(actor.clientId(), account);
         Map<UUID, ListingStatusService.Verdict> verdicts = statusService.verdictsRead(actor.clientId(), members, stored, findings,
                 profile == null ? null : profile.version(), profile != null);
-        java.util.Set<UUID> reexport = listings.needsReexport(actor.clientId(), ids);
+        // only a listing that was exported or posted can need to be exported again: a family still being written costs no statement for it
+        boolean released = members.stream().anyMatch(m -> m.status() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus.EXPORTED
+                || m.status() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus.LIVE);
+        java.util.Set<UUID> reexport = released ? listings.needsReexport(actor.clientId(), ids) : java.util.Set.of();
         Set<UUID> divergent = FamilyService.divergent(family);
 
         // the values the rows show now (typed, else stored), for "common"
@@ -330,7 +334,7 @@ class FamilyPageViews {
                 draftPanels.put(member.id(), panel);
             }
             rows.add(new GridRow(member.id(), member.sku(), parent, member.title(), member.status().name().toLowerCase(Locale.ROOT), labels.status(member.status()),
-                    auditCode, auditLabel, member.version(), editable, divergent.contains(member.id()), member.id().toString().equals(focus), stale.getOrDefault(member.id(), false),
+                    auditCode, auditLabel, typed.versions().getOrDefault(member.id(), member.version()), editable, divergent.contains(member.id()), member.id().toString().equals(focus), stale.getOrDefault(member.id(), false),
                     !sameTemplate, errors, warnings, String.join(" ", ruleIds), cells,
                     mine.isEmpty() || draft != null ? null : "/console/workspace/families/" + family.rootId() + "/findings/" + member.id(), draft != null,
                     reexport.contains(member.id())));
@@ -380,7 +384,7 @@ class FamilyPageViews {
             projectName = rules2.visibleProjects(actor).stream().filter(p -> p.id().equals(account.projectId())).map(p -> p.name()).findFirst().orElse(null);
         }
         return new Page(family, account, template, cols, rows, rules, gate, new Head(family.children().size(), clean, warning, error, newRisk, unchecked),
-                head == null ? null : labels.status(head.status()), verdicts, choices, chosen, statusService.gateActive(), audit != null, anyEditable, anyTyped,
+                head == null ? null : labels.status(head.status()), emails, verdicts, choices, chosen, statusService.gateActive(), audit != null, anyEditable, anyTyped,
                 otherTemplates, divergent.size(), ownerEmail, projectName, !drafts.isEmpty(), draftPanels, draftValid);
     }
 

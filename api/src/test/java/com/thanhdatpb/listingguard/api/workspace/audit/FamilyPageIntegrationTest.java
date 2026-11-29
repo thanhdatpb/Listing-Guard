@@ -121,7 +121,7 @@ class FamilyPageIntegrationTest extends FamilyBase {
         // the head says how many children and the parent's status
         assertThat(html).contains("id=\"family-count\"").contains("3 children").contains("id=\"family-status\"").contains("id=\"family-brand\"").contains("Zeta Brand");
         // the parent's row is marked as such, the long cells are text areas that the drawer can open
-        assertThat(html).contains("lg-fam-row--parent").contains("data-cell-open");
+        assertThat(html).contains("lg-fam-row--parent").contains("data-i18n-open=\"Open\"");
     }
 
     @Test

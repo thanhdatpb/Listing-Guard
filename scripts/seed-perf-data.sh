@@ -159,6 +159,46 @@ SELECT m.client_id, m.account_id, t.id, m.sku,
        now() - (m.n % 90) * interval '1 day' - (m.n % 1440) * interval '1 minute'
 FROM made m JOIN workspace_template t ON t.account_id = m.account_id AND t.client_id = m.client_id;
 
+-- One big Amazon family (ADR-069): a parent and 65 children with the text of a real listing (a title, five bullets, a description, search terms, a price, a quantity,
+-- a colour and a size), in a template of its own that has the columns mapped, so the page of a family has a grid to build. SKUs "PERF-BIG-P" and "PERF-BIG-P-01"...
+WITH cid AS (SELECT id FROM client WHERE name = 'perfsynth'),
+acct AS (SELECT a.id, a.client_id FROM workspace_account a JOIN cid ON cid.id = a.client_id WHERE a.marketplace = 'AMAZON' ORDER BY a.name LIMIT 1),
+tpl AS (
+  INSERT INTO workspace_template (client_id, account_id, kind, version, source_format, field_row, first_data_row, header_rows, columns, mapping, header_hash)
+  SELECT acct.client_id, acct.id, 'AMAZON_BULK', 2, 'BUILTIN', 1, 2, '[]'::jsonb,
+         (SELECT jsonb_agg(jsonb_build_object('index', i - 1, 'key', k, 'header', k) ORDER BY i)
+            FROM unnest(ARRAY['item_sku','parent_sku','item_name','bullet_point1','bullet_point2','bullet_point3','bullet_point4','bullet_point5','product_description',
+                              'generic_keywords','standard_price','quantity','color_name','size_name']) WITH ORDINALITY AS c(k, i)),
+         jsonb_build_object('targets', jsonb_build_object('item_sku','sku','parent_sku','parent_sku','item_name','title','bullet_point1','bullet_points','bullet_point2',
+                'bullet_points','bullet_point3','bullet_points','bullet_point4','bullet_points','bullet_point5','bullet_points','product_description','description',
+                'generic_keywords','search_terms','standard_price','price','quantity','quantity','color_name','attribute','size_name','attribute'),
+                'separators', '{}'::jsonb, 'source', '{}'::jsonb),
+         repeat('9', 64)
+  FROM acct RETURNING id, client_id, account_id
+), big AS (
+  SELECT tpl.client_id, tpl.account_id, tpl.id AS template_id, g,
+         CASE WHEN g = 0 THEN 'PERF-BIG-P' ELSE 'PERF-BIG-P-' || lpad(g::text, 2, '0') END AS sku,
+         (ARRAY['Red','Blue','Green','Black','White','Grey','Pink','Navy'])[1 + (g % 8)] AS color,
+         (ARRAY['S','M','L','XL','2XL'])[1 + (g % 5)] AS size
+  FROM tpl, generate_series(0, 65) g
+)
+INSERT INTO workspace_listing (client_id, account_id, template_id, sku, parent_sku, role, title, data, fields, content_hash, owner_account_id, status, source)
+SELECT b.client_id, b.account_id, b.template_id, b.sku, CASE WHEN b.g = 0 THEN NULL ELSE 'PERF-BIG-P' END, CASE WHEN b.g = 0 THEN 'PARENT' ELSE 'CHILD' END,
+       'Synthetic Jersey ' || b.color || ' ' || b.size,
+       jsonb_build_object('item_sku', b.sku, 'parent_sku', CASE WHEN b.g = 0 THEN NULL ELSE 'PERF-BIG-P' END, 'item_name', 'Synthetic Jersey ' || b.color || ' ' || b.size,
+              'bullet_point1', 'Soft synthetic fabric that keeps its shape wash after wash, for every season. ' || repeat('Invented words. ', 4),
+              'bullet_point2', 'Made up of invented words only, in a cut that fits most people, with a size table. ' || repeat('Invented words. ', 4),
+              'bullet_point3', 'Colour ' || b.color || ' and size ' || b.size || '. ' || repeat('Invented words. ', 6),
+              'bullet_point4', 'Machine washable at thirty degrees and quick to dry. ' || repeat('Invented words. ', 5),
+              'bullet_point5', 'A gift for anyone who likes synthetic things. ' || repeat('Invented words. ', 5),
+              'product_description', repeat('A synthetic jersey made of invented words for the measurement of a page. ', 22),
+              'generic_keywords', 'synthetic jersey invented words size colour gift shirt sport team fan fabric soft',
+              'standard_price', '24.90', 'quantity', '25', 'color_name', b.color, 'size_name', b.size),
+       jsonb_build_object('title', 'Synthetic Jersey ' || b.color || ' ' || b.size, 'sku', b.sku),
+       encode(sha256(convert_to(b.sku, 'UTF8')), 'hex'),
+       (SELECT id FROM account WHERE client_id = b.client_id AND email = 'perf-owner-1@example.test'), 'DRAFT', 'IMPORT'
+FROM big b;
+
 -- The state of the latest background audit of 80% of them.
 INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, state, input_hash, analysis_version, trademark_ran, listing_version,
                                      error_count, warning_count, new_count, audited_at)

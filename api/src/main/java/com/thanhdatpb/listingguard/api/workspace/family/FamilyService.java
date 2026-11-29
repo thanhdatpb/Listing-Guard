@@ -88,11 +88,9 @@ public class FamilyService {
 
     /** The same for a listing that was found already. */
     public Optional<Family> familyOf(Actor actor, Listing listing) {
-        Optional<String> key = listing.parentSku() != null ? Optional.of(listing.parentSku()) : listings.familyKeyOf(actor.clientId(), listing.id());
-        if (key.isEmpty()) {
-            return Optional.empty();
-        }
-        return load(actor.clientId(), listing.accountId(), key.get());
+        // a child names its parent; a listing that has no parent is the parent of whoever names its SKU: either way one statement reads the whole family, and a listing
+        // with no children (or of an Etsy shop) has a family of none
+        return load(actor.clientId(), listing.accountId(), listing.parentSku() != null ? listing.parentSku() : listing.sku());
     }
 
     private Optional<Family> load(UUID clientId, UUID accountId, String parentSku) {

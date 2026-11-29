@@ -286,7 +286,7 @@ public class ConsoleWorkspaceFamilyController {
         boolean canEditParent = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId());
         String back = "/console/workspace" + ConsoleWorkspaceListingController.listQuery(params).replace("&nav=1", "").replace("?nav=1", "");
         String here = "/console/workspace/families/" + family.rootId();
-        Map<UUID, String> emails = roles.emails(actor.clientId());
+        Map<UUID, String> emails = page.emails();
         model.addAttribute("family", family);
         model.addAttribute("page", page);
         model.addAttribute("account", account);
@@ -465,6 +465,9 @@ public class ConsoleWorkspaceFamilyController {
         Actor actor = actor(user);
         Family family = family(actor, id, params);
         FamilyPageViews.Typed typed = typedOf(params, family);
+        if (family.members().stream().noneMatch(m -> access.canEdit(actor, m.accountId(), m.ownerAccountId()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         SellerAccount account = account(actor, family);
         FamilyPageViews.Shown shown = views.shown(actor, family, account);
         // the answer of the preview carries what it was about as hidden fields; a button pressed now names a new operation, whatever the hidden ones say

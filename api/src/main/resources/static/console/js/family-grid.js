@@ -25,8 +25,15 @@ if (form && grid) {
   const label = document.getElementById('family-cell-label');
   const done = document.getElementById('family-cell-done');
   let editing = null;
-  grid.querySelectorAll('[data-cell-open]').forEach((button) => {
-    button.hidden = false;
+  // a long cell gets its button here, not in every cell of the markup: sixty-five children make a thousand cells
+  const openLabel = form.dataset.i18nOpen || '';
+  grid.tBodies[0].querySelectorAll('textarea').forEach((area) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.classList.add('lg-btn', 'lg-btn--small', 'lg-fam-open');
+    button.dataset.cellOpen = '';
+    button.textContent = openLabel;
+    area.after(button);
   });
   grid.addEventListener('click', (event) => {
     const button = event.target.closest('[data-cell-open]');
