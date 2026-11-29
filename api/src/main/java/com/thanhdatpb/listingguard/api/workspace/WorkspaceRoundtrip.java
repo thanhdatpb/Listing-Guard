@@ -53,7 +53,38 @@ final class WorkspaceRoundtrip {
     private record Loaded(byte[] bytes, SheetFormat format, String sheet, SheetGrid grid, int fieldRow, int firstDataRow, Template template) {
     }
 
+    /**
+     * What {@code --simulate-changed} asks for (ADR-070 §7): the file an export of "only the children that are new or changed" would make, so a person can check it with the
+     * real template. {@code changed} are the SKUs of the children that count as new or changed, {@code stopped} the SKUs of children sent as a row of the operation delete.
+     */
+    record Simulate(List<String> changed, List<String> stopped, boolean withParent, String updateValue, String deleteValue) {
+
+        Simulate {
+            changed = changed == null ? List.of() : List.copyOf(changed);
+            stopped = stopped == null ? List.of() : List.copyOf(stopped);
+            updateValue = updateValue == null ? "" : updateValue.strip();
+            deleteValue = deleteValue == null || deleteValue.isBlank() ? "Delete" : deleteValue.strip();
+        }
+
+        static List<String> skus(String list) {
+            if (list == null || list.isBlank()) {
+                return List.of();
+            }
+            List<String> found = new ArrayList<>();
+            for (String part : list.split(",")) {
+                if (!part.isBlank()) {
+                    found.add(part.strip());
+                }
+            }
+            return found;
+        }
+    }
+
     static void run(String file, String sheet, String fieldRow, String cloneTo, PrintStream out) throws IOException {
+        run(file, sheet, fieldRow, cloneTo, null, out);
+    }
+
+    static void run(String file, String sheet, String fieldRow, String cloneTo, Simulate simulate, PrintStream out) throws IOException {
         if (file == null || file.isBlank()) {
             throw new IllegalArgumentException("--file=<template> is required.");
         }
@@ -87,6 +118,10 @@ final class WorkspaceRoundtrip {
         Files.write(folder.resolve("roundtrip.txt"), text.bytes());
         out.println("Wrote " + folder.resolve("roundtrip.txt") + " (" + text.replacedCells() + " cells had a tab or a line break replaced by a space).");
         compare(out, "text file", loaded, SheetReader.read(text.bytes(), "data", limits), true);
+        if (simulate != null) {
+            out.println();
+            simulate(out, loaded, rows, simulate, targets, limits, folder);
+        }
         if (cloneTo != null && !cloneTo.isBlank()) {
             Loaded second = load(Path.of(cloneTo), sheet, null, targets, limits);
             out.println();
@@ -254,6 +289,125 @@ final class WorkspaceRoundtrip {
         out.println("  macro project: " + (a.keySet().stream().anyMatch(n -> n.toLowerCase(Locale.ROOT).contains("vba"))
                 ? (a.entrySet().stream().filter(e -> e.getKey().toLowerCase(Locale.ROOT).contains("vba")).allMatch(e -> e.getValue().equals(b.get(e.getKey())))
                         ? "kept byte for byte" : "CHANGED") : "none"));
+    }
+
+    // ------------------------------------------------------------------ the export of the changed rows (ADR-070 §7)
+
+    private static String valueOf(Map<String, String> row, String key) {
+        return key == null ? "" : row.getOrDefault(key, "");
+    }
+
+    private static String keyOf(Template template, String target) {
+        return template.mapping().targets().entrySet().stream().filter(e -> target.equals(e.getValue())).map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    /**
+     * Makes the file that the export of "only the new or changed children" would make from the rows of this file: the parent rows of the sets they belong to (unless
+     * {@code --simulate-no-parent}), the rows named in {@code --simulate-changed}, and the rows named in {@code --simulate-stopped} with the operation of a delete in the column
+     * that was given the standard field {@code operation}. It then reads the file again and says which rows are there and what the operation column holds, so the person can
+     * try the real file on the marketplace. Nothing is verified against a real file; nothing is written outside the temporary folder.
+     */
+    private static void simulate(PrintStream out, Loaded loaded, List<Map<String, String>> rows, Simulate simulate, StandardTargets targets, SheetLimits limits,
+                                 Path folder) throws IOException {
+        Template template = loaded.template();
+        String skuKey = keyOf(template, "sku");
+        String parentKey = keyOf(template, "parent_sku");
+        String operationKey = WorkspaceExports.operationKey(template);
+        out.println("Simulated export of the new or changed rows (ADR-070 §7). Not verified with a real Amazon file: the values the marketplace accepts in the operation column are unknown.");
+        if (skuKey == null) {
+            out.println("  No column was guessed to be the SKU, so no row can be chosen. Give the column a header the guess knows, or fix the mapping first.");
+            return;
+        }
+        Map<String, Map<String, String>> bySku = new LinkedHashMap<>();
+        rows.forEach(row -> bySku.put(valueOf(row, skuKey), row));
+        Set<String> parents = new LinkedHashSet<>();
+        List<String> missing = new ArrayList<>();
+        Map<String, String> actions = new LinkedHashMap<>();
+        Set<String> chosen = new LinkedHashSet<>();
+        for (String sku : simulate.changed()) {
+            Map<String, String> row = bySku.get(sku);
+            if (row == null) {
+                missing.add(sku);
+                continue;
+            }
+            chosen.add(sku);
+            if (!simulate.updateValue().isEmpty()) {
+                actions.put(sku, simulate.updateValue());
+            }
+            String parent = valueOf(row, parentKey);
+            if (!parent.isEmpty() && bySku.containsKey(parent)) {
+                parents.add(parent);
+            }
+        }
+        for (String sku : simulate.stopped()) {
+            Map<String, String> row = bySku.get(sku);
+            if (row == null) {
+                missing.add(sku);
+                continue;
+            }
+            chosen.add(sku);
+            actions.put(sku, simulate.deleteValue());
+            String parent = valueOf(row, parentKey);
+            if (!parent.isEmpty() && bySku.containsKey(parent)) {
+                parents.add(parent);
+            }
+        }
+        if (!missing.isEmpty()) {
+            out.println("  Not found in the file (left out): " + String.join(", ", missing));
+        }
+        if (simulate.withParent()) {
+            for (String parent : parents) {
+                chosen.add(parent);
+                if (!simulate.updateValue().isEmpty()) {
+                    actions.putIfAbsent(parent, simulate.updateValue());
+                }
+            }
+        }
+        if (operationKey == null && !actions.isEmpty()) {
+            out.println("  No column was guessed to be the operation (a header such as update_delete), so the operation is not written; the rows below keep what the file has.");
+        }
+        List<String> order = new ArrayList<>(chosen);
+        order.sort(java.util.Comparator.<String, String>comparing(sku -> {
+            String parent = valueOf(bySku.get(sku), parentKey);
+            return parent.isEmpty() ? sku : parent;
+        }).thenComparingInt(sku -> valueOf(bySku.get(sku), parentKey).isEmpty() ? 0 : 1).thenComparing(sku -> sku));
+        List<Map<String, String>> picked = new ArrayList<>();
+        for (String sku : order) {
+            Map<String, String> row = new LinkedHashMap<>(bySku.get(sku));
+            String action = actions.get(sku);
+            if (action != null && operationKey != null) {
+                row.put(operationKey, action);
+            }
+            picked.add(row);
+        }
+        boolean[] numeric = WorkspaceExports.numericColumns(template, targets);
+        List<List<SheetCell>> cells = new ArrayList<>();
+        picked.forEach(data -> cells.add(WorkspaceExports.cells(template, data, numeric)));
+        if (loaded.format().isExcel()) {
+            String name = "simulate." + (loaded.format() == SheetFormat.XLSM ? "xlsm" : "xlsx");
+            Files.write(folder.resolve(name), SheetWriter.workbook(loaded.bytes(), loaded.sheet(), loaded.firstDataRow(), cells, limits));
+            out.println("  Wrote " + folder.resolve(name));
+        }
+        SheetWriter.TextFile text = SheetWriter.delimited(template.headerRows(), template.columns().size(), cells, TextEncoding.UTF_8);
+        Files.write(folder.resolve("simulate.txt"), text.bytes());
+        out.println("  Wrote " + folder.resolve("simulate.txt") + ": " + picked.size() + " rows of the " + rows.size() + " of the file (" + parents.size() + " parent rows"
+                + (simulate.withParent() ? "" : " left out") + ", " + simulate.changed().size() + " changed, " + simulate.stopped().size() + " stopped).");
+        SheetGrid again = SheetReader.read(text.bytes(), "data", limits);
+        int operationIndex = -1;
+        for (int i = 0; i < template.columns().size(); i++) {
+            if (template.columns().get(i).key().equals(operationKey)) {
+                operationIndex = i;
+            }
+        }
+        out.println("  Operation column: " + (operationKey == null ? "none" : template.columns().get(operationIndex).header() + " (column " + WorkspaceTemplates.letters(operationIndex) + ")"));
+        int above = template.headerRows().size();
+        for (int i = 0; i < order.size(); i++) {
+            List<String> cellsRead = again.row(loaded.firstDataRow() + i);
+            String operation = operationIndex >= 0 && operationIndex < cellsRead.size() ? cellsRead.get(operationIndex) : "";
+            out.println("    " + order.get(i) + (valueOf(bySku.get(order.get(i)), parentKey).isEmpty() ? "  [parent or alone]" : "  [child of " + valueOf(bySku.get(order.get(i)), parentKey) + "]")
+                    + (operationIndex >= 0 ? "  operation: " + (operation == null || operation.isBlank() ? "(empty)" : operation) : ""));
+        }
+        out.println("  The rows above the data (" + above + ") are the ones of the template, unchanged.");
     }
 
     // ------------------------------------------------------------------ the clone's pairing
