@@ -110,7 +110,7 @@ Install Playwright in the session (`python3 -m pip install playwright pillow`), 
 - Browser: `ListingPageBrowserIntegrationTest` (with `LG_RUN_WORKSPACE_BROWSER=1`) drives a seller: edit, test of unsaved text, scroll to a finding, Ctrl+S that keeps the scroll and the field, "false positive", next and previous listing, Vietnamese and a narrow window,
   and reads the database afterwards; `ListingPageBeforeBrowserIntegrationTest` takes the old pages. Both set `LG_WORKSPACE_SCREENSHOTS=docs/images/console` to keep `workspace-listing-*`. Playwright for Python is installed with `pip install playwright pillow`
   (not in the repository); `LG_CHROMIUM_PATH` points at an installed Chromium.
-- Known on `main` since 2026-11-29: `ConsoleClassic*GoldenTest` fail because their expected home page holds the week "23/11 to 28/11" and the page prints the current week.
+- `ConsoleClassicGoldenBase.sameWeek` replaces the dates of the week and of the reporting period (home page and the link to the report for managers) on both sides before a golden file is compared, so the files do not go stale the next day (they failed on `main` from 2026-11-29); every other byte is compared as it was.
 
 ## Documentation links
 

@@ -159,5 +159,5 @@ Mọi truy vấn lọc theo `client_id`; id của client khác là 404 hoặc "k
 - Giới hạn tần suất là bộ nhớ của một tiến trình (một server hôm nay); nhiều node cần kho dùng chung.
 - Phản hồi trên project đang tắt vẫn được (không đổi nội dung); nếu muốn chặn, đổi một dòng ở `WorkspaceFindingFeedback`.
 - `css/pages/workspace-listing.css` **chưa được trang cũ nào nạp** (từ ADR-065; trang mới nạp nó): ô nhóm và tô đỏ của trang chi tiết và trang soạn cũ thiếu style đó. Không sửa ở đây để cờ tắt giữ nguyên HTML.
-- `ConsoleClassic*GoldenTest` đang hỏng trên `main` từ 2026-11-29 (câu "tuần từ … đến …" của trang chủ đổi theo ngày); không liên quan PR này.
+- `ConsoleClassic*GoldenTest` hỏng trên `main` từ 2026-11-29 (câu "tuần từ … đến …" và kỳ báo cáo của trang chủ đổi theo ngày); PR này cho phép so sánh bỏ qua các ngày đó (`ConsoleClassicGoldenBase.sameWeek`), mọi byte khác vẫn so nguyên.
 - Chưa chạy bằng Docker/Testcontainers (chạy trên PostgreSQL cục bộ của `scripts/test-db-local.sh`); CI chạy phần cần Docker. Chữ VI/EN chưa được người bản ngữ xem lại. Catalog thật 1,2 triệu nhãn chưa đo.

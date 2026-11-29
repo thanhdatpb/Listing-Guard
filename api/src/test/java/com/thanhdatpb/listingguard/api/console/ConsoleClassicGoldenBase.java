@@ -69,7 +69,18 @@ abstract class ConsoleClassicGoldenBase {
             return;
         }
         assertThat(file).as("golden file " + file).exists();
-        assertThat(actual).as(name).isEqualTo(Files.readString(file, StandardCharsets.UTF_8));
+        assertThat(sameWeek(actual)).as(name).isEqualTo(sameWeek(Files.readString(file, StandardCharsets.UTF_8)));
+    }
+
+    /**
+     * The home page names the week and the reporting period by date ("Week from 23/11/2026 to 28/11/2026 (UTC)", "from 2026-10-30 to 2026-11-28 (UTC)", and the same two dates in the
+     * link to the report for managers), so a golden file made on one day fails on the next. Both sides are compared with those dates replaced; every other byte is compared as it was.
+     */
+    static String sameWeek(String html) {
+        return html.replaceAll("(<p class=\"lg-page__crumb\">)[^<]*\\(UTC\\)\\.(</p>)", "$1WEEK (UTC).$2")
+                .replaceAll("\\d{4}-\\d{2}-\\d{2} (\\S+) \\d{4}-\\d{2}-\\d{2} \\(UTC\\)", "PERIOD $1 PERIOD (UTC)")
+                .replaceAll("\\d{4}-\\d{2}-\\d{2} \u2013 \\d{4}-\\d{2}-\\d{2} UTC", "PERIOD \u2013 PERIOD UTC")
+                .replaceAll("from=\\d{4}-\\d{2}-\\d{2}&amp;to=\\d{4}-\\d{2}-\\d{2}", "from=DAY&amp;to=DAY");
     }
 
     /** The status of a path for a signed-in person. */
