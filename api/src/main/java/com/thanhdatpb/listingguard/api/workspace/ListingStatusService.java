@@ -65,7 +65,9 @@ public class ListingStatusService {
         /** changed by someone else meanwhile */
         CONFLICT,
         /** not a listing of the client */
-        UNKNOWN
+        UNKNOWN,
+        /** a member of an Amazon family: a family is made ready as a whole, on the page of the family (ADR-069) */
+        FAMILY
     }
 
     /**
@@ -99,6 +101,18 @@ public class ListingStatusService {
     private final ObjectProvider<AuditStore> audits;
     private final boolean blockOnError;
     private final ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles> profiles;
+    /** The Amazon product families (ADR-069); null while they are off, and then the status service is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<FamilyHooks> familyProvider;
+
+    /** Looked up when it is used, not when the bean is made: the families use this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFamilies(org.springframework.beans.factory.ObjectProvider<FamilyHooks> families) {
+        this.familyProvider = families;
+    }
+
+    private FamilyHooks families() {
+        return familyProvider == null ? null : familyProvider.getIfAvailable();
+    }
 
     /** The gate without rule profiles (ADR-067 is off): every result is as fresh as its text. */
     public ListingStatusService(WorkspaceAccess access, WorkspaceListings listings, WorkspaceOverrides overrides, ObjectProvider<AuditStore> audits,
@@ -149,6 +163,40 @@ public class ListingStatusService {
         Map<UUID, Integer> profileVersions = ruleProfiles == null || found.isEmpty() ? Map.of() : ruleProfiles.versionsByAccount(clientId);
         for (Listing l : found) {
             verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), opened.get(l.id()), store, null, ruleProfiles != null, profileVersions.get(l.accountId())));
+        }
+        return verdicts;
+    }
+
+    /**
+     * What the gate says of several listings whose audits the caller has already read (ADR-069: the page of a family reads the audits and the findings of its
+     * members in two statements and asks for the gate of all of them). Same rules as {@link #verdictsOf}; the reasons of an ADMIN are read in one statement for the
+     * listings that something holds back.
+     *
+     * @param stored         the stored audits by listing (a listing without one is absent)
+     * @param findings       the findings by listing, or null to read them when a listing has an error
+     * @param profileVersion the version of the profile of the listings' project now, or null with the profiles off or no project (the listings are of one account)
+     */
+    public Map<UUID, Verdict> verdictsRead(UUID clientId, java.util.Collection<Listing> found, Map<UUID, StoredAudit> stored, Map<UUID, List<StoredFinding>> findings,
+                                           Integer profileVersion, boolean profilesOn) {
+        AuditStore store = audits.getIfAvailable();
+        Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
+        List<UUID> held = new ArrayList<>();
+        for (Listing l : found) {
+            Verdict first = verdictFor(clientId, l, stored.get(l.id()), null, store, findings == null ? null : findings.getOrDefault(l.id(), List.of()), profilesOn,
+                    profileVersion);
+            verdicts.put(l.id(), first);
+            if (!first.blocks().isEmpty()) {
+                held.add(l.id());
+            }
+        }
+        if (!held.isEmpty()) {
+            Map<UUID, Override> reasons = overrides.latest(clientId, held);
+            for (Listing l : found) {
+                if (reasons.containsKey(l.id())) {
+                    verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), reasons.get(l.id()), store, findings == null ? null : findings.getOrDefault(l.id(), List.of()),
+                            profilesOn, profileVersion));
+                }
+            }
         }
         return verdicts;
     }
@@ -206,6 +254,16 @@ public class ListingStatusService {
      */
     @Transactional
     public List<Outcome> markReady(Actor actor, java.util.Collection<UUID> ids, boolean open, String reason) {
+        return markReady(actor, ids, open, reason, false);
+    }
+
+    /**
+     * The same for the members of a family, which only the family makes ready (ADR-069): {@code asFamily} says the caller is the family service, which has
+     * asked the gate about every member and moves them all or none. Without it a member of a family is reported as {@link Result#FAMILY} and left alone, so a
+     * family is never half ready.
+     */
+    @Transactional
+    public List<Outcome> markReady(Actor actor, java.util.Collection<UUID> ids, boolean open, String reason, boolean asFamily) {
         String why = reason == null ? "" : reason.strip();
         if (open) {
             // an ADMIN opens a blocked listing; with the projects on, a lead of the project or an OWNER does, and an ADMIN does not (ADR-066)
@@ -229,7 +287,9 @@ public class ListingStatusService {
             }
             Verdict verdict = verdicts.get(id);
             Result result;
-            if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
+            if (!asFamily && families() != null && families().memberOf(l)) {
+                result = Result.FAMILY;
+            } else if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
                 result = Result.FORBIDDEN;
             } else if (l.status() != ListingStatus.DRAFT) {
                 result = Result.NOT_DRAFT;
@@ -266,6 +326,11 @@ public class ListingStatusService {
         if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
         }
-        return l.status() != ListingStatus.DRAFT && listings.changeStatus(actor.clientId(), id, ListingStatus.DRAFT, l.version(), actor.accountId());
+        boolean moved = l.status() != ListingStatus.DRAFT && listings.changeStatus(actor.clientId(), id, ListingStatus.DRAFT, l.version(), actor.accountId());
+        if (moved && families() != null && families().memberOf(l)) {
+            // a family is a draft as a whole (ADR-069): the others follow
+            families().followDraft(actor, l, true, null);
+        }
+        return moved;
     }
 }

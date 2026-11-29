@@ -6,6 +6,28 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Amazon product families (ADR-069)
+
+V66, behind `listing-guard.workspace.families.enabled` (`LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED`, default false; needs the workspace, the Console and the unified listing page of ADR-068). An Amazon **family** is a parent and the listings that name its SKU as
+`parent_sku`; there is no table of families: the status and the person responsible of the family are the parent row's (one source of truth) and a change of either is written to every member in one transaction. A parent without children, a lone Amazon
+listing and every Etsy listing are families of one and keep the listing page. Children whose parent is missing are shown as one family, told "parent missing", and can still be edited.
+
+- **List by family** (the default, remembered per person, switch "By family / By listing"): a row for each family with the parent, the number of children, the status of the family, the worst check state with the number of listings in each, the person
+  responsible and the last change; a child opens under its family with htmx; a search or a filter that matches a child returns its family. Two statements whatever the number of children.
+- **Page of a family** `/console/workspace/families/{id}`: a grid with a row for the parent and each child; columns are the assigned fields (title, bullets, keywords, description, price, quantity), the variation attributes and the columns a person adds (remembered per
+  person and template). A column every child agrees on is "Common" and is edited at its head; a cell can be copied to the whole family; a column can be filled from a template such as `{base} - {color}`. Each of the three shows what it would change before it changes
+  anything. Cells with findings are marked with a word, a shape and a border (not colour alone); the findings are summarised by rule and filter the rows; "Test" checks the changed rows without writing.
+- **Save the family**: one transaction under the lock of the account; a listing that does not change is not written; each listing that changes goes through `ListingEditor` (version, history with the id of the save, background audit); two people saving the same
+  family get a 409 that lists every colliding cell and nothing is written; a family that was ready goes back to a draft as a whole. History of the family: the saves, and per child and per cell what each changed.
+- **Gate of the family**: ready to export only when every listing passes the gate of ADR-062/067 (or a valid reason of someone who may open it); the screen names the held-back listings; the family moves as a whole or not at all. A listing of a family is never made ready
+  alone. The person responsible of the whole family is changed in one step.
+- **Addresses**: the old address of a parent or a child (detail, edit, notices, search) goes to the page of the family at that row. "Clone the family" opens the new family.
+- **Also in this change**: `DraftChecker.MAX_LISTINGS` 65 to 66 (a parent and 65 children); `ListingStatusService.verdictsRead` (the gate of many listings whose audits are already read); `AuditStore.findingsOf`; `scripts/seed-perf-data.sh` seeds a family of a parent and
+  65 children and `scripts/measure-console-pages.sh` measures the list by family and its page.
+- **Not changed**: `/api/v1`, the SDK, MCP, the rulesets and every `analysisVersion` of `/checks`. **Flag off: the Console is the same** (`FamiliesDisabledIntegrationTest`, the workspace suite, and the HTML of the list, the detail page and the editor compared byte by byte with `origin/main`).
+- Not done: adding children to a published family and SKU templates (F-2), approval and comments by family (P-2), exporting only the children that changed (the export screen lists every listing of the family; `exported_hash` stays per listing). Not tried with a seller or a real Amazon file.
+- To turn on for the HappyC pilot: `LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED=true` next to the listing page. See the [workspace guide](../workspace.md#18-bộ-sản-phẩm-amazon-adr-069).
+
 ## Unified listing page, test of unsaved text and feedback on workspace findings (ADR-068)
 
 V65, behind `listing-guard.workspace.listing-page.enabled` (`LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED`, default false; needs the workspace and the console, and the audit for the findings). One page, `/console/workspace/listings/{id}`, reads **and edits** an

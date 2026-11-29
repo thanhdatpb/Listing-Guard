@@ -48,6 +48,15 @@ listing-guard:
       check-per-minute: ${LISTING_GUARD_WORKSPACE_LISTING_PAGE_CHECK_PER_MINUTE:20}
       # An Etsy column outside the fixed fields whose header matches this regular expression is shown as the "Options" block (size, colour, design).
       option-header-pattern: ${LISTING_GUARD_WORKSPACE_LISTING_PAGE_OPTION_HEADER_PATTERN:(?i)^\s*(variations?|options?)\b.*}
+    # ADR-069: the Amazon product families (a parent and its children as one thing: the list by family, the grid of a family, the status and the person responsible
+    # of the family, the save of the whole family). Needs listing-page.enabled. Off by default: the list, the detail page and the editor are what they were, no
+    # route of the families exists and V66 is neither read nor written.
+    families:
+      enabled: ${LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED:false}
+      # How many saves of a family the history page of the family lists.
+      history-limit: ${LISTING_GUARD_WORKSPACE_FAMILIES_HISTORY_LIMIT:50}
+      # How many changed cells of an operation on the grid (the same value for the children, a cell copied to the family, a template of text) its preview lists.
+      preview-rows: ${LISTING_GUARD_WORKSPACE_FAMILIES_PREVIEW_ROWS:30}
     # The background audit of the saved listings, the highlights and the e-mail alerts (ADR-061). Off by default and only meaningful with the
     # workspace and the Console on. While it is off nothing of it exists: no queue, no worker, no page, and the workspace pages are what they were.
     audit:

@@ -89,6 +89,18 @@ public class ListingEditor {
     private final StandardTargets targets;
     private final EtsyFields etsy;
     private final ApplicationEventPublisher events;
+    /** The Amazon product families (ADR-069); null while they are off, and then a save is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<FamilyHooks> familyProvider;
+
+    /** Looked up when it is used, not when the bean is made: the families use this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFamilies(org.springframework.beans.factory.ObjectProvider<FamilyHooks> families) {
+        this.familyProvider = families;
+    }
+
+    private FamilyHooks families() {
+        return familyProvider == null ? null : familyProvider.getIfAvailable();
+    }
 
     public ListingEditor(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings,
                          TemplateService templateService, ListingContent content, StandardTargets targets, EtsyFields etsy,
@@ -195,6 +207,12 @@ public class ListingEditor {
      */
     @Transactional
     public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted) {
+        return save(actor, listingId, expectedVersion, posted, null);
+    }
+
+    /** The same, as one listing of the save of a family (ADR-069): the history entry says which save, and the family does not follow the listing back to a draft. */
+    @Transactional
+    public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted, UUID familySaveId) {
         Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
@@ -211,7 +229,7 @@ public class ListingEditor {
         if (data.equals(listing.data())) {
             return new Saved(listing, false, false);
         }
-        return write(actor, listing, template, account, data, ChangeKind.EDIT, expectedVersion);
+        return write(actor, listing, template, account, data, ChangeKind.EDIT, expectedVersion, familySaveId);
     }
 
     /**
@@ -221,6 +239,12 @@ public class ListingEditor {
      */
     Saved write(Actor actor, Listing listing, Template template, SellerAccount account, Map<String, String> data, ChangeKind kind,
                 long expectedVersion) {
+        return write(actor, listing, template, account, data, kind, expectedVersion, null);
+    }
+
+    /** A listing of a family is saved with its family: one that was ready makes the others that are ready go back to a draft too (ADR-069), unless a family save does it itself. */
+    Saved write(Actor actor, Listing listing, Template template, SellerAccount account, Map<String, String> data, ChangeKind kind,
+                long expectedVersion, UUID familySaveId) {
         Built built = content.build(account.marketplace(), template, data);
         ListingRole role = checkedRole(actor, account, listing.sku(), built);
         boolean wasReady = listing.status() == ListingStatus.READY_TO_EXPORT;
@@ -229,8 +253,11 @@ public class ListingEditor {
                 built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(), ListingContent.hash(data, role),
                 listing.ownerAccountId(), status, listing.source(), listing.clonedFrom(), listing.version(), listing.createdAt(),
                 listing.updatedAt(), null);
-        if (!listings.updateContent(actor.clientId(), new Write(listing.id(), state, kind, actor.accountId(), expectedVersion))) {
+        if (!listings.updateContent(actor.clientId(), new Write(listing.id(), state, kind, actor.accountId(), expectedVersion), familySaveId)) {
             throw new VersionConflict(access.listing(actor, listing.id()).orElseThrow(() -> new WorkspaceException("listing.unknown")));
+        }
+        if (wasReady && familySaveId == null && families() != null && families().memberOf(listing)) {
+            families().followDraft(actor, state, false, null);
         }
         events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), listing.id()));
         log.info("Workspace listing {} of client {} written as {} (version {})", listing.id(), actor.clientId(), kind, expectedVersion + 1);

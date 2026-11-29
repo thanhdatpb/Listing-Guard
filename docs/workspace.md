@@ -730,7 +730,7 @@ Bật mà không có rà nền: trang vẫn mở, sửa và lưu được, nhưn
 
 ### 17.2 Trang nào là trang này
 
-- **Listing Etsy và listing Amazon không có parent** (vai trò `STANDALONE`) dùng trang mới. **Listing Amazon là parent hoặc child giữ trang chi tiết và trang soạn hiện tại** cho tới khi F-1 đưa cả bộ lên một trang.
+- **Listing Etsy và listing Amazon không có parent** (vai trò `STANDALONE`) dùng trang mới. **Listing Amazon là parent hoặc child** giữ trang chi tiết và trang soạn hiện tại khi bộ sản phẩm chưa bật; khi bật ([mục 18](#18-bộ-sản-phẩm-amazon-adr-069)) chúng dùng trang của bộ, còn parent chưa có child và listing đứng một mình vẫn dùng trang này.
 - `…/edit` của listing dùng trang mới **chuyển hướng (302)** tới trang mới, giữ query và thông báo (flash). `POST …/edit` cũ vẫn chạy.
 - Lưu là `POST /console/workspace/listings/{id}` qua `ListingEditor.save`: khoá tài khoản, khoá lạc quan theo `version`, lịch sử `EDIT`, rà ngay sau khi lưu. Sửa theo **cột template**, không sửa ngược từ `fields`.
   Người khác đã lưu trước thì HTTP **409**: trang hiện khác biệt từng cột (lần lưu kia đã đổi gì, chữ bạn đã gõ) và **chữ bạn gõ vẫn nằm trong form**.
@@ -785,7 +785,84 @@ ngoại `(listing_id, client_id)`, không có text listing. Client hoặc projec
 
 ### 17.8 Chưa làm, chưa đo
 
-- Chưa thử với seller thật; chưa có file Etsy thật có cột lựa chọn: mẫu `option-header-pattern` là suy đoán. Trang bộ Amazon (parent + child) là F-1; luồng duyệt là P-2 (trang chừa chỗ nhưng chưa in gì).
+- Chưa thử với seller thật; chưa có file Etsy thật có cột lựa chọn: mẫu `option-header-pattern` là suy đoán. Trang bộ Amazon (parent + child) là [mục 18](#18-bộ-sản-phẩm-amazon-adr-069); luồng duyệt là P-2 (trang chừa chỗ nhưng chưa in gì).
 - Kiểm thử không chạy LLM judge. Giới hạn tần suất nằm trong bộ nhớ của một tiến trình.
 - Trang CSS riêng `css/pages/workspace-listing.css` **chưa được trang cũ nào nạp** (trang mới nạp nó): ô nhóm và tô đỏ của trang chi tiết/soạn cũ không có style này; nằm ngoài PR này.
+- Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).
+
+## 18. Bộ sản phẩm Amazon (ADR-069)
+
+Amazon quản lý theo **bộ**: một parent và 2–65 child, mọi cột có thể khác nhau giữa các child, thêm child sau khi đăng rất thường xuyên, duyệt nguyên bộ. Trước đây danh sách và trang chi tiết coi mỗi child là một listing riêng,
+nên sửa một cột ở 30 child là 30 lần mở trang. **Tắt mặc định. Khi tắt: danh sách, trang chi tiết và trang soạn của parent và child là đúng như cũ, không route nào của bộ (404), "Sẵn sàng" và "Về Nháp" theo từng listing như cũ,
+bảng V66 không được đọc hay ghi.** Quyết định và lý do: [ADR-069](adr/ADR-069-amazon-product-families.md).
+
+**Trước (cờ tắt) và sau (cờ bật)** trên cùng dữ liệu tổng hợp (parent `MUG-P` với 4 child):
+
+| Trước: một dòng cho mỗi listing | Sau: một dòng cho mỗi bộ, mở ra thấy child |
+| --- | --- |
+| ![Danh sách trước](images/console/workspace-families-before-list-light.png) | ![Danh sách theo bộ](images/console/workspace-families-list-light.png) |
+
+| Trước: trang chi tiết chỉ đọc của parent | Sau: trang bộ (kết quả kiểm thử, ô bị tô, tóm tắt theo rule) |
+| --- | --- |
+| ![Trang parent trước](images/console/workspace-families-before-detail-light.png) | ![Trang bộ](images/console/workspace-family-light.png) |
+
+Ảnh tối cùng tên với đuôi `-dark`. Chụp bằng `scripts/capture-workspace-screens.py` (khoá `families` và `familiesBefore`, qua `FamilyBrowserIntegrationTest` và `FamilyBeforeBrowserIntegrationTest` với `LG_RUN_WORKSPACE_BROWSER=1`).
+
+### 18.1 Bật
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED` | `false` | Bật bộ sản phẩm. Cần workspace, Console **và** trang listing hợp nhất (`LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED`, mục 17: lưới dùng kiểm thử trước khi lưu và panel phát hiện). Đọc lúc khởi động. |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_HISTORY_LIMIT` | `50` | Trang lịch sử của bộ liệt kê bao nhiêu lượt lưu. |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_PREVIEW_ROWS` | `30` | Bản xem trước của một thao tác trên cột liệt kê từng ô cho tới bấy nhiêu ô (tổng số luôn đếm đủ). |
+
+### 18.2 Bộ là gì
+
+- Một **bộ** là dòng parent của một tài khoản Amazon và các listing có `parent_sku` bằng SKU của nó. Không có bảng "bộ": bộ được suy ra từ `parent_sku`, nên không có gì phải giữ khớp khi nhập, sửa, khôi phục hay nhân bản.
+- **Trạng thái và người phụ trách của bộ là của dòng parent** (một nguồn sự thật). Đổi trạng thái hay người phụ trách của bộ ghi **mọi** listing của bộ trong một giao dịch. Sửa chữ của một listing đang "Sẵn sàng xuất", hay đưa một listing về Nháp, đưa
+  **cả bộ** về Nháp; "Sẵn sàng xuất" chỉ làm ở trang của bộ (ở danh sách theo từng dòng, một listing của bộ báo "thuộc một bộ"). Listing đã Xuất/Đang bán được sửa vẫn giữ trạng thái và hiện "Cần xuất lại" như cũ.
+- Nội dung, kết quả rà và `exported_hash` vẫn **theo từng listing**.
+- **Child mồ côi** (không listing nào có SKU của parent): các child được gom thành một bộ không có parent, trang bộ và danh sách báo "Thiếu parent". Bộ đó không có trạng thái để đổi nhưng lưới vẫn sửa và lưu được (để chữa `parent_sku`).
+- **Bộ một dòng**: listing Amazon không có parent và không có child (kể cả parent chưa có child), và mọi listing Etsy. Chúng là một dòng trong danh sách và dùng trang listing của mục 17.
+
+### 18.2.1 Danh sách
+
+Tài khoản Amazon mặc định hiện **một dòng mỗi bộ**: parent SKU, title parent, số child, trạng thái của bộ, trạng thái rà xấu nhất kèm số listing ở từng trạng thái, người phụ trách, lần đổi cuối. Nút mũi tên mở các child ngay dưới (htmx;
+không có script thì SKU là liên kết tới trang bộ). **Lọc và tìm kiếm khớp cả child nhưng trả về bộ.** Nút **Theo bộ / Theo từng dòng** nhớ theo người dùng. Ở kiểu theo bộ, thanh thao tác chỉ còn "Nhân bản" (kèm child); đổi trạng thái và xuất là việc ở trang của bộ.
+
+### 18.3 Trang bộ `/console/workspace/families/{id}`
+
+`{id}` là listing parent. **Địa chỉ của bất kỳ listing nào của bộ** (link cũ, thông báo, tìm kiếm, `…/edit`) chuyển tới trang bộ và cuộn tới dòng của listing đó (`?focus=`).
+
+- **Đầu trang**: parent SKU, project, tài khoản, brand, số child, trạng thái và người phụ trách của bộ, tóm tắt rà theo số child (lỗi / rủi ro mới / cảnh báo / sạch / chưa rà); nút **Lưu cả bộ**, **Kiểm thử**, **Nhân bản bộ**, **Xuất**, **Lịch sử**.
+- **Lưới**: một dòng cho parent và mỗi child; cột là các trường đã gán (title, bullet, từ khoá, mô tả, giá, số lượng), thuộc tính biến thể (màu, size) và các cột bạn thêm ("Cột của lưới", nhớ theo bạn và template). Cột dài mở trong ngăn bên.
+  Cột có giá trị **giống nhau ở mọi child** có nhãn **Chung** và một ô sửa ở đầu cột; "Áp dụng cho mọi child" điền giá trị đó cho mọi child.
+- **Ba thao tác trên cột**, đều **xem trước số ô đổi** rồi mới điền vào lưới (chưa lưu):
+  1. *Chung*: một giá trị cho mọi child.
+  2. *Áp dụng giá trị này cho cả bộ*: chọn một ô rồi bấm nút ở khung "Điền một cột": chép ô đó sang cùng cột của mọi dòng khác, parent cũng được.
+  3. *Mẫu theo cột*: chọn cột và gõ mẫu như `{base} - {color}` hay `{base} {size}`. `{base}` là giá trị của parent ở cột đang điền; tên khác là một cột đang hiện (so không dấu, `color` cũng là `color_name`).
+     Xem trước thấy giá trị từng child. Tên không có cột nào: không điền gì và nêu tên. Child để trống ở tên đó bị bỏ qua và nêu SKU.
+- **Rà**: **Kiểm thử** chỉ kiểm các dòng đã đổi, không ghi gì (tối đa 66 listing một lần, cùng giới hạn tần suất mục 17). Ô có phát hiện được tô và có **chữ + hình + kiểu viền** (liền cho lỗi, đứt cho cảnh báo). Bảng "Kết quả rà theo rule" nói
+  "Lỗi X ở n listing"; bấm "Chỉ hiện các dòng này" để lọc. Nút "Phát hiện (n)" của một dòng mở panel của mục 17.4 (có phản hồi cho kết quả đã lưu; kết quả kiểm thử ghi "chưa lưu").
+- **Lưu cả bộ**: một giao dịch dưới khoá tài khoản. Listing không đổi thì **không ghi**; mỗi listing đổi đi qua trình soạn (version, lịch sử có mã lượt lưu chung, rà nền). Một listing không lưu được thì không ghi gì (422, nêu SKU).
+  Có người lưu listing của bộ sau khi bạn mở và bạn đã đổi ô của nó thì **409, không ghi gì**, và trang liệt kê **mọi** ô trùng; chữ bạn gõ còn nguyên. Dòng người khác đổi mà bạn không đụng tới không bị ghi đè.
+- **Cổng**: "Chuyển cả bộ Sẵn sàng xuất" chỉ khi **mọi** listing của bộ qua cổng của ADR-062/067 (hay có lý do mở chặn còn hiệu lực, LEAD/OWNER); trang nêu từng listing bị chặn và vì sao. "Đưa cả bộ về Nháp" không qua cổng.
+- **Người phụ trách cả bộ**: chọn một người (người có quyền đổi người phụ trách của tài khoản).
+- **Lịch sử** `…/history`: các lượt lưu của bộ (lưu, đổi trạng thái, đổi người phụ trách) và, cho một lượt, khác biệt theo từng child và từng ô. Lịch sử của một listing giữ `history-keep` bản mới nhất; lượt cũ hơn nói rõ "không còn".
+- **Nhân bản bộ** mở luồng nhân bản có sẵn (kèm child, kế hoạch SKU, xem trước) rồi mở **thẳng trang của bộ mới**.
+
+### 18.4 Ai làm được gì
+
+Cùng ma trận của ADR-066 (mục 15.2) cho từng listing: người có `EDIT` sửa; **SELLER không phụ trách**, **REVIEWER** và project đang tắt chỉ đọc (không ô nhập, không nút ghi; POST bị từ chối 403); ngoài project là **404**. Đổi người phụ trách cả bộ cần quyền đổi người phụ trách;
+mở chặn cần `OPEN_GATE`; xuất cần `EXPORT`; nhân bản cần `IMPORT`.
+
+### 18.5 Sao lưu, xuất, xoá
+
+`workspace purge` xoá `workspace_family_save` và `workspace_family_pref`. `workspace export` ghi `family-saves.json` (ai, khi nào, bao nhiêu listing; không có text) khi có lượt lưu.
+
+### 18.6 Chưa làm, chưa đo
+
+- Chưa thử với seller thật và với file Amazon thật (tên cột trong test là giả). Thêm child sau khi đăng (F-2), luồng duyệt và góp ý theo bộ (P-2) chưa có; trang chừa chỗ nhưng chưa in gì.
+- "Áp dụng giá trị này cho cả bộ" cần script (ô đang chọn). Mẫu theo cột chưa có cách viết dấu ngoặc nhọn nguyên chữ. Màn hình xuất liệt kê mọi listing của bộ (chưa có "chỉ child cần xuất lại").
+- Lưới không phân trang (bộ lớn hơn 66 listing mở và lưu được nhưng "Kiểm thử" từ chối). Số đo ở [deploy-readiness](deploy-readiness.md#bộ-sản-phẩm-amazon-adr-069).
 - Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).

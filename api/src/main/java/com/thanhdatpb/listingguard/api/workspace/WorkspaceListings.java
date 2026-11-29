@@ -260,11 +260,16 @@ public class WorkspaceListings {
 
     /** Changes the responsible person, guarded by the version. Returns false when the listing is not found or changed meanwhile. */
     public boolean changeOwner(UUID clientId, UUID listingId, UUID ownerAccountId, long expectedVersion, UUID changedBy) {
+        return changeOwner(clientId, listingId, ownerAccountId, expectedVersion, changedBy, null);
+    }
+
+    /** The same, tying the OWNER entry to the family save it is part of (ADR-069). */
+    public boolean changeOwner(UUID clientId, UUID listingId, UUID ownerAccountId, long expectedVersion, UUID changedBy, UUID familySaveId) {
         int changed = jdbc.update("UPDATE workspace_listing SET owner_account_id = ?, version = version + 1, updated_at = ? WHERE id = ? "
                 + "AND client_id = ? AND version = ? AND deleted_at IS NULL", ownerAccountId, Timestamp.from(clock.instant()), listingId,
                 clientId, expectedVersion);
         if (changed == 1) {
-            snapshot(clientId, listingId, ChangeKind.OWNER, changedBy);
+            snapshot(clientId, listingId, ChangeKind.OWNER, changedBy, familySaveId);
         }
         return changed == 1;
     }
@@ -310,6 +315,19 @@ public class WorkspaceListings {
     }
 
     void snapshot(UUID clientId, UUID listingId, ChangeKind kind, UUID changedBy) {
+        snapshot(clientId, listingId, kind, changedBy, null);
+    }
+
+    /** A history entry of the listing as it is now; with a family save (ADR-069) the entry says which one, without it the statement is the one of before the families. */
+    void snapshot(UUID clientId, UUID listingId, ChangeKind kind, UUID changedBy, UUID familySaveId) {
+        if (familySaveId != null) {
+            jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
+                    + "changed_by, changed_at, family_save_id) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ?, ? "
+                    + "FROM workspace_listing WHERE id = ? AND client_id = ?", kind.name(), changedBy, Timestamp.from(clock.instant()), familySaveId,
+                    listingId, clientId);
+            trimHistory(clientId, List.of(listingId));
+            return;
+        }
         jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
                 + "changed_by, changed_at) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ? FROM workspace_listing "
                 + "WHERE id = ? AND client_id = ?", kind.name(), changedBy, Timestamp.from(clock.instant()), listingId, clientId);
@@ -322,10 +340,10 @@ public class WorkspaceListings {
     }
 
     /** The FROM and WHERE of a list and its arguments: the one place the filters of the list are turned into SQL. */
-    private record Filtered(String from, List<Object> args) {
+    record Filtered(String from, List<Object> args) {
     }
 
-    private Filtered filtered(UUID clientId, ListingFilter filter, String check) {
+    Filtered filtered(UUID clientId, ListingFilter filter, String check) {
         StringBuilder where = new StringBuilder("l.client_id = ? AND l.deleted_at IS NULL");
         List<Object> args = new ArrayList<>();
         args.add(clientId);
@@ -462,6 +480,126 @@ public class WorkspaceListings {
                         rs.getObject("updated_at", OffsetDateTime.class).toInstant()), clientId, accountId, parentSku);
     }
 
+    // ---------------------------------------------------------------- Amazon product families (ADR-069)
+
+    /**
+     * The key of the family a row of the list belongs to: for an Amazon account the parent SKU of the row, or its own SKU when it has no parent (a parent, or a
+     * listing that is a family of one); for an Etsy shop its own SKU (an Etsy listing is one SKU with its choices inside, never a family).
+     */
+    private static final String FAMILY_KEY = "CASE WHEN a.marketplace = 'AMAZON' THEN COALESCE(l.parent_sku, l.sku) ELSE l.sku END";
+
+    /** A row of the list by family: the account and the key (the parent SKU, or the SKU of a listing that stands alone). */
+    public record FamilyHead(UUID accountId, String accountName, Marketplace marketplace, String key) {
+
+        /** The key that tells one family of the page from another. */
+        public String id() {
+            return accountId + "|" + key;
+        }
+    }
+
+    /**
+     * One page of the list with a row for each family (ADR-069 §3). A family is on the page when any of its members matches the filter (a child found by its SKU
+     * or its title brings its family), in the order of the list by listing, so a family is where its parent was. The count is of families.
+     */
+    public Page<FamilyHead> familyHeads(UUID clientId, ListingFilter filter, int page, String check) {
+        Filtered filtered = filtered(clientId, filter, check);
+        String from = filtered.from();
+        List<Object> args = filtered.args();
+        int safePage = Math.max(0, page);
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(PAGE_SIZE);
+        pageArgs.add((long) safePage * PAGE_SIZE);
+        // the count of families comes with the page (a window over the grouped rows), so the listings are read and grouped once, not twice
+        long[] total = {-1};
+        List<FamilyHead> items = jdbc.query("SELECT a.id AS account_id, a.name AS account_name, a.marketplace, " + FAMILY_KEY + " AS fam, COUNT(*) OVER () AS total" + from
+                + " GROUP BY a.id, a.name, a.marketplace, " + FAMILY_KEY + " ORDER BY a.marketplace, lower(a.name), a.id, " + FAMILY_KEY + " LIMIT ? OFFSET ?",
+                (rs, n) -> {
+                    total[0] = rs.getLong("total");
+                    return new FamilyHead(rs.getObject("account_id", UUID.class), rs.getString("account_name"), Marketplace.valueOf(rs.getString("marketplace")),
+                            rs.getString("fam"));
+                }, pageArgs.toArray());
+        if (items.isEmpty()) {
+            // a page past the end (or no family at all) has no row to carry the count
+            total[0] = safePage == 0 ? 0 : jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT 1" + from + " GROUP BY a.id, " + FAMILY_KEY + ") families", Long.class,
+                    args.toArray());
+        }
+        return new Page<>(items, total[0], safePage, PAGE_SIZE);
+    }
+
+    /**
+     * What a row of the list says of a family. {@code parentId} is null when no live listing has the SKU {@code key} (the children are orphans); {@code title},
+     * {@code status} and {@code owner} are the parent's (the family's: one source of truth) and null for an orphan family. {@code states} counts the members by the
+     * state of their latest audit ({@code CLEAN}, {@code WARNING}, {@code ERROR}, {@code NEW_RISK}, {@code INCOMPLETE}, {@code NONE} for none yet).
+     */
+    public record FamilyAggregate(UUID accountId, String key, int children, UUID parentId, UUID firstChildId, String title, ListingStatus status, UUID owner,
+                                  Instant updatedAt, Map<String, Integer> states) {
+
+        public boolean orphan() {
+            return parentId == null && children > 0;
+        }
+
+        /** The listing the page of the family hangs on: the parent, or for an orphan family the first child by SKU. */
+        public UUID rootId() {
+            return parentId != null ? parentId : firstChildId;
+        }
+    }
+
+    /** The families of a page, by {@link FamilyHead#id()}: every member counts, whether the filter matched it or not. One statement. */
+    public Map<String, FamilyAggregate> familyAggregates(UUID clientId, Collection<FamilyHead> heads) {
+        Map<String, FamilyAggregate> found = new HashMap<>();
+        if (heads.isEmpty()) {
+            return found;
+        }
+        UUID[] accountIds = heads.stream().map(FamilyHead::accountId).toArray(UUID[]::new);
+        String[] keys = heads.stream().map(FamilyHead::key).toArray(String[]::new);
+        jdbc.query("SELECT k.account_id, k.fam, count(*) FILTER (WHERE l.sku <> k.fam) AS children, "
+                + "(array_agg(l.id) FILTER (WHERE l.sku = k.fam))[1] AS parent_id, "
+                + "(array_agg(l.id ORDER BY l.sku) FILTER (WHERE l.sku <> k.fam))[1] AS first_child_id, "
+                + "(array_agg(l.title) FILTER (WHERE l.sku = k.fam))[1] AS title, (array_agg(l.status) FILTER (WHERE l.sku = k.fam))[1] AS status, "
+                + "(array_agg(l.owner_account_id) FILTER (WHERE l.sku = k.fam))[1] AS owner, max(l.updated_at) AS updated, "
+                + "count(*) FILTER (WHERE au.state = 'CLEAN') AS clean, count(*) FILTER (WHERE au.state = 'WARNING') AS warning, "
+                + "count(*) FILTER (WHERE au.state = 'ERROR') AS error, count(*) FILTER (WHERE au.state = 'NEW_RISK') AS new_risk, "
+                + "count(*) FILTER (WHERE au.state = 'INCOMPLETE') AS incomplete, count(*) FILTER (WHERE au.listing_id IS NULL) AS none "
+                + "FROM unnest(?::uuid[], ?::text[]) AS k(account_id, fam) "
+                + "JOIN workspace_account a ON a.id = k.account_id AND a.client_id = ? "
+                + "JOIN workspace_listing l ON l.client_id = a.client_id AND l.account_id = a.id AND l.deleted_at IS NULL "
+                + "AND (l.sku = k.fam OR (a.marketplace = 'AMAZON' AND l.parent_sku = k.fam)) "
+                + "LEFT JOIN workspace_listing_audit au ON au.listing_id = l.id AND au.client_id = l.client_id GROUP BY k.account_id, k.fam",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    Map<String, Integer> states = new java.util.LinkedHashMap<>();
+                    for (String state : List.of("clean", "warning", "error", "new_risk", "incomplete", "none")) {
+                        states.put(state.toUpperCase(java.util.Locale.ROOT), rs.getInt(state));
+                    }
+                    String status = rs.getString("status");
+                    OffsetDateTime updated = rs.getObject("updated", OffsetDateTime.class);
+                    FamilyAggregate aggregate = new FamilyAggregate(rs.getObject("account_id", UUID.class), rs.getString("fam"), rs.getInt("children"),
+                            rs.getObject("parent_id", UUID.class), rs.getObject("first_child_id", UUID.class), rs.getString("title"),
+                            status == null ? null : ListingStatus.valueOf(status), rs.getObject("owner", UUID.class), updated == null ? null : updated.toInstant(),
+                            states);
+                    found.put(aggregate.accountId() + "|" + aggregate.key(), aggregate);
+                }, accountIds, keys, clientId);
+        return found;
+    }
+
+    /** The live listings of a family, whole: the parent first when there is one, then the children by SKU. The account is an Amazon account, or the answer is empty. */
+    public List<Listing> familyMembers(UUID clientId, UUID accountId, String parentSku) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing WHERE client_id = ? AND account_id = ? AND deleted_at IS NULL "
+                + "AND (sku = ? OR parent_sku = ?) AND EXISTS (SELECT 1 FROM workspace_account a WHERE a.id = workspace_listing.account_id "
+                + "AND a.client_id = workspace_listing.client_id AND a.marketplace = 'AMAZON') ORDER BY (sku = ?) DESC, sku", mapper, clientId, accountId,
+                parentSku, parentSku, parentSku);
+    }
+
+    /**
+     * The key of the family of a live listing of an Amazon account: its parent SKU, or its own SKU when children name it; empty for an Etsy listing and for an
+     * Amazon listing that stands alone. One statement.
+     */
+    public Optional<String> familyKeyOf(UUID clientId, UUID listingId) {
+        return jdbc.query("SELECT CASE WHEN l.parent_sku IS NOT NULL THEN l.parent_sku WHEN EXISTS (SELECT 1 FROM workspace_listing c WHERE c.client_id = l.client_id "
+                + "AND c.account_id = l.account_id AND c.parent_sku = l.sku AND c.deleted_at IS NULL) THEN l.sku END AS fam FROM workspace_listing l "
+                + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id WHERE l.id = ? AND l.client_id = ? AND l.deleted_at IS NULL "
+                + "AND a.marketplace = 'AMAZON'", (rs, n) -> rs.getString("fam"), listingId, clientId).stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
     public long count(UUID clientId, UUID accountId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_listing WHERE client_id = ? AND account_id = ? AND deleted_at IS NULL",
                 Long.class, clientId, accountId);
@@ -477,24 +615,34 @@ public class WorkspaceListings {
      * of a listing never change here.
      */
     public boolean updateContent(UUID clientId, Write write) {
+        return updateContent(clientId, write, null);
+    }
+
+    /** {@link #updateContent(UUID, Write)}; {@code familySaveId} (ADR-069) ties the history entry to the save of a family it belongs to, null for a save of one listing. */
+    public boolean updateContent(UUID clientId, Write write, UUID familySaveId) {
         Listing l = write.state();
         int changed = jdbc.update("UPDATE workspace_listing SET parent_sku = ?, role = ?, title = ?, data = ?::jsonb, fields = ?::jsonb, "
                 + "content_hash = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
                 + "AND deleted_at IS NULL", l.parentSku(), l.role().name(), l.title(), json.write(l.data()), json.write(l.fields()),
                 l.contentHash(), l.status().name(), Timestamp.from(clock.instant()), write.id(), clientId, write.expectedVersion());
         if (changed == 1) {
-            snapshot(clientId, write.id(), write.kind(), write.changedBy());
+            snapshot(clientId, write.id(), write.kind(), write.changedBy(), familySaveId);
         }
         return changed == 1;
     }
 
     /** Changes the status of a listing, guarded by the version, and records a STATUS entry. False when the listing changed or is gone. */
     public boolean changeStatus(UUID clientId, UUID listingId, ListingStatus status, long expectedVersion, UUID changedBy) {
+        return changeStatus(clientId, listingId, status, expectedVersion, changedBy, null);
+    }
+
+    /** The same, tying the STATUS entry to the family save it is part of (ADR-069). */
+    public boolean changeStatus(UUID clientId, UUID listingId, ListingStatus status, long expectedVersion, UUID changedBy, UUID familySaveId) {
         int changed = jdbc.update("UPDATE workspace_listing SET status = ?, version = version + 1, updated_at = ? WHERE id = ? "
                 + "AND client_id = ? AND version = ? AND deleted_at IS NULL", status.name(), Timestamp.from(clock.instant()), listingId, clientId,
                 expectedVersion);
         if (changed == 1) {
-            snapshot(clientId, listingId, ChangeKind.STATUS, changedBy);
+            snapshot(clientId, listingId, ChangeKind.STATUS, changedBy, familySaveId);
         }
         return changed == 1;
     }

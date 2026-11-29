@@ -105,6 +105,13 @@ public class ConsoleWorkspaceEditorController {
     private EditorViews views;
     /** The unified page of a listing (ADR-068); null while it is off, and then the editor is what it was. */
     private ConsoleWorkspaceListingController listingPage;
+    /** The page of a family (ADR-069); null while the families are off. */
+    private ConsoleWorkspaceFamilyController familyPage;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFamilyPage(ConsoleWorkspaceFamilyController page) {
+        this.familyPage = page;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setListingPage(ConsoleWorkspaceListingController page) {
@@ -196,8 +203,15 @@ public class ConsoleWorkspaceEditorController {
         noStore(response);
         Actor actor = actor(user);
         Listing listing = listing(actor, id);
+        // ADR-069: the editor of a listing of a family is the grid of its family
+        if (familyPage != null && account(actor, listing.accountId()).marketplace() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace.AMAZON) {
+            java.util.Optional<String> family = familyPage.addressOf(actor, listing, Map.of());
+            if (family.isPresent()) {
+                return familyPage.redirectFrom(family.get(), request, redirect);
+            }
+        }
         // ADR-068: the page of the listing is also its editor; the old address goes there with its query and its notice
-        if (listingPage != null && ConsoleWorkspaceListingController.eligible(listing, account(actor, listing.accountId()))) {
+        if (listingPage != null && listingPage.shows(listing, account(actor, listing.accountId()))) {
             return listingPage.redirectFrom(id, request, redirect);
         }
         fill(model, actor, listing, Map.of(), null, null);
@@ -422,6 +436,13 @@ public class ConsoleWorkspaceEditorController {
         try {
             List<Listing> created = cloner.clone(actor, request);
             redirect.addFlashAttribute("notice", messages.get("workspace.clone.done", created.size()));
+            if (familyPage != null) {
+                // ADR-069: the clone of a family opens the family it made
+                java.util.Optional<Listing> parent = created.stream().filter(l -> l.role() == ListingRole.PARENT).findFirst();
+                if (parent.isPresent() && created.stream().allMatch(l -> l.id().equals(parent.get().id()) || parent.get().sku().equals(l.parentSku()))) {
+                    return "redirect:/console/workspace/families/" + parent.get().id();
+                }
+            }
             return created.size() == 1 ? "redirect:/console/workspace/listings/" + created.get(0).id() + "/edit"
                     : "redirect:/console/workspace?account=" + request.targetAccountId() + "&owner=me&status=DRAFT";
         } catch (WorkspaceException e) {

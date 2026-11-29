@@ -148,6 +148,22 @@ public class ConsoleWorkspaceController {
         this.listingPage = page;
     }
 
+    /** The Amazon product families (ADR-069); null while they are off, and then the list and the pages are what they were. */
+    private FamilyListViews familyViews;
+
+    @Autowired(required = false)
+    void setFamilyViews(FamilyListViews views) {
+        this.familyViews = views;
+    }
+
+    /** The page of a family (ADR-069); an Amazon parent and an Amazon child open there. Null while the families are off. */
+    private ConsoleWorkspaceFamilyController familyPage;
+
+    @Autowired(required = false)
+    void setFamilyPage(ConsoleWorkspaceFamilyController page) {
+        this.familyPage = page;
+    }
+
     @Autowired
     void setAudit(ObjectProvider<WorkspaceAuditViews> views, ObjectProvider<AuditStore> store) {
         this.auditViews = views;
@@ -214,13 +230,18 @@ public class ConsoleWorkspaceController {
         }
         WorkspaceAuditViews audit = auditViews == null ? null : auditViews.getIfAvailable();
         String check = audit == null ? null : checkFilter(params.get("check"));
-        Page<ListingSummary> page = check == null ? listings.list(actor.clientId(), filter, pageNumber)
+        // ADR-069: with the families on and the list by family chosen (the default), a row is a family; otherwise a row is a listing, as it was
+        boolean byFamily = familyViews != null && familyViews.byFamily(actor, params.get("view"));
+        FamilyListViews.Listing familyList = byFamily ? familyViews.list(actor, filter, check, pageNumber) : null;
+        Page<?> page = familyList != null ? familyList.page() : check == null ? listings.list(actor.clientId(), filter, pageNumber)
                 : listings.list(actor.clientId(), filter, pageNumber, check);
+        @SuppressWarnings("unchecked")
+        List<ListingSummary> items = familyList != null ? List.of() : (List<ListingSummary>) page.items();
         Map<UUID, AuditView> auditOf = audit == null ? Map.of()
-                : auditStore.getObject().views(actor.clientId(), page.items().stream().map(ListingSummary::id).toList());
+                : auditStore.getObject().views(actor.clientId(), items.stream().map(ListingSummary::id).toList());
         Map<UUID, String> emails = roles.emails(actor.clientId());
         List<Row> rows = new ArrayList<>();
-        for (ListingSummary s : page.items()) {
+        for (ListingSummary s : items) {
             rows.add(new Row(s.id(), s.sku(), s.parentSku() != null, s.title(), s.accountName(), labels.marketplace(s.marketplace()),
                     labels.role(s.role()), s.status().name().toLowerCase(java.util.Locale.ROOT), labels.status(s.status()),
                     s.ownerAccountId() == null ? null : emails.getOrDefault(s.ownerAccountId(), ""), ConsoleDates.dateTime(messages, s.updatedAt()),
@@ -234,12 +255,18 @@ public class ConsoleWorkspaceController {
             statuses.add(new String[] {status.name(), labels.status(status)});
         }
         model.addAttribute("rows", rows);
+        if (familyViews != null) {
+            familyViews.fillSwitch(model, params, byFamily);
+        }
+        if (familyList != null) {
+            familyViews.fill(model, familyList);
+        }
         // ADR-068: a listing opened from this list knows the list (its filter and page), so "back", "previous" and "next" are those of this list; "" while the page is off
         Map<String, String> opened = new java.util.HashMap<>(params);
         opened.put("nav", "1");
         scope.ifPresent(found -> opened.put("project", found.selected() == null ? "all" : found.selected().toString()));
         model.addAttribute("rowQuery", listingPage == null ? "" : ConsoleWorkspaceListingController.listQuery(opened));
-        model.addAttribute("reexport", listings.needsReexport(actor.clientId(), page.items().stream().map(ListingSummary::id).toList()));
+        model.addAttribute("reexport", listings.needsReexport(actor.clientId(), items.stream().map(ListingSummary::id).toList()));
         model.addAttribute("page", page);
         model.addAttribute("sellerAccounts", sellerAccounts);
         model.addAttribute("owners", emails);
@@ -291,8 +318,15 @@ public class ConsoleWorkspaceController {
         Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         SellerAccount account = accounts.find(actor.clientId(), listing.accountId()).orElseThrow();
+        // ADR-069: an Amazon parent and an Amazon child are read and edited on the page of their family, at their row
+        if (familyPage != null && account.marketplace() == Marketplace.AMAZON) {
+            Optional<String> family = familyPage.addressOf(actor, listing, params);
+            if (family.isPresent()) {
+                return "redirect:" + family.get();
+            }
+        }
         // ADR-068: an Etsy listing and an Amazon listing without a parent are read and edited on one page; a parent and a child keep this one (until F-1)
-        if (listingPage != null && ConsoleWorkspaceListingController.eligible(listing, account)) {
+        if (listingPage != null && listingPage.shows(listing, account)) {
             return listingPage.page(actor, listing, account, params, model, response);
         }
         Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();

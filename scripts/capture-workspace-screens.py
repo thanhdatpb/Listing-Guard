@@ -552,6 +552,123 @@ def listing_page_screens(page, manifest, folder, theme, drive):
     page.set_viewport_size(VIEWPORT)
 
 
+def families_screens(page, manifest, folder, theme, drive):
+    """The list by family and the page of a family (ADR-069) for a SELLER in one theme. With drive (the first run, light) the whole flow is driven and checked; the other run opens the same pages and takes the pictures."""
+    family = manifest["family"]
+    path = f"{WORKSPACE}/families/{family}"
+
+    def open_family(address, language="en"):
+        response = page.goto(address + ("&" if "?" in address else "?") + f"lang={language}", wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Family page failed: {address} ({None if response is None else response.status})")
+        expect(page.locator("main#workspace-family")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        set_theme(page, theme)
+
+    # the list: a row for the family, and its children under it when it is opened
+    response = page.goto(f"{WORKSPACE}?view=family&lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The list by family failed")
+    expect(page.locator("main#workspace-page")).to_be_visible()
+    set_theme(page, theme)
+    row = page.locator(f"tr[data-root='{family}']")
+    expect(row).to_be_visible()
+    expect(row).to_contain_text("4 children")
+    expect(page.locator("tr[data-child-of]")).to_have_count(0)
+    row.locator("[data-family-toggle]").click()
+    expect(page.locator(f"tr[data-child-of='{family}']")).to_have_count(4, timeout=15000)
+    expect(row.locator("[data-family-toggle]")).to_have_attribute("aria-expanded", "true")
+    save_screen(page, folder, "workspace-families-list", theme)
+    if drive:
+        row.locator("[data-family-toggle]").click()
+        expect(page.locator(f"tr[data-child-of='{family}']").first).to_be_hidden()
+        page.goto(f"{WORKSPACE}?view=rows&lang=en", wait_until="domcontentloaded")
+        expect(page.locator("tr[data-root]")).to_have_count(0)
+        page.goto(f"{WORKSPACE}?view=family&lang=en", wait_until="domcontentloaded")
+
+    open_family(path)
+    expect(page.locator("#family-facts")).to_contain_text("Zeta Brand")
+    expect(page.locator("#family-grid tbody tr")).to_have_count(5)
+    expect(page.locator("#family-grid thead").get_by_text("Common").first).to_be_visible()
+    # a template of text for a column: preview, then put into the grid
+    page.select_option("#family-pattern-key", "item_name")
+    page.fill("#family-pattern-template", "{base} - {color} {size}")
+    page.click("#family-pattern-preview")
+    expect(page.locator("#family-preview")).to_be_visible()
+    expect(page.locator("#family-preview-count")).to_contain_text("4 cell(s) would change.")
+    expect(page.locator("#family-preview-table")).to_contain_text("Plain mug - Red S1")
+    page.click("#family-preview-apply")
+    expect(page.locator("#notice")).to_contain_text("Put the values into 4 cell(s)")
+    first_child = manifest["children"][0]
+    expect(page.locator(f"input[name='v.{first_child}.item_name']")).to_have_value("Plain mug - Red S1")
+    expect(page.locator("#family-grid .lg-fam-edited").first).to_be_visible()
+    # a title with the project's mark, in the second child, then "Test": the cell is marked with a word and a shape
+    title = page.locator(f"input[name='v.{manifest['children'][1]}.item_name']")
+    title.fill("Zorvex travel mug blue")
+    page.click("#family-check")
+    expect(page.locator("#family-draft")).to_be_visible(timeout=15000)
+    expect(page.locator("#family-draft")).to_contain_text("not saved")
+    marked = page.locator("#family-grid .lg-fam-cell--severe")
+    expect(marked.first).to_be_visible()
+    expect(marked.first.locator(".lg-fam-mark")).to_contain_text("Error")
+    expect(page.locator("#family-rules-table")).to_contain_text("1 listing(s)")
+    save_screen(page, folder, "workspace-family", theme)
+    if not drive:
+        return
+
+    # the summary of findings shows only the rows that have the rule
+    page.locator("[data-rule-filter]").first.click()
+    expect(page.locator("#family-grid tbody tr:visible")).to_have_count(1)
+    page.locator("[data-rule-filter]").first.click()
+    expect(page.locator("#family-grid tbody tr:visible")).to_have_count(5)
+    # a long cell opens in the drawer and writes back
+    description = page.locator(f"textarea[name='v.{first_child}.product_description']")
+    description.locator("xpath=following-sibling::button[@data-cell-open]").click()
+    expect(page.locator("#family-cell-drawer")).to_be_visible()
+    page.fill("#family-cell-text", "A new description written in the drawer.")
+    page.click("#family-cell-done")
+    expect(description).to_have_value("A new description written in the drawer.")
+    # the cell that has the focus can be copied to the whole family
+    page.locator(f"input[name='v.{first_child}.quantity']").focus()
+    expect(page.locator("#family-cell-apply")).to_be_enabled()
+    page.click("#family-cell-apply")
+    expect(page.locator("#family-preview")).to_be_visible()
+    page.click("#family-preview-cancel")
+    expect(page.locator("#family-preview")).to_have_count(0)
+    page.wait_for_load_state("load")
+    # the modules of the page (which hold Ctrl+S) run when it has loaded: wait for the one that puts the buttons of long cells in
+    expect(page.locator("#family-grid .lg-fam-open").first).to_be_visible()
+    # Ctrl+S saves the whole family: every row that changed, one save
+    page.keyboard.press("Control+s")
+    try:
+        expect(page.locator("#notice")).to_be_visible(timeout=15000)
+    except AssertionError as error:
+        raise RuntimeError(f"The save of the family with Ctrl+S gave no notice (address {page.url}, error: {page.locator('#error').all_inner_texts()}, conflict: {page.locator('#family-conflict').count()})") from error
+    expect(page.locator("#notice")).to_contain_text("listing(s) written")
+    # Vietnamese, and a narrow window: the page does not scroll sideways (the grid scrolls inside its own frame)
+    open_family(path, "vi")
+    expect(page.locator("#family-save")).to_have_text("Lưu cả bộ")
+    expect(page.locator("#family-check")).to_have_text("Kiểm thử")
+    open_family(path)
+    page.set_viewport_size({"width": 600, "height": 900})
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    if overflow > 1:
+        raise RuntimeError(f"On a narrow window the page of the family scrolls sideways by {overflow}px")
+    page.set_viewport_size(VIEWPORT)
+
+
+def families_before_screens(page, manifest, folder, theme):
+    """The list and the page of the parent of a family with the families OFF: the "before" pictures."""
+    for address, main, name in ((f"{WORKSPACE}", "workspace-page", "workspace-families-before-list"),
+                                (f"{WORKSPACE}/listings/{manifest['family']}", "workspace-detail", "workspace-families-before-detail")):
+        response = page.goto(address + "?lang=en", wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"The page failed: {address}")
+        expect(page.locator(f"main#{main}")).to_be_visible()
+        set_theme(page, theme)
+        save_screen(page, folder, name, theme)
+
+
 def listing_page_before_screens(page, manifest, folder, theme):
     """The detail page and the editor of one listing with the unified page OFF: the "before" pictures."""
     for address, main, name in ((f"{WORKSPACE}/listings/{manifest['listing']}", "workspace-detail", "workspace-listing-before-detail"),
@@ -745,6 +862,17 @@ def main():
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
                     for theme in ("light", "dark"):
                         listing_page_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("families"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    # the driven run saves, so it is the last: the other theme sees the family as the seller found it
+                    for theme in ("dark", "light"):
+                        families_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("familiesBefore"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        families_before_screens(signed.new_page(), manifest, staged, theme)
             elif manifest.get("listingPageBefore"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
@@ -791,6 +919,10 @@ def main():
         print("Passed: the style guide of the component library in English and Vietnamese, in both themes, with its parts driven.")
     elif manifest.get("listingPage"):
         print("Passed: the unified listing page: the findings, the test of unsaved text, the scroll to a finding, Ctrl+S, a verdict, the next listing, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("families"):
+        print("Passed: the list by family opened, the grid of a family with a template of text, a marked cell, the summary by rule, the drawer, the copy of a cell, Ctrl+S, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("familiesBefore"):
+        print("Passed: the list and the page of a parent with the families off, in both themes.")
     elif manifest.get("listingPageBefore"):
         print("Passed: the detail page and the editor of a listing with the unified page off, in both themes.")
     elif manifest.get("ruleProfile"):

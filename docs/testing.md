@@ -112,6 +112,17 @@ Install Playwright in the session (`python3 -m pip install playwright pillow`), 
   (not in the repository); `LG_CHROMIUM_PATH` points at an installed Chromium.
 - `ConsoleClassicGoldenBase.sameWeek` replaces the dates of the week and of the reporting period (home page and the link to the report for managers) on both sides before a golden file is compared, so the files do not go stale the next day (they failed on `main` from 2026-11-29); every other byte is compared as it was.
 
+## Amazon product families (ADR-069)
+
+- `FamilyPageIntegrationTest` (which listings are a family, the orphan, the address of a child, the grid, both languages, who may do what, the columns a person adds), `FamilyListIntegrationTest` (the list by family and by listing, a search that matches a child, the worst state),
+  `FamilySaveIntegrationTest` (one save for the whole family, **the database after it**: versions, history rows with the id of the save, the audit of the written listings; nothing written for a listing that did not change or when one row fails; a 409 with every
+  colliding cell; the status that follows; history; the person responsible; the clone), `FamilyOperationsIntegrationTest` (the same value, a cell copied, a template of text, each previewed; the test of the changed rows writes nothing; the marks and the summary by rule),
+  `FamilyGateIntegrationTest` (the gate of the whole family, a reason that opens it, all or nothing), `FamiliesDisabledIntegrationTest` (flag off: old pages, no route, no bean, no row). They extend `FamilyBase` over `ListingPageBase` (two projects, the people of ADR-066)
+  and run on the PostgreSQL of `scripts/test-db-local.sh`.
+- Without a database: `FamilyOpsTest` (the three operations), `FamiliesSchemaTest` (V66).
+- `ConsoleFamilyQueryBudgetTest` holds the page of a family of 65 children and the list by family to 15 statements.
+- Browser: `FamilyBrowserIntegrationTest` (with `LG_RUN_WORKSPACE_BROWSER=1`): the list by family opened, the grid with a marked cell and a template of text. `scripts/capture-workspace-screens.py` takes the pictures.
+
 ## Documentation links
 
 `docs/check-doc-links.ps1` (PowerShell) and `python3 scripts/check-doc-links.py` (Linux) check that every relative link, image and `<source>` of `README.md` and `docs/**/*.md` exists.

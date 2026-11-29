@@ -125,6 +125,11 @@ abstract class ListingPageBrowserBase {
         manifest.put("listing", fixture.first().id().toString());
         manifest.put("second", fixture.second().id().toString());
         manifest.put("third", fixture.third().id().toString());
+        return capture(files, manifest);
+    }
+
+    /** The same with the manifest the caller made (the families of ADR-069 add their own keys). */
+    String capture(Path files, Map<String, Object> manifest) throws Exception {
         Path file = Files.writeString(files.resolve("manifest.json"), mapper.writeValueAsString(manifest));
         Path script = Path.of("..", "scripts", "capture-workspace-screens.py").toAbsolutePath().normalize();
         String python = System.getenv().getOrDefault("LG_WORKSPACE_PYTHON", System.getProperty("os.name").startsWith("Windows") ? "python" : "python3");

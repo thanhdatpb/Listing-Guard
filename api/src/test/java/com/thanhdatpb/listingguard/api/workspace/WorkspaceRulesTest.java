@@ -187,7 +187,9 @@ class WorkspaceRulesTest {
         String profiles = Files.readString(Path.of("src/main/resources/db/migration/V64__workspace_rule_profiles.sql"), StandardCharsets.UTF_8);
         // V65 (ADR-068) creates the table of the verdicts on the findings (workspace_*, with client_id); its shape is held by ListingPageSchemaTest.
         String verdicts = Files.readString(Path.of("src/main/resources/db/migration/V65__workspace_finding_feedback.sql"), StandardCharsets.UTF_8);
-        String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts;
+        // V66 (ADR-069) creates the saves of the families and the choices of a person (workspace_*, each with client_id) and adds one nullable column to the history; its shape is held by FamiliesSchemaTest.
+        String families = Files.readString(Path.of("src/main/resources/db/migration/V66__workspace_amazon_families.sql"), StandardCharsets.UTF_8);
+        String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
