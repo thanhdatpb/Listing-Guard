@@ -121,6 +121,16 @@ public class ProjectService {
         return values;
     }
 
+    /** The two SKU patterns of a project as they are stored (ADR-070), empty when there is none; the person must see the project. */
+    public Map<String, String> skuPatterns(Actor actor, UUID projectId) {
+        requireView(actor, projectId);
+        Map<String, String> set = store.settings(actor.clientId(), projectId);
+        Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put(ProjectSettings.SKU_PARENT_PATTERN, set.getOrDefault(ProjectSettings.SKU_PARENT_PATTERN, ""));
+        values.put(ProjectSettings.SKU_CHILD_PATTERN, set.getOrDefault(ProjectSettings.SKU_CHILD_PATTERN, ""));
+        return values;
+    }
+
     public void putSetting(Actor actor, UUID projectId, String key, String value) {
         requireView(actor, projectId);
         if (!access.canManageProject(actor, projectId)) {
@@ -128,6 +138,12 @@ public class ProjectService {
         }
         ProjectSettings.Definition definition = ProjectSettings.find(key).orElseThrow(() -> new ProjectException("setting.unknown"));
         String normalized = ProjectSettings.normalize(definition, value).orElseThrow(() -> new ProjectException("setting.invalid"));
+        if (!normalized.isEmpty() && (ProjectSettings.SKU_PARENT_PATTERN.equals(key) || ProjectSettings.SKU_CHILD_PATTERN.equals(key))
+                && !com.thanhdatpb.listingguard.api.workspace.sku.SkuPattern.parse(normalized,
+                ProjectSettings.SKU_PARENT_PATTERN.equals(key) ? com.thanhdatpb.listingguard.api.workspace.sku.SkuPattern.Kind.PARENT
+                        : com.thanhdatpb.listingguard.api.workspace.sku.SkuPattern.Kind.CHILD).valid()) {
+            throw new ProjectException("setting.sku-pattern");
+        }
         store.putSetting(actor.clientId(), projectId, definition, normalized, actor.accountId());
         log.info("Setting {} of project {} changed by account {}", key, projectId, actor.accountId());
     }

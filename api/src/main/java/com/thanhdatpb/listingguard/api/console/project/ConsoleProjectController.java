@@ -62,6 +62,14 @@ public class ConsoleProjectController {
         this.messages = messages;
     }
 
+    /** Set only while the SKU patterns are on (ADR-070): the page of a project then links to the page of its patterns. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.sku.SkuPatterns> skuPatterns;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSkuPatterns(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.sku.SkuPatterns> skuPatterns) {
+        this.skuPatterns = skuPatterns;
+    }
+
     private Actor actor(ConsoleUser user) {
         Actor actor = access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         if (!ProjectService.mayCreate(actor)) {
@@ -138,6 +146,9 @@ public class ConsoleProjectController {
         model.addAttribute("nameMax", ProjectStore.NAME_MAX);
         model.addAttribute("codeMax", ProjectStore.CODE_MAX);
         model.addAttribute("descriptionMax", ProjectStore.DESCRIPTION_MAX);
+        if (skuPatterns != null && skuPatterns.getIfAvailable() != null) {
+            model.addAttribute("skuPatternsHref", "/console/projects/" + id + "/sku-patterns");
+        }
         return "console/project-detail";
     }
 

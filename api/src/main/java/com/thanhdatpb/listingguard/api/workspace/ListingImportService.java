@@ -62,7 +62,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ListingImportService {
 
     private static final Logger log = LoggerFactory.getLogger(ListingImportService.class);
-    static final int SKU_MAX = 255;
+    public static final int SKU_MAX = 255;
     private static final int ISSUES_KEPT = 1000;
     private static final int HEADER_DIFF_SHOWN = 20;
 

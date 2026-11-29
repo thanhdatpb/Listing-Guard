@@ -57,6 +57,19 @@ listing-guard:
       history-limit: ${LISTING_GUARD_WORKSPACE_FAMILIES_HISTORY_LIMIT:50}
       # How many changed cells of an operation on the grid (the same value for the children, a cell copied to the family, a template of text) its preview lists.
       preview-rows: ${LISTING_GUARD_WORKSPACE_FAMILIES_PREVIEW_ROWS:30}
+      # ADR-070: the SKU patterns of a project, added variations (children added to a set after it was posted), the export of a set by scope, the screen of changes
+      # not exported yet. Needs the families and the projects. Off by default: the family page, the list and the export are what they were, no route of it exists and
+      # V67 is neither read nor written.
+      variations:
+        enabled: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED:false}
+        # How many children one "add children" writes.
+        max-new: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_MAX_NEW:65}
+        # How many numbers of a set are tried before a pattern is given up on: the numbers whose SKU a listing already has are skipped.
+        seq-attempts: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_SEQ_ATTEMPTS:1000}
+        # The time zone whose month is the month of a new set ({YYYY}, {YY}, {MM} of a parent pattern).
+        zone: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ZONE:Asia/Ho_Chi_Minh}
+        # How long the file of a family export can be fetched again; it is held in memory for the person who made it and then forgotten (0 keeps nothing).
+        download-keep: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_DOWNLOAD_KEEP:10m}
     # The background audit of the saved listings, the highlights and the e-mail alerts (ADR-061). Off by default and only meaningful with the
     # workspace and the Console on. While it is off nothing of it exists: no queue, no worker, no page, and the workspace pages are what they were.
     audit:

@@ -119,6 +119,38 @@ public class DraftChecker {
         return new Result(List.copyOf(items));
     }
 
+    /**
+     * Tests listings that do not exist yet (ADR-070 §3 step 3: the children an "add children" would create), built by {@link ListingEditor#childOf}. Everything is as in
+     * {@link #check}: the rule levels, allowlist, watchlist and content scope of the account and its project, no write of any kind, one test for the limit of the person.
+     * The person must see the account of each (a 404 of the page otherwise).
+     */
+    public Result checkNew(Actor actor, List<Listing> candidates) {
+        if (candidates == null || candidates.isEmpty()) {
+            throw new WorkspaceException("check.empty");
+        }
+        if (candidates.size() > MAX_LISTINGS) {
+            throw new WorkspaceException("check.too_many");
+        }
+        limiter.take(actor.accountId());
+        Map<UUID, SellerAccount> accounts = new HashMap<>();
+        Map<UUID, Template> templateOf = new HashMap<>();
+        Map<String, ListingAuditor.Env> envs = new HashMap<>();
+        List<Item> items = new ArrayList<>();
+        for (Listing candidate : candidates) {
+            SellerAccount account = accounts.computeIfAbsent(candidate.accountId(),
+                    id -> access.account(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown")));
+            Template template = templateOf.computeIfAbsent(candidate.templateId(),
+                    id -> templates.find(actor.clientId(), id).orElseThrow(() -> new WorkspaceException("template.none")));
+            ListingAuditor.Env env = envs.computeIfAbsent(account.id() + ":" + template.id(), key -> auditor.env(actor.clientId(), account.id(),
+                    account.marketplace(), template, contexts.of(actor.clientId(), account.marketplace().name(), account.projectId()),
+                    java.util.Collections::emptyMap));
+            ListingAuditor.Draft result = auditor.evaluate(env, candidate);
+            items.add(new Item(candidate.id(), true, null, result.findings(), result.trademarkRan(), result.trademarkReason(), result.state(), result.texts(), candidate));
+        }
+        log.debug("Draft test of {} new listing(s) of client {}", items.size(), actor.clientId());
+        return new Result(List.copyOf(items));
+    }
+
     /** The typed columns of a form: the parameters {@code v.<key>}. */
     public static Map<String, String> posted(Map<String, String> params) {
         Map<String, String> posted = new LinkedHashMap<>();

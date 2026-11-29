@@ -313,6 +313,62 @@ public class ListingEditor {
         return text == null ? "" : text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
+    // ------------------------------------------------------------------ a child added to a set (ADR-070 §3)
+
+    /**
+     * The listing a new child of a set would be: the columns of {@code sample} (a child of the set) with the SKU and the typed columns put over them, the responsible-person
+     * column left out (the person responsible is {@code ownerId}), the standard fields, the title, the role and the hash built again by the same {@link ListingContent} an
+     * import and a save use. Nothing is written and nothing is asked of the database, so the preview of the "add children" step and its write build the same thing. The
+     * parent is the sample's own: the child belongs to the set of the sample.
+     *
+     * @param overrides columns by key; a blank value takes the column out
+     * @throws WorkspaceException {@code mapping.sku.required} (the template has no SKU column), {@code value.too_long}
+     */
+    public Listing childOf(Listing sample, Template template, SellerAccount account, String sku, Map<String, String> overrides, UUID ownerId, ListingStatus status) {
+        Layout layout = layout(template, account, sample.data(), true);
+        Field skuField = layout.all().stream().filter(f -> f.kind() == Kind.SKU).findFirst().orElseThrow(() -> new WorkspaceException("mapping.sku.required"));
+        Map<String, String> data = new LinkedHashMap<>(sample.data());
+        for (StandardFields.ColumnUse use : content.uses(template, data)) {
+            Kind kind = use.target() == null ? null : targets.find(account.marketplace(), use.target()).map(StandardTargets.Target::kind).orElse(null);
+            if (kind == Kind.OWNER) {
+                data.remove(use.dataKey());
+            }
+        }
+        data.put(skuField.key(), sku);
+        for (Map.Entry<String, String> entry : overrides.entrySet()) {
+            String value = lineBreaks(entry.getValue());
+            if (value.isBlank()) {
+                data.remove(entry.getKey());
+            } else if (value.codePointCount(0, value.length()) > CELL_MAX) {
+                throw new WorkspaceException("value.too_long");
+            } else {
+                data.put(entry.getKey(), value);
+            }
+        }
+        Map<String, String> ordered = ListingContent.ordered(template, data);
+        Built built = content.build(account.marketplace(), template, ordered);
+        ListingRole role = ListingContent.role(built, false);
+        return new Listing(UUID.randomUUID(), sample.clientId(), sample.accountId(), template.id(), sku, built.parentSku().isEmpty() ? null : built.parentSku(), role,
+                built.title(), ordered, built.fields(), ListingContent.hash(ordered, role), ownerId, status, ListingSource.CLONE, sample.id(), 0, null, null, null);
+    }
+
+    /**
+     * Writes listings made by {@link #childOf}: one batch, history entry CLONE, and the background audit is told through the event an import uses. The caller holds the lock
+     * of the account and a transaction and has checked the SKUs against the account.
+     */
+    public void insertChildren(Actor actor, List<Listing> children) {
+        if (children.isEmpty()) {
+            return;
+        }
+        List<Write> writes = new ArrayList<>();
+        for (Listing child : children) {
+            writes.add(new Write(child.id(), child, ChangeKind.CLONE, actor.accountId(), 0));
+        }
+        listings.insertAll(actor.clientId(), writes);
+        events.publishEvent(new WorkspaceEvents.ListingsImported(actor.clientId(), children.get(0).accountId(), children.stream().map(Listing::id).toList(),
+                actor.accountId()));
+    }
+
     // ------------------------------------------------------------------ create
 
     /** The template a new listing of this account is written in: the Etsy fields, or the newest Amazon bulk template. */
