@@ -28,7 +28,7 @@ Bằng chứng: file golden `ConsoleClassic*GoldenTest`, bộ test kho chạy v�
 ### 2. Một trang cho xem và sửa; trang nào còn giữ nguyên
 
 - **Áp dụng cho**: mọi listing Etsy và listing Amazon **không có parent** (role `STANDALONE`). **Giữ trang hiện tại** (detail chỉ đọc + `…/edit`) cho listing Amazon là `PARENT` hoặc `CHILD`: F-1 sẽ chuyển chúng sang
-  trang bộ. Hàm quyết định là `ListingPages.eligible(listing, account)`, một chỗ duy nhất; F-1 đổi nó.
+  trang bộ. Hàm quyết định là `ConsoleWorkspaceListingController.eligible(listing, account)`, một chỗ duy nhất; F-1 đổi nó.
 - `GET …/edit` của listing đủ điều kiện **chuyển hướng (302)** tới trang mới, giữ nguyên query, và chuyển tiếp thông báo flash (một lần chuyển hướng thứ hai làm mất flash nếu không chép lại).
   Chỗ cũ trả về `…/edit` sau khi lưu, khôi phục hay đưa về Nháp vẫn đúng nhờ chuyển hướng này.
 - **Lưu** là `POST /console/workspace/listings/{id}` qua **`ListingEditor.save`** (khoá tài khoản, khoá lạc quan theo `version`, lịch sử `EDIT`, sự kiện `ListingSaved` trong giao dịch) và sửa theo **cột template**
@@ -50,9 +50,9 @@ Người xem được thấy listing (`VIEW`) thì phản hồi được (mục 
 
 ### 4. Bố cục và phần dùng chung (service + fragment)
 
-Trang dùng component của ADR-065: `pageHeader` (kèm `breadcrumb`), `statusChip`, `tabs` (Nội dung | Lịch sử thay đổi của phiên bản đang mở), `drawerPanel` (danh sách phím tắt và "Copy từng mục" của Etsy trên
-màn hình hẹp), `toastRegion`/`toast` (kết quả kiểm thử và lưu, không chiếm focus), `diffViewer` (xung đột 409 và "So với bản gốc"). Thiếu cái gì thì thêm vào thư viện và `/console/_components`:
-thêm **`findingsPanel`** (4b) và **`stickyAside`** (cột phải dính khi cuộn, xuống dưới ở màn hình hẹp), mỗi cái có mẫu ở style guide và một trường hợp ở `ConsoleComponentTemplateTest`.
+Trang dùng component của ADR-065: `pageHeader` (kèm `breadcrumb`), `statusChip` (cổng), `tabs` (Nội dung | Lịch sử: mỗi tab là một trang, tab Lịch sử là trang `…/history` có sẵn), `drawerPanel` (danh sách phím tắt, mở bằng `?`), `toastRegion`/`toast` (kết quả kiểm thử, không chiếm focus), `diffViewer`
+(xung đột 409: lần lưu kia đã đổi gì; chữ bạn đã gõ là một bảng riêng). Thiếu cái gì thì thêm vào thư viện và `/console/_components`: **`findingsPanel`** và **`fieldFindings`** (`review.html`, 4b) và **`stickyAside`** (`page.html`: cột phải dính khi cuộn, xuống dưới ở màn hình hẹp),
+mỗi cái có mẫu ở style guide và một trường hợp ở `ConsoleComponentTemplateTest`. Class của panel là `lg-fpanel*` và `lg-fentry*`: `lg-finding*` đã là của thẻ kết quả kiểm cũ.
 
 - **Đầu trang**: SKU, project, tài khoản, **brand của tài khoản (chỉ đọc)**, người phụ trách, chip trạng thái (*Nháp / Sẵn sàng xuất / Đã xuất / Đang bán / Cần xuất lại*), chip trạng thái rà, và các nút của mục 3.
 - **Bên trái**: ô sửa nhóm theo trường chuẩn (tiêu đề, bullet 1–5, mô tả, từ khoá/tags, giá, số lượng, thuộc tính), đếm ký tự theo ruleset của sàn (`EditorLimits`, bộ đếm `editor.js` có sẵn), **lỗi hiện ngay dưới ô
@@ -73,16 +73,17 @@ static final int MAX_LISTINGS = 65;                               // quá thì W
   - Mỗi draft: listing phải là của client và người gọi phải **thấy** (project không được phép là 404 như `WorkspaceAccess.listing`); nội dung dựng bằng **`ListingEditor.draftOf`** (cùng `merge`, cùng
     `ListingContent.build`, không đọc ngược từ `fields`), rồi chạy **đúng đường của rà nền**: `ListingAuditor` với `Env` của tài khoản (`AuditContexts.of(client, sàn, project)` → mức hiệu lực của
     `RuleProfileService`/`RuleProfiles.View`, watchlist chung **cộng** watchlist của project, allowlist nhãn của project), cùng phạm vi nội dung của template (ADR-052) và so với bản gốc nếu là bản nhân bản
-    (rule `clone_leftover_from_source` trên chữ **chưa lưu**). Có **một** thân mã tính finding (`ListingAuditor.compute`), `audit()` lưu kết quả của nó và `evaluate()` không lưu: hai đường không thể lệch nhau.
+    (rule `clone_leftover_from_source` trên chữ **chưa lưu**). `ListingAuditor.evaluate` là đường không lưu; nó dùng lại **cùng** `acceptTrademark` (HIGH/MEDIUM, allowlist, vị trí trong chữ), `cloneFindings`, `profileLevel` và `trademarkReason` với `audit()`,
+    và `ListingPageDraftCheckIntegrationTest` đòi cùng rule, mức và vị trí với kết quả của một lần lưu cùng chữ.
   - **Không ghi DB**: không `listing_check`, không `trademark_check`, không `workspace_listing_audit/finding`, không lịch sử, không sự kiện, không trừ hạn mức. Vì vậy dùng `CheckService.evaluate(client, request, scope)` (thêm overload có
     `CheckScope`, không lưu, không đếm, như `evaluate` của ADR-037) và `TrademarkCheckService.evaluate(client, project, request)` (thêm overload có project, cùng `activeFor` của rà nền). **Không gọi LLM judge** (ADR-036: nó chỉ hạ mức,
     nên bản quét thô nghiêm hơn hoặc bằng; và chữ kho không đi ra ngoài, ADR-059 §1). Hệ quả: một mức trademark có thể thấp hơn sau khi lưu nếu judge bật; chưa bao giờ cao hơn.
   - **Giới hạn tần suất theo người dùng** (`DraftCheckLimiter`, `check-per-minute`, cửa sổ một phút, theo tài khoản console): quá thì HTTP **429** và câu "thử lại sau n giây". Một lần gọi 65 listing tính **một** lần.
   - Trên trang: nút **Kiểm thử** (`POST …/check`) và **tự kiểm khi rời ô** (htmx `hx-trigger="focusout changed delay:600ms"`, debounce, một yêu cầu chạy một lúc), trả đúng khối panel (nhánh `HX-Request`); không có script thì nút là
     form submit và trang trả lại nguyên trang với chữ đã gõ. Kết quả luôn ghi **"chưa lưu"** (chữ, biểu tượng và thời điểm) và **không có nút phản hồi** (mục 5).
-  - API cho F-1: gọi `DraftChecker.check` với tối đa 65 draft; gọi `FindingsPanels.of(…)` cho từng item; `findingsPanel` in từng dòng của lưới hoặc cả bộ.
+  - API cho F-1: gọi `DraftChecker.check` với tối đa 65 draft; gọi `WorkspaceAuditViews.panel(…)` cho từng `Item` (đổi `NewFinding` thành `StoredFinding` bằng `WorkspaceAuditViews.stored`); fragment `findingsPanel` in từng dòng của lưới hoặc cả bộ.
 
-**(b) Panel phát hiện** — `FindingsPanels.of(listing, account, findings, draft)` trả `FindingsPanel(draft, groups, elsewhere, counts)`; fragment `console/components/review.html :: findingsPanel(panel)`:
+**(b) Panel phát hiện** — `WorkspaceAuditViews.panel(listing, account, inputHash, findings, bindings, profile, draft, stale, …)` trả `FindingsPanel(draft, stale, groups, …)`; fragment `console/components/review :: findingsPanel(panel, feedback)`; dòng dưới một ô là `fieldFindings(id, entries, oob)`:
 
   - nhóm **theo ô** (đường dẫn trường → ô sửa), mỗi phát hiện ghi **nguồn** (chính sách sàn kèm nhãn đã xác minh / nguồn phụ / chưa xác minh, rule nội bộ của project, catalog, watchlist) và **mức hiệu lực** kèm
     "mức gốc X, project đặt Y" và lý do (ADR-067 §7); mức `INFO` không tô đỏ.
@@ -105,7 +106,7 @@ chọn qua lần lưu (đọc/ghi `sessionStorage` bọc try/catch, theo id list
   (như V37). Giá trị verdict là của ADR-034 (`CORRECT`, `FALSE_POSITIVE`, `NOT_USEFUL`), ghi chú ≤ 280 ký tự, không log.
 - **`FeedbackTarget`** có thêm thành phần `audit` (băm nội dung, `null` cho mọi mục tiêu cũ; hàm tạo ba tham số giữ nguyên). Khác `null` thì `checkId` là **id listing** và `pack` là một trong `listing-rules`, `trademark-risk`,
   `clone-leftover`. `key()` của mục tiêu cũ không đổi. **`feedback.html` và `ConsoleFeedbackSupport` được dùng lại** (một form ẩn thêm `audit`, một phương thức `populateWorkspace`); không có widget thứ hai.
-  `ConsoleFeedbackController` thấy `audit` thì giao cho `WorkspaceFindingFeedback` (đọc finding đã lưu của listing, **kiểm `input_hash` hiện hành**, `rule_id` lấy từ finding đã lưu chứ không từ form). Client hoặc project khác, listing hay
+  `ConsoleFeedbackController` thấy `audit` thì giao cho `WorkspaceFindingFeedback` (đọc finding đã lưu của listing, **kiểm `input_hash` hiện hành**, `rule_id`, nguồn và mức lấy từ finding đã lưu chứ không từ form). Client hoặc project khác, listing hay
   phát hiện không có, hay băm không còn hiện hành: **404**.
 - **Kết quả kiểm thử (chưa lưu) không có nút phản hồi**: không có `checkId` thật để lưu, và nó không phải cái seller sẽ nộp.
 - **Thống kê của R-1** (cập nhật trang Hồ sơ rule, ADR-067 §8, ghi bằng mục "Bổ sung bởi ADR-068" trong ADR-067): số phản hồi và tỉ lệ Báo nhầm của một rule = `finding_verdict` của client (như trước, của cả client) **cộng**
@@ -114,10 +115,10 @@ chọn qua lần lưu (đọc/ghi `sessionStorage` bọc try/catch, theo id list
 
 ### 6. Điều hướng
 
-Danh sách ghi bộ lọc hiện tại vào **liên kết của từng dòng** (`account, marketplace, status, owner, check, q, project, page` + `nav=1`) khi cờ bật. Trang listing đọc nó: **breadcrumb** về đúng danh sách đã lọc (đúng trang),
-**Trước / Tiếp** theo đúng thứ tự của danh sách (`marketplace, lower(tên tài khoản), id tài khoản, COALESCE(parent_sku, sku), parent_sku IS NOT NULL, sku`) bằng so sánh theo khoá (keyset) thay cho đếm offset, nên liên kết
-đúng cả khi danh sách đổi giữa chừng. Hai câu (trước, sau); mỗi câu tìm trong **cùng tài khoản** trước (vài trăm hàng) rồi mới mở rộng ra cả bộ lọc ở biên của tài khoản. Không có `nav`, không có Trước/Tiếp và không có câu nào thêm.
-Phím tắt `j`/`k` (Tiếp/Trước) qua `shortcuts.js`. Listing hết quyền xem giữa chừng là 404 như mọi nơi.
+Danh sách ghi bộ lọc hiện tại vào **liên kết của từng dòng** (`account, marketplace, status, owner, check, q, project, page` + `nav=1`) khi cờ bật; `project=` là project danh sách đang hiện (hoặc `all`), nên trang không đọc project nhớ lần cuối. Trang listing đọc nó: **breadcrumb** về đúng danh sách đã lọc
+(đúng trang), **Trước / Tiếp** theo đúng thứ tự của danh sách (`marketplace, lower(tên tài khoản), id tài khoản, COALESCE(parent_sku, sku), parent_sku IS NOT NULL, sku`) bằng so sánh dòng theo khoá (keyset) thay cho đếm offset, nên liên kết đúng cả khi danh sách đổi giữa chừng.
+**Một** câu SQL cho cả hai đầu (`UNION ALL` của hai câu `ORDER BY … LIMIT 1`), cùng bộ lọc với danh sách và giới hạn trong các project người đó thấy; project trong địa chỉ mà người đó không thấy là 404. Không có `nav` thì không có Trước/Tiếp và không có câu nào thêm.
+Phím tắt `j` (Tiếp) và `k` (Trước) qua `shortcuts.js`; `page` đi theo liên kết nên có thể lệch một trang sau vài lần bấm Tiếp.
 
 ### 7. Etsy: Lựa chọn và Copy từng mục
 
@@ -125,13 +126,17 @@ Phím tắt `j`/`k` (Tiếp/Trước) qua `shortcuts.js`. Listing hết quyền 
   (mặc định `(?i)^\s*(variations?|options?)\b.*`, áp cho cột passthrough `extra:<tên>` của Etsy); không cột khớp thì **ẩn**, không tên cột nào cứng trong mã. Mỗi cột hiện tên, giá trị (tách bằng dấu `;` hoặc xuống dòng thành danh sách) và
   có nút copy. **Chưa xác minh với file Etsy thật của HappyC** (ghi ở "Chưa làm").
 - **Copy từng mục** (`WorkspaceReleaseViews.panel`, ADR-063) in ngay trong trang, thêm khối Lựa chọn vào cùng bảng, dùng `clipboard.js`. Trên màn hình hẹp nó nằm trong `drawerPanel`.
-- **Amazon không có parent**: nút **Xuất** là liên kết tới màn hình xuất của tài khoản (`/console/workspace/export?account=…&q=<SKU>`, `GET` nhận thêm `q` và `status`); quyền `EXPORT` quyết định có nút hay không.
+- **Amazon không có parent**: nút **Xuất** là liên kết tới màn hình xuất của tài khoản (`/console/workspace/export?account=…&status=<trạng thái>&q=<SKU>`; `GET /export` nhận thêm `status` và `q`, thêm không đổi hành vi cũ); quyền `EXPORT` quyết định có nút hay không.
 
 ### 8. Hiệu năng
 
-Mục tiêu: trang p95 < 400 ms và ≤ 15 câu SQL (kèm Trước/Tiếp, kèm panel phát hiện, kèm hồ sơ rule); kiểm thử một listing p95 < 1 s trên catalog tổng hợp. Hôm nay trang chi tiết dùng 14–15 câu
-(`ConsoleWorkspaceModeQueryBudgetTest`); trang mới **không được thêm** hơn ngân sách: lịch sử (`listings.history`) chuyển sang tab và chỉ đọc khi mở, `children`/`parent` không cần cho listing Etsy và Amazon không parent,
-cổng và phản hồi đọc bằng **một** câu mỗi loại. Test `ConsoleListingPageQueryBudgetTest` (QueryCounter) giữ ngân sách; số đo bằng `scripts/measure-console-pages.sh` ghi ở PR và [deploy-readiness](../deploy-readiness.md).
+Mục tiêu: trang p95 < 400 ms và ≤ 15 câu SQL (kèm Trước/Tiếp, kèm phát hiện, kèm hồ sơ rule); kiểm thử một listing p95 < 1 s trên catalog tổng hợp. **Đạt** (số đo ở [deploy-readiness](../deploy-readiness.md#trang-listing-hợp-nhất-adr-068), một máy, 100.000 listing, 20 lần mỗi trang):
+
+- Trang listing Etsy: p95 39–66 ms; mở từ danh sách đã lọc 89–175 ms, từ cả danh sách 100.000 listing 170–181 ms. JavaScript 23 KB truyền đi, HTML 22 KB.
+- **Câu SQL** (`ConsoleListingPageQueryBudgetTest`, projects + hồ sơ + rà nền bật): **12** (không phát hiện), **14** (có phát hiện), **15** (mở từ danh sách): đúng ngưỡng. Đạt bằng: kết quả rà và phát hiện một câu (`AuditStore.auditAndFindings`), hồ sơ một câu
+  (`RuleProfiles.viewForDisplay`: phiên bản và mức, không allowlist; rà nền vẫn đọc đủ ba), cổng không đọc lại (`ListingStatusService.verdictOf` nhận kết quả đã đọc), template mới nhất đọc một lần, Trước/Tiếp một câu, bộ lọc project lấy từ địa chỉ, lịch sử ở tab riêng.
+- **Kiểm thử một listing** p50 153 ms, p95 202 ms ở catalog tổng hợp 50.000 nhãn. **Lần đo bắt được một lỗi có sẵn**: sau lần chạy thứ năm driver chuẩn bị câu ở server và PostgreSQL giữ kế hoạch chung, làm tra cứu trigram của `PostgresTrademarkCatalog` thành quét catalog (3 s thay vì 0,1 s; rà nền và `/checks` cũng chịu).
+  Sửa trong PR này, nhỏ và cục bộ: `plan_cache_mode = force_custom_plan` trong chính giao dịch đã đặt ngưỡng trigram; kết quả truy vấn không đổi (test chạy mười hai lần đòi cùng kết quả).
 
 ### 9. Dữ liệu và vận hành
 
@@ -153,4 +158,6 @@ Mọi truy vấn lọc theo `client_id`; id của client khác là 404 hoặc "k
 - Kiểm thử không chạy LLM judge nên có thể nghiêm hơn rà nền; chưa có chế độ "kiểm thử đầy đủ".
 - Giới hạn tần suất là bộ nhớ của một tiến trình (một server hôm nay); nhiều node cần kho dùng chung.
 - Phản hồi trên project đang tắt vẫn được (không đổi nội dung); nếu muốn chặn, đổi một dòng ở `WorkspaceFindingFeedback`.
-- Chưa chạy bằng Docker/Testcontainers (chạy trên PostgreSQL cục bộ của `scripts/test-db-local.sh`); CI chạy phần cần Docker. Chữ VI/EN chưa được người bản ngữ xem lại.
+- `css/pages/workspace-listing.css` **chưa được trang cũ nào nạp** (từ ADR-065; trang mới nạp nó): ô nhóm và tô đỏ của trang chi tiết và trang soạn cũ thiếu style đó. Không sửa ở đây để cờ tắt giữ nguyên HTML.
+- `ConsoleClassic*GoldenTest` đang hỏng trên `main` từ 2026-11-29 (câu "tuần từ … đến …" của trang chủ đổi theo ngày); không liên quan PR này.
+- Chưa chạy bằng Docker/Testcontainers (chạy trên PostgreSQL cục bộ của `scripts/test-db-local.sh`); CI chạy phần cần Docker. Chữ VI/EN chưa được người bản ngữ xem lại. Catalog thật 1,2 triệu nhãn chưa đo.

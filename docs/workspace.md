@@ -275,6 +275,8 @@ Bỏ `LG_WORKSPACE_SCREENSHOTS` để chỉ kiểm luồng trên trình duyệt.
 | `workspace-clone` | Xem trước nhân bản sang tài khoản khác: SKU mới, cột chưa có đối ứng | mục 11.3 |
 | `workspace-compare` | Bản nhân bản: cột Chưa sửa và cảnh báo trùng tiêu đề | README, mục 11.4 |
 | `workspace-history` | Hai phiên bản và khác biệt từng cột | mục 11.5 |
+| `workspace-listing` | Trang listing hợp nhất: form, cổng, bảng phát hiện của chữ chưa lưu (ADR-068, chụp bằng `ListingPageBrowserIntegrationTest`) | README, mục 17 |
+| `workspace-listing-before-detail`, `workspace-listing-before-edit` | Trang chi tiết và trang soạn cũ của cùng listing, cờ tắt (`ListingPageBeforeBrowserIntegrationTest`) | mục 17 |
 | `workspace-status` | Chuyển Sẵn sàng xuất: dòng bị chặn, ô lý do của ADMIN | README, mục 11.6 |
 | `workspace-conflict` | Xem trước nhập lại có dòng "Đã sửa trong kho" | mục 11.7 |
 
@@ -683,7 +685,8 @@ tỉ lệ Báo nhầm kèm số phản hồi và chip **"Cần xem lại"** khi 
 - **Sao chép hồ sơ từ project khác**: chỉ từ project mà người đó cũng quản lý (OWNER: mọi project); sao chép mức và lý do của từng rule, **không** sao chép nhãn bỏ qua.
 - **Lịch sử**: 50 thay đổi gần nhất (ai, lúc nào, rule hay nhãn, từ mức nào sang mức nào, lý do, phiên bản).
 
-Tỉ lệ Báo nhầm lấy từ phản hồi của cả client ([ADR-034](adr/ADR-034-finding-feedback-and-value-dashboard.md) không ghi project); số lần xuất hiện là của project.
+Tỉ lệ Báo nhầm lấy từ phản hồi của cả client ([ADR-034](adr/ADR-034-finding-feedback-and-value-dashboard.md) không ghi project) **cộng** phản hồi trên phát hiện của kho **của project này** khi trang listing hợp nhất bật
+([mục 17](#17-trang-listing-hợp-nhất-kiểm-thử-trước-khi-lưu-và-phản-hồi-adr-068)); ô ghi thêm "trong đó n từ kho". Số lần xuất hiện là của project.
 
 Ảnh chụp bằng trình duyệt thật (`scripts/capture-workspace-screens.py`, dữ liệu tổng hợp; xem [mục 10](#10-chụp-lại-ảnh)): danh sách rule của Etsy
 ([sáng](images/console/rule-profile-list-light.png), [tối](images/console/rule-profile-list-dark.png)), rule cần xem lại ([sáng](images/console/rule-profile-review-light.png)), nhãn bỏ qua
@@ -705,7 +708,84 @@ không có text listing) vào `projects.json`.
 
 ### 16.6 Chưa làm, chưa đo
 
-- UX-1 (kiểm thử trước khi lưu) chưa có trên `main`; khi có nó phải dùng cùng hồ sơ của project (như "lưu rồi rà ngay").
+- Kiểm thử trước khi lưu (UX-1, [mục 17](#17-trang-listing-hợp-nhất-kiểm-thử-trước-khi-lưu-và-phản-hồi-adr-068)) dùng cùng hồ sơ của project với rà nền.
 - Kiểm "trùng tiêu đề" và "giá trị hợp lệ của template" chưa là finding của rà nền, nên chưa có mức hiệu lực.
 - Ngưỡng 20% / 10 phản hồi chưa đo trên dữ liệu thật; chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy).
 
+## 17. Trang listing hợp nhất, kiểm thử trước khi lưu và phản hồi (ADR-068)
+
+Một trang `/console/workspace/listings/{id}` cho **xem và sửa**, dành cho listing **Etsy** và listing **Amazon không có parent**. Trước đây seller phải lưu rồi mới thấy chữ bị tô đỏ, không có điều hướng sang listing kế, và phát hiện của
+kho không có nút phản hồi. **Tắt mặc định. Khi tắt: trang chi tiết và trang soạn là đúng như cũ, không có route mới (404), danh sách không thêm query vào liên kết, bảng V65 không được đọc hay ghi.** Quyết định thiết kế ở
+[ADR-068](adr/ADR-068-unified-workspace-listing-page-and-shared-editing-parts.md).
+
+### 17.1 Bật
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED` | `false` | Bật trang. Cần `LISTING_GUARD_WORKSPACE_ENABLED=true` và Console; "Kiểm thử" và phản hồi cần thêm rà nền (`LISTING_GUARD_WORKSPACE_AUDIT_ENABLED`). Đọc lúc khởi động. |
+| `LISTING_GUARD_WORKSPACE_LISTING_PAGE_CHECK_PER_MINUTE` | `20` | Mỗi người được kiểm thử bao nhiêu lần trong một phút (nút và kiểm tự động khi rời ô); quá thì HTTP 429. |
+| `LISTING_GUARD_WORKSPACE_LISTING_PAGE_OPTION_HEADER_PATTERN` | `(?i)^\s*(variations?\|options?)\b.*` | Biểu thức chính quy: cột Etsy ngoài các trường cố định mà tiêu đề khớp được hiện trong khối "Lựa chọn". |
+
+Bật mà không có rà nền: trang vẫn mở, sửa và lưu được, nhưng không có bảng phát hiện, nút Kiểm thử và phản hồi.
+
+### 17.2 Trang nào là trang này
+
+- **Listing Etsy và listing Amazon không có parent** (vai trò `STANDALONE`) dùng trang mới. **Listing Amazon là parent hoặc child giữ trang chi tiết và trang soạn hiện tại** cho tới khi F-1 đưa cả bộ lên một trang.
+- `…/edit` của listing dùng trang mới **chuyển hướng (302)** tới trang mới, giữ query và thông báo (flash). `POST …/edit` cũ vẫn chạy.
+- Lưu là `POST /console/workspace/listings/{id}` qua `ListingEditor.save`: khoá tài khoản, khoá lạc quan theo `version`, lịch sử `EDIT`, rà ngay sau khi lưu. Sửa theo **cột template**, không sửa ngược từ `fields`.
+  Người khác đã lưu trước thì HTTP **409**: trang hiện khác biệt từng cột (lần lưu kia đã đổi gì, chữ bạn đã gõ) và **chữ bạn gõ vẫn nằm trong form**.
+
+### 17.3 Ai làm được gì
+
+| Người xem | Trang |
+| --- | --- |
+| Có `EDIT` (LEAD, OWNER, SELLER với listing mình) | Ô sửa được ngay; nút Lưu, Kiểm thử, Chuyển Sẵn sàng xuất / Đưa về Nháp, Nhân bản, Lịch sử |
+| SELLER xem listing của người khác | Chỉ đọc, kèm **"Nhân bản về cho tôi"** |
+| REVIEWER, ADMIN không thuộc project | Chỉ đọc, không nút ghi nào |
+| Ngoài project (hoặc client khác) | **404** |
+| Project đang tắt | Chỉ đọc cho mọi người, kể cả OWNER (ADR-066 §3) |
+
+Phản hồi (mục 17.6) mở cho mọi người **thấy** listing, vì nó không đổi nội dung.
+
+### 17.4 Bố cục
+
+Đầu trang: SKU, project, tài khoản, **brand của tài khoản (chỉ đọc)**, người phụ trách, chip trạng thái (Nháp / Sẵn sàng xuất / Đã xuất / Đang bán / Cần xuất lại), chip trạng thái rà. Bên trái: ô sửa theo trường chuẩn,
+bộ đếm theo ruleset của sàn, **lỗi hiện ngay dưới ô liên quan**, cột passthrough trong phần thu gọn, khối **Lựa chọn** (Etsy, nếu có cột khớp mẫu cấu hình), **Copy từng mục** (Etsy) và Customize (Amazon). Bên phải (dính khi cuộn,
+xuống dưới khi màn hình hẹp): **cổng** (vì sao bị chặn), **phát hiện** và "So với bản gốc" của bản nhân bản. Phím tắt: `Ctrl/Cmd+S` lưu, `j` listing tiếp, `k` listing trước, `?` danh sách phím tắt.
+
+Ảnh ([sáng](images/console/workspace-listing-light.png), [tối](images/console/workspace-listing-dark.png)); **trước** là trang chi tiết ([sáng](images/console/workspace-listing-before-detail-light.png)) và trang soạn
+([sáng](images/console/workspace-listing-before-edit-light.png)) cũ của cùng listing.
+
+### 17.5 Kiểm thử trước khi lưu
+
+Nút **Kiểm thử** (và tự kiểm khi rời một ô có chữ đổi, htmx, trễ 0,7 giây) chạy các kiểm tra trên **chữ đang gõ**, chưa lưu, và đặt kết quả ở cột phải ghi rõ **"chưa lưu"**:
+
+- **Không ghi gì**: không kết quả kiểm (`listing_check`, `trademark_check`), không rà nền, không lịch sử, không sự kiện, không trừ hạn mức. Có test đếm dòng của mọi bảng trước và sau.
+- **Đúng đường của rà nền**: cùng mức hiệu lực của hồ sơ rule của project, cùng allowlist nhãn, watchlist chung **cộng** watchlist của project, cùng phạm vi nội dung của template, và so với bản gốc nếu là bản nhân bản.
+  Khác duy nhất: **không gọi LLM judge** (nó chỉ hạ mức; chữ kho không đi ra ngoài), nên một mức trademark có thể thấp hơn sau khi lưu, không bao giờ cao hơn. Vị trí đoạn chữ là vị trí trong chữ đang gõ.
+- Giới hạn tần suất theo người dùng (mặc định 20 lần một phút); quá thì 429 và câu "thử lại sau n giây". Kết quả kiểm thử **không có nút phản hồi**.
+- Service dùng chung cho F-1: `DraftChecker.check(actor, List<Draft>)` nhận tối đa **65** listing một lần (một bộ), `Draft = (listingId, data theo khoá cột template)`.
+- Một lần kiểm thử một listing (rule, so bản gốc, quét trademark): p50 153 ms, p95 202 ms với catalog tổng hợp 50.000 nhãn ([deploy-readiness](deploy-readiness.md#trang-listing-hợp-nhất-adr-068)).
+
+### 17.6 Phản hồi Đúng / Báo nhầm / Không hữu ích trên phát hiện của kho
+
+Mỗi phát hiện của kết quả rà **đã lưu** có cùng nút phản hồi của ADR-034 (`feedback.html`; ba giá trị `CORRECT`, `FALSE_POSITIVE`, `NOT_USEFUL`, ghi chú tối đa 280 ký tự). Phản hồi gắn với **người, listing, nội dung đã rà
+(`input_hash`), nhãn gói, rule và vị trí**: một người một phản hồi mỗi phát hiện, sửa được; sửa chữ listing đổi `input_hash` nên phản hồi của chữ cũ không hiện cho chữ mới. Bảng riêng `workspace_finding_verdict` (V65), có khoá
+ngoại `(listing_id, client_id)`, không có text listing. Client hoặc project khác, phát hiện không có, hay nội dung không còn hiện hành: **404**. Phản hồi tính vào **tỉ lệ Báo nhầm của trang Hồ sơ rule của project** ([mục 16.3](#163-trang-hồ-sơ-rule)).
+`workspace export` ghi verdict (không ghi chú) vào listing; `workspace purge` xoá chúng trước listing.
+
+### 17.7 Bảng phát hiện, gộp, điều hướng
+
+- Phát hiện nhóm theo **ô**, mỗi cái có **nguồn** (chính sách sàn kèm trạng thái, rule nội bộ của project, catalog, watchlist) và **mức hiệu lực** kèm "mức gốc X, project đặt Y" và lý do (ADR-067 §7). Bấm "Tới ô này" cuộn tới ô và
+  **chọn đúng đoạn chữ** (với danh sách nằm trong một ô, như tags của Etsy, chỉ chọn cả ô).
+- Phát hiện `clone_leftover_from_source` và một phát hiện `*_conflict` **trùng chỗ** (cùng ô, khoảng chữ chồng nhau) được **gộp khi hiển thị** thành một mục (ADR-039, câu hỏi mở 1); dữ liệu không đổi, mỗi phát hiện bên trong vẫn có phản hồi riêng.
+- **Trước / Tiếp** theo đúng bộ lọc và thứ tự của danh sách vừa mở: danh sách ghi bộ lọc (và project) vào liên kết của từng dòng (`nav=1`), trang tìm hàng kề bằng khoá của thứ tự (một câu SQL), breadcrumb về danh sách đã lọc.
+  Mở trang không từ danh sách thì không có Trước/Tiếp.
+- Xuất: Etsy có **Copy từng mục** ngay trên trang (kèm danh sách lựa chọn); Amazon không parent có liên kết **Xuất** tới màn hình xuất của tài khoản, đã chọn sẵn SKU.
+
+### 17.8 Chưa làm, chưa đo
+
+- Chưa thử với seller thật; chưa có file Etsy thật có cột lựa chọn: mẫu `option-header-pattern` là suy đoán. Trang bộ Amazon (parent + child) là F-1; luồng duyệt là P-2 (trang chừa chỗ nhưng chưa in gì).
+- Kiểm thử không chạy LLM judge. Giới hạn tần suất nằm trong bộ nhớ của một tiến trình.
+- Trang CSS riêng `css/pages/workspace-listing.css` **chưa được trang cũ nào nạp** (trang mới nạp nó): ô nhóm và tô đỏ của trang chi tiết/soạn cũ không có style này; nằm ngoài PR này.
+- Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).

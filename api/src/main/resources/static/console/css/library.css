@@ -102,7 +102,7 @@
   @media (min-width: 64rem) {
     .lg-aside--sticky { position: sticky; top: var(--space-4); max-height: calc(100dvh - 2 * var(--space-4)); overflow: auto; }
   }
-  .lg-banner.lg-fpanel__draft { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .lg-banner.lg-fpanel__draft { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
   .lg-fpanel__group ul { margin: 0; padding: 0; list-style: none; }
   .lg-fpanel__stale { margin: 0 0 var(--space-3); }
   .lg-fpanel__group { padding: var(--space-3) 0; border-top: 1px solid var(--line-soft); }

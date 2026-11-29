@@ -49,6 +49,9 @@ class ListingPageEligibilityIntegrationTest extends ListingPageBase {
         String standalone = page(w.seller(), "/console/workspace/listings/" + alone.id());
         assertThat(standalone).contains("id=\"listing-form\"").contains("Zeta Brand").contains("id=\"listing-export\"").contains("/console/workspace/export?account=" + shop.id());
         assertThat(standalone).doesNotContain("id=\"listing-copy-open\"");
+        // the export screen opens on this account with the SKU and the status of the listing already in its filter
+        String exportForm = page(w.seller(), "/console/workspace/export?account=" + shop.id() + "&status=" + alone.status().name() + "&q=AM-ALONE");
+        assertThat(exportForm).contains("id=\"export-q\"").contains("value=\"AM-ALONE\"");
         for (Listing set : List.of(parent, child)) {
             String old = page(w.seller(), "/console/workspace/listings/" + set.id());
             assertThat(old).as(set.sku()).contains("id=\"detail-edit\"").doesNotContain("id=\"listing-form\"");

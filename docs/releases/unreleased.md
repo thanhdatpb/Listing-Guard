@@ -6,6 +6,25 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Unified listing page, test of unsaved text and feedback on workspace findings (ADR-068)
+
+V65, behind `listing-guard.workspace.listing-page.enabled` (`LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED`, default false; needs the workspace and the console, and the audit for the findings). One page, `/console/workspace/listings/{id}`, reads **and edits** an
+Etsy listing and an Amazon listing without a parent (an Amazon parent or child keeps the detail and edit pages until the set page of F-1): the form by template column with counters and the findings under each field, the gate and the findings in a sticky column,
+the Etsy options and "copy each item", the Amazon export link, previous/next in the list that was opened (filter and order kept in the link), and the old `…/edit` address redirects. It saves through `ListingEditor` (account lock, optimistic version, a 409 with the
+differences and what was typed kept). Permissions come from `ProjectAccess`: edit at once with `EDIT`, read only otherwise (with "clone for me" for a seller who may import), a reviewer reads, a project that is off is read only, outside the project is a 404.
+
+- **Test of unsaved text** (`DraftChecker`, a service for one or up to 65 listings): the same path as the background audit with the project's rule levels, allowlist, watchlist (the client's and the project's) and the clone comparison, **writing nothing** (no check result, audit,
+  history, event or quota), not asking the LLM judge, limited per person (`…_CHECK_PER_MINUTE`, default 20 a minute, 429 above), answered as "not saved" with no feedback buttons. Button "Test" and a test when a changed field is left (htmx, debounced).
+- **Findings panel** (component `findingsPanel`, shared with F-1): by field, with source and effective level (ADR-067 §7), a click scrolls to the words and selects them, and a `clone_leftover_from_source` finding and a `*_conflict` finding on the same words are shown once (ADR-039 open question 1; no data changes).
+- **Feedback** on a finding of the saved audit (correct / false positive / not useful): `workspace_finding_verdict` (V65), one per person and finding, tied to the audited content, a 404 for another client or project, no listing text, counted in the project's false-positive rate of the page "Hồ sơ rule" (ADR-067 §8, "of which n from the workspace").
+  `workspace purge` and `export` handle the table (the export has the verdicts, never the note).
+- **Also in this change**: `PostgresTrademarkCatalog.fuzzyCandidates` asks for a plan made for its values (`plan_cache_mode = force_custom_plan`, local to its transaction): after five runs the driver prepares the statement and PostgreSQL could keep a generic plan that scanned the catalog
+  (a test of a listing took 3 s at 50,000 marks, 0.15 s now; the background audit had the same cost). The result of the query does not change. `scripts/measure-console-pages.sh` follows the new links of the list and measures an Etsy listing from a list.
+- **Not changed**: `/api/v1`, the SDK, MCP, the rulesets and every `analysisVersion` of `/checks`. **Flag off: the Console is the same** (the golden files except the date-dependent week line that already differs on `main`, the workspace suite, `ListingPageDisabledIntegrationTest`).
+- Known and not fixed here: `css/pages/workspace-listing.css` is not linked by the older detail and edit pages (it is by the new one); the three `ConsoleClassic*GoldenTest` files hold a week that moves with the date and fail on `main` from 2026-11-29.
+- Measured on one machine with 100,000 synthetic listings: the page 39-47 ms p95, 148 ms from a list, 181 ms from the whole unfiltered list (budget 400); at most 15 statements; a test of one listing p50 153 ms, p95 202 ms at 50,000 marks (budget 1 s). See [deploy-readiness](../deploy-readiness.md#trang-listing-hợp-nhất-adr-068).
+- To turn on for the HappyC pilot: `LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED=true` (with the projects, the rule profiles and the audit on). See the [workspace guide](../workspace.md#17-trang-listing-hợp-nhất-kiểm-thử-trước-khi-lưu-và-phản-hồi-adr-068) and the [ADR](../adr/ADR-068-unified-workspace-listing-page-and-shared-editing-parts.md).
+
 ## Projects, brands and project roles (ADR-066)
 
 V63, behind `listing-guard.workspace.projects.enabled` (default false; needs the workspace). Projects with brands (name and short code for the SKU template of a later change), people with a project

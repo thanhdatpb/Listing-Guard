@@ -98,6 +98,20 @@ Install Playwright in the session (`python3 -m pip install playwright pillow`), 
 - `scripts/compare-console-styles.py` takes 17 pages in both themes (and, with `--styles`, the computed style of every element) from two servers on one database and lists the differences: use it for any change of CSS that
   must not change a pixel. `scripts/seed-perf-data.sh` and `scripts/measure-console-pages.sh` make and measure the 100,000-listing data (local PostgreSQL only).
 
+## Listing page, test of unsaved text and feedback (ADR-068)
+
+- `ListingPageIntegrationTest` (permissions by role of ADR-066, the redirect of `…/edit` with its query, saving, a 409 that keeps what was typed, previous/next by filter and order), `ListingPageEligibilityIntegrationTest` (an Amazon listing
+  without a parent is on the page, a parent and a child keep the old pages; the Etsy options and copy), `ListingPageDraftCheckIntegrationTest` (the same findings as the audit, **no row written in any table**, project levels, allowlist and
+  watchlist, 65 at most, the limit per person, another client or project), `ListingPageFeedbackIntegrationTest` (a verdict kept, changed, a 404 for another client, project, content or finding, no widget on a test, the rule profile counts it),
+  `ListingPageDataIntegrationTest` (export without the note, purge), `ListingPageDisabledIntegrationTest` (flag off: old pages, no route, no bean, no row). They extend `ListingPageBase` (two projects, the people of the matrix) and need the database
+  (`scripts/test-db-local.sh`).
+- Without a database: `ListingPageSchemaTest` (V65 against the Java lists), `FeedbackTargetWorkspaceTest`, `DraftCheckLimiterTest`, `FindingsPanelTest` (the joining of findings), and the component cases of `ConsoleComponentTemplateTest`.
+- `ConsoleListingPageQueryBudgetTest` holds the page to 15 statements (quiet listing, with findings, opened from a list). `ListingPageDraftCheckBenchmarkIntegrationTest` (`LG_RUN_PERF=1`, `LG_PERF_MARKS`) times a test of one listing against a synthetic catalog.
+- Browser: `ListingPageBrowserIntegrationTest` (with `LG_RUN_WORKSPACE_BROWSER=1`) drives a seller: edit, test of unsaved text, scroll to a finding, Ctrl+S that keeps the scroll and the field, "false positive", next and previous listing, Vietnamese and a narrow window,
+  and reads the database afterwards; `ListingPageBeforeBrowserIntegrationTest` takes the old pages. Both set `LG_WORKSPACE_SCREENSHOTS=docs/images/console` to keep `workspace-listing-*`. Playwright for Python is installed with `pip install playwright pillow`
+  (not in the repository); `LG_CHROMIUM_PATH` points at an installed Chromium.
+- Known on `main` since 2026-11-29: `ConsoleClassic*GoldenTest` fail because their expected home page holds the week "23/11 to 28/11" and the page prints the current week.
+
 ## Documentation links
 
 `docs/check-doc-links.ps1` (PowerShell) and `python3 scripts/check-doc-links.py` (Linux) check that every relative link, image and `<source>` of `README.md` and `docs/**/*.md` exists.

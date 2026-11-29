@@ -522,10 +522,12 @@ def listing_page_screens(page, manifest, folder, theme, drive):
     expect(page.locator("#notice")).to_be_visible(timeout=15000)
     expect(page.locator("#listing-form")).not_to_have_attribute("data-dirty", "true")
     expect(page.locator('input[name="v.title"]')).to_have_value("Zorvex travel mug")
-    if page.evaluate("window.scrollY") < 60:
-        raise RuntimeError("The scroll position was not kept after the save")
-    if page.evaluate("document.activeElement.id") != title_id:
-        raise RuntimeError("The field that had the focus was not kept after the save")
+    # the module that puts the scroll and the field back runs when the page has loaded: wait for it, never for a fixed time
+    try:
+        page.wait_for_function("window.scrollY >= 60", timeout=8000)
+        page.wait_for_function(f"document.activeElement && document.activeElement.id === '{title_id}'", timeout=8000)
+    except Exception as error:
+        raise RuntimeError(f"The scroll position and the field were not kept after the save (scrollY {page.evaluate('window.scrollY')}, field {page.evaluate('document.activeElement.id')})") from error
     # the saved text has a finding, and the person says it is a false positive
     finding = page.locator("#findings-panel .lg-fentry", has=page.locator('[data-rule="watchlist_match"]')).first
     expect(finding).to_be_visible()

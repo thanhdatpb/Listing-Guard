@@ -322,7 +322,8 @@ public class ConsoleWorkspaceListingController {
         releaseViews.fill(model, actor, listing, account, gate);
         model.addAttribute("isAmazon", account.marketplace() == Marketplace.AMAZON);
         model.addAttribute("options", options(listing, account));
-        model.addAttribute("exportHref", "/console/workspace/export?account=" + account.id() + "&q=" + java.net.URLEncoder.encode(listing.sku(), java.nio.charset.StandardCharsets.UTF_8));
+        model.addAttribute("exportHref", "/console/workspace/export?account=" + account.id() + "&status=" + listing.status().name() + "&q="
+                + java.net.URLEncoder.encode(listing.sku(), java.nio.charset.StandardCharsets.UTF_8));
         model.addAttribute("fieldIds", groups.stream().flatMap(g -> g.fields().stream()).map(FieldView::id).toList());
 
         // the list the person came from: the way back, and the listing before and after in its order (one statement)
