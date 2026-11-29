@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * The test of text that is not saved (ADR-068 §4a), for one listing or for up to {@link #MAX_LISTINGS} at once (the children of a set). The content of each
+ * The test of text that is not saved (ADR-068 §4a), for one listing or for up to {@link #MAX_LISTINGS} at once (the parent and the children of a set). The content of each
  * listing is built from the typed columns by {@link ListingEditor#draftOf} (the editor's own merge and {@code ListingContent}), then run through the
  * path of the background audit ({@link ListingAuditor#evaluate}) with the {@link ListingAuditor.Env} of the listing's account: the rule levels of its
  * project, its allowlist, the watchlist of the client and the project, the content scope of its template.
@@ -37,8 +37,8 @@ import org.springframework.stereotype.Service;
 @ListingPageAuditEnabled
 public class DraftChecker {
 
-    /** The most listings one test takes: the 65 of a set (a parent and up to 64 children, ADR-068). */
-    public static final int MAX_LISTINGS = 65;
+    /** The most listings one test takes: the 66 of a set (a parent and up to 65 children: ADR-068 counted 64, the seller's figure is 65, ADR-069 §6). */
+    public static final int MAX_LISTINGS = 66;
 
     private static final Logger log = LoggerFactory.getLogger(DraftChecker.class);
 

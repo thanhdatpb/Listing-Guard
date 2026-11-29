@@ -1,0 +1,42 @@
+/* The page of an Amazon product family (ADR-069) and the rows of the list by family. Loaded by the pages that use them; colours are tokens, a mark is a word and a shape. */
+@layer components {
+  .lg-family .lg-listing__facts { margin-bottom: var(--space-3); }
+
+  /* the grid: the first column (the SKU) stays in view while the others scroll sideways */
+  #family-grid { min-width: 64rem; }
+  #family-grid .lg-fam-sku { position: sticky; left: 0; z-index: 1; background: var(--surface-1); min-width: 11rem; vertical-align: top; }
+  #family-grid thead .lg-fam-sku { z-index: 3; }
+  #family-grid td, #family-grid th { vertical-align: top; }
+  #family-grid th[data-long="true"], #family-grid td.lg-fam-cell { min-width: 12rem; }
+  .lg-fam-input { width: 100%; min-width: 8rem; font: inherit; }
+  textarea.lg-fam-input { resize: vertical; min-height: 3.2rem; }
+  .lg-fam-ro { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .lg-fam-open { margin-top: var(--space-1); }
+  .lg-fam-row--parent > th, .lg-fam-row--parent > td { background: var(--hover); }
+  .lg-fam-row--focus > th, .lg-fam-row--focus > td { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .lg-fam-common td { background: var(--surface-2); }
+
+  /* a cell the checks found something in: a tint, a border that is solid for an error and dashed for a warning, and the word with its shape (see .lg-fam-mark) */
+  .lg-fam-cell--severe { background: var(--danger-subtle); box-shadow: inset 3px 0 0 var(--danger); }
+  .lg-fam-cell--caution { background: var(--warning-subtle); box-shadow: inset 3px 0 0 var(--warning); }
+  .lg-fam-cell--note { box-shadow: inset 3px 0 0 var(--border-strong); }
+  .lg-fam-cell--severe .lg-fam-input { border-style: solid; border-color: var(--danger); }
+  .lg-fam-cell--caution .lg-fam-input { border-style: dashed; border-color: var(--warning); }
+  .lg-fam-mark { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 12px; font-weight: 600; margin-top: var(--space-1); }
+  .lg-fam-mark--severe { color: var(--danger); }
+  .lg-fam-mark--caution { color: var(--warning); }
+  .lg-fam-mark--note { color: var(--ink-soft); }
+
+  /* a cell that differs from what is stored: an underline and a word, not only a colour */
+  .lg-fam-cell--changed .lg-fam-input { border-bottom: 2px dotted var(--brand-text); }
+  .lg-fam-edited { display: block; font-size: 12px; color: var(--brand-text); margin-top: var(--space-1); }
+
+  .lg-fam-cellbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .lg-fam-choices { columns: 2 16rem; }
+
+  /* the list by family: the button that opens a family, and the rows of its children under it */
+  .lg-fam-toggle::before { content: "\25B8"; display: inline-block; width: 1.2em; }
+  .lg-fam-toggle[aria-expanded="true"]::before { content: "\25BE"; }
+  .lg-fam-child > td { background: var(--surface-2); }
+  .lg-fam-counts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+}

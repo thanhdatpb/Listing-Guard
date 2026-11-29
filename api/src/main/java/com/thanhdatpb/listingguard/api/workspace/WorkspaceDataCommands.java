@@ -55,7 +55,9 @@ public class WorkspaceDataCommands {
 
     /** The workspace tables in delete order (children first). */
     static final List<String> TABLES = List.of("workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
-            "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict", "workspace_listing_history", "workspace_customization", "workspace_listing",
+            "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
+            // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
+            "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account",
             // ADR-066 (V63): the brands and projects come after the accounts that point to them
             "workspace_brand", "workspace_listing_transfer", "workspace_project_pref", "workspace_project_watchlist_entry", "workspace_project_watchlist",
@@ -264,6 +266,10 @@ public class WorkspaceDataCommands {
         if (writeProjects(clientId, emails, directory)) {
             manifest.put("projects", "projects.json");
         }
+        // the saves of the Amazon product families (ADR-069): who, when and how many; no listing text
+        if (writeFamilySaves(clientId, emails, directory)) {
+            manifest.put("family_saves", "family-saves.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -378,6 +384,28 @@ public class WorkspaceDataCommands {
             return false;
         }
         Files.writeString(directory.resolve("projects.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    /**
+     * The saves of the families of the client in {@code family-saves.json} (ADR-069): the account, the parent SKU, what kind of save, when, by whom (by e-mail) and how
+     * many listings it wrote and left. Counts only: the text of the listings is in the TSV of their template and in their history. No file when there is no save.
+     */
+    private boolean writeFamilySaves(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        var saves = root.putArray("family_saves");
+        jdbc.query("SELECT s.id, a.name AS account, s.parent_sku, s.kind, s.detail, s.saved_by, s.saved_at, s.changed, s.unchanged FROM workspace_family_save s "
+                + "JOIN workspace_account a ON a.id = s.account_id AND a.client_id = s.client_id WHERE s.client_id = ? ORDER BY s.saved_at, s.id", rs -> {
+            UUID by = rs.getObject("saved_by", UUID.class);
+            saves.addObject().put("id", rs.getString("id")).put("account", rs.getString("account")).put("parent_sku", rs.getString("parent_sku"))
+                    .put("kind", rs.getString("kind")).put("detail", rs.getString("detail")).put("by", by == null ? "" : emails.getOrDefault(by, by.toString()))
+                    .put("at", String.valueOf(rs.getObject("saved_at", java.time.OffsetDateTime.class))).put("changed", rs.getInt("changed"))
+                    .put("unchanged", rs.getInt("unchanged"));
+        }, clientId);
+        if (saves.isEmpty()) {
+            return false;
+        }
+        Files.writeString(directory.resolve("family-saves.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
         return true;
     }
 

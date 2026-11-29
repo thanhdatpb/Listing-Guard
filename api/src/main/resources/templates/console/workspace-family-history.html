@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <link rel="stylesheet" th:href="@{/console/css/pages/workspace-family.css(v=${assetVersion})}">
+</head>
+<body>
+<!-- The history of an Amazon product family (ADR-069 §3): the saves of the whole family, newest first, and for one of them what it changed in each child, column by column. The history
+     of a listing keeps only its newest versions, so an old save may have nothing left to show for a child: it says so. Counts and ids are kept for ever, text is not. Every value goes
+     through th:text. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page lg-family" id="workspace-family-history">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=#{workspace.family.history.subtitle(${keep})}, crumb=null, trail=${trail}, actions=null)}"></th:block>
+    <th:block th:replace="~{console/components/page :: tabs('family-history-tabs', #{workspace.family.tabs.aria}, ${pageTabs}, ${pageTabs[1].href})}"></th:block>
+
+    <th:block th:if="${saves.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('family-history-empty', null, #{workspace.family.history.empty.title}, #{workspace.family.history.empty.text}, null)}"></div></th:block>
+
+    <section class="lg-card lg-section" id="family-history-list" aria-labelledby="family-history-heading" th:unless="${saves.isEmpty()}">
+        <h2 id="family-history-heading" class="lg-card__title" th:text="#{workspace.family.history.title}"></h2>
+        <div class="lg-table-wrap">
+            <table class="lg-table lg-table--dense" id="family-history-table">
+                <caption class="lg-sr-only" th:text="#{workspace.family.history.title}"></caption>
+                <thead><tr><th scope="col" th:text="#{workspace.history.when}"></th><th scope="col" th:text="#{workspace.history.by}"></th><th scope="col" th:text="#{workspace.history.kind}"></th><th scope="col" th:text="#{workspace.family.history.listings}"></th><th scope="col"></th></tr></thead>
+                <tbody>
+                <tr th:each="s : ${saves}" th:id="${'save-' + s.id}" th:classappend="${s.open} ? 'lg-fam-row--focus'">
+                    <td class="lg-nowrap" th:text="${s.when}"></td>
+                    <td th:text="${s.who}"></td>
+                    <td><span th:text="${s.kind}"></span> <span class="lg-text-muted" th:if="${s.detail != null}" th:text="${s.detail}"></span></td>
+                    <td class="lg-nowrap" th:text="#{workspace.family.history.counts(${s.changed}, ${s.unchanged})}"></td>
+                    <td><a class="lg-btn lg-btn--small" th:href="${s.href}" th:text="#{workspace.family.history.open}"></a></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="lg-card lg-section" id="family-history-detail" aria-labelledby="family-history-detail-heading" th:if="${openSave != null}">
+        <h2 id="family-history-detail-heading" class="lg-card__title" th:text="#{workspace.family.history.detail(${openSave.when})}"></h2>
+        <p class="lg-text-muted" th:if="${changes.isEmpty()}" th:text="#{workspace.family.history.gone}"></p>
+        <article class="lg-section" th:each="c : ${changes}" th:id="${'child-' + c.id}">
+            <h3 class="lg-card__title"><code class="lg-code" th:text="${c.sku}"></code> <span class="lg-text-muted" th:text="${c.kind}"></span> <span class="lg-text-muted" th:if="${c.status != null}" th:text="${c.status}"></span></h3>
+            <p class="lg-text-muted" th:if="${c.gone}" th:text="#{workspace.family.history.gone.child}"></p>
+            <div class="lg-table-wrap" th:if="${!c.changes.isEmpty()}">
+                <table class="lg-table lg-table--dense">
+                    <caption class="lg-sr-only" th:text="${c.sku}"></caption>
+                    <thead><tr><th scope="col" th:text="#{workspace.detail.field}"></th><th scope="col" th:text="#{workspace.history.before}"></th><th scope="col" th:text="#{workspace.history.after}"></th></tr></thead>
+                    <tbody><tr th:each="row : ${c.changes}"><th scope="row" class="lg-wrap"><code class="lg-code" th:text="${row.header}"></code></th><td class="lg-wrap" th:text="${row.before}"></td><td class="lg-wrap" th:text="${row.after}"></td></tr></tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</main>
+</body>
+</html>

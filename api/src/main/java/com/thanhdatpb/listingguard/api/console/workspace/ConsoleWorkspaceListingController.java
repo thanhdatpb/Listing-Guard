@@ -157,6 +157,26 @@ public class ConsoleWorkspaceListingController {
         return account.marketplace() == Marketplace.ETSY || listing.role() == ListingRole.STANDALONE;
     }
 
+    /** The Amazon product families (ADR-069); a listing that is in one has the page of its family, so it is not shown here. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.FamilyHooks> familyHooks;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFamilyHooks(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.FamilyHooks> hooks) {
+        this.familyHooks = hooks;
+    }
+
+    /**
+     * Whether this page shows a listing (ADR-068 §2, changed by ADR-069): {@link #eligible}, and with the families on also an Amazon listing that is a parent without
+     * children or a child-less row of any role, since a family of one has no grid. A member of a family is never shown here: its page is the page of its family.
+     */
+    public boolean shows(Listing listing, SellerAccount account) {
+        if (eligible(listing, account)) {
+            return true;
+        }
+        var hooks = familyHooks == null ? null : familyHooks.getIfAvailable();
+        return hooks != null && account.marketplace() == Marketplace.AMAZON && !hooks.memberOf(listing);
+    }
+
     private Actor actor(ConsoleUser user) {
         return access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
@@ -434,7 +454,7 @@ public class ConsoleWorkspaceListingController {
         Actor actor = actor(user);
         Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         SellerAccount account = access.account(actor, listing.accountId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!eligible(listing, account)) {
+        if (!shows(listing, account)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         Map<String, String> typed = DraftChecker.posted(params);
@@ -501,7 +521,7 @@ public class ConsoleWorkspaceListingController {
         DraftChecker checker = draftChecker.getIfAvailable();
         Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         SellerAccount account = access.account(actor, listing.accountId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (checker == null || !eligible(listing, account)) {
+        if (checker == null || !shows(listing, account)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {

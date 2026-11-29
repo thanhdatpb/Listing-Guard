@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title th:text="#{workspace.title}"></title></head>
+<body>
+<!-- The parts of the list by family (ADR-069 §2), taken into the list page by workspace.html: the header row, a row for each family (or for each listing that is not a family),
+     and the rows of the children of one family, which htmx brings under a family when a person opens it. A family row says what the family is as a whole: the parent, the
+     number of children, the status of the family (the parent's), the worst check state with how many members are in each, the person responsible and the last change.
+     A state is a word and a shape (the chips of the list), never a colour alone. Every value goes through th:text. No text is written here (ADR-028). -->
+
+<tr th:fragment="head">
+    <th th:replace="~{console/components/data :: selectAllHeader}"></th>
+    <th scope="col" th:text="#{workspace.family.col.parent}"></th>
+    <th scope="col" th:text="#{workspace.col.title}"></th>
+    <th scope="col" th:text="#{workspace.col.account}"></th>
+    <th scope="col" th:text="#{workspace.family.col.children}"></th>
+    <th scope="col" th:text="#{workspace.col.status}"></th>
+    <th scope="col" th:text="#{workspace.col.owner}"></th>
+    <th scope="col" th:text="#{workspace.col.check}"></th>
+    <th scope="col" th:text="#{workspace.col.updated}"></th>
+</tr>
+
+<th:block th:fragment="rows">
+    <tr th:each="row : ${familyRows}" th:attr="data-family=${row.key},data-single=${row.single},data-root=${row.rootId}" th:id="${'family-' + row.rootId}">
+        <td th:replace="~{console/components/data :: rowSelect('listing', ${row.rootId}, ${row.sku})}"></td>
+        <td class="lg-sku">
+            <button type="button" class="lg-btn lg-btn--link lg-fam-toggle" th:if="${!row.single}" aria-expanded="false" data-family-toggle th:attr="hx-get=${row.childrenHref},hx-trigger='family-expand',hx-target='closest tr',hx-swap='afterend',data-root=${row.rootId}">
+                <span class="lg-sr-only" th:text="#{workspace.family.expand(${row.sku})}"></span></button>
+            <a th:href="${row.href} + ${rowQuery}"><code class="lg-code" th:text="${row.sku}"></code></a>
+            <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${row.orphan}" th:id="${'orphan-' + row.rootId}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.family.orphan.chip}"></span></span>
+        </td>
+        <td class="lg-ellip" th:title="${row.title}" th:text="${row.title}"></td>
+        <td><span th:text="${row.account}"></span><br><span class="lg-text-muted lg-small" th:text="${row.marketplace}"></span></td>
+        <td class="lg-nowrap"><span th:if="${!row.single}" th:text="#{workspace.family.children.count(${row.children})}"></span><span class="lg-text-muted" th:if="${row.single}" th:text="#{workspace.family.single}"></span></td>
+        <td><span th:if="${row.status != null}" th:replace="~{console/workspace-fragments :: status(${row.status}, ${row.statusLabel})}"></span><span class="lg-text-muted" th:if="${row.status == null}" th:text="#{workspace.family.orphan.nostatus}"></span></td>
+        <td class="lg-ellip" th:title="${row.owner}"><span th:if="${row.owner != null}" th:text="${row.owner}"></span><span class="lg-text-muted" th:if="${row.owner == null}" th:text="#{workspace.owner.none}"></span></td>
+        <td>
+            <th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block>
+            <th:block th:if="${auditOn == true}">
+                <span th:replace="~{console/workspace-fragments :: auditState(${row.auditCode}, ${row.auditLabel})}"></span>
+                <ul class="lg-plain lg-fam-counts" th:if="${!row.single and row.counts.size() > 0}" th:attr="aria-label=#{workspace.family.counts.aria}">
+                    <li class="lg-small" th:each="count : ${row.counts}" th:attr="data-state=${count.code}"><span th:text="${count.count}"></span> <span class="lg-text-muted" th:text="${count.label}"></span></li>
+                </ul>
+            </th:block>
+        </td>
+        <td class="lg-nowrap lg-text-muted" th:text="${row.updated}"></td>
+    </tr>
+</th:block>
+
+<!-- The children of one family under its row (the answer of htmx to "open"). model: parentRoot (the id of the family), childRows (a list of rows), rowQuery. -->
+<th:block th:fragment="children">
+    <tr th:each="child : ${childRows}" class="lg-fam-child" th:attr="data-child-of=${parentRoot}">
+        <td class="lg-table__select"></td>
+        <td class="lg-sku"><span class="lg-text-muted" aria-hidden="true">&rarr;</span>
+            <a th:href="@{/console/workspace/families/{id}(id=${parentRoot})} + '?focus=' + ${child.id}"><code class="lg-code" th:text="${child.sku}"></code></a></td>
+        <td class="lg-ellip" th:title="${child.title}" th:text="${child.title}"></td>
+        <td></td>
+        <td></td>
+        <td><span th:replace="~{console/workspace-fragments :: status(${child.status}, ${child.statusLabel})}"></span></td>
+        <td class="lg-ellip" th:title="${child.owner}"><span th:if="${child.owner != null}" th:text="${child.owner}"></span><span class="lg-text-muted" th:if="${child.owner == null}" th:text="#{workspace.owner.none}"></span></td>
+        <td><th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block><th:block th:if="${auditOn == true}"><span th:replace="~{console/workspace-fragments :: auditState(${child.auditCode}, ${child.auditLabel})}"></span></th:block></td>
+        <td class="lg-nowrap lg-text-muted" th:text="${child.updated}"></td>
+    </tr>
+</th:block>
+</body>
+</html>

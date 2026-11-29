@@ -357,6 +357,23 @@ public class AuditStore {
                         rs.getString("message"), rs.getString("suggestion"), rs.getBoolean("is_new")), clientId, listingId);
     }
 
+    /** The findings of these listings in the order of each audit, by listing, in one statement (the page of a family, ADR-069); a listing without findings is absent. */
+    public Map<UUID, List<StoredFinding>> findingsOf(UUID clientId, Collection<UUID> listingIds) {
+        Map<UUID, List<StoredFinding>> found = new HashMap<>();
+        List<UUID> all = new ArrayList<>(listingIds);
+        for (int from = 0; from < all.size(); from += 1000) {
+            UUID[] chunk = all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new);
+            jdbc.query("SELECT * FROM workspace_listing_finding WHERE client_id = ? AND listing_id = ANY (?) ORDER BY listing_id, position", (RowCallbackHandler) rs ->
+                    found.computeIfAbsent(rs.getObject("listing_id", UUID.class), id -> new ArrayList<>()).add(new StoredFinding(rs.getLong("id"),
+                            rs.getInt("position"), rs.getString("pack"), rs.getString("rule_id"), Level.of(rs.getString("level")).orElseThrow(),
+                            Source.valueOf(rs.getString("source")), rs.getString("field"), (Integer) rs.getObject("span_start"),
+                            (Integer) rs.getObject("span_end"), rs.getString("mark"), rs.getString("serial"), rs.getString("catalog_version"),
+                            rs.getObject("watchlist_entry", UUID.class), rs.getString("tsdr_url"), rs.getString("message"), rs.getString("suggestion"),
+                            rs.getBoolean("is_new"))), clientId, chunk);
+        }
+        return found;
+    }
+
     /**
      * Stores the latest audit of a listing and replaces its findings, in one transaction, only if the listing is still at {@code listingVersion}
      * and not deleted. Returns false when the listing changed meanwhile (the caller reads it again); nothing was written then.
