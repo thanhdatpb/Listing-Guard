@@ -772,6 +772,29 @@ giữ trang cũ (dòng "workspace-listing"). "Từ danh sách" là `?nav=1&marke
 - Lệnh đo lại: `scripts/measure-console-pages.sh` (như trên, có thêm các dòng `workspace-listing-etsy*`); `LG_RUN_PERF=1 LG_PERF_MARKS=50000 ./mvnw -B -pl api test -Dtest=ListingPageDraftCheckBenchmarkIntegrationTest`.
 - **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; catalog thật; listing có hàng chục phát hiện hoặc 65 listing một lần cho F-1 (chỉ kiểm 65 bản của một listing có giữ 65 lượt chạy trong một lượt gọi, chưa đo thời gian).
 
+### Bộ sản phẩm Amazon (ADR-069)
+
+Cùng máy, cùng dữ liệu tổng hợp (100.000 listing, 30 tài khoản) cộng một bộ lớn của seed (`PERF-BIG-P`: parent + 65 child, mỗi child có title, 5 bullet, mô tả, từ khoá, giá, số lượng, màu, size). Console ở chế độ workspace, có rà nền,
+`LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED=true`. 20 lần mỗi trang sau 3 lần khởi động, `scripts/measure-console-pages.sh`. p50 / p95 ms:
+
+| Trang | p50 | p95 | HTML (KB) | HTML nén (KB) | JS nén (KB) | Ngân sách |
+| --- | --- | --- | --- | --- | --- | --- |
+| Danh sách theo bộ (mặc định, 100.000 listing) | 355 | 448 | 138 | 11 | 19 | < 500 ms: đạt |
+| Danh sách theo bộ, trang cuối | 359 | 390 | 58 | 8 | 19 | < 500 ms: đạt |
+| Danh sách theo bộ, tìm theo chữ | 175 | 233 | 139 | 11 | 19 | đạt |
+| Danh sách theo bộ, tìm theo SKU của một child (trả về bộ) | 61 | 83 | 24 | 6 | 19 | đạt |
+| Danh sách theo từng dòng (kiểu cũ, cờ bật) | 158 | 203 | 85 | 9 | 19 | đạt |
+| **Trang bộ 65 child** | 102 | **138** | **416** | 22 | 21 | **< 600 ms: đạt**; HTML vượt 150 KB |
+
+- **Câu SQL** (`ConsoleFamilyQueryBudgetTest`, bộ 65 child, projects + hồ sơ rule + rà nền bật): trang bộ **14** (không đổi giữa 3 và 65 child, có và không có phát hiện: tải theo lô), danh sách theo bộ **13**, các dòng child của một bộ
+  **8**. Trang bộ đạt ngân sách (≤ 15) nhờ: listing của bộ một câu (đọc cả parent lẫn child, không hỏi riêng "có phải bộ không"), kết quả rà và phát hiện của mọi thành viên **một câu** (`AuditStore.auditsAndFindings`), cổng của cả bộ từ dữ liệu đã đọc
+  (`ListingStatusService.verdictsRead`, thêm một câu lý do chỉ khi có listing bị chặn), "cần xuất lại" chỉ hỏi khi bộ có listing đã xuất, email đọc một lần.
+- **Danh sách theo bộ**: lần đo đầu cho 587 ms p95 vì đếm bộ và lấy trang là hai lần gom 100.000 dòng; số đếm nay đi cùng trang (hàm cửa sổ), còn **448 ms p95**. Gần ngân sách: máy thật chậm hơn thì phần này là phần đầu tiên vượt. Gom nhóm
+  buộc đọc mọi dòng của bộ lọc; chỉ mục theo biểu thức `COALESCE(parent_sku, sku)` thử và **không** được bộ lập kế hoạch dùng, nên không thêm.
+- **HTML của trang bộ vượt 150 KB** (416 KB, 22 KB nén): 66 dòng × 14 cột, riêng chữ của seed đã khoảng 130 KB và mỗi ô là một ô nhập. Truyền đi (nén) chỉ 22 KB. Phần nặng thêm (panel phát hiện của dòng) tải khi mở; ô "Mở" của cột dài do script thêm
+  chứ không in ở mỗi ô (tiết kiệm khoảng 60 KB). Không đạt ngân sách HTML: ghi ở đây, không che.
+- **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; trang bộ khi 65 child đều có nhiều phát hiện (kiểm thử toàn bộ 66 dòng cùng lúc: `DraftChecker` đo ở ADR-068 cho một listing); trình duyệt thật với 66 dòng (thời gian dựng DOM).
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.
