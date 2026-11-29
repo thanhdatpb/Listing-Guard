@@ -6,6 +6,30 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Family SKU patterns, added variations, family export and unexported changes (ADR-070)
+
+V67, behind `listing-guard.workspace.families.variations.enabled` (`LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED`, default false; needs the workspace, the Console, the listing page, the families and the projects). Flag off: no bean, every new route is a 404,
+no mark or button on a page, no new mode on the clone page, V67 neither read nor written, and the HTML of the pages that exist is the same byte for byte (`VariationsDisabledIntegrationTest`).
+
+- **SKU patterns per project** (`/console/projects/{id}/sku-patterns`, settings `sku.parent-pattern` and `sku.child-pattern`): tokens `{BRAND}` `{YYYY}` `{YY}` `{MM}` `{SEQ:n}` `{PARENT}` `{CHILD:n}` and fixed text; chips that insert a token, every
+  problem of a pattern shown under its field at once, the next three SKUs, and a drawer that explains each token. The number of the set comes from a counter per project, brand and month taken under a row lock in the transaction that writes the
+  set, so two people never get the same one (tested with parallel transactions against the database); a SKU the account already has is skipped; a SKU typed by hand is always allowed and a SKU from a file that does not fit the pattern is only an information on the page of the set.
+  Used by a new set whose SKU was left empty, by the clone page (new mode "project patterns", the default when the project has them) and by adding children.
+- **Add children to a set that exists** (drawer of three steps; nothing is written before "Create N children"): the child to copy; the column and one pasted value on each line, with the counts of usable, existing, repeated and empty lines; a preview grid with the SKU from the pattern,
+  the value, the title from a template of columns and the test of unsaved text of each child. The write is one transaction under the lock of the account and one family save (kind `ADD`); a ready family goes back to a draft; a family that was posted keeps its status
+  and shows the new children as **New** until the next export. **Stop a child** marks it (`discontinued_at`); nothing is deleted.
+- **Export of whole sets by scope**: the whole set, only the new or changed children (the hash of the last export, ADR-064), or only the children with an error or a warning or edited since their export; with or without the parent row; stopped children as a row of the
+  operation "delete" and a value for the operation column (new standard field `operation`, **unverified with a real template**). Only the rows that go pass the gate; the rows held back are listed apart with the reason and a link; after the export exactly those rows
+  get the new `exported_hash`. A dialog with a radio and the number of rows for each scope, the rows grouped by set with why, a toast with the number of rows and a link to download the file again (kept in memory for a few minutes, for the person who made it only).
+- **Changes not exported yet** (`/console/workspace/changes`, menu entry and the line "3 children not exported yet" on the page of a set): one row for each set with new, changed and stopped children, its status, last export and person responsible; open a row for what each child
+  changed since the exported version (found in the history by its hash; "no version from the export" when the history no longer holds it); choose sets of one account and export only what changed.
+- **Customize by set**: the customize row of each child, "apply this row to the whole set / to the children chosen" with a confirmation, and the export of those rows by the same scopes.
+- **`workspace roundtrip --simulate-changed=… [--simulate-stopped=…] [--simulate-no-parent] [--simulate-update=…] [--simulate-delete=…]`** makes the file such an export would make from the user's own template.
+- **Also in this change**: `DraftChecker.checkNew` (the test of listings that do not exist yet), `ListingEditor.childOf` and `insertChildren`, `WorkspaceListings.marks`, `stop`, `exportRow` and `pasts`, `WorkspaceExports.Request.family`, `workspace purge` and `workspace export` for the counter and the marks.
+- **Not changed**: `/api/v1`, the SDK, MCP, the rulesets and every `analysisVersion`. No new dependency. Nothing of the text of a listing goes to a service outside, and no marketplace API is called.
+- Not done: approval and comments by set (P-2), anything verified against a real Amazon template, an exported-hash for customize rows. To turn on for the HappyC pilot: `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED=true` next to the families and projects, then set the
+  SKU pattern of each project ([pilot checklist 5d](../pilot-setup-checklist.md), [workspace guide](../workspace.md#19-mẫu-sku-thêm-child-xuất-theo-bộ-và-thay-đổi-chưa-xuất-adr-070)).
+
 ## Amazon product families (ADR-069)
 
 V66, behind `listing-guard.workspace.families.enabled` (`LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED`, default false; needs the workspace, the Console and the unified listing page of ADR-068). An Amazon **family** is a parent and the listings that name its SKU as

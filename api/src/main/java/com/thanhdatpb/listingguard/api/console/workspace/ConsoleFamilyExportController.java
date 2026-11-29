@@ -153,7 +153,8 @@ public class ConsoleFamilyExportController {
                 plan = familyExports.plan(actor, ids, options);
             }
         } catch (WorkspaceException e) {
-            if ("listing.unknown".equals(e.code())) {
+            if (e.code().endsWith(".unknown")) {
+                // a set the person does not see: a 404, like any page of it
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
             response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());

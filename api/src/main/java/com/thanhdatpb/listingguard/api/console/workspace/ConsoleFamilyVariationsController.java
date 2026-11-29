@@ -114,6 +114,11 @@ public class ConsoleFamilyVariationsController {
         model.addAttribute("column", request.columnKey());
         model.addAttribute("pasted", request.pasted());
         model.addAttribute("titleTemplate", request.titleTemplate());
+        Map<String, String> problemText = new LinkedHashMap<>();
+        for (String code : FamilyVariations.PROBLEM_CODES) {
+            problemText.put(code, messages.get("workspace.variations.problem." + code));
+        }
+        model.addAttribute("problemText", problemText);
         model.addAttribute("max", FamilyVariations.MAX_CHILDREN);
         model.addAttribute("have", family.children().size());
         model.addAttribute("plan", plan);

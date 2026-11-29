@@ -46,6 +46,8 @@ public class FamilyVariations {
     private static final Logger log = LoggerFactory.getLogger(FamilyVariations.class);
     /** A set holds a parent and up to this many children (the figure of the seller, ADR-069 §6). */
     public static final int MAX_CHILDREN = 65;
+    /** The problems a new child can have (the codes of {@code workspace.variations.problem.<code>}), for the page that words them. */
+    public static final List<String> PROBLEM_CODES = List.of("sku.empty", "sku.long", "sku.taken", "sku.repeated", "value.too_long", "mapping.sku.required");
     /** The columns of the sample a person is shown in step 1. */
     static final int SAMPLE_COLUMNS = 12;
 

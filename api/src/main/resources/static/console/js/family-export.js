@@ -59,14 +59,14 @@ function toast(text, href, linkText) {
     return;
   }
   const box = document.createElement('div');
-  box.className = 'lg-banner lg-banner--success lg-toast';
+  box.classList.add('lg-banner', 'lg-banner--success', 'lg-toast');
   const span = document.createElement('span');
   span.textContent = text;
   box.appendChild(span);
   if (href) {
     const link = document.createElement('a');
     link.href = href;
-    link.className = 'lg-btn lg-btn--link';
+    link.classList.add('lg-btn', 'lg-btn--link');
     link.textContent = linkText;
     box.appendChild(link);
   }

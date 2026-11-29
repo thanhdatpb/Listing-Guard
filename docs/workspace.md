@@ -866,3 +866,99 @@ mở chặn cần `OPEN_GATE`; xuất cần `EXPORT`; nhân bản cần `IMPORT`
 - "Áp dụng giá trị này cho cả bộ" cần script (ô đang chọn). Mẫu theo cột chưa có cách viết dấu ngoặc nhọn nguyên chữ. Màn hình xuất liệt kê mọi listing của bộ (chưa có "chỉ child cần xuất lại").
 - Lưới không phân trang (bộ lớn hơn 66 listing mở và lưu được nhưng "Kiểm thử" từ chối). Số đo ở [deploy-readiness](deploy-readiness.md#bộ-sản-phẩm-amazon-adr-069).
 - Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).
+
+## 19. Mẫu SKU, thêm child, xuất theo bộ và thay đổi chưa xuất (ADR-070)
+
+Seller HappyC đặt SKU một kiểu cho mỗi project (brand, tháng năm hoàn tất, số thứ tự bộ, "N", số thứ tự child), thêm child vào bộ đã đăng "là cơm bữa", và khi chỉ 1–2 child sai thì chỉ muốn tải đúng các child đó. Mục này nói cách làm trong kho:
+hệ thống biết child nào **mới, đã sửa, đã ngừng** kể từ lần xuất trước và dựng file từ đúng các dòng đó, nên seller không phải tự lọc. **Tắt mặc định. Khi tắt: mọi trang giữ nguyên từng byte, mọi route mới là 404, V67 không được đọc hay ghi.**
+Quyết định và lý do: [ADR-070](adr/ADR-070-family-sku-patterns-added-variations-and-export.md). **Chưa xác minh với template Amazon thật** (xem 19.7).
+
+### 19.1 Bật
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED` | `false` | Bật các tính năng của mục này. Cần workspace, Console, trang listing hợp nhất (mục 17), bộ sản phẩm (mục 18) **và** project (mục 15). Đọc lúc khởi động. |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_MAX_NEW` | `65` | Một lần "Thêm child" tạo tối đa bấy nhiêu child (một bộ chứa tối đa parent + 65 child). |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_SEQ_ATTEMPTS` | `1000` | Số lần thử số của mẫu trước khi bỏ cuộc (số mà SKU đã có trong tài khoản được bỏ qua). |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ZONE` | `Asia/Ho_Chi_Minh` | Múi giờ quyết định tháng và năm của `{YYYY}` `{YY}` `{MM}` khi tạo bộ. |
+| `LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_DOWNLOAD_KEEP` | `10m` | File xuất được giữ **trong bộ nhớ**, cho đúng người xuất, bấy lâu để tải lại; `0` là không giữ gì. |
+
+### 19.2 Mẫu SKU của project (`/console/projects/{id}/sku-patterns`)
+
+Mở trang **Project → (project) → Mẫu SKU** (OWNER và ADMIN sửa; người thấy project đọc). Có hai ô: mẫu **parent** và mẫu **child**. Để trống thì project làm SKU như trước.
+
+| Token | Nghĩa | Dùng ở |
+| --- | --- | --- |
+| `{BRAND}` | mã ngắn của brand của tài khoản bán (đặt ở trang Brand) | parent, child |
+| `{YYYY}` `{YY}` `{MM}` | năm (4 hay 2 chữ số) và tháng (01–12) **lúc tạo bộ** | parent |
+| `{SEQ:n}` | số thứ tự của bộ theo project + brand + tháng, đệm số 0 đến `n` chữ số, không bao giờ cắt (`{SEQ:2}`: 07, 107). Mỗi tháng đếm lại từ 1 | parent |
+| `{PARENT}` | SKU của parent | child |
+| `{CHILD:n}` | số thứ tự của child trong bộ, từ 1 | child |
+
+Mọi chữ khác là chữ cố định (ví dụ `N`; không dấu cách, không ngoặc nhọn). Mẫu gợi ý: parent `{BRAND}{MM}{YY}{SEQ:2}`, child `{PARENT}N{CHILD}`, cho `ZB112607` và `ZB112607N3`.
+
+- Bấm một **chip token** để chèn tại con trỏ; "Dùng mẫu gợi ý" điền cả mẫu. **Lỗi hiện ngay dưới ô** (token lạ, thiếu `{SEQ}` ở parent, thiếu `{CHILD}` hoặc `{PARENT}` ở child, độ rộng...), tất cả một lúc; mẫu có lỗi không lưu được. Dưới hai ô là
+  **3 SKU kế tiếp** (của brand chọn ở ô dưới) và nút **Ý nghĩa từng token** mở drawer giải thích.
+- **Số của bộ do cơ sở dữ liệu cấp dưới khoá** (bộ đếm theo project + brand + tháng): hai người tạo bộ cùng lúc không bao giờ được cùng một số. SKU mà một listing của tài khoản **đã có** (ví dụ seller gõ tay) bị **bỏ qua**, không gây trùng.
+- **SKU nhập tay luôn được.** SKU từ file không khớp mẫu chỉ là **thông tin** trên trang bộ ("n SKU không phải do mẫu của project tạo ra"; chip "SKU ngoài mẫu" ở dòng đó), không chặn gì.
+- Mẫu được dùng khi: **tạo bộ mới** (để trống ô SKU ở `/console/workspace/new` của tài khoản Amazon), **nhân bản** (mặc định của trang nhân bản khi project có mẫu: parent nhận số bộ mới, child nhận `{PARENT}` mới và số trong bộ mới; chọn kiểu của ADR-062 vẫn được), và **thêm child**.
+
+### 19.3 Thêm child (nút **Thêm child** ở trang bộ)
+
+Một drawer ba bước (không có script thì là một trang, cùng form). **Chưa ghi gì cho đến nút "Tạo N child".**
+
+1. **Child mẫu**: chọn child để sao chép (mặc định child đầu); bảng tóm tắt các cột có giá trị.
+2. **Cột biến thể và giá trị**: chọn cột (màu, size…) và dán **mỗi dòng một giá trị**. Hiện ngay: số giá trị thêm được, số **trùng child đã có**, số **lặp trong danh sách**, số **dòng trống**, và bộ đang có n trên 65 child. Mẫu title tuỳ chọn (`{base} - {color}`, như mục 18.3).
+3. **Xem trước lưới các child**: SKU theo mẫu (sửa tay được), giá trị biến thể, title, và **kết quả kiểm thử từng dòng** (như nút Kiểm thử ở mục 17: không ghi gì, không tính quota). Dòng thiếu SKU, SKU quá dài, trùng trong tài khoản hay trùng trong lô thì nút bị khoá.
+
+Tạo xong, trang bộ **cuộn tới và nhấn mạnh** các dòng mới (chip **Mới**). Child mới là bản sao của child mẫu, cùng người phụ trách với parent. **Trạng thái**: bộ Nháp → child Nháp; bộ **Sẵn sàng xuất → cả bộ về Nháp** (cái đã duyệt không còn là cái đang có);
+bộ **Đã xuất/Đang bán → child mới mang trạng thái đó** nhưng có nhãn **Mới** và bộ hiện **Có thay đổi** cho đến lần xuất kế tiếp.
+
+**Ngừng child**: tick các child ở cột SKU, bấm **Ngừng child**, đọc hộp xác nhận (nêu số lượng). Child được đánh dấu, **không xoá gì**; lần xuất kế tiếp có thể gửi nó thành dòng thao tác xoá (19.4). **Bỏ ngừng** ở cùng hộp.
+
+### 19.4 Xuất theo bộ (nút **Xuất theo phạm vi** ở trang bộ, hoặc từ màn 19.5)
+
+Chọn một hoặc nhiều bộ **cùng tài khoản**. Ba phạm vi, mỗi phạm vi có **số dòng cạnh nó**:
+
+- **Cả bộ**.
+- **Chỉ child mới hoặc đã đổi** (so `exported_hash`, cùng phép thử với "Cần xuất lại" ở mục 14.6). Bộ chưa từng xuất coi mọi dòng là mới.
+- **Chỉ child đang có Lỗi/cảnh báo hoặc đã sửa sau lần xuất** (hệ thống không lưu kết quả rà lúc xuất nên "đã sửa sau cảnh báo" là "đã sửa sau lần xuất").
+
+Tuỳ chọn: **kèm dòng parent** (mặc định có), **kèm child đã ngừng thành dòng thao tác "xoá"**, **giá trị cho cột thao tác** (ví dụ `Update`/`PartialUpdate`; để trống thì mỗi dòng giữ giá trị của nó; dòng xoá mặc định `Delete`), loại (listing hay **Amazon Custom**),
+và định dạng `.xlsm`/`.xlsx`, `.txt`, hay text để dán — như mục 12. **Cột thao tác** là cột bạn gán trường chuẩn **"Thao tác của dòng"** ở bước ánh xạ cột của template (tên cột đoán là `update_delete`); template chưa có cột này thì không xuất được dòng xoá (hộp
+thoại nói rõ). **Mọi giá trị ở đây chưa xác minh với template thật.**
+
+- **Chỉ các dòng được xuất mới qua cổng** (cổng của mục 11.6, không có cổng thứ hai). Dòng bị chặn hiện **riêng**, kèm lý do và liên kết tới dòng của nó; các dòng còn lại vẫn xuất. Một bộ đã Xuất/Đang bán xuất lại phần đã đổi **không phải về Nháp**.
+- Danh sách dòng sẽ xuất **gom theo bộ, kèm lý do** (cả bộ / mới / đã sửa / ngừng / đang có phát hiện / parent). Nút **Xuất N dòng**; sau khi xuất có **toast** (số dòng, liên kết **Tải lại file**) — file được giữ trong bộ nhớ vài phút cho đúng người xuất.
+- **Sau khi xuất, đúng các dòng trong file** có `exported_hash` mới và `exported_at`; dòng bị chặn hay không chọn không đổi. Xuất Custom không đổi trạng thái hay dấu.
+
+### 19.5 Thay đổi chưa xuất (`/console/workspace/changes`, mục **Thay đổi chưa xuất** của menu)
+
+Theo project đang chọn (lọc tài khoản và người phụ trách). Mỗi dòng là một bộ (hoặc listing đứng một mình) có thay đổi chưa xuất: số child **mới / đã sửa / ngừng**, trạng thái của bộ, lần xuất gần nhất, người phụ trách. Mở một dòng để xem **khác biệt từng child so với
+bản lúc xuất**: bản đó được tìm trong lịch sử là phiên bản có nội dung đúng `exported_hash`; **lịch sử đã cắt mất thì ghi "không có bản lúc xuất", không đoán.** Chọn nhiều bộ cùng tài khoản rồi **Xuất phần đã đổi** mở hộp ở 19.4 với phạm vi "mới hoặc đã đổi". Rỗng thì
+nói **"Không còn thay đổi chưa xuất"**. Đầu trang bộ có dòng "n child chưa xuất" trỏ về đây.
+
+### 19.6 Customize theo bộ (tab **Customize** của trang bộ)
+
+Xem dòng customize của từng member. **Áp dụng customize của dòng này cho cả bộ** (các child) **hoặc cho các child đã chọn**: sao chép dòng, chỉ đổi ô SKU; có bước xác nhận nêu số dòng ghi và số dòng bị thay. Xuất customize theo cùng ba phạm vi (loại "Amazon Custom").
+
+### 19.7 Kiểm với template thật: `workspace roundtrip --simulate-*`
+
+```bash
+docker compose ... admin workspace roundtrip --file=/data/template.xlsm --field-row=3 \
+  --simulate-changed=HP112607N2,HP112607N5 --simulate-stopped=HP112607N9 \
+  --simulate-update=PartialUpdate --simulate-delete=Delete
+```
+
+Lệnh dựng đúng file mà phạm vi "mới hoặc đã đổi" sẽ dựng từ **file thật của bạn** (các child nêu tên, parent đi kèm trừ khi `--simulate-no-parent`, cột thao tác điền giá trị), ghi `simulate.xlsm|xlsx` và `simulate.txt` vào thư mục tạm, in từng dòng
+với giá trị cột thao tác. Không DB, không mạng. Hãy tải thử file đó lên sàn trước khi tin vào các giá trị mặc định.
+
+### 19.8 Sao lưu, xuất, xoá
+
+`workspace purge` xoá `workspace_sku_counter` (trước brand và project). `workspace export` ghi `sku-counters.json` (số kế tiếp của từng brand và tháng) và `added_at`/`discontinued_at` trong JSON của listing (chỉ khi có). Không bảng nào có text listing.
+
+### 19.9 Chưa làm, chưa đo
+
+- Chưa thử với seller và file Amazon thật: tên cột thao tác, giá trị `Update`/`PartialUpdate`/`Delete`, việc sàn có nhận dòng parent không đổi kèm các child đổi. Dùng 19.7.
+- Customize chưa có dấu "đã xuất" riêng (phạm vi theo dòng listing). "Sẵn sàng xuất" cả bộ vẫn qua cổng của mọi child, kể cả child đã ngừng. Chưa có luồng duyệt phần thay đổi (P-2).
+- Số đo hiệu năng ở [deploy-readiness](deploy-readiness.md#bộ-sản-phẩm-amazon-adr-070-thêm-child-xuất-theo-bộ). Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).

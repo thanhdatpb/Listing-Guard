@@ -24,6 +24,13 @@ With "listingPage": true in the manifest (ListingPageBrowserIntegrationTest, ADR
 and the previous listing, the Vietnamese words and a narrow window: workspace-listing-<theme>. With "listingPageBefore": true (ListingPageBeforeBrowserIntegrationTest) it takes the detail page and the editor of the same
 listing with the page OFF: workspace-listing-before-detail and workspace-listing-before-edit.
 
+With "variations": true in the manifest (VariationsBrowserIntegrationTest, ADR-070) an OWNER writes the SKU patterns of a project (chips, the problem under the field, the next SKUs, the drawer of the tokens)
+and a SELLER works on a family that was posted: the line "3 children not exported yet", the screen of changes with the difference against the exported version and the case where that version is
+gone, the export dialog by scope, the three steps of adding children, the export of what changed with its toast and its file, and the empty screen of a project with nothing to export, in both
+themes, in Vietnamese and at 390 px: workspace-variations-<name>-<theme>. With "variationsBefore": true (VariationsBeforeBrowserIntegrationTest) it takes the page of the posted family with the variations
+OFF: workspace-variations-before-family. When LG_AXE_PATH names a copy of axe-core (not in the repository: install it in the session), every page of the run is also checked with it and a serious or
+critical violation fails the run.
+
 With "menu": true in the manifest (ConsoleMenuBrowserBase, ADR-064) it takes only the menu of the Console in its mode ("mode": "classic" or "workspace") for an ADMIN and a
 MEMBER, in both themes, and checks which entries and which paths the mode shows: console-menu-<mode>-<role>-<theme>.png (English; the Vietnamese menu is held by
 ConsoleWorkspaceModeTest).
@@ -63,16 +70,17 @@ def open_page(page, path, main):
     checked_page(page, main)
 
 
-def save_screen(page, folder, name, theme, max_height=MAX_IMAGE_HEIGHT):
+def save_screen(page, folder, name, theme, max_height=MAX_IMAGE_HEIGHT, width=None):
     if folder is None:
         return
+    viewport = {"width": width or VIEWPORT["width"], "height": VIEWPORT["height"]}
     page.evaluate("document.fonts.ready")
     # a table keeps the height of its rows here (the Console caps it at 32rem and scrolls it), so the picture shows the rows
     page.add_style_tag(content=".lg-table-wrap { max-block-size: none; }")
     # The side bar is as tall as the window: give the window the height of the page (at most MAX_IMAGE_HEIGHT; a longer page shows its top).
-    page.set_viewport_size(VIEWPORT)
+    page.set_viewport_size(viewport)
     height = page.evaluate("Math.max(document.documentElement.scrollHeight, (document.querySelector('.app-side') || document.body).scrollHeight)")
-    page.set_viewport_size({"width": VIEWPORT["width"], "height": min(max(height, VIEWPORT["height"]), max_height)})
+    page.set_viewport_size({"width": viewport["width"], "height": min(max(height, VIEWPORT["height"]), max_height)})
     try:
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=folder / f"{name}-{theme}.png", animations="disabled", scale="css")
@@ -816,6 +824,196 @@ def drive_components(page, language):
     page.wait_for_timeout(600)
 
 
+def axe_check(page, label):
+    """With LG_AXE_PATH (a copy of axe-core installed for the session, never in the repository) the page is checked with axe: a serious or critical violation is an error."""
+    path = os.environ.get("LG_AXE_PATH")
+    if not path:
+        return
+    page.add_script_tag(path=path)
+    found = page.evaluate("axe.run(document, { resultTypes: ['violations'] }).then(r => r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')"
+                          ".map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map(n => n.target.join(' ')) })))")
+    if found:
+        raise RuntimeError(f"axe found serious or critical violations on {label}: {found}")
+    print(f"axe: no serious or critical violation on {label}")
+
+
+def variations_before_screens(page, manifest, folder, theme):
+    """The page of the posted family with the variations OFF: the "before" picture of ADR-070."""
+    response = page.goto(f"{WORKSPACE}/families/{manifest['family']}?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The page of the family failed")
+    expect(page.locator("main#workspace-family")).to_be_visible()
+    expect(page.locator("#family-add")).to_have_count(0)
+    set_theme(page, theme)
+    save_screen(page, folder, "workspace-variations-before-family", theme)
+
+
+def variations_owner_screens(page, manifest, folder, theme, drive):
+    """The SKU patterns of project Alpha, written by an OWNER (ADR-070 §2), and the screen of changes of a project that has nothing to export."""
+    alpha = manifest["alpha"]
+    response = page.goto(f"/console/projects/{alpha}/sku-patterns?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The page of the SKU patterns failed")
+    expect(page.locator("main#sku-pattern-page")).to_be_visible()
+    set_theme(page, theme)
+    # a pattern with a problem: the problems are said right under the field, all of them, and nothing is saved
+    page.fill("#sku-parent", "")
+    page.click("button[data-sku-token='{BRAND}'][data-sku-target='sku-parent']")
+    page.fill("#sku-parent", "{BRAND}{FOO}{SEQ:0}")
+    expect(page.locator("#sku-parent-problems")).to_contain_text("{FOO}", timeout=15000)
+    expect(page.locator("#sku-parent-problems")).to_contain_text("{SEQ:0}")
+    save_screen(page, folder, "workspace-variations-patterns-error", theme)
+    # the chips and the example fill a good pattern and the next three SKUs show
+    page.click("button[data-sku-example][data-sku-target='sku-parent']")
+    page.click("button[data-sku-example][data-sku-target='sku-child']")
+    expect(page.locator("#sku-parent-problems")).to_have_count(0, timeout=15000)
+    expect(page.locator("#sku-preview-parents li")).to_have_count(3, timeout=15000)
+    expect(page.locator("#sku-preview-children li")).to_have_count(3)
+    expect(page.locator("#sku-preview-parents")).to_contain_text("ZB")
+    save_screen(page, folder, "workspace-variations-patterns", theme)
+    axe_check(page, "the SKU patterns")
+    page.click("#sku-tokens-open")
+    expect(page.locator("#sku-tokens-drawer")).to_be_visible()
+    if not page.evaluate("document.getElementById('sku-tokens-drawer').contains(document.activeElement)"):
+        raise RuntimeError("The drawer of the tokens did not take the focus")
+    expect(page.locator("#sku-tokens-table")).to_contain_text("{SEQ:2}")
+    save_screen(page, folder, "workspace-variations-tokens", theme)
+    page.keyboard.press("Escape")
+    expect(page.locator("#sku-tokens-drawer")).to_be_hidden()
+    expect(page.locator("#sku-tokens-open")).to_be_focused()
+    # the empty screen: the other project has nothing to export (it says why, and what comes next)
+    response = page.goto(f"{WORKSPACE}/changes?project={manifest['beta']}&lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The screen of changes failed")
+    expect(page.locator("main#changes-page")).to_be_visible()
+    set_theme(page, theme)
+    expect(page.locator("#changes-empty")).to_contain_text("No changes left to export")
+    save_screen(page, folder, "workspace-variations-changes-empty", theme)
+    save_screen(page, folder, "workspace-variations-changes-empty-narrow", theme, width=390)
+    axe_check(page, "the empty screen of changes")
+
+
+def variations_seller_screens(page, manifest, folder, theme, drive):
+    """A SELLER works on a family that was posted (ADR-070). With drive (the last run, light) the children are added and the changes are exported; the other run takes the pictures first."""
+    family = manifest["family"]
+    path = f"{WORKSPACE}/families/{family}"
+
+    def open_family(language="en"):
+        response = page.goto(f"{path}?lang={language}", wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Family page failed ({None if response is None else response.status})")
+        expect(page.locator("main#workspace-family")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        set_theme(page, theme)
+
+    open_family()
+    expect(page.locator("#family-pending")).to_contain_text("3 children not exported yet")
+    expect(page.locator("#family-changed")).to_contain_text("Has changes")
+    expect(page.locator("#family-add")).to_be_visible()
+    expect(page.locator("#family-export-open")).to_be_visible()
+    expect(page.locator("#family-grid")).to_contain_text("Stopped")
+    save_screen(page, folder, "workspace-variations-family", theme)
+    save_screen(page, folder, "workspace-variations-family-wide", theme, width=1440)
+    save_screen(page, folder, "workspace-variations-family-narrow", theme, width=390)
+    axe_check(page, "the page of the family")
+
+    # the screen of changes: one row, the numbers, and what each child changed against the exported version
+    response = page.goto(f"{WORKSPACE}/changes?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The screen of changes failed")
+    expect(page.locator("main#changes-page")).to_be_visible()
+    set_theme(page, theme)
+    row = page.locator(f"#fam-{family}")
+    expect(row).to_be_visible()
+    expect(row.locator("td.lg-num").nth(0)).to_have_text("0")
+    expect(row.locator("td.lg-num").nth(1)).to_have_text("2")
+    expect(row.locator("td.lg-num").nth(2)).to_have_text("1")
+    page.locator(f"#diff-open-{family} summary").click()
+    expect(page.locator(f"#diff-{family}")).to_contain_text("(old title)", timeout=15000)
+    expect(page.locator(f"#diff-{family}")).to_contain_text("is not in the history any more")
+    expect(page.locator(f"#diff-{family}")).to_contain_text("Stopped after its last export")
+    save_screen(page, folder, "workspace-variations-changes", theme)
+    save_screen(page, folder, "workspace-variations-changes-wide", theme, width=1440)
+    save_screen(page, folder, "workspace-variations-changes-narrow", theme, width=390)
+    axe_check(page, "the screen of changes")
+
+    # the dialog of the export from the screen: choose the set, the scope is "new or changed", the rows are grouped by set and say why
+    page.set_viewport_size(VIEWPORT)
+    row.locator("input[data-select-row]").check()
+    page.click("#changes-export")
+    expect(page.locator("#family-export-dialog")).to_be_visible()
+    expect(page.locator("#fexport-scopes")).to_contain_text("Only new or changed children — 3 rows", timeout=15000)
+    expect(page.locator("#fexport-rows")).to_contain_text("MUG-P-01")
+    expect(page.locator("#fexport-go")).to_contain_text("Export 3 rows")
+    expect(page.locator("#fexport-stopped, #fexport-operation")).to_have_count(0)
+    save_screen(page, folder, "workspace-variations-export", theme)
+    axe_check(page, "the export dialog")
+    page.keyboard.press("Escape")
+    expect(page.locator("#family-export-dialog")).to_be_hidden()
+
+    # Vietnamese
+    open_family("vi")
+    expect(page.locator("#family-pending")).to_contain_text("3 child chưa xuất")
+    expect(page.locator("#family-changed")).to_contain_text("Có thay đổi")
+    expect(page.locator("#family-add")).to_contain_text("Thêm child")
+    page.goto(f"{WORKSPACE}/changes?lang=vi", wait_until="domcontentloaded")
+    expect(page.locator("main#changes-page h1")).to_have_text("Thay đổi chưa xuất")
+    save_screen(page, folder, "workspace-variations-changes-vi", theme)
+    if not drive:
+        return
+
+    # adding children in the three steps of the drawer
+    open_family()
+    page.click("#family-add")
+    expect(page.locator("#family-add-drawer")).to_be_visible()
+    expect(page.locator("#add-step-1")).to_be_visible(timeout=15000)
+    save_screen(page, folder, "workspace-variations-add-1", theme)
+    page.click("#add-next-1")
+    expect(page.locator("#add-step-2")).to_be_visible(timeout=15000)
+    page.select_option("#add-column", "color_name")
+    page.fill("#add-pasted", "Pink\nRed\n\npink\nPurple")
+    expect(page.locator("#add-counts-list")).to_contain_text("2 values can be added", timeout=15000)
+    expect(page.locator("#add-counts-list")).to_contain_text("1 already a child of this set")
+    expect(page.locator("#add-counts-list")).to_contain_text("1 repeated in the list")
+    expect(page.locator("#add-counts-list")).to_contain_text("1 empty lines")
+    page.fill("#add-title", "{base} - {color}")
+    save_screen(page, folder, "workspace-variations-add-2", theme)
+    page.click("#add-next-2")
+    expect(page.locator("#add-step-3")).to_be_visible(timeout=15000)
+    expect(page.locator("#add-preview-table tbody tr")).to_have_count(2)
+    expect(page.locator("#add-preview-table")).to_contain_text("Plain mug - Pink")
+    save_screen(page, folder, "workspace-variations-add-3", theme)
+    axe_check(page, "the drawer of the children to add")
+    page.click("#add-create")
+    page.wait_for_url(re.compile(r"[?&]added=2"), timeout=20000)
+    expect(page.locator("main#workspace-family")).to_be_visible()
+    expect(page.locator("tr.lg-fam-row--new")).to_have_count(2)
+    expect(page.locator("#family-pending")).to_contain_text("5 children not exported yet")
+    save_screen(page, folder, "workspace-variations-family-added", theme)
+
+    # the export of what changed: the file starts to download, a toast says how many rows and offers the file again
+    response = page.goto(f"{WORKSPACE}/changes?lang=en", wait_until="domcontentloaded")
+    expect(page.locator(f"#fam-{family}")).to_be_visible()
+    page.locator(f"#fam-{family} input[data-select-row]").check()
+    page.click("#changes-export")
+    expect(page.locator("#fexport-scopes")).to_contain_text("Only new or changed children — 5 rows", timeout=15000)
+    page.locator("#fexport-medium input[value='TXT']").check()
+    expect(page.locator("#fexport-go")).to_contain_text("Export 5 rows", timeout=15000)
+    with page.expect_download() as download:
+        page.click("#fexport-go")
+    if not download.value.suggested_filename.endswith(".txt"):
+        raise RuntimeError("The export did not make a text file")
+    expect(page.locator("#toast-region")).to_contain_text("Exported 5 rows.", timeout=15000)
+    expect(page.locator("#toast-region a")).to_have_text("Download again")
+    save_screen(page, folder, "workspace-variations-export-done", theme)
+    # what is left: the stopped child waits (the template of this account has no column of the operation, so it cannot be sent as a delete row)
+    page.goto(f"{WORKSPACE}/changes?lang=en", wait_until="domcontentloaded")
+    row = page.locator(f"#fam-{family}")
+    expect(row.locator("td.lg-num").nth(0)).to_have_text("0")
+    expect(row.locator("td.lg-num").nth(1)).to_have_text("0")
+    expect(row.locator("td.lg-num").nth(2)).to_have_text("1")
+
+
 def inspect(page, manifest, folder, theme):
     import_screens(page, manifest, folder, theme)
     list_screen(page, folder, theme)
@@ -868,6 +1066,21 @@ def main():
                     # the driven run saves, so it is the last: the other theme sees the family as the seller found it
                     for theme in ("dark", "light"):
                         families_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("variations"):
+                # the owner writes the patterns, the seller reads the page and the screens; the driven run (light) adds children and exports, so it is the last
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        variations_owner_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block", accept_downloads=True) as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    for theme in ("dark", "light"):
+                        variations_seller_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("variationsBefore"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        variations_before_screens(signed.new_page(), manifest, staged, theme)
             elif manifest.get("familiesBefore"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
@@ -921,6 +1134,11 @@ def main():
         print("Passed: the unified listing page: the findings, the test of unsaved text, the scroll to a finding, Ctrl+S, a verdict, the next listing, Vietnamese and a narrow window, in both themes.")
     elif manifest.get("families"):
         print("Passed: the list by family opened, the grid of a family with a template of text, a marked cell, the summary by rule, the drawer, the copy of a cell, Ctrl+S, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("variations"):
+        print("Passed: the SKU patterns with their problems and next SKUs, the family that was posted, the screen of changes with the difference against the exported version, the export dialog, "
+              "the three steps of adding children and the export of what changed, in both themes, in Vietnamese and at 390 px.")
+    elif manifest.get("variationsBefore"):
+        print("Passed: the page of a posted family with the variations off, in both themes.")
     elif manifest.get("familiesBefore"):
         print("Passed: the list and the page of a parent with the families off, in both themes.")
     elif manifest.get("listingPageBefore"):

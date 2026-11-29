@@ -121,7 +121,7 @@
                             <th scope="row">
                                 <input class="lg-input lg-fam-input" type="text" autocomplete="off" th:name="${'sku.' + c.index()}" th:value="${c.sku()}" th:attr="aria-label=#{workspace.variations.preview.sku.aria(${c.value()})}">
                                 <span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${c.skuFromPattern()}"><span th:text="#{workspace.variations.preview.pattern}"></span></span>
-                                <ul class="lg-plain" th:if="${!c.problems().isEmpty()}"><li th:each="p : ${c.problems()}"><span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="#{${'workspace.variations.problem.' + p}}"></span></span></li></ul>
+                                <ul class="lg-plain" th:if="${!c.problems().isEmpty()}"><li th:each="p : ${c.problems()}"><span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="${problemText.getOrDefault(p, p)}"></span></span></li></ul>
                             </th>
                             <td class="lg-wrap" th:text="${c.value()}"></td>
                             <td class="lg-wrap" th:text="${c.title()}"></td>
