@@ -1,0 +1,132 @@
+package com.thanhdatpb.listingguard.api.workspace.page;
+
+import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.State;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.TrademarkReason;
+import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * The test of text that is not saved (ADR-068 §4a), for one listing or for up to {@link #MAX_LISTINGS} at once (the children of a set). The content of each
+ * listing is built from the typed columns by {@link ListingEditor#draftOf} (the editor's own merge and {@code ListingContent}), then run through the
+ * path of the background audit ({@link ListingAuditor#evaluate}) with the {@link ListingAuditor.Env} of the listing's account: the rule levels of its
+ * project, its allowlist, the watchlist of the client and the project, the content scope of its template.
+ *
+ * <p>**Nothing is written**: no check result, no trademark result, no audit, finding, history entry or event, and no quota is used. The person must see
+ * the listing ({@link WorkspaceAccess#listing}: a listing of another client or of a project they do not see is {@code listing.unknown}, a 404 of the
+ * page), and the number of tests per person per minute is bounded ({@link DraftCheckLimiter}). Nothing of the text is logged.
+ */
+@Service
+@ListingPageAuditEnabled
+public class DraftChecker {
+
+    /** The most listings one test takes: the 65 of a set (a parent and up to 64 children, ADR-068). */
+    public static final int MAX_LISTINGS = 65;
+
+    private static final Logger log = LoggerFactory.getLogger(DraftChecker.class);
+
+    /** The typed content of one listing, by the key of the template's column ({@code v.<key>} of the form). */
+    public record Draft(UUID listingId, Map<String, String> data) {
+    }
+
+    /**
+     * What the test says of one listing. {@code valid} is false when the typed text cannot be a listing (a cell too long): {@code errorCode} then says why
+     * and there are no findings.
+     */
+    public record Item(UUID listingId, boolean valid, String errorCode, List<NewFinding> findings, boolean trademarkRan, TrademarkReason trademarkReason,
+                       State state, Map<String, String> texts, Listing listing) {
+    }
+
+    public record Result(List<Item> items) {
+    }
+
+    private final WorkspaceAccess access;
+    private final WorkspaceTemplates templates;
+    private final ListingEditor editor;
+    private final ListingAuditor auditor;
+    private final AuditContexts contexts;
+    private final DraftCheckLimiter limiter;
+
+    public DraftChecker(WorkspaceAccess access, WorkspaceTemplates templates, ListingEditor editor, ListingAuditor auditor, AuditContexts contexts,
+                        DraftCheckLimiter limiter) {
+        this.access = access;
+        this.templates = templates;
+        this.editor = editor;
+        this.auditor = auditor;
+        this.contexts = contexts;
+        this.limiter = limiter;
+    }
+
+    /**
+     * Tests the typed content of these listings. Counts as one test for the limit of the person.
+     *
+     * @throws DraftCheckLimiter.Limited the person tested too often
+     * @throws WorkspaceException {@code check.empty}, {@code check.too_many}, or {@code listing.unknown} when a listing is not one the person sees
+     */
+    public Result check(Actor actor, List<Draft> drafts) {
+        if (drafts == null || drafts.isEmpty()) {
+            throw new WorkspaceException("check.empty");
+        }
+        if (drafts.size() > MAX_LISTINGS) {
+            throw new WorkspaceException("check.too_many");
+        }
+        limiter.take(actor.accountId());
+        Map<UUID, Listing> found = access.listings(actor, drafts.stream().map(Draft::listingId).toList());
+        Map<UUID, SellerAccount> accounts = new HashMap<>();
+        Map<UUID, Template> templateOf = new HashMap<>();
+        Map<String, ListingAuditor.Env> envs = new HashMap<>();
+        List<Item> items = new ArrayList<>();
+        for (Draft draft : drafts) {
+            Listing stored = found.get(draft.listingId());
+            if (stored == null) {
+                throw new WorkspaceException("listing.unknown");
+            }
+            SellerAccount account = accounts.computeIfAbsent(stored.accountId(),
+                    id -> access.account(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown")));
+            Template template = templateOf.computeIfAbsent(stored.templateId(),
+                    id -> templates.find(actor.clientId(), id).orElseThrow(() -> new WorkspaceException("template.none")));
+            Listing built;
+            try {
+                built = editor.draftOf(stored, template, account, draft.data() == null ? Map.of() : draft.data());
+            } catch (WorkspaceException e) {
+                items.add(new Item(stored.id(), false, e.code(), List.of(), false, null, null, Map.of(), stored));
+                continue;
+            }
+            ListingAuditor.Env env = envs.computeIfAbsent(account.id() + ":" + template.id(), key -> auditor.env(actor.clientId(), account.id(),
+                    account.marketplace(), template, contexts.of(actor.clientId(), account.marketplace().name(), account.projectId()),
+                    java.util.Collections::emptyMap));
+            ListingAuditor.Draft result = auditor.evaluate(env, built);
+            items.add(new Item(stored.id(), true, null, result.findings(), result.trademarkRan(), result.trademarkReason(), result.state(), result.texts(), built));
+        }
+        log.debug("Draft test of {} listing(s) of client {}", items.size(), actor.clientId());
+        return new Result(List.copyOf(items));
+    }
+
+    /** The typed columns of a form: the parameters {@code v.<key>}. */
+    public static Map<String, String> posted(Map<String, String> params) {
+        Map<String, String> posted = new LinkedHashMap<>();
+        params.forEach((name, value) -> {
+            if (name.startsWith("v.") && name.length() > 2 && value != null) {
+                posted.put(name.substring(2), value);
+            }
+        });
+        return posted;
+    }
+}

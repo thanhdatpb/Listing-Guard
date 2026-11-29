@@ -19,7 +19,7 @@
       th:attr="hx-post=${action},hx-swap='outerHTML'">
     <input type="hidden" name="pack" th:value="${target.pack()}">
     <input type="hidden" name="checkId" th:value="${target.checkId()}">
-    <input type="hidden" name="position" th:value="${target.position()}">
+    <input type="hidden" name="position" th:value="${target.position()}"><input type="hidden" name="audit" th:if="${target.audit() != null}" th:value="${target.audit()}">
     <div class="lg-feedback__row">
         <span class="lg-feedback__label" th:id="'fbl-' + ${key}" th:text="#{feedback.legend}"></span>
         <span class="lg-feedback__buttons" role="group" th:attr="aria-labelledby='fbl-' + ${key}">

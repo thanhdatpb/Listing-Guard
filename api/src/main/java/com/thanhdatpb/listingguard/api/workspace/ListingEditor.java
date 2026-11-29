@@ -167,6 +167,24 @@ public class ListingEditor {
         return slots;
     }
 
+    /**
+     * The listing as it would be with the typed columns (the keys are the template's column keys), built the way a save builds it: the same {@link #merge},
+     * the same {@link ListingContent#build}, the same hash. Nothing is written and nothing is asked of the database, so it serves the test of text a person
+     * has not saved (ADR-068). The role is the stored one unless the typed columns say otherwise (a parent SKU makes a child).
+     *
+     * @throws WorkspaceException a cell is longer than a sheet holds
+     */
+    public Listing draftOf(Listing listing, Template template, SellerAccount account, Map<String, String> posted) {
+        Layout layout = layout(template, account, listing.data(), false);
+        Map<String, String> data = merge(template, listing.data(), layout, posted);
+        Built built = content.build(account.marketplace(), template, data);
+        ListingRole role = ListingContent.role(built, listing.role() == ListingRole.PARENT);
+        return new Listing(listing.id(), listing.clientId(), listing.accountId(), listing.templateId(), listing.sku(),
+                built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(), ListingContent.hash(data, role),
+                listing.ownerAccountId(), listing.status(), listing.source(), listing.clonedFrom(), listing.version(), listing.createdAt(),
+                listing.updatedAt(), null);
+    }
+
     // ------------------------------------------------------------------ save
 
     /**

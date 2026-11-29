@@ -200,6 +200,22 @@ public class RuleProfileStore {
         return counts;
     }
 
+    /**
+     * Verdicts on the findings of the workspace's listings of one project since {@code since} (ADR-068 §5): {@code pack|MARKETPLACE|ruleId} to {verdicts,
+     * falsePositives}, in the shape {@link #verdicts} has, so the two can be added. The project is that of the listing's seller account.
+     */
+    public Map<String, long[]> workspaceVerdicts(UUID clientId, UUID projectId, Instant since) {
+        Map<String, long[]> counts = new LinkedHashMap<>();
+        jdbc.query("SELECT v.pack_id, v.marketplace, v.rule_id, count(*) AS n, count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') AS fp "
+                + "FROM workspace_finding_verdict v JOIN workspace_listing l ON l.id = v.listing_id AND l.client_id = v.client_id "
+                + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
+                + "WHERE v.client_id = ? AND a.project_id = ? AND v.updated_at >= ? GROUP BY v.pack_id, v.marketplace, v.rule_id", rs -> {
+            counts.put(RuleCatalog.key(rs.getString("pack_id"), rs.getString("marketplace"), rs.getString("rule_id")),
+                    new long[] {rs.getLong("n"), rs.getLong("fp")});
+        }, clientId, projectId, Timestamp.from(since));
+        return counts;
+    }
+
     /** A project of a client, for the start-up pass. */
     public record ProjectRef(UUID clientId, UUID projectId) {
     }

@@ -31,7 +31,13 @@ public class RuleProfileService {
     private static final int EVENTS = 50;
 
     /** One line of the table; {@code rate} is null while there is no verdict. */
-    public record Row(RuleEntry entry, RuleProfiles.Effective effective, long occurrences, long verdicts, long falsePositives, Double rate, boolean review) {
+    public record Row(RuleEntry entry, RuleProfiles.Effective effective, long occurrences, long verdicts, long falsePositives, Double rate, boolean review,
+                      long fromWorkspace) {
+
+        /** A row of before ADR-068: no verdict of the workspace's findings is counted. */
+        public Row(RuleEntry entry, RuleProfiles.Effective effective, long occurrences, long verdicts, long falsePositives, Double rate, boolean review) {
+            this(entry, effective, occurrences, verdicts, falsePositives, rate, review, 0);
+        }
     }
 
     public record Page(UUID projectId, int version, List<Row> rows, List<RuleProfileStore.AllowRow> allowed, List<RuleProfileStore.EventRow> events,
@@ -44,6 +50,13 @@ public class RuleProfileService {
     private final ProjectAccess access;
     private final RuleProfileProperties properties;
     private final Clock clock;
+    /** Whether the verdicts on the findings of the workspace are counted (ADR-068): the unified listing page, which gives them, is on. */
+    private boolean workspaceVerdicts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setWorkspaceVerdicts(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback> feedback) {
+        this.workspaceVerdicts = feedback.getIfAvailable() != null;
+    }
 
     public RuleProfileService(RuleProfileStore store, RuleProfiles profiles, RuleCatalog catalog, ProjectAccess access, RuleProfileProperties properties,
                               Clock clock) {
@@ -88,13 +101,18 @@ public class RuleProfileService {
         var now = clock.instant();
         Map<String, Long> occurrences = store.occurrences(actor.clientId(), projectId, now.minus(Duration.ofDays(properties.occurrenceDays())));
         Map<String, long[]> verdicts = store.verdicts(actor.clientId(), now.minus(Duration.ofDays(properties.feedbackDays())));
+        // ADR-068 §5: what the people of this project said of the findings in the workspace counts too, beside the client's verdicts of the API and the editor
+        Map<String, long[]> fromWorkspace = workspaceVerdicts
+                ? store.workspaceVerdicts(actor.clientId(), projectId, now.minus(Duration.ofDays(properties.feedbackDays()))) : Map.of();
         List<Row> rows = new ArrayList<>();
         for (RuleEntry entry : catalog.entries()) {
             RuleProfiles.Effective effective = entry.locked() ? null : view.effective(entry);
-            long[] verdict = verdicts.getOrDefault(entry.key(), new long[] {0, 0});
+            long[] own = verdicts.getOrDefault(entry.key(), new long[] {0, 0});
+            long[] shop = fromWorkspace.getOrDefault(entry.key(), new long[] {0, 0});
+            long[] verdict = {own[0] + shop[0], own[1] + shop[1]};
             Double rate = verdict[0] == 0 ? null : (double) verdict[1] / verdict[0];
             boolean review = rate != null && verdict[0] >= properties.minVerdicts() && rate > properties.falsePositiveThreshold();
-            rows.add(new Row(entry, effective, occurrences.getOrDefault(entry.key(), 0L), verdict[0], verdict[1], rate, review));
+            rows.add(new Row(entry, effective, occurrences.getOrDefault(entry.key(), 0L), verdict[0], verdict[1], rate, review, shop[0]));
         }
         return new Page(projectId, view.version(), List.copyOf(rows), store.allowed(actor.clientId(), projectId, false), store.events(actor.clientId(), projectId, EVENTS),
                 properties.occurrenceDays(), properties.feedbackDays(), properties.falsePositiveThreshold(), properties.minVerdicts());

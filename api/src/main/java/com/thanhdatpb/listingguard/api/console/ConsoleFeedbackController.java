@@ -36,11 +36,21 @@ public class ConsoleFeedbackController {
     private final FindingFeedbackService feedback;
     private final ConsoleFeedbackSupport support;
     private final ConsoleMessages messages;
+    /** The verdicts on the findings of the listing workspace (ADR-068); absent while the unified listing page is off, and then no such address is answered. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback> workspaceFeedback;
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess> workspaceAccess;
 
     public ConsoleFeedbackController(FindingFeedbackService feedback, ConsoleFeedbackSupport support, ConsoleMessages messages) {
         this.feedback = feedback;
         this.support = support;
         this.messages = messages;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setWorkspace(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback> feedback,
+                      org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess> access) {
+        this.workspaceFeedback = feedback;
+        this.workspaceAccess = access;
     }
 
     @PostMapping("/console/feedback")
@@ -49,11 +59,12 @@ public class ConsoleFeedbackController {
                        @RequestParam(name = "position", defaultValue = "") String position,
                        @RequestParam(name = "verdict", defaultValue = "") String verdict,
                        @RequestParam(name = "note", required = false) String note,
+                       @RequestParam(name = "audit", defaultValue = "") String audit,
                        @RequestHeader(name = "HX-Request", required = false) String htmx,
                        @AuthenticationPrincipal ConsoleUser user, Model model, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         boolean fragment = "true".equalsIgnoreCase(htmx);
-        Optional<FeedbackTarget> target = target(pack, checkId, position);
+        Optional<FeedbackTarget> target = target(pack, checkId, position, audit);
         Optional<UUID> account = support.accountId(user);
         model.addAttribute("email", user.email());
         model.addAttribute("feedbackNoteMax", FindingFeedbackService.MAX_NOTE_CHARS);
@@ -64,12 +75,28 @@ public class ConsoleFeedbackController {
             return fragment && target.isPresent() ? failed(model, target.get(), note) : PAGE;
         }
         try {
-            StoredVerdict stored = feedback.record(user.clientId(), Reviewer.account(account.get()), target.get().pack(),
-                    target.get().checkId(), target.get().position(), verdict, note);
-            model.addAttribute(ConsoleFeedbackSupport.VERDICTS,
-                    Map.of(target.get().key(), new FindingFeedbackService.Mine(stored.verdict(), stored.note())));
+            FindingFeedbackService.Mine mine;
+            com.thanhdatpb.listingguard.api.feedback.FeedbackVerdict given;
+            if (target.get().workspace()) {
+                // a finding of the listing workspace (ADR-068): its address is a listing and the hash of the audited content
+                var workspace = workspaceFeedback == null ? null : workspaceFeedback.getIfAvailable();
+                var access = workspaceAccess == null ? null : workspaceAccess.getIfAvailable();
+                var actor = access == null ? Optional.<com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor>empty() : access.actor(user);
+                if (workspace == null || actor.isEmpty()) {
+                    throw new FindingNotFoundException();
+                }
+                given = com.thanhdatpb.listingguard.api.feedback.FeedbackVerdict.parse(verdict).orElseThrow(() -> new InvalidFeedbackException(
+                        InvalidFeedbackException.Reason.VERDICT, "verdict must be CORRECT, FALSE_POSITIVE or NOT_USEFUL."));
+                var stored = workspace.record(actor.get(), target.get(), given, note);
+                mine = new FindingFeedbackService.Mine(stored.verdict(), stored.note());
+            } else {
+                StoredVerdict stored = feedback.record(user.clientId(), Reviewer.account(account.get()), target.get().pack(),
+                        target.get().checkId(), target.get().position(), verdict, note);
+                mine = new FindingFeedbackService.Mine(stored.verdict(), stored.note());
+            }
+            model.addAttribute(ConsoleFeedbackSupport.VERDICTS, Map.of(target.get().key(), mine));
             model.addAttribute("feedbackSavedKey", target.get().key());
-            model.addAttribute("feedbackSavedVerdict", stored.verdict().css());
+            model.addAttribute("feedbackSavedVerdict", mine.verdict().css());
             model.addAttribute("target", target.get());
             return fragment ? WIDGET + "(target=${target})" : PAGE;
         } catch (InvalidFeedbackException e) {
@@ -97,12 +124,14 @@ public class ConsoleFeedbackController {
     }
 
     /** The address the form names, or empty when it cannot be one (an unknown pack, a malformed id or index). */
-    private static Optional<FeedbackTarget> target(String pack, String checkId, String position) {
-        if (!FeedbackTarget.PACKS.contains(pack) || !position.matches("\\d{1,6}")) {
+    private static Optional<FeedbackTarget> target(String pack, String checkId, String position, String audit) {
+        boolean workspace = !audit.isBlank();
+        if (!(workspace ? FeedbackTarget.WORKSPACE_PACKS : FeedbackTarget.PACKS).contains(pack) || !position.matches("\\d{1,6}")) {
             return Optional.empty();
         }
         try {
-            return Optional.of(new FeedbackTarget(pack, UUID.fromString(checkId), Integer.parseInt(position)));
+            return Optional.of(workspace ? FeedbackTarget.workspace(pack, UUID.fromString(checkId), Integer.parseInt(position), audit.strip())
+                    : new FeedbackTarget(pack, UUID.fromString(checkId), Integer.parseInt(position)));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

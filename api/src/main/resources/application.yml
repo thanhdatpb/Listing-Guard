@@ -40,6 +40,14 @@ listing-guard:
       # A rule whose false-positive rate is above this, from at least min-verdicts verdicts, is marked "to review".
       false-positive-threshold: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_FALSE_POSITIVE_THRESHOLD:0.20}
       min-verdicts: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_MIN_VERDICTS:10}
+    # ADR-068: one page for reading and editing a listing (Etsy, and Amazon without a parent), the test of unsaved text, and feedback on the findings of the workspace. Off by
+    # default: the detail page and the edit page are what they were, no route of the page exists and V65 is neither read nor written.
+    listing-page:
+      enabled: ${LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED:false}
+      # How many times a person may test unsaved text in a minute (the button, and the test a field asks for when it is left); more is a 429.
+      check-per-minute: ${LISTING_GUARD_WORKSPACE_LISTING_PAGE_CHECK_PER_MINUTE:20}
+      # An Etsy column outside the fixed fields whose header matches this regular expression is shown as the "Options" block (size, colour, design).
+      option-header-pattern: ${LISTING_GUARD_WORKSPACE_LISTING_PAGE_OPTION_HEADER_PATTERN:(?i)^\s*(variations?|options?)\b.*}
     # The background audit of the saved listings, the highlights and the e-mail alerts (ADR-061). Off by default and only meaningful with the
     # workspace and the Console on. While it is off nothing of it exists: no queue, no worker, no page, and the workspace pages are what they were.
     audit:

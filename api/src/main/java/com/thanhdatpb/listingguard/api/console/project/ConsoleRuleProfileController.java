@@ -154,7 +154,9 @@ public class ConsoleRuleProfileController {
             }
             String name = messages.getOrDefault("rules.name." + entry.ruleId(), entry.ruleId());
             String rate = row.rate() == null ? messages.get("rules.rate.none")
-                    : messages.get("rules.rate", String.valueOf(Math.round(row.rate() * 100)), String.valueOf(row.verdicts()));
+                    : messages.get("rules.rate", String.valueOf(Math.round(row.rate() * 100)), String.valueOf(row.verdicts()))
+                    // ADR-068 §5: how many of the verdicts were given on a finding in the workspace (only when there are)
+                    + (row.fromWorkspace() > 0 ? messages.get("rules.rate.workspace", String.valueOf(row.fromWorkspace())) : "");
             if (entry.locked()) {
                 trademark.add(new RuleView(entry.key(), entry.ruleId(), name, market(entry.marketplace()), messages.get("rules.kind.trademark"), sourceOf(entry),
                         messages.get("rules.level.scanner"), "", messages.get("rules.level.scanner"), null, messages.get("rules.locked.why"), List.of(), true,

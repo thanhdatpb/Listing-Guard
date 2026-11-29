@@ -193,6 +193,24 @@ public class CheckService {
     }
 
     /**
+     * The same as {@link #evaluate(UUID, CheckRequest)} under a scope (ADR-068): with a content scope the presence of the fields the scope leaves out is
+     * not asked, as {@link #checkDetailed(UUID, CheckRequest, CheckScope)} does for the background audit. Stores, caches and counts nothing: the test of
+     * text a person has not saved.
+     *
+     * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code listing-rules} pack
+     */
+    public RuleRun evaluate(UUID clientId, CheckRequest request, CheckScope scope) {
+        if (!scope.content()) {
+            return evaluate(clientId, request);
+        }
+        plans.requirePack(clientId, Pack.LISTING_RULES);
+        Normalizer normalizer = normalizers.get(request.marketplace());
+        Listing listing = normalizer.normalize(request.listing());
+        String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
+        return ruleEngine.runDetailed(listing, rulesets.get(RulesetConfig.DEFAULT_PACK_ID, marketplace).config(), scope.checkedFields());
+    }
+
+    /**
      * A check of this client. One that belongs to another client is reported exactly like one that does not exist,
      * so the answer does not reveal which ids are in use.
      */

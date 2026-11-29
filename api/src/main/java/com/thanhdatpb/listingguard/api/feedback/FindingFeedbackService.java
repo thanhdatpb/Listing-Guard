@@ -123,8 +123,14 @@ public class FindingFeedbackService {
         Set<String> wanted = new LinkedHashSet<>();
         Set<UUID> checks = new LinkedHashSet<>();
         for (FeedbackTarget target : targets) {
+            if (target.workspace()) {
+                continue; // a finding of the listing workspace is read by WorkspaceFindingFeedback (ADR-068)
+            }
             wanted.add(target.key());
             checks.add(target.checkId());
+        }
+        if (wanted.isEmpty()) {
+            return out;
         }
         jdbc.query(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
@@ -149,7 +155,7 @@ public class FindingFeedbackService {
      * The note as stored: line breaks made {@code \n}, outer blanks removed, null when nothing is left. A note over the limit is
      * refused, never cut (a cut note says something its author did not write).
      */
-    static String cleanNote(String note) {
+    public static String cleanNote(String note) {
         if (note == null) {
             return null;
         }
