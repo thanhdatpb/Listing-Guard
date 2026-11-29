@@ -6,6 +6,7 @@
     <title th:text="#{workspace.changes.title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <link rel="stylesheet" th:href="@{/console/css/pages/workspace-family.css(v=${assetVersion})}">
     <script type="module" th:src="@{/console/js/selection.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/family-export.js(v=${assetVersion})}"></script>
@@ -94,7 +95,7 @@
             <tr th:id="${'diff-row-' + r.rootId()}">
                 <td></td>
                 <td colspan="7">
-                    <details class="lg-disclosure" th:id="${'diff-open-' + r.rootId()}">
+                    <details class="lg-disclosure lg-changes-detail" th:id="${'diff-open-' + r.rootId()}">
                         <summary th:text="#{workspace.changes.open(${r.added() + r.changed() + r.stopped()})}"></summary>
                         <div th:id="${'diff-' + r.rootId()}" th:attr="hx-get=${r.diffHref()},hx-trigger='toggle once from:#diff-open-' + ${r.rootId()},hx-swap='innerHTML'">
                             <noscript><a th:href="${r.diffHref()}" th:text="#{workspace.changes.open.link}"></a></noscript>

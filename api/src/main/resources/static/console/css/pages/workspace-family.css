@@ -25,6 +25,11 @@
   .lg-fam-row--new > th, .lg-fam-row--new > td { background: var(--brand-subtle); }
   .lg-fam-row--new > th { box-shadow: inset 4px 0 0 var(--brand); }
 
+  /* what a set changed, opened under its row of the table of changes (ADR-070): it stays in view while the columns of the table scroll sideways, as wide as the screen at most */
+  .lg-changes-detail { position: sticky; left: 0; box-sizing: border-box; inline-size: max-content; max-inline-size: calc(100vw - 2 * var(--space-4) - 5rem); }
+  .lg-changes-detail .lg-section { min-width: 0; }
+  .lg-changes-detail .lg-table-wrap table { min-width: 34rem; }
+
   /* a cell the checks found something in: a tint, a border that is solid for an error and dashed for a warning, and the word with its shape (see .lg-fam-mark) */
   .lg-fam-cell--severe { background: var(--danger-subtle); box-shadow: inset 3px 0 0 var(--danger); }
   .lg-fam-cell--caution { background: var(--warning-subtle); box-shadow: inset 3px 0 0 var(--warning); }

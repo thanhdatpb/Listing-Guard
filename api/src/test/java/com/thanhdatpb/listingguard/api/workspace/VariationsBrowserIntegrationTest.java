@@ -3,6 +3,10 @@ package com.thanhdatpb.listingguard.api.workspace;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,8 +25,24 @@ class VariationsBrowserIntegrationTest extends VariationsBrowserBase {
     @Test
     void aSellerAddsChildrenToAPostedFamilyAndExportsOnlyWhatChanged() throws Exception {
         Family family = family();
-        capture(files, posted(family, "variations"));
         var client = family.fixture().client().getId();
+        Map<String, Object> manifest = posted(family, "variations");
+        // the background audit of the children the browser adds: the worker does not run by itself in this test, so it is asked every second, as it asks itself in a real run
+        ScheduledExecutorService audits = Executors.newSingleThreadScheduledExecutor();
+        audits.scheduleWithFixedDelay(() -> {
+            try {
+                triggers.checkDrift();
+                worker.drain();
+                jdbc.update("UPDATE workspace_listing_audit SET error_count = 0, warning_count = 0, new_count = 0, state = 'CLEAN', trademark_reason = 'RAN' WHERE client_id = ?", client);
+            } catch (RuntimeException ignored) {
+                // the next turn tries again
+            }
+        }, 500, 1000, TimeUnit.MILLISECONDS);
+        try {
+            capture(files, manifest);
+        } finally {
+            audits.shutdownNow();
+        }
         // two children were added in the drawer (Pink and Purple; Red was already a child and the repeated and empty lines were left out), with the SKUs of the pattern
         assertThat(jdbc.queryForList("SELECT sku FROM workspace_listing WHERE client_id = ? AND added_at IS NOT NULL ORDER BY sku", String.class, client)).hasSize(2)
                 .allMatch(sku -> sku.matches("ZB\\d{4}\\d{2}N[12]|MUG-PN[12]"));

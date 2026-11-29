@@ -998,6 +998,12 @@ def variations_seller_screens(page, manifest, folder, theme, drive):
     page.click("#changes-export")
     expect(page.locator("#fexport-scopes")).to_contain_text("Only new or changed children — 5 rows", timeout=15000)
     page.locator("#fexport-medium input[value='TXT']").check()
+    # the children that were just added wait for the background audit (the gate holds a row nobody has checked): refresh until it has made them go
+    for _ in range(30):
+        if "Export 5 rows" in page.locator("#fexport-go").inner_text():
+            break
+        page.wait_for_timeout(1000)
+        page.click("#fexport-refresh")
     expect(page.locator("#fexport-go")).to_contain_text("Export 5 rows", timeout=15000)
     with page.expect_download() as download:
         page.click("#fexport-go")
