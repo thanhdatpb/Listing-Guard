@@ -38,7 +38,9 @@ public final class ProjectPermissions {
         /** The responsible person of a listing, deleting a listing. */
         CHANGE_OWNER,
         /** The project's own trademark watchlist. */
-        MANAGE_WATCHLIST
+        MANAGE_WATCHLIST,
+        /** The project's rule profile: the level of each rule, the allowlist of marks, copying a profile (ADR-067). */
+        MANAGE_RULE_PROFILE
     }
 
     public enum Grant {

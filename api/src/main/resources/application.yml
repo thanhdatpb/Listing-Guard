@@ -29,6 +29,17 @@ listing-guard:
       max-listings: ${LISTING_GUARD_WORKSPACE_EXPORT_MAX_LISTINGS:2000}
       # The encoding of a .txt when the person does not pick one: UTF-8, UTF-8-BOM, UTF-16LE, ISO-8859-1 or windows-1252.
       text-encoding: ${LISTING_GUARD_WORKSPACE_EXPORT_TEXT_ENCODING:UTF-8}
+    # ADR-067: the rule profile of each project (the level of every rule, the allowlist of trademark marks, the page "Hồ sơ rule"). Off by default and only
+    # meaningful with the workspace and the projects on. Off: nothing of it exists and the audit, the gate and the pages are what they were. Turning it on audits
+    # every project's listings again once.
+    rule-profiles:
+      enabled: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_ENABLED:false}
+      # The days the page counts how often a rule found something in a project, and the days of verdicts (ADR-034) its false-positive rate is made of.
+      occurrence-days: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_OCCURRENCE_DAYS:30}
+      feedback-days: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_FEEDBACK_DAYS:90}
+      # A rule whose false-positive rate is above this, from at least min-verdicts verdicts, is marked "to review".
+      false-positive-threshold: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_FALSE_POSITIVE_THRESHOLD:0.20}
+      min-verdicts: ${LISTING_GUARD_WORKSPACE_RULE_PROFILES_MIN_VERDICTS:10}
     # The background audit of the saved listings, the highlights and the e-mail alerts (ADR-061). Off by default and only meaningful with the
     # workspace and the Console on. While it is off nothing of it exists: no queue, no worker, no page, and the workspace pages are what they were.
     audit:

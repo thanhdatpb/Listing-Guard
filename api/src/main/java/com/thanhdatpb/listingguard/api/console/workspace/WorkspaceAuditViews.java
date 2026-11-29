@@ -2,7 +2,12 @@ package com.thanhdatpb.listingguard.api.console.workspace;
 
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.FindingSources;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleEntry;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditEnabled;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.AuditView;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
@@ -17,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -46,7 +52,15 @@ public class WorkspaceAuditViews {
     /** One finding of the table; {@code number} is the 1-based number the marked text and the tooltip refer to. */
     public record FindingRow(int number, String tip, String level, String tone, String severity, String levelLabel, String fieldLabel,
                              String mark, String source, String rule, String serial, String tsdrUrl, boolean fresh, boolean positioned,
-                             String message, String suggestion, boolean knownPlace) {
+                             String message, String suggestion, boolean knownPlace, String ruleSource, String levelNote) {
+
+        /** A finding of a page without rule profiles (ADR-067): no source line and no note on the level. */
+        public FindingRow(int number, String tip, String level, String tone, String severity, String levelLabel, String fieldLabel, String mark,
+                          String source, String rule, String serial, String tsdrUrl, boolean fresh, boolean positioned, String message,
+                          String suggestion, boolean knownPlace) {
+            this(number, tip, level, tone, severity, levelLabel, fieldLabel, mark, source, rule, serial, tsdrUrl, fresh, positioned, message, suggestion,
+                    knownPlace, null, null);
+        }
     }
 
     public record Detail(StateView state, String audited, boolean trademarkRan, String catalogVersion, List<FieldView> fields,
@@ -55,10 +69,17 @@ public class WorkspaceAuditViews {
 
     private final AuditStore store;
     private final ConsoleMessages messages;
+    private final ObjectProvider<RuleProfiles> profiles;
+    private final ObjectProvider<RuleCatalog> catalog;
+    private final ObjectProvider<FindingSources> sources;
 
-    public WorkspaceAuditViews(AuditStore store, ConsoleMessages messages) {
+    public WorkspaceAuditViews(AuditStore store, ConsoleMessages messages, ObjectProvider<RuleProfiles> profiles, ObjectProvider<RuleCatalog> catalog,
+                               ObjectProvider<FindingSources> sources) {
         this.store = store;
         this.messages = messages;
+        this.profiles = profiles;
+        this.catalog = catalog;
+        this.sources = sources;
     }
 
     public StateView state(State state) {
@@ -77,6 +98,15 @@ public class WorkspaceAuditViews {
 
     /** The detail page's audit parts, or empty when the listing has no audit yet. */
     public Optional<Detail> detail(UUID clientId, Listing listing) {
+        return detail(clientId, listing, null);
+    }
+
+    /**
+     * The same, with the source and the project's level of each rule finding when the rule profiles are on and the account has a project (ADR-067 §7):
+     * where the rule comes from (the marketplace's policy with its link and how well it is backed, or an internal rule of the project), and, when the level
+     * is not the one the ruleset gave, the level the project set and why.
+     */
+    public Optional<Detail> detail(UUID clientId, Listing listing, SellerAccount account) {
         Optional<StoredAudit> audit = store.audit(clientId, listing.id());
         if (audit.isEmpty()) {
             return Optional.empty();
@@ -95,16 +125,40 @@ public class WorkspaceAuditViews {
             fields.add(new FieldView(field.path(), fieldLabel(field.path()), List.copyOf(segments), flagged,
                     flagged ? WorkspaceHighlights.severity(field.flagTone()) : "", flagged ? messages.get("reaudit.level." + field.flagTone()) : ""));
         }
+        RuleProfiles ruleProfiles = account == null || account.projectId() == null ? null : profiles.getIfAvailable();
+        RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.view(clientId, account.projectId());
+        RuleCatalog rules = profile == null ? null : catalog.getIfAvailable();
+        FindingSources findingSources = profile == null ? null : sources.getIfAvailable();
         List<FindingRow> rows = new ArrayList<>();
         for (int i = 0; i < findings.size(); i++) {
             StoredFinding f = findings.get(i);
+            String ruleSource = null;
+            String levelNote = null;
+            if (rules != null && f.source() == com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source.RULE) {
+                String market = RuleCatalog.LISTING_PACK.equals(f.pack()) ? account.marketplace().name() : RuleCatalog.ANY;
+                RuleEntry entry = rules.find(f.pack(), market, f.ruleId()).orElse(null);
+                if (entry != null && !entry.locked()) {
+                    if (entry.kind() == RuleEntry.Kind.INTERNAL) {
+                        ruleSource = messages.get("rules.source.internal");
+                    } else {
+                        String line = findingSources == null ? null : findingSources.listingRule(market, f.ruleId());
+                        ruleSource = line == null ? messages.get("rules.source.platform") : messages.get("rules.source.platform.line", line);
+                    }
+                    RuleProfiles.Effective effective = profile.effective(entry);
+                    if (effective.changed()) {
+                        String why = effective.reason() != null ? effective.reason() : messages.get("rules.why." + effective.defaultWhy());
+                        levelNote = messages.get("rules.level.note", messages.get("rules.level." + effective.base().code()),
+                                messages.get("rules.level." + effective.level().code()), why);
+                    }
+                }
+            }
             final int index = i;
             boolean inText = f.field() != null && texts.containsKey(f.field());
             boolean marked = fields.stream().anyMatch(field -> field.segments().stream().anyMatch(s -> s.finding() == index));
             rows.add(new FindingRow(i + 1, tip(i), f.level().name().toLowerCase(Locale.ROOT), f.level().code(), WorkspaceHighlights.severity(f.level().code()),
                     messages.get("reaudit.level." + f.level().code()), f.field() == null ? "" : fieldLabel(f.field()), f.mark(),
                     messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), f.serial(), f.tsdrUrl(),
-                    f.isNew(), marked, f.message(), f.suggestion(), inText));
+                    f.isNew(), marked, f.message(), f.suggestion(), inText, ruleSource, levelNote));
         }
         StoredAudit a = audit.get();
         return Optional.of(new Detail(state(a.state()), ConsoleDates.dateTime(messages, a.auditedAt()), a.trademarkRan(), a.catalogVersion(), fields,

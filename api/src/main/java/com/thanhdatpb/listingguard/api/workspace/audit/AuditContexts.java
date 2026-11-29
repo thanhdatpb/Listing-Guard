@@ -32,9 +32,19 @@ public class AuditContexts {
      * @param cloneLeftover   the version and hash of the pack {@code clone-leftover} (ADR-039) when the comparison of a clone with its original is on, otherwise
      *                        null. It changes {@link #key()} (so a run is queued when the switch is turned on) but not {@link #analysisVersion}: only a clone's own
      *                        analysis version holds it ({@link #cloneAnalysisVersion})
+     * @param ruleProfile     the token of the project's rule profile and its version (ADR-067) when the profiles are on and the account has a project,
+     *                        otherwise null. Not null, it is part of {@link #key()} and {@link #analysisVersion}: another version audits that project's
+     *                        listings again and no other project's. Null, both are what they were before ADR-067
      */
     public record Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
-                          long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId) {
+                          long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile) {
+
+        /** A context without a rule profile: what every context was before ADR-067. */
+        public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
+                       long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId) {
+            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, cloneLeftover,
+                    projectId, null);
+        }
 
         /** A context without the comparison of clones: what every context was before ADR-039. */
         public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
@@ -66,8 +76,13 @@ public class AuditContexts {
         }
 
         private String baseKey() {
-            return AuditHasher.analysis(List.of("ctx1", marketplace, rulesVersion, trademarkRuleset, String.valueOf(catalogVersion),
+            List<String> parts = new java.util.ArrayList<>(List.of("ctx1", marketplace, rulesVersion, trademarkRuleset, String.valueOf(catalogVersion),
                     String.valueOf(watchlistVersion)));
+            if (ruleProfile != null) {
+                // ADR-067: only with a profile; without one the list, and so the key, is the one of before
+                parts.add(ruleProfile);
+            }
+            return AuditHasher.analysis(parts);
         }
 
         /** The analysis version of a listing audited under this context and this scope (the fields its template has). It ignores the clone comparison. */
@@ -91,9 +106,12 @@ public class AuditContexts {
     private final WatchlistService watchlists;
     private final AuditProperties properties;
     private final CloneLeftoverPack clonePack;
+    private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles> profiles;
 
     public AuditContexts(ActiveRulesets rulesets, TrademarkRulesets trademarkRulesets, TrademarkCatalogRuntime catalog,
-                         WatchlistService watchlists, AuditProperties properties, CloneLeftoverPack clonePack) {
+                         WatchlistService watchlists, AuditProperties properties, CloneLeftoverPack clonePack,
+                         org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles> profiles) {
+        this.profiles = profiles;
         this.properties = properties;
         this.clonePack = clonePack;
         this.rulesets = rulesets;
@@ -121,7 +139,9 @@ public class AuditContexts {
             case DISABLED -> TrademarkCatalogRuntime.NOT_EVALUATED.equals(status.detail()) ? Context.CatalogAvailability.UNAVAILABLE
                     : Context.CatalogAvailability.NOT_CONFIGURED;
         };
+        var ruleProfiles = projectId == null ? null : profiles.getIfAvailable();
+        String ruleProfile = ruleProfiles == null ? null : ruleProfiles.token(clientId, projectId);
         return new Context(code, rules, trademarkRulesets.ruleset().version(), catalogVersion, watchlistVersion, watchlist.revision(),
-                availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId);
+                availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile);
     }
 }

@@ -46,7 +46,9 @@ class AuditSchemaTest {
         assertThat(constraint(sql, "ck_workspace_audit_run_status")).containsExactlyElementsOf(Arrays.stream(RunStatus.values()).map(Enum::name).toList());
         assertThat(constraint(sql, "ck_workspace_listing_audit_state")).containsExactlyElementsOf(Arrays.stream(State.values()).map(Enum::name).toList());
         assertThat(constraint(sql, "ck_workspace_listing_finding_source")).containsExactlyElementsOf(Arrays.stream(Source.values()).map(Enum::name).toList());
-        assertThat(constraint(sql, "ck_workspace_listing_finding_level")).containsExactlyInAnyOrderElementsOf(Arrays.stream(Level.values()).map(Level::code).toList());
+        // V64 (ADR-067) widened the level of a finding with 'info': the last definition of the constraint is the one the enum equals
+        String latest = Files.readString(Path.of("src/main/resources/db/migration/V64__workspace_rule_profiles.sql"), StandardCharsets.UTF_8);
+        assertThat(constraint(latest, "ck_workspace_listing_finding_level")).containsExactlyInAnyOrderElementsOf(Arrays.stream(Level.values()).map(Level::code).toList());
     }
 
     @Test

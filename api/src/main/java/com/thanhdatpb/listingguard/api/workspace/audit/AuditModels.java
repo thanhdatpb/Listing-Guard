@@ -74,7 +74,16 @@ public final class AuditModels {
     public record StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
                               String rulesAnalysis, String trademarkAnalysis, boolean trademarkRan, long listingVersion,
                               String catalogVersion, String watchlistVersion, int errorCount, int warningCount, int newCount,
-                              Instant auditedAt, Instant alertedAt, Instant ackAt, TrademarkReason trademarkReason) {
+                              Instant auditedAt, Instant alertedAt, Instant ackAt, TrademarkReason trademarkReason, Integer ruleProfileVersion) {
+
+        /** An audit made without a rule profile (ADR-067 is off, or the account has no project): the version of the profile it applied is none. */
+        public StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
+                           String rulesAnalysis, String trademarkAnalysis, boolean trademarkRan, long listingVersion, String catalogVersion,
+                           String watchlistVersion, int errorCount, int warningCount, int newCount, Instant auditedAt, Instant alertedAt,
+                           Instant ackAt, TrademarkReason trademarkReason) {
+            this(listingId, clientId, accountId, runId, state, inputHash, analysisVersion, rulesAnalysis, trademarkAnalysis, trademarkRan,
+                    listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt, trademarkReason, null);
+        }
 
         /** An audit that says nothing of why its trademark part did or did not run (one stored before V60). */
         public StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
@@ -83,7 +92,7 @@ public final class AuditModels {
                            Instant ackAt) {
             this(listingId, clientId, accountId, runId, state, inputHash, analysisVersion, rulesAnalysis, trademarkAnalysis, trademarkRan,
                     listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt,
-                    trademarkRan ? TrademarkReason.RAN : null);
+                    trademarkRan ? TrademarkReason.RAN : null, null);
         }
     }
 

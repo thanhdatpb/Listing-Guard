@@ -12,6 +12,10 @@ With "projects": true in the manifest (ProjectsBrowserIntegrationTest, ADR-066) 
 brands and the accounts page, for an OWNER and for a SELLER, in both themes, in English and (a check) in Vietnamese, and drives the picker, a setting and the pages a seller may not open:
 project-<name>-<role>-<theme>.png.
 
+With "ruleProfile": true in the manifest (RuleProfilesBrowserIntegrationTest, ADR-067) it takes the page "Hồ sơ rule" of a project for an OWNER (the table, a level changed with its reason, the allowlist and the
+history, and a listing with the source and the level of its findings): rule-profile-<name>-<theme>.png, drives the change and the allowlist (and puts both back), and checks that a SELLER cannot open the page.
+With "ruleProfileBefore": true (RuleProfilesBeforeBrowserIntegrationTest) it takes the same listing page with the profiles OFF, the "before" picture: rule-profile-listing-before.
+
 With "projectsBefore": true (ProjectsBeforeBrowserIntegrationTest) it takes the list and the accounts page with the projects OFF, the "before" pictures of the same two pages that the "projects" run takes
 with the projects on: workspace-before and workspace-accounts-before.
 
@@ -67,6 +71,22 @@ def save_screen(page, folder, name, theme, max_height=MAX_IMAGE_HEIGHT):
     try:
         page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=folder / f"{name}-{theme}.png", animations="disabled", scale="css")
+    finally:
+        page.set_viewport_size(VIEWPORT)
+    optimize_png(folder / f"{name}-{theme}.png")
+
+
+def save_element(page, locator, folder, name, theme, width=None):
+    """A picture of one part of a long page (the findings table of a listing); a wider window shows every column of a wide table."""
+    if folder is None:
+        return
+    page.evaluate("document.fonts.ready")
+    page.add_style_tag(content=".lg-table-wrap { max-block-size: none; }")
+    if width:
+        page.set_viewport_size({"width": width, "height": VIEWPORT["height"]})
+    try:
+        locator.scroll_into_view_if_needed()
+        locator.screenshot(path=folder / f"{name}-{theme}.png", animations="disabled", scale="css")
     finally:
         page.set_viewport_size(VIEWPORT)
     optimize_png(folder / f"{name}-{theme}.png")
@@ -363,6 +383,102 @@ def project_screens(page, manifest, role, folder, theme):
             raise RuntimeError("A seller must not see a listing of another project")
 
 
+def rule_profile_screens(page, manifest, role, folder, theme):
+    """The page "Hồ sơ rule" of one project (ADR-067) for one person in one theme. An OWNER reads the table, changes a level with a reason, adds and removes a mark of the allowlist (both are put
+    back) and reads the listing page with the source and the level of each finding; a SELLER cannot open the page and has no menu entry."""
+    def open_page_of(path, main, language="en"):
+        response = page.goto(path, wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Rule profile page failed: {path} ({None if response is None else response.status})")
+        expect(page.locator(f"main#{main}")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        set_theme(page, theme)
+
+    alpha = manifest["alpha"]
+    title_rule = "listing-rules:ETSY:title_length"
+    if role == "seller":
+        expect(page.locator(".app-side a[href^='/console/rule-profile']")).to_have_count(0)
+        response = page.goto(f"/console/rule-profile?project={alpha}&lang=en", wait_until="domcontentloaded")
+        if response is None or response.status != 403:
+            raise RuntimeError("A seller must not open the rule profile")
+        return
+    open_page_of(f"/console/rule-profile?project={alpha}&market=ETSY&lang=en", "rule-profile-page")
+    expect(page.locator(".app-side a[href^='/console/rule-profile']").first).to_be_visible()
+    table = page.locator("#rules-table")
+    expect(table).to_contain_text("Title length")
+    # a rule that was an ERROR of the ruleset with a secondary source is a Warning by default; the verified one stays an Error
+    expect(table.locator(f"tr[data-rule='{title_rule}']")).to_have_attribute("data-level", "ERROR")
+    expect(table.locator("tr[data-rule='listing-rules:ETSY:tag_count']")).to_have_attribute("data-level", "WARNING")
+    expect(table.locator("tr[data-rule='listing-rules:ETSY:tag_length']")).to_contain_text("To review")
+    expect(page.locator("#rules-trademark")).to_contain_text("Exact catalog mark")
+    expect(page.locator("#rules-trademark")).to_contain_text("cannot be changed")
+    save_screen(page, folder, "rule-profile-list", theme)
+    open_page_of(f"/console/rule-profile?project={alpha}&market=ETSY&review=on&lang=en", "rule-profile-page")
+    expect(page.locator("#rules-table tbody tr")).to_have_count(1)
+    expect(page.locator("#rules-table")).to_contain_text("33%")
+    save_element(page, page.locator("#rules-table"), folder, "rule-profile-review", theme, width=1700)
+    open_page_of(f"/console/rule-profile?project={alpha}&lang=en", "rule-profile-page")
+    table = page.locator("#rules-table")
+    row = table.locator(f"tr[data-rule='{title_rule}']")
+    row.locator("summary").click()
+    row.locator("select[name=level]").select_option("WARNING")
+    row.locator("input[name=reason]").fill("Alpha writes long titles on purpose")
+    row.locator("button[type=submit]").click()
+    expect(page.locator("#notice")).to_contain_text("Level saved")
+    expect(page.locator(f"tr[data-rule='{title_rule}']")).to_have_attribute("data-level", "WARNING")
+    expect(page.locator("#rules-history")).to_contain_text("Alpha writes long titles on purpose")
+    save_element(page, page.locator("#rules-history"), folder, "rule-profile-history", theme, width=1500)
+    # put it back, with its own line of history
+    row = page.locator(f"tr[data-rule='{title_rule}']")
+    row.locator("summary").click()
+    row.locator("select[name=level]").select_option("ERROR")
+    row.locator("input[name=reason]").fill("Back to the default")
+    row.locator("button[type=submit]").click()
+    expect(page.locator(f"tr[data-rule='{title_rule}']")).to_have_attribute("data-level", "ERROR")
+
+    # a reason is required: the browser stops an empty one before the server is asked
+    row = page.locator("tr[data-rule='listing-rules:ETSY:tag_count']")
+    row.locator("summary").click()
+    expect(row.locator("input[name=reason]")).to_have_attribute("required", "")
+
+    page.locator("#allow-mark").fill("Qualmark")
+    page.locator("#allow-reason").fill("Our own registered brand")
+    page.locator("#rules-allow button[type=submit]").first.click()
+    expect(page.locator("#notice")).to_contain_text("Mark added")
+    expect(page.locator("#rules-allow-table")).to_contain_text("Qualmark")
+    save_element(page, page.locator("#rules-allow"), folder, "rule-profile-allowlist", theme)
+    entry = page.locator("#rules-allow-table tr[data-active=true]").first
+    entry.locator("summary").click()
+    entry.locator("input[name=reason]").fill("Not needed any more")
+    entry.locator("button[type=submit]").click()
+    expect(page.locator("#notice")).to_contain_text("Mark removed")
+    expect(page.locator("#rules-allow-table tr[data-active=true]")).to_have_count(0)
+
+    open_page_of(f"{WORKSPACE}/listings/{manifest['listing']}?lang=en", "workspace-detail")
+    table = page.locator("#audit-table")
+    expect(table).to_contain_text("Marketplace policy")
+    expect(table.locator(".rule-level-note").first).to_contain_text("Ruleset level: Error")
+    save_element(page, page.locator("#audit-findings"), folder, "rule-profile-listing", theme)
+
+    open_page_of(f"/console/rule-profile?project={alpha}&lang=vi", "rule-profile-page", "vi")
+    expect(page.locator("#rules-table")).to_contain_text("Độ dài tiêu đề")
+    expect(page.locator("main")).to_contain_text("Mức hiệu lực")
+    expect(page.locator("main")).not_to_contain_text("??")
+    save_screen(page, folder, "rule-profile-vi", theme)
+
+
+def rule_profile_before_screens(page, manifest, folder, theme):
+    """The listing page with the rule profiles OFF: the "before" picture of the findings table."""
+    response = page.goto(f"{WORKSPACE}/listings/{manifest['listing']}?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The listing page failed")
+    expect(page.locator("main#workspace-detail")).to_be_visible()
+    set_theme(page, theme)
+    expect(page.locator("#audit-table")).to_be_visible()
+    expect(page.locator("#audit-table .rule-source")).to_have_count(0)
+    save_element(page, page.locator("#audit-findings"), folder, "rule-profile-listing-before", theme)
+
+
 def before_screens(page, folder, theme):
     """The two pages that the projects change, with the projects off (ADR-066): the list and the accounts page."""
     for path, main, name in ((f"{WORKSPACE}?lang=en", "workspace-page", "workspace-before"), (f"{WORKSPACE}/accounts?lang=en", "workspace-accounts", "workspace-accounts-before")):
@@ -527,6 +643,17 @@ def main():
                     for language in ("en", "vi"):
                         for theme in ("light", "dark"):
                             components_screens(guide, staged, theme, language, interact=(theme == "light"))
+            elif manifest.get("ruleProfile"):
+                for role, assertion in (("owner", os.environ["LG_WORKSPACE_TEST_ASSERTION"]), ("seller", os.environ["LG_WORKSPACE_MEMBER_ASSERTION"])):
+                    with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                        signed.route("**/*", signing(origin, assertion))
+                        for theme in ("light", "dark"):
+                            rule_profile_screens(signed.new_page(), manifest, role, staged, theme)
+            elif manifest.get("ruleProfileBefore"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        rule_profile_before_screens(signed.new_page(), manifest, staged, theme)
             elif manifest.get("projectsBefore"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
@@ -555,6 +682,10 @@ def main():
         browser.close()
     if manifest.get("components"):
         print("Passed: the style guide of the component library in English and Vietnamese, in both themes, with its parts driven.")
+    elif manifest.get("ruleProfile"):
+        print("Passed: the rule profile page, a changed level, the allowlist and the listing page with the source of each finding, in both themes.")
+    elif manifest.get("ruleProfileBefore"):
+        print("Passed: the listing page with the rule profiles off, in both themes.")
     elif manifest.get("projectsBefore"):
         print("Passed: the list and the accounts page with the projects off, in both themes.")
     elif manifest.get("projects"):
