@@ -97,6 +97,28 @@
   .lg-legend__key--b { background: var(--ink-muted); }
   .lg-legend__key--c { background: var(--ink); }
 
+  /* ---------- sticky aside and findings panel (ADR-068) ---------- */
+  .lg-aside { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+  @media (min-width: 64rem) {
+    .lg-aside--sticky { position: sticky; top: var(--space-4); max-height: calc(100dvh - 2 * var(--space-4)); overflow: auto; }
+  }
+  .lg-banner.lg-fpanel__draft { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .lg-fpanel__group ul { margin: 0; padding: 0; list-style: none; }
+  .lg-fpanel__stale { margin: 0 0 var(--space-3); }
+  .lg-fpanel__group { padding: var(--space-3) 0; border-top: 1px solid var(--line-soft); }
+  .lg-fpanel__group:first-of-type { border-top: 0; padding-top: 0; }
+  .lg-fpanel__field { margin: 0 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .lg-fentry { list-style: none; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--surface-0); }
+  .lg-fentry--merged { border-style: dashed; border-color: var(--border-strong); }
+  .lg-fentry p { margin: 0 0 var(--space-1); }
+  .lg-fentry__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .lg-fentry__item + .lg-fentry__item { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line-soft); }
+  .lg-fentry__message { overflow-wrap: anywhere; }
+  .lg-fentry__goto { margin-left: auto; }
+  .lg-field-findings:empty { display: none; }
+  .lg-field-findings ul { margin: var(--space-1) 0 0; }
+  .lg-field-findings__item { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: 13px; line-height: 18px; }
+
   /* ---------- the style guide: a usage line under each part ---------- */
   pre.lg-code { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-0); white-space: pre-wrap; }
 }

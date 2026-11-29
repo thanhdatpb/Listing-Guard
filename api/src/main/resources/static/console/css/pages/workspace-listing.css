@@ -51,4 +51,19 @@
   .lg-edit-group__fields { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
   .lg-edit-group__fields > .lg-field { margin: 0; min-width: 0; }
   .lg-edit-source { color: var(--ink-muted); font-weight: 400; }
+  /* The unified page of a listing (ADR-068): the form on the left, the gate and the findings on the right (below the form on a narrow screen). */
+  .lg-listing__facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
+  .lg-listing__facts > * { margin: 0; }
+  .lg-listing__nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .lg-listing__nav kbd { font-size: 12px; }
+  .lg-listing__layout { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 64rem) {
+    .lg-listing__layout { grid-template-columns: minmax(0, 1fr) 24rem; }
+  }
+  .lg-listing__main { min-width: 0; }
+  .lg-listing__actions { position: sticky; bottom: 0; z-index: 3; padding: var(--space-3) 0; background: var(--surface-1); border-top: 1px solid var(--line-soft); }
+  .lg-listing__gate ul { margin: var(--space-2) 0 0; }
+  .lg-listing__options { margin: var(--space-2) 0 0; }
+  /* the input a finding was clicked for: a line around it, so the place is not found by color alone */
+  .lg-field--target .lg-input, .lg-field--target .lg-textarea { outline: 3px solid var(--brand); outline-offset: 2px; }
 }

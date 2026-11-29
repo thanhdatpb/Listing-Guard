@@ -96,7 +96,7 @@
             <td th:replace="~{console/components/data :: rowSelect('listing', ${row.id}, ${row.sku})}"></td>
             <td class="lg-sku">
                 <span class="lg-text-muted" aria-hidden="true" th:if="${row.child}">&rarr;</span>
-                <a th:href="@{/console/workspace/listings/{id}(id=${row.id})}"><code class="lg-code" th:text="${row.sku}"></code></a>
+                <a th:href="@{/console/workspace/listings/{id}(id=${row.id})} + ${rowQuery}"><code class="lg-code" th:text="${row.sku}"></code></a>
             </td>
             <td class="lg-ellip" th:title="${row.title}" th:text="${row.title}"></td>
             <td><span th:text="${row.account}"></span><br><span class="lg-text-muted lg-small" th:text="${row.marketplace}"></span></td>

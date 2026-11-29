@@ -293,6 +293,37 @@ public class AuditStore {
                 .stream().findFirst();
     }
 
+    /** The latest audit of a listing and its findings, in the order of the audit. */
+    public record AuditAndFindings(StoredAudit audit, List<StoredFinding> findings) {
+    }
+
+    /**
+     * The audit of a listing and its findings in one statement (ADR-068 §8: the page of a listing is held to a number of statements); empty when the listing
+     * has no audit. The findings are those {@link #findings} gives.
+     */
+    public Optional<AuditAndFindings> auditAndFindings(UUID clientId, UUID listingId) {
+        StoredAudit[] audit = new StoredAudit[1];
+        List<StoredFinding> findings = new ArrayList<>();
+        jdbc.query("SELECT a.*, f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
+                + "f.field AS f_field, f.span_start AS f_span_start, f.span_end AS f_span_end, f.mark AS f_mark, f.serial AS f_serial, "
+                + "f.catalog_version AS f_catalog_version, f.watchlist_entry AS f_watchlist_entry, f.tsdr_url AS f_tsdr_url, f.message AS f_message, "
+                + "f.suggestion AS f_suggestion, f.is_new AS f_is_new FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
+                + "ON f.listing_id = a.listing_id AND f.client_id = a.client_id WHERE a.listing_id = ? AND a.client_id = ? ORDER BY f.position",
+                (RowCallbackHandler) rs -> {
+                    if (audit[0] == null) {
+                        audit[0] = auditMapper.mapRow(rs, 0);
+                    }
+                    if (rs.getObject("f_id") != null) {
+                        findings.add(new StoredFinding(rs.getLong("f_id"), rs.getInt("f_position"), rs.getString("f_pack"), rs.getString("f_rule_id"),
+                                Level.of(rs.getString("f_level")).orElseThrow(), Source.valueOf(rs.getString("f_source")), rs.getString("f_field"),
+                                (Integer) rs.getObject("f_span_start"), (Integer) rs.getObject("f_span_end"), rs.getString("f_mark"), rs.getString("f_serial"),
+                                rs.getString("f_catalog_version"), rs.getObject("f_watchlist_entry", UUID.class), rs.getString("f_tsdr_url"),
+                                rs.getString("f_message"), rs.getString("f_suggestion"), rs.getBoolean("f_is_new")));
+                    }
+                }, listingId, clientId);
+        return audit[0] == null ? Optional.empty() : Optional.of(new AuditAndFindings(audit[0], List.copyOf(findings)));
+    }
+
     public Map<UUID, StoredAudit> audits(UUID clientId, Collection<UUID> listingIds) {
         Map<UUID, StoredAudit> found = new HashMap<>();
         List<UUID> all = new ArrayList<>(listingIds);

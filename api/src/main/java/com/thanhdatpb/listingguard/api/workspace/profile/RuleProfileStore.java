@@ -102,6 +102,24 @@ public class RuleProfileStore {
         return Optional.of(new Snapshot(projectId, version.get(), levels, allowed(clientId, projectId, true)));
     }
 
+    /**
+     * The version of a profile and its levels in one statement, without the allowlist: what a page that only shows levels needs (ADR-068 §8). Empty when the
+     * project has no profile.
+     */
+    public Optional<Snapshot> snapshotForDisplay(UUID clientId, UUID projectId) {
+        Integer[] version = new Integer[1];
+        Map<String, LevelRow> levels = new LinkedHashMap<>();
+        jdbc.query("SELECT p.version, l.rule_key, l.level, l.reason, l.updated_at, l.updated_by FROM workspace_rule_profile p LEFT JOIN workspace_rule_level l "
+                + "ON l.client_id = p.client_id AND l.project_id = p.project_id WHERE p.client_id = ? AND p.project_id = ? ORDER BY l.rule_key", rs -> {
+            version[0] = rs.getInt("version");
+            if (rs.getString("rule_key") != null) {
+                levels.put(rs.getString("rule_key"), new LevelRow(rs.getString("rule_key"), RuleLevel.valueOf(rs.getString("level")), rs.getString("reason"),
+                        at(rs, "updated_at"), rs.getObject("updated_by", UUID.class)));
+            }
+        }, clientId, projectId);
+        return version[0] == null ? Optional.empty() : Optional.of(new Snapshot(projectId, version[0], levels, List.of()));
+    }
+
     /** The marks of the allowlist, the active ones only or the whole history, newest first. */
     public List<AllowRow> allowed(UUID clientId, UUID projectId, boolean activeOnly) {
         return jdbc.query("SELECT * FROM workspace_rule_allow WHERE client_id = ? AND project_id = ?" + (activeOnly ? " AND removed_at IS NULL" : "")
@@ -197,6 +215,22 @@ public class RuleProfileStore {
             counts.put(RuleCatalog.key(RuleCatalog.LISTING_PACK, rs.getString("marketplace_code"), rs.getString("rule_id")),
                     new long[] {rs.getLong("n"), rs.getLong("fp")});
         }, clientId, Timestamp.from(since));
+        return counts;
+    }
+
+    /**
+     * Verdicts on the findings of the workspace's listings of one project since {@code since} (ADR-068 §5): {@code pack|MARKETPLACE|ruleId} to {verdicts,
+     * falsePositives}, in the shape {@link #verdicts} has, so the two can be added. The project is that of the listing's seller account.
+     */
+    public Map<String, long[]> workspaceVerdicts(UUID clientId, UUID projectId, Instant since) {
+        Map<String, long[]> counts = new LinkedHashMap<>();
+        jdbc.query("SELECT v.pack_id, v.marketplace, v.rule_id, count(*) AS n, count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') AS fp "
+                + "FROM workspace_finding_verdict v JOIN workspace_listing l ON l.id = v.listing_id AND l.client_id = v.client_id "
+                + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
+                + "WHERE v.client_id = ? AND a.project_id = ? AND v.updated_at >= ? GROUP BY v.pack_id, v.marketplace, v.rule_id", rs -> {
+            counts.put(RuleCatalog.key(rs.getString("pack_id"), rs.getString("marketplace"), rs.getString("rule_id")),
+                    new long[] {rs.getLong("n"), rs.getLong("fp")});
+        }, clientId, projectId, Timestamp.from(since));
         return counts;
     }
 

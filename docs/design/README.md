@@ -38,6 +38,7 @@ Từ [ADR-065](../adr/ADR-065-console-ui-foundation-and-performance-budget.md), 
 | | `kpiCard(id, label, value, valueClass, note, extra)` | Một con số và nó đếm gì |
 | | `tabs(id, label, tabs, current)` | Chuyển giữa các cách xem (liên kết, địa chỉ nói tab nào đang mở) |
 | | `stepper(label, steps, current)` | Luồng nhiều bước |
+| | `stickyAside(id, label, body)` (ADR-068) | Cột bên cạnh một form dài, dính khi cuộn ở màn hình rộng, xuống dưới form ở màn hình hẹp |
 | | `scopeSwitcher(id, action, name, current, currentLabel, options)` | Bộ chọn project (ADR-066); `options` rỗng thì chỉ hiện tên phạm vi. Thuộc tính model `scopeKeep` (tuỳ chọn, một map) đặt lại các trường của trang thành input ẩn để đổi phạm vi không mất chúng. `ProjectViews.fill` đổ `projectsOn`, `projectScope*` vào model; trang dùng `workspace-fragments :: projectScope` |
 | `data.html` | `filterBar(id, action, target, label, fields, filtered, resetHref)` | Form lọc GET; có `target` thì htmx đổi khối kết quả và đẩy địa chỉ (`hx-push-url`) |
 | | `dataTable(id, caption, scroll, dense, head, body)`, `selectAllHeader`, `rowSelect(name, value, label)`, `sortHeader(label, href, dir, target)` | Bảng có tiêu đề dính, chọn dòng, sắp xếp |
@@ -46,6 +47,7 @@ Từ [ADR-065](../adr/ADR-065-console-ui-foundation-and-performance-budget.md), 
 | `overlay.html` | `dialogBox(id, title, body, footer)`, `drawerPanel(...)` | `<dialog>` gốc: focus trap và Esc do trình duyệt; `dialog.js` mở bằng `data-dialog-open="id"` |
 | | `toastRegion`, `toast(kind, text)` | Thông báo `role=status` (lỗi là `role=alert`) |
 | `review.html` | `diffViewer(id, caption, rows)`, `commentThread(id, title, comments, form)` | Khác biệt theo cột, chuỗi bình luận (chữ người dùng luôn `th:text`) |
+| | `findingsPanel(panel, feedback)`, `fieldFindings(id, entries, oob)` (ADR-068) | Bảng phát hiện của một listing hoặc một dòng của lưới, nhóm theo ô, mỗi mục có nguồn, mức, nút cuộn tới ô; hai phát hiện cùng chỗ được gộp; kết quả kiểm thử chưa lưu ghi rõ và không có nút phản hồi. Class `lg-fpanel*`/`lg-fentry*` (`lg-finding*` là của thẻ kết quả kiểm cũ). `fieldFindings` là dòng dưới một ô nhập, có thể đổi ngoài luồng (htmx) |
 | `chart.html` | `lineChart(chart, id, title)`, `columnChart(chart, id, title)` | SVG vẽ ở server từ `ChartModel`, kèm bảng số liệu thay thế |
 
 ### Cách dùng

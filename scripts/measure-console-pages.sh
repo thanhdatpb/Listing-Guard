@@ -70,7 +70,10 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" --data-urlenc
 [ "$code" = "302" ] || { echo "measure-console-pages: sign-in failed (HTTP $code)" >&2; exit 1; }
 
 # --- the pages: name|path|budget in ms (0: none)
-first_listing="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace" | sed -n 's#.*href="\(/console/workspace/listings/[0-9a-f-]*\)".*#\1#p' | head -1)"
+# the link of a row may carry the query of the list (ADR-068), so the address ends at the first "?" or quote
+first_listing="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace" | sed -n 's#.*href="\(/console/workspace/listings/[0-9a-f-]*\)[?"].*#\1#p' | head -1)"
+# an Etsy listing is always on the unified page (ADR-068); the page of an Amazon parent or child is the older one
+first_etsy="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?marketplace=ETSY" | sed -n 's#.*href="\(/console/workspace/listings/[0-9a-f-]*\)[?"].*#\1#p' | head -1)"
 last_page="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace" | sed -n 's/.*class="lg-small lg-text-muted">[^<]* \([0-9]*\)<\/span>.*/\1/p' | head -1)"
 PAGES=(
   "home|/console|800"
@@ -79,6 +82,10 @@ PAGES=(
   "workspace-list-filtered|/console/workspace?status=READY_TO_EXPORT&marketplace=AMAZON|500"
   "workspace-list-deep|/console/workspace?page=$(( ${last_page:-2000} - 1 ))|500"
   "workspace-listing|${first_listing:-/console/workspace}|400"
+  "workspace-listing-from-list|${first_listing:-/console/workspace}?nav=1&status=DRAFT|400"
+  "workspace-listing-etsy|${first_etsy:-/console/workspace}|400"
+  "workspace-listing-etsy-from-list|${first_etsy:-/console/workspace}?nav=1&marketplace=ETSY|400"
+  "workspace-listing-etsy-whole-list|${first_etsy:-/console/workspace}?nav=1|400"
   "workspace-accounts|/console/workspace/accounts|0"
   "history|/console/history|0"
   "stats|/console/stats|0"

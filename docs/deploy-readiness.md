@@ -738,6 +738,40 @@ bằng người dùng ADMIN (thấy mọi project: bộ lọc project có mặt 
   (cũng giảm một câu khi cờ tắt: 13 và 14).
 - Chưa đo: người dùng MEMBER có nhiều project trên 100.000 listing (vị từ có vài giá trị trong `IN`, cùng hình), nhiều trăm project.
 
+### Trang listing hợp nhất (ADR-068)
+
+Đo ngày 2026-11-29 trên cùng dữ liệu 100.000 listing (30 tài khoản, 20 lần mỗi trang sau 3 lần làm nóng, gzip bật, p50 / p95 ms), chế độ workspace có rà nền và `LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED=true`, người dùng ADMIN.
+Hai cấu hình: **projects và hồ sơ rule bật** (nặng nhất: bộ lọc project và hồ sơ trong câu SQL; lần bật đầu chuyển 30 tài khoản vào project "Mặc định") và projects tắt. Listing Etsy của bộ dữ liệu là trang mới; listing Amazon cha/con
+giữ trang cũ (dòng "workspace-listing"). "Từ danh sách" là `?nav=1&marketplace=ETSY` (Trước/Tiếp trong 33.000 listing Etsy), "cả danh sách" là `?nav=1` không lọc (100.000 listing).
+
+| Trang | Projects + hồ sơ bật | Projects tắt | Ngân sách |
+| --- | --- | --- | --- |
+| Listing Etsy (trang mới) | 35 / 39 | 58 / 66 | < 400 |
+| Listing Etsy từ danh sách đã lọc (Trước/Tiếp) | 70 / 89 | 118 / 175 | < 400 |
+| Listing Etsy từ cả danh sách 100.000 (Trước/Tiếp) | 134 / 181 | 147 / 170 | < 400 |
+| Listing Amazon cha/con (trang cũ, để so) | 30 / 40 | 61 / 78 | < 400 |
+| Danh sách (trang 1) | 145 / 180 | 163 / 207 | < 500 |
+
+- **HTML** 22–23 KB (nén 5 KB). **JavaScript truyền đi 23 KB** (htmx 17 KB nén, `editor.js`, `clipboard.js`, `unsaved-changes.js`, `shortcuts.js`, `dialog.js`, `listing-page.js`), dưới 30 KB.
+- **Câu SQL** (`ConsoleListingPageQueryBudgetTest`, projects + hồ sơ + rà nền bật): listing không có phát hiện **12**, có phát hiện **14**, mở từ danh sách (Trước/Tiếp, một câu cho cả hai đầu) **15**: đúng ngưỡng 15. Đạt được bằng:
+  đọc kết quả rà và phát hiện **một** câu (`AuditStore.auditAndFindings`), hồ sơ **một** câu (`RuleProfiles.viewForDisplay`, không allowlist), cổng không đọc lại kết quả (`ListingStatusService.verdictOf`), template mới nhất đọc một lần,
+  bộ lọc project lấy từ địa chỉ (danh sách ghi `project=` vào liên kết) thay vì đọc project nhớ lần cuối. Lịch sử ở tab riêng (trang `…/history`), không đọc ở trang này.
+- **Trước/Tiếp** là hai truy vấn khoá (`UNION ALL` của một câu): `ORDER BY` theo đúng thứ tự của danh sách và so sánh dòng `(sàn, tên tài khoản, id tài khoản, họ, cha trước, SKU)`; trên 100.000 listing thêm khoảng 100 ms
+  (p50 134 so với 35 ms).
+- **Kiểm thử một listing** (`ListingPageDraftCheckBenchmarkIntegrationTest`, `LG_RUN_PERF=1`; từ chữ gõ đến kết quả, gồm quyền, dựng nội dung, rule, so bản gốc và quét trademark; catalog tổng hợp 50.000 nhãn là từ phát âm được bịa, trong PostgreSQL
+  có chỉ mục trigram và đã `ANALYZE`; 35 lần đo sau 5 lần làm nóng; chữ có 2 nhãn của catalog, một nhãn viết hoa kèm dấu chấm than):
+
+  | Nhãn trong catalog | p50 | p95 | Ngân sách |
+  | --- | --- | --- | --- |
+  | 50.000 | **153 ms** | **202 ms** | p95 < 1 s |
+
+  **Một phát hiện của lần đo**: trước khi sửa, cùng bài đo cho p50 2,9 s, p95 3,6 s ở 50.000 nhãn (và 1,2 / 1,5 s ở 20.000). Lượt chạy đầu nhanh (123 ms) rồi chậm hẳn từ lượt thứ mười: driver PostgreSQL chuyển câu thành câu chuẩn bị ở server sau lần chạy
+  thứ năm, và PostgreSQL giữ kế hoạch **chung** không biết một trigram hiếm đến đâu, nên tra cứu thành quét catalog. Với `?prepareThreshold=0` ở URL JDBC cùng bài đo cho 65 / 96 ms, xác nhận nguyên nhân. `PostgresTrademarkCatalog.fuzzyCandidates` giờ đặt
+  `plan_cache_mode = force_custom_plan` **cục bộ trong giao dịch của nó** (như ngưỡng trigram); kết quả truy vấn không đổi (`PostgresTrademarkCatalogContractTest` chạy cùng một câu mười hai lần và đòi cùng kết quả). Rà nền và `/checks` dùng cùng truy vấn,
+  nên cũng hưởng. Catalog thật 1,2 triệu nhãn của HappyC **chưa đo** bằng cách này.
+- Lệnh đo lại: `scripts/measure-console-pages.sh` (như trên, có thêm các dòng `workspace-listing-etsy*`); `LG_RUN_PERF=1 LG_PERF_MARKS=50000 ./mvnw -B -pl api test -Dtest=ListingPageDraftCheckBenchmarkIntegrationTest`.
+- **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; catalog thật; listing có hàng chục phát hiện hoặc 65 listing một lần cho F-1 (chỉ kiểm 65 bản của một listing có giữ 65 lượt chạy trong một lượt gọi, chưa đo thời gian).
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.

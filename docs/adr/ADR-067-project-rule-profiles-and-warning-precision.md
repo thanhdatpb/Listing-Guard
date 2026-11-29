@@ -152,3 +152,12 @@ câu thống kê (xuất hiện, phản hồi) cho cả bảng, không N+1. Ngâ
 - Rule của kho chưa có trong ruleset (`clone_leftover_from_source`) có mức gốc `WARNING` đọc từ pack của nó; hai rule `optional` của ADR-039 chỉ xuất hiện khi ruleset đang chạy khai chúng.
 - Danh sách rule `ERROR` mặc định suy ra từ `severity` + `source.status` của ruleset đang chạy; chưa ai đối chiếu từng rule với trang chính thức của sàn bằng tay (nguồn Amazon cần đăng nhập Seller Central).
 - Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).
+
+## Bổ sung bởi ADR-068
+
+[ADR-068](ADR-068-unified-workspace-listing-page-and-shared-editing-parts.md) trả lời hai chỗ "chưa có" của ADR này và **thay** một chỗ của §8:
+
+- **§6 và "Chưa làm" (UX-1)**: kiểm thử trước khi lưu giờ có (`DraftChecker`) và dùng đúng `Env` và `RuleProfiles.View` của project như `auditNow`: mức hiệu lực, allowlist nhãn, watchlist chung và của project; nó không ghi gì và không gọi LLM judge.
+- **§8, tỉ lệ báo nhầm** (thay câu "tỉ lệ báo nhầm là của client, không phải của project"): khi trang listing hợp nhất bật, phản hồi trên phát hiện **của kho** (`workspace_finding_verdict`, V65) được tính vào số phản hồi và tỉ lệ của rule, **theo project của listing** (listing → tài khoản → project), cộng với
+  phản hồi `finding_verdict` của cả client như trước. Bảng ghi thêm "trong đó n từ kho". Rule `clone-leftover` tính cùng cách (`clone-leftover:ANY:…`). Cờ tắt: trang hồ sơ đúng như cũ (`RuleProfileService.Row.fromWorkspace` luôn 0).
+- **§10**: trang listing đọc hồ sơ bằng **một** câu (`RuleProfiles.viewForDisplay`: phiên bản và mức, không có allowlist) thay vì ba, vì trang chỉ hiện mức. Rà nền vẫn đọc đủ ba (`RuleProfiles.view`).

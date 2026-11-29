@@ -52,6 +52,7 @@ public class ConsoleStyleGuideController {
         model.addAttribute("rows", samples.rows());
         model.addAttribute("diff", samples.diff());
         model.addAttribute("comments", samples.comments());
+        model.addAttribute("findings", samples.findings());
         model.addAttribute("line", samples.line());
         model.addAttribute("columns", samples.columns());
         model.addAttribute("usage", usage());
@@ -77,6 +78,7 @@ public class ConsoleStyleGuideController {
     /** What a page writes to use each part: code, the same in every language, shown under the part. */
     private static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
+        usage.put("findings", "th:replace=\"~{console/components/review :: findingsPanel(${panel}, ${feedbackEnabled == true})}\"   // fieldFindings(id, entries, oob) under an input; page :: stickyAside(id, label, ~{::body})");
         usage.put("header", "th:replace=\"~{console/components/page :: pageHeader(title=#{x.title}, subtitle=#{x.intro}, crumb=null, trail=${trail}, actions=~{::actions})}\"");
         usage.put("chip", "th:replace=\"~{console/components/page :: statusChip('warning', #{x.label})}\"   // neutral, success, warning, error, info");
         usage.put("kpi", "th:replace=\"~{console/components/page :: kpiCard('card-id', #{x.label}, ${value}, null, #{x.note})}\"");

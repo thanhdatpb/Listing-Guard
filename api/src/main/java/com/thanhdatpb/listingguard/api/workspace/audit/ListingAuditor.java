@@ -35,6 +35,10 @@ import com.thanhdatpb.listingguard.core.finding.Finding;
 import com.thanhdatpb.listingguard.core.finding.Severity;
 import com.thanhdatpb.listingguard.ruleengine.RuleRun;
 import com.thanhdatpb.listingguard.trademark.Completeness;
+import com.thanhdatpb.listingguard.trademark.Evidence;
+import com.thanhdatpb.listingguard.trademark.TrademarkFinding;
+import com.thanhdatpb.listingguard.trademark.TrademarkResult;
+import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistMatch;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.time.Clock;
@@ -285,6 +289,97 @@ public class ListingAuditor {
                 : TrademarkReason.NOT_CONFIGURED;
     }
 
+    // ------------------------------------------------------------------ the test of text that is not saved (ADR-068)
+
+    /**
+     * What the audit finds in a listing's content, with nothing stored, counted or cached: the test of text a person typed and has not saved. It uses the
+     * run's {@link Env} (the project's rule levels, the allowlist, the watchlist of the client and the project, the content scope of the template) and the
+     * same steps as {@link #audit}: the rules, the comparison with the original of a clone, the trademark scan. It does not ask the LLM judge (it only
+     * lowers a level), so a trademark level may be lower once the text is saved, never higher. A finding is never "new": that needs the previous audit.
+     *
+     * @param listing the listing with the content to test (its {@code fields} and {@code data} are the typed ones)
+     * @throws PlanNotAllowedException the plan has no listing-rules pack
+     */
+    public Draft evaluate(Env env, Listing listing) {
+        if (!listing.clientId().equals(env.clientId) || !listing.accountId().equals(env.accountId)) {
+            throw new IllegalArgumentException("The listing does not belong to the client and the account of this audit.");
+        }
+        JsonNode fields = listing.fields();
+        CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
+        Map<String, String> texts = FieldTexts.of(fields);
+        List<NewFinding> found = new ArrayList<>();
+        RuleRun run = checks.evaluate(env.clientId, request, CheckScope.content(env.scopeFields));
+        for (Finding finding : run.findings()) {
+            Level level = ruleLevel(env, finding.ruleId(), finding.severity());
+            if (level == null) {
+                continue;
+            }
+            Integer start = null;
+            Integer end = null;
+            if (finding.field() != null && finding.matchStart() != null) {
+                Optional<TextOffsets.Span> span = TextOffsets.fromRule(texts.get(finding.field()), finding.matchStart(), finding.matchEnd());
+                if (span.isPresent()) {
+                    start = span.get().start();
+                    end = span.get().end();
+                }
+            }
+            found.add(new NewFinding(RULES_PACK, finding.ruleId(), level, Source.RULE, finding.field(), start, end, null, null, null, null, null,
+                    finding.message(), finding.suggestion(), false));
+        }
+        if (env.context.cloneLeftover() != null && listing.clonedFrom() != null) {
+            comparison.aligned(env.clientId, listing, env.template).ifPresent(a -> cloneFindings(env, a, listing, texts, found));
+        }
+        boolean trademarkRan = false;
+        TrademarkReason reason = unavailableReason(env);
+        if (trademarks.available(env.clientId, env.context.projectId())) {
+            try {
+                TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), request);
+                boolean served = result.catalogVersion() != null;
+                trademarkRan = result.completeness() == Completeness.COMPLETE && served;
+                reason = trademarkRan ? TrademarkReason.RAN : served ? TrademarkReason.INCOMPLETE
+                        : env.context.catalogAvailability() == Context.CatalogAvailability.UNAVAILABLE ? TrademarkReason.UNAVAILABLE : TrademarkReason.WATCHLIST_ONLY;
+                for (TrademarkFinding finding : result.findings()) {
+                    Evidence evidence = finding.evidence();
+                    WatchlistMatch watchlist = evidence.watchlist();
+                    UUID entry = null;
+                    if (watchlist != null) {
+                        try {
+                            entry = UUID.fromString(watchlist.entryId());
+                        } catch (IllegalArgumentException e) {
+                            entry = null;
+                        }
+                    }
+                    String url = evidence.sourceLinks().isEmpty() ? null : evidence.sourceLinks().get(0).url();
+                    acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), evidence.field(), evidence.start(),
+                            evidence.end(), evidence.matchedMark(), watchlist != null ? watchlist.mark() : evidence.matchedMark(),
+                            watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()), entry, url, finding.message(), finding.suggestion()),
+                            result.catalogVersion(), texts, found);
+                }
+            } catch (PlanNotAllowedException e) {
+                reason = TrademarkReason.NO_PLAN;
+            } catch (TrademarkUnavailableException e) {
+                reason = TrademarkReason.UNAVAILABLE;
+            }
+        }
+        List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+        int errors = (int) kept.stream().filter(f -> f.level().weight() == 3).count();
+        int warnings = (int) kept.stream().filter(f -> f.level().weight() == 2).count();
+        State state = errors > 0 ? State.ERROR : warnings > 0 ? State.WARNING : !trademarkRan ? State.INCOMPLETE : State.CLEAN;
+        return new Draft(kept, trademarkRan, reason, state, texts);
+    }
+
+    /** The result of {@link #evaluate}: the findings (worst first), whether the trademark part ran in full and why not, the state it would give, and the text of each field. */
+    public record Draft(List<NewFinding> findings, boolean trademarkRan, TrademarkReason trademarkReason, State state, Map<String, String> texts) {
+    }
+
+    /** The level a finding of a rule has in this run, or null when it is not reported: ERROR and WARNING as ever, or the project's level (OFF is not reported). */
+    private static Level ruleLevel(Env env, String ruleId, Severity severity) {
+        if (env.profile == null) {
+            return severity == Severity.ERROR ? Level.ERROR : severity == Severity.WARNING ? Level.WARNING : null;
+        }
+        return profileLevel(env, RuleCatalog.LISTING_PACK, env.marketplace.name(), ruleId, levelOf(severity));
+    }
+
     // ------------------------------------------------------------------ the rules
 
     private void ruleFindings(Env env, CheckRequest request, CheckResult result, Map<String, String> texts, List<NewFinding> found) {
@@ -367,34 +462,44 @@ public class ListingAuditor {
 
     private void trademarkFindings(Env env, TrademarkCheckResult result, Map<String, String> texts, List<NewFinding> found) {
         for (TrademarkCheckResult.FindingView finding : result.findings()) {
-            if (finding.risk() != RiskLevel.HIGH && finding.risk() != RiskLevel.MEDIUM) {
-                continue;
-            }
-            // ADR-067 §4: a catalog mark the project allows (with a reason and a history) is not reported for this project. Nothing else about a
-            // trademark finding is read from the profile: its level is the scanner's, and a watchlist entry is never skipped
-            if (env.profile != null && finding.watchlistEntry() == null && finding.source() != null && "CATALOG".equals(finding.source().name())
-                    && finding.mark() != null && env.profile.allows(normalizer.normalizeMark(finding.mark()))) {
-                continue;
-            }
-            Integer start = null;
-            Integer end = null;
-            String text = finding.field() == null ? null : texts.get(finding.field());
-            if (text != null) {
-                Optional<TextOffsets.Span> span = TextOffsets.fromCanonical(text, finding.start(), finding.end());
-                if (span.isPresent()) {
-                    start = span.get().start();
-                    end = span.get().end();
-                }
-            }
-            Source source = Source.valueOf(finding.source().name());
             String mark = finding.watchlistEntry() != null ? finding.watchlistEntry().mark() : finding.mark();
             String serial = finding.watchlistEntry() != null ? finding.watchlistEntry().serialNumber() : serial(finding.sourceIds());
             String url = finding.sourceLinks().isEmpty() ? null : finding.sourceLinks().get(0).url();
             UUID entry = finding.watchlistEntry() == null ? null : finding.watchlistEntry().entryId();
-            found.add(new NewFinding(TRADEMARK_PACK, finding.ruleId(), finding.risk() == RiskLevel.HIGH ? Level.HIGH : Level.MEDIUM, source,
-                    finding.field(), start, end, mark, serial, source == Source.CATALOG ? result.catalogVersion() : null, entry, url,
-                    finding.message(), finding.suggestion(), false));
+            acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), finding.field(), finding.start(),
+                    finding.end(), finding.mark(), mark, serial, entry, url, finding.message(), finding.suggestion()), result.catalogVersion(), texts, found);
         }
+    }
+
+    /** One trademark finding as the two scans give it, before the rules of the workspace look at it: {@code catalogMark} is the mark of the catalog, {@code mark} what is shown. */
+    private record Hit(String ruleId, RiskLevel risk, Source source, String field, int start, int end, String catalogMark, String mark, String serial,
+                       UUID watchlistEntry, String url, String message, String suggestion) {
+    }
+
+    /** What the audit and the test of unsaved text both do with a trademark finding: HIGH and MEDIUM only, the project's allowlist, the span in the stored text. */
+    private void acceptTrademark(Env env, Hit hit, String catalogVersion, Map<String, String> texts, List<NewFinding> found) {
+        if (hit.risk() != RiskLevel.HIGH && hit.risk() != RiskLevel.MEDIUM) {
+            return;
+        }
+        // ADR-067 §4: a catalog mark the project allows (with a reason and a history) is not reported for this project. Nothing else about a
+        // trademark finding is read from the profile: its level is the scanner's, and a watchlist entry is never skipped
+        if (env.profile != null && hit.watchlistEntry() == null && hit.source() == Source.CATALOG && hit.catalogMark() != null
+                && env.profile.allows(normalizer.normalizeMark(hit.catalogMark()))) {
+            return;
+        }
+        Integer start = null;
+        Integer end = null;
+        String text = hit.field() == null ? null : texts.get(hit.field());
+        if (text != null) {
+            Optional<TextOffsets.Span> span = TextOffsets.fromCanonical(text, hit.start(), hit.end());
+            if (span.isPresent()) {
+                start = span.get().start();
+                end = span.get().end();
+            }
+        }
+        found.add(new NewFinding(TRADEMARK_PACK, hit.ruleId(), hit.risk() == RiskLevel.HIGH ? Level.HIGH : Level.MEDIUM, hit.source(),
+                hit.field(), start, end, hit.mark(), hit.serial(), hit.source() == Source.CATALOG ? catalogVersion : null, hit.watchlistEntry(),
+                hit.url(), hit.message(), hit.suggestion(), false));
     }
 
     private static String serial(List<String> sourceIds) {

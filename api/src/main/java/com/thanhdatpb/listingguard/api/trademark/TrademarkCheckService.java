@@ -231,6 +231,24 @@ public class TrademarkCheckService {
     }
 
     /**
+     * {@link #evaluate(UUID, CheckRequest)} for a listing of one project (ADR-068): the watchlist is the client's and the project's together
+     * ({@link WatchlistService#activeFor}), the one the background audit scans with. Stores, caches and counts nothing.
+     *
+     * @throws TrademarkUnavailableException if no catalog is served and neither the client nor the project has a watchlist
+     * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code trademark-risk} pack
+     */
+    public TrademarkResult evaluate(UUID clientId, UUID projectId, CheckRequest request) {
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        Normalizer normalizer = normalizers.get(request.marketplace());
+        Listing listing = normalizer.normalize(request.listing());
+        String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
+        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
+        var components = watchlist.watchlist().fingerprintComponents();
+        return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
+                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner()).scan(input(listing, null), watchlist.watchlist());
+    }
+
+    /**
      * A retained check of this client. One that belongs to another client, one that never existed and one past its
      * retention period are reported exactly alike, so the answer does not reveal which ids are in use.
      */

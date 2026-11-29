@@ -55,7 +55,7 @@ public class WorkspaceDataCommands {
 
     /** The workspace tables in delete order (children first). */
     static final List<String> TABLES = List.of("workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
-            "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_listing_history", "workspace_customization", "workspace_listing",
+            "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account",
             // ADR-066 (V63): the brands and projects come after the accounts that point to them
             "workspace_brand", "workspace_listing_transfer", "workspace_project_pref", "workspace_project_watchlist_entry", "workspace_project_watchlist",
@@ -427,7 +427,10 @@ public class WorkspaceDataCommands {
                 + "FROM workspace_listing_finding f WHERE f.listing_id = l.id AND f.client_id = l.client_id) AS audit_findings, "
                 + "(SELECT COALESCE(json_agg(json_build_object('opened_by', o.opened_by, 'reason', o.reason, 'opened_at', o.opened_at, "
                 + "'content_hash', o.content_hash, 'audit_state', o.audit_state, 'block_reasons', o.block_reasons) ORDER BY o.id)::text, '[]') "
-                + "FROM workspace_status_override o WHERE o.listing_id = l.id AND o.client_id = l.client_id) AS status_overrides "
+                + "FROM workspace_status_override o WHERE o.listing_id = l.id AND o.client_id = l.client_id) AS status_overrides, "
+                // ADR-068 §5: the verdicts on the findings of the listing, without the reviewer's note (their own words) and without any text of the listing
+                + "(SELECT COALESCE(json_agg(json_build_object('pack', v.pack_id, 'rule', v.rule_id, 'position', v.finding_position, 'verdict', v.verdict, "
+                + "'updated_at', v.updated_at) ORDER BY v.id)::text, '[]') FROM workspace_finding_verdict v WHERE v.listing_id = l.id AND v.client_id = l.client_id) AS finding_verdicts "
                 + "FROM workspace_listing l LEFT JOIN workspace_listing_audit a ON a.listing_id = l.id AND a.client_id = l.client_id "
                 + "WHERE l.client_id = ? AND l.template_id = ? "
                 + (includeDeleted ? "" : "AND l.deleted_at IS NULL ") + "ORDER BY l.sku, l.id", rs -> {
@@ -471,6 +474,11 @@ public class WorkspaceDataCommands {
             com.fasterxml.jackson.databind.JsonNode overrides = parse(rs.getString("status_overrides"));
             if (overrides.size() > 0) {
                 json.set("status_overrides", overrides);
+            }
+            // the verdicts on the findings (ADR-068); a workspace that never gave one exports as before
+            com.fasterxml.jackson.databind.JsonNode verdicts = parse(rs.getString("finding_verdicts"));
+            if (verdicts.size() > 0) {
+                json.set("finding_verdicts", verdicts);
             }
             row.add(json.toString());
             appendRow(tsv, row);

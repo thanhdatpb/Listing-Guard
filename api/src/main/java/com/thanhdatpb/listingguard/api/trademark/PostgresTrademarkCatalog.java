@@ -23,7 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>{@link #fuzzyCandidates} sets the candidate threshold with {@code set_config('pg_trgm.similarity_threshold', t,
  * true)} inside its own transaction and then uses the {@code %} operator, so the threshold is the ruleset's, never the
- * session's: the local setting ends with the transaction and leaves the connection as it was. Many forms go in one
+ * session's: the local setting ends with the transaction and leaves the connection as it was (it also asks for a plan made for the values of the
+ * query, {@code plan_cache_mode = force_custom_plan}, so a prepared statement never keeps a generic plan that scans the catalog). Many forms go in one
  * query ({@code unnest}). Results are ordered by form, then by mark in binary order, which is the order of
  * {@code InMemoryTrademarkCatalog}.
  */
@@ -98,7 +99,10 @@ public final class PostgresTrademarkCatalog implements TrademarkCatalog {
             return candidates;
         }
         transactions.executeWithoutResult(status -> {
-            jdbc.queryForObject("SELECT set_config('pg_trgm.similarity_threshold', ?, true)", String.class,
+            // plan_cache_mode: the driver turns a statement it ran five times into a server-side prepared one, and PostgreSQL may then keep a generic plan that
+            // cannot know how rare a trigram match is: the lookup became a scan of the catalog (measured, ADR-068: 3 s a test of a listing at 50,000 marks, 0.1 s
+            // with a plan made for the values). Local to this transaction, like the threshold; the result of the query is the same either way
+            jdbc.queryForObject("SELECT set_config('pg_trgm.similarity_threshold', ?, true) || set_config('plan_cache_mode', 'force_custom_plan', true)", String.class,
                     BigDecimal.valueOf(candidateThreshold).toPlainString());
             int[] count = {0};
             jdbc.query("SELECT f.form, " + COLUMNS + " FROM unnest(?::text[]) AS f(form) "

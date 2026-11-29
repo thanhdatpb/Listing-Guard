@@ -125,13 +125,15 @@ public class ConsoleWorkspaceExportController {
 
     /** The first step: the account and the filter. With {@code account} the form is for that account. */
     @GetMapping("/export")
-    public String form(@AuthenticationPrincipal ConsoleUser user, @RequestParam(required = false) String account, Model model,
-                       HttpServletResponse response) {
+    public String form(@AuthenticationPrincipal ConsoleUser user, @RequestParam(required = false) String account, @RequestParam(required = false) String status,
+                       @RequestParam(required = false) String q, Model model, HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
         UUID accountId = uuid(account);
         SellerAccount selected = accountId == null ? null : account(actor, accountId);
-        fillForm(model, actor, selected, ListingStatus.READY_TO_EXPORT.name(), "", "", null);
+        // ADR-068: the page of a listing links here with its SKU and status; a status that is no status of the workspace is the default, as before
+        String chosen = WorkspaceTypes.parse(ListingStatus.class, status).map(Enum::name).orElse(ListingStatus.READY_TO_EXPORT.name());
+        fillForm(model, actor, selected, chosen, "", q == null ? "" : q.strip(), null);
         return "console/workspace-export";
     }
 

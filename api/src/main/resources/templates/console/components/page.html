@@ -75,5 +75,10 @@
     <span class="lg-pill" th:if="${options == null or options.isEmpty()}" th:text="${currentLabel}"></span>
     <noscript><button type="submit" class="lg-btn lg-btn--small" th:if="${options != null and !options.isEmpty()}" th:text="#{cmp.filter.apply}"></button></noscript>
 </form>
+<!-- Sticky aside (ADR-068): the column beside a long form that stays in view while the form scrolls, and goes below the form on a narrow screen. id; label: its name for a
+     screen reader; body: a fragment with its cards. -->
+<aside class="lg-aside lg-aside--sticky" th:fragment="stickyAside(id, label, body)" th:id="${id}" th:aria-label="${label}">
+    <th:block th:replace="${body}"></th:block>
+</aside>
 </body>
 </html>
