@@ -70,6 +70,25 @@ listing-guard:
         zone: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ZONE:Asia/Ho_Chi_Minh}
         # How long the file of a family export can be fetched again; it is held in memory for the person who made it and then forgotten (0 keeps nothing).
         download-keep: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_DOWNLOAD_KEEP:10m}
+    # ADR-071: the required columns and valid values that an account's own Amazon template file states: read once when a template is uploaded (or on request), kept per template version, marked by hand
+    # with a reason, applied by three rules of the pack template-requirements in the audit, the test of unsaved text and the gate, and shown on the tab "Yêu cầu của template", the family grid and the listing page.
+    # Off by default: nothing of it exists, V68 is neither read nor written by the application and the audit, the gate and the pages are what they were. Not verified with a real Amazon template:
+    # check one first with `workspace template requirements --file=<template>`.
+    template-requirements:
+      enabled: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_ENABLED:false}
+      # The names and titles to look for (compared ignoring case and spaces at the ends). Comma separated.
+      definition-sheets: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_DEFINITION_SHEETS:Data Definitions}
+      field-headers: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_FIELD_HEADERS:Field Name,Attribute Name,Attribute,Field}
+      level-headers: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_LEVEL_HEADERS:Required?,Required,Requirement,Requirement Level}
+      valid-values-sheets: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_VALID_VALUES_SHEETS:Valid Values}
+      # The words of the requirement column and the level each means; any other word is "unclear" and never a finding.
+      required-words: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_REQUIRED_WORDS:Required}
+      conditional-words: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_CONDITIONAL_WORDS:Conditionally Required,Conditional}
+      recommended-words: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_RECOMMENDED_WORDS:Preferred,Desired,Recommended}
+      optional-words: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_OPTIONAL_WORDS:Optional}
+      # How many templates' requirements the audit and the pages keep in memory, and for how long (a change made by this process is seen at once).
+      cache-size: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_CACHE_SIZE:256}
+      cache-ttl: ${LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_CACHE_TTL:60s}
     # The background audit of the saved listings, the highlights and the e-mail alerts (ADR-061). Off by default and only meaningful with the
     # workspace and the Console on. While it is off nothing of it exists: no queue, no worker, no page, and the workspace pages are what they were.
     audit:

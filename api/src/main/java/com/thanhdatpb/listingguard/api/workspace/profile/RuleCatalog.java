@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.workspace.profile;
 
 import com.thanhdatpb.listingguard.api.ruleset.ActiveRulesets;
 import com.thanhdatpb.listingguard.api.workspace.audit.CloneLeftoverPack;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
 import com.thanhdatpb.listingguard.ruleengine.config.RuleSettings;
 import com.thanhdatpb.listingguard.ruleengine.config.RulesetConfig;
 import com.thanhdatpb.listingguard.ruleengine.config.SourceStatus;
@@ -32,13 +33,25 @@ public class RuleCatalog {
     static final String INTERNAL_NOTE = "Quy tắc chất lượng nội bộ của Listing Guard";
     private static final List<String> MARKETPLACES = List.of("ETSY", "AMAZON");
 
+    /** The pack of the rules made from a template's own requirements (ADR-071): a pack of its own, not part of any marketplace ruleset. */
+    public static final String TEMPLATE_PACK = TemplateFinding.PACK;
+
     private final ActiveRulesets rulesets;
     private final ObjectProvider<CloneLeftoverPack> clonePack;
+    private final boolean templateRules;
     private volatile Map<String, RuleEntry> entries;
 
+    /** The catalog without the rules of the template requirements: what it was before ADR-071. */
     public RuleCatalog(ActiveRulesets rulesets, ObjectProvider<CloneLeftoverPack> clonePack) {
+        this(rulesets, clonePack, false);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RuleCatalog(ActiveRulesets rulesets, ObjectProvider<CloneLeftoverPack> clonePack,
+                       @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.template-requirements.enabled:false}") boolean templateRules) {
         this.rulesets = rulesets;
         this.clonePack = clonePack;
+        this.templateRules = templateRules;
     }
 
     public static String key(String pack, String marketplace, String ruleId) {
@@ -88,6 +101,13 @@ public class RuleCatalog {
         }
         RuleLevel cloneBase = clonePack.getIfAvailable() == null ? RuleLevel.WARNING : RuleLevel.of(clonePack.getIfAvailable().severity());
         all.add(entry(CloneLeftoverPack.PACK, ANY, CloneLeftoverPack.RULE_ID, RuleEntry.Kind.INTERNAL, cloneBase, SourceStatus.UNVERIFIED, List.of()));
+        if (templateRules) {
+            // ADR-071 §5: three rules of the Amazon template of the account; they are in the catalog only while the requirements are on, so a project's profile
+            // has no row for them before
+            all.add(entry(TEMPLATE_PACK, "AMAZON", TemplateFinding.REQUIRED_MISSING, RuleEntry.Kind.TEMPLATE, RuleLevel.ERROR, SourceStatus.VERIFIED, List.of()));
+            all.add(entry(TEMPLATE_PACK, "AMAZON", TemplateFinding.INVALID_VALUE, RuleEntry.Kind.TEMPLATE, RuleLevel.ERROR, SourceStatus.VERIFIED, List.of()));
+            all.add(entry(TEMPLATE_PACK, "AMAZON", TemplateFinding.CONDITIONAL_REVIEW, RuleEntry.Kind.TEMPLATE, RuleLevel.WARNING, SourceStatus.VERIFIED, List.of()));
+        }
         List<String> trademark = new ArrayList<>(RuleIds.ALL);
         trademark.add(RuleIds.WATCHLIST_MATCH);
         for (String ruleId : trademark) {

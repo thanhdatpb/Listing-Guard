@@ -128,6 +128,14 @@ public class ConsoleWorkspaceController {
                 .filter(p -> p.id().equals(account.projectId())).map(p -> p.name()).findFirst().orElse(null);
     }
 
+    /** The requirements of the templates (ADR-071); absent while they are off, and then the accounts page has no link to them. */
+    private ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements;
+
+    @Autowired
+    void setRequirements(ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements) {
+        this.requirements = requirements;
+    }
+
     /** The background audit's parts (ADR-061); empty while the audit is off, and then the pages are what they were. */
     private ObjectProvider<WorkspaceAuditViews> auditViews;
     private ObjectProvider<AuditStore> auditStore;
@@ -447,6 +455,8 @@ public class ConsoleWorkspaceController {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         List<AccountRow> rows = new ArrayList<>();
         ProjectAccess rules = access.projects();
+        boolean requirementsOn = requirements != null && requirements.getIfAvailable() != null;
+        java.util.Set<UUID> withRequirements = new java.util.HashSet<>();
         for (SellerAccount account : access.accounts(actor)) {
             List<TemplateRow> versions = new ArrayList<>();
             Map<TemplateKind, Integer> newest = new LinkedHashMap<>();
@@ -455,6 +465,9 @@ public class ConsoleWorkspaceController {
                 newest.merge(t.kind(), t.version(), Math::max);
             }
             for (Template t : all) {
+                if (requirementsOn && t.kind() == TemplateKind.AMAZON_BULK) {
+                    withRequirements.add(t.id());
+                }
                 versions.add(new TemplateRow(t.id(), labels.kind(t.kind()), t.version(), t.sourceFormat(), t.sourceFileName(),
                         t.fileSha256() == null ? null : t.fileSha256().substring(0, 12), ConsoleDates.dateTime(messages, t.createdAt()),
                         t.hasFile(), t.columns().size(), t.version() == newest.get(t.kind())));
@@ -467,6 +480,9 @@ public class ConsoleWorkspaceController {
                             versions, etsy, access.canManage(actor, account.id()), projectNameOf(actor, account), account.brand()));
         }
         model.addAttribute("rows", rows);
+        if (requirementsOn) {
+            model.addAttribute("requirementTemplates", withRequirements);
+        }
         model.addAttribute("admin", access.canManageSomewhere(actor));
         access.scope(actor, null).ifPresent(found -> {
             ProjectViews.fill(model, found, "/console/workspace/accounts", messages);

@@ -161,3 +161,12 @@ câu thống kê (xuất hiện, phản hồi) cho cả bảng, không N+1. Ngâ
 - **§8, tỉ lệ báo nhầm** (thay câu "tỉ lệ báo nhầm là của client, không phải của project"): khi trang listing hợp nhất bật, phản hồi trên phát hiện **của kho** (`workspace_finding_verdict`, V65) được tính vào số phản hồi và tỉ lệ của rule, **theo project của listing** (listing → tài khoản → project), cộng với
   phản hồi `finding_verdict` của cả client như trước. Bảng ghi thêm "trong đó n từ kho". Rule `clone-leftover` tính cùng cách (`clone-leftover:ANY:…`). Cờ tắt: trang hồ sơ đúng như cũ (`RuleProfileService.Row.fromWorkspace` luôn 0).
 - **§10**: trang listing đọc hồ sơ bằng **một** câu (`RuleProfiles.viewForDisplay`: phiên bản và mức, không có allowlist) thay vì ba, vì trang chỉ hiện mức. Rà nền vẫn đọc đủ ba (`RuleProfiles.view`).
+
+## Bổ sung bởi ADR-071
+
+[ADR-071](ADR-071-template-requirements-required-columns-and-valid-values.md) thêm vào đây hai chỗ và **không đổi** chỗ nào khác:
+
+- **§3 (mặc định theo nguồn)**: thêm loại **`TEMPLATE`** — ba rule của pack `template-requirements` làm từ template Amazon của chính tài khoản, **coi như verified**. `template_required_missing` và `template_invalid_value`: mặc định `ERROR`, tối đa `ERROR`;
+  `template_conditional_review`: mặc định `OFF`, tối đa `WARNING`. Khoá `template-requirements:AMAZON:<ruleId>`; ba rule chỉ có trong `RuleCatalog` khi `listing-guard.workspace.template-requirements.enabled` bật.
+- **§6 (khoá phân tích)**: khi template của listing có yêu cầu, `Env.analysisVersion` được bọc thêm `<template.id>:<version yêu cầu>` (và `cloneAnalysisVersion` cũng vậy); cổng chỉ coi một kết quả là hiện hành khi `workspace_listing_audit.template_requirements_version` bằng version đang hiệu lực. Với cờ tắt hay template không có yêu cầu, công thức là công thức cũ.
+

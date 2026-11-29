@@ -15,6 +15,8 @@ final class RuleDefaults {
     static final String WHY_SOURCE = "source";
     static final String WHY_INTERNAL = "internal";
     static final String WHY_INFO = "info";
+    /** The reminder about a column the template requires only under a condition: off until a project turns it on (ADR-071 §5). */
+    static final String WHY_TEMPLATE_CONDITIONAL = "template_conditional";
 
     private RuleDefaults() {
     }
@@ -22,6 +24,11 @@ final class RuleDefaults {
     static Defaults of(RuleEntry.Kind kind, RuleLevel base, SourceStatus status) {
         if (kind == RuleEntry.Kind.TRADEMARK) {
             return new Defaults(null, null, null);
+        }
+        if (kind == RuleEntry.Kind.TEMPLATE) {
+            // ADR-071: the template of the account is the most official source the workspace has, so what it requires is an ERROR by default; the reminder for a
+            // condition it does not spell out is off by default and a project may turn it on up to a WARNING
+            return base == RuleLevel.WARNING ? new Defaults(RuleLevel.OFF, RuleLevel.WARNING, WHY_TEMPLATE_CONDITIONAL) : new Defaults(base, RuleLevel.ERROR, null);
         }
         boolean verifiedPlatform = kind == RuleEntry.Kind.PLATFORM && status == SourceStatus.VERIFIED;
         RuleLevel max = verifiedPlatform ? RuleLevel.ERROR : RuleLevel.WARNING;

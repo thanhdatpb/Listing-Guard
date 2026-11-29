@@ -23,6 +23,11 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleLevel;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
+import com.thanhdatpb.listingguard.api.workspace.requirements.RequirementModels;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateChecks;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts.Context;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
@@ -104,18 +109,29 @@ public class ListingAuditor {
         private final Supplier<Map<UUID, Instant>> entryTimes;
         /** The project's rule profile (ADR-067), read once for the run; null with the profiles off or for an account without a project. */
         final RuleProfiles.View profile;
+        /** The requirements of the account's template (ADR-071), read once for the run; null with the requirements off or for a template that has none. */
+        final RequirementModels.Snapshot requirements;
 
         Env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Set<String> scopeFields, Context context,
-            Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile) {
+            Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile, RequirementModels.Snapshot requirements) {
             this.profile = profile;
+            this.requirements = requirements;
             this.template = template;
             this.clientId = clientId;
             this.accountId = accountId;
             this.marketplace = marketplace;
             this.scopeFields = Set.copyOf(scopeFields);
             this.context = context;
-            this.analysisVersion = context.analysisVersion(scopeFields);
+            this.analysisVersion = withRequirements(context.analysisVersion(scopeFields));
             this.entryTimes = entryTimes;
+        }
+
+        /**
+         * The analysis version with the version of the template's requirements in it (ADR-071 §6): another version audits again the listings of that template and no
+         * others. Without requirements it is the analysis version it always was.
+         */
+        String withRequirements(String analysis) {
+            return requirements == null ? analysis : AuditHasher.analysis(List.of("analysis1+tplreq", analysis, template.id() + ":" + requirements.version()));
         }
 
         public Context context() {
@@ -135,11 +151,14 @@ public class ListingAuditor {
     private final ListingComparison comparison;
     private final CloneLeftoverFinder cloneLeftovers;
     private final org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles;
+    private final org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements;
 
     public ListingAuditor(CheckService checks, TrademarkCheckService trademarks, AuditStore store, ReauditBaselines baselines,
                           StandardTargets targets, EtsyFields etsyFields, AuditProperties properties, TrademarkRulesets rulesets, Clock clock,
                           ListingComparison comparison, CloneLeftoverPack clonePack,
-                          org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles) {
+                          org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles,
+                          org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements) {
+        this.templateRequirements = templateRequirements;
         this.profiles = profiles;
         this.comparison = comparison;
         this.cloneLeftovers = new CloneLeftoverFinder(clonePack, targets);
@@ -181,7 +200,10 @@ public class ListingAuditor {
         // ADR-067: the profile of the account's project, read once here. The context says whether there is one (its token is set only then)
         RuleProfiles ruleProfiles = context.ruleProfile() == null || context.projectId() == null ? null : profiles.getIfAvailable();
         RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.view(clientId, context.projectId());
-        return new Env(clientId, accountId, marketplace, template, scopeFields(marketplace, template), context, entryTimes, profile);
+        // ADR-071: the requirements of the account's Amazon template, read once here (from the cache, never from the file); null when they are off
+        TemplateRequirementService requirementService = TemplateRequirementService.applies(template) ? templateRequirements.getIfAvailable() : null;
+        RequirementModels.Snapshot requirements = requirementService == null ? null : requirementService.snapshot(clientId, template.id()).orElse(null);
+        return new Env(clientId, accountId, marketplace, template, scopeFields(marketplace, template), context, entryTimes, profile, requirements);
     }
 
     /** Audits {@code listing} (a live listing of {@code env}'s client and account) and stores the result, unless it is already up to date. */
@@ -190,14 +212,14 @@ public class ListingAuditor {
             throw new IllegalArgumentException("The listing does not belong to the client and the account of this audit.");
         }
         JsonNode fields = listing.fields();
-        String inputHash = AuditHasher.input(fields);
+        String inputHash = env.requirements == null ? AuditHasher.input(fields) : AuditHasher.input(fields, TemplateChecks.signature(env.requirements, listing));
         // a clone is also compared with its original while the pack clone-leftover is on (ADR-039 §4); its analysis version then holds the pack and what
         // of the original decides the result, so it is audited again once when the switch is turned on and when its original changes. With the switch off,
         // or for a listing that is no clone, the analysis version is the one every listing had
         Optional<ListingComparison.Alignment> alignment = env.context.cloneLeftover() != null && listing.clonedFrom() != null
                 ? comparison.aligned(env.clientId, listing, env.template) : Optional.empty();
         String analysisVersion = env.context.cloneLeftover() != null && listing.clonedFrom() != null
-                ? env.context.cloneAnalysisVersion(env.scopeFields, alignment.map(a -> a.original().templateId() + ":" + a.original().contentHash()).orElse("none"))
+                ? env.withRequirements(env.context.cloneAnalysisVersion(env.scopeFields, alignment.map(a -> a.original().templateId() + ":" + a.original().contentHash()).orElse("none")))
                 : env.analysisVersion;
         Optional<StoredAudit> prior = store.audit(env.clientId, listing.id());
         // an audit stored before V60 has no trademark reason: it is made again once, so the gate knows why its trademark part did not run
@@ -215,6 +237,7 @@ public class ListingAuditor {
             rulesAnalysis = result.analysisVersion();
             ruleFindings(env, request, result, texts, found);
             alignment.ifPresent(a -> cloneFindings(env, a, listing, texts, found));
+            templateFindings(env, listing, found);
         } catch (QuotaExceededException e) {
             return new Result(Outcome.QUOTA, null);
         } catch (PlanNotAllowedException e) {
@@ -264,8 +287,9 @@ public class ListingAuditor {
 
         Instant now = clock.instant();
         List<NewFinding> findings = markNew(env, listing, prior.orElse(null), inputHash, found, catalogVersion, watchlistVersion);
-        int errors = (int) findings.stream().filter(f -> f.level().weight() == 3).count();
-        int warnings = (int) findings.stream().filter(f -> f.level().weight() == 2).count();
+        boolean[] merged = mergedAway(findings);
+        int errors = count(findings, merged, 3);
+        int warnings = count(findings, merged, 2);
         int fresh = (int) findings.stream().filter(NewFinding::isNew).count();
         State state = fresh > 0 ? State.NEW_RISK : errors > 0 ? State.ERROR : warnings > 0 ? State.WARNING : !trademarkRan ? State.INCOMPLETE : State.CLEAN;
         boolean nothingNewlyNew = fresh == 0 || stillTheSameNewRisks(prior.orElse(null), inputHash, findings);
@@ -273,7 +297,7 @@ public class ListingAuditor {
                 trademarkAnalysis, trademarkRan, listing.version(), catalogVersion, watchlistVersion, errors, warnings, fresh, now,
                 nothingNewlyNew ? prior.map(StoredAudit::alertedAt).orElse(null) : null,
                 fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
-                env.profile == null ? null : env.profile.version());
+                env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version());
         List<NewFinding> kept = findings.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
         boolean saved = store.save(audit, kept);
         return new Result(saved ? Outcome.AUDITED : Outcome.STALE, saved ? audit : null);
@@ -329,6 +353,7 @@ public class ListingAuditor {
         if (env.context.cloneLeftover() != null && listing.clonedFrom() != null) {
             comparison.aligned(env.clientId, listing, env.template).ifPresent(a -> cloneFindings(env, a, listing, texts, found));
         }
+        templateFindings(env, listing, found);
         boolean trademarkRan = false;
         TrademarkReason reason = unavailableReason(env);
         if (trademarks.available(env.clientId, env.context.projectId())) {
@@ -362,8 +387,9 @@ public class ListingAuditor {
             }
         }
         List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
-        int errors = (int) kept.stream().filter(f -> f.level().weight() == 3).count();
-        int warnings = (int) kept.stream().filter(f -> f.level().weight() == 2).count();
+        boolean[] mergedKept = mergedAway(kept);
+        int errors = count(kept, mergedKept, 3);
+        int warnings = count(kept, mergedKept, 2);
         State state = errors > 0 ? State.ERROR : warnings > 0 ? State.WARNING : !trademarkRan ? State.INCOMPLETE : State.CLEAN;
         return new Draft(kept, trademarkRan, reason, state, texts);
     }
@@ -438,6 +464,47 @@ public class ListingAuditor {
             case WARNING -> Level.WARNING;
             case ERROR -> Level.ERROR;
         };
+    }
+
+    // ------------------------------------------------------------------ the requirements of the account's template (ADR-071)
+
+    /**
+     * The findings of the three rules made from the template's own requirements, from the stored requirements of its version (never from the file): a required
+     * column left empty, a value outside the column's list, a conditional column left empty. The level of each is the project's (default ERROR, ERROR, OFF).
+     * Nothing is added when the template has no requirements, and the level of a rule the project turned off is not reported.
+     */
+    private void templateFindings(Env env, Listing listing, List<NewFinding> found) {
+        if (env.requirements == null) {
+            return;
+        }
+        found.addAll(TemplateChecks.evaluate(env.requirements, env.template, listing, ruleId -> templateLevel(env, ruleId)));
+    }
+
+    /** The level a rule of the pack {@code template-requirements} has in this run: the project's profile when there is one, else the default of the rule. */
+    private static Level templateLevel(Env env, String ruleId) {
+        RuleLevel own = TemplateFinding.CONDITIONAL_REVIEW.equals(ruleId) ? RuleLevel.OFF : RuleLevel.ERROR;
+        RuleLevel level = env.profile == null ? own : env.profile.level(TemplateFinding.PACK, env.marketplace.name(), ruleId).orElse(own);
+        return switch (level) {
+            case OFF -> null;
+            case INFO -> Level.INFO;
+            case WARNING -> Level.WARNING;
+            case ERROR -> Level.ERROR;
+        };
+    }
+
+    /** The legacy {@code required_fields} findings that the template's own finding of the same field says again: counted once (ADR-071 §5). */
+    private static boolean[] mergedAway(List<NewFinding> findings) {
+        return TemplateMerge.mergedAway(findings, NewFinding::ruleId, NewFinding::field, f -> f.level().weight());
+    }
+
+    private static int count(List<NewFinding> findings, boolean[] merged, int weight) {
+        int total = 0;
+        for (int i = 0; i < findings.size(); i++) {
+            if (!merged[i] && findings.get(i).level().weight() == weight) {
+                total++;
+            }
+        }
+        return total;
     }
 
     // ------------------------------------------------------------------ the comparison with the original (ADR-039 §4)

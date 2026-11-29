@@ -50,15 +50,35 @@ public class WorkspaceDataCommands {
     public static final String USAGE = """
               workspace export --client=<id|name> [--out=<dir>] [--include-deleted]   (ADR-059: TSV per template version with the full JSON, template files, manifest)
               workspace purge --client=<id|name> [--confirm=<code>]   (ADR-059: deletes every workspace row of the client; run once to see the counts and the code)
+              workspace template requirements --file=<template> [--sheet=<name>] [--field-row=<n>]   (ADR-071: report what the workspace understands of a template file — the definition sheet, the levels, the lists of valid values — and how much; touches no database)
+              workspace template requirements --client=<id|name> [--template=<id>] [--refresh]   (ADR-071: the stored requirements of the client's Amazon templates; --refresh reads the file again and keeps the marks made by hand; needs listing-guard.workspace.template-requirements.enabled)
               workspace roundtrip --file=<template> [--sheet=<name>] [--field-row=<n>] [--clone-to=<template 2>] [--simulate-changed=<sku,sku>] [--simulate-stopped=<sku,sku>] [--simulate-no-parent] [--simulate-update=<text>] [--simulate-delete=<text>]   (ADR-063: export the file again into a temporary folder and report every difference; ADR-070: also make the file of an export of only the new or changed rows; touches no database)
             """;
+
+    /** The requirements of the templates (ADR-071); absent while the flag is off. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements;
+    private com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementProperties requirementProperties =
+            com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementProperties.defaults();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRequirements(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> service,
+                         org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementProperties> properties) {
+        this.requirements = service;
+        com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementProperties bound = properties.getIfAvailable();
+        if (bound != null) {
+            this.requirementProperties = bound;
+        }
+    }
 
     /** The workspace tables in delete order (children first). */
     static final List<String> TABLES = List.of("workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
             "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
-            "workspace_export_log", "workspace_template", "workspace_import_stage", "workspace_account",
+            "workspace_export_log",
+            // ADR-071 (V68): the requirements of a template point at the template, the events and the rows before the set
+            "workspace_template_requirement_event", "workspace_template_requirement", "workspace_template_requirement_set",
+            "workspace_template", "workspace_import_stage", "workspace_account",
             // ADR-070 (V67): the counters of the numbers of the sets point at a brand and a project
             "workspace_sku_counter",
             // ADR-066 (V63): the brands and projects come after the accounts that point to them
@@ -105,11 +125,53 @@ public class WorkspaceDataCommands {
             }
             return;
         }
+        if ("template".equals(args.get(1))) {
+            templateCommand(args, arguments);
+            return;
+        }
         Client client = client(option(arguments, "client"));
         switch (args.get(1)) {
             case "export" -> export(client, option(arguments, "out"), arguments.containsOption("include-deleted"));
             case "purge" -> purge(client, option(arguments, "confirm"));
             default -> throw new IllegalArgumentException("Unknown workspace command '" + args.get(1) + "'.\n" + USAGE);
+        }
+    }
+
+    /** {@code workspace template requirements} (ADR-071 §3): the report of a file on this computer, or the stored requirements of a client's templates. */
+    private void templateCommand(List<String> args, ApplicationArguments arguments) {
+        if (args.size() < 3 || !"requirements".equals(args.get(2))) {
+            throw new IllegalArgumentException("Usage:\n" + USAGE);
+        }
+        if (arguments.containsOption("file")) {
+            try {
+                com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementsReport.ofFile(option(arguments, "file"), option(arguments, "sheet"),
+                        option(arguments, "field-row"), requirementProperties, out);
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("The file cannot be read: " + e.getMessage(), e);
+            }
+            return;
+        }
+        var service = requirements == null ? null : requirements.getIfAvailable();
+        if (service == null) {
+            throw new IllegalArgumentException("The stored requirements need listing-guard.workspace.template-requirements.enabled=true. To check a template file without the database, use --file=<template>.");
+        }
+        Client client = client(option(arguments, "client"));
+        String wanted = option(arguments, "template");
+        boolean refresh = arguments.containsOption("refresh");
+        int shown = 0;
+        for (var template : service.amazonTemplates(client.getId())) {
+            if (wanted != null && !template.id().toString().equalsIgnoreCase(wanted.strip())) {
+                continue;
+            }
+            shown++;
+            if (refresh) {
+                service.refresh(client.getId(), template.id(), null);
+            }
+            com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementsReport.ofSnapshot(template,
+                    service.fresh(client.getId(), template.id()).orElse(null), out);
+        }
+        if (shown == 0) {
+            out.println(wanted == null ? "The client has no Amazon template." : "No Amazon template of this client has this id.");
         }
     }
 
@@ -280,6 +342,10 @@ public class WorkspaceDataCommands {
         if (writeSkuCounters(clientId, directory)) {
             manifest.put("sku_counters", "sku-counters.json");
         }
+        // the requirements of the templates (ADR-071): the levels, the marks made by hand with their reasons and the history; a workspace that never read one has no file
+        if (writeTemplateRequirements(clientId, emails, directory)) {
+            manifest.put("template_requirements", "template-requirements.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -420,6 +486,65 @@ public class WorkspaceDataCommands {
     }
 
     /** The counters of the numbers of the sets in {@code sku-counters.json} (ADR-070): project, brand code, month and the next number. No file when there is none. */
+    /**
+     * The requirements of each template version (ADR-071): how much of it was read, the level and the word of the file of each column that has one, the marks of people with
+     * their reasons, the size of each list of valid values (not the values), and the history. The words of the file and of the people; no text of any listing.
+     */
+    private boolean writeTemplateRequirements(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        var sets = root.putArray("templates");
+        jdbc.query("SELECT s.template_id, a.name AS account, t.version AS template_version, s.version, s.status, s.column_count, s.with_level, s.unmatched, s.unknown, "
+                + "s.with_list, s.definition_sheet FROM workspace_template_requirement_set s JOIN workspace_template t ON t.id = s.template_id AND t.client_id = s.client_id "
+                + "JOIN workspace_account a ON a.id = t.account_id AND a.client_id = t.client_id WHERE s.client_id = ? ORDER BY a.name, t.version", rs -> {
+            ObjectNode set = sets.addObject().put("account", rs.getString("account")).put("templateVersion", rs.getInt("template_version"))
+                    .put("requirementsVersion", rs.getInt("version")).put("status", rs.getString("status")).put("columns", rs.getInt("column_count"))
+                    .put("withLevel", rs.getInt("with_level")).put("unmatched", rs.getInt("unmatched")).put("unknown", rs.getInt("unknown"))
+                    .put("withList", rs.getInt("with_list"));
+            if (rs.getString("definition_sheet") != null) {
+                set.put("definitionSheet", rs.getString("definition_sheet"));
+            }
+            UUID templateId = rs.getObject("template_id", UUID.class);
+            var columns = set.putArray("columns");
+            jdbc.query("SELECT column_key, level, source, raw_text, applies_to_parent, reason, needs_confirm, updated_by, jsonb_array_length(valid_values) AS values_count "
+                    + "FROM workspace_template_requirement WHERE client_id = ? AND template_id = ? ORDER BY column_index", r -> {
+                ObjectNode column = columns.addObject().put("column", r.getString("column_key")).put("source", r.getString("source"))
+                        .put("appliesToParent", r.getBoolean("applies_to_parent")).put("needsConfirm", r.getBoolean("needs_confirm"));
+                for (String name : new String[] {"level", "raw_text", "reason"}) {
+                    if (r.getString(name) != null) {
+                        column.put(name, r.getString(name));
+                    }
+                }
+                UUID by = r.getObject("updated_by", UUID.class);
+                if (by != null && "MANUAL".equals(r.getString("source"))) {
+                    column.put("by", emails.getOrDefault(by, by.toString()));
+                }
+                if (r.getObject("values_count") != null) {
+                    column.put("validValues", r.getInt("values_count"));
+                }
+            }, clientId, templateId);
+            var events = set.putArray("events");
+            jdbc.query("SELECT kind, column_key, level_from, level_to, reason, requirement_version, by_account, at FROM workspace_template_requirement_event "
+                    + "WHERE client_id = ? AND template_id = ? ORDER BY id", r -> {
+                ObjectNode event = events.addObject().put("kind", r.getString("kind")).put("version", r.getInt("requirement_version"))
+                        .put("at", String.valueOf(r.getObject("at", java.time.OffsetDateTime.class)));
+                for (String name : new String[] {"column_key", "level_from", "level_to", "reason"}) {
+                    if (r.getString(name) != null) {
+                        event.put(name, r.getString(name));
+                    }
+                }
+                UUID by = r.getObject("by_account", UUID.class);
+                if (by != null) {
+                    event.put("by", emails.getOrDefault(by, by.toString()));
+                }
+            }, clientId, templateId);
+        }, clientId);
+        if (sets.isEmpty()) {
+            return false;
+        }
+        Files.writeString(directory.resolve("template-requirements.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
     private boolean writeSkuCounters(UUID clientId, Path directory) throws IOException {
         ObjectNode root = mapper.createObjectNode();
         var counters = root.putArray("sku_counters");

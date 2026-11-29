@@ -22,7 +22,9 @@ public record RuleEntry(String key, String pack, String marketplace, String rule
         /** a quality rule of Listing Guard (ADR-039), not the marketplace's policy */
         INTERNAL,
         /** a rule of the trademark scanner: its level is the scanner's */
-        TRADEMARK
+        TRADEMARK,
+        /** a rule made from the account's own Amazon template (ADR-071): its source is the template file, taken as verified */
+        TEMPLATE
     }
 
     public boolean locked() {

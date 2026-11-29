@@ -58,7 +58,9 @@
     <p class="lg-text-muted lg-small" th:if="${!panel.draft and !panel.stale and panel.checkedAt != null}" th:text="#{cmp.findings.checked(${panel.checkedAt})}"></p>
     <p class="lg-banner lg-banner--warning" th:unless="${panel.trademarkRan}" th:text="#{cmp.findings.partial}"></p>
     <p class="lg-text-muted" id="findings-none" th:if="${panel.empty()}" th:text="${panel.trademarkRan} ? #{cmp.findings.none} : #{cmp.findings.none.partial}"></p>
-    <div class="lg-fpanel__group" th:each="group : ${panel.groups}" th:attr="data-field=${group.field}">
+    <th:block th:each="pass : ${ {false, true} }">
+    <h3 class="lg-fpanel__section" th:if="${pass and panel.hasTemplate()}" th:text="#{cmp.findings.template}"></h3>
+    <div class="lg-fpanel__group" th:each="group : ${panel.groups}" th:if="${group.template == pass}" th:attr="data-field=${group.field},data-template=${group.template}">
         <h3 class="lg-fpanel__field"><span th:text="${group.label}"></span></h3>
         <ul class="lg-plain">
             <li class="lg-fentry" th:each="entry : ${group.entries}" th:classappend="${entry.merged()} ? 'lg-fentry--merged'" th:attr="data-merged=${entry.merged()}">
@@ -79,6 +81,7 @@
             </li>
         </ul>
     </div>
+    </th:block>
 </section>
 
 <!-- The findings under one input of the editor (ADR-068): a line for each entry, in a word and a shape, so the person sees what is wrong where they type. id: the id of the input;

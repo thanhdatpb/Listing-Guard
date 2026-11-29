@@ -49,6 +49,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
@@ -116,6 +117,13 @@ public class ConsoleWorkspaceListingController {
     private final ObjectProvider<AuditStore> auditStore;
     private final ObjectProvider<WorkspaceFindingFeedback> findingFeedback;
     private final ObjectProvider<DraftChecker> draftChecker;
+    /** The requirements of the templates (ADR-071); absent while they are off, and then the page is what it was. */
+    private ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRequirements(ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements) {
+        this.requirements = requirements;
+    }
     private final ListingPageProperties properties;
     private final Pattern optionPattern;
     private final Clock clock;
@@ -264,8 +272,14 @@ public class ConsoleWorkspaceListingController {
                 : comparison.of(actor.clientId(), listing, template, account).orElse(null);
         ListingEditor.Layout layout = editor.layout(template, account, listing.data(), false);
         EditorLimits limits = views.limits(account, listing);
-        List<GroupView> groups = views.groups(layout, typed, compared, limits, labels, account, canEdit);
-        List<FieldView> passthrough = views.fieldViews("p", layout.passthrough(), typed, compared, null, canEdit, 0);
+        // ADR-071: what the template's requirements say about its columns (which are required, which offer a list); null while they are off
+        TemplateHints hints = TemplateHints.of(requirements == null ? null : requirements.getIfAvailable(), actor.clientId(), template, messages);
+        List<GroupView> groups = views.groups(layout, typed, compared, limits, labels, account, canEdit, hints);
+        List<FieldView> passthrough = views.fieldViews("p", layout.passthrough(), typed, compared, null, canEdit, 0, hints);
+        if (hints != null) {
+            model.addAttribute("hasLists", Stream.concat(groups.stream().flatMap(g -> g.fields().stream()), passthrough.stream()).anyMatch(f -> f.listId() != null));
+            model.addAttribute("passthroughOpen", passthrough.stream().anyMatch(f -> f.required() && (f.value() == null || f.value().isBlank())));
+        }
 
         // the audit, the project's profile and the gate are each read once for the page (ADR-068 §8)
         WorkspaceAuditViews audit = auditViews.getIfAvailable();
@@ -278,7 +292,7 @@ public class ConsoleWorkspaceListingController {
                 profile == null ? null : profile.version(), profile != null);
         FindingsPanel panel = null;
         if (audit != null) {
-            java.util.function.Function<String, FindingsPanel.Binding> bindings = bindings(groups);
+            java.util.function.Function<String, FindingsPanel.Binding> bindings = bindings(groups, passthrough, template);
             if (draft != null && draft.valid()) {
                 List<StoredFinding> found = new ArrayList<>();
                 for (int i = 0; i < draft.findings().size(); i++) {
@@ -288,7 +302,7 @@ public class ConsoleWorkspaceListingController {
                         audit.state(draft.state()), draft.trademarkRan());
             } else if (stored != null) {
                 List<StoredFinding> found = storedFindings;
-                boolean current = stored.inputHash().equals(AuditHasher.input(listing.fields()));
+                boolean current = stored.inputHash().equals(statusService.inputHash(actor.clientId(), listing));
                 panel = audit.panel(listing, account, stored.inputHash(), found, bindings, profile, false, !current,
                         ConsoleDates.dateTime(messages, stored.auditedAt()), audit.state(stored.state()), stored.trademarkRan());
             }
@@ -384,10 +398,21 @@ public class ConsoleWorkspaceListingController {
     }
 
     /** Where the input of a field is: {@code title} to the input of the title; {@code bullet_points[1]} to the second input of the bullets that has text. */
-    private static java.util.function.Function<String, FindingsPanel.Binding> bindings(List<GroupView> groups) {
+    private static java.util.function.Function<String, FindingsPanel.Binding> bindings(List<GroupView> groups, List<FieldView> passthrough, Template template) {
         Map<String, GroupView> byTarget = new LinkedHashMap<>();
         groups.forEach(g -> byTarget.putIfAbsent(g.target(), g));
         return path -> {
+            if (path.startsWith("col:")) {
+                // ADR-071: a finding of the template's requirements in a column that has no standard field is the input of that column
+                try {
+                    int index = Integer.parseInt(path.substring(4));
+                    String key = template.columns().stream().filter(c -> c.index() == index).map(c -> c.key()).findFirst().orElse(null);
+                    return Stream.concat(groups.stream().flatMap(g -> g.fields().stream()), passthrough.stream()).filter(f -> f.key().equals(key)).findFirst()
+                            .map(f -> new FindingsPanel.Binding(f.id(), false)).orElse(null);
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+            }
             int bracket = path.indexOf('[');
             String base = bracket < 0 ? path : path.substring(0, bracket);
             GroupView group = byTarget.get(base);

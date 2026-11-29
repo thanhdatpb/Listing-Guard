@@ -7,6 +7,8 @@ import com.thanhdatpb.listingguard.api.feedback.FeedbackTarget;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleEntry;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditEnabled;
@@ -140,9 +142,9 @@ public class WorkspaceAuditViews {
             boolean inText = f.field() != null && texts.containsKey(f.field());
             boolean marked = fields.stream().anyMatch(field -> field.segments().stream().anyMatch(s -> s.finding() == index));
             rows.add(new FindingRow(i + 1, tip(i), f.level().name().toLowerCase(Locale.ROOT), f.level().code(), WorkspaceHighlights.severity(f.level().code()),
-                    messages.get("reaudit.level." + f.level().code()), f.field() == null ? "" : fieldLabel(f.field()), f.mark(),
+                    messages.get("reaudit.level." + f.level().code()), f.field() == null ? "" : fieldLabel(f), f.mark(),
                     messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), f.serial(), f.tsdrUrl(),
-                    f.isNew(), marked, f.message(), f.suggestion(), inText, ruleSource, levelNote));
+                    f.isNew(), marked, text(f), f.suggestion(), inText, ruleSource, levelNote));
         }
         StoredAudit a = audit.get();
         return Optional.of(new Detail(state(a.state()), ConsoleDates.dateTime(messages, a.auditedAt()), a.trademarkRan(), a.catalogVersion(), fields,
@@ -153,11 +155,19 @@ public class WorkspaceAuditViews {
     private String[] describe(StoredFinding f, SellerAccount account, RuleProfiles.View profile, RuleCatalog rules, FindingSources findingSources) {
         String ruleSource = null;
         String levelNote = null;
+        // ADR-071: a finding of the template's own requirements always says where it comes from, with the profiles on or off
+        Optional<TemplateFinding> fromTemplate = TemplateFinding.PACK.equals(f.pack()) ? TemplateFinding.decode(f.message()) : Optional.empty();
+        if (fromTemplate.isPresent()) {
+            ruleSource = templateSource(fromTemplate.get());
+        }
         if (rules != null && f.source() == com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source.RULE) {
-            String market = RuleCatalog.LISTING_PACK.equals(f.pack()) ? account.marketplace().name() : RuleCatalog.ANY;
+            String market = RuleCatalog.LISTING_PACK.equals(f.pack()) || RuleCatalog.TEMPLATE_PACK.equals(f.pack()) ? account.marketplace().name() : RuleCatalog.ANY;
             RuleEntry entry = rules.find(f.pack(), market, f.ruleId()).orElse(null);
             if (entry != null && !entry.locked()) {
-                if (entry.kind() == RuleEntry.Kind.INTERNAL) {
+                if (entry.kind() == RuleEntry.Kind.TEMPLATE) {
+                    // the source is the file (or the person) and was said above
+                    ruleSource = ruleSource == null ? messages.get("rules.source.template") : ruleSource;
+                } else if (entry.kind() == RuleEntry.Kind.INTERNAL) {
                     ruleSource = messages.get("rules.source.internal");
                 } else {
                     String line = findingSources == null ? null : findingSources.listingRule(market, f.ruleId());
@@ -207,9 +217,12 @@ public class WorkspaceAuditViews {
         int number = 0;
         int errors = 0;
         int warnings = 0;
-        for (StoredFinding f : findings) {
-            errors += f.level().weight() == 3 ? 1 : 0;
-            warnings += f.level().weight() == 2 ? 1 : 0;
+        // a legacy "required field" that the template's own finding of the same field says again is counted once (ADR-071 §5)
+        boolean[] merged = TemplateMerge.mergedAway(findings, StoredFinding::ruleId, StoredFinding::field, f -> f.level().weight());
+        for (int i = 0; i < findings.size(); i++) {
+            StoredFinding f = findings.get(i);
+            errors += !merged[i] && f.level().weight() == 3 ? 1 : 0;
+            warnings += !merged[i] && f.level().weight() == 2 ? 1 : 0;
         }
         for (Map.Entry<String, List<Integer>> field : FindingsPanel.byField(findings).entrySet()) {
             String path = field.getKey();
@@ -223,7 +236,7 @@ public class WorkspaceAuditViews {
                     FeedbackTarget target = addressable && FeedbackTarget.WORKSPACE_PACKS.contains(f.pack())
                             ? FeedbackTarget.workspace(f.pack(), listing.id(), f.position(), inputHash) : null;
                     items.add(new FindingsPanel.Item(++number, f.level().name().toLowerCase(Locale.ROOT), WorkspaceHighlights.severity(f.level().code()),
-                            messages.get("reaudit.level." + f.level().code()), path.isEmpty() ? "" : fieldLabel(path), f.message(), f.suggestion(), f.mark(),
+                            messages.get("reaudit.level." + f.level().code()), path.isEmpty() ? "" : fieldLabel(f), text(f), f.suggestion(), f.mark(),
                             messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), described[0], described[1],
                             f.isNew() && !draft, f.serial(), f.tsdrUrl(), target));
                 }
@@ -231,10 +244,50 @@ public class WorkspaceAuditViews {
                 boolean place = !stale && binding != null && !binding.whole() && head.hasSpan() && FindingsPanel.marks(head);
                 entries.add(new FindingsPanel.Entry(List.copyOf(items), place ? head.spanStart() : null, place ? head.spanEnd() : null));
             }
-            groups.add(new FindingsPanel.Group(path, path.isEmpty() ? messages.get("workspace.page.findings.general") : fieldLabel(path),
-                    binding == null ? null : binding.inputId(), binding != null && binding.whole(), List.copyOf(entries)));
+            boolean ofTemplate = field.getValue().stream().anyMatch(index -> TemplateFinding.PACK.equals(findings.get(index).pack()));
+            groups.add(new FindingsPanel.Group(path, path.isEmpty() ? messages.get("workspace.page.findings.general") : fieldLabel(findings.get(field.getValue().get(0)), path),
+                    binding == null ? null : binding.inputId(), binding != null && binding.whole(), List.copyOf(entries), ofTemplate));
         }
         return new FindingsPanel(draft, stale, checkedAt, state, errors, warnings, trademarkRan, List.copyOf(groups), findings.size());
+    }
+
+    // ------------------------------------------------------------------ the findings of the template's requirements (ADR-071 §6)
+
+    /** The sentence of a finding in the language of the request: the text of a finding of the template's pack is made from its facts, any other is the stored text. */
+    String text(StoredFinding f) {
+        Optional<TemplateFinding> facts = TemplateFinding.PACK.equals(f.pack()) ? TemplateFinding.decode(f.message()) : Optional.empty();
+        if (facts.isEmpty()) {
+            return f.message();
+        }
+        TemplateFinding t = facts.get();
+        // the message of each rule is the key "workspace.tpl.finding." and its id; the column and the word of the file are its arguments
+        return messages.get("workspace.tpl.finding." + t.rule(), t.column(), t.raw() == null ? "—" : t.raw());
+    }
+
+    /** Where a requirement comes from: "Template X v3, sheet S, chữ gốc 'Required'", or the person's mark and its reason. */
+    String templateSource(TemplateFinding t) {
+        String name = t.template() == null || t.template().isBlank() ? "—" : t.template();
+        String version = String.valueOf(t.version());
+        if (t.manual()) {
+            return messages.get("workspace.tpl.source.manual", t.by() == null ? "—" : t.by(), t.reason() == null ? "" : t.reason());
+        }
+        String sheet = t.sheet() == null || t.sheet().isBlank() ? "—" : t.sheet();
+        if (TemplateFinding.INVALID_VALUE.equals(t.rule())) {
+            return messages.get("workspace.tpl.source.list", name, version, sheet);
+        }
+        return messages.get("workspace.tpl.source.read", name, version, sheet, t.raw() == null ? "—" : t.raw());
+    }
+
+    /** The label of a finding's field: the header of the column for a finding that has no standard field ({@code col:3}), else the label of the field. */
+    String fieldLabel(StoredFinding f) {
+        return fieldLabel(f, f.field());
+    }
+
+    String fieldLabel(StoredFinding f, String path) {
+        if (path != null && path.startsWith("col:")) {
+            return TemplateFinding.decode(f.message()).map(TemplateFinding::column).orElse(path);
+        }
+        return fieldLabel(path);
     }
 
     private static String tip(int findingIndex) {

@@ -73,6 +73,14 @@ Mỗi project của HappyC đặt SKU một kiểu; hỏi lead của project **m
    sàn có nhận dòng parent kèm child đổi đều **chưa được xác minh**.
 6. **Phân quyền.** Thêm child cần quyền nhập vào tài khoản (SELLER/LEAD của project cần nằm trong `LISTING_GUARD_WORKSPACE_IMPORT_ROLES`); xuất cần quyền xuất (`export.permission` của project). Kiểm tra: một seller thêm 2 child và xuất phần đã đổi ở bộ của mình.
 
+**5e. Kiểm độ phủ yêu cầu của template (khi bật `LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_ENABLED=true`, [ADR-071](adr/ADR-071-template-requirements-required-columns-and-valid-values.md)).** Làm **trước** khi bật cờ và sau 5a (đã có template của từng tài khoản Amazon):
+
+1. Trên PC, với file template **thật** của từng tài khoản: `docker compose ... admin workspace template requirements --file=/data/<template>.xlsm [--field-row=3]`. Lệnh chỉ đọc file, không ghi DB.
+2. Đọc báo cáo: có **sheet định nghĩa** không; bao nhiêu cột **có mức**, bao nhiêu **không ghép được** hoặc **Chưa rõ**; danh sách nào **không đọc được**. Đối chiếu vài cột bạn biết chắc (ví dụ cột `item_type_keyword`) với file Excel.
+3. Nếu độ phủ thấp, **đừng bật cờ cho tài khoản đó**: gửi lại báo cáo (không cần gửi file) để chỉnh tên sheet/tiêu đề cấu hình, hoặc chuẩn bị **đánh dấu tay** các cột chắc chắn.
+4. Bật cờ rồi mở **Tài khoản và template → Yêu cầu** của từng template, bấm **Đọc từ file** (hoặc `workspace template requirements --client=... --refresh`), xem lại thanh độ phủ và bảng cột, đánh dấu tay cột thiếu kèm lý do. Cột "Chưa rõ" **không** bị báo lỗi.
+5. Ghi lại: số cột đọc được/tổng, số cột không ghép được, và có thấy listing "sạch" nào bỗng có Lỗi mới không (đó là điều mong đợi nếu cột bắt buộc đang trống).
+
 **6. Gửi hướng dẫn cho seller.** Gửi [hướng dẫn một trang](pilot-seller-guide.md) và địa chỉ pilot. Nhắc seller ba điều: bảng chỉ cần cột `SKU`, `Title`, `Description`, `Tags` (kiểm nội dung);
 **Đạt (nội dung)** chưa phải sẵn sàng đăng; liên kết **Giải thích kết quả** ở trang kết quả nói rõ ý nghĩa và lời miễn trừ.
 

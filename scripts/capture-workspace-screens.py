@@ -31,6 +31,12 @@ themes, in Vietnamese and at 390 px: workspace-variations-<name>-<theme>. With "
 OFF: workspace-variations-before-family. When LG_AXE_PATH names a copy of axe-core (not in the repository: install it in the session), every page of the run is also checked with it and a serious or
 critical violation fails the run.
 
+With "templateRequirements": true in the manifest (TemplateRequirementsBrowserIntegrationTest, ADR-071) an OWNER reads the tab "Yêu cầu của template" of a template read in full, in part, with no definition sheet, with no
+file, never read and with a file that cannot be read, filters its columns, marks one by hand in the drawer (Esc closes it and gives the focus back) and finds the notice that counts the listings audited again; a SELLER
+reads the tab with no button of a change, and works on a family whose template requires three columns (the mark on the header with its source, the cell of an empty required column marked as an error, the group "Template"
+of the summary, the filter "only the rows that miss a required column", the list of valid values as a choice that still takes a pasted value and says at once that it is not in the list) and on a listing of its own, in both themes,
+in Vietnamese and at 390 px: tplreq-<name>-<theme>.
+
 With "menu": true in the manifest (ConsoleMenuBrowserBase, ADR-064) it takes only the menu of the Console in its mode ("mode": "classic" or "workspace") for an ADMIN and a
 MEMBER, in both themes, and checks which entries and which paths the mode shows: console-menu-<mode>-<role>-<theme>.png (English; the Vietnamese menu is held by
 ConsoleWorkspaceModeTest).
@@ -1035,6 +1041,216 @@ def inspect(page, manifest, folder, theme):
     etsy_copy_screen(page, manifest, folder, theme)
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------- template requirements (ADR-071)
+
+
+def template_requirements_owner_screens(page, manifest, folder, theme, drive):
+    """An OWNER reads the tab "Yêu cầu của template" of each state of a template (ADR-071 §7). With drive (the last run) the drawer is driven and one column is marked by hand, so it is the last."""
+    templates = manifest["templates"]
+
+    def open_tab(key, language="en"):
+        response = page.goto(f"{WORKSPACE}/templates/{templates[key]}/requirements?lang={language}", wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"The tab of the requirements failed: {key} ({None if response is None else response.status})")
+        expect(page.locator("main#template-requirements")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        set_theme(page, theme)
+
+    # read in full: the bar says so in a word, no warning
+    open_tab("complete")
+    expect(page.locator("#req-bar")).to_have_attribute("data-state", "complete")
+    expect(page.locator("#req-bar")).to_contain_text("Read 8/8 columns")
+    expect(page.locator("#req-bar")).to_contain_text("Complete")
+    expect(page.locator("#req-partial")).to_have_count(0)
+    expect(page.locator("#req-grid tbody tr")).to_have_count(8)
+    expect(page.locator('#req-grid tr[data-column="item_type_keyword"]')).to_contain_text("Required")
+    expect(page.locator('#req-grid tr[data-column="item_type_keyword"]')).to_contain_text("original word 'Required'")
+    expect(page.locator('#req-grid tr[data-column="size_name"]')).to_contain_text("List in sheet Template")
+    save_screen(page, folder, "tplreq-complete", theme)
+    save_screen(page, folder, "tplreq-complete-wide", theme, width=1440)
+    save_screen(page, folder, "tplreq-complete-narrow", theme, width=390)
+    axe_check(page, "the tab of a template read in full")
+
+    # read in part: the bar says "Partial", says why and lists what was not read
+    open_tab("partial")
+    expect(page.locator("#req-bar")).to_have_attribute("data-state", "partial")
+    expect(page.locator("#req-bar")).to_contain_text("Partial")
+    expect(page.locator("#req-partial")).to_be_visible()
+    expect(page.locator("#req-unreadable")).to_contain_text("cannot be read: 1")
+    expect(page.locator("#req-unmatched")).to_contain_text("Names in the definition sheet that match no column: 1")
+    page.locator("#req-unmatched summary").click()
+    expect(page.locator("#req-unmatched")).to_contain_text("search_term_extra")
+    expect(page.locator('#req-grid tr[data-column="item_name"]')).to_contain_text("Unclear")
+    save_screen(page, folder, "tplreq-partial", theme)
+    save_screen(page, folder, "tplreq-partial-narrow", theme, width=390)
+    axe_check(page, "the tab of a template read in part")
+
+    # no definition sheet: the empty state explains and offers the one way, the mark by hand
+    open_tab("empty")
+    expect(page.locator("#req-nodefinition")).to_be_visible()
+    expect(page.locator("#req-nodefinition")).to_contain_text("no definition sheet")
+    expect(page.locator("#req-mark-first")).to_be_visible()
+    expect(page.locator("#req-bar")).to_have_attribute("data-state", "partial")
+    save_screen(page, folder, "tplreq-empty", theme)
+    axe_check(page, "the tab of a template with no definition sheet")
+
+    # the template of the family has no file: said, and its marks are in the table with their reasons
+    open_tab("nofile")
+    expect(page.locator("#req-nofile")).to_contain_text("no original Excel file")
+    expect(page.locator('#req-grid tr[data-column="color_name"]')).to_contain_text("Marked by hand")
+    expect(page.locator('#req-grid tr[data-column="color_name"]')).to_contain_text("A colour is needed for the set")
+    save_screen(page, folder, "tplreq-nofile", theme)
+
+    # a template that was never read: an invitation with the one button
+    open_tab("never")
+    expect(page.locator("#req-never")).to_be_visible()
+    expect(page.locator("#req-read")).to_be_visible()
+    save_screen(page, folder, "tplreq-never", theme)
+
+    # a file that cannot be read: an alert with a sentence a person understands and a button to try again, no stack trace
+    open_tab("failed")
+    expect(page.locator("#req-failed")).to_have_attribute("role", "alert")
+    expect(page.locator("#req-failed")).to_contain_text("could not be read")
+    expect(page.locator("#req-retry")).to_be_visible()
+    expect(page.locator("main")).not_to_contain_text("Exception")
+    save_screen(page, folder, "tplreq-failed", theme)
+    axe_check(page, "the tab of a file that cannot be read")
+
+    # the same page in Vietnamese
+    open_tab("complete", "vi")
+    expect(page.locator("#req-bar")).to_contain_text("Đọc được 8/8 cột")
+    expect(page.locator("#req-bar")).to_contain_text("Đủ")
+    expect(page.locator("main")).not_to_contain_text("Required?")
+    save_screen(page, folder, "tplreq-complete-vi", theme)
+    if not drive:
+        return
+
+    # the filter keeps its state in the address and says so when no column has the level
+    open_tab("complete")
+    page.locator("#req-filters select[name=level]").select_option("REQUIRED")
+    expect(page.locator("#req-grid tbody tr")).to_have_count(5)
+    expect(page).to_have_url(re.compile(r"level=REQUIRED"))
+    page.locator("#req-filters select[name=level]").select_option("UNCLEAR")
+    expect(page.locator("#req-empty")).to_be_visible()
+    expect(page.locator("#req-empty")).to_contain_text("No column has this level")
+    page.locator("#req-filters select[name=level]").select_option("")
+    expect(page.locator("#req-grid tbody tr")).to_have_count(8)
+
+    # the drawer: Esc closes it and gives the focus back to the button that opened it
+    opener = page.locator('#req-grid tr[data-column="color_name"] [data-req-edit]')
+    opener.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#req-drawer")).to_be_visible()
+    expect(page.locator("#req-form [data-req-header]")).to_have_text("color_name")
+    expect(page.locator("#req-form [data-req-file]")).to_contain_text("Preferred")
+    page.keyboard.press("Escape")
+    expect(page.locator("#req-drawer")).not_to_be_visible()
+    expect(opener).to_be_focused()
+
+    # a mark needs a reason: the browser refuses an empty one; with one, the column is marked and the notice counts the listings audited again
+    opener.click()
+    page.locator("#req-level").select_option("REQUIRED")
+    page.locator("#req-reason").fill("Colour is needed in the title")
+    save_screen(page, folder, "tplreq-drawer", theme)
+    page.locator("#req-save").click()
+    expect(page.locator("#notice")).to_contain_text("Column color_name was marked Required")
+    expect(page.locator("#notice")).to_contain_text("listings will be audited again")
+    row = page.locator('#req-grid tr[data-column="color_name"]')
+    expect(row).to_have_attribute("data-source", "MANUAL")
+    expect(row).to_contain_text("Colour is needed in the title")
+    expect(page.locator("#req-manual")).to_have_text("1")
+    expect(page.locator("#req-history-table")).to_contain_text("Marked by hand")
+    save_screen(page, folder, "tplreq-marked", theme)
+
+
+def template_requirements_seller_screens(page, manifest, folder, theme, drive):
+    """A SELLER reads the tab with no button of a change, then works on the family and on the listing of its own (ADR-071 §7)."""
+    templates = manifest["templates"]
+    family = manifest["family"]
+    response = page.goto(f"{WORKSPACE}/templates/{templates['complete']}/requirements?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The tab of the requirements failed for a seller")
+    expect(page.locator("main#template-requirements")).to_be_visible()
+    set_theme(page, theme)
+    expect(page.locator("[data-req-edit]")).to_have_count(0)
+    expect(page.locator("#req-refresh")).to_have_count(0)
+    expect(page.locator("#req-drawer")).to_have_count(0)
+    save_screen(page, folder, "tplreq-readonly", theme)
+
+    # the grid of the family
+    response = page.goto(f"{WORKSPACE}/families/{family}?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The page of the family failed")
+    expect(page.locator("main#workspace-family")).to_be_visible()
+    set_theme(page, theme)
+    header = page.locator('#family-grid thead th[data-key="color_name"] .lg-fam-req')
+    expect(header).to_be_visible()
+    expect(header).to_have_attribute("title", re.compile(r"Marked by hand by .*: A colour is needed for the set"))
+    expect(page.locator('#family-grid thead th[data-key="item_name"] .lg-fam-req')).to_be_visible()
+    expect(page.locator('#family-grid thead th[data-key="item_sku"] .lg-fam-req')).to_have_count(0)
+    third, fourth = manifest["children"][2], manifest["children"][3]
+    # the empty required cell and the value outside the list are marked as errors, in a word and a shape
+    expect(page.locator(f"#row-{third} td.lg-fam-cell--severe")).to_have_count(1)
+    expect(page.locator(f"#row-{fourth} td.lg-fam-cell--severe")).to_have_count(1)
+    expect(page.locator(f"#row-{third} td.lg-fam-cell--severe .lg-fam-mark")).to_be_visible()
+    # the summary has a group "Template" with the number of cells missing, by column
+    expect(page.locator("#family-template-table")).to_contain_text("Missing color_name in 1 child(ren)")
+    expect(page.locator("#family-template-table")).to_contain_text("Value outside the list in size_name, in 1 child(ren)")
+    expect(page.locator("#family-rules-template")).to_have_text("Template")
+    # a column with a list is an input with a choice
+    expect(page.locator("datalist[id^=dl-]").first).to_be_attached()
+    first_color = page.locator(f'input[name="v.{manifest["children"][0]}.color_name"]')
+    expect(first_color).to_have_attribute("list", re.compile(r"dl-\d+"))
+    save_screen(page, folder, "tplreq-grid", theme)
+    save_screen(page, folder, "tplreq-grid-wide", theme, width=1440)
+    save_screen(page, folder, "tplreq-grid-narrow", theme, width=390)
+    axe_check(page, "the grid of the family with its requirements")
+
+    # the filter shows only the rows that miss a required column
+    page.locator("#family-missing-only").click()
+    expect(page.locator(f"#row-{third}")).to_be_visible()
+    expect(page.locator(f"#row-{manifest['children'][0]}")).to_be_hidden()
+    expect(page.locator("#family-missing-only")).to_have_attribute("aria-pressed", "true")
+    save_screen(page, folder, "tplreq-grid-filtered", theme)
+    page.locator("#family-missing-only").click()
+    expect(page.locator(f"#row-{manifest['children'][0]}")).to_be_visible()
+
+    if drive:
+        # a pasted value that is not in the list is said at once; a value in the list is not; nothing is saved
+        box = page.locator(f'input[name="v.{manifest["children"][0]}.color_name"]')
+        box.fill("Purple")
+        box.blur()
+        expect(box).to_have_attribute("aria-invalid", "true")
+        note = page.locator(f'#row-{manifest["children"][0]} .lg-fam-invalid')
+        expect(note).to_be_visible()
+        expect(note).to_contain_text("This value is not in the template's list")
+        save_screen(page, folder, "tplreq-grid-invalid", theme)
+        box.fill("Green")
+        box.blur()
+        expect(note).to_have_count(0)
+        expect(box).not_to_have_attribute("aria-invalid", "true")
+        # the test of unsaved text marks the cell as the audit does
+        box.fill("")
+        page.locator("#family-check").click()
+        expect(page.locator(f"#row-{manifest['children'][0]} td.lg-fam-cell--severe")).to_have_count(1, timeout=20000)
+
+    # the listing of its own
+    response = page.goto(f"{WORKSPACE}/listings/{manifest['solo']}?lang=en", wait_until="domcontentloaded")
+    if response is None or not response.ok:
+        raise RuntimeError("The page of the listing failed")
+    expect(page.locator("main")).to_be_visible()
+    set_theme(page, theme)
+    expect(page.locator("#listing-form .lg-fam-req").first).to_be_visible()
+    expect(page.locator("#findings-panel .lg-fpanel__section")).to_have_text("Template")
+    expect(page.locator("#findings-panel")).to_contain_text("is empty: the template requires it")
+    expect(page.locator("#findings-panel")).to_contain_text("is not in the template's list of valid values")
+    expect(page.locator("#findings-panel")).to_contain_text("Marked by hand by")
+    expect(page.locator("#edit-passthrough")).to_have_count(0)
+    save_screen(page, folder, "tplreq-listing", theme)
+    save_screen(page, folder, "tplreq-listing-narrow", theme, width=390)
+    axe_check(page, "the page of a listing with its requirements")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: capture-workspace-screens.py <manifest.json>")
@@ -1072,6 +1288,16 @@ def main():
                     # the driven run saves, so it is the last: the other theme sees the family as the seller found it
                     for theme in ("dark", "light"):
                         families_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("templateRequirements"):
+                # the owner reads and marks (the driven run, light, is the last: it changes the template), the seller reads the page, the grid and the listing
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    for theme in ("dark", "light"):
+                        template_requirements_seller_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    for theme in ("dark", "light"):
+                        template_requirements_owner_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
             elif manifest.get("variations"):
                 # the owner writes the patterns, the seller reads the page and the screens; the driven run (light) adds children and exports, so it is the last
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:

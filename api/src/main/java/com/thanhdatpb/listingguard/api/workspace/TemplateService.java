@@ -56,6 +56,15 @@ public class TemplateService {
         this.access = access;
     }
 
+    /** The reading of a template's requirements (ADR-071); absent while the flag is off, and then a new version does exactly what it did. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRequirements(
+            org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements) {
+        this.requirements = requirements;
+    }
+
     public TemplateService(WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, EtsyFields etsy,
                            StandardTargets targets, WorkspaceProperties properties) {
         this.accounts = accounts;
@@ -157,7 +166,13 @@ public class TemplateService {
         Template template = new Template(null, clientId, accountId, kind, 1, file.format().name(), name,
                 stored == null ? null : WorkspaceJson.sha256(stored), sheetName, fieldRow, firstDataRow, headerRows, columns, mapping, hash,
                 true, null);
+        var readsRequirements = requirements == null ? null : requirements.getIfAvailable();
+        Template previous = readsRequirements == null ? null : templates.current(clientId, accountId, kind).orElse(null);
         Template saved = templates.insert(template, stored);
+        if (readsRequirements != null) {
+            // ADR-071 §3: the requirements of the file are read once, here; a file that cannot be read is stored as such and never fails the upload
+            readsRequirements.onNewVersion(saved, stored, previous);
+        }
         log.info("Workspace template version {} of kind {} created for account {} of client {}", saved.version(), kind, accountId, clientId);
         return saved;
     }

@@ -82,11 +82,11 @@ class ConsoleFamilyQueryBudgetTest {
     @MockitoBean
     JavaMailSender mailSender;
 
-    private record World(ConsoleUser owner, UUID parent, UUID lastChild) {
+    record World(ConsoleUser owner, UUID parent, UUID lastChild, UUID client, UUID template) {
     }
 
     /** A family of a parent and {@code children} children in an Amazon account, written the way the seed of the performance data writes it. */
-    private World world(int children, boolean audited) throws Exception {
+    World world(int children, boolean audited) throws Exception {
         Client client = provisioning.createClient("fq" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
         ConsoleUser owner = new ConsoleUser("owner-" + UUID.randomUUID() + "@example.test", client.getId());
         ConsoleAccount person = people.saveAndFlush(new ConsoleAccount(owner.email(), client.getId(), ConsoleRole.OWNER));
@@ -154,10 +154,10 @@ class ConsoleFamilyQueryBudgetTest {
                 }
             }
         }
-        return new World(owner, parent, last);
+        return new World(owner, parent, last, client.getId(), template);
     }
 
-    private QueryCounter.Counted<MvcResult> page(ConsoleUser user, String path) throws Exception {
+    QueryCounter.Counted<MvcResult> page(ConsoleUser user, String path) throws Exception {
         // the first request warms what a process keeps; a budget is for the steady state
         mvc.perform(get(path).with(signedIn(user))).andReturn();
         QueryCounter.Counted<MvcResult> counted = QueryCounter.count(() -> mvc.perform(get(path).with(signedIn(user))).andReturn());

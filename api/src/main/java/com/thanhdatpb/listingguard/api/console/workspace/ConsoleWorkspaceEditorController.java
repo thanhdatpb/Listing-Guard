@@ -62,7 +62,14 @@ public class ConsoleWorkspaceEditorController {
 
     /** One input of the editor. {@code body} is what goes between the tags of a textarea (a first line break is added: a browser drops one). */
     public record FieldView(String key, String name, String id, String header, String value, String body, boolean readOnly, boolean multiline,
-                            boolean untouched, String counterMode, Integer limit, String limitText) {
+                            boolean untouched, String counterMode, Integer limit, String limitText, boolean required, String requiredTip, String listId,
+                            List<String> listValues) {
+
+        /** An input of before the template requirements (ADR-071): not required, no list. */
+        public FieldView(String key, String name, String id, String header, String value, String body, boolean readOnly, boolean multiline,
+                         boolean untouched, String counterMode, Integer limit, String limitText) {
+            this(key, name, id, header, value, body, readOnly, multiline, untouched, counterMode, limit, limitText, false, null, null, null);
+        }
     }
 
     public record GroupView(String target, String label, String hint, List<FieldView> fields) {

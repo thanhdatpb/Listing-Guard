@@ -83,6 +83,11 @@ class ConsoleComponentTemplateTest {
         FindingsPanel.Group loose = new FindingsPanel.Group("", "In general", null, false, List.of(new FindingsPanel.Entry(List.of(third), null, null)));
         context.setVariable("entries", entries);
         context.setVariable("panel", new FindingsPanel(false, false, "20 Nov", null, 1, 2, true, List.of(bound, whole, loose), 4));
+        FindingsPanel.Item missing = new FindingsPanel.Item(4, "error", "severe", "Error", "item_type_keyword", "Column \"<i>item_type_keyword</i>\" is empty", null, null, "Rule", "template_required_missing",
+                "Template <b>t.xlsx</b> v3, sheet Data Definitions, original word 'Required'", null, false, null, null, null);
+        FindingsPanel.Group other = new FindingsPanel.Group("title", "Title", "title-one", false, entries, false);
+        FindingsPanel.Group ofTemplate = new FindingsPanel.Group("col:5", "item_type_keyword", null, false, List.of(new FindingsPanel.Entry(List.of(missing), null, null)), true);
+        context.setVariable("templatePanel", new FindingsPanel(false, false, "20 Nov", null, 2, 0, true, List.of(other, ofTemplate), 3));
         context.setVariable("draftPanel", new FindingsPanel(true, false, "10:41", null, 0, 0, false, List.of(), 0));
         List<String> days = List.of("Mon", "Tue", "Wed");
         List<ChartModel.Input> inputs = List.of(new ChartModel.Input("Checked", List.of(12L, 18L, 9L)), new ChartModel.Input("Held", List.of(2L, 5L, 1L)));
@@ -255,6 +260,31 @@ class ConsoleComponentTemplateTest {
         assertThat(html).contains("Nothing found in what was checked.").contains("The trademark part has not been fully checked");
         // the same words in Vietnamese
         assertThat(case_(render("vi"), "case-findings")).contains("Kiểm thử nội dung CHƯA LƯU (10:41).");
+    }
+
+    @Test
+    void theTemplateGroupOfTheFindingsPanelHasAHeadingOfItsOwnAndSaysWhereItComesFrom() {
+        String html = case_(render("en"), "case-template-findings");
+        // the findings of the template's requirements come after the others, under their own heading, and each says where it comes from, escaped
+        assertThat(count(html, "lg-fpanel__section")).isEqualTo(1);
+        assertThat(html.indexOf("data-template=\"false\"")).isLessThan(html.indexOf("lg-fpanel__section")).isLessThan(html.indexOf("data-template=\"true\""));
+        assertThat(html).contains(">Template</h3>").contains("data-rule=\"template_required_missing\"");
+        assertThat(html).contains("Template &lt;b&gt;t.xlsx&lt;/b&gt; v3, sheet Data Definitions, original word &#39;Required&#39;").doesNotContain("<b>t.xlsx");
+        assertThat(html).contains("Column &quot;&lt;i&gt;item_type_keyword&lt;/i&gt;&quot; is empty").doesNotContain("<i>item_type_keyword");
+        // a panel with no finding of the template has no such heading (the other panel of the case has none: it is not in this case)
+        assertThat(case_(render("en"), "case-findings")).doesNotContain("lg-fpanel__section");
+        assertThat(case_(render("vi"), "case-template-findings")).contains(">Template</h3>");
+    }
+
+    @Test
+    void aCoverageBarSaysItsStateInAWordNamesItsProgressAndReadsItsNumbers() {
+        String html = case_(render("en"), "case-coverage");
+        assertThat(count(html, "<progress")).isEqualTo(3);
+        assertThat(html).contains("id=\"cov-full\"").contains("data-state=\"complete\"").contains("data-state=\"partial\"").contains("data-state=\"none\"");
+        // the label of the progress is escaped text, the numbers are the ones given, and the state is a word in a chip of its kind
+        assertThat(html).contains("aria-label=\"" + TITLE_ESCAPED + "\"").contains("value=\"5\"").contains("max=\"8\"").contains("value=\"8\"");
+        assertThat(html).contains("lg-pill lg-pill--clean\">Complete<").contains("lg-pill lg-pill--warn\">Partial<").contains("lg-pill\">None yet<");
+        assertThat(html).contains("Read 8/8 columns").contains("Read 5/8 columns");
     }
 
     @Test
