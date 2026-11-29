@@ -129,7 +129,7 @@ public class ConsoleFamilyCustomizeController {
         List<UUID> targets = new ArrayList<>();
         int replaced = 0;
         for (FamilyCustomize.Row row : view.rows()) {
-            if (!row.id().equals(source) && (all || chosen.contains(row.id()))) {
+            if (!row.id().equals(source) && !row.parent() && (all || chosen.contains(row.id()))) {
                 targets.add(row.id());
                 if (row.has()) {
                     replaced++;

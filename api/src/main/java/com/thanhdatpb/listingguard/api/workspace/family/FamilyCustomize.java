@@ -120,7 +120,7 @@ public class FamilyCustomize {
     }
 
     /**
-     * Copies the customize row of {@code sourceId} to every other member (all) or to the members {@code targetIds} (the children that were chosen). Members that already
+     * Copies the customize row of {@code sourceId} to every other child (all) or to the children {@code targetIds} (the ones that were chosen); the parent is not a target. Members that already
      * have exactly that row are counted and not written. A member the person may not change is a {@code forbidden}: nothing is written.
      *
      * @throws WorkspaceException {@code customize.source} (the source has no row), {@code customize.none} (nothing to copy it to), {@code customize.template}, {@code forbidden}
@@ -139,7 +139,8 @@ public class FamilyCustomize {
         String skuKey = template.mapping().targets().entrySet().stream().filter(e -> "sku".equals(e.getValue())).map(Map.Entry::getKey).findFirst()
                 .orElseThrow(() -> new WorkspaceException("customize.template"));
         List<Listing> targets = new ArrayList<>();
-        for (Listing member : family.members()) {
+        for (Listing member : family.children()) {
+            // the parent row of a set is not customized with its children: "the whole set" is its children
             if (!member.id().equals(sourceId) && (all || targetIds.contains(member.id()))) {
                 targets.add(member);
             }

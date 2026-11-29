@@ -2,13 +2,28 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyVariations;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import com.thanhdatpb.listingguard.api.workspace.sku.SkuNumbers;
 import com.thanhdatpb.listingguard.api.workspace.sku.SkuPatterns;
+import com.thanhdatpb.listingguard.api.workspace.ImportModels.Params;
+import com.thanhdatpb.listingguard.api.workspace.TemplateService.SourceFile;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
+import com.thanhdatpb.listingguard.workspace.sheets.SheetGrid;
+import com.thanhdatpb.listingguard.workspace.sheets.SheetReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -98,6 +113,46 @@ abstract class VariationsBase extends FamilyBase {
     protected void cleanAgain(SellerAccount shop) {
         audit();
         jdbc.update("UPDATE workspace_listing_audit SET error_count = 0, warning_count = 0, new_count = 0, state = 'CLEAN', trademark_reason = 'RAN' WHERE account_id = ?", shop.id());
+    }
+
+    /** An Amazon Custom workbook: a line of settings, the field names (the SKU, a surface, a text) and the rows. */
+    protected static byte[] customFile(List<List<String>> data) {
+        try (XSSFWorkbook book = new XSSFWorkbook()) {
+            Sheet sheet = book.createSheet("Custom");
+            writeRow(sheet, 0, List.of("Custom settings"));
+            writeRow(sheet, 1, List.of("item_sku", "surface_name", "text_input_label"));
+            int row = 2;
+            for (List<String> cells : data) {
+                writeRow(sheet, row++, cells);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            book.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void writeRow(Sheet sheet, int index, List<String> cells) {
+        Row row = sheet.createRow(index);
+        for (int i = 0; i < cells.size(); i++) {
+            row.createCell(i).setCellValue(cells.get(i));
+        }
+    }
+
+    /** Imports the rows as the Amazon Custom template of the account and as its customize rows (the real import). */
+    protected void importCustom(World w, SellerAccount shop, List<List<String>> data) {
+        byte[] bytes = customFile(data);
+        SheetGrid grid = SheetReader.read(bytes, "Custom", properties.limits(false));
+        var view = imports.mappingView(admin(w.team()), shop.id(), TemplateKind.AMAZON_CUSTOM, grid, 2);
+        Map<Integer, String> targets = new LinkedHashMap<>();
+        view.columns().forEach(c -> {
+            if (!c.target().isEmpty()) {
+                targets.put(c.index(), c.target());
+            }
+        });
+        Params params = new Params(shop.id(), TemplateKind.AMAZON_CUSTOM, w.team().memberAccount().getId(), ListingStatus.DRAFT, "Custom", 2, 3, targets, Map.of(), Set.of(), Set.of());
+        imports.commit(admin(w.team()), params, grid, new SourceFile(SheetReader.detect(bytes, properties.limits(false)), "template-file", bytes), null);
     }
 
     /** Saves the listing with these columns changed, as the seller of the world does in the editor. */
