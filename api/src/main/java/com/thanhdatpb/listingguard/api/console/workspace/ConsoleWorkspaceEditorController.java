@@ -152,6 +152,14 @@ public class ConsoleWorkspaceEditorController {
 
     // ------------------------------------------------------------------ helpers
 
+    /** A new set whose SKU the person left empty (ADR-070 §2); null while the variations are off, and then a new listing is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.family.FamilyNew> familyNew;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFamilyNew(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.family.FamilyNew> familyNew) {
+        this.familyNew = familyNew;
+    }
+
     private Actor actor(ConsoleUser user) {
         return access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
@@ -340,7 +348,8 @@ public class ConsoleWorkspaceEditorController {
         account(actor, accountId);
         Map<String, String> typed = posted(params);
         try {
-            Listing created = editor.create(actor, accountId, typed);
+            com.thanhdatpb.listingguard.api.workspace.family.FamilyNew byPattern = familyNew == null ? null : familyNew.getIfAvailable();
+            Listing created = byPattern != null ? byPattern.create(actor, accountId, typed) : editor.create(actor, accountId, typed);
             redirect.addFlashAttribute("notice", messages.get("workspace.new.created"));
             return "redirect:/console/workspace/listings/" + created.id() + "/edit";
         } catch (WorkspaceException e) {
@@ -374,6 +383,10 @@ public class ConsoleWorkspaceEditorController {
             error = labels.error(e.code());
         }
         model.addAttribute("creating", true);
+        com.thanhdatpb.listingguard.api.workspace.family.FamilyNew byPattern = familyNew == null ? null : familyNew.getIfAvailable();
+        if (byPattern != null && byPattern.offers(actor, account)) {
+            model.addAttribute("skuPatternHint", true);
+        }
         model.addAttribute("account", account);
         model.addAttribute("marketplaceLabel", labels.marketplace(account.marketplace()));
         model.addAttribute("groups", groups);
@@ -461,6 +474,23 @@ public class ConsoleWorkspaceEditorController {
         }
     }
 
+    /** Whether the SKU patterns of the project of the target account can make the SKUs of this clone (ADR-070 §2): always false while the variations are off. */
+    private boolean projectSkus(Actor actor, UUID target, List<UUID> ids, boolean family) {
+        java.util.Optional<com.thanhdatpb.listingguard.api.workspace.CloneSkuPatterns> patterns = cloner.patterns();
+        if (patterns.isEmpty()) {
+            return false;
+        }
+        SellerAccount account = access.account(actor, target).orElse(null);
+        if (account == null || account.marketplace() != com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace.AMAZON) {
+            return false;
+        }
+        Map<UUID, Listing> found = access.listings(actor, ids);
+        boolean parents = found.values().stream().anyMatch(l -> l.parentSku() == null);
+        boolean children = found.values().stream().anyMatch(l -> l.parentSku() != null)
+                || family && found.values().stream().anyMatch(l -> l.role() == ListingRole.PARENT);
+        return patterns.get().available(actor.clientId(), account, parents, children);
+    }
+
     private ListingCloner.Request request(Actor actor, List<UUID> ids, MultiValueMap<String, String> params) {
         UUID target = uuid(params.getFirst("target"));
         if (target == null) {
@@ -483,6 +513,11 @@ public class ConsoleWorkspaceEditorController {
             }
         });
         SkuPlan.Mode mode = "manual".equals(params.getFirst("skuMode")) ? SkuPlan.Mode.MANUAL : SkuPlan.Mode.PATTERN;
+        if (cloner.patterns().isPresent() && projectSkus(actor, target, ids, params.containsKey("family"))
+                && (params.getFirst("skuMode") == null || "project".equals(params.getFirst("skuMode")))) {
+            // ADR-070 §2: the project has the patterns, so the SKUs are theirs unless the person chose another way
+            mode = SkuPlan.Mode.PROJECT;
+        }
         Integer from = null;
         String number = params.getFirst("numberFrom");
         int width = 0;
@@ -515,6 +550,8 @@ public class ConsoleWorkspaceEditorController {
         model.addAttribute("targets", cloner.targetsFor(actor.clientId(), preview.source().marketplace()));
         model.addAttribute("targetId", preview.target().id());
         model.addAttribute("manual", request.sku().mode() == SkuPlan.Mode.MANUAL);
+        model.addAttribute("projectSku", projectSkus(actor, request.targetAccountId(), ids, request.withChildren()));
+        model.addAttribute("projectMode", request.sku().mode() == SkuPlan.Mode.PROJECT);
         model.addAttribute("plan", request.sku());
         model.addAttribute("family", request.withChildren());
         model.addAttribute("custom", request.copyCustomization());

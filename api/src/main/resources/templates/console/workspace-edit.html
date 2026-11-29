@@ -23,7 +23,7 @@
             <a class="lg-page__crumb" th:unless="${creating}" th:href="@{/console/workspace/listings/{id}(id=${listing.id()})}" th:text="#{workspace.edit.back}"></a>
             <h1 th:if="${creating}" th:text="#{workspace.new.heading}"></h1>
             <h1 th:unless="${creating}" th:text="${listing.sku()}"></h1>
-            <p class="lg-page__sub" th:if="${creating}" th:text="#{workspace.new.sub(${account.name()}, ${marketplaceLabel})}"></p>
+            <p class="lg-page__sub" th:if="${creating}" th:text="#{workspace.new.sub(${account.name()}, ${marketplaceLabel})}"></p><p class="lg-page__sub" id="new-sku-pattern" th:if="${creating and skuPatternHint == true}" th:text="#{workspace.new.sku.pattern}"></p>
             <p class="lg-page__sub" th:unless="${creating}" th:text="${listing.title()}"></p>
         </div>
         <div class="lg-actions" th:unless="${creating}">

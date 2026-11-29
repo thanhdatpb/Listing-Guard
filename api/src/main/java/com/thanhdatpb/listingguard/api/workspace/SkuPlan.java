@@ -14,7 +14,9 @@ public record SkuPlan(Mode mode, String prefix, String suffix, String find, Stri
                       Map<UUID, String> manual) {
 
     public enum Mode {
-        MANUAL, PATTERN
+        MANUAL, PATTERN,
+        /** The SKUs are the ones the SKU patterns of the target account's project make (ADR-070 §2); the cloner asks {@link CloneSkuPatterns}, this record holds nothing for it. */
+        PROJECT
     }
 
     public SkuPlan {

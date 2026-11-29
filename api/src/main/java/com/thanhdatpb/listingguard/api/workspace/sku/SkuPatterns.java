@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +37,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @VariationsEnabled
-public class SkuPatterns {
+public class SkuPatterns implements com.thanhdatpb.listingguard.api.workspace.CloneSkuPatterns {
 
     private static final Logger log = LoggerFactory.getLogger(SkuPatterns.class);
     /** The numbers tested against the account in one query. */
@@ -216,6 +217,68 @@ public class SkuPatterns {
         return sku;
     }
 
+
+    // ------------------------------------------------------------------ a clone
+
+    @Override
+    public boolean available(UUID clientId, SellerAccount target, boolean parents, boolean children) {
+        Patterns known = patterns(clientId, target.projectId());
+        return (parents || children) && (!parents || known.parent() != null) && (!children || known.child() != null);
+    }
+
+    @Override
+    public List<String> forClone(com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor actor, SellerAccount target, List<Listing> sources, boolean take) {
+        UUID clientId = actor.clientId();
+        Set<String> inClone = new HashSet<>();
+        sources.forEach(l -> inClone.add(l.sku()));
+        int parentRows = (int) sources.stream().filter(l -> l.parentSku() == null).count();
+        Set<String> taken = new HashSet<>();
+        List<String> newParents = parentRows == 0 ? List.of() : parents(clientId, target, parentRows, taken, take);
+        taken.addAll(newParents);
+        // the new SKU of each parent, then the children of each parent in the order they come
+        Map<String, String> newParentOf = new java.util.LinkedHashMap<>();
+        int next = 0;
+        for (Listing source : sources) {
+            if (source.parentSku() == null) {
+                newParentOf.put(source.sku(), newParents.get(next++));
+            }
+        }
+        Map<String, Integer> childrenOf = new java.util.LinkedHashMap<>();
+        for (Listing source : sources) {
+            if (source.parentSku() != null) {
+                childrenOf.merge(newParentOf.getOrDefault(source.parentSku(), source.parentSku()), 1, Integer::sum);
+            }
+        }
+        Map<String, java.util.Iterator<String>> childSkus = new HashMap<>();
+        for (Map.Entry<String, Integer> entry : childrenOf.entrySet()) {
+            // a parent that is cloned too starts with no children; a parent that stays has the children it has
+            boolean cloned = newParentOf.containsValue(entry.getKey());
+            List<String> existing = cloned ? List.of() : listings.childrenWhole(clientId, target.id(), entry.getKey()).stream().map(Listing::sku).toList();
+            List<String> made = children(clientId, target, entry.getKey(), existing, entry.getValue(), taken);
+            taken.addAll(made);
+            childSkus.put(entry.getKey(), made.iterator());
+        }
+        List<String> out = new ArrayList<>();
+        int parentIndex = 0;
+        for (Listing source : sources) {
+            if (source.parentSku() == null) {
+                out.add(newParents.get(parentIndex++));
+            } else {
+                out.add(childSkus.get(newParentOf.getOrDefault(source.parentSku(), source.parentSku())).next());
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ a new set made by hand
+
+    /**
+     * The SKU of a new set that a person asked for without typing one (ADR-070 §2): one number from the counter, taken in the transaction that writes the listing. Called by
+     * {@link com.thanhdatpb.listingguard.api.workspace.family.FamilyNew}, which holds that transaction.
+     */
+    public String nextParent(UUID clientId, SellerAccount account) {
+        return parents(clientId, account, 1, List.of(), true).get(0);
+    }
 
     // ------------------------------------------------------------------ the preview of the settings page
 
