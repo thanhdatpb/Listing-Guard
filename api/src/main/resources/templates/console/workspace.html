@@ -7,7 +7,7 @@
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
     <script type="module" th:src="@{/console/js/selection.js(v=${assetVersion})}"></script>
-    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script><script type="module" th:if="${familyRows != null}" th:src="@{/console/js/family-list.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script><script type="module" th:if="${familyRows != null}" th:src="@{/console/js/family-list.js(v=${assetVersion})}"></script><link rel="stylesheet" th:if="${familyRows != null}" th:href="@{/console/css/pages/workspace-family.css(v=${assetVersion})}">
 </head>
 <body>
 <!-- The listing workspace (ADR-059), built from the component library (ADR-065): every listing of the client, with filters that work without a script (a plain GET form that htmx

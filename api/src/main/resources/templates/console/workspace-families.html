@@ -37,7 +37,7 @@
             <th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block>
             <th:block th:if="${auditOn == true}">
                 <span th:replace="~{console/workspace-fragments :: auditState(${row.auditCode}, ${row.auditLabel})}"></span>
-                <ul class="lg-plain lg-fam-counts" th:if="${!row.single and row.counts.size() > 0}" th:attr="aria-label=#{workspace.family.counts.aria}">
+                <ul class="lg-fam-flat lg-fam-counts" th:if="${!row.single and row.counts.size() > 0}" th:attr="aria-label=#{workspace.family.counts.aria}">
                     <li class="lg-small" th:each="count : ${row.counts}" th:attr="data-state=${count.code}"><span th:text="${count.count}"></span> <span class="lg-text-muted" th:text="${count.label}"></span></li>
                 </ul>
             </th:block>

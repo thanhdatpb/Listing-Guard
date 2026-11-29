@@ -634,20 +634,26 @@ def families_screens(page, manifest, folder, theme, drive):
     page.click("#family-cell-apply")
     expect(page.locator("#family-preview")).to_be_visible()
     page.click("#family-preview-cancel")
+    expect(page.locator("#family-preview")).to_have_count(0)
+    page.wait_for_load_state("load")
+    # the modules of the page (which hold Ctrl+S) run when it has loaded: wait for the one that puts the buttons of long cells in
+    expect(page.locator("#family-grid .lg-fam-open").first).to_be_visible()
     # Ctrl+S saves the whole family: every row that changed, one save
     page.keyboard.press("Control+s")
-    expect(page.locator("#notice")).to_be_visible(timeout=15000)
+    try:
+        expect(page.locator("#notice")).to_be_visible(timeout=15000)
+    except AssertionError as error:
+        raise RuntimeError(f"The save of the family with Ctrl+S gave no notice (address {page.url}, error: {page.locator('#error').all_inner_texts()}, conflict: {page.locator('#family-conflict').count()})") from error
     expect(page.locator("#notice")).to_contain_text("listing(s) written")
-    # Vietnamese, and a narrow window: the column of the gate goes below the grid
+    # Vietnamese, and a narrow window: the page does not scroll sideways (the grid scrolls inside its own frame)
     open_family(path, "vi")
     expect(page.locator("#family-save")).to_have_text("Lưu cả bộ")
     expect(page.locator("#family-check")).to_have_text("Kiểm thử")
     open_family(path)
     page.set_viewport_size({"width": 600, "height": 900})
-    grid_box = page.locator("#family-form").bounding_box()
-    aside_box = page.locator("#family-aside").bounding_box()
-    if aside_box["y"] < grid_box["y"] + grid_box["height"] - 5:
-        raise RuntimeError("On a narrow window the gate of the family should be below the grid")
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    if overflow > 1:
+        raise RuntimeError(f"On a narrow window the page of the family scrolls sideways by {overflow}px")
     page.set_viewport_size(VIEWPORT)
 
 
@@ -859,7 +865,8 @@ def main():
             elif manifest.get("families"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
-                    for theme in ("light", "dark"):
+                    # the driven run saves, so it is the last: the other theme sees the family as the seller found it
+                    for theme in ("dark", "light"):
                         families_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
             elif manifest.get("familiesBefore"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:

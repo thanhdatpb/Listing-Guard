@@ -1,6 +1,12 @@
 /* The page of an Amazon product family (ADR-069) and the rows of the list by family. Loaded by the pages that use them; colours are tokens, a mark is a word and a shape. */
 @layer components {
   .lg-family .lg-listing__facts { margin-bottom: var(--space-3); }
+  .lg-fam-flat { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+  /* the gate, the person responsible and the summary by rule sit in a row above the grid, so the grid has the whole width of the page */
+  .lg-fam-top { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; margin-bottom: var(--space-4); }
+  .lg-fam-top > * { min-width: 0; }
+  .lg-fam-body { min-width: 0; }
 
   /* the grid: the first column (the SKU) stays in view while the others scroll sideways */
   #family-grid { min-width: 64rem; }

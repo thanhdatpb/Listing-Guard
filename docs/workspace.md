@@ -796,6 +796,18 @@ Amazon quản lý theo **bộ**: một parent và 2–65 child, mọi cột có 
 nên sửa một cột ở 30 child là 30 lần mở trang. **Tắt mặc định. Khi tắt: danh sách, trang chi tiết và trang soạn của parent và child là đúng như cũ, không route nào của bộ (404), "Sẵn sàng" và "Về Nháp" theo từng listing như cũ,
 bảng V66 không được đọc hay ghi.** Quyết định và lý do: [ADR-069](adr/ADR-069-amazon-product-families.md).
 
+**Trước (cờ tắt) và sau (cờ bật)** trên cùng dữ liệu tổng hợp (parent `MUG-P` với 4 child):
+
+| Trước: một dòng cho mỗi listing | Sau: một dòng cho mỗi bộ, mở ra thấy child |
+| --- | --- |
+| ![Danh sách trước](images/console/workspace-families-before-list-light.png) | ![Danh sách theo bộ](images/console/workspace-families-list-light.png) |
+
+| Trước: trang chi tiết chỉ đọc của parent | Sau: trang bộ (kết quả kiểm thử, ô bị tô, tóm tắt theo rule) |
+| --- | --- |
+| ![Trang parent trước](images/console/workspace-families-before-detail-light.png) | ![Trang bộ](images/console/workspace-family-light.png) |
+
+Ảnh tối cùng tên với đuôi `-dark`. Chụp bằng `scripts/capture-workspace-screens.py` (khoá `families` và `familiesBefore`, qua `FamilyBrowserIntegrationTest` và `FamilyBeforeBrowserIntegrationTest` với `LG_RUN_WORKSPACE_BROWSER=1`).
+
 ### 18.1 Bật
 
 | Biến môi trường | Mặc định | Ý nghĩa |

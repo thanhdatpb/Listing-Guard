@@ -34,7 +34,7 @@
         <span id="family-status" th:if="${!orphan}"><span th:replace="~{console/workspace-fragments :: status(${statusCode}, ${statusLabel})}"></span></span>
         <span class="lg-chip lg-chip--audit lg-chip--audit-warning" id="family-orphan-chip" th:if="${orphan}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.family.orphan.chip}"></span></span>
     </div>
-    <ul class="lg-listing__facts lg-plain" id="family-summary" th:attr="aria-label=#{workspace.family.summary.aria}" th:if="${page.auditOn}">
+    <ul class="lg-listing__facts lg-fam-flat" id="family-summary" th:attr="aria-label=#{workspace.family.summary.aria}" th:if="${page.auditOn}">
         <li id="family-summary-error" th:if="${page.head.error > 0}"><span th:replace="~{console/workspace-fragments :: auditState('error', #{workspace.family.summary.error(${page.head.error})})}"></span></li>
         <li id="family-summary-new-risk" th:if="${page.head.newRisk > 0}"><span th:replace="~{console/workspace-fragments :: auditState('new_risk', #{workspace.family.summary.new_risk(${page.head.newRisk})})}"></span></li>
         <li id="family-summary-warning" th:if="${page.head.warning > 0}"><span th:replace="~{console/workspace-fragments :: auditState('warning', #{workspace.family.summary.warning(${page.head.warning})})}"></span></li>
@@ -76,7 +76,9 @@
         </div>
     </section>
 
-    <div class="lg-listing__layout">
+    <div class="lg-fam-top" id="family-aside" th:attr="aria-label=#{workspace.family.aside.aria}" role="group"><th:block th:replace="~{::asideBody}"></th:block></div>
+
+    <div class="lg-fam-body">
         <div class="lg-listing__main">
             <form id="family-form" method="post" th:action="@{/console/workspace/families/{id}(id=${rootId})} + ${hereQuery}" data-unsaved-guard th:attr="data-i18n-open=#{workspace.family.cell.open}">
                 <button type="submit" class="lg-sr-only" tabindex="-1" aria-hidden="true" th:if="${canEdit}" th:text="#{workspace.edit.save}"></button>
@@ -161,7 +163,6 @@
             </details>
         </div>
 
-        <th:block th:replace="~{console/components/page :: stickyAside('family-aside', #{workspace.family.aside.aria}, ~{::asideBody})}"></th:block>
     </div>
 </main>
 <div th:replace="~{console/components/overlay :: toastRegion}"></div>
@@ -233,7 +234,7 @@
                 <span th:replace="~{console/components/page :: statusChip('warning', #{workspace.family.gate.blocked(${page.gate.size()})})}"></span>
                 <ul class="lg-plain" id="family-gate-list">
                     <li th:each="g : ${page.gate}"><a th:href="'#row-' + ${g.id}"><code class="lg-code" th:text="${g.sku}"></code></a>
-                        <ul class="lg-plain lg-small"><li th:each="reason : ${g.reasons}" th:text="${reason}"></li></ul>
+                        <span class="lg-small" th:text="${#strings.listJoin(g.reasons, ', ')}"></span>
                         <span class="lg-text-muted lg-small" th:if="${g.opened}" th:text="#{workspace.page.gate.opened}"></span> <span class="lg-text-muted lg-small" th:if="${g.reason != null}" th:text="${g.reason}"></span></li>
                 </ul>
             </th:block>
