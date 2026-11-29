@@ -74,7 +74,18 @@ public final class AuditModels {
     public record StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
                               String rulesAnalysis, String trademarkAnalysis, boolean trademarkRan, long listingVersion,
                               String catalogVersion, String watchlistVersion, int errorCount, int warningCount, int newCount,
-                              Instant auditedAt, Instant alertedAt, Instant ackAt, TrademarkReason trademarkReason, Integer ruleProfileVersion) {
+                              Instant auditedAt, Instant alertedAt, Instant ackAt, TrademarkReason trademarkReason, Integer ruleProfileVersion,
+                              Integer templateRequirementsVersion) {
+
+        /** An audit made without the requirements of the template (ADR-071 is off, or the template has none): the version of them it applied is none. */
+        public StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
+                           String rulesAnalysis, String trademarkAnalysis, boolean trademarkRan, long listingVersion, String catalogVersion,
+                           String watchlistVersion, int errorCount, int warningCount, int newCount, Instant auditedAt, Instant alertedAt,
+                           Instant ackAt, TrademarkReason trademarkReason, Integer ruleProfileVersion) {
+            this(listingId, clientId, accountId, runId, state, inputHash, analysisVersion, rulesAnalysis, trademarkAnalysis, trademarkRan,
+                    listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt, trademarkReason,
+                    ruleProfileVersion, null);
+        }
 
         /** An audit made without a rule profile (ADR-067 is off, or the account has no project): the version of the profile it applied is none. */
         public StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
@@ -82,7 +93,8 @@ public final class AuditModels {
                            String watchlistVersion, int errorCount, int warningCount, int newCount, Instant auditedAt, Instant alertedAt,
                            Instant ackAt, TrademarkReason trademarkReason) {
             this(listingId, clientId, accountId, runId, state, inputHash, analysisVersion, rulesAnalysis, trademarkAnalysis, trademarkRan,
-                    listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt, trademarkReason, null);
+                    listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt, trademarkReason, null,
+                    null);
         }
 
         /** An audit that says nothing of why its trademark part did or did not run (one stored before V60). */
@@ -92,7 +104,7 @@ public final class AuditModels {
                            Instant ackAt) {
             this(listingId, clientId, accountId, runId, state, inputHash, analysisVersion, rulesAnalysis, trademarkAnalysis, trademarkRan,
                     listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt,
-                    trademarkRan ? TrademarkReason.RAN : null, null);
+                    trademarkRan ? TrademarkReason.RAN : null, null, null);
         }
     }
 

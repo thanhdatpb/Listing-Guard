@@ -117,6 +117,7 @@ public class ConsoleRuleProfileController {
         return switch (entry.kind()) {
             case INTERNAL -> messages.get("rules.source.internal");
             case TRADEMARK -> messages.get("rules.kind.trademark");
+            case TEMPLATE -> messages.get("rules.source.template");
             case PLATFORM -> {
                 String line = sources.listingRule(entry.marketplace(), entry.ruleId());
                 // the column before says "Marketplace policy": here only where the number comes from
@@ -172,7 +173,8 @@ public class ConsoleRuleProfileController {
             var effective = row.effective();
             String note = effective.defaultWhy() == null ? null : messages.get("rules.why." + effective.defaultWhy());
             shown.add(new RuleView(entry.key(), entry.ruleId(), name, market(entry.marketplace()),
-                    messages.get(entry.kind() == RuleEntry.Kind.INTERNAL ? "rules.kind.internal" : "rules.kind.platform"), sourceOf(entry), level(entry.base()),
+                    messages.get(entry.kind() == RuleEntry.Kind.INTERNAL ? "rules.kind.internal"
+                            : entry.kind() == RuleEntry.Kind.TEMPLATE ? "rules.kind.template" : "rules.kind.platform"), sourceOf(entry), level(entry.base()),
                     effective.level().name(), level(effective.level()), effective.reason(), note, choices, false, row.occurrences(), rate, row.review()));
         }
         Map<UUID, String> emails = emails(data);

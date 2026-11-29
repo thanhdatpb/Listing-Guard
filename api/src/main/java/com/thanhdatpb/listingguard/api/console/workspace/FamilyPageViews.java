@@ -14,6 +14,8 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
+import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
@@ -68,7 +70,11 @@ class FamilyPageViews {
     }
 
     /** A line of the summary of the findings: what was found, how many children it is in, and the rows. */
-    record RuleLine(String id, String severity, String levelLabel, String message, int rows, String field) {
+    record RuleLine(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
+
+        RuleLine(String id, String severity, String levelLabel, String message, int rows, String field) {
+            this(id, severity, levelLabel, message, rows, field, false);
+        }
     }
 
     /** The members the gate holds back, and why. */
@@ -307,25 +313,29 @@ class FamilyPageViews {
             otherTemplates |= !sameTemplate;
             anyEditable |= editable;
             // where the input of a field is: the cell of its column, in this row
-            Function<String, FindingsPanel.Binding> bindings = bindingsFor(rowIndex, member, shown, typed.values());
+            Function<String, FindingsPanel.Binding> bindings = bindingsFor(rowIndex, member, shown, typed.values(), template);
             DraftChecker.Item draft = drafts.get(member.id());
             List<StoredFinding> mine = rowFindings.getOrDefault(member.id(), List.of());
             Map<String, Integer> weightOfCell = new HashMap<>();
             int errors = 0;
             int warnings = 0;
             Set<String> ruleIds = new LinkedHashSet<>();
+            boolean[] mergedAway = TemplateMerge.mergedAway(mine, StoredFinding::ruleId, StoredFinding::field, f -> f.level().weight());
             for (StoredFinding finding : mine) {
                 int weight = finding.level().weight();
-                errors += weight == 3 ? 1 : 0;
-                warnings += weight == 2 ? 1 : 0;
+                errors += !mergedAway[mine.indexOf(finding)] && weight == 3 ? 1 : 0;
+                warnings += !mergedAway[mine.indexOf(finding)] && weight == 2 ? 1 : 0;
                 if (finding.level() != com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level.INFO) {
-                    String ruleKey = finding.pack() + ":" + finding.ruleId() + (finding.mark() == null ? "" : ":" + finding.mark().toLowerCase(Locale.ROOT));
+                    // a finding of the template's requirements is one line for each column (ADR-071): "missing item_type_keyword in 12 children"
+                    String ruleKey = finding.pack() + ":" + finding.ruleId() + (finding.mark() == null ? "" : ":" + finding.mark().toLowerCase(Locale.ROOT))
+                            + (TemplateFinding.PACK.equals(finding.pack()) && finding.field() != null ? ":" + finding.field() : "");
                     ruleIds.add(ruleId(ruleKey));
                     ruleRows.computeIfAbsent(ruleKey, k -> new int[] {0, 0});
                     ruleOwners.computeIfAbsent(ruleKey, k -> new LinkedHashSet<>()).add(member.id());
                     int[] counts = ruleRows.get(ruleKey);
                     counts[0] = Math.max(counts[0], weight);
-                    ruleText.putIfAbsent(ruleKey, new String[] {finding.message(), finding.field() == null ? "" : finding.field()});
+                    ruleText.putIfAbsent(ruleKey, new String[] {audit == null ? finding.message() : audit.text(finding), finding.field() == null ? "" : finding.field(),
+                            TemplateFinding.PACK.equals(finding.pack()) ? "template" : ""});
                 }
                 FindingsPanel.Binding binding = finding.field() == null || finding.field().isEmpty() ? null : bindings.apply(finding.field());
                 if (binding != null && finding.level() != com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level.INFO) {
@@ -367,7 +377,8 @@ class FamilyPageViews {
             int weight = rule.getValue()[0];
             String severity = weight >= 3 ? "severe" : weight == 2 ? "caution" : "note";
             String[] text = ruleText.get(rule.getKey());
-            rules.add(new RuleLine(ruleId(rule.getKey()), severity, messages.get("workspace.family.mark." + severity), text[0], ruleOwners.get(rule.getKey()).size(), text[1]));
+            rules.add(new RuleLine(ruleId(rule.getKey()), severity, messages.get("workspace.family.mark." + severity), text[0], ruleOwners.get(rule.getKey()).size(), text[1],
+                    "template".equals(text[2])));
         }
         rules.sort(java.util.Comparator.<RuleLine>comparingInt(r -> "severe".equals(r.severity()) ? 0 : "caution".equals(r.severity()) ? 1 : 2)
                 .thenComparing(java.util.Comparator.comparingInt(RuleLine::rows).reversed()));
@@ -414,6 +425,15 @@ class FamilyPageViews {
      * bullets) is the n-th column that has text; a list inside one column (search terms) is that column, as a whole; a field no shown column has is nowhere (null).
      */
     static Function<String, FindingsPanel.Binding> bindingsFor(int row, Listing member, List<ListingEditor.Field> shown, Map<UUID, Map<String, String>> typed) {
+        return bindingsFor(row, member, shown, typed, null);
+    }
+
+    /**
+     * The same, and a finding of the template's requirements that sits in a column without a standard field ({@code col:<index of the template's column>}, ADR-071) is
+     * the cell of that column.
+     */
+    static Function<String, FindingsPanel.Binding> bindingsFor(int row, Listing member, List<ListingEditor.Field> shown, Map<UUID, Map<String, String>> typed,
+                                                               Template template) {
         Map<String, List<Integer>> colsOfTarget = new LinkedHashMap<>();
         for (int i = 0; i < shown.size(); i++) {
             String target = shown.get(i).target();
@@ -422,6 +442,20 @@ class FamilyPageViews {
             }
         }
         return path -> {
+            if (path.startsWith("col:") && template != null) {
+                try {
+                    int index = Integer.parseInt(path.substring(4));
+                    String key = template.columns().stream().filter(c -> c.index() == index).map(c -> c.key()).findFirst().orElse(null);
+                    for (int i = 0; key != null && i < shown.size(); i++) {
+                        if (shown.get(i).key().equals(key)) {
+                            return new FindingsPanel.Binding(cellId(row, i), false);
+                        }
+                    }
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+                return null;
+            }
             int bracket = path.indexOf('[');
             String base = bracket < 0 ? path : path.substring(0, bracket);
             List<Integer> columns = colsOfTarget.get(base);

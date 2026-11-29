@@ -718,7 +718,7 @@ public class ConsoleWorkspaceFamilyController {
         if (read != null && read.audit().inputHash().equals(AuditHasher.input(listing.fields()))) {
             StoredAudit stored = read.audit();
             panel = audit.panel(listing, account, stored.inputHash(), read.findings(),
-                    FamilyPageViews.bindingsFor(index, listing, shown.shown(), Map.of()), profile, false, false, ConsoleDates.dateTime(messages, stored.auditedAt()),
+                    FamilyPageViews.bindingsFor(index, listing, shown.shown(), Map.of(), shown.template()), profile, false, false, ConsoleDates.dateTime(messages, stored.auditedAt()),
                     audit.state(stored.state()), stored.trademarkRan());
             WorkspaceFindingFeedback feedback = findingFeedback.getIfAvailable();
             feedbackSupport.populateWorkspace(model, actor.accountId(),

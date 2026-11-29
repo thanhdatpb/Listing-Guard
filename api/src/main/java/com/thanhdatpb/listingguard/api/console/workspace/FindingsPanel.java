@@ -46,11 +46,21 @@ public record FindingsPanel(boolean draft, boolean stale, String checkedAt, Stat
     }
 
     /** The findings of one field. {@code inputId} is null when the field has no input on the page (it is then listed without a link to scroll to). */
-    public record Group(String field, String label, String inputId, boolean whole, List<Entry> entries) {
+    public record Group(String field, String label, String inputId, boolean whole, List<Entry> entries, boolean template) {
+
+        /** A group of before the template requirements (ADR-071): none of its findings is the template's. */
+        public Group(String field, String label, String inputId, boolean whole, List<Entry> entries) {
+            this(field, label, inputId, whole, entries, false);
+        }
 
         public boolean bound() {
             return inputId != null;
         }
+    }
+
+    /** True when some group holds a finding of the template's requirements: the panel then shows them under their own heading "Template". */
+    public boolean hasTemplate() {
+        return groups.stream().anyMatch(Group::template);
     }
 
     public boolean empty() {
@@ -61,6 +71,10 @@ public record FindingsPanel(boolean draft, boolean stale, String checkedAt, Stat
 
     /** Whether two findings of the same field say the same thing about the same place: the clone comparison and a "conflict" rule whose spans overlap. */
     static boolean sameThing(StoredFinding a, StoredFinding b) {
+        // ADR-071 §5: the legacy "required field" and the template's own finding of the same field
+        if (com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge.pair(a.ruleId(), a.field(), a.level().weight(), b.ruleId(), b.field(), b.level().weight())) {
+            return true;
+        }
         boolean clone = CLONE_RULE.equals(a.ruleId()) || CLONE_RULE.equals(b.ruleId());
         boolean conflict = a.ruleId().endsWith("_conflict") || b.ruleId().endsWith("_conflict");
         if (!clone || !conflict || CLONE_RULE.equals(a.ruleId()) == CLONE_RULE.equals(b.ruleId())) {
