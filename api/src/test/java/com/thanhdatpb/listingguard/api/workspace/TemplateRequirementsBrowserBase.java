@@ -99,14 +99,6 @@ abstract class TemplateRequirementsBrowserBase extends FamilyBrowserBase {
 
         // the family's template has no file: three columns are required by marks made by hand, two of them with a list
         UUID familyTemplate = jdbc.queryForObject("SELECT template_id FROM workspace_listing WHERE id = ?", UUID.class, family.parent());
-        requirements.mark(owner, familyTemplate, "item_name", Level.REQUIRED, false, "Amazon rejects a listing without a title");
-        requirements.mark(owner, familyTemplate, "color_name", Level.REQUIRED, false, "A colour is needed for the set");
-        requirements.mark(owner, familyTemplate, "size_name", Level.REQUIRED, false, "A size is needed for the set");
-        jdbc.update("UPDATE workspace_template_requirement SET valid_values = '[\"Red\",\"Blue\",\"Green\",\"Black\"]'::jsonb, values_source = 'VALID_VALUES', values_sheet = 'Valid Values' "
-                + "WHERE template_id = ? AND column_key = 'color_name'", familyTemplate);
-        jdbc.update("UPDATE workspace_template_requirement SET valid_values = '[\"S1\",\"S2\",\"S3\"]'::jsonb, values_source = 'VALID_VALUES', values_sheet = 'Valid Values' "
-                + "WHERE template_id = ? AND column_key = 'size_name'", familyTemplate);
-        templates.put("nofile", familyTemplate.toString());
         // the third child leaves the colour empty; the fourth has a size that is not in the list
         jdbc.update("UPDATE workspace_listing SET data = data - 'color_name' WHERE id = ?", family.children().get(2));
         jdbc.update("UPDATE workspace_listing SET data = jsonb_set(data, '{size_name}', '\"XXL\"') WHERE id = ?", family.children().get(3));
@@ -118,6 +110,14 @@ abstract class TemplateRequirementsBrowserBase extends FamilyBrowserBase {
                 mapper.writeValueAsString(Map.of("item_sku", "MUG-SOLO", "item_name", "Plain mug solo", "size_name", "XXL", "standard_price", "12.50", "quantity", "10")),
                 mapper.writeValueAsString(Map.of("title", "Plain mug solo")), "0".repeat(64), family.fixture().seller().getId());
 
+        requirements.mark(owner, familyTemplate, "item_name", Level.REQUIRED, false, "Amazon rejects a listing without a title");
+        requirements.mark(owner, familyTemplate, "color_name", Level.REQUIRED, false, "A colour is needed for the set");
+        requirements.mark(owner, familyTemplate, "size_name", Level.REQUIRED, false, "A size is needed for the set");
+        jdbc.update("UPDATE workspace_template_requirement SET valid_values = '[\"Red\",\"Blue\",\"Green\",\"Black\"]'::jsonb, values_source = 'VALID_VALUES', values_sheet = 'Valid Values' "
+                + "WHERE template_id = ? AND column_key = 'color_name'", familyTemplate);
+        jdbc.update("UPDATE workspace_template_requirement SET valid_values = '[\"S1\",\"S2\",\"S3\"]'::jsonb, values_source = 'VALID_VALUES', values_sheet = 'Valid Values' "
+                + "WHERE template_id = ? AND column_key = 'size_name'", familyTemplate);
+        templates.put("nofile", familyTemplate.toString());
         // the other states of the tab
         String[][] full = {{"item_sku", "Required"}, {"feed_product_type", "Required"}, {"item_name", "Required"}, {"parent_child", "Optional"}, {"parent_sku", "Conditionally Required"},
                 {"item_type_keyword", "Required"}, {"color_name", "Preferred"}, {"size_name", "Required"}};

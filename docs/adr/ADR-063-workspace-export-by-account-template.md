@@ -190,3 +190,9 @@ Mọi bean mới là `@ConditionalOnProperty(listing-guard.workspace.enabled=tru
   trạng thái, màn hình xác nhận xuất, trang dán và nhật ký xuất (V61 `uncatalogued_count`) ghi **"chưa kiểm catalog"**. Các tổ hợp khác của bảng §1 giữ nguyên.
 - **(2) Sửa listing Đã xuất/Đang bán** không đổi trạng thái (như đã làm ở §10); listing được đánh dấu **"Cần xuất lại"** khi nội dung khác nội dung lúc xuất (V61 `exported_hash`). Xuất lại vẫn qua cổng.
 - **(6) Ô bắt đầu bằng `=`** khi dán vào Sheet: có tuỳ chọn thoát bằng một dấu nháy đơn ở đầu ô, chỉ cho text để dán (§5 ở trên không đổi), mặc định bật ở console `workspace`.
+
+## Bổ sung (ADR-071)
+
+[ADR-071](ADR-071-template-requirements-required-columns-and-valid-values.md) đưa phần kiểm giá trị hợp lệ của §6 vào rà nền (rule `template_invalid_value`) bằng **cùng một hàm so sánh** (`TemplateRequirements.invalid`, mà `SheetValidations.invalid` gọi). Lúc xuất, kiểm vẫn là cảnh báo nội bộ không chặn như §6;
+`SheetValidations` nay giữ thứ tự của file.
+

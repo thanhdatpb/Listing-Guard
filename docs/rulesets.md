@@ -148,3 +148,17 @@ The numeric limits of the loaded rulesets are served, read only, by `GET /api/v1
 counts (code points, items, UTF-8 bytes, occurrences), so the endpoint and the console editor's counters show what the check
 enforces and a new rule appears in the answer without a change outside the rule. See the
 [integration guide](integration-guide.md#limits-for-a-character-counter).
+
+## Rules made from the account's own template (ADR-071)
+
+Three rules are **not in any ruleset** and `/api/v1/checks` never runs them: they belong to the pack `template-requirements` of the workspace, are made from the requirements that the account's Amazon template file states (the definition sheet and the lists of valid values), and apply only while
+`listing-guard.workspace.template-requirements.enabled` is on. Their source is the template of the account itself, taken as verified; they are in the project's rule profile (ADR-067) as the kind "account template".
+
+| Rule | Reports | Default per project | Highest |
+|---|---|---|---|
+| `template_required_missing` | a column the template says is required, empty in a child or in a listing of its own (a parent row only for a column marked "applies to parent") | ERROR | ERROR |
+| `template_invalid_value` | a value that is not in the column's list of valid values (the comparison the export uses) | ERROR | ERROR |
+| `template_conditional_review` | a column the template says is required under a condition, empty ("conditionally required: check again") | OFF | WARNING |
+
+A column the template calls recommended or optional makes no finding, and a column whose requirement could not be read (or that no definition names) is never reported. See [workspace.md section 20](workspace.md#20-yêu-cầu-của-template-adr-071).
+

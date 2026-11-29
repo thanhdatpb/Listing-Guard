@@ -104,7 +104,7 @@ class FamilyPageViews {
                 Head head, String parentStatus, Map<UUID, String> emails, Map<UUID, ListingStatusService.Verdict> verdicts, List<ListingEditor.Field> choices, Set<String> chosen,
                 boolean gateActive, boolean auditOn, boolean anyEditable, boolean anyTyped, boolean otherTemplates, int divergent, String ownerEmail,
                 String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid, boolean hasLists, boolean hasTemplateRules,
-                boolean anyMissing, List<String> templateGate) {
+                boolean anyMissing, List<String> templateGate, boolean hasOtherRules) {
     }
 
     private final WorkspaceAccess access;
@@ -404,7 +404,7 @@ class FamilyPageViews {
             boolean ofTemplate = "template".equals(text[2]);
             int owners = ruleOwners.get(rule.getKey()).size();
             // "Missing item_type_keyword in 12 children": one line for each column and rule of the template
-            String line = ofTemplate ? TemplateFinding.decode(text[3]).map(t -> messages.get("workspace.tpl.family." + t.rule(), t.column(), String.valueOf(owners))).orElse(text[0]) : text[0];
+            String line = ofTemplate ? TemplateFinding.decode(text[3]).map(t -> messages.get("workspace.tpl.family." + t.rule(), t.column(), owners)).orElse(text[0]) : text[0];
             rules.add(new RuleLine(ruleId(rule.getKey()), severity, messages.get("workspace.family.mark." + severity), line, owners, text[1], ofTemplate));
         }
         rules.sort(java.util.Comparator.<RuleLine>comparingInt(r -> "severe".equals(r.severity()) ? 0 : "caution".equals(r.severity()) ? 1 : 2)
@@ -446,7 +446,7 @@ class FamilyPageViews {
                 head == null ? null : labels.status(head.status()), emails, verdicts, choices, chosen, statusService.gateActive(), audit != null, anyEditable, anyTyped,
                 otherTemplates, divergent.size(), ownerEmail, projectName, !drafts.isEmpty(), draftPanels, draftValid,
                 cols.stream().anyMatch(c -> c.listId() != null), rules.stream().anyMatch(RuleLine::template), anyMissing,
-                rules.stream().filter(r -> r.template() && "severe".equals(r.severity())).map(RuleLine::message).toList());
+                rules.stream().filter(r -> r.template() && "severe".equals(r.severity())).map(RuleLine::message).toList(), rules.stream().anyMatch(r -> !r.template()));
     }
 
     /**

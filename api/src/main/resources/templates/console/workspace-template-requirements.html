@@ -79,7 +79,7 @@
                 <div th:replace="~{console/components/page :: emptyState('req-empty', null, #{tplreq.empty.title}, #{tplreq.empty.text}, null)}"></div>
             </th:block>
             <th:block th:unless="${rows.isEmpty()}">
-                <div th:replace="~{console/components/data :: dataTable('req-grid', #{tplreq.table.caption}, true, true, ~{::reqHead}, ~{::reqBody})}"></div>
+                <div th:replace="~{console/components/data :: dataTable('req-grid', #{tplreq.table.caption}, false, true, ~{::reqHead}, ~{::reqBody})}"></div>
             </th:block>
             <div th:replace="~{console/components/data :: pager('req-shown', ${shownText}, ${pageNumber}, ${pages}, ${prevHref}, ${nextHref}, '#req-results')}"></div>
         </div>
@@ -119,8 +119,8 @@
             <th scope="col" th:text="#{tplreq.col.label}"></th>
             <th scope="col" th:text="#{tplreq.col.level}"></th>
             <th scope="col" th:text="#{tplreq.col.source}"></th>
-            <th scope="col" class="lg-num" th:text="#{tplreq.col.values}"></th>
-            <th scope="col" th:text="#{tplreq.col.parent}"></th>
+            <th scope="col" class="lg-num lg-wrap" th:text="#{tplreq.col.values}"></th>
+            <th scope="col" class="lg-wrap" th:text="#{tplreq.col.parent}"></th>
             <th scope="col" th:if="${manage}"><span class="lg-sr-only" th:text="#{project.actions}"></span></th>
         </tr>
     </th:block>
@@ -130,12 +130,12 @@
             <td class="lg-ellip" th:attr="title=${r.label}" th:text="${r.label}"></td>
             <td class="lg-wrap">
                 <span th:replace="~{console/components/page :: statusChip(${r.chip}, ${r.levelLabel})}"></span>
-                <span class="lg-text-muted lg-small" th:if="${!r.raw.isEmpty()}" th:text="#{tplreq.raw(${r.raw})}"></span>
+                <br th:if="${!r.raw.isEmpty()}"><span class="lg-text-muted lg-small" th:if="${!r.raw.isEmpty()}" th:text="#{tplreq.raw(${r.raw})}"></span>
                 <th:block th:if="${r.needsConfirm}"><span th:replace="~{console/components/page :: statusChip('warning', #{tplreq.needs.confirm})}"></span></th:block>
             </td>
             <td class="lg-wrap"><span th:text="${r.sourceLabel}"></span><span class="lg-text-muted lg-small" th:if="${r.manual and !r.by.isEmpty()}" th:text="${' · ' + r.by}"></span><br><span class="lg-text-muted lg-small" th:if="${r.reason != null}" th:text="${r.reason}"></span></td>
             <td class="lg-num lg-wrap"><span th:if="${r.listSize > 0}" th:text="${r.listSize}" th:attr="title=${r.listPreview}"></span><span class="lg-text-muted" th:if="${r.listSize == 0}">—</span><br><span class="lg-text-muted lg-small" th:if="${r.listSize > 0}" th:text="${r.listSource}"></span></td>
-            <td><span th:if="${r.parent}" th:replace="~{console/components/page :: statusChip('info', #{tplreq.parent.yes})}"></span><span class="lg-text-muted" th:unless="${r.parent}" th:text="#{tplreq.parent.no}"></span></td>
+            <td><th:block th:if="${r.parent}"><span th:replace="~{console/components/page :: statusChip('info', #{tplreq.parent.yes})}"></span></th:block><span class="lg-text-muted" th:unless="${r.parent}" th:text="#{tplreq.parent.no}"></span></td>
             <td th:if="${manage}"><button type="button" class="lg-btn lg-btn--small" data-dialog-open="req-drawer" data-req-edit
                     th:attr="data-key=${r.key},data-header=${r.header},data-level=${r.levelCode},data-parent=${r.parent},data-raw=${r.raw},data-manual=${r.manual},data-reason=${r.reason},aria-label=#{tplreq.edit.aria(${r.header})}" th:text="#{tplreq.edit}"></button></td>
         </tr>
@@ -164,7 +164,7 @@
             <input type="hidden" name="filter" th:value="${filter}">
             <p><strong data-req-header></strong></p>
             <p class="lg-text-muted lg-small" data-req-file hidden><span th:text="#{tplreq.drawer.file}"></span> <q data-req-raw></q></p>
-            <p class="lg-banner lg-banner--info" data-req-mark hidden><span th:text="#{tplreq.drawer.marked}"></span> <span data-req-mark-reason></span></p>
+            <div data-req-mark hidden><p class="lg-banner lg-banner--info"><span th:text="#{tplreq.drawer.marked}"></span> <span data-req-mark-reason></span></p></div>
             <div class="lg-field">
                 <label class="lg-field__label" for="req-level" th:text="#{tplreq.drawer.level}"></label>
                 <select class="lg-select" id="req-level" name="level">

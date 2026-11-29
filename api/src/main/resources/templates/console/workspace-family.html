@@ -270,7 +270,7 @@
         <section class="lg-card" id="family-rules" aria-labelledby="family-rules-heading" th:if="${page.auditOn}">
             <h2 id="family-rules-heading" class="lg-card__title" th:text="#{workspace.family.rules.title}"></h2>
             <p class="lg-text-muted" th:if="${page.rules.isEmpty()}" th:text="#{cmp.findings.none}"></p>
-            <div class="lg-table-wrap" th:if="${!page.rules.isEmpty()}">
+            <div class="lg-table-wrap" th:if="${page.hasOtherRules}">
                 <table class="lg-table lg-table--dense" id="family-rules-table">
                     <caption class="lg-sr-only" th:text="#{workspace.family.rules.title}"></caption>
                     <thead><tr><th scope="col" th:text="#{workspace.family.rules.what}"></th><th scope="col" th:text="#{workspace.family.rules.rows}"></th><th scope="col"><span class="lg-sr-only" th:text="#{workspace.family.rules.show}"></span></th></tr></thead>

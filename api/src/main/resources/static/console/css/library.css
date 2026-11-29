@@ -120,7 +120,12 @@
   .lg-field-findings__item { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: 13px; line-height: 18px; }
 
   /* ---------- coverage bar and the heading of the template group of the findings panel (ADR-071) ---------- */
-  .lg-coverage { display: grid; gap: var(--space-2); }
+  .lg-coverage { display: block; }
+  /* the bar is as wide as its block (the .lg-progress of a run is 10rem, a figure beside a number) */
+  .lg-coverage__bar { display: block; width: 100%; height: 10px; margin-top: var(--space-2); appearance: none; border: 0; border-radius: var(--radius-full); overflow: hidden; background: var(--hover); color: var(--brand); }
+  .lg-coverage__bar::-webkit-progress-bar { background: var(--hover); }
+  .lg-coverage__bar::-webkit-progress-value { background: var(--brand); border-radius: var(--radius-full); }
+  .lg-coverage__bar::-moz-progress-bar { background: var(--brand); border-radius: var(--radius-full); }
   .lg-coverage__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .lg-coverage__text { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   .lg-fpanel__section { margin: var(--space-4) 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; }

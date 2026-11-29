@@ -962,3 +962,65 @@ với giá trị cột thao tác. Không DB, không mạng. Hãy tải thử fil
 - Chưa thử với seller và file Amazon thật: tên cột thao tác, giá trị `Update`/`PartialUpdate`/`Delete`, việc sàn có nhận dòng parent không đổi kèm các child đổi. Dùng 19.7.
 - Customize chưa có dấu "đã xuất" riêng (phạm vi theo dòng listing). "Sẵn sàng xuất" cả bộ vẫn qua cổng của mọi child, kể cả child đã ngừng. Chưa có luồng duyệt phần thay đổi (P-2).
 - Số đo hiệu năng ở [deploy-readiness](deploy-readiness.md#bộ-sản-phẩm-amazon-adr-070-thêm-child-xuất-theo-bộ). Chữ VI/EN chưa được người bản ngữ xem lại; chưa chạy bằng Docker/Testcontainers (CI chạy các test cần Docker).
+
+## 20. Yêu cầu của template (ADR-071)
+
+Mỗi tài khoản Amazon dùng một template `.xlsx`/`.xlsm` của chính Amazon, và hệ thống đã lưu nguyên file đó theo từng version. Mục này dùng **chính file đó** để biết (a) cột nào bắt buộc và (b) giá trị nào hợp lệ, thay vì đoán. Seller nói "chỉ vài điều bắt buộc
+của Amazon mới coi là Lỗi": nên chỉ cột mà **template của tài khoản** ghi là bắt buộc mới thành Lỗi, và cột nào hệ thống không đọc chắc chắn thì **không bao giờ** bị báo lỗi.
+
+**Bật**: `LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_ENABLED=true` (mặc định tắt; cần kho và console; nên bật cùng rà nền và hồ sơ rule). Tắt thì mọi thứ như cũ từng byte (xem ADR-071 §1). Bật không làm gì cho template đã có cho tới khi bạn **đọc** nó (20.2).
+
+### 20.1 Hệ thống đọc gì từ file
+
+- **Sheet định nghĩa** (mặc định tên `Data Definitions`, cấu hình được): dòng tiêu đề có cột tên trường (`Field Name`, `Attribute Name`, ...) và cột mức yêu cầu (`Required?`, ...). Mỗi dòng cho một (tên, chữ mức).
+- **Ghép với cột của template**: tên phải **bằng** tên thuộc tính (dòng tên trường) hoặc nhãn (các dòng header khác) của một cột, không phân biệt hoa thường. Tên gần giống **không** được ghép. Chữ mức được chuẩn hoá: `Required` là **Bắt buộc**; `Conditionally Required` là **Bắt buộc có điều kiện**;
+  `Preferred`/`Desired`/`Recommended` là **Khuyến nghị**; `Optional` là **Tuỳ chọn**; chữ khác là **Chưa rõ**. Chữ gốc luôn được giữ và hiện ra.
+- **Giá trị hợp lệ**: các ô chọn (data validation dạng danh sách) của sheet template và, cho cột chưa có, sheet `Valid Values` nếu có. Công thức, `INDIRECT`, danh sách ở phần mở rộng của sheet không đọc được và được **đếm**, không đoán.
+- Không chạy macro, không tính công thức, theo giới hạn dung lượng như phần nhập.
+
+### 20.2 Tab "Yêu cầu của template"
+
+Mở từ trang **Tài khoản và template**, bấm **Yêu cầu** ở dòng version của template Amazon (ai thấy tài khoản cũng đọc được).
+
+- **Thanh độ phủ**: "Đọc được 142/150 cột · 8 cột không rõ", kèm trạng thái **Đủ** / **Một phần** (bằng chữ và hình). Dưới đó: sheet định nghĩa đã dùng, số cột đã đánh dấu tay, số cột có danh sách, lúc đọc, các danh sách **không đọc được**, và các tên trong sheet định nghĩa **không khớp cột nào**.
+- **Bảng cột**: tên cột, nhãn, mức (kèm chữ gốc), nguồn (**Đọc từ file** hoặc **Đánh dấu tay** kèm người và lý do), số giá trị hợp lệ (kèm nguồn), áp dụng cho parent. Lọc theo mức hoặc **Chưa rõ**.
+- Các trạng thái: *chưa đọc* (nút **Đọc từ file**), *không đọc được* (nút **Thử lại**), *không có file Excel gốc* (template nhập từ TSV/CSV: chỉ đánh dấu tay), *không có sheet định nghĩa* (nút **Đánh dấu tay**), *một phần*, *đủ*.
+- **Đọc lại từ file** (hộp xác nhận nêu "rà lại N listing"): giữ nguyên đánh dấu tay.
+
+### 20.3 Đánh dấu tay
+
+Người quản lý template của tài khoản (ADMIN; khi bật project là LEAD của project hoặc OWNER) bấm **Sửa** ở một cột: chọn mức, tuỳ chọn **Áp dụng cho dòng parent**, và **ghi lý do** (bắt buộc, tối đa 300 ký tự; đừng dán nội dung listing). Mỗi thay đổi vào **Lịch sử** và một thông báo nói
+**bao nhiêu listing sẽ được rà lại**. **Bỏ đánh dấu tay** trả cột về điều file nói. Template không có sheet định nghĩa thì đây là cách duy nhất. Khi tải **version mới** của template, đánh dấu tay được **giữ cho các cột còn tồn tại** và hiện "N đánh dấu cần xác nhận"; bấm **Xác nhận** khi bạn thấy chúng vẫn đúng
+(đánh dấu của cột không còn thì không đi theo; lịch sử ghi lại).
+
+### 20.4 Ba rule mới
+
+| Rule | Khi nào | Mặc định |
+| --- | --- | --- |
+| `template_required_missing` | cột **Bắt buộc** trống ở dòng child hoặc listing đơn | **Lỗi** |
+| `template_invalid_value` | giá trị không thuộc danh sách hợp lệ của cột | **Lỗi** |
+| `template_conditional_review` | cột **Bắt buộc có điều kiện** trống ("bắt buộc có điều kiện: kiểm lại") | **Tắt** (project bật được, tối đa Cảnh báo) |
+
+Dòng **parent** mặc định **không** bị kiểm (parent của Amazon thường không cần đủ cột của child; chưa xác minh), trừ cột bạn đánh dấu "áp dụng cho parent". Mức **Khuyến nghị** và **Tuỳ chọn** không tạo phát hiện. Project chỉnh mức ba rule này ở trang **Hồ sơ rule** như mọi rule (kèm lý do).
+Phát hiện cũ `required_fields` của cùng một ô được **gộp khi hiển thị** và cổng **chỉ tính một lần**. Mỗi phát hiện nêu nguồn: *"Template <tên> v<version>, sheet <sheet>, chữ gốc 'Required'"* hoặc *"Đánh dấu tay bởi <người>: <lý do>"*.
+
+### 20.5 Trên lưới bộ và trang listing
+
+Đầu cột bắt buộc có dấu `*` và `title` nêu nguồn. Ô bắt buộc mà trống, hoặc giá trị ngoài danh sách, được tô **Lỗi** (chữ và hình). Cột có danh sách là **ô chọn** (vẫn gõ và dán được; giá trị không có trong danh sách được báo ngay). Panel phát hiện và cổng có nhóm **Template** nêu số ô thiếu theo cột
+("Thiếu item_type_keyword ở 12 child"), và nút **Chỉ dòng thiếu cột bắt buộc** lọc lưới. Đổi template hoặc đánh dấu tay rà lại **đúng các listing của template đó** (cổng coi chúng là "Chưa kiểm" cho tới khi rà xong).
+
+### 20.6 Kiểm template thật trên PC: `workspace template requirements --file`
+
+```bash
+docker compose ... admin workspace template requirements --file=/data/template.xlsm [--sheet=Template] [--field-row=3]
+```
+
+In **báo cáo độ phủ** và bảng từng cột (mức, chữ gốc, ghép theo tên thuộc tính hay nhãn, số giá trị hợp lệ), các tên **không ghép được**, các danh sách **không đọc được**, và vài giá trị mẫu của mỗi danh sách. **Không ghi DB, không gọi mạng, không đọc dòng dữ liệu nào.** Làm bước này với template **thật** của HappyC
+trước khi bật cờ: nếu nhiều cột "không ghép được" thì tên trong sheet định nghĩa khác tên cột (hãy gửi lại báo cáo để chỉnh cấu hình), và ở lúc đó hệ thống đúng ra **không** báo lỗi cho các cột ấy. Cũng có: `workspace template requirements --client=<id|name> [--template=<id>] [--refresh]` in
+cái đã lưu và (với `--refresh`) đọc lại các template tải lên trước khi bật cờ.
+
+### 20.7 Sao lưu, xuất, xoá, và chưa làm
+
+`workspace purge` xoá ba bảng mới (trước `workspace_template`); `workspace export` ghi `template-requirements.json` (mức, chữ gốc, đánh dấu tay và lý do, **số** giá trị của mỗi danh sách, lịch sử; chỉ khi có). Không có text listing.
+**Chưa xác minh với template Amazon thật** (xem ADR-071, "Chưa làm"): tên sheet, tiêu đề cột, chữ mức, bố cục `Valid Values`, và parent có cần cột của child không. Chưa đọc yêu cầu cho template Etsy và Amazon Custom; chưa có đánh dấu tay danh sách giá trị.
+

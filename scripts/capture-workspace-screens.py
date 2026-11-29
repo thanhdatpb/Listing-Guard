@@ -1076,8 +1076,8 @@ def template_requirements_owner_screens(page, manifest, folder, theme, drive):
     expect(page.locator("#req-bar")).to_have_attribute("data-state", "partial")
     expect(page.locator("#req-bar")).to_contain_text("Partial")
     expect(page.locator("#req-partial")).to_be_visible()
-    expect(page.locator("#req-unreadable")).to_contain_text("cannot be read")
-    expect(page.locator("#req-unmatched")).to_contain_text("1 names of the definition sheet match no column")
+    expect(page.locator("#req-unreadable")).to_contain_text("cannot be read: 1")
+    expect(page.locator("#req-unmatched")).to_contain_text("Names in the definition sheet that match no column: 1")
     page.locator("#req-unmatched summary").click()
     expect(page.locator("#req-unmatched")).to_contain_text("search_term_extra")
     expect(page.locator('#req-grid tr[data-column="item_name"]')).to_contain_text("Unclear")
@@ -1194,8 +1194,8 @@ def template_requirements_seller_screens(page, manifest, folder, theme, drive):
     expect(page.locator(f"#row-{fourth} td.lg-fam-cell--severe")).to_have_count(1)
     expect(page.locator(f"#row-{third} td.lg-fam-cell--severe .lg-fam-mark")).to_be_visible()
     # the summary has a group "Template" with the number of cells missing, by column
-    expect(page.locator("#family-template-table")).to_contain_text("Missing color_name in 1 children")
-    expect(page.locator("#family-template-table")).to_contain_text("Value outside the list in size_name: 1 children")
+    expect(page.locator("#family-template-table")).to_contain_text("Missing color_name in 1 child(ren)")
+    expect(page.locator("#family-template-table")).to_contain_text("Value outside the list in size_name, in 1 child(ren)")
     expect(page.locator("#family-rules-template")).to_have_text("Template")
     # a column with a list is an input with a choice
     expect(page.locator("datalist[id^=dl-]").first).to_be_attached()

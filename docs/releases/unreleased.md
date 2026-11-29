@@ -6,6 +6,31 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Template requirements: required columns and valid values from the account's template (ADR-071)
+
+V68, behind `listing-guard.workspace.template-requirements.enabled` (`LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_ENABLED`, default false; needs the workspace, and the Console for the tab). Flag off: no bean, no route, V68 neither read nor written by the application, no mark or choice on a page, the analysis
+version and the input hash of an audit are the old formulas, and the HTML of the pages that exist is the same (`TemplateRequirementsDisabledIntegrationTest`). Not verified with a real Amazon template: every fixture is synthetic.
+
+- **Reads the account's own template file** (`workspace-sheets`, `TemplateRequirements`; no macro, no formula, the existing limits): the definition sheet (default `Data Definitions`; a header row with a field-name column and a requirement column, by configurable titles), tied to the template's columns by the
+  field-name row and then the label rows (**equal names only**, nothing similar is guessed), the level words normalized to `REQUIRED`, `CONDITIONAL`, `RECOMMENDED`, `OPTIONAL`, `UNKNOWN` with the original word kept; the lists of valid values from the data validations and, for columns they do not cover, a `Valid Values` sheet in
+  either layout. A coverage report says how many columns have a level, how many do not tie, how many are unclear, how many have a list, and which lists could not be read.
+- **Stored once per template version** (`workspace_template_requirement_set`, `_requirement`, `_requirement_event`), when a template is uploaded or on request (button **Đọc lại từ file**, or `workspace template requirements --client=… [--template=…] --refresh` for templates uploaded before). **`workspace template requirements --file=<template>`**
+  prints the coverage and the table of columns of a file on the person's own computer, with no database and no network, to check the real template before anything is turned on.
+- **Marks by hand** (who manages the account's templates: an ADMIN, or a LEAD or OWNER with the projects on): the level and "also applies to the parent row" of a column, **always with a reason**, with a history; the only way for a template with no definition sheet; kept for the columns that are still there when a new
+  version comes, and listed to be confirmed.
+- **Three rules of a new pack `template-requirements`** (not in any ruleset: the rule files, their hashes and the `analysisVersion` of `/checks` do not change): `template_required_missing` (ERROR by default: a required column empty in a child or in a listing of its own; **a parent row is not checked** unless the column is marked
+  "applies to parent"), `template_invalid_value` (ERROR: a value outside the column's list; the export uses the same comparison) and `template_conditional_review` (OFF by default, at most a Warning: "conditionally required: check again", with the original word). New kind `TEMPLATE` in `RuleDefaults` (the source is the account's own
+  template, taken as verified; addendum to ADR-067 §3). A project sets the levels in its rule profile like any rule. `required_fields` and `template_required_missing` on the same cell are one entry on the page and one count at the gate; nothing stored is changed.
+- **Every path**: the version of the template's requirements is part of the analysis version, so a new template version or a mark audits again exactly the listings of that template (a run is queued with their ids and the notice says how many); the gate trusts an audit only if it applied the version in force; the input hash
+  now holds the columns the requirements look at (a column with no standard field was not in it); the test of unsaved text, the gate and the export give what the audit gives (`TemplateRequirementsIntegrationTest`).
+- **Console**: the tab "Yêu cầu của template" of an Amazon template (coverage bar, columns with level, source and valid values, filter, one drawer to mark with a reason, read-again dialog, marks to confirm, history; every state: never read, cannot be read with a retry, no file, no definition sheet, partial, complete); on the family grid and the
+  listing page: a `*` on the header of a required column with its source, the empty required cell or the value outside the list marked as an error, the list of valid values as a choice that still takes a pasted value and says at once when it is not in the list, the group "Template" of the findings panel and the gate ("Thiếu item_type_keyword ở 12
+  child"), and the filter "only rows that miss a required column". New component `coverageBar` with its entry in `/console/_components`.
+- **Also in this change**: `SheetValidations` keeps the order of the file; `workspace purge` and `workspace export` handle the three tables (`template-requirements.json`: levels, words, marks with reasons, the number of values of each list, the history; no listing text).
+- **Not changed**: `/api/v1`, the SDK, MCP, the rulesets and every `analysisVersion` of `/checks`. No new dependency. Nothing of the text of a listing goes to a service outside, and no marketplace API is called.
+- Not done: anything verified against a real Amazon template (sheet and title names, the words of the levels, the layout of `Valid Values`, whether the parent needs a column of the child), requirements of Etsy templates and Amazon Custom, marks by hand of the valid values. To turn on for the HappyC pilot: first run
+  `workspace template requirements --file=<real template>` on the real files ([pilot checklist 5e](../pilot-setup-checklist.md), [workspace guide](../workspace.md#20-yêu-cầu-của-template-adr-071)).
+
 ## Family SKU patterns, added variations, family export and unexported changes (ADR-070)
 
 V67, behind `listing-guard.workspace.families.variations.enabled` (`LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED`, default false; needs the workspace, the Console, the listing page, the families and the projects). Flag off: no bean, every new route is a 404,

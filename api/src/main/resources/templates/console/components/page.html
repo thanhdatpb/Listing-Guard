@@ -82,7 +82,7 @@
         <p class="lg-coverage__text" th:text="${text}"></p>
         <span th:replace="~{console/components/page :: statusChip(${state == 'complete' ? 'success' : state == 'partial' ? 'warning' : 'neutral'}, ${stateLabel})}"></span>
     </div>
-    <progress class="lg-progress" th:value="${value}" th:max="${max}" th:attr="aria-label=${label}"></progress>
+    <progress class="lg-coverage__bar" th:value="${value}" th:max="${max}" th:attr="aria-label=${label}"></progress>
 </div>
 <!-- Sticky aside (ADR-068): the column beside a long form that stays in view while the form scrolls, and goes below the form on a narrow screen. id; label: its name for a
      screen reader; body: a fragment with its cards. -->
