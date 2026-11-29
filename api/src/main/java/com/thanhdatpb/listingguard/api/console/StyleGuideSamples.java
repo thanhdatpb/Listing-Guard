@@ -70,6 +70,29 @@ public class StyleGuideSamples {
                 new Diff(messages.get("sg.diff.bullet"), null, messages.get("sg.diff.bullet.after"), true));
     }
 
+    /**
+     * A panel of findings with invented text (ADR-068): a title with a finding that has a place and one that was joined with a second (the same words, said by a
+     * clone comparison and a conflict rule), and a field with no input. It is a stored result, so it asks for feedback only where the page gives it an address (none here).
+     */
+    public com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel findings() {
+        var item = new java.util.function.Function<String[], com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Item>() {
+            @Override
+            public com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Item apply(String[] v) {
+                return new com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Item(Integer.parseInt(v[0]), v[1], v[2], messages.get("reaudit.level." + v[3]),
+                        v[4], messages.get("sg.findings.message." + v[0]), v[5].isEmpty() ? null : messages.get("sg.findings.suggestion"), null, messages.get("workspace.audit.source.rule"),
+                        v[6], null, null, false, null, null, null);
+            }
+        };
+        var title = new com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Group("title", messages.get("sg.findings.field.title"), "sg-title-input", false,
+                List.of(new com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Entry(List.of(item.apply(new String[] {"1", "error", "severe", "error", "", "1", "quantity_conflict"}),
+                        item.apply(new String[] {"2", "warning", "caution", "warning", "", "", "clone_leftover_from_source"})), 8, 14)));
+        var bullet = new com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Group("bullet_points[0]", messages.get("sg.findings.field.bullet"), "sg-bullet-input", true,
+                List.of(new com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel.Entry(List.of(item.apply(new String[] {"3", "warning", "caution", "warning", "", "", "bullet_length"})), null, null)));
+        return new com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel(false, false, messages.get("sg.findings.checked"),
+                new com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews.StateView("warning", messages.get("workspace.audit.state.warning")), 1, 2, true,
+                List.of(title, bullet), 3);
+    }
+
     public List<Comment> comments() {
         return List.of(
                 new Comment(messages.get("sg.comment.author.1"), messages.get("sg.comment.role.1"), messages.get("sg.comment.at.1"), "2026-11-20T09:30:00Z", messages.get("sg.comment.body.1")),

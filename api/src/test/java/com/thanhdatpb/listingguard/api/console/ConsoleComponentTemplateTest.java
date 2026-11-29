@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.console;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeAll;
@@ -73,6 +74,16 @@ class ConsoleComponentTemplateTest {
         context.setVariable("comments", List.of(new Comment("Ann <x>", "Reviewer", "Today", "2026-11-20T09:30:00Z", "<script>alert(1)</script> done"),
                 new Comment("Bob", null, "Later", "2026-11-20T10:00:00Z", "ok")));
         context.setVariable("none", List.of());
+        FindingsPanel.Item first = new FindingsPanel.Item(1, "error", "severe", "Error", "Title", "Quantity <b>differs</b>", "Say it once", null, "Rule", "quantity_conflict", "Policy page", null, false, null, null, null);
+        FindingsPanel.Item second = new FindingsPanel.Item(2, "warning", "caution", "Warning", "Title", "Still the old value", null, null, "Rule", "clone_leftover_from_source", null, "Level note", false, null, null, null);
+        FindingsPanel.Item third = new FindingsPanel.Item(3, "warning", "caution", "Warning", "Bullet", "Too long", null, null, "Rule", "bullet_length", null, null, false, null, null, null);
+        List<FindingsPanel.Entry> entries = List.of(new FindingsPanel.Entry(List.of(first, second), 8, 14));
+        FindingsPanel.Group bound = new FindingsPanel.Group("title", "Title", "title-one", false, entries);
+        FindingsPanel.Group whole = new FindingsPanel.Group("bullet_points[0]", "Bullet 1", "bullet-one", true, List.of(new FindingsPanel.Entry(List.of(third), null, null)));
+        FindingsPanel.Group loose = new FindingsPanel.Group("", "In general", null, false, List.of(new FindingsPanel.Entry(List.of(third), null, null)));
+        context.setVariable("entries", entries);
+        context.setVariable("panel", new FindingsPanel(false, false, "20 Nov", null, 1, 2, true, List.of(bound, whole, loose), 4));
+        context.setVariable("draftPanel", new FindingsPanel(true, false, "10:41", null, 0, 0, false, List.of(), 0));
         List<String> days = List.of("Mon", "Tue", "Wed");
         List<ChartModel.Input> inputs = List.of(new ChartModel.Input("Checked", List.of(12L, 18L, 9L)), new ChartModel.Input("Held", List.of(2L, 5L, 1L)));
         context.setVariable("line", ChartModel.line(days, inputs));
@@ -224,6 +235,43 @@ class ConsoleComponentTemplateTest {
         assertThat(toasts).contains("class=\"lg-banner lg-banner--success lg-toast\"").contains("class=\"lg-banner lg-banner--error\" role=\"alert\"").contains("class=\"lg-banner lg-banner--info\">");
         assertThat(count(toasts, "role=\"alert\"")).isEqualTo(1);
         assertThat(count(toasts, "data-toast-dismiss")).isEqualTo(3);
+    }
+
+    @Test
+    void theFindingsPanelGroupsByFieldJoinsTwoFindingsAndSaysWhenItIsATestOfUnsavedText() {
+        String html = case_(render("en"), "case-findings");
+        // the text of a finding is escaped, and two findings that say the same are one entry that says so
+        assertThat(html).contains("Quantity &lt;b&gt;differs&lt;/b&gt;").doesNotContain("<b>differs");
+        assertThat(html).contains("data-merged=\"true\"").contains("Two findings say the same here (2); shown once.").contains("data-rule=\"clone_leftover_from_source\"");
+        // a field with an input has a button to go to it, with the place of the words; a list inside one input has the field but no place; a finding with no input has no button
+        assertThat(html).contains("data-goto=\"title-one\" data-start=\"8\" data-end=\"14\"").contains("data-goto=\"bullet-one\"");
+        assertThat(count(html, "data-goto=")).as("one button for an entry, even a joined one").isEqualTo(2);
+        assertThat(html).contains("<h3 class=\"lg-findings__field\"><span>In general</span></h3>");
+        // the source and the level of each, the note on a level and the suggestion
+        assertThat(html).contains("Policy page").contains("Level note").contains("Say it once").contains("lg-chip--audit-error").contains("lg-chip--audit-warning");
+        // a stored result is not a draft; a draft says it is not saved and has nothing under it that asks for feedback
+        assertThat(html).contains("data-draft=\"false\"").contains("data-draft=\"true\"").contains("id=\"findings-draft\"").contains("Test of text that is not saved (10:41).");
+        assertThat(count(html, "id=\"findings-draft\"")).isEqualTo(1);
+        assertThat(html).contains("Nothing found in what was checked.").contains("The trademark part has not been fully checked");
+        // the same words in Vietnamese
+        assertThat(case_(render("vi"), "case-findings")).contains("Kiểm thử nội dung CHƯA LƯU (10:41).");
+    }
+
+    @Test
+    void theLineUnderAnInputHasOneLinePerEntryAndEmptiesWhenThereIsNone() {
+        String html = case_(render("en"), "case-field-findings");
+        assertThat(html).contains("id=\"ff-title-one\"").contains("Quantity &lt;b&gt;differs&lt;/b&gt;").contains("lg-chip--audit-error");
+        assertThat(count(html, "lg-field-findings__item")).isEqualTo(1);
+        // out of band, for the answer of a test of unsaved text; with nothing to say the box is there and empty, so the old lines go
+        assertThat(html).contains("id=\"ff-title-two\"").contains("hx-swap-oob=\"true\"");
+        assertThat(html.substring(html.indexOf("id=\"ff-title-two\""))).doesNotContain("<ul");
+        assertThat(count(html, "hx-swap-oob")).isEqualTo(1);
+    }
+
+    @Test
+    void theStickyAsideIsNamedAndHoldsItsBody() {
+        String aside = case_(render("en"), "case-aside");
+        assertThat(aside).contains("<aside class=\"lg-aside lg-aside--sticky\" id=\"aside-one\" aria-label=\"" + TITLE_ESCAPED + "\">").contains("<a class=\"lg-btn\" href=\"/y\">Do</a>");
     }
 
     @Test

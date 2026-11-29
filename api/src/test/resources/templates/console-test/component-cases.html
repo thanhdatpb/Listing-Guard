@@ -25,6 +25,9 @@
 <div id="case-thread"><section th:replace="~{console/components/review :: commentThread('thread-one', ${title}, ${comments}, ~{::actionSlot})}"></section><section th:replace="~{console/components/review :: commentThread('thread-two', ${title}, ${none}, null)}"></section></div>
 <div id="case-line"><figure th:replace="~{console/components/chart :: lineChart(${line}, 'line-one', ${title})}"></figure></div>
 <div id="case-columns"><figure th:replace="~{console/components/chart :: columnChart(${columns}, 'columns-one', ${title})}"></figure></div>
+<div id="case-findings"><section th:replace="~{console/components/review :: findingsPanel(${panel}, false)}"></section><section th:replace="~{console/components/review :: findingsPanel(${draftPanel}, false)}"></section></div>
+<div id="case-field-findings"><div th:replace="~{console/components/review :: fieldFindings('title-one', ${entries}, false)}"></div><div th:replace="~{console/components/review :: fieldFindings('title-two', null, true)}"></div></div>
+<div id="case-aside"><aside th:replace="~{console/components/page :: stickyAside('aside-one', ${title}, ~{::actionSlot})}"></aside></div>
 <th:block th:remove="all">
     <th:block th:fragment="buttonSlot"><a class="lg-btn" href="/x">Act</a></th:block>
     <th:block th:fragment="actionSlot"><a class="lg-btn" href="/y">Do</a></th:block>
