@@ -55,7 +55,8 @@ public final class SheetValidations {
 
         public Report {
             Map<Integer, Set<String>> copy = new LinkedHashMap<>();
-            allowed.forEach((column, values) -> copy.put(column, Set.copyOf(values)));
+            // the order of the file is kept: a list shown to a person (ADR-071) must not change from one run to the next
+            allowed.forEach((column, values) -> copy.put(column, java.util.Collections.unmodifiableSet(new LinkedHashSet<>(values))));
             allowed = java.util.Collections.unmodifiableMap(copy);
         }
 
@@ -239,7 +240,7 @@ public final class SheetValidations {
         Set<String> seen = new HashSet<>();
         for (String value : values) {
             String clean = value == null ? "" : value.strip();
-            if (!clean.isEmpty() && !allowed.contains(clean) && seen.add(clean)) {
+            if (TemplateRequirements.invalid(allowed, clean) && seen.add(clean)) {
                 bad.add(clean);
             }
         }
