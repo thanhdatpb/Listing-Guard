@@ -92,7 +92,7 @@
         </tr>
     </th:block>
     <th:block th:fragment="tableBody">
-        <th:block th:if="${familyRows != null}"><th:block th:replace="~{console/workspace-families :: rows}"></th:block></th:block><tr th:each="row : ${rows}" th:attr="data-child=${row.child}">
+        <tr th:each="row : ${rows}" th:attr="data-child=${row.child}">
             <td th:replace="~{console/components/data :: rowSelect('listing', ${row.id}, ${row.sku})}"></td>
             <td class="lg-sku">
                 <span class="lg-text-muted" aria-hidden="true" th:if="${row.child}">&rarr;</span>
@@ -105,7 +105,7 @@
             <td class="lg-ellip" th:title="${row.owner}"><span th:if="${row.owner != null}" th:text="${row.owner}"></span><span class="lg-text-muted" th:if="${row.owner == null}" th:text="#{workspace.owner.none}"></span></td>
             <td><th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block><th:block th:if="${auditOn == true}"><span th:replace="~{console/workspace-fragments :: auditState(${row.auditState}, ${row.auditLabel})}"></span></th:block></td>
             <td class="lg-nowrap lg-text-muted" th:text="${row.updated}"></td>
-        </tr>
+        </tr><th:block th:if="${familyRows != null}"><th:block th:replace="~{console/workspace-families :: rows}"></th:block></th:block>
     </th:block>
 </th:block>
 </body>
