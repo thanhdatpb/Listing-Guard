@@ -56,7 +56,17 @@ public final class ProductNouns implements FactExtractor {
         for (String separator : new String[] {">", "/"}) {
             last = last.substring(last.lastIndexOf(separator) + 1);
         }
-        return last.strip().toUpperCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "_").replaceAll("^_+|_+$", "");
+        String joined = last.strip().toUpperCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "_");
+        // the underscores at either end are cut by hand: a regular expression with an alternation of "^_+" and "_+$" is polynomial on a long run of them (CodeQL)
+        int from = 0;
+        int to = joined.length();
+        while (from < to && joined.charAt(from) == '_') {
+            from++;
+        }
+        while (to > from && joined.charAt(to - 1) == '_') {
+            to--;
+        }
+        return joined.substring(from, to);
     }
 
     /** The groups the product type may be called, or empty when the table does not list it. */
