@@ -45,5 +45,51 @@
     </ol>
     <th:block th:if="${form != null}"><th:block th:replace="${form}"></th:block></th:block>
 </section>
+<!-- Findings panel (ADR-068): the findings of one listing, or of one row of a grid, by the field they are in. panel: a FindingsPanel (draft, stale, checkedAt, groups of
+     entries; an entry is one finding or two that say the same in the same place, the worse first). A draft is a test of text that is not saved: it says so in a word and a
+     shape, and has no feedback widget; a stale result is of text that has changed since. A group whose field has an input is a button that scrolls to it (data-goto; with
+     data-start and data-end the words are selected). feedback: whether the feedback widget of ADR-034 is put under each stored finding that has an address (that widget reads its own
+     model attributes, console/feedback.html). Every word of the listing and of a finding is printed with th:text. No text is written here (ADR-028). -->
+<section class="lg-card lg-findings" th:fragment="findingsPanel(panel, feedback)" id="findings-panel" aria-labelledby="findings-panel-heading"
+         th:attr="data-draft=${panel.draft},data-stale=${panel.stale}">
+    <h2 id="findings-panel-heading" class="lg-card__title" th:text="#{cmp.findings.title}"></h2>
+    <p class="lg-banner lg-banner--warning lg-findings__draft" id="findings-draft" th:if="${panel.draft}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg> <span th:text="#{cmp.findings.draft(${panel.checkedAt})}"></span></p>
+    <p class="lg-banner lg-banner--info lg-findings__stale" id="findings-stale" th:if="${panel.stale}" th:text="#{cmp.findings.stale}"></p>
+    <p class="lg-text-muted lg-small" th:if="${!panel.draft and !panel.stale and panel.checkedAt != null}" th:text="#{cmp.findings.checked(${panel.checkedAt})}"></p>
+    <p class="lg-banner lg-banner--warning" th:unless="${panel.trademarkRan}" th:text="#{cmp.findings.partial}"></p>
+    <p class="lg-text-muted" id="findings-none" th:if="${panel.empty()}" th:text="${panel.trademarkRan} ? #{cmp.findings.none} : #{cmp.findings.none.partial}"></p>
+    <div class="lg-findings__group" th:each="group : ${panel.groups}" th:attr="data-field=${group.field}">
+        <h3 class="lg-findings__field"><span th:text="${group.label}"></span></h3>
+        <ul class="lg-plain">
+            <li class="lg-finding" th:each="entry : ${group.entries}" th:classappend="${entry.merged()} ? 'lg-finding--merged'" th:attr="data-merged=${entry.merged()}">
+                <p class="lg-finding__merged lg-text-muted lg-small" th:if="${entry.merged()}" th:text="#{cmp.findings.merged(${#strings.toString(entry.items().size())})}"></p>
+                <div class="lg-finding__item" th:each="item : ${entry.items()}" th:attr="data-rule=${item.ruleId}">
+                    <p class="lg-finding__head">
+                        <span class="lg-chip lg-chip--audit" th:classappend="${item.severity == 'severe'} ? 'lg-chip--audit-error' : (${item.severity == 'note'} ? 'lg-chip--audit-info' : 'lg-chip--audit-warning')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${item.severity == 'severe' ? '#lg-i-risk-severe' : item.severity == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${item.levelLabel}"></span></span>
+                        <span class="lg-chip lg-chip--audit lg-chip--audit-new_risk" th:if="${item.fresh}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-new"/></svg><span th:text="#{workspace.audit.state.new_risk}"></span></span>
+                        <button type="button" class="lg-btn lg-btn--link lg-finding__goto" th:if="${group.bound()}" th:attr="data-goto=${group.inputId},data-start=${entry.start},data-end=${entry.end}" th:text="#{cmp.findings.goto}"></button>
+                    </p>
+                    <p class="lg-finding__message" th:text="${item.message}"></p>
+                    <p class="lg-finding__mark" th:if="${item.mark != null}"><span class="lg-text-muted" th:text="#{cmp.findings.mark}"></span> <strong th:text="${item.mark}"></strong><span class="lg-text-muted" th:if="${item.serial != null}" th:text="${' · ' + item.serial}"></span></p>
+                    <p class="lg-finding__source lg-text-muted lg-small"><span th:text="${item.sourceLabel}"></span><span th:if="${item.ruleSource != null}" th:text="${' · ' + item.ruleSource}"></span></p>
+                    <p class="lg-finding__note lg-text-muted lg-small" th:if="${item.levelNote != null}" th:text="${item.levelNote}"></p>
+                    <p class="lg-finding__suggestion" th:if="${item.suggestion != null and !item.suggestion.isBlank()}"><span class="lg-text-muted" th:text="#{cmp.findings.suggestion}"></span> <span th:text="${item.suggestion}"></span></p>
+                    <th:block th:if="${feedback and item.target != null}"><div th:replace="~{console/feedback :: widget(${item.target})}"></div></th:block>
+                </div>
+            </li>
+        </ul>
+    </div>
+</section>
+
+<!-- The findings under one input of the editor (ADR-068): a line for each entry, in a word and a shape, so the person sees what is wrong where they type. id: the id of the input;
+     entries: the entries of the panel that point at it (or null); oob: true when htmx swaps this box out of band (the answer of a test of unsaved text). -->
+<div class="lg-field-findings" th:fragment="fieldFindings(id, entries, oob)" th:id="${'ff-' + id}" th:attr="hx-swap-oob=${oob} ? 'true'" aria-live="polite">
+    <ul class="lg-plain" th:if="${entries != null and !entries.isEmpty()}">
+        <li class="lg-field-findings__item" th:each="entry : ${entries}">
+            <span class="lg-chip lg-chip--audit" th:classappend="${entry.primary().severity == 'severe'} ? 'lg-chip--audit-error' : (${entry.primary().severity == 'note'} ? 'lg-chip--audit-info' : 'lg-chip--audit-warning')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${entry.primary().severity == 'severe' ? '#lg-i-risk-severe' : entry.primary().severity == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${entry.primary().levelLabel}"></span></span>
+            <span th:text="${entry.primary().message}"></span>
+        </li>
+    </ul>
+</div>
 </body>
 </html>

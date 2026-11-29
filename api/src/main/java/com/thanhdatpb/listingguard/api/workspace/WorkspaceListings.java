@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.ListingFilter;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.ListingSummary;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Page;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ChangeKind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingSource;
@@ -407,6 +408,46 @@ public class WorkspaceListings {
                         ListingStatus.valueOf(rs.getString("status")), rs.getObject("owner_account_id", UUID.class),
                         rs.getObject("updated_at", OffsetDateTime.class).toInstant()), pageArgs.toArray());
         return new Page<>(items, total, safePage, PAGE_SIZE);
+    }
+
+    /** A listing next to another in the order of the list: enough to link to it. */
+    public record Neighbor(UUID id, String sku, String title) {
+    }
+
+    /** The listing before and the one after, in the order and under the filter of a list; null at either end. */
+    public record Neighbors(Neighbor previous, Neighbor next) {
+    }
+
+    /**
+     * The listings next to {@code current} in the list a person opened (ADR-068 §6): the same filter and the same order as {@link #list}, found by the key of
+     * the order (marketplace, account, family, parent first, SKU) and not by counting rows, so a link stays right while the list changes. One statement for
+     * both ends. {@code current} must be a live listing of {@code account}; it need not match the filter (a listing opened from a list it has since left
+     * still has neighbours).
+     */
+    public Neighbors neighbors(UUID clientId, ListingFilter filter, String check, Listing current, SellerAccount account) {
+        Filtered filtered = filtered(clientId, filter, check);
+        String key = "(a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku)";
+        String ascending = "a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku";
+        String descending = "a.marketplace DESC, lower(a.name) DESC, a.id DESC, COALESCE(l.parent_sku, l.sku) DESC, (l.parent_sku IS NOT NULL) DESC, l.sku DESC";
+        String at = " AND " + key + " %s (?, lower(?), ?::uuid, ?, ?::boolean, ?)";
+        String sql = "(SELECT 'P' AS dir, l.id, l.sku, l.title" + filtered.from() + String.format(at, "<") + " ORDER BY " + descending + " LIMIT 1) UNION ALL "
+                + "(SELECT 'N' AS dir, l.id, l.sku, l.title" + filtered.from() + String.format(at, ">") + " ORDER BY " + ascending + " LIMIT 1)";
+        List<Object> args = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            args.addAll(filtered.args());
+            args.add(account.marketplace().name());
+            args.add(account.name());
+            args.add(account.id());
+            args.add(current.parentSku() != null ? current.parentSku() : current.sku());
+            args.add(current.parentSku() != null);
+            args.add(current.sku());
+        }
+        Neighbor[] ends = new Neighbor[2];
+        jdbc.query(sql, rs -> {
+            Neighbor neighbor = new Neighbor(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"));
+            ends["P".equals(rs.getString("dir")) ? 0 : 1] = neighbor;
+        }, args.toArray());
+        return new Neighbors(ends[0], ends[1]);
     }
 
     /** The children of a parent SKU in an account, by SKU. */

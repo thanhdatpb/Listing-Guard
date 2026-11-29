@@ -45,8 +45,8 @@ public class ConsoleFeedbackSupport {
      * The widget for the findings of a listing of the workspace (ADR-068): the same attributes {@link #populate} sets, with the verdicts the caller read
      * (one statement, by {@link FeedbackTarget#key()}); with no reviewer account, or with {@code verdicts} null, the widget is not shown.
      */
-    public void populateWorkspace(Model model, ConsoleUser user, Map<String, FindingFeedbackService.Mine> verdicts) {
-        model.addAttribute(ENABLED, verdicts != null && accountId(user).isPresent());
+    public void populateWorkspace(Model model, UUID accountId, Map<String, FindingFeedbackService.Mine> verdicts) {
+        model.addAttribute(ENABLED, verdicts != null && accountId != null);
         model.addAttribute("feedbackNoteMax", FindingFeedbackService.MAX_NOTE_CHARS);
         model.addAttribute(VERDICTS, verdicts == null ? Map.of() : verdicts);
     }

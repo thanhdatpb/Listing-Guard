@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${listing.sku()}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <link rel="stylesheet" th:href="@{/console/css/pages/workspace-listing.css(v=${assetVersion})}">
+    <script th:src="@{/console/editor.js(v=${assetVersion})}" defer></script>
+    <script type="module" th:src="@{/console/js/clipboard.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/unsaved-changes.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/listing-page.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The page of one listing (ADR-068): reading and editing in one place, for an Etsy listing and an Amazon listing without a parent. Left, the form: the columns of the template
+     grouped by the standard field they were given, each with the name of its own column, its counter and, under it, what the checks say of what is typed there. Right (below the
+     form on a narrow screen), the gate and the findings. "Test" asks the checks about the text in the form without saving it (nothing is written: the answer says "not saved");
+     "Save" is the editor's own save (the lock of the account, the version, the history). Without a script the page is a plain form. Every value goes through th:text or
+     th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page lg-listing" id="workspace-listing" th:attr="data-listing=${listing.id()}">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${listing.sku()}, subtitle=${listing.title()}, crumb=null, trail=${trail}, actions=~{::headerActions})}"></th:block>
+
+    <div class="lg-listing__facts" id="listing-facts">
+        <span th:if="${projectName != null}"><span class="lg-text-muted" th:text="#{workspace.page.project}"></span> <strong th:text="${projectName}"></strong></span>
+        <span><span class="lg-text-muted" th:text="#{workspace.detail.account}"></span> <strong th:text="${account.name()}"></strong> <span class="lg-text-muted" th:text="${marketplaceLabel}"></span></span>
+        <span th:if="${brandName != null and !brandName.isBlank()}" id="listing-brand"><span class="lg-text-muted" th:text="#{workspace.page.brand}"></span> <strong th:text="${brandName}"></strong></span>
+        <span><span class="lg-text-muted" th:text="#{workspace.detail.owner}"></span> <strong th:if="${ownerEmail != null}" th:text="${ownerEmail}"></strong><span class="lg-text-muted" th:if="${ownerEmail == null}" th:text="#{workspace.owner.none}"></span></span>
+        <span th:replace="~{console/workspace-fragments :: status(${statusCode}, ${statusLabel})}"></span>
+        <span class="lg-chip lg-chip--audit lg-chip--audit-warning" id="needs-reexport" th:if="${needsReexport == true}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.reexport.chip}"></span></span>
+        <th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block>
+        <th:block th:if="${auditOn == true}"><span th:replace="~{console/workspace-fragments :: auditState(${auditState.code}, ${auditState.label})}"></span></th:block>
+    </div>
+
+    <nav class="lg-listing__nav" id="listing-nav" th:if="${previous != null or next != null}" th:attr="aria-label=#{workspace.page.nav.aria}">
+        <a class="lg-btn lg-btn--small" id="listing-prev" th:if="${previous != null}" th:href="${previous.href()}" data-shortcut="k"><span th:text="#{workspace.page.prev}"></span> <code class="lg-code" th:text="${previous.sku()}"></code></a>
+        <span class="lg-btn lg-btn--small" aria-disabled="true" th:if="${previous == null}" th:text="#{workspace.page.prev.none}"></span>
+        <a class="lg-btn lg-btn--small" id="listing-next" th:if="${next != null}" th:href="${next.href()}" data-shortcut="j"><span th:text="#{workspace.page.next}"></span> <code class="lg-code" th:text="${next.sku()}"></code></a>
+        <span class="lg-btn lg-btn--small" aria-disabled="true" th:if="${next == null}" th:text="#{workspace.page.next.none}"></span>
+    </nav>
+
+    <th:block th:replace="~{console/components/page :: tabs('listing-tabs', #{workspace.page.tabs.aria}, ${pageTabs}, ${pageTabs[0].href})}"></th:block>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <section class="lg-banner lg-banner--warning lg-section" id="edit-conflict" role="alert" th:if="${conflict != null}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="#{workspace.edit.conflict.title}"></p>
+            <p th:text="#{workspace.page.conflict.text}"></p>
+            <th:block th:if="${!conflictTheirs.isEmpty()}"><th:block th:replace="~{console/components/review :: diffViewer('edit-conflict-table', #{workspace.page.conflict.theirs}, ${conflictTheirs})}"></th:block></th:block>
+            <div class="lg-table-wrap" th:if="${!conflictMine.isEmpty()}">
+                <table class="lg-table lg-table--dense" id="edit-conflict-mine">
+                    <caption th:text="#{workspace.page.conflict.mine}"></caption>
+                    <thead><tr><th scope="col" th:text="#{workspace.detail.field}"></th><th scope="col" th:text="#{workspace.edit.conflict.yours}"></th></tr></thead>
+                    <tbody><tr th:each="row : ${conflictMine}"><th scope="row" class="lg-wrap"><code class="lg-code" th:text="${row.label}"></code></th><td class="lg-wrap" th:text="${row.after}"></td></tr></tbody>
+                </table>
+            </div>
+            <p th:if="${conflict.isEmpty()}" th:text="#{workspace.edit.conflict.none}"></p>
+            <p><a class="lg-btn lg-btn--primary" id="edit-reload" th:href="@{/console/workspace/listings/{id}(id=${listing.id()})} + ${listQuery}" th:text="#{workspace.edit.conflict.reload}"></a></p>
+        </div>
+    </section>
+
+    <section class="lg-banner lg-banner--info lg-section" id="edit-readonly" th:if="${!canEdit}">
+        <div class="lg-banner__body">
+            <p th:text="#{workspace.page.readonly}"></p>
+            <form method="post" id="edit-clone-mine" th:if="${canClone}" th:action="@{/console/workspace/clone}">
+                <input type="hidden" name="listing" th:value="${listing.id()}">
+                <button type="submit" class="lg-btn lg-btn--primary" th:text="#{workspace.edit.clone.mine}"></button>
+            </form>
+        </div>
+    </section>
+    <div class="lg-banner lg-banner--info lg-section" id="edit-newer-template" th:if="${newerTemplate == true}"><p th:text="#{workspace.edit.newer}"></p></div>
+    <div class="lg-banner lg-banner--info lg-section" id="edit-limits-unknown" th:if="${limitsKnown == false}"><p th:text="#{workspace.edit.limits.unknown}"></p></div>
+    <section class="lg-banner lg-banner--info lg-section" id="edit-compared" th:if="${compared != null}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="#{workspace.edit.compared.title}"></p>
+            <p><span th:text="#{workspace.edit.compared.text}"></span> <a th:href="@{/console/workspace/listings/{id}(id=${comparedFrom.id()})}"><code class="lg-code" th:text="${comparedFrom.sku()}"></code></a></p>
+        </div>
+    </section>
+    <section class="lg-banner lg-banner--warning lg-section" id="edit-title-warning" th:if="${compared != null and compared.titleWarning()}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="#{workspace.edit.title.warning}"></p>
+            <p id="edit-title-original" th:if="${compared.sameAsOriginal()}" th:text="#{workspace.edit.title.original}"></p>
+            <p id="edit-title-others" th:if="${!sameTitleOthers.isEmpty()}"><span th:text="#{workspace.edit.title.others}"></span>
+                <th:block th:each="m : ${sameTitleOthers}"><a th:href="@{/console/workspace/listings/{id}(id=${m.id()})}"><code class="lg-code" th:text="${m.sku()}"></code></a> </th:block></p>
+            <p class="lg-text-muted" th:text="#{workspace.edit.title.note}"></p>
+        </div>
+    </section>
+
+    <th:block th:replace="~{console/workspace-fragments :: release}"></th:block>
+
+    <div class="lg-listing__layout">
+        <div class="lg-listing__main">
+            <div class="lg-empty" th:if="${groups.isEmpty()}">
+                <h2 class="lg-empty__title" th:text="#{workspace.edit.empty.title}"></h2>
+                <p class="lg-empty__text" th:text="#{workspace.edit.empty.text}"></p>
+            </div>
+
+            <form id="listing-form" method="post" th:unless="${groups.isEmpty()}" th:action="@{/console/workspace/listings/{id}(id=${listing.id()})} + ${listQuery}" data-unsaved-guard
+                  th:attr="data-listing=${listing.id()},data-i18n-chars=#{js.counter.chars},data-i18n-chars-nolimit=#{js.counter.chars.nolimit},data-i18n-bytes=#{js.counter.bytes},data-i18n-bytes-nolimit=#{js.counter.bytes.nolimit},data-i18n-entries=#{js.counter.entries},data-i18n-entries-nolimit=#{js.counter.entries.nolimit},data-i18n-longest=#{js.counter.longest},data-i18n-over=#{js.counter.over}">
+                <input type="hidden" name="version" th:value="${listing.version()}">
+                <p class="lg-text-muted" th:text="#{workspace.page.intro}"></p>
+
+                <fieldset class="lg-edit-group" th:each="g : ${groups}" th:attr="data-target=${g.target}">
+                    <legend th:text="${g.label}"></legend>
+                    <p class="lg-edit-group__hint" th:if="${g.hint != null}" th:text="${g.hint}"></p>
+                    <div class="lg-edit-group__fields">
+                        <div class="lg-field" th:each="f : ${g.fields}">
+                            <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code>
+                                <span class="lg-chip lg-chip--flag" th:if="${f.untouched}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg><span th:text="#{workspace.edit.untouched}"></span></span>
+                                <span class="lg-text-muted" th:if="${f.readOnly and canEdit}" th:text="#{workspace.edit.fixed}"></span></label>
+                            <textarea class="lg-textarea" rows="3" th:if="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:readonly="${f.readOnly}"
+                                      th:aria-describedby="${f.counterMode != ''} ? ${f.id + '-counter'}" th:text="${f.body}"></textarea>
+                            <input class="lg-input" type="text" autocomplete="off" th:unless="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:value="${f.value}" th:readonly="${f.readOnly}"
+                                   th:aria-describedby="${f.counterMode != ''} ? ${f.id + '-counter'}">
+                            <p class="lg-field__hint counter" th:if="${f.counterMode != ''}" th:id="${f.id + '-counter'}"
+                               th:attr="data-counter-for=${f.id},data-mode=${f.counterMode},data-limit=${f.limit}" th:text="${f.limitText}"></p>
+                            <th:block th:replace="~{console/components/review :: fieldFindings(${f.id}, ${fieldFindings.get(f.id)}, false)}"></th:block>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <details class="lg-disclosure lg-section" id="edit-passthrough" th:if="${!passthrough.isEmpty()}">
+                    <summary th:text="#{workspace.edit.passthrough(${#strings.toString(passthrough.size())})}"></summary>
+                    <p class="lg-text-muted" th:text="#{workspace.edit.passthrough.hint}"></p>
+                    <div class="lg-edit-group__fields">
+                        <div class="lg-field" th:each="f : ${passthrough}">
+                            <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code>
+                                <span class="lg-chip lg-chip--flag" th:if="${f.untouched}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg><span th:text="#{workspace.edit.untouched}"></span></span></label>
+                            <textarea class="lg-textarea" rows="2" th:if="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:readonly="${f.readOnly}" th:text="${f.body}"></textarea>
+                            <input class="lg-input" type="text" autocomplete="off" th:unless="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:value="${f.value}" th:readonly="${f.readOnly}">
+                        </div>
+                    </div>
+                </details>
+
+                <div class="lg-actions lg-listing__actions" id="listing-actions" th:if="${canEdit}">
+                    <button type="submit" class="lg-btn lg-btn--primary" id="listing-save-bottom" th:text="#{workspace.edit.save}"></button>
+                    <a class="lg-btn" th:href="@{/console/workspace/listings/{id}(id=${listing.id()})} + ${listQuery}" th:text="#{workspace.edit.cancel}"></a>
+                </div>
+            </form>
+
+            <div id="draft-trigger" hidden th:if="${canCheck}" th:attr="hx-post=@{/console/workspace/listings/{id}/check(id=${listing.id()})} + ${listQuery},hx-include='#listing-form',hx-trigger='lg-check from:body delay:700ms',hx-target='#findings-panel',hx-swap='outerHTML',hx-sync='this:replace'"></div>
+
+            <section class="lg-card lg-section" id="listing-options" aria-labelledby="listing-options-heading" th:if="${!options.isEmpty()}">
+                <h2 id="listing-options-heading" class="lg-card__title" th:text="#{workspace.page.options}"></h2>
+                <p class="lg-text-muted" th:text="#{workspace.page.options.hint}"></p>
+                <div class="lg-table-wrap">
+                    <table class="lg-table lg-table--dense" id="listing-options-table">
+                        <caption class="lg-sr-only" th:text="#{workspace.page.options}"></caption>
+                        <thead><tr><th scope="col" th:text="#{workspace.detail.field}"></th><th scope="col" th:text="#{workspace.detail.value}"></th><th scope="col"><span class="lg-sr-only" th:text="#{workspace.copy.button}"></span></th></tr></thead>
+                        <tbody>
+                        <tr th:each="o, it : ${options}">
+                            <th scope="row" class="lg-wrap" th:text="${o.label}"></th>
+                            <td class="lg-wrap"><ul class="lg-plain"><li th:each="v : ${o.values}" th:text="${v}"></li></ul><textarea class="lg-sr-only" readonly th:id="${'copy-option-' + it.index}" th:text="${o.raw}"></textarea></td>
+                            <td><button type="button" class="lg-btn lg-btn--small" th:attr="data-copy-from=${'copy-option-' + it.index},data-copied=#{workspace.copy.done},data-failed=#{workspace.copy.failed},aria-label=#{workspace.copy.button.of(${o.label})}" th:text="#{workspace.copy.button}"></button></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <th:block th:replace="~{console/workspace-fragments :: etsyCopy}"></th:block>
+
+            <section class="lg-card lg-section" id="listing-customization" aria-labelledby="listing-customization-heading" th:if="${customization != null}">
+                <h2 id="listing-customization-heading" class="lg-card__title" th:text="#{workspace.detail.customization}"></h2>
+                <div class="lg-table-wrap">
+                    <table class="lg-table lg-table--dense" id="detail-customization">
+                        <caption class="lg-sr-only" th:text="#{workspace.detail.customization}"></caption>
+                        <thead><tr><th scope="col" th:text="#{workspace.detail.field}"></th><th scope="col" th:text="#{workspace.detail.value}"></th></tr></thead>
+                        <tbody>
+                        <tr th:each="entry : ${customization.data()}"><th scope="row" class="lg-wrap"><code class="lg-code" th:text="${entry.key}"></code></th><td class="lg-wrap" th:text="${entry.value}"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <th:block th:replace="~{console/components/page :: stickyAside('listing-aside', #{workspace.page.aside.aria}, ~{::asideBody})}"></th:block>
+    </div>
+
+    <div class="lg-section" id="review-slot" th:if="${reviewPanel != null}"><th:block th:replace="${reviewPanel}"></th:block></div>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>
+
+<th:block th:remove="all">
+    <!-- The buttons of the header: save and test belong to the form (the attribute form), the others are links and small forms of their own. -->
+    <th:block th:fragment="headerActions">
+        <button type="submit" form="listing-form" class="lg-btn lg-btn--primary" id="listing-save" th:if="${canEdit and !groups.isEmpty()}" th:text="#{workspace.edit.save}"></button>
+        <button type="submit" form="listing-form" class="lg-btn" id="listing-check" th:if="${canCheck and !groups.isEmpty()}" data-keep="false"
+                th:attr="formaction=@{/console/workspace/listings/{id}/check(id=${listing.id()})} + ${listQuery},formmethod='post',hx-post=@{/console/workspace/listings/{id}/check(id=${listing.id()})} + ${listQuery},hx-include='#listing-form',hx-target='#findings-panel',hx-swap='outerHTML'" th:text="#{workspace.page.check}"></button>
+        <form method="post" th:if="${canEdit and listing.status().name() == 'DRAFT'}" th:action="@{/console/workspace/status}"><input type="hidden" name="listing" th:value="${listing.id()}"><button type="submit" class="lg-btn" id="listing-ready" th:text="#{workspace.edit.ready}"></button></form>
+        <form method="post" th:if="${canEdit and listing.status().name() == 'READY_TO_EXPORT'}" th:action="@{/console/workspace/listings/{id}/draft(id=${listing.id()})}"><button type="submit" class="lg-btn" id="listing-draft" th:text="#{workspace.edit.draft}"></button></form>
+        <form method="post" th:if="${canClone}" th:action="@{/console/workspace/clone}"><input type="hidden" name="listing" th:value="${listing.id()}"><button type="submit" class="lg-btn" id="listing-clone" th:text="#{workspace.edit.clone}"></button></form>
+        <a class="lg-btn" id="listing-history" th:href="@{/console/workspace/listings/{id}/history(id=${listing.id()})}" th:text="#{workspace.edit.history}"></a>
+        <a class="lg-btn" id="listing-copy-open" href="#etsy-copy" th:if="${isEtsy and etsyPanel != null}" th:text="#{workspace.page.copy.open}"></a>
+        <a class="lg-btn" id="listing-export" th:if="${isAmazon and canRelease}" th:href="${exportHref}" th:text="#{workspace.page.export}"></a>
+        <button type="button" class="lg-btn lg-btn--small" id="listing-shortcuts" data-dialog-open="shortcuts-drawer" data-shortcut="?" th:text="#{workspace.page.shortcuts}"></button>
+    </th:block>
+
+    <!-- The right column: the gate, the findings, the comparison with the original. -->
+    <th:block th:fragment="asideBody">
+        <section class="lg-card lg-listing__gate" id="listing-gate" aria-labelledby="listing-gate-heading">
+            <h2 id="listing-gate-heading" class="lg-card__title" th:text="#{workspace.page.gate}"></h2>
+            <p class="lg-text-muted" th:if="${!gate.active()}" th:text="#{workspace.page.gate.off}"></p>
+            <p class="lg-banner lg-banner--info" th:if="${gate.active() and gate.auditOff()}" th:text="#{workspace.status.audit.off}"></p>
+            <th:block th:if="${gate.active() and gate.blocks().isEmpty()}"><span th:replace="~{console/components/page :: statusChip('success', #{workspace.page.gate.clear})}"></span></th:block>
+            <th:block th:if="${gate.active() and !gate.blocks().isEmpty()}">
+                <span th:replace="~{console/components/page :: statusChip(${gate.opened() ? 'info' : 'warning'}, ${gate.opened()} ? #{workspace.page.gate.opened} : #{workspace.page.gate.blocked})}"></span>
+                <ul class="lg-plain"><li th:each="b : ${gate.blocks()}" th:text="${b}"></li></ul>
+                <p class="lg-text-muted lg-small" th:if="${gate.openedReason() != null}" th:text="${gate.openedReason()}"></p>
+            </th:block>
+        </section>
+        <th:block th:if="${panel != null}"><th:block th:replace="~{console/components/review :: findingsPanel(${panel}, ${feedbackEnabled == true})}"></th:block></th:block>
+        <section class="lg-card" id="findings-panel" th:if="${panel == null and auditOn == true}">
+            <h2 class="lg-card__title" th:text="#{cmp.findings.title}"></h2>
+            <p class="lg-banner lg-banner--info" id="audit-pending" th:text="#{workspace.audit.pending}"></p>
+        </section>
+        <section class="lg-card" id="listing-untouched" aria-labelledby="listing-untouched-heading" th:if="${compared != null}">
+            <h2 id="listing-untouched-heading" class="lg-card__title" th:text="#{workspace.page.compared}"></h2>
+            <p class="lg-text-muted lg-small" th:text="#{workspace.page.compared.hint}"></p>
+            <ul class="lg-plain">
+                <th:block th:each="g : ${groups}"><li th:each="f : ${g.fields}" th:if="${f.untouched}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg> <code class="lg-code" th:text="${f.header}"></code></li></th:block>
+                <li th:each="f : ${passthrough}" th:if="${f.untouched}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg> <code class="lg-code" th:text="${f.header}"></code></li>
+            </ul>
+        </section>
+    </th:block>
+
+    <!-- The shortcuts the page answers to (they are the ones of shortcuts.js and listing-page.js). -->
+    <th:block th:fragment="shortcutsBody">
+        <ul class="lg-plain">
+            <li><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd> + <kbd>S</kbd> <span th:text="#{workspace.page.shortcuts.save}"></span></li>
+            <li><kbd>j</kbd> <span th:text="#{workspace.page.shortcuts.next}"></span></li>
+            <li><kbd>k</kbd> <span th:text="#{workspace.page.shortcuts.prev}"></span></li>
+            <li><kbd>?</kbd> <span th:text="#{workspace.page.shortcuts.help}"></span></li>
+        </ul>
+    </th:block>
+</th:block>
+
+<!-- The answer of "Test" for htmx (ADR-068 §4a): the panel of findings of the text that was typed (it says "not saved"), the lines under the inputs swapped out of band, and a toast. -->
+<th:block th:fragment="draftResult">
+    <th:block th:if="${panel != null}"><th:block th:replace="~{console/components/review :: findingsPanel(${panel}, ${false})}"></th:block></th:block>
+    <th:block th:if="${panel == null}"><section class="lg-card" id="findings-panel"><p class="lg-banner lg-banner--info" th:text="#{workspace.audit.pending}"></p></section></th:block>
+    <th:block th:each="fid : ${fieldIds}"><th:block th:replace="~{console/components/review :: fieldFindings(${fid}, ${fieldFindings.get(fid)}, true)}"></th:block></th:block>
+    <div hx-swap-oob="beforeend:#toast-region">
+        <th:block th:if="${limited == true}"><div th:replace="~{console/components/overlay :: toast('error', ${error})}"></div></th:block>
+        <th:block th:if="${draftError != null}"><div th:replace="~{console/components/overlay :: toast('error', ${draftError})}"></div></th:block>
+        <th:block th:if="${limited != true and draftChecked == true and draftError == null and panel != null}"><div th:replace="~{console/components/overlay :: toast('info', #{workspace.page.check.done(${#strings.toString(panel.total)})})}"></div></th:block>
+    </div>
+</th:block>
+</body>
+</html>

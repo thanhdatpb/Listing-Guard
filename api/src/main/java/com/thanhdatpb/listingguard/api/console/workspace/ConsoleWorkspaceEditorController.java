@@ -102,10 +102,23 @@ public class ConsoleWorkspaceEditorController {
     private final ObjectProvider<WorkspaceAuditViews> auditViews;
     private final WorkspaceProperties properties;
     private WorkspaceReleaseViews releaseViews;
+    private EditorViews views;
+    /** The unified page of a listing (ADR-068); null while it is off, and then the editor is what it was. */
+    private ConsoleWorkspaceListingController listingPage;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setListingPage(ConsoleWorkspaceListingController page) {
+        this.listingPage = page;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     void setRelease(WorkspaceReleaseViews views) {
         this.releaseViews = views;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setViews(EditorViews views) {
+        this.views = views;
     }
 
     public ConsoleWorkspaceEditorController(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates,
@@ -178,10 +191,15 @@ public class ConsoleWorkspaceEditorController {
     // ------------------------------------------------------------------ the editor
 
     @GetMapping("/listings/{id}/edit")
-    public String edit(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, Model model, HttpServletResponse response) {
+    public String edit(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, Model model, HttpServletResponse response,
+                       jakarta.servlet.http.HttpServletRequest request, RedirectAttributes redirect) {
         noStore(response);
         Actor actor = actor(user);
         Listing listing = listing(actor, id);
+        // ADR-068: the page of the listing is also its editor; the old address goes there with its query and its notice
+        if (listingPage != null && ConsoleWorkspaceListingController.eligible(listing, account(actor, listing.accountId()))) {
+            return listingPage.redirectFrom(id, request, redirect);
+        }
         fill(model, actor, listing, Map.of(), null, null);
         return "console/workspace-edit";
     }
@@ -247,9 +265,9 @@ public class ConsoleWorkspaceEditorController {
         ListingComparison.Comparison compared = access.projects() != null && listing.clonedFrom() != null && access.listing(actor, listing.clonedFrom()).isEmpty() ? null
                 : comparison.of(actor.clientId(), listing, template, account).orElse(null);
         ListingEditor.Layout layout = editor.layout(template, account, listing.data(), false);
-        EditorLimits limits = limits(account, listing);
-        List<GroupView> groups = groups(layout, typed, compared, limits, labels, account, canEdit);
-        List<FieldView> passthrough = fieldViews("p", layout.passthrough(), typed, compared, null, canEdit, 0);
+        EditorLimits limits = views.limits(account, listing);
+        List<GroupView> groups = views.groups(layout, typed, compared, limits, labels, account, canEdit);
+        List<FieldView> passthrough = views.fieldViews("p", layout.passthrough(), typed, compared, null, canEdit, 0);
         model.addAttribute("creating", false);
         model.addAttribute("listing", listing);
         model.addAttribute("account", account);
@@ -277,82 +295,6 @@ public class ConsoleWorkspaceEditorController {
             model.addAttribute("audit", audit.detail(actor.clientId(), listing, account).orElse(null));
         }
         model.addAttribute("limitsKnown", limits != null);
-    }
-
-    private EditorLimits limits(SellerAccount account, Listing listing) {
-        try {
-            String productType = listing.fields().path("product_type").asText("");
-            return EditorLimits.of(rulesetLimits.limits(account.marketplace().name(), productType).limits());
-        } catch (RulesetNotFoundException e) {
-            return null;
-        }
-    }
-
-    private List<GroupView> groups(ListingEditor.Layout layout, Map<String, String> typed, ListingComparison.Comparison compared, EditorLimits limits,
-                                   WorkspaceLabels labels, SellerAccount account, boolean canEdit) {
-        List<GroupView> views = new ArrayList<>();
-        int offset = 0;
-        for (ListingEditor.Group group : layout.groups()) {
-            String hint = hint(group.target(), limits);
-            views.add(new GroupView(group.target(), labels.target(group.target()), hint,
-                    fieldViews("g" + views.size(), group.fields(), typed, compared, new Counter(group.target(), limits), canEdit, offset)));
-            offset += group.fields().size();
-        }
-        return views;
-    }
-
-    private record Counter(String target, EditorLimits limits) {
-    }
-
-    /** What the ruleset says about a field as a whole (how many bullets, how long a tag), or null. */
-    private String hint(String target, EditorLimits limits) {
-        if (limits == null) {
-            return null;
-        }
-        return switch (target) {
-            case "bullet_points" -> limits.bulletCountMax() == null ? null : messages.get("editor.bullets.counter.count", limits.bulletCountMax());
-            case "tags" -> limits.tagCountMax() == null && limits.tagLengthMax() == null ? null
-                    : messages.get("workspace.edit.tags.hint", limits.tagCountMax() == null ? "-" : limits.tagCountMax(),
-                    limits.tagLengthMax() == null ? "-" : limits.tagLengthMax());
-            default -> null;
-        };
-    }
-
-    private List<FieldView> fieldViews(String prefix, List<ListingEditor.Field> fields, Map<String, String> typed, ListingComparison.Comparison compared,
-                                       Counter counter, boolean canEdit, int offset) {
-        List<FieldView> views = new ArrayList<>();
-        for (int i = 0; i < fields.size(); i++) {
-            ListingEditor.Field f = fields.get(i);
-            String value = typed.containsKey(f.key()) && !f.readOnly() ? typed.get(f.key()) : f.value();
-            String mode = "";
-            Integer limit = null;
-            String text = null;
-            if (counter != null) {
-                switch (counter.target()) {
-                    case "title" -> {
-                        mode = "chars";
-                        limit = counter.limits() == null ? null : counter.limits().titleMax();
-                    }
-                    case "bullet_points" -> {
-                        mode = "chars";
-                        limit = counter.limits() == null ? null : counter.limits().bulletLengthMax();
-                    }
-                    case "search_terms" -> {
-                        mode = "bytes";
-                        limit = counter.limits() == null ? null : counter.limits().searchTermsMaxBytes();
-                    }
-                    case "description" -> mode = "chars";
-                    default -> mode = "";
-                }
-                if (!mode.isEmpty() && limit != null) {
-                    text = messages.get("bytes".equals(mode) ? "editor.counter.limit.bytes" : "editor.counter.limit.chars", limit);
-                }
-            }
-            boolean untouched = compared != null && compared.untouched().contains(f.key());
-            views.add(new FieldView(f.key(), "v." + f.key(), prefix + "-" + (offset + i), f.header().isBlank() ? f.key() : f.header(), value,
-                    "\n" + value, f.readOnly() || !canEdit, f.multiline() || value.indexOf('\n') >= 0, untouched, mode, limit, text));
-        }
-        return views;
     }
 
     // ------------------------------------------------------------------ new listing
@@ -411,8 +353,8 @@ public class ConsoleWorkspaceEditorController {
             } catch (RulesetNotFoundException e) {
                 limits = null;
             }
-            groups = groups(layout, typed, null, limits, labels, account, true);
-            passthrough = fieldViews("p", layout.passthrough(), typed, null, null, true, 0);
+            groups = views.groups(layout, typed, null, limits, labels, account, true);
+            passthrough = views.fieldViews("p", layout.passthrough(), typed, null, null, true, 0);
             model.addAttribute("template", template);
         } catch (WorkspaceException e) {
             error = labels.error(e.code());

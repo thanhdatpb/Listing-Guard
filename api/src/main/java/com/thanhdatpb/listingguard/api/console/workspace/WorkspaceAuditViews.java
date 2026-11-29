@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.console.workspace;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.FindingSources;
+import com.thanhdatpb.listingguard.api.feedback.FeedbackTarget;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
@@ -132,26 +133,9 @@ public class WorkspaceAuditViews {
         List<FindingRow> rows = new ArrayList<>();
         for (int i = 0; i < findings.size(); i++) {
             StoredFinding f = findings.get(i);
-            String ruleSource = null;
-            String levelNote = null;
-            if (rules != null && f.source() == com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source.RULE) {
-                String market = RuleCatalog.LISTING_PACK.equals(f.pack()) ? account.marketplace().name() : RuleCatalog.ANY;
-                RuleEntry entry = rules.find(f.pack(), market, f.ruleId()).orElse(null);
-                if (entry != null && !entry.locked()) {
-                    if (entry.kind() == RuleEntry.Kind.INTERNAL) {
-                        ruleSource = messages.get("rules.source.internal");
-                    } else {
-                        String line = findingSources == null ? null : findingSources.listingRule(market, f.ruleId());
-                        ruleSource = line == null ? messages.get("rules.source.platform") : messages.get("rules.source.platform.line", line);
-                    }
-                    RuleProfiles.Effective effective = profile.effective(entry);
-                    if (effective.changed()) {
-                        String why = effective.reason() != null ? effective.reason() : messages.get("rules.why." + effective.defaultWhy());
-                        levelNote = messages.get("rules.level.note", messages.get("rules.level." + effective.base().code()),
-                                messages.get("rules.level." + effective.level().code()), why);
-                    }
-                }
-            }
+            String[] described = describe(f, account, profile, rules, findingSources);
+            String ruleSource = described[0];
+            String levelNote = described[1];
             final int index = i;
             boolean inText = f.field() != null && texts.containsKey(f.field());
             boolean marked = fields.stream().anyMatch(field -> field.segments().stream().anyMatch(s -> s.finding() == index));
@@ -163,6 +147,94 @@ public class WorkspaceAuditViews {
         StoredAudit a = audit.get();
         return Optional.of(new Detail(state(a.state()), ConsoleDates.dateTime(messages, a.auditedAt()), a.trademarkRan(), a.catalogVersion(), fields,
                 List.copyOf(rows), a.newCount() > 0, a.errorCount(), a.warningCount()));
+    }
+
+    /** The source line and the note on the level of a finding of a rule (ADR-067 §7); both null for a finding that is not a rule's or a project without a profile. */
+    private String[] describe(StoredFinding f, SellerAccount account, RuleProfiles.View profile, RuleCatalog rules, FindingSources findingSources) {
+        String ruleSource = null;
+        String levelNote = null;
+        if (rules != null && f.source() == com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source.RULE) {
+            String market = RuleCatalog.LISTING_PACK.equals(f.pack()) ? account.marketplace().name() : RuleCatalog.ANY;
+            RuleEntry entry = rules.find(f.pack(), market, f.ruleId()).orElse(null);
+            if (entry != null && !entry.locked()) {
+                if (entry.kind() == RuleEntry.Kind.INTERNAL) {
+                    ruleSource = messages.get("rules.source.internal");
+                } else {
+                    String line = findingSources == null ? null : findingSources.listingRule(market, f.ruleId());
+                    ruleSource = line == null ? messages.get("rules.source.platform") : messages.get("rules.source.platform.line", line);
+                }
+                RuleProfiles.Effective effective = profile.effective(entry);
+                if (effective.changed()) {
+                    String why = effective.reason() != null ? effective.reason() : messages.get("rules.why." + effective.defaultWhy());
+                    levelNote = messages.get("rules.level.note", messages.get("rules.level." + effective.base().code()),
+                            messages.get("rules.level." + effective.level().code()), why);
+                }
+            }
+        }
+        return new String[] {ruleSource, levelNote};
+    }
+
+    /** The profile of the account's project when the profiles are on and the account has one; null otherwise. Read once per page: three statements. */
+    public RuleProfiles.View profileOf(java.util.UUID clientId, SellerAccount account) {
+        RuleProfiles ruleProfiles = account == null || account.projectId() == null ? null : profiles.getIfAvailable();
+        return ruleProfiles == null ? null : ruleProfiles.view(clientId, account.projectId());
+    }
+
+    /** A finding the test of unsaved text found, in the shape of a stored one (no id; the position is its place in the test's list). */
+    public static StoredFinding stored(int position, com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding f) {
+        return new StoredFinding(0, position, f.pack(), f.ruleId(), f.level(), f.source(), f.field(), f.spanStart(), f.spanEnd(), f.mark(), f.serial(),
+                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew());
+    }
+
+    /**
+     * The panel of findings of a listing or of a row of a grid (ADR-068 §4b).
+     *
+     * @param listing   the listing the findings are about (for the address of the feedback)
+     * @param account   its seller account
+     * @param inputHash the hash of the content that was audited, for the address of the feedback; null for a test of unsaved text, which has none
+     * @param findings  the findings, in the order of the audit
+     * @param bindings  where the input of a field is on the page, by the path of the field ({@code bullet_points[1]}); a field not in it has no link to scroll to
+     * @param profile   the project's rule profile ({@link #profileOf}), or null
+     * @param draft     true for the test of unsaved text: marked "not saved", and no feedback widget
+     * @param stale     true when the stored result is of text that has changed since: no place is marked and there is no feedback widget
+     */
+    public FindingsPanel panel(Listing listing, SellerAccount account, String inputHash, List<StoredFinding> findings, java.util.function.Function<String, FindingsPanel.Binding> bindings,
+                               RuleProfiles.View profile, boolean draft, boolean stale, String checkedAt, StateView state, boolean trademarkRan) {
+        RuleCatalog rules = profile == null ? null : catalog.getIfAvailable();
+        FindingSources findingSources = profile == null ? null : sources.getIfAvailable();
+        boolean addressable = !draft && !stale && inputHash != null;
+        List<FindingsPanel.Group> groups = new ArrayList<>();
+        int number = 0;
+        int errors = 0;
+        int warnings = 0;
+        for (StoredFinding f : findings) {
+            errors += f.level().weight() == 3 ? 1 : 0;
+            warnings += f.level().weight() == 2 ? 1 : 0;
+        }
+        for (Map.Entry<String, List<Integer>> field : FindingsPanel.byField(findings).entrySet()) {
+            String path = field.getKey();
+            FindingsPanel.Binding binding = path.isEmpty() ? null : bindings.apply(path);
+            List<FindingsPanel.Entry> entries = new ArrayList<>();
+            for (List<Integer> indexes : FindingsPanel.entries(findings, field.getValue())) {
+                List<FindingsPanel.Item> items = new ArrayList<>();
+                for (int index : indexes) {
+                    StoredFinding f = findings.get(index);
+                    String[] described = describe(f, account, profile, rules, findingSources);
+                    FeedbackTarget target = addressable && FeedbackTarget.WORKSPACE_PACKS.contains(f.pack())
+                            ? FeedbackTarget.workspace(f.pack(), listing.id(), f.position(), inputHash) : null;
+                    items.add(new FindingsPanel.Item(++number, f.level().name().toLowerCase(Locale.ROOT), WorkspaceHighlights.severity(f.level().code()),
+                            messages.get("reaudit.level." + f.level().code()), path.isEmpty() ? "" : fieldLabel(path), f.message(), f.suggestion(), f.mark(),
+                            messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), described[0], described[1],
+                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target));
+                }
+                StoredFinding head = findings.get(indexes.get(0));
+                boolean place = !stale && binding != null && !binding.whole() && head.hasSpan() && FindingsPanel.marks(head);
+                entries.add(new FindingsPanel.Entry(List.copyOf(items), place ? head.spanStart() : null, place ? head.spanEnd() : null));
+            }
+            groups.add(new FindingsPanel.Group(path, path.isEmpty() ? messages.get("workspace.page.findings.general") : fieldLabel(path),
+                    binding == null ? null : binding.inputId(), binding != null && binding.whole(), List.copyOf(entries)));
+        }
+        return new FindingsPanel(draft, stale, checkedAt, state, errors, warnings, trademarkRan, List.copyOf(groups), findings.size());
     }
 
     private static String tip(int findingIndex) {

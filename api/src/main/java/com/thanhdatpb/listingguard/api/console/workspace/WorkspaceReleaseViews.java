@@ -64,6 +64,11 @@ public class WorkspaceReleaseViews {
      * {@code etsyPanel} (the items), {@code etsyLimitsKnown}, {@code postBlocks} (why "posted" is held back, as words) and {@code postable}.
      */
     public void fill(Model model, Actor actor, Listing listing, SellerAccount account) {
+        fill(model, actor, listing, account, null);
+    }
+
+    /** The same with the verdict of the gate already known (ADR-068: the listing page reads it once); null reads it when it is needed. */
+    public void fill(Model model, Actor actor, Listing listing, SellerAccount account, ListingStatusService.Verdict known) {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         WorkspaceListings.ReleaseInfo release = listings.releaseInfo(actor.clientId(), listing.id());
         Instant exported = release.exportedAt();
@@ -82,7 +87,7 @@ public class WorkspaceReleaseViews {
         model.addAttribute("etsyPanel", panel(listing, limits));
         model.addAttribute("etsyLimitsKnown", limits != null);
         if (listing.status() == ListingStatus.READY_TO_EXPORT) {
-            var verdict = status.verdictsOf(actor.clientId(), List.of(listing)).get(listing.id());
+            var verdict = known != null ? known : status.verdictsOf(actor.clientId(), List.of(listing)).get(listing.id());
             model.addAttribute("postBlocks", verdict.blocks().stream().map(labels::block).toList());
             model.addAttribute("postable", verdict.mayGo());
             model.addAttribute("postOpened", verdict.opened() != null && !verdict.blocks().isEmpty());

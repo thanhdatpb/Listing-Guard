@@ -140,6 +140,14 @@ public class ConsoleWorkspaceController {
         this.releaseViews = views;
     }
 
+    /** The unified page of a listing (ADR-068); null while it is off, and then the detail page is what it was. */
+    private ConsoleWorkspaceListingController listingPage;
+
+    @Autowired(required = false)
+    void setListingPage(ConsoleWorkspaceListingController page) {
+        this.listingPage = page;
+    }
+
     @Autowired
     void setAudit(ObjectProvider<WorkspaceAuditViews> views, ObjectProvider<AuditStore> store) {
         this.auditViews = views;
@@ -226,6 +234,10 @@ public class ConsoleWorkspaceController {
             statuses.add(new String[] {status.name(), labels.status(status)});
         }
         model.addAttribute("rows", rows);
+        // ADR-068: a listing opened from this list knows the list (its filter and page), so "back", "previous" and "next" are those of this list; "" while the page is off
+        Map<String, String> opened = new java.util.HashMap<>(params);
+        opened.put("nav", "1");
+        model.addAttribute("rowQuery", listingPage == null ? "" : ConsoleWorkspaceListingController.listQuery(opened));
         model.addAttribute("reexport", listings.needsReexport(actor.clientId(), page.items().stream().map(ListingSummary::id).toList()));
         model.addAttribute("page", page);
         model.addAttribute("sellerAccounts", sellerAccounts);
@@ -271,13 +283,18 @@ public class ConsoleWorkspaceController {
     // ------------------------------------------------------------------ detail
 
     @GetMapping("/listings/{id}")
-    public String detail(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, Model model, HttpServletResponse response) {
+    public String detail(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam Map<String, String> params, Model model,
+                         HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
         Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         WorkspaceLabels labels = new WorkspaceLabels(messages);
-        Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();
         SellerAccount account = accounts.find(actor.clientId(), listing.accountId()).orElseThrow();
+        // ADR-068: an Etsy listing and an Amazon listing without a parent are read and edited on one page; a parent and a child keep this one (until F-1)
+        if (listingPage != null && ConsoleWorkspaceListingController.eligible(listing, account)) {
+            return listingPage.page(actor, listing, account, params, model, response);
+        }
+        Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();
         Map<UUID, String> emails = roles.emails(actor.clientId());
         List<FieldRow> fields = new ArrayList<>();
         java.util.Set<String> shown = new java.util.HashSet<>();
