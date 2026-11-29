@@ -11,7 +11,7 @@
     <script type="module" th:src="@{/console/js/unsaved-changes.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
-    <script type="module" th:src="@{/console/js/family-grid.js(v=${assetVersion})}"></script><script type="module" th:if="${fv != null}" th:src="@{/console/js/family-variations.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/family-grid.js(v=${assetVersion})}"></script><script type="module" th:if="${fv != null}" th:src="@{/console/js/family-variations.js(v=${assetVersion})}"></script><script type="module" th:if="${page.hasLists}" th:src="@{/console/js/template-lists.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- The page of an Amazon product family (ADR-069): the parent and its children as one grid. A row is a listing, a column is a column of the template that a seller edits across a
@@ -134,7 +134,7 @@
                     <h2 class="lg-empty__title" th:text="#{workspace.edit.empty.title}"></h2>
                     <p class="lg-empty__text" th:text="#{workspace.edit.empty.text}"></p>
                 </div>
-                <th:block th:unless="${page.cols.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('family-grid', #{workspace.family.grid.caption}, true, true, ~{::gridHead}, ~{::gridBody})}"></div></th:block>
+                <th:block th:unless="${page.cols.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('family-grid', #{workspace.family.grid.caption}, true, true, ~{::gridHead}, ~{::gridBody})}"></div></th:block><th:block th:if="${page.hasLists}"><datalist th:each="col : ${page.cols}" th:if="${col.listId != null}" th:id="${col.listId}" th:attr="data-i18n-invalid=#{workspace.tpl.invalid.inline}"><option th:each="v : ${col.listValues}" th:value="${v}"></option></datalist></th:block>
 
                 <div class="lg-actions lg-listing__actions" id="family-actions" th:if="${canEdit}">
                     <button type="submit" class="lg-btn lg-btn--primary" id="family-save-bottom" th:text="#{workspace.family.save}"></button>
@@ -185,7 +185,7 @@
         <tr>
             <th scope="col" class="lg-fam-sku" th:text="#{workspace.col.sku}"></th>
             <th scope="col" th:each="col : ${page.cols}" th:attr="data-key=${col.key},data-long=${col.longText}" th:classappend="${col.longText} ? 'lg-fam-col--long'">
-                <span th:text="${col.header}"></span>
+                <span th:text="${col.header}"></span><span class="lg-fam-req" th:if="${col.required}" th:attr="title=${col.requiredTip}"><span aria-hidden="true">*</span><span class="lg-sr-only" th:text="#{workspace.tpl.required.word}"></span><span class="lg-sr-only" th:text="${col.requiredTip}"></span></span>
                 <span class="lg-text-muted lg-small" th:if="${col.targetLabel != ''}" th:text="${col.targetLabel}"></span>
             </th>
         </tr>
@@ -219,7 +219,7 @@
                 <button type="button" class="lg-btn lg-btn--small" th:if="${r.findingsHref != null}" data-dialog-open="family-findings-drawer"
                         th:attr="hx-get=${r.findingsHref},hx-target='#family-findings-body',hx-swap='innerHTML'" th:text="#{workspace.family.findings.open(${r.errors + r.warnings})}"></button>
             </th>
-            <td th:each="c, s : ${r.cells}" th:classappend="(${c.mark != null} ? ('lg-fam-cell--' + ${c.mark} + ' ') : '') + (${c.changed} ? 'lg-fam-cell--changed' : '')"><th:block th:if="${c.editable}"><textarea class="lg-input lg-fam-input" rows="2" th:if="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}" th:text="${c.value}"></textarea><input class="lg-input lg-fam-input" type="text" autocomplete="off" th:unless="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:value="${c.value}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}"></th:block><div class="lg-fam-ro" th:unless="${c.editable}" th:id="${c.mark != null} ? ${c.id}" th:text="${c.value}"></div><span class="lg-fam-mark" th:if="${c.mark != null}" th:classappend="${'lg-fam-mark--' + c.mark}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${c.mark == 'severe' ? '#lg-i-risk-severe' : c.mark == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${c.markText}"></span></span><span class="lg-fam-edited" th:if="${c.changed}"><span th:text="#{workspace.family.cell.changed}"></span></span></td>
+            <td th:each="c, s : ${r.cells}" th:classappend="(${c.mark != null} ? ('lg-fam-cell--' + ${c.mark} + ' ') : '') + (${c.changed} ? 'lg-fam-cell--changed' : '')"><th:block th:if="${c.editable}"><textarea class="lg-input lg-fam-input" rows="2" th:if="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header}" th:text="${c.value}"></textarea><input class="lg-input lg-fam-input" type="text" autocomplete="off" th:unless="${page.cols[s.index].longText}" th:id="${c.mark != null} ? ${c.id}" th:name="${c.name}" th:value="${c.value}" th:attr="aria-label=${r.sku + ' ' + page.cols[s.index].header},list=${page.cols[s.index].listId}"></th:block><div class="lg-fam-ro" th:unless="${c.editable}" th:id="${c.mark != null} ? ${c.id}" th:text="${c.value}"></div><span class="lg-fam-mark" th:if="${c.mark != null}" th:classappend="${'lg-fam-mark--' + c.mark}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${c.mark == 'severe' ? '#lg-i-risk-severe' : c.mark == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${c.markText}"></span></span><span class="lg-fam-edited" th:if="${c.changed}"><span th:text="#{workspace.family.cell.changed}"></span></span></td>
         </tr>
     </th:block>
 
@@ -236,7 +236,7 @@
                     <li th:each="g : ${page.gate}"><a th:href="'#row-' + ${g.id}"><code class="lg-code" th:text="${g.sku}"></code></a>
                         <span class="lg-small" th:text="${#strings.listJoin(g.reasons, ', ')}"></span>
                         <span class="lg-text-muted lg-small" th:if="${g.opened}" th:text="#{workspace.page.gate.opened}"></span> <span class="lg-text-muted lg-small" th:if="${g.reason != null}" th:text="${g.reason}"></span></li>
-                </ul>
+                </ul><th:block th:if="${!page.templateGate.isEmpty()}"><h3 class="lg-fpanel__section" th:text="#{cmp.findings.template}"></h3><ul class="lg-plain" id="family-gate-template"><li th:each="t : ${page.templateGate}" th:text="${t}"></li></ul></th:block>
             </th:block>
             <form method="post" id="family-ready-form" th:if="${canStatus and statusCode == 'draft'}" th:action="@{/console/workspace/families/{id}/status(id=${rootId})} + ${hereQuery}">
                 <input type="hidden" name="to" value="ready">
@@ -275,7 +275,7 @@
                     <caption class="lg-sr-only" th:text="#{workspace.family.rules.title}"></caption>
                     <thead><tr><th scope="col" th:text="#{workspace.family.rules.what}"></th><th scope="col" th:text="#{workspace.family.rules.rows}"></th><th scope="col"><span class="lg-sr-only" th:text="#{workspace.family.rules.show}"></span></th></tr></thead>
                     <tbody>
-                    <tr th:each="rule : ${page.rules}" th:attr="data-rule=${rule.id}">
+                    <tr th:each="rule : ${page.rules}" th:if="${!rule.template}" th:attr="data-rule=${rule.id}">
                         <td class="lg-wrap"><span class="lg-chip lg-chip--audit" th:classappend="${rule.severity == 'severe'} ? 'lg-chip--audit-error' : (${rule.severity == 'note'} ? 'lg-chip--audit-info' : 'lg-chip--audit-warning')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${rule.severity == 'severe' ? '#lg-i-risk-severe' : rule.severity == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${rule.levelLabel}"></span></span>
                             <span th:text="${rule.message}"></span></td>
                         <td class="lg-nowrap" th:text="#{workspace.family.rules.count(${rule.rows})}"></td>
@@ -283,7 +283,7 @@
                     </tr>
                     </tbody>
                 </table>
-            </div>
+            </div><th:block th:if="${page.hasTemplateRules}"><h3 class="lg-fpanel__section" id="family-rules-template" th:text="#{cmp.findings.template}"></h3><div class="lg-table-wrap"><table class="lg-table lg-table--dense" id="family-template-table"><caption class="lg-sr-only" th:text="#{cmp.findings.template}"></caption><thead><tr><th scope="col" th:text="#{workspace.family.rules.what}"></th><th scope="col" th:text="#{workspace.family.rules.rows}"></th><th scope="col"><span class="lg-sr-only" th:text="#{workspace.family.rules.show}"></span></th></tr></thead><tbody><tr th:each="rule : ${page.rules}" th:if="${rule.template}" th:attr="data-rule=${rule.id}"><td class="lg-wrap"><span class="lg-chip lg-chip--audit" th:classappend="${rule.severity == 'severe'} ? 'lg-chip--audit-error' : (${rule.severity == 'note'} ? 'lg-chip--audit-info' : 'lg-chip--audit-warning')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${rule.severity == 'severe' ? '#lg-i-risk-severe' : rule.severity == 'note' ? '#lg-i-unchecked' : '#lg-i-warn'}"/></svg><span th:text="${rule.levelLabel}"></span></span> <span th:text="${rule.message}"></span></td><td class="lg-nowrap" th:text="#{workspace.family.rules.count(${rule.rows})}"></td><td><a class="lg-btn lg-btn--small" data-rule-filter th:attr="data-rule-id=${rule.id}" th:href="@{/console/workspace/families/{id}(id=${rootId})} + '?rule=' + ${rule.id}" th:text="#{workspace.family.rules.show}"></a></td></tr></tbody></table></div><p th:if="${page.anyMissing}"><a class="lg-btn lg-btn--small" id="family-missing-only" data-rule-filter data-rule-id="tplmissing" th:href="@{/console/workspace/families/{id}(id=${rootId})} + '?rule=tplmissing'" th:text="#{workspace.tpl.family.filter}"></a></p></th:block>
             <p th:if="${ruleFilter != null}"><a class="lg-btn lg-btn--small" id="family-rules-all" data-rule-all th:href="@{/console/workspace/families/{id}(id=${rootId})}" th:text="#{workspace.family.rules.all}"></a></p>
         </section>
     </th:block>

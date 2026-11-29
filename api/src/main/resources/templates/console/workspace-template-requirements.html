@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/template-requirements.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The tab "Yêu cầu của template" of an Amazon template (ADR-071 §7): how much of the template file was read, what each column requires and where that comes from, the lists of
+     valid values, the marks made by hand (in one drawer, with a reason), the marks carried from the previous version that wait for a person, and the history. A person who only
+     sees the account reads; the buttons of a change are there only for a person who manages the account's templates. Without a script every change is a plain form. Every value
+     goes through th:text or th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-accounts')}"></header>
+<main class="lg-page" id="template-requirements" th:attr="data-template=${template.id()},data-status=${status}">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{tplreq.heading}, subtitle=#{tplreq.subtitle(${account.name()}, ${templateName}, ${#strings.toString(template.version())})}, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+    <nav th:replace="~{console/components/page :: tabs('tplreq-tabs', #{tplreq.tabs.aria}, ${tabs}, ${tabsCurrent})}"></nav>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <!-- The coverage: what was read of the file. Every state says so in words: never read, could not be read, no file, read (complete or partial). -->
+    <section class="lg-card lg-section" id="req-coverage" aria-labelledby="req-coverage-heading">
+        <h2 id="req-coverage-heading" class="lg-card__title" th:text="#{tplreq.coverage.heading}"></h2>
+        <th:block th:if="${status == 'NEVER'}">
+            <div th:replace="~{console/components/page :: emptyState('req-never', null, #{tplreq.never.title}, #{tplreq.never.text}, ${manage and hasFile} ? ~{::readAction} : null)}"></div>
+        </th:block>
+        <th:block th:if="${status == 'FAILED'}">
+            <div class="lg-banner lg-banner--error" id="req-failed" role="alert"><p th:text="#{tplreq.failed}"></p>
+                <form method="post" th:if="${manage}" th:action="@{${baseHref} + '/refresh'}" data-req-form><button type="submit" class="lg-btn" id="req-retry" th:text="#{tplreq.retry}"></button></form>
+            </div>
+        </th:block>
+        <th:block th:if="${status == 'NO_FILE'}">
+            <div class="lg-banner lg-banner--info" id="req-nofile" role="status"><p th:text="#{tplreq.nofile}"></p></div>
+        </th:block>
+        <th:block th:if="${coverage != null and status == 'READ'}">
+            <div th:replace="~{console/components/page :: coverageBar('req-bar', #{tplreq.bar.aria}, ${coverage.fromFile}, ${coverage.total}, ${coverage.text}, ${coverage.state}, ${coverage.stateLabel})}"></div>
+            <ul class="lg-kv lg-section">
+                <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{tplreq.coverage.sheet}"></span><span class="lg-kv__value" id="req-sheet" th:text="${coverage.definitionSheet != null} ? ${coverage.definitionSheet} : #{tplreq.coverage.sheet.none}"></span></li>
+                <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{tplreq.coverage.manual}"></span><span class="lg-kv__value lg-num" id="req-manual" th:text="${coverage.byHand}"></span></li>
+                <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{tplreq.coverage.lists}"></span><span class="lg-kv__value lg-num" id="req-lists" th:text="${coverage.lists}"></span></li>
+                <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{tplreq.coverage.read}"></span><span class="lg-kv__value lg-nowrap" th:text="${coverage.readAt}"></span></li>
+            </ul>
+            <div class="lg-banner lg-banner--warning" id="req-partial" role="status" th:if="${coverage.state == 'partial' and hasDefinition}"><p th:text="#{tplreq.partial}"></p></div>
+            <ul class="lg-list" id="req-unreadable" th:if="${!coverage.notes.isEmpty()}"><li th:each="note : ${coverage.notes}" th:text="${note}"></li></ul>
+            <details class="lg-disclosure" id="req-unmatched" th:if="${!coverage.unmatchedNames.isEmpty()}">
+                <summary th:text="#{tplreq.unmatched.summary(${#strings.toString(coverage.unmatchedNames.size())})}"></summary>
+                <p class="lg-text-muted lg-small" th:text="#{tplreq.unmatched.hint}"></p>
+                <ul class="lg-list"><li th:each="name : ${coverage.unmatchedNames}"><code class="lg-code" th:text="${name}"></code></li></ul>
+            </details>
+            <th:block th:unless="${hasDefinition}">
+                <div th:replace="~{console/components/page :: emptyState('req-nodefinition', null, #{tplreq.nodefinition.title}, #{tplreq.nodefinition.text}, ${manage} ? ~{::markAction} : null)}"></div>
+            </th:block>
+        </th:block>
+    </section>
+
+    <!-- The marks carried from the previous version: kept for the columns that are still there, and waiting for a person to say they are still right. -->
+    <section class="lg-card lg-section" id="req-pending" aria-labelledby="req-pending-heading" th:if="${!pending.isEmpty()}">
+        <h2 id="req-pending-heading" class="lg-card__title" th:text="#{tplreq.pending.title(${#strings.toString(pending.size())})}"></h2>
+        <p class="lg-text-muted" th:text="#{tplreq.pending.text(${#strings.toString(pendingVersion)})}"></p>
+        <ul class="lg-list">
+            <li th:each="p : ${pending}" th:attr="data-column=${p.key}"><strong th:text="${p.header}"></strong> <span th:text="${p.levelLabel}"></span> <span class="lg-text-muted" th:if="${p.reason != null}" th:text="${'· ' + p.reason}"></span></li>
+        </ul>
+        <form method="post" th:if="${manage}" th:action="@{${baseHref} + '/confirm'}" data-req-form>
+            <button type="submit" class="lg-btn lg-btn--primary" id="req-confirm" th:text="#{tplreq.pending.confirm(${#strings.toString(pending.size())})}"></button>
+        </form>
+    </section>
+
+    <!-- The columns of the template. The filter keeps its state in the address; the results are a live region. -->
+    <section class="lg-card lg-section" id="req-table" aria-labelledby="req-table-heading">
+        <h2 id="req-table-heading" class="lg-card__title" th:text="#{tplreq.table.heading}"></h2>
+        <div th:replace="~{console/components/data :: filterBar('req-filters', ${baseHref}, '#req-results', #{tplreq.filter.aria}, ~{::filterFields}, ${filtered}, ${baseHref})}"></div>
+        <div id="req-results" aria-live="polite">
+            <th:block th:if="${rows.isEmpty()}">
+                <div th:replace="~{console/components/page :: emptyState('req-empty', null, #{tplreq.empty.title}, #{tplreq.empty.text}, null)}"></div>
+            </th:block>
+            <th:block th:unless="${rows.isEmpty()}">
+                <div th:replace="~{console/components/data :: dataTable('req-grid', #{tplreq.table.caption}, true, true, ~{::reqHead}, ~{::reqBody})}"></div>
+            </th:block>
+            <div th:replace="~{console/components/data :: pager('req-shown', ${shownText}, ${pageNumber}, ${pages}, ${prevHref}, ${nextHref}, '#req-results')}"></div>
+        </div>
+    </section>
+
+    <section class="lg-card lg-section" id="req-history" aria-labelledby="req-history-heading">
+        <h2 id="req-history-heading" class="lg-card__title" th:text="#{tplreq.history.heading}"></h2>
+        <th:block th:if="${history.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('req-history-empty', null, #{tplreq.history.empty.title}, #{tplreq.history.empty.text}, null)}"></div></th:block>
+        <th:block th:unless="${history.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('req-history-table', #{tplreq.history.caption}, true, true, ~{::eventHead}, ~{::eventBody})}"></div></th:block>
+    </section>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:if="${manage}">
+    <th:block th:replace="~{console/components/overlay :: drawerPanel('req-drawer', #{tplreq.drawer.title}, ~{::drawerBody}, null)}"></th:block>
+    <th:block th:replace="~{console/components/overlay :: dialogBox('req-refresh-dialog', #{tplreq.refresh.title}, ~{::refreshBody}, ~{::refreshFoot})}"></th:block>
+</th:block>
+
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions">
+        <button type="button" class="lg-btn lg-btn--primary" id="req-refresh" th:if="${manage and hasFile}" data-dialog-open="req-refresh-dialog" th:text="#{tplreq.refresh.open}"></button>
+        <a class="lg-btn" id="req-download" th:if="${manage and hasFile}" th:href="@{/console/workspace/templates/{id}/file(id=${template.id()})}" th:text="#{workspace.tpl.download}"></a>
+    </th:block>
+    <th:block th:fragment="readAction">
+        <form method="post" th:action="@{${baseHref} + '/refresh'}" data-req-form><button type="submit" class="lg-btn lg-btn--primary" id="req-read" th:text="#{tplreq.read}"></button></form>
+    </th:block>
+    <th:block th:fragment="markAction">
+        <a class="lg-btn lg-btn--primary" id="req-mark-first" href="#req-table" th:text="#{tplreq.mark.start}"></a>
+    </th:block>
+    <th:block th:fragment="filterFields">
+        <select class="lg-select" name="level" th:attr="aria-label=#{tplreq.filter.level}">
+            <option th:each="c : ${filterChoices}" th:value="${c[0]}" th:text="${c[1]}" th:selected="${c[0] == filter}"></option>
+        </select>
+    </th:block>
+    <th:block th:fragment="reqHead">
+        <tr>
+            <th scope="col" th:text="#{tplreq.col.column}"></th>
+            <th scope="col" th:text="#{tplreq.col.label}"></th>
+            <th scope="col" th:text="#{tplreq.col.level}"></th>
+            <th scope="col" th:text="#{tplreq.col.source}"></th>
+            <th scope="col" class="lg-num" th:text="#{tplreq.col.values}"></th>
+            <th scope="col" th:text="#{tplreq.col.parent}"></th>
+            <th scope="col" th:if="${manage}"><span class="lg-sr-only" th:text="#{project.actions}"></span></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="reqBody">
+        <tr th:each="r : ${rows}" th:attr="data-column=${r.key},data-level=${r.levelCode},data-source=${r.sourceCode}">
+            <th scope="row" class="lg-wrap"><span class="lg-text-muted lg-small" th:text="${r.letters}"></span> <span th:text="${r.header}"></span></th>
+            <td class="lg-ellip" th:attr="title=${r.label}" th:text="${r.label}"></td>
+            <td class="lg-wrap">
+                <span th:replace="~{console/components/page :: statusChip(${r.chip}, ${r.levelLabel})}"></span>
+                <span class="lg-text-muted lg-small" th:if="${!r.raw.isEmpty()}" th:text="#{tplreq.raw(${r.raw})}"></span>
+                <th:block th:if="${r.needsConfirm}"><span th:replace="~{console/components/page :: statusChip('warning', #{tplreq.needs.confirm})}"></span></th:block>
+            </td>
+            <td class="lg-wrap"><span th:text="${r.sourceLabel}"></span><span class="lg-text-muted lg-small" th:if="${r.manual and !r.by.isEmpty()}" th:text="${' · ' + r.by}"></span><br><span class="lg-text-muted lg-small" th:if="${r.reason != null}" th:text="${r.reason}"></span></td>
+            <td class="lg-num lg-wrap"><span th:if="${r.listSize > 0}" th:text="${r.listSize}" th:attr="title=${r.listPreview}"></span><span class="lg-text-muted" th:if="${r.listSize == 0}">—</span><br><span class="lg-text-muted lg-small" th:if="${r.listSize > 0}" th:text="${r.listSource}"></span></td>
+            <td><span th:if="${r.parent}" th:replace="~{console/components/page :: statusChip('info', #{tplreq.parent.yes})}"></span><span class="lg-text-muted" th:unless="${r.parent}" th:text="#{tplreq.parent.no}"></span></td>
+            <td th:if="${manage}"><button type="button" class="lg-btn lg-btn--small" data-dialog-open="req-drawer" data-req-edit
+                    th:attr="data-key=${r.key},data-header=${r.header},data-level=${r.levelCode},data-parent=${r.parent},data-raw=${r.raw},data-manual=${r.manual},data-reason=${r.reason},aria-label=#{tplreq.edit.aria(${r.header})}" th:text="#{tplreq.edit}"></button></td>
+        </tr>
+    </th:block>
+    <th:block th:fragment="eventHead">
+        <tr>
+            <th scope="col" th:text="#{tplreq.history.col.when}"></th>
+            <th scope="col" th:text="#{tplreq.history.col.who}"></th>
+            <th scope="col" th:text="#{tplreq.history.col.what}"></th>
+            <th scope="col" th:text="#{tplreq.history.col.reason}"></th>
+            <th scope="col" class="lg-num" th:text="#{tplreq.history.col.version}"></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="eventBody">
+        <tr th:each="e : ${history}">
+            <td class="lg-nowrap" th:text="${e.at}"></td>
+            <td class="lg-wrap" th:text="${e.by}"></td>
+            <td class="lg-wrap"><span th:text="${e.kind}"></span><span th:if="${!e.column.isEmpty()}"> &middot; <code class="lg-code" th:text="${e.column}"></code></span><span class="lg-text-muted" th:if="${!e.change.isEmpty()}" th:text="${' · ' + e.change}"></span></td>
+            <td class="lg-wrap" th:text="${e.reason}"></td>
+            <td class="lg-num" th:text="${e.version}"></td>
+        </tr>
+    </th:block>
+    <th:block th:fragment="drawerBody">
+        <form method="post" class="lg-form" id="req-form" data-req-form th:action="@{${baseHref} + '/mark'}">
+            <input type="hidden" name="column" value="">
+            <input type="hidden" name="filter" th:value="${filter}">
+            <p><strong data-req-header></strong></p>
+            <p class="lg-text-muted lg-small" data-req-file hidden><span th:text="#{tplreq.drawer.file}"></span> <q data-req-raw></q></p>
+            <p class="lg-banner lg-banner--info" data-req-mark hidden><span th:text="#{tplreq.drawer.marked}"></span> <span data-req-mark-reason></span></p>
+            <div class="lg-field">
+                <label class="lg-field__label" for="req-level" th:text="#{tplreq.drawer.level}"></label>
+                <select class="lg-select" id="req-level" name="level">
+                    <option th:each="c : ${levelChoices}" th:value="${c[0]}" th:text="${c[1]}"></option>
+                </select>
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label"><input type="checkbox" name="parent" value="on"> <span th:text="#{tplreq.drawer.parent}"></span></label>
+                <p class="lg-field__hint" th:text="#{tplreq.drawer.parent.hint}"></p>
+            </div>
+            <div class="lg-field">
+                <label class="lg-field__label" for="req-reason" th:text="#{tplreq.drawer.reason}"></label>
+                <input class="lg-input" type="text" id="req-reason" name="reason" required th:maxlength="${reasonMax}" autocomplete="off">
+                <p class="lg-field__hint" th:text="#{tplreq.drawer.reason.hint(${#strings.toString(listings)})}"></p>
+            </div>
+            <div class="lg-actions">
+                <button type="submit" class="lg-btn lg-btn--primary" id="req-save" th:text="#{tplreq.drawer.save}"></button>
+                <button type="submit" class="lg-btn" id="req-clear" data-req-clear hidden th:attr="formaction=@{${baseHref} + '/clear'}" th:text="#{tplreq.drawer.clear}"></button>
+            </div>
+        </form>
+    </th:block>
+    <th:block th:fragment="refreshBody">
+        <p th:text="#{tplreq.refresh.text(${#strings.toString(listings)})}"></p>
+        <p class="lg-text-muted" th:text="#{tplreq.refresh.keep}"></p>
+    </th:block>
+    <th:block th:fragment="refreshFoot">
+        <form method="post" th:action="@{${baseHref} + '/refresh'}" data-req-form><button type="submit" class="lg-btn lg-btn--primary" id="req-refresh-confirm" th:text="#{tplreq.refresh.confirm(${#strings.toString(listings)})}"></button></form>
+        <button type="button" class="lg-btn" data-dialog-close th:text="#{tplreq.cancel}"></button>
+    </th:block>
+</th:block>
+</body>
+</html>

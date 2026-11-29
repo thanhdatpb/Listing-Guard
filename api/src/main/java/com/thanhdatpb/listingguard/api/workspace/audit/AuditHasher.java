@@ -30,6 +30,20 @@ public final class AuditHasher {
         return sha256(canonical.toString());
     }
 
+    /**
+     * The input hash of a listing that is also checked against the requirements of its template (ADR-071): the standard input as above, and the part of the
+     * listing the requirements look at (a column that has no standard field, the role). With no such part ({@code extra} null) it is the hash it always was.
+     */
+    public static String input(JsonNode fields, String extra) {
+        if (extra == null) {
+            return input(fields);
+        }
+        StringBuilder canonical = new StringBuilder();
+        write(canonical, fields);
+        canonical.append('\u001e').append(extra);
+        return sha256(canonical.toString());
+    }
+
     public static String analysis(Collection<String> parts) {
         return sha256(String.join("\u001f", parts));
     }

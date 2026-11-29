@@ -123,6 +123,12 @@ public class ListingStatusService {
         this.requirementProvider = requirements;
     }
 
+    /** The input hash an audit of this listing has now: the standard fields, and the columns its template's requirements look at (ADR-071). */
+    public String inputHash(UUID clientId, Listing l) {
+        var service = requirementProvider == null ? null : requirementProvider.getIfAvailable();
+        return com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService.inputHash(service, clientId, l);
+    }
+
     /**
      * Whether the audit applied the requirements of the listing's template that are in force now (ADR-071 §6): a template read again or marked by hand and not yet
      * audited again holds its listings back as unchecked, so the gate never decides on requirements that are gone. Always true while the requirements are off.
@@ -241,7 +247,7 @@ public class ListingStatusService {
     private Verdict verdictFor(UUID clientId, Listing l, StoredAudit audit, Override reason, AuditStore store, List<StoredFinding> findings, boolean profilesOn,
                                Integer profileVersion) {
         Set<Block> blocks = EnumSet.noneOf(Block.class);
-        boolean current = audit != null && audit.inputHash().equals(AuditHasher.input(l.fields()))
+        boolean current = audit != null && audit.inputHash().equals(inputHash(clientId, l))
                 && (!profilesOn || java.util.Objects.equals(audit.ruleProfileVersion(), profileVersion)) && requirementsCurrent(clientId, l, audit);
         String state = audit == null ? "NONE" : current ? audit.state().name() : "STALE";
         if (gateActive()) {

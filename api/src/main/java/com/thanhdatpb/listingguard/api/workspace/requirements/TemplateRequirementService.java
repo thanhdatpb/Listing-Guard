@@ -104,6 +104,19 @@ public class TemplateRequirementService {
         return snapshot(clientId, templateId).map(Snapshot::version).orElse(null);
     }
 
+    /**
+     * The input hash of a listing as its audit records it (ADR-071): the hash of its standard fields, and of the columns its template's requirements look at when
+     * the template has any. {@code service} is null while the requirements are off, and then it is the hash it always was.
+     */
+    public static String inputHash(TemplateRequirementService service, UUID clientId, com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing listing) {
+        if (service == null) {
+            return com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher.input(listing.fields());
+        }
+        return service.snapshot(clientId, listing.templateId())
+                .map(snapshot -> com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher.input(listing.fields(), TemplateChecks.signature(snapshot, listing)))
+                .orElseGet(() -> com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher.input(listing.fields()));
+    }
+
     /** The stored snapshot, never the cache: for a page that must show what was just written. */
     public Optional<Snapshot> fresh(UUID clientId, UUID templateId) {
         return store.snapshot(clientId, templateId);
@@ -111,6 +124,11 @@ public class TemplateRequirementService {
 
     public List<RequirementModels.Event> history(UUID clientId, UUID templateId, int limit) {
         return store.events(clientId, templateId, limit);
+    }
+
+    /** How many live listings use this template: the ones an audit looks at again after a change of its requirements. */
+    public int listingCount(UUID clientId, UUID templateId) {
+        return store.listingCount(clientId, templateId);
     }
 
     public int pendingConfirmations(UUID clientId, UUID templateId) {

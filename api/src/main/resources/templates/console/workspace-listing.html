@@ -12,7 +12,7 @@
     <script type="module" th:src="@{/console/js/unsaved-changes.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
-    <script type="module" th:src="@{/console/js/listing-page.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/listing-page.js(v=${assetVersion})}"></script><script type="module" th:if="${hasLists == true}" th:src="@{/console/js/template-lists.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- The page of one listing (ADR-068): reading and editing in one place, for an Etsy listing and an Amazon listing without a parent. Left, the form: the columns of the template
@@ -111,13 +111,13 @@
                     <p class="lg-edit-group__hint" th:if="${g.hint != null}" th:text="${g.hint}"></p>
                     <div class="lg-edit-group__fields">
                         <div class="lg-field" th:each="f : ${g.fields}">
-                            <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code>
+                            <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code><span class="lg-fam-req" th:if="${f.required}" th:attr="title=${f.requiredTip}"><span aria-hidden="true">*</span><span class="lg-sr-only" th:text="#{workspace.tpl.required.word}"></span><span class="lg-sr-only" th:text="${f.requiredTip}"></span></span>
                                 <span class="lg-chip lg-chip--flag" th:if="${f.untouched}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg><span th:text="#{workspace.edit.untouched}"></span></span>
                                 <span class="lg-text-muted" th:if="${f.readOnly and canEdit}" th:text="#{workspace.edit.fixed}"></span></label>
                             <textarea class="lg-textarea" rows="3" th:if="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:readonly="${f.readOnly}"
                                       th:aria-describedby="${f.counterMode != ''} ? ${f.id + '-counter'}" th:text="${f.body}"></textarea>
                             <input class="lg-input" type="text" autocomplete="off" th:unless="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:value="${f.value}" th:readonly="${f.readOnly}"
-                                   th:aria-describedby="${f.counterMode != ''} ? ${f.id + '-counter'}">
+                                   th:aria-describedby="${f.counterMode != ''} ? ${f.id + '-counter'}" th:attr="list=${f.listId}"><datalist th:if="${f.listId != null}" th:id="${f.listId}" th:attr="data-i18n-invalid=#{workspace.tpl.invalid.inline}"><option th:each="v : ${f.listValues}" th:value="${v}"></option></datalist>
                             <p class="lg-field__hint counter" th:if="${f.counterMode != ''}" th:id="${f.id + '-counter'}"
                                th:attr="data-counter-for=${f.id},data-mode=${f.counterMode},data-limit=${f.limit}" th:text="${f.limitText}"></p>
                             <th:block th:replace="~{console/components/review :: fieldFindings(${f.id}, ${fieldFindings.get(f.id)}, false)}"></th:block>
@@ -125,15 +125,15 @@
                     </div>
                 </fieldset>
 
-                <details class="lg-disclosure lg-section" id="edit-passthrough" th:if="${!passthrough.isEmpty()}">
+                <details class="lg-disclosure lg-section" id="edit-passthrough" th:if="${!passthrough.isEmpty()}" th:open="${passthroughOpen == true}">
                     <summary th:text="#{workspace.edit.passthrough(${#strings.toString(passthrough.size())})}"></summary>
                     <p class="lg-text-muted" th:text="#{workspace.edit.passthrough.hint}"></p>
                     <div class="lg-edit-group__fields">
                         <div class="lg-field" th:each="f : ${passthrough}">
-                            <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code>
+                            <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code><span class="lg-fam-req" th:if="${f.required}" th:attr="title=${f.requiredTip}"><span aria-hidden="true">*</span><span class="lg-sr-only" th:text="#{workspace.tpl.required.word}"></span><span class="lg-sr-only" th:text="${f.requiredTip}"></span></span>
                                 <span class="lg-chip lg-chip--flag" th:if="${f.untouched}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-unchecked"/></svg><span th:text="#{workspace.edit.untouched}"></span></span></label>
                             <textarea class="lg-textarea" rows="2" th:if="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:readonly="${f.readOnly}" th:text="${f.body}"></textarea>
-                            <input class="lg-input" type="text" autocomplete="off" th:unless="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:value="${f.value}" th:readonly="${f.readOnly}">
+                            <input class="lg-input" type="text" autocomplete="off" th:unless="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:value="${f.value}" th:readonly="${f.readOnly}" th:attr="list=${f.listId}"><datalist th:if="${f.listId != null}" th:id="${f.listId}" th:attr="data-i18n-invalid=#{workspace.tpl.invalid.inline}"><option th:each="v : ${f.listValues}" th:value="${v}"></option></datalist>
                         </div>
                     </div>
                 </details>

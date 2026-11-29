@@ -75,6 +75,26 @@ public final class TemplateChecks {
     }
 
     /**
+     * The part of a listing the requirements of its template look at, for the input hash of its audit (ADR-071): its role and the stripped value of each column
+     * that has a level that is checked or a list of valid values. The standard fields are in the hash already; a column without a standard field is not, and a
+     * listing whose only change is such a column must be audited again. Null when the template has no such column, so the hash is the one it always was.
+     */
+    public static String signature(Snapshot snapshot, Listing listing) {
+        StringBuilder text = new StringBuilder();
+        List<Row> rows = new ArrayList<>(snapshot.rows().values());
+        rows.sort(java.util.Comparator.comparingInt(Row::columnIndex));
+        for (Row row : rows) {
+            boolean checked = row.level() == TemplateRequirements.Level.REQUIRED || row.level() == TemplateRequirements.Level.CONDITIONAL || row.hasList();
+            if (!checked) {
+                continue;
+            }
+            String value = listing.data().get(row.columnKey());
+            text.append(row.columnIndex()).append('=').append(value == null ? "" : value.strip()).append('\u0002');
+        }
+        return text.isEmpty() ? null : listing.role().name() + '\u0003' + text;
+    }
+
+    /**
      * The field a finding of a column is under: the standard field the column was given when exactly one column has it (so the finding sits with the other findings
      * of that field and with the legacy {@code required_fields}), else {@code col:<index>}.
      */

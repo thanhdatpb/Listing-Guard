@@ -212,7 +212,7 @@ public class ListingAuditor {
             throw new IllegalArgumentException("The listing does not belong to the client and the account of this audit.");
         }
         JsonNode fields = listing.fields();
-        String inputHash = AuditHasher.input(fields);
+        String inputHash = env.requirements == null ? AuditHasher.input(fields) : AuditHasher.input(fields, TemplateChecks.signature(env.requirements, listing));
         // a clone is also compared with its original while the pack clone-leftover is on (ADR-039 §4); its analysis version then holds the pack and what
         // of the original decides the result, so it is audited again once when the switch is turned on and when its original changes. With the switch off,
         // or for a listing that is no clone, the analysis version is the one every listing had

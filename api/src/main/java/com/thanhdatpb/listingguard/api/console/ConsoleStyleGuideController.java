@@ -82,6 +82,7 @@ public class ConsoleStyleGuideController {
         usage.put("header", "th:replace=\"~{console/components/page :: pageHeader(title=#{x.title}, subtitle=#{x.intro}, crumb=null, trail=${trail}, actions=~{::actions})}\"");
         usage.put("chip", "th:replace=\"~{console/components/page :: statusChip('warning', #{x.label})}\"   // neutral, success, warning, error, info");
         usage.put("kpi", "th:replace=\"~{console/components/page :: kpiCard('card-id', #{x.label}, ${value}, null, #{x.note})}\"");
+        usage.put("coverage", "th:replace=\"~{console/components/page :: coverageBar('id', #{x.aria}, ${read}, ${total}, #{x.text}, 'partial', #{x.state})}\"   // state: complete, partial or none: a word and a chip, never a colour alone");
         usage.put("tabs", "th:replace=\"~{console/components/page :: tabs('id', #{x.aria}, ${tabs}, ${current})}\"   // stepper(label, steps, current), scopeSwitcher(...)");
         usage.put("empty", "th:replace=\"~{console/components/page :: emptyState('id', null, #{x.title}, #{x.text}, ~{::action})}\"");
         usage.put("list", "filterBar(id, action, '#results', label, ~{::fields}, filtered, resetHref) + table(id, caption, dense, ~{::head}, ~{::rows}) + selectionBar(...) + pager(...)   // console/components/data");

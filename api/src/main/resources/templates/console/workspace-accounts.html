@@ -110,7 +110,7 @@
     <th:block th:fragment="tplBody">
         <tr th:each="t : ${row.templates()}">
             <td th:text="${t.kind()}"></td>
-            <td class="lg-num"><span th:text="${t.version()}"></span> <th:block th:if="${t.current()}"><span th:replace="~{console/components/page :: statusChip('success', #{workspace.tpl.current})}"></span></th:block></td>
+            <td class="lg-num"><span th:text="${t.version()}"></span> <th:block th:if="${t.current()}"><span th:replace="~{console/components/page :: statusChip('success', #{workspace.tpl.current})}"></span></th:block><th:block th:if="${requirementTemplates != null and requirementTemplates.contains(t.id())}"> <a class="lg-btn lg-btn--link lg-btn--small" th:href="@{/console/workspace/templates/{id}/requirements(id=${t.id()})}" th:text="#{tplreq.link}"></a></th:block></td>
             <td th:text="${t.format()}"></td>
             <td class="lg-ellip"><span th:text="${t.file()}"></span> <code class="lg-code" th:if="${t.sha() != null}" th:text="${t.sha()}"></code></td>
             <td class="lg-num" th:text="${t.columns()}"></td>

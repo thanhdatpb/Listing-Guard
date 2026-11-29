@@ -260,12 +260,8 @@ public class WorkspaceAuditViews {
             return f.message();
         }
         TemplateFinding t = facts.get();
-        return switch (t.rule()) {
-            case TemplateFinding.REQUIRED_MISSING -> messages.get("workspace.tpl.finding.required_missing", t.column());
-            case TemplateFinding.INVALID_VALUE -> messages.get("workspace.tpl.finding.invalid_value", t.column());
-            case TemplateFinding.CONDITIONAL_REVIEW -> messages.get("workspace.tpl.finding.conditional_review", t.column(), t.raw() == null ? "—" : t.raw());
-            default -> f.message();
-        };
+        // the message of each rule is the key "workspace.tpl.finding." and its id; the column and the word of the file are its arguments
+        return messages.get("workspace.tpl.finding." + t.rule(), t.column(), t.raw() == null ? "—" : t.raw());
     }
 
     /** Where a requirement comes from: "Template X v3, sheet S, chữ gốc 'Required'", or the person's mark and its reason. */

@@ -75,6 +75,15 @@
     <span class="lg-pill" th:if="${options == null or options.isEmpty()}" th:text="${currentLabel}"></span>
     <noscript><button type="submit" class="lg-btn lg-btn--small" th:if="${options != null and !options.isEmpty()}" th:text="#{cmp.filter.apply}"></button></noscript>
 </form>
+<!-- Coverage bar (ADR-071): how much of something was read or understood. id; label: its name for a screen reader; value, max: the two numbers (a native progress, so the value is
+     read out); text: the sentence beside it; state: complete, partial or none, said in the word stateLabel and in the shape of the chip, never by colour alone. -->
+<div class="lg-coverage" th:fragment="coverageBar(id, label, value, max, text, state, stateLabel)" th:id="${id}" th:attr="data-state=${state}">
+    <div class="lg-coverage__head">
+        <p class="lg-coverage__text" th:text="${text}"></p>
+        <span th:replace="~{console/components/page :: statusChip(${state == 'complete' ? 'success' : state == 'partial' ? 'warning' : 'neutral'}, ${stateLabel})}"></span>
+    </div>
+    <progress class="lg-progress" th:value="${value}" th:max="${max}" th:attr="aria-label=${label}"></progress>
+</div>
 <!-- Sticky aside (ADR-068): the column beside a long form that stays in view while the form scrolls, and goes below the form on a narrow screen. id; label: its name for a
      screen reader; body: a fragment with its cards. -->
 <aside class="lg-aside lg-aside--sticky" th:fragment="stickyAside(id, label, body)" th:id="${id}" th:aria-label="${label}">

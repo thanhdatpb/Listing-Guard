@@ -56,7 +56,13 @@ class FamilyPageViews {
     static final Set<String> LONG_TARGETS = Set.of("bullet_points", "description", "search_terms");
 
     /** A column of the grid. {@code common} is the value every child has (null when they differ); {@code extra} is a column the person added. */
-    record Col(int index, String key, String header, String targetLabel, boolean multiline, boolean longText, boolean extra, boolean common, String commonValue) {
+    record Col(int index, String key, String header, String targetLabel, boolean multiline, boolean longText, boolean extra, boolean common, String commonValue,
+               boolean required, String requiredTip, String listId, List<String> listValues) {
+
+        /** A column of before the template requirements (ADR-071): not required, no list. */
+        Col(int index, String key, String header, String targetLabel, boolean multiline, boolean longText, boolean extra, boolean common, String commonValue) {
+            this(index, key, header, targetLabel, multiline, longText, extra, common, commonValue, false, null, null, null);
+        }
     }
 
     /** One cell: where it is, what it holds, whether it differs from what is stored, and what the checks say of it ({@code mark} severe, caution or note, or null). */
@@ -97,7 +103,8 @@ class FamilyPageViews {
     record Page(Family family, SellerAccount account, Template template, List<Col> cols, List<GridRow> rows, List<RuleLine> rules, List<GateLine> gate,
                 Head head, String parentStatus, Map<UUID, String> emails, Map<UUID, ListingStatusService.Verdict> verdicts, List<ListingEditor.Field> choices, Set<String> chosen,
                 boolean gateActive, boolean auditOn, boolean anyEditable, boolean anyTyped, boolean otherTemplates, int divergent, String ownerEmail,
-                String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid) {
+                String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid, boolean hasLists, boolean hasTemplateRules,
+                boolean anyMissing, List<String> templateGate) {
     }
 
     private final WorkspaceAccess access;
@@ -110,6 +117,13 @@ class FamilyPageViews {
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
     private final WorkspaceFamilies store;
+    /** The requirements of the templates (ADR-071); absent while they are off, and then the grid is what it was. */
+    private ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRequirements(ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService> requirements) {
+        this.requirements = requirements;
+    }
 
     FamilyPageViews(WorkspaceAccess access, WorkspaceTemplates templates, WorkspaceListings listings, ListingEditor editor, ListingStatusService statusService,
                     ObjectProvider<AuditStore> auditStore, ObjectProvider<WorkspaceAuditViews> auditViews, ConsoleAccountRoles roles, ConsoleMessages messages,
@@ -267,13 +281,17 @@ class FamilyPageViews {
         // the values the rows show now (typed, else stored), for "common"
         List<FamilyOps.Row> opRows = opRows(family, shown, typed);
         List<Col> cols = new ArrayList<>();
+        // ADR-071: which columns the template requires, from where, and which offer a list of valid values; null while the requirements are off
+        TemplateHints hints = TemplateHints.of(requirements == null ? null : requirements.getIfAvailable(), actor.clientId(), template, messages);
         for (int i = 0; i < shown.size(); i++) {
             ListingEditor.Field field = shown.get(i);
             boolean multiline = field.multiline();
             boolean longText = multiline || field.target() != null && LONG_TARGETS.contains(field.target());
             String common = FamilyOps.commonValue(opRows, field.key());
+            List<String> options = hints == null || longText ? null : hints.options(field.key());
             cols.add(new Col(i, field.key(), field.header().isBlank() ? field.key() : field.header(), field.target() == null ? "" : labels.target(field.target()), multiline,
-                    longText, !(field.target() != null && DEFAULT_TARGETS.contains(field.target())), common != null, common == null ? "" : common));
+                    longText, !(field.target() != null && DEFAULT_TARGETS.contains(field.target())), common != null, common == null ? "" : common,
+                    hints != null && hints.required(field.key()), hints == null ? null : hints.requiredTip(field.key()), options == null ? null : "dl-" + i, options));
         }
 
         // the findings of each row: the draft of the test when the row was tested, else the stored result when it is of this text
@@ -293,7 +311,7 @@ class FamilyPageViews {
                 continue;
             }
             StoredAudit a = stored.get(member.id());
-            boolean current = a != null && a.inputHash().equals(AuditHasher.input(member.fields()));
+            boolean current = a != null && a.inputHash().equals(statusService.inputHash(actor.clientId(), member));
             stale.put(member.id(), a != null && !current);
             rowFindings.put(member.id(), current ? findings.getOrDefault(member.id(), List.of()) : List.of());
         }
@@ -306,6 +324,7 @@ class FamilyPageViews {
         boolean anyEditable = false;
         boolean anyTyped = false;
         boolean otherTemplates = false;
+        boolean anyMissing = false;
         for (Listing member : members) {
             boolean parent = family.parent() != null && member.id().equals(family.parent().id());
             boolean sameTemplate = member.templateId().equals(template.id());
@@ -330,12 +349,17 @@ class FamilyPageViews {
                     String ruleKey = finding.pack() + ":" + finding.ruleId() + (finding.mark() == null ? "" : ":" + finding.mark().toLowerCase(Locale.ROOT))
                             + (TemplateFinding.PACK.equals(finding.pack()) && finding.field() != null ? ":" + finding.field() : "");
                     ruleIds.add(ruleId(ruleKey));
+                    if (TemplateFinding.REQUIRED_MISSING.equals(finding.ruleId())) {
+                        // ADR-071: the filter "only the rows that miss a required column" is a rule of its own
+                        ruleIds.add(MISSING_REQUIRED);
+                        anyMissing = true;
+                    }
                     ruleRows.computeIfAbsent(ruleKey, k -> new int[] {0, 0});
                     ruleOwners.computeIfAbsent(ruleKey, k -> new LinkedHashSet<>()).add(member.id());
                     int[] counts = ruleRows.get(ruleKey);
                     counts[0] = Math.max(counts[0], weight);
                     ruleText.putIfAbsent(ruleKey, new String[] {audit == null ? finding.message() : audit.text(finding), finding.field() == null ? "" : finding.field(),
-                            TemplateFinding.PACK.equals(finding.pack()) ? "template" : ""});
+                            TemplateFinding.PACK.equals(finding.pack()) ? "template" : "", finding.message()});
                 }
                 FindingsPanel.Binding binding = finding.field() == null || finding.field().isEmpty() ? null : bindings.apply(finding.field());
                 if (binding != null && finding.level() != com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level.INFO) {
@@ -377,8 +401,11 @@ class FamilyPageViews {
             int weight = rule.getValue()[0];
             String severity = weight >= 3 ? "severe" : weight == 2 ? "caution" : "note";
             String[] text = ruleText.get(rule.getKey());
-            rules.add(new RuleLine(ruleId(rule.getKey()), severity, messages.get("workspace.family.mark." + severity), text[0], ruleOwners.get(rule.getKey()).size(), text[1],
-                    "template".equals(text[2])));
+            boolean ofTemplate = "template".equals(text[2]);
+            int owners = ruleOwners.get(rule.getKey()).size();
+            // "Missing item_type_keyword in 12 children": one line for each column and rule of the template
+            String line = ofTemplate ? TemplateFinding.decode(text[3]).map(t -> messages.get("workspace.tpl.family." + t.rule(), t.column(), String.valueOf(owners))).orElse(text[0]) : text[0];
+            rules.add(new RuleLine(ruleId(rule.getKey()), severity, messages.get("workspace.family.mark." + severity), line, owners, text[1], ofTemplate));
         }
         rules.sort(java.util.Comparator.<RuleLine>comparingInt(r -> "severe".equals(r.severity()) ? 0 : "caution".equals(r.severity()) ? 1 : 2)
                 .thenComparing(java.util.Comparator.comparingInt(RuleLine::rows).reversed()));
@@ -417,7 +444,9 @@ class FamilyPageViews {
         }
         return new Page(family, account, template, cols, rows, rules, gate, new Head(family.children().size(), clean, warning, error, newRisk, unchecked),
                 head == null ? null : labels.status(head.status()), emails, verdicts, choices, chosen, statusService.gateActive(), audit != null, anyEditable, anyTyped,
-                otherTemplates, divergent.size(), ownerEmail, projectName, !drafts.isEmpty(), draftPanels, draftValid);
+                otherTemplates, divergent.size(), ownerEmail, projectName, !drafts.isEmpty(), draftPanels, draftValid,
+                cols.stream().anyMatch(c -> c.listId() != null), rules.stream().anyMatch(RuleLine::template), anyMissing,
+                rules.stream().filter(r -> r.template() && "severe".equals(r.severity())).map(RuleLine::message).toList());
     }
 
     /**
@@ -483,6 +512,9 @@ class FamilyPageViews {
     static String cellId(int row, int col) {
         return "c-" + row + "-" + col;
     }
+
+    /** The id of the filter "only the rows that miss a column the template requires" (ADR-071): a row that has such a finding carries it among its rules. */
+    static final String MISSING_REQUIRED = "tplmissing";
 
     /** A short id of a rule line, safe in an attribute (the summary and the rows say it the same way). */
     static String ruleId(String key) {

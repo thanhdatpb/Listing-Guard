@@ -44,12 +44,18 @@ public class EditorViews {
 
     public List<GroupView> groups(ListingEditor.Layout layout, Map<String, String> typed, ListingComparison.Comparison compared, EditorLimits limits,
                                    WorkspaceLabels labels, SellerAccount account, boolean canEdit) {
+        return groups(layout, typed, compared, limits, labels, account, canEdit, null);
+    }
+
+    /** The same with what the template's requirements say about its columns (ADR-071), or null. */
+    List<GroupView> groups(ListingEditor.Layout layout, Map<String, String> typed, ListingComparison.Comparison compared, EditorLimits limits,
+                           WorkspaceLabels labels, SellerAccount account, boolean canEdit, TemplateHints hints) {
         List<GroupView> views = new ArrayList<>();
         int offset = 0;
         for (ListingEditor.Group group : layout.groups()) {
             String hint = hint(group.target(), limits);
             views.add(new GroupView(group.target(), labels.target(group.target()), hint,
-                    fieldViews("g" + views.size(), group.fields(), typed, compared, new Counter(group.target(), limits), canEdit, offset)));
+                    fieldViews("g" + views.size(), group.fields(), typed, compared, new Counter(group.target(), limits), canEdit, offset, hints)));
             offset += group.fields().size();
         }
         return views;
@@ -74,6 +80,11 @@ public class EditorViews {
 
     public List<FieldView> fieldViews(String prefix, List<ListingEditor.Field> fields, Map<String, String> typed, ListingComparison.Comparison compared,
                                        Counter counter, boolean canEdit, int offset) {
+        return fieldViews(prefix, fields, typed, compared, counter, canEdit, offset, null);
+    }
+
+    List<FieldView> fieldViews(String prefix, List<ListingEditor.Field> fields, Map<String, String> typed, ListingComparison.Comparison compared,
+                               Counter counter, boolean canEdit, int offset, TemplateHints hints) {
         List<FieldView> views = new ArrayList<>();
         for (int i = 0; i < fields.size(); i++) {
             ListingEditor.Field f = fields.get(i);
@@ -103,8 +114,11 @@ public class EditorViews {
                 }
             }
             boolean untouched = compared != null && compared.untouched().contains(f.key());
-            views.add(new FieldView(f.key(), "v." + f.key(), prefix + "-" + (offset + i), f.header().isBlank() ? f.key() : f.header(), value,
-                    "\n" + value, f.readOnly() || !canEdit, f.multiline() || value.indexOf('\n') >= 0, untouched, mode, limit, text));
+            String id = prefix + "-" + (offset + i);
+            List<String> options = hints == null || f.multiline() || value.indexOf('\n') >= 0 ? null : hints.options(f.key());
+            views.add(new FieldView(f.key(), "v." + f.key(), id, f.header().isBlank() ? f.key() : f.header(), value,
+                    "\n" + value, f.readOnly() || !canEdit, f.multiline() || value.indexOf('\n') >= 0, untouched, mode, limit, text,
+                    hints != null && hints.required(f.key()), hints == null ? null : hints.requiredTip(f.key()), options == null ? null : "dl-" + id, options));
         }
         return views;
     }
