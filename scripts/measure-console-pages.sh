@@ -93,6 +93,8 @@ PAGES=(
   "workspace-list-search-by-family|/console/workspace?q=amber+mug&view=family|500"
   "workspace-list-family-child-search|/console/workspace?q=PERF-BIG-P-33&view=family|500"
   "workspace-family-65|${first_family:-/console/workspace}|600"
+  "workspace-changes|/console/workspace/changes|500"
+  "workspace-family-export-dialog-65|/console/workspace/families/export?member=${first_family##*/}|1000"
   "workspace-accounts|/console/workspace/accounts|0"
   "history|/console/history|0"
   "stats|/console/stats|0"

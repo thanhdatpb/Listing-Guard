@@ -123,6 +123,17 @@ Install Playwright in the session (`python3 -m pip install playwright pillow`), 
 - `ConsoleFamilyQueryBudgetTest` holds the page of a family of 65 children and the list by family to 15 statements.
 - Browser: `FamilyBrowserIntegrationTest` (with `LG_RUN_WORKSPACE_BROWSER=1`): the list by family opened, the grid with a marked cell and a template of text. `scripts/capture-workspace-screens.py` takes the pictures.
 
+## Family SKU patterns, added children and export by scope (ADR-070)
+
+- Without a database: `SkuPatternTest` (the tokens, the errors listed at once, the SKU made and read back), `VariationsSchemaTest` (V67), `WorkspaceRoundtripTest` (the `--simulate-no-parent`, `--simulate-changed`, `--simulate-stopped` switches).
+- On the local PostgreSQL (`VariationsBase` over `FamilyBase`): `VariationsServiceIntegrationTest` (the counter under parallel requests gives no SKU twice, in the database; a hand-typed and an off-pattern SKU; many children with repeated and empty lines; the state
+  "has changes"; stopping a child), `FamilyExportIntegrationTest` (each scope gives exactly its rows; `exported_hash` only for the rows that were exported; with and without the parent row; the operation column; the rows the gate holds back), `VariationsPagesIntegrationTest`
+  (the screen of changes: counts, the diff, "no exported version"; permissions; VI/EN), `VariationsCloneIntegrationTest`, `VariationsCustomizeIntegrationTest`, `VariationsDataIntegrationTest`, `VariationsDisabledIntegrationTest` (flag off: no bean, no route, the V67 tables stay empty).
+- `ConsoleVariationsQueryBudgetTest` holds the screen of changes to 15 statements, the page of a set to 16 and the export dialog to 17 (the numbers and why are in `docs/deploy-readiness.md`), whatever the number of changed children.
+- Browser (`LG_RUN_WORKSPACE_BROWSER=1`): `VariationsBrowserIntegrationTest` (adding children in three steps, the export dialog, the screen of changes with data and empty, light/dark, 390 px; the database is read after the flow) and `VariationsBeforeBrowserIntegrationTest`;
+  `scripts/capture-workspace-screens.py` takes the pictures, and with `LG_AXE_PATH` (a copy of axe-core installed for the session, never in the repository) every page of the run is also checked with axe.
+- Measuring: `scripts/seed-perf-data.sh --exported`, then `scripts/measure-console-pages.sh` (the rows `workspace-changes` and `workspace-family-export-dialog-65`).
+
 ## Documentation links
 
 `docs/check-doc-links.ps1` (PowerShell) and `python3 scripts/check-doc-links.py` (Linux) check that every relative link, image and `<source>` of `README.md` and `docs/**/*.md` exists.

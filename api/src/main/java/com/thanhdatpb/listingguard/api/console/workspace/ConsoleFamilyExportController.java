@@ -146,10 +146,15 @@ public class ConsoleFamilyExportController {
         Options options = options(params);
         FamilyExports.Plan plan;
         try {
-            plan = familyExports.plan(actor, ids, options);
             if (options.scope() == null || params.getFirst("scope") == null) {
-                // the first look: what is not exported yet when there is something, else the whole set
-                options = options.with(plan.counts().get(Scope.CHANGED) > 0 ? Scope.CHANGED : Scope.WHOLE);
+                // the first look: what is not exported yet when there is something, else the whole set (planned again only in that second case)
+                options = options.with(Scope.CHANGED);
+                plan = familyExports.plan(actor, ids, options);
+                if (plan.counts().get(Scope.CHANGED) == 0) {
+                    options = options.with(Scope.WHOLE);
+                    plan = familyExports.plan(actor, ids, options);
+                }
+            } else {
                 plan = familyExports.plan(actor, ids, options);
             }
         } catch (WorkspaceException e) {

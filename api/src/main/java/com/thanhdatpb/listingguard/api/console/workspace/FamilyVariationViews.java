@@ -61,9 +61,12 @@ class FamilyVariationViews {
         this.patterns = patterns;
     }
 
-    View build(Actor actor, Family family, SellerAccount account) {
-        List<UUID> ids = family.members().stream().map(Listing::id).toList();
-        Map<UUID, Marks> marks = listings.marks(actor.clientId(), ids);
+    /** The marks of the members, one statement; the page reads them first and hands them to the part that needs them too. */
+    Map<UUID, Marks> marks(Actor actor, Family family) {
+        return listings.marks(actor.clientId(), family.members().stream().map(Listing::id).toList());
+    }
+
+    View build(Actor actor, Family family, SellerAccount account, Map<UUID, Marks> marks) {
         boolean exported = family.members().stream().anyMatch(m -> FamilyChanges.exportedBefore(marks.get(m.id())));
         Map<UUID, String> change = new HashMap<>();
         Set<UUID> stoppedAll = new LinkedHashSet<>();

@@ -205,6 +205,18 @@ class FamilyPageViews {
         return stored == null ? "" : stored;
     }
 
+    /** The members that were exported or posted and have another content now: the answer of {@code needsReexport}, from marks that were read. */
+    private static Set<UUID> staleOf(Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks) {
+        Set<UUID> found = new java.util.HashSet<>();
+        for (com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks m : marks.values()) {
+            if ((m.status() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus.EXPORTED
+                    || m.status() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus.LIVE) && m.exportedHash() != null && !m.exportedHash().equals(m.contentHash())) {
+                found.add(m.id());
+            }
+        }
+        return found;
+    }
+
     private static String normalized(String text) {
         return text == null ? "" : text.replace("\r\n", "\n").replace('\r', '\n');
     }
@@ -214,6 +226,15 @@ class FamilyPageViews {
      * rows that were tested (a draft) have their own findings; the others have their stored ones when those are of the text they have now.
      */
     Page build(Actor actor, Family family, SellerAccount account, Typed typed, Map<UUID, DraftChecker.Item> drafts, String focus) {
+        return build(actor, family, account, typed, drafts, focus, null);
+    }
+
+    /**
+     * Same, with the marks of the members when the caller read them already (ADR-070 reads them for its own chips): "needs to be exported again" is then known from them
+     * and costs no statement of its own.
+     */
+    Page build(Actor actor, Family family, SellerAccount account, Typed typed, Map<UUID, DraftChecker.Item> drafts, String focus,
+               Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks) {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         List<Listing> members = family.members();
         Shown layout = shown(actor, family, account);
@@ -234,7 +255,7 @@ class FamilyPageViews {
         // only a listing that was exported or posted can need to be exported again: a family still being written costs no statement for it
         boolean released = members.stream().anyMatch(m -> m.status() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus.EXPORTED
                 || m.status() == com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus.LIVE);
-        java.util.Set<UUID> reexport = released ? listings.needsReexport(actor.clientId(), ids) : java.util.Set.of();
+        java.util.Set<UUID> reexport = !released ? java.util.Set.of() : marks != null ? staleOf(marks) : listings.needsReexport(actor.clientId(), ids);
         Set<UUID> divergent = FamilyService.divergent(family);
 
         // the values the rows show now (typed, else stored), for "common"

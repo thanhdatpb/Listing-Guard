@@ -167,4 +167,17 @@ Quyền: mọi truy vấn lọc `client_id` và theo project được thấy; id
 
 ## Đã làm để chứng minh
 
-Điền lúc đóng PR (xem mô tả PR): danh sách test, số đo hiệu năng, so sánh HTML cờ tắt giữa `origin/main` và nhánh, ảnh.
+- **Test** (PostgreSQL cục bộ của `scripts/test-db-local.sh`; chưa chạy bằng Docker/Testcontainers): `SkuPatternTest` (10, không DB), `VariationsSchemaTest` (2), `VariationsServiceIntegrationTest` (13: sinh SKU, **bộ đếm song song không trùng ở DB**,
+  nhập tay, ngoài mẫu, thêm nhiều child có dòng trùng/rỗng, trạng thái "Có thay đổi", ngừng child), `FamilyExportIntegrationTest` (13: từng phạm vi ra đúng các dòng, `exported_hash` chỉ ở dòng đã xuất, có và không có dòng parent, cột thao tác,
+  dòng bị cổng chặn), `VariationsPagesIntegrationTest` (13: màn Thay đổi chưa xuất, số đếm, diff, "không có bản lúc xuất", quyền, hai ngôn ngữ), `VariationsCloneIntegrationTest` (6), `VariationsCustomizeIntegrationTest` (6: customize cả bộ / child chọn,
+  xuất cùng phạm vi), `VariationsDataIntegrationTest`, `VariationsDisabledIntegrationTest` (3: cờ tắt = không bean, không route, bảng V67 trống, các trang như cũ), `WorkspaceRoundtripTest` (thêm các ca `--simulate-*`), `WorkspaceRulesTest` (V67 có
+  trong bảng theo client). `ConsoleVariationsQueryBudgetTest` giữ số câu SQL. Trình duyệt (`LG_RUN_WORKSPACE_BROWSER=1`): `VariationsBrowserIntegrationTest` (thêm child 3 bước, hộp thoại xuất, màn Thay đổi chưa xuất có dữ liệu và rỗng, sáng/tối, VI,
+  390 px; đọc DB sau luồng) và `VariationsBeforeBrowserIntegrationTest` (ảnh "trước" với cờ tắt).
+- **Hiệu năng** ([docs/deploy-readiness.md](../deploy-readiness.md#bộ-sản-phẩm-amazon-adr-070-thêm-child-xuất-theo-bộ)): màn Thay đổi chưa xuất p95 255 ms, 9 câu SQL; hộp thoại xuất bộ 65 child p95 45 ms, 17 câu; trang bộ 65 child p95 79 ms, 16 câu
+  (một so với ngân sách 15; ghi ở đó). Lần đo đầu của hộp thoại cho 29 câu vì tính kế hoạch hai lần; đã sửa.
+- **Cờ tắt giống như cũ**: `scripts` của phiên này tải 24 trang (trang chủ, danh sách theo từng dòng và theo bộ có tìm/lọc/trang cuối, tài khoản, tạo mới, nhập, xuất, trang project, trang bộ, các dòng của bộ, lịch sử, trang listing Etsy và Amazon,
+  trang sửa) từ cùng một database bằng jar của `origin/main` rồi jar của nhánh với cờ tắt, bỏ CSRF, `?v=` và id. **23 trên 24 giống từng byte**. Trang bộ khác ở đúng **thứ tự hai thuộc tính** `checked`/`disabled` của hộp chọn cột (dòng không đổi trong
+  template): cùng jar nhánh với cờ **bật** cho thứ tự của `main`, nên thứ tự phụ thuộc vào lần chạy của JVM (Thymeleaf), không vào cờ; sau khi đổi thứ tự thì hai bản giống từng byte. Các route mới (`/changes`, `/families/export`, `/customize`, `/sku-patterns`)
+  cho 404/400 y như `main`. Trang nhân bản bằng POST không so được bằng tài khoản ADMIN của seed (không có quyền nhân bản listing của seed): phần đó chỉ có `VariationsDisabledIntegrationTest` (chế độ "theo mẫu của project" không xuất hiện).
+- **Giao diện**: ảnh trước/sau, sáng/tối, rộng 1440 / hẹp 390, VI, trạng thái rỗng, lỗi ở trường, ở [docs/images/console/](../images/console/) (`workspace-variations-*.png`). axe-core (cài ở phiên, không nằm trong repo) không báo lỗi serious/critical
+  ở trang mẫu SKU, màn Thay đổi chưa xuất (có dữ liệu và rỗng), trang bộ, hộp thoại xuất và drawer thêm child.
