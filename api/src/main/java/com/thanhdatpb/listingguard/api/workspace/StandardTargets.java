@@ -40,7 +40,9 @@ public final class StandardTargets {
         PRICE,
         INTEGER,
         /** a variation attribute named by the header of its column */
-        ATTRIBUTE
+        ATTRIBUTE,
+        /** what the file asks the marketplace to do with the row (Update, PartialUpdate, Delete); only an export writes it (ADR-070), it is not a listing field */
+        ACTION
     }
 
     public record Target(String key, Kind kind, Set<Marketplace> marketplaces, String defaultSeparator, Set<String> names,

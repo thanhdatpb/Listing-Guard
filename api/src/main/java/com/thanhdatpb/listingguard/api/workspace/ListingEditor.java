@@ -330,7 +330,7 @@ public class ListingEditor {
         Map<String, String> data = new LinkedHashMap<>(sample.data());
         for (StandardFields.ColumnUse use : content.uses(template, data)) {
             Kind kind = use.target() == null ? null : targets.find(account.marketplace(), use.target()).map(StandardTargets.Target::kind).orElse(null);
-            if (kind == Kind.OWNER) {
+            if (kind == Kind.OWNER || kind == Kind.ACTION) {
                 data.remove(use.dataKey());
             }
         }

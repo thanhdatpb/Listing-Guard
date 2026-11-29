@@ -1,0 +1,320 @@
+package com.thanhdatpb.listingguard.api.workspace.family;
+
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.FamilyMode;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.Kind;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.Medium;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.AuditView;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges.RowChange;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyModels.Family;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
+import com.thanhdatpb.listingguard.workspace.sheets.TextEncoding;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The export of whole sets by scope (ADR-070 §4): the rows of one or several sets of one Amazon account, chosen by what the person wants: (a) the whole set, (b) only
+ * the children that are new or were changed since the last export (the hash of that export, ADR-064), or (c) only the children that have an error or a warning now, or
+ * were edited after they were exported. The parent row goes with them unless the person says no; stopped children go as a row of the operation "delete" when the
+ * person asks and the template has the column for it. The gate is the one of {@link WorkspaceExports} and it is asked of the rows that go, not of the set; the rows
+ * leave through {@link WorkspaceListings#exportRow}, which gives exactly those rows the hash of this export.
+ *
+ * <p>The chosen rows are worked out here and handed to {@link WorkspaceExports} as the list of listings of an ordinary export (bulk file, text, or text for a
+ * sheet; or the Amazon Custom rows of the same SKUs), so the files, the checks of values and the export log are the ones of ADR-063. A set that was never exported has
+ * no "since the last export": all of its rows are new. Nothing here is written to a log: ids and counts.
+ */
+@Service
+@VariationsEnabled
+public class FamilyExports {
+
+    private static final Logger log = LoggerFactory.getLogger(FamilyExports.class);
+    /** The most sets one export takes. */
+    public static final int MAX_FAMILIES = 200;
+    /** The value a stopped child is exported with when the person gave none (unverified: ADR-070 §4). */
+    public static final String DEFAULT_DELETE = "Delete";
+
+    /** Which rows of the sets go. */
+    public enum Scope {
+        WHOLE, CHANGED, FINDINGS
+    }
+
+    /** Why a row is in the file. */
+    public enum Why {
+        WHOLE, NEW, CHANGED, STOPPED, ISSUE, PARENT
+    }
+
+    /**
+     * What the person chose. {@code updateValue} is the text of the operation column of the rows that stay (blank: each row keeps its own); {@code deleteValue} the one of
+     * the stopped rows.
+     */
+    public record Options(Scope scope, boolean withParent, boolean withStopped, String updateValue, String deleteValue, Kind kind, Medium medium, TextEncoding encoding,
+                          boolean withHeader, boolean escapeFormulas, boolean checkValues, UUID templateId) {
+
+        public Options {
+            scope = scope == null ? Scope.CHANGED : scope;
+            kind = kind == null ? Kind.BULK : kind;
+            updateValue = updateValue == null ? "" : updateValue.strip();
+            deleteValue = deleteValue == null || deleteValue.isBlank() ? DEFAULT_DELETE : deleteValue.strip();
+        }
+
+        public static Options defaults() {
+            return new Options(Scope.CHANGED, true, false, "", "", Kind.BULK, null, null, false, false, false, null);
+        }
+
+        public Options with(Scope other) {
+            return new Options(other, withParent, withStopped, updateValue, deleteValue, kind, medium, encoding, withHeader, escapeFormulas, checkValues, templateId);
+        }
+    }
+
+    /** One row of the file: the listing, which set it is in, and why it goes. */
+    public record Row(UUID id, String sku, String title, String familyKey, UUID rootId, Why why, boolean parent) {
+    }
+
+    /**
+     * What the dialog shows: the rows for each scope (their number is next to the choice), the rows of the chosen scope, the preview of the export they make, and what
+     * is missing. {@code operationColumn} is whether the template has a column given the standard field {@code operation}.
+     */
+    public record Plan(SellerAccount account, List<Family> families, Map<Scope, Integer> counts, List<Row> rows, WorkspaceExports.Preview preview,
+                       boolean operationColumn, int stoppedPending, int neverExported, List<String> problems, Map<UUID, UUID> rootOf) {
+
+        public boolean canExport() {
+            return problems.isEmpty() && preview != null && preview.canExport();
+        }
+
+        public int selected() {
+            return rows.size();
+        }
+    }
+
+    private final WorkspaceAccess access;
+    private final WorkspaceAccounts accounts;
+    private final WorkspaceTemplates templates;
+    private final WorkspaceListings listings;
+    private final WorkspaceExports exports;
+    private final FamilyService families;
+    private final ObjectProvider<AuditStore> auditStore;
+
+    public FamilyExports(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, WorkspaceExports exports,
+                         FamilyService families, ObjectProvider<AuditStore> auditStore) {
+        this.access = access;
+        this.accounts = accounts;
+        this.templates = templates;
+        this.listings = listings;
+        this.exports = exports;
+        this.families = families;
+        this.auditStore = auditStore;
+    }
+
+    // ------------------------------------------------------------------ the sets
+
+    /** The sets of these listings (any member names its set), in the order given, without repeats. All in one account, or {@code export.accounts}. */
+    public List<Family> familiesOf(Actor actor, List<UUID> memberIds) {
+        List<Family> found = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (UUID id : memberIds) {
+            Family family = families.family(actor, id).orElse(null);
+            if (family != null && seen.add(family.accountId() + "/" + family.parentSku())) {
+                found.add(family);
+            }
+        }
+        if (found.size() > MAX_FAMILIES) {
+            throw new WorkspaceException("export.too_many");
+        }
+        if (found.stream().map(Family::accountId).distinct().count() > 1) {
+            throw new WorkspaceException("export.accounts");
+        }
+        if (found.isEmpty()) {
+            throw new WorkspaceException("listing.unknown");
+        }
+        return found;
+    }
+
+    // ------------------------------------------------------------------ the rows of a scope
+
+    /** The rows a scope chooses in a set. Pure of the database: it reads the marks and the audit views it is given. */
+    static List<Row> select(Family family, Map<UUID, Marks> marks, Map<UUID, AuditView> audits, Options options) {
+        List<Row> rows = new ArrayList<>();
+        boolean neverExported = family.members().stream().noneMatch(m -> FamilyChanges.exportedBefore(marks.get(m.id())));
+        UUID root = family.rootId();
+        boolean any = false;
+        for (Listing child : family.children()) {
+            Marks mark = marks.get(child.id());
+            RowChange change = FamilyChanges.classify(mark);
+            boolean stopped = mark != null && mark.discontinuedAt() != null;
+            if (stopped) {
+                if (options.withStopped() && change == RowChange.STOPPED && options.kind() == Kind.BULK) {
+                    rows.add(new Row(child.id(), child.sku(), child.title(), family.parentSku(), root, Why.STOPPED, false));
+                    any = true;
+                }
+                continue;
+            }
+            Why why = switch (options.scope()) {
+                case WHOLE -> Why.WHOLE;
+                case CHANGED -> change == RowChange.NEW || neverExported && change == null ? Why.NEW : change == RowChange.CHANGED ? Why.CHANGED : null;
+                case FINDINGS -> hasIssue(audits.get(child.id())) ? Why.ISSUE : change == RowChange.CHANGED ? Why.CHANGED : null;
+            };
+            if (why != null) {
+                rows.add(new Row(child.id(), child.sku(), child.title(), family.parentSku(), root, why, false));
+                any = true;
+            }
+        }
+        Listing parent = family.parent();
+        if (parent != null && options.withParent()) {
+            Marks mark = marks.get(parent.id());
+            RowChange change = FamilyChanges.classify(mark);
+            Why why = change == RowChange.CHANGED ? Why.CHANGED : change == RowChange.NEW ? Why.NEW : null;
+            if (options.scope() == Scope.WHOLE || any || why != null) {
+                rows.add(0, new Row(parent.id(), parent.sku(), parent.title(), family.parentSku(), root, why != null ? why : Why.PARENT, true));
+            }
+        }
+        return rows;
+    }
+
+    private static boolean hasIssue(AuditView view) {
+        return view != null && (view.errorCount() > 0 || view.warningCount() > 0 || view.newCount() > 0);
+    }
+
+    // ------------------------------------------------------------------ the plan
+
+    /** What the export of these sets would do with these options. Nothing is written. */
+    public Plan plan(Actor actor, List<UUID> memberIds, Options options) {
+        return planOf(actor, familiesOf(actor, memberIds), options);
+    }
+
+    private Plan planOf(Actor actor, List<Family> sets, Options options) {
+        UUID accountId = sets.get(0).accountId();
+        SellerAccount account = accounts.find(actor.clientId(), accountId).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        if (account.marketplace() != Marketplace.AMAZON) {
+            throw new WorkspaceException("export.etsy");
+        }
+        List<UUID> all = new ArrayList<>();
+        sets.forEach(f -> f.members().forEach(m -> all.add(m.id())));
+        Map<UUID, Marks> marks = listings.marks(actor.clientId(), all);
+        AuditStore audit = auditStore.getIfAvailable();
+        Map<UUID, AuditView> audits = audit == null ? Map.of() : audit.views(actor.clientId(), all);
+        Map<Scope, Integer> counts = new EnumMap<>(Scope.class);
+        for (Scope scope : Scope.values()) {
+            int n = 0;
+            for (Family family : sets) {
+                n += select(family, marks, audits, options.with(scope)).size();
+            }
+            counts.put(scope, n);
+        }
+        List<Row> rows = new ArrayList<>();
+        int neverExported = 0;
+        int stoppedPending = 0;
+        Map<UUID, UUID> rootOf = new LinkedHashMap<>();
+        for (Family family : sets) {
+            rows.addAll(select(family, marks, audits, options));
+            family.members().forEach(m -> rootOf.put(m.id(), family.rootId()));
+            if (family.members().stream().noneMatch(m -> FamilyChanges.exportedBefore(marks.get(m.id())))) {
+                neverExported++;
+            }
+            stoppedPending += (int) family.children().stream().filter(c -> FamilyChanges.classify(marks.get(c.id())) == RowChange.STOPPED).count();
+        }
+        // the column of the operation: every template version the rows use must have one, or the rows that carry a value cannot be written
+        boolean operationColumn = true;
+        Map<UUID, Template> byTemplate = new LinkedHashMap<>();
+        for (Family family : sets) {
+            for (Listing m : family.members()) {
+                byTemplate.computeIfAbsent(m.templateId(), id -> templates.find(actor.clientId(), id).orElse(null));
+            }
+        }
+        for (Template t : byTemplate.values()) {
+            if (t != null && WorkspaceExports.operationKey(t) == null) {
+                operationColumn = false;
+            }
+        }
+        List<String> problems = new ArrayList<>();
+        if (options.withStopped() && !operationColumn && options.kind() == Kind.BULK) {
+            problems.add("operation.nocolumn");
+        }
+        Map<UUID, String> actions = new LinkedHashMap<>();
+        for (Row row : rows) {
+            if (row.why() == Why.STOPPED) {
+                actions.put(row.id(), options.deleteValue());
+            } else if (!options.updateValue().isEmpty()) {
+                actions.put(row.id(), options.updateValue());
+            }
+        }
+        WorkspaceExports.Preview preview = null;
+        if (!rows.isEmpty()) {
+            WorkspaceExports.Request request = new WorkspaceExports.Request(accountId, options.kind(), options.medium(), options.encoding(), options.templateId(),
+                    rows.stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), null, options.escapeFormulas(),
+                    new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of()));
+            preview = exports.preview(actor, request);
+        }
+        if (rows.isEmpty()) {
+            problems.add("none");
+        }
+        return new Plan(account, sets, counts, List.copyOf(rows), preview, operationColumn, stoppedPending, neverExported, List.copyOf(problems), rootOf);
+    }
+
+    /** Whether the person may export from the account at all (the dialog shows the button only then; the rows are checked one by one in the plan). */
+    public boolean mayExport(Actor actor, UUID accountId, UUID responsible) {
+        return access.can(actor, Operation.EXPORT, accountId, responsible);
+    }
+
+    // ------------------------------------------------------------------ the export
+
+    /**
+     * Makes the export of the chosen rows: the plan is made again under the lock of the account, and if the number of rows that go is not the one the person confirmed
+     * nothing is written ({@code export.changed}). The rows that go are the ones of the preview ({@link WorkspaceExports} holds the others back), and each gets the hash
+     * of this export; the log of exports of ADR-063 says how many.
+     */
+    @Transactional
+    public WorkspaceExports.Result export(Actor actor, List<UUID> memberIds, Options options, int confirmed) {
+        List<Family> sets = familiesOf(actor, memberIds);
+        listings.lockAccount(sets.get(0).accountId());
+        // the sets are read again under the lock
+        List<Family> fresh = new ArrayList<>();
+        for (Family set : sets) {
+            families.family(actor, set.rootId()).ifPresent(fresh::add);
+        }
+        Plan plan = planOf(actor, fresh, options);
+        if (!plan.canExport()) {
+            throw new WorkspaceException("export.blocked");
+        }
+        if (plan.preview().exportable() != confirmed) {
+            throw new WorkspaceException("export.changed");
+        }
+        Map<UUID, String> actions = new LinkedHashMap<>();
+        for (Row row : plan.rows()) {
+            if (row.why() == Why.STOPPED) {
+                actions.put(row.id(), options.deleteValue());
+            } else if (!options.updateValue().isEmpty()) {
+                actions.put(row.id(), options.updateValue());
+            }
+        }
+        WorkspaceExports.Request request = new WorkspaceExports.Request(plan.account().id(), options.kind(), options.medium(), options.encoding(), options.templateId(),
+                plan.rows().stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), confirmed, options.escapeFormulas(),
+                new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of()));
+        WorkspaceExports.Result result = exports.export(actor, request);
+        log.info("Export of {} set(s) of account {} of client {} by account {}: {} row(s), scope {}", fresh.size(), plan.account().id(), actor.clientId(),
+                actor.accountId(), result.exported(), options.scope());
+        return result;
+    }
+}

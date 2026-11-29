@@ -33,6 +33,12 @@ targets:
     marketplaces: [AMAZON]
     names: [variationtheme, theme]
     prefixes: [variationtheme]
+  # What the file asks the marketplace to do with a row (ADR-070 §4): the column an export fills with Update, PartialUpdate or Delete when a person asks for it. It is not a
+  # field of a listing, and which values the marketplace accepts is unverified.
+  - key: operation
+    kind: ACTION
+    marketplaces: [AMAZON]
+    names: [updatedelete, thaotac]
   - key: owner
     kind: OWNER
     names: [owner, nguoiphutrach, phutrach, assignee]
