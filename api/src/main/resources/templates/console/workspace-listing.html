@@ -240,18 +240,19 @@
             <li><kbd th:text="'?'"></kbd> <span th:text="#{workspace.page.shortcuts.help}"></span></li>
         </ul>
     </th:block>
+
+    <!-- The answer of "Test" for htmx (ADR-068 §4a): the panel of findings of the text that was typed (it says "not saved"), the lines under the inputs swapped out of band, and a toast. -->
+    <th:block th:fragment="draftResult">
+        <th:block th:if="${panel != null}"><th:block th:replace="~{console/components/review :: findingsPanel(${panel}, ${false})}"></th:block></th:block>
+        <th:block th:if="${panel == null}"><section class="lg-card" id="findings-panel"><p class="lg-banner lg-banner--info" th:text="#{workspace.audit.pending}"></p></section></th:block>
+        <th:block th:each="fid : ${fieldIds}"><th:block th:replace="~{console/components/review :: fieldFindings(${fid}, ${fieldFindings.get(fid)}, true)}"></th:block></th:block>
+        <div hx-swap-oob="beforeend:#toast-region">
+            <th:block th:if="${limited == true}"><div th:replace="~{console/components/overlay :: toast('error', ${error})}"></div></th:block>
+            <th:block th:if="${draftError != null}"><div th:replace="~{console/components/overlay :: toast('error', ${draftError})}"></div></th:block>
+            <th:block th:if="${limited != true and draftChecked == true and draftError == null and panel != null}"><div th:replace="~{console/components/overlay :: toast('info', #{workspace.page.check.done(${#strings.toString(panel.total)})})}"></div></th:block>
+        </div>
+    </th:block>
 </th:block>
 
-<!-- The answer of "Test" for htmx (ADR-068 §4a): the panel of findings of the text that was typed (it says "not saved"), the lines under the inputs swapped out of band, and a toast. -->
-<th:block th:fragment="draftResult">
-    <th:block th:if="${panel != null}"><th:block th:replace="~{console/components/review :: findingsPanel(${panel}, ${false})}"></th:block></th:block>
-    <th:block th:if="${panel == null}"><section class="lg-card" id="findings-panel"><p class="lg-banner lg-banner--info" th:text="#{workspace.audit.pending}"></p></section></th:block>
-    <th:block th:each="fid : ${fieldIds}"><th:block th:replace="~{console/components/review :: fieldFindings(${fid}, ${fieldFindings.get(fid)}, true)}"></th:block></th:block>
-    <div hx-swap-oob="beforeend:#toast-region">
-        <th:block th:if="${limited == true}"><div th:replace="~{console/components/overlay :: toast('error', ${error})}"></div></th:block>
-        <th:block th:if="${draftError != null}"><div th:replace="~{console/components/overlay :: toast('error', ${draftError})}"></div></th:block>
-        <th:block th:if="${limited != true and draftChecked == true and draftError == null and panel != null}"><div th:replace="~{console/components/overlay :: toast('info', #{workspace.page.check.done(${#strings.toString(panel.total)})})}"></div></th:block>
-    </div>
-</th:block>
 </body>
 </html>

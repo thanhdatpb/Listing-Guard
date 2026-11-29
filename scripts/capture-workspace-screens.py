@@ -19,6 +19,11 @@ With "ruleProfileBefore": true (RuleProfilesBeforeBrowserIntegrationTest) it tak
 With "projectsBefore": true (ProjectsBeforeBrowserIntegrationTest) it takes the list and the accounts page with the projects OFF, the "before" pictures of the same two pages that the "projects" run takes
 with the projects on: workspace-before and workspace-accounts-before.
 
+With "listingPage": true in the manifest (ListingPageBrowserIntegrationTest, ADR-068) a SELLER works on one listing on the unified page: the brand and the findings, a title typed with an invented watchlist mark, the test of the unsaved text
+(it says "not saved", has no feedback buttons and writes nothing), the finding that scrolls to its words and selects them, Ctrl+S that keeps the scroll and the field, "false positive" on a finding of the saved text, the next
+and the previous listing, the Vietnamese words and a narrow window: workspace-listing-<theme>. With "listingPageBefore": true (ListingPageBeforeBrowserIntegrationTest) it takes the detail page and the editor of the same
+listing with the page OFF: workspace-listing-before-detail and workspace-listing-before-edit.
+
 With "menu": true in the manifest (ConsoleMenuBrowserBase, ADR-064) it takes only the menu of the Console in its mode ("mode": "classic" or "workspace") for an ADMIN and a
 MEMBER, in both themes, and checks which entries and which paths the mode shows: console-menu-<mode>-<role>-<theme>.png (English; the Vietnamese menu is held by
 ConsoleWorkspaceModeTest).
@@ -467,6 +472,96 @@ def rule_profile_screens(page, manifest, role, folder, theme):
     save_screen(page, folder, "rule-profile-vi", theme)
 
 
+def listing_page_screens(page, manifest, folder, theme, drive):
+    """The unified page of one listing (ADR-068) for a SELLER in one theme. With drive (the first run, light) the whole flow is driven and checked; the other run opens the same page, types, tests and takes the picture."""
+    first = manifest["listing"]
+    path = f"{WORKSPACE}/listings/{first}?nav=1"
+
+    def open_listing(address, language="en"):
+        response = page.goto(address + ("&" if "?" in address else "?") + f"lang={language}", wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Listing page failed: {address} ({None if response is None else response.status})")
+        expect(page.locator("main#workspace-listing")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", language)
+        set_theme(page, theme)
+
+    def type_and_test(text):
+        title = page.locator('input[name="v.title"]')
+        title.fill(text)
+        expect(page.locator("#listing-form")).to_have_attribute("data-dirty", "true")
+        page.keyboard.press("Tab")  # leaving the field asks for the test of the unsaved text (debounced)
+        expect(page.locator("#findings-draft")).to_be_visible(timeout=15000)
+        return title.get_attribute("id")
+
+    open_listing(path)
+    expect(page.locator("#listing-brand")).to_contain_text("Zeta Brand")
+    expect(page.locator("#listing-facts")).to_contain_text("Alpha")
+    expect(page.locator("#findings-panel .lg-fentry").first).to_be_visible()
+    expect(page.locator("#findings-panel .lg-feedback").first).to_be_visible()
+    expect(page.locator("#listing-prev")).to_have_count(0)
+    expect(page.locator("#listing-next")).to_be_visible()
+    title_id = type_and_test("Zorvex travel mug" if drive else "Zorvex travel mug with a lid")
+    # a test of text that is not saved says so, offers no feedback, and puts a line under the input it is about
+    expect(page.locator("#findings-draft")).to_contain_text("not saved")
+    expect(page.locator("#findings-panel .lg-feedback")).to_have_count(0)
+    expect(page.locator("#findings-panel")).to_contain_text("Zorvex")
+    expect(page.locator(f"#ff-{title_id} .lg-field-findings__item").first).to_be_visible()
+    save_screen(page, folder, "workspace-listing", theme)
+    if not drive:
+        return
+
+    # a click on a finding goes to its words
+    goto = page.locator("#findings-panel .lg-fentry", has=page.locator('[data-rule="watchlist_match"]')).locator("[data-goto]").first
+    goto.click()
+    focused = page.evaluate("[document.activeElement.name, document.activeElement.selectionStart, document.activeElement.selectionEnd]")
+    if focused != ["v.title", 0, 6]:
+        raise RuntimeError(f"The finding did not select its words: {focused}")
+    # Ctrl+S saves, and the scroll and the field are kept
+    page.evaluate("window.scrollTo(0, 120)")
+    page.keyboard.press("Control+s")
+    expect(page.locator("#notice")).to_be_visible(timeout=15000)
+    expect(page.locator("#listing-form")).not_to_have_attribute("data-dirty", "true")
+    expect(page.locator('input[name="v.title"]')).to_have_value("Zorvex travel mug")
+    if page.evaluate("window.scrollY") < 60:
+        raise RuntimeError("The scroll position was not kept after the save")
+    if page.evaluate("document.activeElement.id") != title_id:
+        raise RuntimeError("The field that had the focus was not kept after the save")
+    # the saved text has a finding, and the person says it is a false positive
+    finding = page.locator("#findings-panel .lg-fentry", has=page.locator('[data-rule="watchlist_match"]')).first
+    expect(finding).to_be_visible()
+    finding.locator('button[value="FALSE_POSITIVE"]').click()
+    expect(finding.locator('button[value="FALSE_POSITIVE"]')).to_have_attribute("aria-pressed", "true")
+    # the next listing of the list that was opened, and back
+    page.locator("#listing-next").click()
+    expect(page.locator("main#workspace-listing h1")).to_have_text("LP-200")
+    expect(page.locator("#listing-prev")).to_be_visible()
+    page.locator("#listing-prev").click()
+    expect(page.locator("main#workspace-listing h1")).to_have_text("LP-100")
+    # Vietnamese, and a narrow window: the column of findings goes below the form
+    open_listing(path, "vi")
+    expect(page.locator("#listing-save")).to_have_text("Lưu")
+    expect(page.locator("#listing-check")).to_have_text("Kiểm thử")
+    open_listing(path)
+    page.set_viewport_size({"width": 600, "height": 900})
+    form_box = page.locator("#listing-form").bounding_box()
+    aside_box = page.locator("#listing-aside").bounding_box()
+    if aside_box["y"] < form_box["y"] + form_box["height"] - 5:
+        raise RuntimeError("On a narrow window the findings should be below the form")
+    page.set_viewport_size(VIEWPORT)
+
+
+def listing_page_before_screens(page, manifest, folder, theme):
+    """The detail page and the editor of one listing with the unified page OFF: the "before" pictures."""
+    for address, main, name in ((f"{WORKSPACE}/listings/{manifest['listing']}", "workspace-detail", "workspace-listing-before-detail"),
+                                (f"{WORKSPACE}/listings/{manifest['listing']}/edit", "workspace-edit", "workspace-listing-before-edit")):
+        response = page.goto(address + "?lang=en", wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"The page failed: {address}")
+        expect(page.locator(f"main#{main}")).to_be_visible()
+        set_theme(page, theme)
+        save_screen(page, folder, name, theme)
+
+
 def rule_profile_before_screens(page, manifest, folder, theme):
     """The listing page with the rule profiles OFF: the "before" picture of the findings table."""
     response = page.goto(f"{WORKSPACE}/listings/{manifest['listing']}?lang=en", wait_until="domcontentloaded")
@@ -643,6 +738,16 @@ def main():
                     for language in ("en", "vi"):
                         for theme in ("light", "dark"):
                             components_screens(guide, staged, theme, language, interact=(theme == "light"))
+            elif manifest.get("listingPage"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        listing_page_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("listingPageBefore"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    for theme in ("light", "dark"):
+                        listing_page_before_screens(signed.new_page(), manifest, staged, theme)
             elif manifest.get("ruleProfile"):
                 for role, assertion in (("owner", os.environ["LG_WORKSPACE_TEST_ASSERTION"]), ("seller", os.environ["LG_WORKSPACE_MEMBER_ASSERTION"])):
                     with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
@@ -682,6 +787,10 @@ def main():
         browser.close()
     if manifest.get("components"):
         print("Passed: the style guide of the component library in English and Vietnamese, in both themes, with its parts driven.")
+    elif manifest.get("listingPage"):
+        print("Passed: the unified listing page: the findings, the test of unsaved text, the scroll to a finding, Ctrl+S, a verdict, the next listing, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("listingPageBefore"):
+        print("Passed: the detail page and the editor of a listing with the unified page off, in both themes.")
     elif manifest.get("ruleProfile"):
         print("Passed: the rule profile page, a changed level, the allowlist and the listing page with the source of each finding, in both themes.")
     elif manifest.get("ruleProfileBefore"):

@@ -159,4 +159,20 @@ class PostgresTrademarkCatalogContractTest {
             statement.execute("RESET pg_trgm.similarity_threshold");
         }
     }
+
+    @Test
+    void thePlanSettingOfTheLookupIsLocalToItsTransactionAndTheAnswerDoesNotDependOnHowOftenItRan() throws SQLException {
+        Map<String, List<CatalogMark>> expected = postgres.fuzzyCandidates(FUZZY_FORMS, 0.3);
+        // the driver prepares a statement on the server after five runs; the answer is the same at the tenth run as at the first (ADR-068)
+        for (int i = 0; i < 12; i++) {
+            assertThat(postgres.fuzzyCandidates(FUZZY_FORMS, 0.3)).as("run " + i).isEqualTo(expected);
+        }
+        // the plan setting ended with the transaction: the connection is as it was
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("SELECT current_setting('plan_cache_mode')");
+            var rows = statement.getResultSet();
+            rows.next();
+            assertThat(rows.getString(1)).isEqualTo("auto");
+        }
+    }
 }

@@ -130,6 +130,9 @@ class ListingPageFeedbackIntegrationTest extends ListingPageBase {
         String fragment = draft.getResponse().getContentAsString();
         assertThat(fragment).contains("id=\"findings-draft\"").doesNotContain("class=\"lg-feedback\"").doesNotContain("<html");
         assertThat(rows(listing)).hasSize(1);
+        // the answer swaps the one panel of the page (htmx puts what it gets in the place of the panel), and the boxes under the inputs out of band
+        assertThat(fragment.split("id=\"findings-panel\"", -1).length - 1).as(fragment).isEqualTo(1);
+        assertThat(fragment).contains("hx-swap-oob=\"true\"").contains("hx-swap-oob=\"beforeend:#toast-region\"");
     }
 
     @Test

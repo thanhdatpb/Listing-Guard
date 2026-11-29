@@ -246,7 +246,7 @@ class ConsoleComponentTemplateTest {
         // a field with an input has a button to go to it, with the place of the words; a list inside one input has the field but no place; a finding with no input has no button
         assertThat(html).contains("data-goto=\"title-one\" data-start=\"8\" data-end=\"14\"").contains("data-goto=\"bullet-one\"");
         assertThat(count(html, "data-goto=")).as("one button for an entry, even a joined one").isEqualTo(2);
-        assertThat(html).contains("<h3 class=\"lg-findings__field\"><span>In general</span></h3>");
+        assertThat(html).contains("<h3 class=\"lg-fpanel__field\"><span>In general</span></h3>");
         // the source and the level of each, the note on a level and the suggestion
         assertThat(html).contains("Policy page").contains("Level note").contains("Say it once").contains("lg-chip--audit-error").contains("lg-chip--audit-warning");
         // a stored result is not a draft; a draft says it is not saved and has nothing under it that asks for feedback
