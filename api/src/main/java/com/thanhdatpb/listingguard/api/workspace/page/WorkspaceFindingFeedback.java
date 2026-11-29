@@ -16,7 +16,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -103,10 +102,5 @@ public class WorkspaceFindingFeedback {
             }
         }, clientId, accountId, listingId, inputHash);
         return out;
-    }
-
-    /** The marketplace code a verdict of this pack is counted under; used by the statistics of the rule profile. */
-    public static String marketplaceOf(String pack, String marketplace) {
-        return "clone-leftover".equals(pack) ? "ANY" : marketplace.toUpperCase(Locale.ROOT);
     }
 }

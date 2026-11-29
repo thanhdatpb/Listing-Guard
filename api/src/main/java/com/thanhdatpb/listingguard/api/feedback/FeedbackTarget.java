@@ -13,9 +13,11 @@ import java.util.UUID;
  * @param checkId  the stored result; for a finding of the listing workspace (ADR-068) the id of the listing
  * @param position the index of the finding in the result, from 0
  * @param audit    null for every finding of a stored check result; for a finding of the listing workspace the hash of the content that was audited
- *                 (64 hexadecimal characters), which makes the address "this finding of this content of this listing"
+ *                 (64 hexadecimal characters), which makes the address "this finding of this content of this listing". Never part of a JSON body or of
+ *                 the OpenAPI schema of this type: the workspace's addresses are the Console's, the API's are what they were (ADR-022)
  */
-public record FeedbackTarget(String pack, UUID checkId, int position, String audit) {
+public record FeedbackTarget(String pack, UUID checkId, int position,
+                             @com.fasterxml.jackson.annotation.JsonIgnore @io.swagger.v3.oas.annotations.media.Schema(hidden = true) String audit) {
 
     public static final String PHRASE_PACK = "phrase-screening";
 

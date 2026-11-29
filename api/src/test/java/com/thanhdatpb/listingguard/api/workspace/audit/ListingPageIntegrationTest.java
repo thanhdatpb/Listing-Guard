@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -39,6 +38,26 @@ class ListingPageIntegrationTest extends ListingPageBase {
         assertThat(html).doesNotContain("name=\"v.brand");
         assertThat(html).contains("id=\"findings-panel\"").contains("id=\"listing-gate\"");
         assertThat(html).doesNotContain("detail-edit");
+        // the place kept for the review flow of a later change prints nothing today
+        assertThat(html).doesNotContain("review-slot");
+    }
+
+    @Test
+    void thePageSpeaksEnglishAndVietnameseAndBothHaveTheSameParts() throws Exception {
+        World w = world();
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "MUG-L", "Blue mug", "Plain.", "gift");
+        String path = "/console/workspace/listings/" + listing.id();
+        String english = page(w.seller(), path + "?lang=en");
+        String vietnamese = page(w.seller(), path + "?lang=vi");
+        assertThat(english).contains("lang=\"en\"").contains(">Save<").contains(">Test<").contains("Ready to export").contains("Findings");
+        assertThat(vietnamese).contains("lang=\"vi\"").contains(">Lưu<").contains(">Kiểm thử<").contains("Sẵn sàng xuất").contains("Phát hiện");
+        // the same ids and the same fields in both
+        for (String part : new String[] {"id=\"listing-form\"", "id=\"listing-gate\"", "id=\"findings-panel\"", "id=\"listing-save\"", "id=\"listing-check\"", "name=\"v.title\"", "id=\"listing-aside\""}) {
+            assertThat(english).as("English " + part).contains(part);
+            assertThat(vietnamese).as("Vietnamese " + part).contains(part);
+        }
+        // no English sentence of the page is left in the Vietnamese one
+        assertThat(vietnamese).doesNotContain("Edit the columns of the template here").doesNotContain("No previous listing");
     }
 
     @Test
@@ -146,7 +165,5 @@ class ListingPageIntegrationTest extends ListingPageBase {
         String neighbours = page(w.seller(), "/console/workspace/listings/" + a.id() + "?status=DRAFT&project=" + w.alpha().id() + "&nav=1");
         assertThat(neighbours).contains("id=\"listing-next\"");
         assertThat(status(w.seller(), "/console/workspace/listings/" + a.id() + "?project=" + w.beta().id() + "&nav=1")).as("a project the person does not see").isEqualTo(404);
-        UUID unused = UUID.randomUUID();
-        assertThat(unused).isNotNull();
     }
 }

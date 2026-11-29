@@ -46,4 +46,14 @@ class FeedbackTargetWorkspaceTest {
         assertThatThrownBy(() -> FeedbackTarget.workspace("phrase-screening", listing, 0, HASH)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> FeedbackTarget.workspace("listing-rules", listing, -1, HASH)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void theAuditOfAnAddressIsNeverPartOfAJsonBodyOfTheApi() throws Exception {
+        UUID id = UUID.randomUUID();
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        // an address of a stored check result and one of the workspace both read as the three members the OpenAPI schema of this type has (ADR-022: the API is what it was)
+        assertThat(mapper.readTree(mapper.writeValueAsString(new FeedbackTarget("listing-rules", id, 1))).fieldNames()).toIterable().containsExactlyInAnyOrder("pack", "checkId", "position");
+        assertThat(mapper.readTree(mapper.writeValueAsString(FeedbackTarget.workspace("listing-rules", id, 1, HASH))).fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("pack", "checkId", "position");
+    }
 }

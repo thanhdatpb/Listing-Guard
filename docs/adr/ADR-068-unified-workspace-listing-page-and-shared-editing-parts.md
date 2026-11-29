@@ -21,7 +21,7 @@ dựng sẵn các phần dùng chung (kiểm thử nhiều listing một lần, 
 ### 1. Cờ và nguyên tắc "tắt là như cũ"
 
 `listing-guard.workspace.listing-page.enabled` (mặc định `false`; cần `listing-guard.workspace.enabled` và console). **Tắt thì: `/console/workspace/listings/{id}` là trang chi tiết cũ, `…/edit` là trang soạn cũ,
-không route mới nào tồn tại (404), danh sách không thêm query vào liên kết, V65 không được đọc hay ghi, và HTML của mọi trang hiện có không đổi byte.** Chế độ console `classic` không có trang kho nên không đổi gì.
+không route mới nào tồn tại (404), danh sách không thêm query vào liên kết, V65 không được đọc hay ghi, và HTML của mọi trang hiện có không đổi byte.** Cờ độc lập với chế độ console (`classic` hay `workspace`): các test chạy ở cả hai.
 Bằng chứng: file golden `ConsoleClassic*GoldenTest`, bộ test kho chạy với cờ tắt, và `ListingPageDisabledIntegrationTest` (route mới 404, trang cũ còn, bảng V65 rỗng). Cờ phụ:
 `listing-page.check-per-minute` (mặc định 20; giới hạn tần suất của "Kiểm thử" theo người dùng), `listing-page.option-header-pattern` (mục 7).
 
