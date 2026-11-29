@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{workspace.changes.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/selection.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/family-export.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- Changes not exported yet (ADR-070 §5): one row for each set of the project chosen with children new, changed or stopped since its last export. Open a row to see what each child
+     changed since the version that was exported; choose sets of one account and export what changed. The filters are a plain GET form. Every value goes through th:text or th:value.
+     No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="changes-page">
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.changes.title}, subtitle=#{workspace.changes.intro}, crumb=null, trail=null, actions=null)}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <div id="changes-results">
+        <div th:replace="~{console/components/data :: filterBar('changes-filters', @{/console/workspace/changes}, null, #{workspace.changes.filters.aria}, ~{::filterFields}, ${filtered}, @{/console/workspace/changes})}"></div>
+
+        <th:block th:if="${rows.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('changes-empty', 'changes-empty-title', ${filtered} ? #{workspace.changes.empty.filtered.title} : #{workspace.changes.empty.title}, ${filtered} ? #{workspace.changes.empty.filtered.text} : #{workspace.changes.empty.text}, null)}"></div></th:block>
+
+        <form id="changes-form" method="get" th:action="@{/console/workspace/families/export}" th:unless="${rows.isEmpty()}">
+            <input type="hidden" name="scope" value="CHANGED">
+            <div th:replace="~{console/components/data :: selectionBar('changes-bulk', #{workspace.changes.bulk.aria}, ${total}, ${rows.size()}, false, ~{::bulkButtons})}"></div>
+            <p class="lg-banner lg-banner--info" id="changes-accounts" th:if="${!sameAccount}" th:text="#{workspace.changes.accounts}"></p>
+            <div th:replace="~{console/components/data :: dataTable('changes-table', #{workspace.changes.table.caption}, true, true, ~{::tableHead}, ~{::tableBody})}"></div>
+        </form>
+
+        <th:block th:unless="${rows.isEmpty()}"><div th:replace="~{console/components/data :: pager('changes-shown', #{workspace.changes.shown(${#strings.toString(rows.size())}, ${#strings.toString(total)})}, ${pageNumber - 1}, ${pages}, ${prevHref}, ${nextHref}, null)}"></div></th:block>
+    </div>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:replace="~{console/components/overlay :: dialogBox('family-export-dialog', #{workspace.fexport.title}, ~{::exportBody}, null)}"></th:block>
+
+<th:block th:remove="all">
+    <th:block th:fragment="filterFields">
+        <input type="hidden" name="project" th:value="${project}" th:if="${!project.isEmpty()}">
+        <select class="lg-select" name="account" th:aria-label="#{workspace.filter.account}">
+            <option value="" th:text="#{workspace.filter.account.any}"></option>
+            <option th:each="a : ${accounts}" th:value="${a.id()}" th:selected="${a.id().toString() == filterAccount}" th:text="${a.name()}"></option>
+        </select>
+        <select class="lg-select" name="owner" th:aria-label="#{workspace.changes.filter.owner}">
+            <option value="" th:text="#{workspace.changes.filter.owner.any}"></option>
+            <option value="me" th:selected="${filterOwner == 'me'}" th:text="#{workspace.filter.owner.me}"></option>
+            <option th:each="o : ${owners}" th:value="${o.key}" th:selected="${o.key.toString() == filterOwner}" th:text="${o.value}"></option>
+        </select>
+    </th:block>
+
+    <th:block th:fragment="bulkButtons">
+        <button type="submit" class="lg-btn lg-btn--primary" id="changes-export" data-dialog-open="family-export-dialog"
+                th:attr="hx-get=@{/console/workspace/families/export},hx-include='#changes-form',hx-target='#family-export-body',hx-swap='outerHTML'" th:text="#{workspace.changes.export}"></button>
+    </th:block>
+
+    <th:block th:fragment="tableHead">
+        <tr>
+            <th:block th:replace="~{console/components/data :: selectAllHeader}"></th:block>
+            <th scope="col" th:text="#{workspace.changes.col.set}"></th>
+            <th scope="col" class="lg-num" th:text="#{workspace.changes.col.new}"></th>
+            <th scope="col" class="lg-num" th:text="#{workspace.changes.col.changed}"></th>
+            <th scope="col" class="lg-num" th:text="#{workspace.changes.col.stopped}"></th>
+            <th scope="col" th:text="#{workspace.changes.col.status}"></th>
+            <th scope="col" th:text="#{workspace.changes.col.exported}"></th>
+            <th scope="col" th:text="#{workspace.changes.col.owner}"></th>
+        </tr>
+    </th:block>
+
+    <th:block th:fragment="tableBody">
+        <th:block th:each="r : ${rows}">
+            <tr th:id="${'fam-' + r.rootId()}">
+                <td class="lg-table__select" th:if="${r.amazon()}"><input type="checkbox" data-select-row name="member" th:value="${r.rootId()}" th:attr="aria-label=#{workspace.changes.select(${r.key()})}"></td>
+                <td class="lg-table__select" th:unless="${r.amazon()}"><span class="lg-sr-only" th:text="#{workspace.changes.etsy}"></span></td>
+                <th scope="row" class="lg-wrap">
+                    <a th:href="${r.href()}"><code class="lg-code" th:text="${r.key()}"></code></a>
+                    <span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${r.single()}"><span th:text="#{workspace.changes.single}"></span></span>
+                    <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.orphan()}"><span th:text="#{workspace.family.orphan.chip}"></span></span>
+                    <span class="lg-small lg-text-muted lg-wrap" th:text="${#strings.abbreviate(r.title() == null ? '' : r.title(), 60)}" th:title="${r.title()}"></span>
+                    <span class="lg-small lg-text-muted" th:text="${r.account()}"></span>
+                </th>
+                <td class="lg-num" th:text="${r.added()}"></td>
+                <td class="lg-num" th:text="${r.changed()}"></td>
+                <td class="lg-num" th:text="${r.stopped()}"></td>
+                <td><span th:replace="~{console/workspace-fragments :: status(${r.statusCode()}, ${r.statusLabel()})}"></span></td>
+                <td class="lg-nowrap" th:text="${r.lastExport()}"></td>
+                <td class="lg-wrap" th:text="${r.owner()}"></td>
+            </tr>
+            <tr th:id="${'diff-row-' + r.rootId()}">
+                <td></td>
+                <td colspan="7">
+                    <details class="lg-disclosure" th:id="${'diff-open-' + r.rootId()}">
+                        <summary th:text="#{workspace.changes.open(${r.added() + r.changed() + r.stopped()})}"></summary>
+                        <div th:id="${'diff-' + r.rootId()}" th:attr="hx-get=${r.diffHref()},hx-trigger='toggle once from:#diff-open-' + ${r.rootId()},hx-swap='innerHTML'">
+                            <noscript><a th:href="${r.diffHref()}" th:text="#{workspace.changes.open.link}"></a></noscript>
+                        </div>
+                    </details>
+                </td>
+            </tr>
+        </th:block>
+    </th:block>
+
+    <th:block th:fragment="exportBody"><div id="family-export-body" class="lg-text-muted" th:text="#{workspace.fexport.loading}"></div></th:block>
+
+    <!-- What each row of a set changed since its export: the answer of htmx when a row is opened. -->
+    <th:block th:fragment="diff">
+        <div class="lg-section" th:each="d : ${diffs}" th:id="${'diff-child-' + d.id()}">
+            <h4 class="lg-field__label"><a th:href="${d.href()}"><code class="lg-code" th:text="${d.sku()}"></code></a>
+                <span class="lg-chip lg-chip--audit" th:classappend="${d.kind() == 'changed'} ? 'lg-chip--audit-warning' : (${d.kind() == 'stopped'} ? 'lg-chip--audit-warning' : 'lg-chip--audit-info')"><span th:text="${d.kindLabel()}"></span></span>
+                <span class="lg-text-muted lg-small" th:if="${d.parent()}" th:text="#{workspace.role.parent}"></span></h4>
+            <th:block th:if="${d.kind() == 'changed' and d.found()}">
+                <p class="lg-text-muted lg-small" th:text="#{workspace.changes.diff.version(${d.version()})}"></p>
+                <p class="lg-text-muted" th:if="${d.rows().isEmpty()}" th:text="#{workspace.changes.diff.same}"></p>
+                <th:block th:if="${!d.rows().isEmpty()}"><th:block th:replace="~{console/components/review :: diffViewer(${'diff-table-' + d.id()}, #{workspace.changes.diff.caption(${d.sku()})}, ${d.rows()})}"></th:block></th:block>
+            </th:block>
+            <p class="lg-banner lg-banner--info" th:if="${d.kind() == 'changed' and !d.found()}" th:id="${'diff-none-' + d.id()}" th:text="#{workspace.changes.diff.none}"></p>
+            <p class="lg-text-muted" th:if="${d.kind() == 'new'}" th:text="#{workspace.changes.diff.new}"></p>
+            <p class="lg-text-muted" th:if="${d.kind() == 'stopped'}" th:text="#{workspace.changes.diff.stopped}"></p>
+        </div>
+        <p class="lg-text-muted" th:if="${diffs.isEmpty()}" th:text="#{workspace.changes.diff.empty}"></p>
+    </th:block>
+</th:block>
+</body>
+</html>

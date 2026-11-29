@@ -21,6 +21,9 @@
   .lg-fam-row--parent > th, .lg-fam-row--parent > td { background: var(--hover); }
   .lg-fam-row--focus > th, .lg-fam-row--focus > td { outline: 2px solid var(--brand); outline-offset: -2px; }
   .lg-fam-common td { background: var(--surface-2); }
+  /* a child added since the last export (ADR-070): a tint and a bar at the start of the row, and the chip "new" in its first cell says it in words */
+  .lg-fam-row--new > th, .lg-fam-row--new > td { background: var(--brand-subtle); }
+  .lg-fam-row--new > th { box-shadow: inset 4px 0 0 var(--brand); }
 
   /* a cell the checks found something in: a tint, a border that is solid for an error and dashed for a warning, and the word with its shape (see .lg-fam-mark) */
   .lg-fam-cell--severe { background: var(--danger-subtle); box-shadow: inset 3px 0 0 var(--danger); }

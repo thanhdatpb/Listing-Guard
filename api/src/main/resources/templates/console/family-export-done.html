@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{workspace.fexport.done.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <script type="module" th:src="@{/console/js/clipboard.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- What an export of whole sets did (ADR-070 §4): how many rows left, how many were held, the file again (kept in memory for a few minutes) or the text to paste. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="family-export-done">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{workspace.fexport.done.title}, subtitle=${kept.accountName()}, crumb=null, trail=null, actions=null)}"></th:block>
+    <p class="lg-banner lg-banner--success" id="fexport-done-banner" role="status" th:text="#{workspace.fexport.done(${kept.rows()})}"></p>
+    <ul class="lg-kv lg-section" id="fexport-done-summary">
+        <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{workspace.export.n.going}"></span><span class="lg-kv__value lg-num" th:text="${kept.rows()}"></span></li>
+        <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{workspace.export.n.held}"></span><span class="lg-kv__value lg-num" th:text="${kept.held()}"></span></li>
+        <li class="lg-kv__item"><span class="lg-kv__label" th:text="#{workspace.export.n.untrademarked}"></span><span class="lg-kv__value lg-num" th:text="${kept.untrademarked()}"></span></li>
+        <li class="lg-kv__item" th:if="${kept.conflicts() > 0}"><span class="lg-kv__label" th:text="#{workspace.fexport.conflicts}"></span><span class="lg-kv__value lg-num" th:text="${kept.conflicts()}"></span></li>
+    </ul>
+    <p class="lg-text-muted" th:unless="${kept.custom()}" th:text="#{workspace.export.paste.marked}"></p>
+    <section class="lg-card lg-section" aria-labelledby="fexport-file-heading">
+        <h2 id="fexport-file-heading" class="lg-card__title" th:text="#{workspace.fexport.done.file}"></h2>
+        <th:block th:if="${kept.bytes() != null and token != null}">
+            <p><a class="lg-btn lg-btn--primary" id="fexport-download" th:href="@{/console/workspace/families/export/download/{t}(t=${token})}" th:text="#{workspace.fexport.redo}"></a> <code class="lg-code" th:text="${kept.name()}"></code></p>
+            <p class="lg-text-muted lg-small" th:text="#{workspace.fexport.done.kept}"></p>
+        </th:block>
+        <th:block th:if="${kept.text() != null}">
+            <textarea class="lg-textarea" id="paste-text" readonly rows="14" th:text="${kept.text()}"></textarea>
+            <div class="lg-actions">
+                <button type="button" class="lg-btn lg-btn--primary" id="paste-copy" data-copy-from="paste-text" th:attr="data-copied=#{workspace.copy.done},data-failed=#{workspace.copy.failed}" th:text="#{workspace.export.paste.copy}"></button>
+                <span class="lg-small" id="copy-status" role="status" aria-live="polite"></span>
+            </div>
+        </th:block>
+        <p class="lg-text-muted" th:if="${kept.bytes() == null and kept.text() == null}" th:text="#{workspace.fexport.done.gone}"></p>
+    </section>
+    <p class="lg-actions"><a class="lg-btn" th:href="@{/console/workspace/changes}" th:text="#{workspace.changes.title}"></a><a class="lg-btn" th:href="@{/console/workspace}" th:text="#{workspace.export.back}"></a></p>
+</main>
+</body>
+</html>

@@ -158,6 +158,14 @@ public class ConsoleWorkspaceFamilyController {
         this.clock = clock;
     }
 
+    /** What ADR-070 adds to the page (the marks of the rows, the head, the buttons); null while the variations are off, and then the page is what it was. */
+    private ObjectProvider<FamilyVariationViews> variationViews;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setVariationViews(ObjectProvider<FamilyVariationViews> variationViews) {
+        this.variationViews = variationViews;
+    }
+
     private Actor actor(ConsoleUser user) {
         return access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
@@ -315,8 +323,15 @@ public class ConsoleWorkspaceFamilyController {
         model.addAttribute("back", back);
         model.addAttribute("hereQuery", query(params, null));
         model.addAttribute("trail", List.of(new String[] {messages.get("workspace.detail.back"), back}, new String[] {family.parentSku(), null}));
-        model.addAttribute("pageTabs", List.of(new Tab(messages.get("workspace.page.tab.content"), here + query(params, null), null),
+        FamilyVariationViews varViews = variationViews == null ? null : variationViews.getIfAvailable();
+        FamilyVariationViews.View fv = varViews == null ? null : varViews.build(actor, family, account);
+        List<Tab> tabs = new ArrayList<>(List.of(new Tab(messages.get("workspace.page.tab.content"), here + query(params, null), null),
                 new Tab(messages.get("workspace.page.tab.history"), here + "/history", null)));
+        if (fv != null && !family.orphan()) {
+            tabs.add(new Tab(messages.get("workspace.customize.tab"), here + "/customize", null));
+        }
+        model.addAttribute("fv", fv);
+        model.addAttribute("pageTabs", tabs);
         model.addAttribute("focus", params.get("focus"));
         model.addAttribute("ruleFilter", params.get("rule"));
         model.addAttribute("gateView", new GateView(statusService.gateActive(), !statusService.auditActive(), page.gate().isEmpty(), page.gate().stream().anyMatch(g -> g.opened()),

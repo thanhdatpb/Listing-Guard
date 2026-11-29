@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{workspace.customize.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/family-export.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The customize (Amazon Custom) rows of a set (ADR-070 §6): what each member has, copy the row of one to the whole set or to the children that were chosen (with a confirmation that
+     says how many rows it writes and replaces), and export them by scope. Every value goes through th:text or th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="family-customize-page">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=#{workspace.customize.title}, crumb=null, trail=${trail}, actions=~{::headerActions})}"></th:block>
+    <th:block th:replace="~{console/components/page :: tabs('customize-tabs', #{workspace.family.tabs.aria}, ${pageTabs}, ${tabCurrent})}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+    <p class="lg-banner lg-banner--warning" id="customize-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+    <th:block th:if="${!view.hasTemplate()}"><div th:replace="~{console/components/page :: emptyState('customize-empty', null, #{workspace.customize.empty.title}, #{workspace.customize.empty.text}, null)}"></div></th:block>
+
+    <section class="lg-banner lg-banner--warning lg-section" id="customize-confirm" role="alert" th:if="${confirm != null}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="#{workspace.customize.confirm.title(${confirm.sourceSku()}, ${confirm.targets().size()})}"></p>
+            <p th:text="#{workspace.customize.confirm.text(${confirm.replaced()})}"></p>
+            <form method="post" th:action="@{/console/workspace/families/{id}/customize(id=${rootId})}">
+                <input type="hidden" name="step" value="apply"><input type="hidden" name="source" th:value="${confirm.source()}"><input type="hidden" name="to" th:value="${confirm.all()} ? 'all' : 'selected'">
+                <input type="hidden" name="target" th:each="t : ${confirm.targets()}" th:value="${t}">
+                <button type="submit" class="lg-btn lg-btn--primary" id="customize-apply" th:text="#{workspace.customize.confirm.apply(${confirm.targets().size()})}"></button>
+                <a class="lg-btn" th:href="@{/console/workspace/families/{id}/customize(id=${rootId})}" th:text="#{workspace.edit.cancel}"></a>
+            </form>
+        </div>
+    </section>
+
+    <form method="post" id="customize-form" th:action="@{/console/workspace/families/{id}/customize(id=${rootId})}" th:if="${view.hasTemplate()}">
+        <p class="lg-text-muted" th:text="#{workspace.customize.intro(${view.customized()}, ${view.rows().size()})}"></p>
+        <div class="lg-table-wrap">
+            <table class="lg-table lg-table--dense" id="customize-table">
+                <caption class="lg-sr-only" th:text="#{workspace.customize.caption}"></caption>
+                <thead><tr>
+                    <th scope="col" th:text="#{workspace.customize.col.source}"></th>
+                    <th scope="col" th:text="#{workspace.col.sku}"></th>
+                    <th scope="col" th:text="#{workspace.customize.col.state}"></th>
+                    <th scope="col" th:text="#{workspace.customize.col.cells}"></th>
+                    <th scope="col" th:text="#{workspace.customize.col.target}"></th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="r : ${view.rows()}" th:id="${'custom-row-' + r.id()}">
+                    <td class="lg-table__select"><input type="radio" name="source" th:value="${r.id()}" th:disabled="${!r.has() or !canApply}" th:attr="aria-label=#{workspace.customize.source.aria(${r.sku()})}"></td>
+                    <th scope="row"><code class="lg-code" th:text="${r.sku()}"></code> <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{workspace.role.parent}"></span></th>
+                    <td><span th:replace="~{console/components/page :: statusChip(${r.has()} ? 'success' : 'warning', ${r.has()} ? #{workspace.customize.has} : #{workspace.customize.hasnot})}"></span></td>
+                    <td class="lg-wrap"><span class="lg-small" th:each="c : ${r.cells()}"><strong th:text="${c.header()}"></strong>: <span th:text="${c.value()}"></span>; </span></td>
+                    <td class="lg-table__select"><input type="checkbox" name="target" th:value="${r.id()}" th:if="${!r.parent()}" th:disabled="${!canApply}" th:attr="aria-label=#{workspace.customize.target.aria(${r.sku()})}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="lg-actions" th:if="${canApply}">
+            <button type="submit" class="lg-btn" id="customize-to-selected" name="to" value="selected" th:text="#{workspace.customize.to.selected}"></button>
+            <button type="submit" class="lg-btn lg-btn--primary" id="customize-to-all" name="to" value="all" th:text="#{workspace.customize.to.all}"></button>
+        </div>
+        <p class="lg-text-muted" th:if="${!canApply}" th:text="#{workspace.customize.readonly}"></p>
+    </form>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:replace="~{console/components/overlay :: dialogBox('family-export-dialog', #{workspace.fexport.title}, ~{::exportBody}, null)}"></th:block>
+
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions">
+        <a class="lg-btn" id="customize-export" th:href="${exportHref}" data-dialog-open="family-export-dialog" th:attr="hx-get=${exportHref},hx-target='#family-export-body',hx-swap='outerHTML'" th:text="#{workspace.customize.export}"></a>
+    </th:block>
+    <th:block th:fragment="exportBody"><div id="family-export-body" class="lg-text-muted" th:text="#{workspace.fexport.loading}"></div></th:block>
+</th:block>
+</body>
+</html>

@@ -135,7 +135,7 @@ public class FamilyExports {
         List<Family> found = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (UUID id : memberIds) {
-            Family family = families.family(actor, id).orElse(null);
+            Family family = families.family(actor, id).orElseGet(() -> single(actor, id));
             if (family != null && seen.add(family.accountId() + "/" + family.parentSku())) {
                 found.add(family);
             }
@@ -150,6 +150,16 @@ public class FamilyExports {
             throw new WorkspaceException("listing.unknown");
         }
         return found;
+    }
+
+    /** An Amazon listing that is not in a set is a set of one (its own row, no children); anything else, or a listing the person does not see, is no set. */
+    private Family single(Actor actor, UUID id) {
+        Listing listing = access.listing(actor, id).orElse(null);
+        if (listing == null) {
+            return null;
+        }
+        SellerAccount account = accounts.find(actor.clientId(), listing.accountId()).orElse(null);
+        return account == null || account.marketplace() != Marketplace.AMAZON ? null : new Family(listing.accountId(), listing.sku(), listing, List.of());
     }
 
     // ------------------------------------------------------------------ the rows of a scope
@@ -182,6 +192,20 @@ public class FamilyExports {
             }
         }
         Listing parent = family.parent();
+        if (parent != null && family.children().isEmpty()) {
+            // a listing that stands alone is its own row: "with the parent" does not apply to it
+            Marks mark = marks.get(parent.id());
+            RowChange change = FamilyChanges.classify(mark);
+            Why why = switch (options.scope()) {
+                case WHOLE -> Why.WHOLE;
+                case CHANGED -> change == RowChange.CHANGED ? Why.CHANGED : change == RowChange.NEW || neverExported ? Why.NEW : null;
+                case FINDINGS -> hasIssue(audits.get(parent.id())) ? Why.ISSUE : change == RowChange.CHANGED ? Why.CHANGED : null;
+            };
+            if (why != null) {
+                rows.add(new Row(parent.id(), parent.sku(), parent.title(), family.parentSku(), root, why, false));
+            }
+            return rows;
+        }
         if (parent != null && options.withParent()) {
             Marks mark = marks.get(parent.id());
             RowChange change = FamilyChanges.classify(mark);

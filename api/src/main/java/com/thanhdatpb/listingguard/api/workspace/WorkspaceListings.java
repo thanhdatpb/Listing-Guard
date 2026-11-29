@@ -772,6 +772,26 @@ public class WorkspaceListings {
                         rs.getObject("changed_at", OffsetDateTime.class).toInstant()), clientId, listingId, version).stream().findFirst();
     }
 
+    /** A kept version of a listing: its number, what changed it and its columns. */
+    public record Past(long version, ChangeKind kind, Map<String, String> data) {
+    }
+
+    /**
+     * The kept versions (the history keeps the newest {@code history-keep}) of these listings, newest first, by listing id. One statement for all of them: a screen that
+     * compares each listing with the version it was exported in (ADR-070 §5) reads them once.
+     */
+    public Map<UUID, List<Past>> pasts(UUID clientId, Collection<UUID> listingIds) {
+        Map<UUID, List<Past>> found = new HashMap<>();
+        List<UUID> all = new ArrayList<>(listingIds);
+        for (int from = 0; from < all.size(); from += 1000) {
+            jdbc.query("SELECT listing_id, version, change_kind, data::text AS data FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?) "
+                    + "ORDER BY listing_id, id DESC", (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.computeIfAbsent(rs.getObject("listing_id", UUID.class),
+                    k -> new ArrayList<>()).add(new Past(rs.getLong("version"), ChangeKind.valueOf(rs.getString("change_kind")), json.stringMap(rs.getString("data")))),
+                    clientId, all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new));
+        }
+        return found;
+    }
+
     /** The kinds of change that put content into a listing from inside the workspace rather than from a sheet. */
     static final List<String> WORKSPACE_KINDS = List.of("EDIT", "NEW", "CLONE", "RESTORE");
 
