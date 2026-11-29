@@ -237,6 +237,7 @@ public class ConsoleWorkspaceController {
         // ADR-068: a listing opened from this list knows the list (its filter and page), so "back", "previous" and "next" are those of this list; "" while the page is off
         Map<String, String> opened = new java.util.HashMap<>(params);
         opened.put("nav", "1");
+        scope.ifPresent(found -> opened.put("project", found.selected() == null ? "all" : found.selected().toString()));
         model.addAttribute("rowQuery", listingPage == null ? "" : ConsoleWorkspaceListingController.listQuery(opened));
         model.addAttribute("reexport", listings.needsReexport(actor.clientId(), page.items().stream().map(ListingSummary::id).toList()));
         model.addAttribute("page", page);

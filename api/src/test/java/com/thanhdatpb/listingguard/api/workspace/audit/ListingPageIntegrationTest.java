@@ -141,7 +141,11 @@ class ListingPageIntegrationTest extends ListingPageBase {
         assertThat(page(w.seller(), "/console/workspace/listings/" + b.id())).doesNotContain("id=\"listing-next\"").doesNotContain("id=\"listing-prev\"");
         // the list gives its links the query
         String list = page(w.seller(), "/console/workspace?status=DRAFT");
-        assertThat(list).contains("/console/workspace/listings/" + a.id() + "?status=DRAFT&amp;nav=1");
+        assertThat(list).contains("/console/workspace/listings/" + a.id() + "?status=DRAFT&amp;project=" + w.alpha().id() + "&amp;nav=1");
+        // the project the list showed goes on the link, so the neighbours are those of that project
+        String neighbours = page(w.seller(), "/console/workspace/listings/" + a.id() + "?status=DRAFT&project=" + w.alpha().id() + "&nav=1");
+        assertThat(neighbours).contains("id=\"listing-next\"");
+        assertThat(status(w.seller(), "/console/workspace/listings/" + a.id() + "?project=" + w.beta().id() + "&nav=1")).as("a project the person does not see").isEqualTo(404);
         UUID unused = UUID.randomUUID();
         assertThat(unused).isNotNull();
     }

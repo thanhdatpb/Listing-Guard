@@ -26,6 +26,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
@@ -45,6 +46,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
@@ -188,13 +191,32 @@ public class ConsoleWorkspaceListingController {
         return "";
     }
 
+    /**
+     * The filter of the list the person came from. The projects are read from the address, never from the person's remembered choice: the list puts the project it
+     * showed on every link ({@code project=<id>} or {@code all}), so this reads no statement of its own, and a project the person does not see is a 404.
+     */
     private ListingFilter filterOf(Actor actor, Map<String, String> params) {
         String owner = params.getOrDefault("owner", "");
         UUID ownerId = "me".equals(owner) ? actor.accountId() : uuid(owner);
-        var scope = access.scope(actor, params.get("project"));
+        Set<UUID> within = null;
+        var rules = access.projects();
+        if (rules != null) {
+            Set<UUID> visible = new java.util.LinkedHashSet<>();
+            rules.visibleProjects(actor).forEach(project -> visible.add(project.id()));
+            String asked = params.get("project");
+            if (asked == null || asked.isBlank() || "all".equalsIgnoreCase(asked.strip())) {
+                within = visible;
+            } else {
+                UUID id = uuid(asked);
+                if (id == null || !visible.contains(id)) {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                }
+                within = Set.of(id);
+            }
+        }
         return new ListingFilter(uuid(params.get("account")), WorkspaceTypes.parse(Marketplace.class, params.get("marketplace")).orElse(null),
                 WorkspaceTypes.parse(ListingStatus.class, params.get("status")).orElse(null), ownerId, "none".equals(owner),
-                params.getOrDefault("q", "").strip()).within(scope.map(found -> found.effective()).orElse(null));
+                params.getOrDefault("q", "").strip()).within(within);
     }
 
     // ------------------------------------------------------------------ the page
@@ -210,7 +232,12 @@ public class ConsoleWorkspaceListingController {
     private void fill(Model model, Actor actor, Listing listing, SellerAccount account, Map<String, String> typed, String error, List<ConflictRow> conflict,
                       DraftChecker.Item draft, Map<String, String> params) {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
-        Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow();
+        // the newest template of the account is read first: when it is the listing's own (nearly always) it is the one read and the answer to "is there a newer one"
+        Optional<Template> newest = templates.current(actor.clientId(), listing.accountId(),
+                account.marketplace() == Marketplace.ETSY ? TemplateKind.ETSY_FIELDS : TemplateKind.AMAZON_BULK);
+        boolean ownTemplate = newest.isPresent() && newest.get().id().equals(listing.templateId());
+        Template template = ownTemplate ? newest.get() : templates.find(actor.clientId(), listing.templateId()).orElseThrow();
+        boolean newerTemplate = !ownTemplate && newest.isPresent() && newest.get().version() > template.version();
         Map<UUID, String> emails = roles.emails(actor.clientId());
         boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
         ListingComparison.Comparison compared = access.projects() != null && listing.clonedFrom() != null && access.listing(actor, listing.clonedFrom()).isEmpty() ? null
@@ -224,8 +251,11 @@ public class ConsoleWorkspaceListingController {
         WorkspaceAuditViews audit = auditViews.getIfAvailable();
         AuditStore store = auditStore.getIfAvailable();
         RuleProfiles.View profile = audit == null ? null : audit.profileOf(actor.clientId(), account);
-        StoredAudit stored = store == null ? null : store.audit(actor.clientId(), listing.id()).orElse(null);
-        ListingStatusService.Verdict verdict = statusService.verdictOf(actor.clientId(), listing, stored, profile == null ? null : profile.version(), profile != null);
+        AuditStore.AuditAndFindings read = store == null ? null : store.auditAndFindings(actor.clientId(), listing.id()).orElse(null);
+        StoredAudit stored = read == null ? null : read.audit();
+        List<StoredFinding> storedFindings = read == null ? List.of() : read.findings();
+        ListingStatusService.Verdict verdict = statusService.verdictOf(actor.clientId(), listing, stored, read == null ? null : storedFindings,
+                profile == null ? null : profile.version(), profile != null);
         FindingsPanel panel = null;
         if (audit != null) {
             java.util.function.Function<String, FindingsPanel.Binding> bindings = bindings(groups);
@@ -237,14 +267,14 @@ public class ConsoleWorkspaceListingController {
                 panel = audit.panel(listing, account, null, found, bindings, profile, true, false, ConsoleDates.dateTime(messages, clock.instant()),
                         audit.state(draft.state()), draft.trademarkRan());
             } else if (stored != null) {
-                List<StoredFinding> found = store.findings(actor.clientId(), listing.id());
+                List<StoredFinding> found = storedFindings;
                 boolean current = stored.inputHash().equals(AuditHasher.input(listing.fields()));
                 panel = audit.panel(listing, account, stored.inputHash(), found, bindings, profile, false, !current,
                         ConsoleDates.dateTime(messages, stored.auditedAt()), audit.state(stored.state()), stored.trademarkRan());
             }
             WorkspaceFindingFeedback feedback = findingFeedback.getIfAvailable();
             if (panel != null && !panel.draft() && feedback != null && !panel.stale()) {
-                List<StoredFinding> found = store.findings(actor.clientId(), listing.id());
+                List<StoredFinding> found = storedFindings;
                 feedbackSupport.populateWorkspace(model, actor.accountId(), feedback.mine(actor.clientId(), actor.accountId(), listing.id(), stored.inputHash(), found));
             } else {
                 feedbackSupport.populateWorkspace(model, actor.accountId(), null);
@@ -286,8 +316,7 @@ public class ConsoleWorkspaceListingController {
         model.addAttribute("compared", compared);
         model.addAttribute("comparedFrom", compared == null ? null : compared.original());
         model.addAttribute("sameTitleOthers", compared == null ? List.of() : compared.sameAccount());
-        model.addAttribute("newerTemplate", templates.current(actor.clientId(), listing.accountId(), template.kind())
-                .filter(t -> t.version() > template.version()).isPresent());
+        model.addAttribute("newerTemplate", newerTemplate);
         model.addAttribute("limitsKnown", limits != null);
         model.addAttribute("canCheck", canEdit && draftChecker.getIfAvailable() != null && audit != null);
         releaseViews.fill(model, actor, listing, account, gate);

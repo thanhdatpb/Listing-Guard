@@ -102,6 +102,24 @@ public class RuleProfileStore {
         return Optional.of(new Snapshot(projectId, version.get(), levels, allowed(clientId, projectId, true)));
     }
 
+    /**
+     * The version of a profile and its levels in one statement, without the allowlist: what a page that only shows levels needs (ADR-068 §8). Empty when the
+     * project has no profile.
+     */
+    public Optional<Snapshot> snapshotForDisplay(UUID clientId, UUID projectId) {
+        Integer[] version = new Integer[1];
+        Map<String, LevelRow> levels = new LinkedHashMap<>();
+        jdbc.query("SELECT p.version, l.rule_key, l.level, l.reason, l.updated_at, l.updated_by FROM workspace_rule_profile p LEFT JOIN workspace_rule_level l "
+                + "ON l.client_id = p.client_id AND l.project_id = p.project_id WHERE p.client_id = ? AND p.project_id = ? ORDER BY l.rule_key", rs -> {
+            version[0] = rs.getInt("version");
+            if (rs.getString("rule_key") != null) {
+                levels.put(rs.getString("rule_key"), new LevelRow(rs.getString("rule_key"), RuleLevel.valueOf(rs.getString("level")), rs.getString("reason"),
+                        at(rs, "updated_at"), rs.getObject("updated_by", UUID.class)));
+            }
+        }, clientId, projectId);
+        return version[0] == null ? Optional.empty() : Optional.of(new Snapshot(projectId, version[0], levels, List.of()));
+    }
+
     /** The marks of the allowlist, the active ones only or the whole history, newest first. */
     public List<AllowRow> allowed(UUID clientId, UUID projectId, boolean activeOnly) {
         return jdbc.query("SELECT * FROM workspace_rule_allow WHERE client_id = ? AND project_id = ?" + (activeOnly ? " AND removed_at IS NULL" : "")

@@ -234,10 +234,10 @@
     <!-- The shortcuts the page answers to (they are the ones of shortcuts.js and listing-page.js). -->
     <th:block th:fragment="shortcutsBody">
         <ul class="lg-plain">
-            <li><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd> + <kbd>S</kbd> <span th:text="#{workspace.page.shortcuts.save}"></span></li>
-            <li><kbd>j</kbd> <span th:text="#{workspace.page.shortcuts.next}"></span></li>
-            <li><kbd>k</kbd> <span th:text="#{workspace.page.shortcuts.prev}"></span></li>
-            <li><kbd>?</kbd> <span th:text="#{workspace.page.shortcuts.help}"></span></li>
+            <li><kbd th:text="#{workspace.page.shortcuts.save.keys}"></kbd> <span th:text="#{workspace.page.shortcuts.save}"></span></li>
+            <li><kbd th:text="'j'"></kbd> <span th:text="#{workspace.page.shortcuts.next}"></span></li>
+            <li><kbd th:text="'k'"></kbd> <span th:text="#{workspace.page.shortcuts.prev}"></span></li>
+            <li><kbd th:text="'?'"></kbd> <span th:text="#{workspace.page.shortcuts.help}"></span></li>
         </ul>
     </th:block>
 </th:block>

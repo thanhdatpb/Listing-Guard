@@ -174,10 +174,10 @@ public class WorkspaceAuditViews {
         return new String[] {ruleSource, levelNote};
     }
 
-    /** The profile of the account's project when the profiles are on and the account has one; null otherwise. Read once per page: three statements. */
+    /** The profile of the account's project when the profiles are on and the account has one, for a page that shows levels (one statement, no allowlist); null otherwise. */
     public RuleProfiles.View profileOf(java.util.UUID clientId, SellerAccount account) {
         RuleProfiles ruleProfiles = account == null || account.projectId() == null ? null : profiles.getIfAvailable();
-        return ruleProfiles == null ? null : ruleProfiles.view(clientId, account.projectId());
+        return ruleProfiles == null ? null : ruleProfiles.viewForDisplay(clientId, account.projectId());
     }
 
     /** A finding the test of unsaved text found, in the shape of a stored one (no id; the position is its place in the test's list). */

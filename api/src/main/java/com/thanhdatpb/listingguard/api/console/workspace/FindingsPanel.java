@@ -95,11 +95,16 @@ public record FindingsPanel(boolean draft, boolean stale, String checkedAt, Stat
         return entries;
     }
 
-    /** The findings of a panel by field path, in the order of the first finding of each; a finding with no field is under the empty path. */
+    /** The findings of a panel by field path, in the order of the first finding of each; a finding with no field is under the empty path, the last group. */
     static Map<String, List<Integer>> byField(List<StoredFinding> findings) {
         Map<String, List<Integer>> map = new LinkedHashMap<>();
         for (int i = 0; i < findings.size(); i++) {
             map.computeIfAbsent(findings.get(i).field() == null ? "" : findings.get(i).field(), k -> new ArrayList<>()).add(i);
+        }
+        // what has no field of its own (a count, a price, a missing field) is the last group
+        List<Integer> general = map.remove("");
+        if (general != null) {
+            map.put("", general);
         }
         return map;
     }

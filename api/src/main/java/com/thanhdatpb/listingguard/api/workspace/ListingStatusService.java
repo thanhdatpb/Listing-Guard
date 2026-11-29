@@ -148,7 +148,7 @@ public class ListingStatusService {
         var ruleProfiles = profiles.getIfAvailable();
         Map<UUID, Integer> profileVersions = ruleProfiles == null || found.isEmpty() ? Map.of() : ruleProfiles.versionsByAccount(clientId);
         for (Listing l : found) {
-            verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), opened.get(l.id()), store, ruleProfiles != null, profileVersions.get(l.accountId())));
+            verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), opened.get(l.id()), store, null, ruleProfiles != null, profileVersions.get(l.accountId())));
         }
         return verdicts;
     }
@@ -161,17 +161,19 @@ public class ListingStatusService {
      * @param profileVersion the version of the profile of the listing's project now, or null with the profiles off or no project
      * @param profilesOn     whether the rule profiles are on
      */
-    public Verdict verdictOf(UUID clientId, Listing listing, StoredAudit audit, Integer profileVersion, boolean profilesOn) {
+    public Verdict verdictOf(UUID clientId, Listing listing, StoredAudit audit, List<StoredFinding> findings, Integer profileVersion, boolean profilesOn) {
         AuditStore store = audits.getIfAvailable();
-        Verdict first = verdictFor(clientId, listing, audit, null, store, profilesOn, profileVersion);
+        Verdict first = verdictFor(clientId, listing, audit, null, store, findings, profilesOn, profileVersion);
         if (first.blocks().isEmpty()) {
             return first;
         }
         Override reason = overrides.latest(clientId, List.of(listing.id())).get(listing.id());
-        return verdictFor(clientId, listing, audit, reason, store, profilesOn, profileVersion);
+        return verdictFor(clientId, listing, audit, reason, store, findings, profilesOn, profileVersion);
     }
 
-    private Verdict verdictFor(UUID clientId, Listing l, StoredAudit audit, Override reason, AuditStore store, boolean profilesOn, Integer profileVersion) {
+    /** {@code findings}: the findings of {@code audit} when the caller has them, null to read them when they are needed (an error: whether one is HIGH). */
+    private Verdict verdictFor(UUID clientId, Listing l, StoredAudit audit, Override reason, AuditStore store, List<StoredFinding> findings, boolean profilesOn,
+                               Integer profileVersion) {
         Set<Block> blocks = EnumSet.noneOf(Block.class);
         boolean current = audit != null && audit.inputHash().equals(AuditHasher.input(l.fields()))
                 && (!profilesOn || java.util.Objects.equals(audit.ruleProfileVersion(), profileVersion));
@@ -183,7 +185,7 @@ public class ListingStatusService {
             } else {
                 if (audit.errorCount() > 0) {
                     blocks.add(Block.ERROR);
-                    if (store.findings(clientId, l.id()).stream().map(StoredFinding::level).anyMatch(level -> level == Level.HIGH)) {
+                    if ((findings != null ? findings : store.findings(clientId, l.id())).stream().map(StoredFinding::level).anyMatch(level -> level == Level.HIGH)) {
                         blocks.add(Block.HIGH);
                     }
                 }

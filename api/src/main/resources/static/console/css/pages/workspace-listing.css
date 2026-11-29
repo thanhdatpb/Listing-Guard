@@ -56,7 +56,7 @@
   .lg-listing__facts > * { margin: 0; }
   .lg-listing__nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
   .lg-listing__nav kbd { font-size: 12px; }
-  .lg-listing__layout { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .lg-listing__layout { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); align-items: start; }
   @media (min-width: 64rem) {
     .lg-listing__layout { grid-template-columns: minmax(0, 1fr) 24rem; }
   }

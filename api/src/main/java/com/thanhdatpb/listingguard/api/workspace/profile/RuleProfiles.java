@@ -112,6 +112,15 @@ public class RuleProfiles {
         return new View(projectId, snapshot.version(), snapshot.levels(), marks, catalog);
     }
 
+    /**
+     * The profile of a project for a page that shows levels (ADR-068 §8): the version and the levels, in one statement, and no allowlist, so
+     * {@link View#allows} is always false. Never use it to audit; {@link #view} is for that.
+     */
+    public View viewForDisplay(UUID clientId, UUID projectId) {
+        return store.snapshotForDisplay(clientId, projectId).map(snapshot -> new View(projectId, snapshot.version(), snapshot.levels(), Map.of(), catalog))
+                .orElseGet(() -> view(clientId, projectId));
+    }
+
     /** What goes into the analysis key of a project's accounts (the profile is made first when the project has none). */
     public String token(UUID clientId, UUID projectId) {
         Integer version = store.version(clientId, projectId).orElse(null);
