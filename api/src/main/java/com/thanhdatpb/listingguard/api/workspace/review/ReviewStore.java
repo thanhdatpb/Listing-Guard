@@ -116,13 +116,16 @@ public class ReviewStore {
         if (keys.isEmpty()) {
             return found;
         }
-        jdbc.query("SELECT k.account_id, k.fam, count(*) FILTER (WHERE l.approved_hash = l.content_hash) AS approved, "
-                + "count(*) FILTER (WHERE l.approved_hash IS DISTINCT FROM l.content_hash) AS unapproved "
-                + "FROM unnest(?::uuid[], ?::text[]) AS k(account_id, fam) JOIN workspace_account a ON a.id = k.account_id AND a.client_id = ? "
-                + "JOIN workspace_listing l ON l.client_id = a.client_id AND l.account_id = a.id AND l.deleted_at IS NULL AND l.discontinued_at IS NULL "
-                + "AND (l.sku = k.fam OR (a.marketplace = 'AMAZON' AND l.parent_sku = k.fam)) GROUP BY k.account_id, k.fam",
+        // two branches, each answered by its index (the row of the key, and the rows that name it as their parent): one join with an OR reads the account for each set
+        String rows = "SELECT k.account_id, k.fam, l.approved_hash, l.content_hash FROM unnest(?::uuid[], ?::text[]) AS k(account_id, fam) "
+                + "JOIN workspace_account a ON a.id = k.account_id AND a.client_id = ? JOIN workspace_listing l ON l.account_id = a.id AND l.client_id = a.client_id "
+                + "AND l.deleted_at IS NULL AND l.discontinued_at IS NULL AND ";
+        UUID[] accounts = accountIds.toArray(UUID[]::new);
+        String[] wanted = keys.toArray(String[]::new);
+        jdbc.query("SELECT account_id, fam, count(*) FILTER (WHERE approved_hash = content_hash) AS approved, count(*) FILTER (WHERE approved_hash IS DISTINCT FROM content_hash) "
+                + "AS unapproved FROM (" + rows + "l.sku = k.fam UNION ALL " + rows + "l.parent_sku = k.fam AND l.sku <> k.fam AND a.marketplace = 'AMAZON') u GROUP BY account_id, fam",
                 (RowCallbackHandler) rs -> found.put(rs.getObject("account_id", UUID.class) + "|" + rs.getString("fam"),
-                        new UnitCounts(rs.getInt("approved"), rs.getInt("unapproved"))), array(accountIds), keys.toArray(String[]::new), clientId);
+                        new UnitCounts(rs.getInt("approved"), rs.getInt("unapproved"))), accounts, wanted, clientId, accounts, wanted, clientId);
         return found;
     }
 
