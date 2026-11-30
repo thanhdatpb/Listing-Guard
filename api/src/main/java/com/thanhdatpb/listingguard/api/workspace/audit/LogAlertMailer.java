@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("dev")
-@AlertsEnabled
+@MailersEnabled
 public class LogAlertMailer implements AlertMailer {
 
     private static final Logger log = LoggerFactory.getLogger(LogAlertMailer.class);

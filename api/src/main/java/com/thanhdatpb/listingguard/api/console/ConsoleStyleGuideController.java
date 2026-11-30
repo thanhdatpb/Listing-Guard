@@ -52,6 +52,7 @@ public class ConsoleStyleGuideController {
         model.addAttribute("rows", samples.rows());
         model.addAttribute("diff", samples.diff());
         model.addAttribute("comments", samples.comments());
+        model.addAttribute("sampleCells", samples.cells());
         model.addAttribute("findings", samples.findings());
         model.addAttribute("line", samples.line());
         model.addAttribute("columns", samples.columns());
