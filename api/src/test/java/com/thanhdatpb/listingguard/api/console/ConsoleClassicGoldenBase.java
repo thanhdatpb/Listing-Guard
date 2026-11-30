@@ -74,13 +74,16 @@ abstract class ConsoleClassicGoldenBase {
 
     /**
      * The home page names the week and the reporting period by date ("Week from 23/11/2026 to 28/11/2026 (UTC)", "from 2026-10-30 to 2026-11-28 (UTC)", and the same two dates in the
-     * link to the report for managers), so a golden file made on one day fails on the next. Both sides are compared with those dates replaced; every other byte is compared as it was.
+     * link to the report for managers), and the chart for managers names its twelve weeks (the first day, "23/11", under each bar and the ISO week, "2026-W48", on each row of its
+     * table), so a golden file made on one day fails on a later one. Both sides are compared with those days and weeks replaced; every other byte is compared as it was.
      */
     static String sameWeek(String html) {
         return html.replaceAll("(<p class=\"lg-page__crumb\">)[^<]*\\(UTC\\)\\.(</p>)", "$1WEEK (UTC).$2")
                 .replaceAll("\\d{4}-\\d{2}-\\d{2} (\\S+) \\d{4}-\\d{2}-\\d{2} \\(UTC\\)", "PERIOD $1 PERIOD (UTC)")
                 .replaceAll("\\d{4}-\\d{2}-\\d{2} \u2013 \\d{4}-\\d{2}-\\d{2} UTC", "PERIOD \u2013 PERIOD UTC")
-                .replaceAll("from=\\d{4}-\\d{2}-\\d{2}&amp;to=\\d{4}-\\d{2}-\\d{2}", "from=DAY&amp;to=DAY");
+                .replaceAll("from=\\d{4}-\\d{2}-\\d{2}&amp;to=\\d{4}-\\d{2}-\\d{2}", "from=DAY&amp;to=DAY")
+                .replaceAll("(class=\"lg-chart__label\"[^>]*>)\\d{2}/\\d{2}(</text>)", "$1DAY$2")
+                .replaceAll("(<th scope=\"row\">)\\d{4}-W\\d{2}(</th>)", "$1ISOWEEK$2");
     }
 
     /** The status of a path for a signed-in person. */
