@@ -252,20 +252,26 @@ public class ReviewStore {
                 + String.join(", ", java.util.Collections.nCopies(projectIds.size(), "?")) + ")", (rs, n) -> rs.getObject(1, UUID.class), args.toArray());
     }
 
-    /** The root of the unit that waits next after this one in the order of the queue, going round to the oldest; empty when no other waits. One statement. */
-    public Optional<UUID> next(UUID clientId, Set<UUID> projectIds, UUID rootId, Instant submittedAt) {
+    /**
+     * The root of the unit that waits next after this one in the order of the queue, going round to the oldest; empty when no other waits. "After" is the place of
+     * the round in that order, time and then id: two sets can be sent within one tick of the clock, and the time alone would send the reader back and forth between
+     * them. One statement.
+     */
+    public Optional<UUID> next(UUID clientId, Set<UUID> projectIds, UUID rootId, Round after) {
         if (projectIds.isEmpty()) {
             return Optional.empty();
         }
         List<Object> args = new ArrayList<>();
-        args.add(submittedAt == null ? null : Timestamp.from(submittedAt));
+        args.add(after == null ? null : Timestamp.from(after.submittedAt()));
+        args.add(after == null ? null : after.id());
         args.add(clientId);
         args.add(rootId);
         args.addAll(projectIds);
-        return jdbc.query("SELECT root_listing_id FROM workspace_review r, (SELECT ?::timestamptz AS here) h WHERE r.client_id = ? AND r.outcome = 'PENDING' "
-                + "AND r.root_listing_id <> ? AND r.project_id IN (" + String.join(", ", java.util.Collections.nCopies(projectIds.size(), "?")) + ") "
-                + "ORDER BY (h.here IS NOT NULL AND r.submitted_at < h.here), r.submitted_at, r.id LIMIT 1", (rs, n) -> rs.getObject(1, UUID.class), args.toArray())
-                .stream().findFirst();
+        return jdbc.query("SELECT root_listing_id FROM workspace_review r, (SELECT ?::timestamptz AS here, ?::uuid AS here_id) h "
+                + "WHERE r.client_id = ? AND r.outcome = 'PENDING' AND r.root_listing_id <> ? AND r.project_id IN ("
+                + String.join(", ", java.util.Collections.nCopies(projectIds.size(), "?")) + ") "
+                + "ORDER BY (h.here IS NOT NULL AND (r.submitted_at, r.id) < (h.here, h.here_id)), r.submitted_at, r.id LIMIT 1",
+                (rs, n) -> rs.getObject(1, UUID.class), args.toArray()).stream().findFirst();
     }
 
     // ------------------------------------------------------------------ comments

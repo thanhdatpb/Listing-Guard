@@ -327,8 +327,14 @@ class ReviewWorkflowIntegrationTest extends ReviewBase {
         List<Listing> moved = family(w, shop, "MUG-D", 1);
         cleanAgain(shop);
         jdbc.update("UPDATE workspace_listing_audit SET warning_count = 1, state = 'WARNING' WHERE listing_id = ?", warned.get(1).id());
-        for (List<Listing> set : List.of(clean, warned, commented, moved)) {
+        List<List<Listing>> inOrderSent = List.of(clean, warned, commented, moved);
+        for (List<Listing> set : inOrderSent) {
             assertThat(reviews.send(actorOf(w.seller()), List.of(set.get(0).id()), false, null).get(0).sent()).isTrue();
+        }
+        // two sends can fall in one tick of the clock (about 15 ms on Windows), and the queue then orders them by id: the times are set apart here
+        for (int i = 0; i < inOrderSent.size(); i++) {
+            jdbc.update("UPDATE workspace_review SET submitted_at = submitted_at - make_interval(mins => ?) WHERE root_listing_id = ?",
+                    inOrderSent.size() - i, inOrderSent.get(i).get(0).id());
         }
         reviews.comment(actorOf(w.reviewer()), commented.get(0).id(), null, null, "Look at this", null);
 
@@ -353,6 +359,23 @@ class ReviewWorkflowIntegrationTest extends ReviewBase {
                 .containsExactly("MUG-A");
         assertThat(jdbc.queryForObject("SELECT bulk FROM workspace_review WHERE root_listing_id = ?", Boolean.class, clean.get(0).id())).isTrue();
         assertAligned(w);
+    }
+
+    @Test
+    void theNextSetGoesRoundTheWholeQueueEvenForSetsSentAtOneTime() {
+        World w = world();
+        SellerAccount shop = amazonShop(w, "Amazon Alpha");
+        List<List<Listing>> sets = List.of(family(w, shop, "MUG-A", 1), family(w, shop, "MUG-B", 1), family(w, shop, "MUG-C", 1));
+        cleanAgain(shop);
+        sets.forEach(set -> assertThat(reviews.send(actorOf(w.seller()), List.of(set.get(0).id()), false, null).get(0).sent()).isTrue());
+        // one statement, one time for every row: what a clock that ticks every 15 ms can give
+        jdbc.update("UPDATE workspace_review SET submitted_at = now() WHERE client_id = ?", w.client());
+        List<UUID> inOrder = jdbc.queryForList("SELECT root_listing_id FROM workspace_review WHERE client_id = ? ORDER BY submitted_at, id", UUID.class, w.client());
+
+        for (int i = 0; i < inOrder.size(); i++) {
+            Round here = reviewStore.pending(w.client(), inOrder.get(i)).orElseThrow();
+            assertThat(reviewStore.next(w.client(), Set.of(w.alpha().id()), inOrder.get(i), here)).contains(inOrder.get((i + 1) % inOrder.size()));
+        }
     }
 
     @Test

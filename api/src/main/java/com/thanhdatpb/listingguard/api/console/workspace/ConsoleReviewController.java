@@ -6,14 +6,12 @@ import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.console.project.ProjectViews;
 import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
-import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Page;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
-import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewEnabled;
@@ -120,7 +118,7 @@ public class ConsoleReviewController {
 
     /** What a refusal of the review is over HTTP: what is not there is a 404, what is not allowed a 403, and anything else a sentence on the page the person came from. */
     private String refused(WorkspaceException e, RedirectAttributes redirect, String to) {
-        if ("listing.unknown".equals(e.code()) || e.code().endsWith(".unknown")) {
+        if (e.code().endsWith(".unknown")) {
             throw notFound();
         }
         if ("forbidden".equals(e.code())) {
@@ -288,7 +286,7 @@ public class ConsoleReviewController {
         boolean own = service.own(actor, unit, round) && !service.selfApproveAllowed(actor, unit.accountId());
         var rules = access.projects();
         Set<UUID> projects = console.reviewable(actor, null);
-        UUID next = store.next(actor.clientId(), projects, unit.rootId(), round == null ? null : round.submittedAt()).orElse(null);
+        UUID next = store.next(actor.clientId(), projects, unit.rootId(), round).orElse(null);
         Listing head = unit.root() != null ? unit.root() : unit.members().get(0);
         model.addAttribute("rootId", unit.rootId());
         model.addAttribute("title", head.sku());
@@ -361,7 +359,7 @@ public class ConsoleReviewController {
 
     private UUID nextAfter(Actor actor, UUID id) {
         Round round = store.pending(actor.clientId(), id).orElse(null);
-        return store.next(actor.clientId(), console.reviewable(actor, null), id, round == null ? null : round.submittedAt()).orElse(null);
+        return store.next(actor.clientId(), console.reviewable(actor, null), id, round).orElse(null);
     }
 
     @PostMapping("/review/{id}/changes")
