@@ -224,11 +224,7 @@ listing page and of the family page do not. A passing run prints nothing about a
    `Demo command completed.` and **never exits** (the thread `scheduling-1` stays). Reproduced with the jar and the settings of the `admin` service; the image
    was not built.
 
-Also, `docker-compose.yml` does not pass these flags to the `api` (or `admin`) container, so writing them in `.env.demo` changes nothing:
-`LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED`, `…_RULE_PROFILES_ENABLED`, `…_LISTING_PAGE_ENABLED`, `…_FAMILIES_ENABLED`,
-`…_FAMILIES_VARIATIONS_ENABLED`, `…_TEMPLATE_REQUIREMENTS_ENABLED`. (To pass them to Compose without changing the repository, put those six under
-`services.api.environment` in a second Compose file outside the repository and set `COMPOSE_FILE='docker-compose.yml;<Windows path of that file>'`. Only the
-merged `docker compose config` of this was checked.)
+Since P-3 both Compose files pass every workspace switch to the `api` container (`WorkspaceComposeFlagsTest`), so `.env.demo` made from `deploy/env.demo-local.example` turns the parts on.
 
 Until that is fixed, run the jar on the host against a database container. The seed script accepts only a database named `lg_test_*` or `lg_perf_*`.
 
