@@ -13,7 +13,8 @@ Documentation and one measuring script only; no application code and no test cha
 - [Running the tests](../testing.md#máy-windows--docker-desktop) has a new section for Windows with Docker Desktop: the full build and its baseline, the browser tests, running the application, measuring the pages and what is particular to Windows.
 - [Deploy readiness](../deploy-readiness.md#windows--docker-desktop-số-đo-ngày-2026-11-30) has the page timings of 2026-11-30 on 100,000 listings. Every page with a time budget is within it; the family page of 65 children (433 KB) and the seller accounts page (157 KB) are above the 150 KB of HTML.
 - `scripts/measure-console-pages.sh` also measures the "Template requirements" tab (row `workspace-template-requirements`).
-- Found and **not fixed** here: `.xlsx`/`.xlsm` files above 1 MiB cannot be read when the application runs on Windows; the export from the family page does not start the download (the page does not load `family-export.js`); `scripts/demo-local.ps1` does not run on Windows PowerShell 5.1, `docker-compose.yml` does not pass six workspace flags, and `admin demo seed` does not finish; the two classic-Console golden tests fail from the week of 2026-11-30.
+- Found and **not fixed** here: `.xlsx`/`.xlsm` files above 1 MiB cannot be read when the application runs on Windows; the export from the family page does not start the download (the page does not load `family-export.js`); `scripts/demo-local.ps1` does not run on Windows PowerShell 5.1, `docker-compose.yml` does not pass six workspace flags, and `admin demo seed` does not finish.
+- The two classic-Console golden tests that failed from the week of 2026-11-30 are fixed in PR #173.
 
 ## Template requirements: required columns and valid values from the account's template (ADR-071)
 

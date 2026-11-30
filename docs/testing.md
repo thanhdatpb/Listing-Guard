@@ -169,12 +169,15 @@ commit, the rule of [CLAUDE.md](../CLAUDE.md) is still the plain `./mvnw -B veri
 **Baseline of 2026-11-30:** 4,193 tests, 5 failures, 4 errors, 20 skipped (the opt-in browser and measurement tests). Three of the errors came from a file left
 over in `docs/api/baseline/` on that machine, not from the repository; after it was removed `contract-tools` passed 105 of 105. Every test of
 [what still needs Docker](#without-docker-what-still-needs-it) ran and passed with Testcontainers, `ImageChecksDisabledIntegrationTest` included. The other six
-failed again when run on their own, in the working copy and in clean exports:
+failed again when run on their own, in the working copy and in clean exports.
+
+**Since the golden fix of the same day (PR #173)** a full run on this setup has **4 known failures**, the ones of the table below that are not the golden tests:
+4,195 tests, 3 failures, 1 error, 20 skipped. Any other failure is new.
 
 | Test | Cause | Where it passes |
 | --- | --- | --- |
 | `SheetReaderTest.anEntryThatExpandsPastTheEntryLimit…`, `TemplateRequirementsMeasureTest` | **Windows, in main code:** `XlsxReader` creates the temporary file of a workbook above 1 MiB with POSIX permissions, which Windows refuses. The same happens in the running application: such an upload is answered "the file is damaged". | Linux (command below) |
-| `ConsoleClassicExplicitGoldenTest`, `ConsoleClassicWorkspaceGoldenTest` (`theMenuAndTheHomeAreThoseOfMain`) | **Any system:** the week labels of the chart (`dd/MM`) and its week rows move every Monday, and `ConsoleClassicGoldenBase.sameWeek` does not replace them. | nowhere from the week of 2026-11-30 |
+| `ConsoleClassicExplicitGoldenTest`, `ConsoleClassicWorkspaceGoldenTest` (`theMenuAndTheHomeAreThoseOfMain`) | **Any system, fixed in PR #173:** the week labels of the chart (`dd/MM`) and its week rows move every Monday, and `ConsoleClassicGoldenBase.sameWeek` did not replace them. `ConsoleClassicGoldenDatesTest` guards it. | everywhere since #173 |
 | `ConsoleCssLayersTest.theBundleIsTheFilesJoined…` | CRLF checkout: the test normalizes the files to LF, the served bundle keeps CRLF. | an LF checkout |
 | `PodProfilesTest.shippedVersionsAreImmutable…` | A working copy made before `.gitattributes` asked for LF: `api/src/main/resources/pod/*.json` are still CRLF on disk. | a fresh clone |
 
