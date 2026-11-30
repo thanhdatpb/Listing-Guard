@@ -1024,3 +1024,19 @@ cái đã lưu và (với `--refresh`) đọc lại các template tải lên tr�
 `workspace purge` xoá ba bảng mới (trước `workspace_template`); `workspace export` ghi `template-requirements.json` (mức, chữ gốc, đánh dấu tay và lý do, **số** giá trị của mỗi danh sách, lịch sử; chỉ khi có). Không có text listing.
 **Chưa xác minh với template Amazon thật** (xem ADR-071, "Chưa làm"): tên sheet, tiêu đề cột, chữ mức, bố cục `Valid Values`, và parent có cần cột của child không. Chưa đọc yêu cầu cho template Etsy và Amazon Custom; chưa có đánh dấu tay danh sách giá trị.
 
+## 21. Luồng duyệt (ADR-072)
+
+Có khi projects, trang listing và bộ sản phẩm cùng bật. Mỗi project có cài đặt **Phải duyệt trước khi xuất** (`review.required`, mặc định bật). Tắt thì dùng "Sẵn sàng xuất" như mục trên.
+
+**Seller.** Trang bộ (hoặc trang listing với Etsy) có phần **Duyệt**: nút "Gửi duyệt N dòng" (sau lần duyệt đầu: "Gửi duyệt phần thay đổi"). Từ danh sách có thể chọn nhiều bộ rồi "Gửi duyệt". Chỉ các dòng chưa duyệt phải qua cổng; child ngừng không tính. Khi **Cần sửa**: banner nói số góp ý chưa giải quyết, "Góp ý kế tiếp" (phím `n`), "Đi tới ô", "Đánh dấu đã sửa", trả lời; sửa xong gửi lại. Sửa bộ đang **Chờ duyệt** rút bộ về Nháp. Sửa bộ **Đã duyệt / Đã xuất / Đang bán** giữ trạng thái, dòng sửa hiện "Có thay đổi chờ duyệt" và chưa xuất được. Chỉ dòng được duyệt đúng nội dung hiện tại mới xuất được.
+
+**Người duyệt** (Reviewer, Lead, Owner). **Hàng đợi duyệt** theo project, cũ nhất trước. Trang duyệt: trái là các dòng chờ (mới, đã sửa) và đã duyệt; giữa là khác biệt từng ô so với bản được duyệt; phải là góp ý và phát hiện. Bấm ô để góp ý, chèn mẫu góp ý của project (lead và owner sửa, xoá mẫu). "Duyệt N dòng" duyệt đúng những gì đang xem; nếu dòng đã đổi thì được yêu cầu xem lại. "Yêu cầu sửa" cần ít nhất một góp ý. Duyệt nhiều bộ một lúc chỉ cho bộ sạch. Không tự duyệt bộ của mình trừ khi project bật. Phím: `j`/`k` dòng kế/trước, `c` góp ý ô, `a` duyệt, `r` yêu cầu sửa, `?` danh sách phím.
+
+**Thông báo.** Trang "Thông báo": bộ được duyệt, cần sửa, hoặc bị rút khỏi hàng đợi. Email cần người vận hành bật `LISTING_GUARD_WORKSPACE_REVIEW_EMAIL_ENABLED=true` và cấu hình SMTP; mỗi người tắt được email gộp, người duyệt tự bật tóm tắt hằng ngày.
+
+**Lưu ý khi bật.** Bộ đã xuất hoặc đang bán từ trước chưa có dòng nào "đã duyệt": phải gửi duyệt một lần trước khi xuất lại. Project chưa muốn đổi cách làm thì tắt cài đặt trước.
+
+![Hàng đợi duyệt](images/console/workspace-review-queue-light.png)
+![Trang duyệt có khác biệt](images/console/workspace-review-set-diff-light.png)
+![Bộ cần sửa phía seller](images/console/workspace-review-set-sent-back-light.png)
+
