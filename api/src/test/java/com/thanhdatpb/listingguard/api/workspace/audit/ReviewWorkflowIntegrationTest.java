@@ -41,6 +41,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 class ReviewWorkflowIntegrationTest extends ReviewBase {
 
     @Autowired
+    private com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges familyChanges;
+    @Autowired
     private ProjectService projects;
 
     private static String code(Throwable e) {
@@ -280,6 +282,31 @@ class ReviewWorkflowIntegrationTest extends ReviewBase {
         }
         assertThat(statusesOf(s)).containsOnly("EXPORTED");
         assertAligned(s.w());
+    }
+
+    @Test
+    void aRowHeldBackWhileItsSetLeftForTheFirstTimeStaysToBeExported() {
+        Set_ s = cleanSet(2);
+        approved(s);
+        edit(s.w(), s.child(1), Map.of("item_name", "Changed before the first file"));
+        cleanAgain(s.shop());
+        familyExports.export(actorOf(s.w().seller()), List.of(s.parent().id()), bulk(FamilyExports.Scope.WHOLE), 2);
+        assertThat(exportedHash(s.child(1))).isNull();
+
+        approved(s);
+
+        // the set was posted without that row: it is new to the marketplace, on the screen of changes and in the file of only what is new or changed
+        assertThat(familyChanges.pending(s.w().client(), null, null, null, 1, 50).items()).extracting(com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges.Pending::rootId, com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges.Pending::added)
+                .containsExactly(tuple(s.parent().id(), 1));
+        assertThat(familyExports.plan(actorOf(s.w().seller()), List.of(s.parent().id()), bulk(FamilyExports.Scope.CHANGED)).rows())
+                .extracting(FamilyExports.Row::sku).contains(s.child(1).sku());
+        // a row that went with the file is not
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing WHERE client_id = ? AND added_at IS NOT NULL", Long.class, s.w().client())).isEqualTo(1);
+        assertAligned(s.w());
+    }
+
+    private static FamilyExports.Options bulk(FamilyExports.Scope scope) {
+        return new FamilyExports.Options(scope, true, false, "", "", WorkspaceExports.Kind.BULK, WorkspaceExports.Medium.TXT, null, false, false, false, null);
     }
 
     private String exportedHash(Listing row) {

@@ -263,6 +263,13 @@ public class WorkspaceExports {
         final Map<UUID, Map<String, String>> customData = new LinkedHashMap<>();
         final Map<UUID, Validation> validations = new LinkedHashMap<>();
         final Map<UUID, Integer> heldByTemplate = new LinkedHashMap<>();
+        /** in a reviewed project, the rows the file leaves behind */
+        final List<Listing> leftInReview = new ArrayList<>();
+    }
+
+    /** The set a row belongs to inside its account: its parent's SKU, or its own for a parent and for a listing that stands alone. */
+    private static String setKey(Listing listing) {
+        return listing.parentSku() != null ? listing.parentSku() : listing.sku();
     }
 
     /** What the export would do, with every reason that stops it. Nothing is written. */
@@ -327,6 +334,9 @@ public class WorkspaceExports {
             if (why != null) {
                 held.add(new Held(l.id(), l.sku(), l.title(), l.status(), why, verdict.blocks()));
                 plan.heldByTemplate.merge(templateId, 1, Integer::sum);
+                if (review != null) {
+                    plan.leftInReview.add(l);
+                }
                 continue;
             }
             if (request.kind() == Kind.CUSTOM) {
@@ -668,6 +678,10 @@ public class WorkspaceExports {
         }
         if (review != null && !gone.isEmpty()) {
             review.exported(actor, gone);
+            // a row of a set that went without it is new to the marketplace: unmarked, neither the screen of changes nor the file of only what changed would hold it
+            Set<String> posted = new HashSet<>();
+            gone.forEach(l -> posted.add(setKey(l)));
+            listings.markHeldBack(clientId, plan.leftInReview.stream().filter(l -> posted.contains(setKey(l))).map(Listing::id).toList());
         }
         String downloadName = null;
         String contentType = null;

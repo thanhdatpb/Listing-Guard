@@ -953,6 +953,19 @@ public class WorkspaceListings {
     }
 
     /**
+     * Rows a file of their set left behind in a reviewed project (ADR-072 §5). One that was never exported is new to the marketplace once the rest of its set has
+     * gone, and ADR-070 counts a new row by {@code added_at}: stamps it where there is none. A row that was exported, or is stopped, is left as it is. No version
+     * and no history entry, since the row itself did not change. The caller holds the transaction.
+     */
+    public void markHeldBack(UUID clientId, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        jdbc.update("UPDATE workspace_listing SET added_at = ? WHERE client_id = ? AND id = ANY (?) AND added_at IS NULL AND exported_hash IS NULL "
+                + "AND discontinued_at IS NULL AND deleted_at IS NULL", Timestamp.from(clock.instant()), clientId, ids.toArray(UUID[]::new));
+    }
+
+    /**
      * Stops a listing (a child of a set that is not sold any more), or takes the stop back: sets or clears {@code discontinued_at}, guarded by the version, with a STATUS
      * entry in its history. The listing is never deleted. False when it changed meanwhile or is gone.
      */
