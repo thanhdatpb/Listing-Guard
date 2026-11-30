@@ -64,6 +64,9 @@ class BoardAssembler {
 
     /** The weeks of the trend, ending with the week of today. */
     static final int TREND_WEEKS = 12;
+    /** The most changes of the catalog or a watchlist, and the most accounts below full coverage, a board lists: more would pass the 150 KB of a page. */
+    static final int MAX_TRIGGERS = 12;
+    static final int MAX_TEMPLATES = 15;
     /** How many rules and marks that block are named for each project. */
     private static final int TOP = 5;
     /** The window of the changes of level that followed feedback (ADR-073 §9). */
@@ -368,8 +371,9 @@ class BoardAssembler {
     private Table triggers(Page page) {
         List<List<Cell>> rows = new ArrayList<>();
         DateTimeFormatter day = DateTimeFormatter.ofPattern(messages.get("dash.format.date")).withZone(properties.zone());
+        long changes = page.risks.stream().filter(r -> r.kind() != null).count();
         for (DashboardReader.Risks risk : page.risks) {
-            if (risk.kind() != null) {
+            if (risk.kind() != null && rows.size() < MAX_TRIGGERS) {
                 // a watchlist's version is a hash: its day says which change it was; a catalog has a name
                 String change = "CATALOG".equals(risk.kind()) ? messages.get("dash.tm.trigger.catalog", risk.version())
                         : messages.get("dash.tm.trigger.watchlist");
@@ -385,7 +389,8 @@ class BoardAssembler {
                         Cell.number(page.text(total.resolved())), Cell.number(total.medianSeconds() < 0 ? "—" : duration(total.medianSeconds()))));
             }
         }
-        return new Table("board-triggers", messages.get("dash.tm.caption"), List.of(text("dash.tm.col.change"), text("dash.tm.col.first"), text("dash.col.project"),
+        String caption = changes > MAX_TRIGGERS ? messages.get("dash.tm.caption.part", MAX_TRIGGERS, changes) : messages.get("dash.tm.caption");
+        return new Table("board-triggers", caption, List.of(text("dash.tm.col.change"), text("dash.tm.col.first"), text("dash.col.project"),
                 number("dash.tm.col.listings"), number("dash.tm.col.resolved"), number("dash.tm.col.median")), rows, messages.get("dash.tm.empty"));
     }
 
@@ -479,7 +484,7 @@ class BoardAssembler {
 
     private Table templates(Page page, List<DashboardReader.Coverage> below) {
         List<List<Cell>> rows = new ArrayList<>();
-        for (DashboardReader.Coverage c : below) {
+        for (DashboardReader.Coverage c : below.subList(0, Math.min(below.size(), MAX_TEMPLATES))) {
             String href = c.templateId() == null ? "/console/workspace/accounts?project=" + c.projectId()
                     : "/console/workspace/templates/" + c.templateId() + "/requirements";
             rows.add(List.of(Cell.link(c.accountName(), href), Cell.text(page.names.get(c.projectId())),
@@ -488,7 +493,8 @@ class BoardAssembler {
                     Cell.chip("warning", messages.get(c.templateId() == null ? "dash.template.state.missing" : c.known() < c.columns() ? "dash.template.state.partial"
                             : "dash.template.state.unread"))));
         }
-        return new Table("board-templates", messages.get("dash.template.caption"), List.of(text("dash.col.account"), text("dash.col.project"),
+        String caption = below.size() > MAX_TEMPLATES ? messages.get("dash.template.caption.part", MAX_TEMPLATES, below.size()) : messages.get("dash.template.caption");
+        return new Table("board-templates", caption, List.of(text("dash.col.account"), text("dash.col.project"),
                 number("dash.template.col.columns"), number("dash.template.col.share"), text("dash.accuracy.col.state")), rows, messages.get("dash.empty.rows"));
     }
 
