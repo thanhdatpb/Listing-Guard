@@ -55,6 +55,7 @@
         <p class="lg-text-muted" th:text="#{sg.coverage.text}"></p>
         <div th:replace="~{console/components/page :: coverageBar('sg-coverage-1', #{sg.coverage.aria}, 8, 8, #{sg.coverage.one}, 'complete', #{sg.coverage.state.complete})}"></div>
         <div th:replace="~{console/components/page :: coverageBar('sg-coverage-2', #{sg.coverage.aria}, 5, 8, #{sg.coverage.two}, 'partial', #{sg.coverage.state.partial})}"></div>
+        <p class="htmx-request"><span th:replace="~{console/components/page :: loadingIndicator('sg-loading', #{sg.loading})}"></span></p>
         <div th:replace="~{console/components/page :: coverageBar('sg-coverage-3', #{sg.coverage.aria}, 0, 8, #{sg.coverage.three}, 'none', #{sg.coverage.state.none})}"></div>
         <pre class="lg-code" th:text="${usage['coverage']}"></pre>
     </section>

@@ -125,6 +125,12 @@ class ConsoleComponentTemplateTest {
     }
 
     @Test
+    void aLoadingIndicatorIsAHiddenSentenceThatHtmxShows() {
+        assertThat(case_(render("en"), "case-loading")).contains("class=\"lg-loading htmx-indicator\"").contains("role=\"status\"").contains("id=\"load-one\"")
+                .contains("class=\"lg-loading__spin\" aria-hidden=\"true\"").contains("<span>" + TITLE_ESCAPED + "</span>");
+    }
+
+    @Test
     void aStatusChipIsAWordInTheClassOfItsKind() {
         String chips = case_(render("en"), "case-chips");
         assertThat(chips).contains("<span class=\"lg-pill\">" + TITLE_ESCAPED + "</span>").contains("class=\"lg-pill lg-pill--clean\"").contains("class=\"lg-pill lg-pill--warn\"")

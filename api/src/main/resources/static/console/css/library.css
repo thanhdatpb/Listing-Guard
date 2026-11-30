@@ -135,6 +135,15 @@
   .lg-fam-invalid { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); font-size: 13px; line-height: 18px; }
   .lg-input[aria-invalid="true"] { border-color: var(--danger); border-style: dashed; }
 
+  /* ---------- loading indicator (ADR-072): its place is kept while hidden, so the page does not move; htmx.css of the library is off (includeIndicatorStyles) ---------- */
+  .lg-loading { display: inline-flex; align-items: center; gap: var(--space-2); visibility: hidden; font-size: 13px; line-height: 18px; color: var(--ink-soft); }
+  .htmx-request .lg-loading, .lg-loading.htmx-request { visibility: visible; }
+  .lg-loading__spin { inline-size: 14px; block-size: 14px; border: 2px solid var(--border-strong); border-block-start-color: var(--brand); border-radius: var(--radius-full); }
+  @media (prefers-reduced-motion: no-preference) {
+    .lg-loading__spin { animation: lg-loading-turn 0.8s linear infinite; }
+  }
+  @keyframes lg-loading-turn { to { transform: rotate(360deg); } }
+
   /* ---------- the style guide: a usage line under each part ---------- */
   pre.lg-code { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-0); white-space: pre-wrap; }
 }
