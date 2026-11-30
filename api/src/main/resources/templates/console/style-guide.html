@@ -134,6 +134,15 @@
         <pre class="lg-code" th:text="${usage['impact']}"></pre>
     </section>
 
+    <section class="lg-card lg-section lg-board" id="sg-board" aria-labelledby="sg-board-h">
+        <h2 class="lg-card__title" id="sg-board-h" th:text="#{sg.board.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.board.text}"></p>
+        <div class="lg-board__cards"><article th:replace="~{console/components/board :: projectCard(${boardCard})}"></article></div>
+        <div th:replace="~{console/components/board :: figureTable(${boardTable})}"></div>
+        <div th:replace="~{console/components/board :: figureTable(${boardEmptyTable})}"></div>
+        <pre class="lg-code" th:text="${usage['board']}"></pre>
+    </section>
+
     <section class="lg-card lg-section" id="sg-charts" aria-labelledby="sg-charts-h">
         <h2 class="lg-card__title" id="sg-charts-h" th:text="#{sg.charts.title}"></h2>
         <p class="lg-text-muted" th:text="#{sg.charts.text}"></p>

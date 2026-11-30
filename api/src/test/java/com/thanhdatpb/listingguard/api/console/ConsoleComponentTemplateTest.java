@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.console;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
 import com.thanhdatpb.listingguard.api.console.workspace.QueueViews;
 import java.util.List;
@@ -82,6 +83,14 @@ class ConsoleComponentTemplateTest {
         context.setVariable("crumb", "Week 47");
         context.setVariable("trail", List.<String[]>of(new String[] {"Console", "/console"}, new String[] {"Lists", "/console/lists"}, new String[] {"This one", null}));
         context.setVariable("kinds", List.of("neutral", "success", "warning", "error", "info"));
+        context.setVariable("boardCard", new BoardViews.ProjectCard(java.util.UUID.fromString("00000000-0000-0000-0000-000000000001"), TITLE, "/board", true, true,
+                List.of(new BoardViews.Block("stuck", "Waiting and blocked", List.of(new BoardViews.Figure("waiting", "Waiting", "7", "/review", null, null),
+                        new BoardViews.Figure("blocked", "Blocked", "3", "/list", "severe", null),
+                        new BoardViews.Figure("oldest", "Oldest", "4 d", null, "caution", "a note"))))));
+        context.setVariable("boardTable", new BoardViews.Table("t-board", "By account", List.of(new BoardViews.Column("Account", false),
+                new BoardViews.Column("Sets", true), new BoardViews.Column("State", false)), List.of(List.of(BoardViews.Cell.link(TITLE, "/a"),
+                BoardViews.Cell.number("12", "/b"), BoardViews.Cell.chip("warning", "To review"))), "Nothing"));
+        context.setVariable("boardEmpty", new BoardViews.Table("t-empty", "By brand", List.of(new BoardViews.Column("Brand", false)), List.of(), "No brand"));
         context.setVariable("tabs", List.of(new Tab("One", "/one", null), new Tab("Two", "/two", 9L)));
         context.setVariable("steps", List.of(new Step("Upload"), new Step("Map"), new Step("Review")));
         context.setVariable("options", List.of(new Option("a", "Ant"), new Option("b", "Bee")));
@@ -140,6 +149,24 @@ class ConsoleComponentTemplateTest {
             n++;
         }
         return n;
+    }
+
+    @Test
+    void aProjectCardFlagsAFigureInAWordLinksOnlyWhatHasAListAndSaysThatItHasNoLead() {
+        String card = case_(render("en"), "case-board-card");
+        assertThat(card).contains(TITLE_ESCAPED).contains("No lead yet").contains("Project switched off").contains("href=\"/review\"")
+                .contains("aria-label=\"Open the list: Waiting, 7\"").contains("data-severity=\"severe\"").contains("Needs action").contains("Needs attention")
+                .contains("#lg-i-risk-severe").contains("#lg-i-warn").contains("a note").doesNotContain("<b>");
+        assertThat(count(card, "<a ")).as("the title and the two figures that have a list").isEqualTo(3);
+        assertThat(case_(render("vi"), "case-board-card")).contains("Chưa có lead").contains("Cần xử lý");
+    }
+
+    @Test
+    void aFigureTableHasItsCaptionItsRowHeadingsItsNumbersToTheRightAndASentenceWhenEmpty() {
+        String tables = case_(render("en"), "case-board-table");
+        assertThat(tables).contains("<caption id=\"t-board-caption\">By account</caption>").contains("scope=\"row\"").contains("class=\"lg-num\"")
+                .contains("To review").contains("lg-pill--warn").contains("No brand").contains("tabindex=\"0\"").contains(TITLE_ESCAPED);
+        assertThat(count(tables, "<thead")).as("an empty table has no head over nothing").isEqualTo(1);
     }
 
     @Test

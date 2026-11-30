@@ -62,12 +62,23 @@ public class ConsoleProjectController {
         this.reviewExists = review.getIfAvailable() != null;
     }
 
+    /** Whether the dashboards (ADR-074) exist: only then does the page offer to hide the figures of each person. */
+    private boolean boardsExist;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBoards(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.dashboard.DashboardReader> boards) {
+        this.boardsExist = boards.getIfAvailable() != null;
+    }
+
     private List<ProjectSettings.Definition> shownSettings() {
-        if (!reviewExists) {
-            return ProjectSettings.all();
+        List<ProjectSettings.Definition> shown = new ArrayList<>();
+        if (reviewExists) {
+            shown.add(ProjectSettings.REVIEW_REQUIRED_DEFINITION);
         }
-        List<ProjectSettings.Definition> shown = new ArrayList<>(List.of(ProjectSettings.REVIEW_REQUIRED_DEFINITION));
         shown.addAll(ProjectSettings.all());
+        if (boardsExist) {
+            shown.add(ProjectSettings.DASHBOARD_PEOPLE_DEFINITION);
+        }
         return shown;
     }
 

@@ -58,6 +58,9 @@ public class ConsoleStyleGuideController {
         model.addAttribute("evidenceSample", samples.evidence());
         model.addAttribute("line", samples.line());
         model.addAttribute("columns", samples.columns());
+        model.addAttribute("boardCard", samples.boardCard());
+        model.addAttribute("boardTable", samples.boardTable());
+        model.addAttribute("boardEmptyTable", samples.boardEmptyTable());
         model.addAttribute("usage", usage());
         return "console/style-guide";
     }
@@ -92,12 +95,13 @@ public class ConsoleStyleGuideController {
         usage.put("overlay", "dialog(id, title, ~{::body}, ~{::foot}), drawer(...), toastRegion, toast('success', text)   // console/components/overlay; open with data-dialog-open=\"id\"");
         usage.put("review", "diff(id, caption, rows), commentThread(id, title, comments, ~{::form})   // console/components/review");
         usage.put("impact", "impactPreview('id', ${impact}); evidenceDrawer once on a page, opened with data-dialog-open=\"evidence-drawer\" + hx-get; evidencePanel(${evidence}), null when stale   // console/components/impact");
+        usage.put("board", "figureList('id', ${figures}); projectCard(${card}) inside <article th:replace>; figureTable(${table})   // console/components/board, records of BoardViews");
         usage.put("chart", "line(chart, id, title), columns(chart, id, title) with ChartModel.line(categories, inputs) / ChartModel.columns(...)   // console/components/chart");
         return usage;
     }
 
     /** The page in a form the tests can read. */
     static List<String> sections() {
-        return List.of("sg-header", "sg-chips", "sg-kpi", "sg-tabs", "sg-empty", "sg-list", "sg-overlay", "sg-review", "sg-charts");
+        return List.of("sg-header", "sg-chips", "sg-kpi", "sg-tabs", "sg-empty", "sg-list", "sg-overlay", "sg-review", "sg-charts", "sg-board");
     }
 }

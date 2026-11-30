@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/board.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The report for a manager (ADR-074 §7, extends ADR-058): one project or all of them, one row for each, then trademarks, accuracy, templates, the trend and what blocks.
+     It prints on A4 with the browser's own print: the menu, the controls and the buttons are left off the paper. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-board')}"></header>
+<main class="lg-page lg-board lg-board-report" id="workspace-board-report">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{dash.report.title}, subtitle=${scopeName}, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+    <p class="lg-board-report__meta lg-small" id="report-meta"><span th:text="#{dash.period.days(${days})}"></span> · <span th:if="${updatedText != null}" th:text="${updatedText}"></span> · <span th:text="${generatedText}"></span></p>
+    <div class="lg-board__bar lg-board-report__controls">
+        <th:block th:replace="~{console/components/page :: scopeSwitcher('board-project', @{/console/workspace/dashboard/report}, 'project', ${pickerCurrent}, ${pickerLabel}, ${pickerOptions})}"></th:block>
+        <th:block th:replace="~{console/components/page :: tabs('board-period', #{dash.period.aria}, ${periodTabs}, ${periodCurrent})}"></th:block>
+    </div>
+    <p class="lg-banner lg-banner--info lg-section" id="board-partial" role="status" th:if="${partialText != null}"><span th:text="${partialText}"></span> <a th:href="${selfHref}" th:text="#{dash.partial.reload}"></a></p>
+    <th:block th:if="${failed}">
+        <th:block th:replace="~{console/components/page :: emptyState('board-error', 'board-error-title', #{dash.error.title}, #{dash.error.text}, ~{::retryAction})}"></th:block>
+    </th:block>
+    <th:block th:if="${!failed and empty}">
+        <th:block th:replace="~{console/components/page :: emptyState('board-empty', 'board-empty-title', #{dash.empty.title}, #{dash.empty.text}, null)}"></th:block>
+    </th:block>
+
+    <th:block th:if="${board != null and !empty}">
+        <section class="lg-board__section" id="report-overview">
+            <h2 class="lg-section-title" th:text="#{dash.section.stuck}"></h2>
+            <div th:replace="~{console/components/board :: figureTable(${board.overview})}"></div>
+            <th:block th:each="table : ${board.breakdown}"><div th:replace="~{console/components/board :: figureTable(${table})}"></div></th:block>
+        </section>
+        <section class="lg-board__section" id="report-trademark">
+            <h2 class="lg-section-title" th:text="#{dash.section.trademark}"></h2>
+            <dl th:replace="~{console/components/board :: figureList('board-trademark-figures', ${board.trademarkFigures})}"></dl>
+            <div th:replace="~{console/components/board :: figureTable(${board.triggers})}"></div>
+        </section>
+        <section class="lg-board__section" id="report-accuracy">
+            <h2 class="lg-section-title" th:text="#{dash.section.accuracy}"></h2>
+            <dl th:replace="~{console/components/board :: figureList('board-accuracy-figures', ${board.accuracyFigures})}"></dl>
+            <div th:replace="~{console/components/board :: figureTable(${board.reviewRules})}"></div>
+            <div th:replace="~{console/components/board :: figureTable(${board.ruleChanges})}"></div>
+        </section>
+        <section class="lg-board__section" id="report-template">
+            <h2 class="lg-section-title" th:text="#{dash.section.template}"></h2>
+            <p th:text="${board.templateText}"></p>
+            <th:block th:if="${board.templates != null}"><div th:replace="~{console/components/board :: figureTable(${board.templates})}"></div></th:block>
+        </section>
+        <section class="lg-board__section" id="report-trend">
+            <h2 class="lg-section-title" th:text="#{dash.section.trend}"></h2>
+            <div class="lg-board__charts">
+                <th:block th:each="chart : ${board.charts}">
+                    <div class="lg-card lg-board__chart">
+                        <th:block th:if="${chart.lines}"><figure th:replace="~{console/components/chart :: lineChart(${chart.model}, ${chart.id}, ${chart.title})}"></figure></th:block>
+                        <th:block th:unless="${chart.lines}"><figure th:replace="~{console/components/chart :: columnChart(${chart.model}, ${chart.id}, ${chart.title})}"></figure></th:block>
+                    </div>
+                </th:block>
+            </div>
+        </section>
+        <section class="lg-board__section" id="report-top">
+            <h2 class="lg-section-title" th:text="#{dash.section.top}"></h2>
+            <div th:replace="~{console/components/board :: figureTable(${board.topRules})}"></div>
+            <div th:replace="~{console/components/board :: figureTable(${board.topMarks})}"></div>
+        </section>
+    </th:block>
+</main>
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions"><button type="button" class="lg-btn lg-btn--primary" id="report-print" data-print hidden th:text="#{dash.report.print}"></button> <a class="lg-btn" id="report-back" th:href="${boardHref}" th:text="#{dash.report.back}"></a></th:block>
+    <th:block th:fragment="retryAction"><a class="lg-btn" th:href="${selfHref}" th:text="#{dash.error.retry}"></a></th:block>
+</th:block>
+</body>
+</html>
