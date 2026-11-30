@@ -52,3 +52,9 @@ function failed(event) {
 
 document.body.addEventListener('htmx:responseError', failed);
 document.body.addEventListener('htmx:sendError', failed);
+
+// A table that scrolls is reached with the keyboard: the shared script of the console decides that when the page loads and when the window changes. A table of a
+// board gets wider once the font has arrived, and the table under a chart has no size until it is opened, so it is asked again then.
+const measureTables = () => window.dispatchEvent(new Event('resize'));
+document.fonts?.ready.then(measureTables);
+document.addEventListener('toggle', measureTables, true);
