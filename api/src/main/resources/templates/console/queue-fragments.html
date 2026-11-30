@@ -4,7 +4,7 @@
 <!-- The parts of the work queue and of the bulk fix that htmx swaps (ADR-073). The pages include the same fragments, so a page without a script shows the same. -->
 
 <!-- The audit at work: why and how far, asked for every few seconds while it runs (the answer carries HX-Refresh once nothing runs). -->
-<div th:fragment="progress" id="queue-progress" class="lg-banner lg-banner--info lg-section" role="status" aria-live="polite" th:if="${progress != null}"
+<div th:fragment="auditProgress" id="queue-progress" class="lg-banner lg-banner--info lg-section" role="status" aria-live="polite" th:if="${progress != null}"
      th:attr="hx-get=@{/console/workspace/queue/progress} + '?' + ${progressQuery},hx-trigger='every 3s',hx-swap='outerHTML'">
     <div class="lg-banner__body">
         <p th:text="${progress.text}"></p>

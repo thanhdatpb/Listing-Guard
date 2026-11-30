@@ -305,7 +305,7 @@ public class ConsoleQueueController {
         }
         model.addAttribute("progress", progress.map(this::progressView).orElse(null));
         model.addAttribute("progressQuery", "project=" + (picked.selected() == null ? "all" : picked.selected()));
-        return "console/queue-fragments :: progress";
+        return "console/queue-fragments :: auditProgress";
     }
 
     // ------------------------------------------------------------------ the sets of a group

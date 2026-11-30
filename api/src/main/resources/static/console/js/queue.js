@@ -33,6 +33,13 @@ function failed(event) {
 }
 document.addEventListener('htmx:responseError', failed);
 document.addEventListener('htmx:sendError', failed);
+// the console lets htmx show the answer of a refused request; in a part of the queue a refusal is an error page, which has no place inside another page
+document.addEventListener('htmx:beforeSwap', (event) => {
+  if (event.detail.xhr.status >= 400 && event.detail.target?.matches?.('[data-queue-region]')) {
+    event.detail.shouldSwap = false;
+    failed(event);
+  }
+});
 
 // the figures of one rule at a time: asking about another one empties the first, so the page never holds two of them
 document.addEventListener('htmx:beforeRequest', (event) => {
