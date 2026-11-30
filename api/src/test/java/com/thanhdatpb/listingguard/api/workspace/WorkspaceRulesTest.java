@@ -199,8 +199,12 @@ class WorkspaceRulesTest {
         // columns, and its one DROP replaces the check of the statuses with one that holds the old ones and three more
         String review = Files.readString(Path.of("src/main/resources/db/migration/V69__workspace_listing_review.sql"), StandardCharsets.UTF_8);
         assertThat(review).containsOnlyOnce("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V70 (ADR-073) creates the runs of the bulk fixes, their rows and the choice of the start page (workspace_*, each with client_id) and adds nullable columns; its one DROP
+        // replaces the check of the kinds of a family's save with one that holds the old ones and two more
+        String queue = Files.readString(Path.of("src/main/resources/db/migration/V70__workspace_work_queue_and_bulk_fixes.sql"), StandardCharsets.UTF_8);
+        assertThat(queue).containsOnlyOnce("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements
-                + "\n" + review;
+                + "\n" + review + "\n" + queue;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
