@@ -219,7 +219,7 @@
                 <button type="button" class="lg-btn lg-btn--small" th:if="${r.findingsHref != null}" data-dialog-open="family-findings-drawer"
                         th:attr="hx-get=${r.findingsHref},hx-target='#family-findings-body',hx-swap='innerHTML'" th:text="#{workspace.family.findings.open(${r.errors + r.warnings})}"></button>
             </th>
-            <th:block th:each="c, s : ${r.cells}"><td th:replace="~{console/components/data :: gridCell(${c}, ${page.cols[s.index].longText}, ${r.sku + ' ' + page.cols[s.index].header}, ${page.cols[s.index].listId}, ${rv != null} ? ${rv.note(r.id, page.cols[s.index].key)} : null, null)}"></td></th:block>
+            <div th:each="c, s : ${r.cells}" th:remove="tag"><td th:replace="~{console/components/data :: gridCell(${c}, ${page.cols[s.index].longText}, ${r.sku + ' ' + page.cols[s.index].header}, ${page.cols[s.index].listId}, ${rv != null} ? ${rv.note(r.id, page.cols[s.index].key)} : null, null)}"></td></div>
         </tr>
     </th:block>
 
