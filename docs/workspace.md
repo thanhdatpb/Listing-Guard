@@ -1068,3 +1068,42 @@ Bật bằng `LISTING_GUARD_WORKSPACE_QUEUE_ENABLED=true`, cùng workspace, Cons
 ![Việc cần làm](images/console/workspace-queue-work-light.png)
 ![Xem trước một lượt sửa](images/console/workspace-queue-preview-light.png)
 ![Bằng chứng của một phát hiện](images/console/workspace-queue-evidence-light.png)
+
+## 23. Bảng điều hành và bảng project (ADR-074)
+
+Bật: mọi cờ của mục 22 và `LISTING_GUARD_WORKSPACE_DASHBOARDS_ENABLED=true`. Mục menu **Bảng điều hành** hiện cho OWNER và lead.
+
+| Ai | Thấy gì |
+| --- | --- |
+| OWNER | mọi project ("Tất cả project"), hoặc bảng của một project |
+| Lead | các project mình lead; một project thì mở thẳng bảng project |
+| Seller, người duyệt, ADMIN không làm lead, project khác | 404 |
+
+**Đọc từ trên xuống.** Tắc ở đâu (bộ chờ duyệt, tuổi chờ trung vị và lâu nhất, child mới chờ xuất, bị chặn, rủi ro mới, bộ theo trạng thái, nhóm việc mở theo mức, việc làm trong kỳ) → trademark (sau mỗi lần catalog hoặc watchlist đổi: bao nhiêu listing, đã xử lý bao nhiêu, mất bao lâu) → độ chính xác cảnh báo → template dưới 100% → xu hướng 12 tuần → rule và nhãn đang chặn. Amazon đếm theo **bộ**, Etsy theo **listing**; riêng khối trademark đếm theo listing.
+
+**Bấm vào số** có gạch chân để mở đúng danh sách đã lọc. Số không gạch chân không có danh sách tương ứng.
+
+**Kỳ** 7, 30 hoặc 90 ngày (theo giờ Việt Nam, gồm hôm nay), nằm trong địa chỉ nên gửi liên kết được. Số "hiện trạng" không phụ thuộc kỳ.
+
+**Cập nhật.** Thường vài giây sau một thay đổi; mọi số được đếm lại từ dữ liệu gốc mỗi 15 phút. Dòng "Cập nhật lúc" là lần đếm cũ nhất trong các tài khoản đang hiện. Lần đầu bật, trang báo "Đang đếm lần đầu".
+
+**Bảng project** thêm số bộ, số lần bị yêu cầu sửa, thời gian chờ duyệt trung vị và nhóm việc mở theo brand, tài khoản, seller. Tắt phần theo seller ở **Project → Cài đặt → Hiển thị số liệu theo từng người**.
+
+**Báo cáo cho quản lý:** nút **Báo cáo in A4** ở đầu bảng, chọn một project hoặc tất cả, rồi **In hoặc lưu PDF**.
+
+![Bảng điều hành](images/console/workspace-dashboard-portfolio-light.png)
+
+![Bảng project](images/console/workspace-dashboard-project-light.png)
+
+![Báo cáo trên giấy A4](images/console/workspace-dashboard-print-light.png)
+
+| Biến (tiền tố `LISTING_GUARD_WORKSPACE_DASHBOARDS_`) | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `ENABLED` | `false` | bật bảng và việc đếm |
+| `REFRESH_DELAY` | `3s` | gom thay đổi rồi đếm lại |
+| `RECONCILE_INTERVAL` | `15m` | đếm lại mọi tài khoản từ dữ liệu gốc |
+| `HISTORY_DAYS` | `100` | số ngày được dựng lại khi đối soát (91–400) |
+| `ZONE` | `Asia/Ho_Chi_Minh` | ngày và tuần tính theo múi giờ này |
+
+Compose chỉ truyền `ENABLED`; bốn biến còn lại dùng mặc định trong container.
+

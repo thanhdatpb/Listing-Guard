@@ -20,6 +20,8 @@
 # --queue (ADR-073) also makes the data of the work queue: two projects with the accounts shared between them (perf-admin leads both, every other person sells in both),
 # the two columns of the built-in templates mapped, one finding for every audit whose state says there is one (errors, warnings, and trademark risks of five invented
 # marks), and one more cause, the invented catalog mark "Synthetic", on 2,000 children of project "Perf Alpha": the largest preview of a bulk fix.
+# --dashboards (ADR-074; with --queue) also makes the history the boards count: 6,000 decided reviews and a pending one for each set that waits, 3,000 exports,
+# 3,000 new trademark risks (most of them resolved) and 2,000 verdicts, spread over the last 90 days. The application counts them at its start.
 # The password is read from LG_TEST_JDBC_PASSWORD (default listingguard), only for this process.
 set -euo pipefail
 
@@ -33,6 +35,7 @@ CHECKS=20000
 REPLACE=0
 EXPORTED=0
 QUEUE=0
+DASHBOARDS=0
 
 if [ -n "${LG_TEST_JDBC_URL:-}" ]; then
   # jdbc:postgresql://127.0.0.1:54329/lg_test_20261128_120519
@@ -55,6 +58,7 @@ while [ $# -gt 0 ]; do
     --checks) CHECKS="${2:?}"; shift ;;
     --exported) EXPORTED=1 ;;
     --queue) QUEUE=1 ;;
+    --dashboards) DASHBOARDS=1 ;;
     --replace) REPLACE=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -306,6 +310,39 @@ ANALYZE workspace_template;
 ANALYZE workspace_project_member;
 SQL
   sql -At -c "SELECT 'findings ' || count(*) FROM workspace_listing_finding f JOIN client c ON c.id = f.client_id WHERE c.name = 'perfsynth'" >&2
+fi
+
+if [ "$DASHBOARDS" -eq 1 ]; then
+  sql <<'SQL'
+CREATE TEMP TABLE perf_sets AS
+SELECT row_number() OVER (ORDER BY md5(l.id::text)) AS n, l.id, l.client_id, l.account_id, a.project_id, l.owner_account_id, l.status, l.content_hash
+FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id JOIN client c ON c.id = l.client_id
+WHERE c.name = 'perfsynth' AND a.project_id IS NOT NULL AND l.parent_sku IS NULL AND l.deleted_at IS NULL;
+CREATE INDEX ON perf_sets (n);
+INSERT INTO workspace_review (client_id, project_id, account_id, root_listing_id, from_status, submitted_by, submitted_at, rows_new, rows_changed, outcome, decided_at)
+SELECT s.client_id, s.project_id, s.account_id, s.id, 'DRAFT', s.owner_account_id, now() - (g % 90) * interval '1 day' - interval '2 days', 1, 3,
+       CASE WHEN g % 5 = 0 THEN 'CHANGES_REQUESTED' ELSE 'APPROVED' END, now() - (g % 90) * interval '1 day' - (g % 40) * interval '1 hour'
+FROM generate_series(1, 6000) g JOIN perf_sets s ON s.n = 1 + g % (SELECT count(*) FROM perf_sets);
+INSERT INTO workspace_review (client_id, project_id, account_id, root_listing_id, from_status, submitted_by, submitted_at, rows_new, rows_changed)
+SELECT client_id, project_id, account_id, id, 'DRAFT', owner_account_id, now() - (n % 200) * interval '1 hour', 1, 3 FROM perf_sets WHERE status = 'IN_REVIEW';
+INSERT INTO workspace_export_log (client_id, account_id, template_kind, format, listing_count, exported_by, exported_at, set_count, export_scope)
+SELECT s.client_id, s.account_id, 'AMAZON_BULK', 'TXT', 1 + g % 60, s.owner_account_id, now() - (g % 90) * interval '1 day', 1 + g % 7,
+       CASE WHEN g % 3 = 0 THEN 'CHANGED' ELSE 'WHOLE' END
+FROM generate_series(1, 3000) g JOIN perf_sets s ON s.n = 1 + g % (SELECT count(*) FROM perf_sets);
+INSERT INTO workspace_dashboard_risk (client_id, project_id, account_id, listing_id, mark_key, mark, trigger_kind, trigger_version, opened_at, resolved_at, resolution)
+SELECT s.client_id, s.project_id, s.account_id, s.id, 'C:perf' || g, 'Perfmark', CASE WHEN g % 4 = 0 THEN 'WATCHLIST' ELSE 'CATALOG' END,
+       'perf-catalog-' || (g % 6), now() - (g % 90) * interval '1 day' - interval '3 days',
+       CASE WHEN g % 7 <> 0 THEN now() - (g % 90) * interval '1 day' END, CASE WHEN g % 7 <> 0 THEN 'CLEAN' END
+FROM generate_series(1, 3000) g JOIN perf_sets s ON s.n = 1 + g % (SELECT count(*) FROM perf_sets);
+INSERT INTO workspace_finding_verdict (client_id, listing_id, account_id, input_hash, finding_position, pack_id, rule_id, marketplace, source, finding_level,
+                                       analysis_version, verdict, created_at, updated_at)
+SELECT s.client_id, s.id, s.owner_account_id, repeat('c', 64), g, 'listing-rules', 'title_length', 'AMAZON', 'RULE', 'warning', repeat('d', 64),
+       CASE WHEN g % 4 = 0 THEN 'FALSE_POSITIVE' ELSE 'CORRECT' END, now() - (g % 80) * interval '1 day', now() - (g % 80) * interval '1 day'
+FROM generate_series(1, 2000) g JOIN perf_sets s ON s.n = 1 + g % (SELECT count(*) FROM perf_sets) WHERE s.owner_account_id IS NOT NULL;
+ANALYZE workspace_review;
+ANALYZE workspace_export_log;
+ANALYZE workspace_dashboard_risk;
+SQL
 fi
 
 echo "seed-perf-data: done in $(( $(date +%s) - start )) s" >&2
