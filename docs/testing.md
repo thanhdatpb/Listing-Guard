@@ -134,6 +134,234 @@ Install Playwright in the session (`python3 -m pip install playwright pillow`), 
   `scripts/capture-workspace-screens.py` takes the pictures, and with `LG_AXE_PATH` (a copy of axe-core installed for the session, never in the repository) every page of the run is also checked with axe.
 - Measuring: `scripts/seed-perf-data.sh --exported`, then `scripts/measure-console-pages.sh` (the rows `workspace-changes` and `workspace-family-export-dialog-65`).
 
+## Máy Windows + Docker Desktop
+
+Everything below was run on 2026-11-30 at `7a5c1e8` on Windows 11 Pro with Docker Desktop 29.9.3 (12 CPUs and 9.7 GiB for Docker), Temurin 21, Git 2.55
+(`core.autocrlf=true`), Python 3.14 and Node 26. The shell is **Git Bash**. `<thư mục repo>` is the repository folder; `<thư mục tạm ngoài repo>` is a folder
+outside it for logs, pictures, npm packages and settings. Nothing in this section writes a file into the repository except build output (`target/`).
+
+Set these once in every Git Bash window used below:
+
+```bash
+cd "<thư mục repo>"
+SCRATCH="<thư mục tạm ngoài repo>"        # Git Bash form of the path
+APP_PORT=8099
+DB_PORT=54329
+mkdir -p "$SCRATCH/logs"
+```
+
+Docker Desktop must be running. `psql`, `pwsh` and a system-wide Playwright are not needed.
+
+### Build and the full test run
+
+```bash
+unset LG_TEST_JDBC_URL LG_TEST_JDBC_USER LG_TEST_JDBC_PASSWORD      # Testcontainers, not a local database
+./mvnw -B -fae -Dmaven.test.failure.ignore=true verify > "$SCRATCH/logs/verify.log" 2>&1
+grep -E '<<< (FAILURE|ERROR)!|BUILD ' "$SCRATCH/logs/verify.log"
+./mvnw -B -pl contract-tools verify
+PYTHONUTF8=1 python scripts/check-doc-links.py
+git status --porcelain
+```
+
+With `maven.test.failure.ignore` every module runs and Maven prints `BUILD SUCCESS` **even when tests fail**: read the `FAILURE` and `ERROR` lines. Before a
+commit, the rule of [CLAUDE.md](../CLAUDE.md) is still the plain `./mvnw -B verify`. The full run took 26 minutes, 23 of them in `api`.
+
+**Baseline of 2026-11-30:** 4,193 tests, 5 failures, 4 errors, 20 skipped (the opt-in browser and measurement tests). Three of the errors came from a file left
+over in `docs/api/baseline/` on that machine, not from the repository; after it was removed `contract-tools` passed 105 of 105. Every test of
+[what still needs Docker](#without-docker-what-still-needs-it) ran and passed with Testcontainers, `ImageChecksDisabledIntegrationTest` included. The other six
+failed again when run on their own, in the working copy and in clean exports.
+
+**Since the golden fix of the same day (PR #173)** a full run on this setup has **4 known failures**, the ones of the table below that are not the golden tests:
+4,195 tests, 3 failures, 1 error, 20 skipped. Any other failure is new.
+
+| Test | Cause | Where it passes |
+| --- | --- | --- |
+| `SheetReaderTest.anEntryThatExpandsPastTheEntryLimit…`, `TemplateRequirementsMeasureTest` | **Windows, in main code:** `XlsxReader` creates the temporary file of a workbook above 1 MiB with POSIX permissions, which Windows refuses. The same happens in the running application: such an upload is answered "the file is damaged". | Linux (command below) |
+| `ConsoleClassicExplicitGoldenTest`, `ConsoleClassicWorkspaceGoldenTest` (`theMenuAndTheHomeAreThoseOfMain`) | **Any system, fixed in PR #173:** the week labels of the chart (`dd/MM`) and its week rows move every Monday, and `ConsoleClassicGoldenBase.sameWeek` did not replace them. `ConsoleClassicGoldenDatesTest` guards it. | everywhere since #173 |
+| `ConsoleCssLayersTest.theBundleIsTheFilesJoined…` | CRLF checkout: the test normalizes the files to LF, the served bundle keeps CRLF. | an LF checkout |
+| `PodProfilesTest.shippedVersionsAreImmutable…` | A working copy made before `.gitattributes` asked for LF: `api/src/main/resources/pod/*.json` are still CRLF on disk. | a fresh clone |
+
+The two sheet tests on Linux, from a clean export, with a Maven repository of their own:
+
+```bash
+mkdir -p "$SCRATCH/linux/src" "$SCRATCH/linux/m2"
+git -c core.autocrlf=false -c core.eol=lf archive HEAD | tar -x -C "$SCRATCH/linux/src"
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(cygpath -w "$SCRATCH/linux/src"):/w" -v "$(cygpath -w "$SCRATCH/linux/m2"):/root/.m2" -w /w \
+  maven:3.9-eclipse-temurin-21 mvn -B -ntp -pl workspace-sheets -am '-Dtest=SheetReaderTest,TemplateRequirementsMeasureTest' \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+Both `core.autocrlf=false` and `core.eol=lf` are needed for an LF export; the first alone still writes CRLF.
+
+### Browser tests on this setup
+
+```bash
+python -m pip install --user playwright pillow
+python -m playwright install chromium
+npm install --prefix "$SCRATCH/axe" --no-fund --no-audit axe-core
+
+T='ListingPageBrowserIntegrationTest,FamilyBrowserIntegrationTest,VariationsBrowserIntegrationTest,TemplateRequirementsBrowserIntegrationTest'
+LG_RUN_WORKSPACE_BROWSER=1 LG_WORKSPACE_SCREENSHOTS="$(cygpath -w "$SCRATCH/screens")" \
+  ./mvnw -B -pl api -am "-Dtest=$T" -Dsurefire.failIfNoSpecifiedTests=false test
+
+# the same with axe-core
+LG_RUN_WORKSPACE_BROWSER=1 LG_WORKSPACE_SCREENSHOTS="$(cygpath -w "$SCRATCH/screens-axe")" \
+  LG_AXE_PATH="$(cygpath -w "$SCRATCH/axe/node_modules/axe-core/axe.min.js")" \
+  ./mvnw -B -pl api -am "-Dtest=$T" -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+On 2026-11-30 the four tests passed both times (74 pictures). Only the screens of the variations and of the template requirements call axe; the tests of the
+listing page and of the family page do not. A passing run prints nothing about axe in the Maven log; pointing `LG_AXE_PATH` at a missing file makes
+`VariationsBrowserIntegrationTest` fail, which shows that the check runs. The tests call `python` on Windows (`LG_WORKSPACE_PYTHON` overrides it).
+
+### The application, as a person uses it
+
+`powershell -File scripts/demo-local.ps1` **does not work on this setup** at `7a5c1e8`:
+
+1. Windows PowerShell 5.1 reads the file (UTF-8 without a byte-order mark) as ANSI and stops with parse errors.
+2. It stops when the drive of the repository has less than 5 GB free.
+3. Its seed step runs `admin demo seed` with the Console on: without `SPRING_MAIL_HOST` the job does not start, and with it the job prints
+   `Demo command completed.` and **never exits** (the thread `scheduling-1` stays). Reproduced with the jar and the settings of the `admin` service; the image
+   was not built.
+
+Also, `docker-compose.yml` does not pass these flags to the `api` (or `admin`) container, so writing them in `.env.demo` changes nothing:
+`LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED`, `…_RULE_PROFILES_ENABLED`, `…_LISTING_PAGE_ENABLED`, `…_FAMILIES_ENABLED`,
+`…_FAMILIES_VARIATIONS_ENABLED`, `…_TEMPLATE_REQUIREMENTS_ENABLED`. (To pass them to Compose without changing the repository, put those six under
+`services.api.environment` in a second Compose file outside the repository and set `COMPOSE_FILE='docker-compose.yml;<Windows path of that file>'`. Only the
+merged `docker compose config` of this was checked.)
+
+Until that is fixed, run the jar on the host against a database container. The seed script accepts only a database named `lg_test_*` or `lg_perf_*`.
+
+**1. Database and settings**
+
+```bash
+docker run -d --name lg-perf-db -p 127.0.0.1:$DB_PORT:5432 \
+  -e POSTGRES_USER=listingguard -e POSTGRES_PASSWORD=listingguard -e POSTGRES_DB=lg_perf_local pgvector/pgvector:pg16
+until docker exec lg-perf-db pg_isready -h 127.0.0.1 -U listingguard -d lg_perf_local -q; do sleep 1; done
+
+cat > "$SCRATCH/app.env" <<ENV
+SERVER_ADDRESS=127.0.0.1
+SERVER_PORT=$APP_PORT
+SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:$DB_PORT/lg_perf_local
+SPRING_DATASOURCE_USERNAME=listingguard
+SPRING_DATASOURCE_PASSWORD=listingguard
+LISTING_GUARD_CONSOLE_ENABLED=true
+LISTING_GUARD_CONSOLE_COOKIE_SECURE=false
+LISTING_GUARD_CONSOLE_BASE_URL=http://127.0.0.1:$APP_PORT
+LISTING_GUARD_CONSOLE_MODE=workspace
+LISTING_GUARD_CONSOLE_DEFAULT_LOCALE=vi
+LISTING_GUARD_DEMO_ENABLED=true
+LISTING_GUARD_DEMO_CLIENT_NAME=demo
+LISTING_GUARD_DEMO_CATALOG_DIR=catalogs/demo
+LISTING_GUARD_WORKSPACE_ENABLED=true
+LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=true
+LISTING_GUARD_WORKSPACE_AUDIT_AUTO_START=true
+LISTING_GUARD_WORKSPACE_IMPORT_ROLES=ADMIN,MEMBER
+LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true
+LISTING_GUARD_WORKSPACE_RULE_PROFILES_ENABLED=true
+LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED=true
+LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED=true
+LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ENABLED=true
+LISTING_GUARD_WORKSPACE_TEMPLATE_REQUIREMENTS_ENABLED=true
+LISTING_GUARD_MULTIPART_MAX_FILE_SIZE=25MB
+LISTING_GUARD_MULTIPART_MAX_REQUEST_SIZE=60MB
+ENV
+```
+
+`SERVER_ADDRESS` matters: the `dev` profile logs sign-in links and otherwise listens on every network interface. Always open the application as
+`http://127.0.0.1`, never as `localhost` (see below).
+
+**2. Build and start** (leave it running; use a second Git Bash window, with the variables above, for the next steps)
+
+```bash
+./mvnw -B -pl api -am -DskipTests package
+( set -a; . "$SCRATCH/app.env"; set +a
+  java -Dstdout.encoding=UTF-8 -jar api/target/listing-guard-api.jar --spring.profiles.active=dev > "$SCRATCH/logs/api.log" 2>&1 )
+```
+
+Wait for `curl -sf http://127.0.0.1:$APP_PORT/health`.
+
+**3. Data**
+
+```bash
+# for measuring: 100,000 listings. For a walkthrough with a working background audit, add: --listings 300 --accounts 3 --checks 500
+docker exec -i lg-perf-db bash -s -- --host 127.0.0.1 --port 5432 --database lg_perf_local --exported < scripts/seed-perf-data.sh
+
+# optional: the demo client of admin@example.test (it has checks, but no seller account in the workspace)
+( set -a; . "$SCRATCH/app.env"; set +a
+  export SPRING_PROFILES_ACTIVE=admin SPRING_MAIL_HOST=localhost          # the mail host only lets the bean start; nothing is sent
+  java -Dstdout.encoding=UTF-8 -jar api/target/listing-guard-api.jar demo seed --weeks=6 --seed=42 --admin-email=admin@example.test \
+    > "$SCRATCH/logs/demo-seed.log" 2>&1 &
+  job=$!
+  for i in $(seq 1 300); do grep -qE 'Demo command completed|Application run failed|APPLICATION FAILED' "$SCRATCH/logs/demo-seed.log" && break; sleep 2; done
+  grep -E 'Demo command completed|Application run failed|APPLICATION FAILED' "$SCRATCH/logs/demo-seed.log"
+  kill $job )                                                             # the job does not end by itself
+
+# without the role OWNER the family and listing pages are read-only for perf-admin
+( set -a; . "$SCRATCH/app.env"; set +a; unset LISTING_GUARD_CONSOLE_ENABLED; export SPRING_PROFILES_ACTIVE=admin
+  java -Dstdout.encoding=UTF-8 -jar api/target/listing-guard-api.jar account role perf-admin@example.test OWNER )
+```
+
+Then **stop the application and start it again** (step 2 without the `package` line): the accounts that were seeded move into the default project only at
+start-up.
+
+**4. Sign in** at `http://127.0.0.1:8099/console` with `perf-admin@example.test` (families; `PERF-BIG-P` has 65 children and is the only seeded family with grid
+columns) or `admin@example.test`, then take the link from the log:
+
+```bash
+grep 'Development sign-in link' "$SCRATCH/logs/api.log" | tail -1
+```
+
+A demo account gets 404 on every Console page when `LISTING_GUARD_DEMO_ENABLED` is not `true`; that is intended. `PERF-BIG-P` is full, so "add children"
+makes nothing until a child is removed from this throwaway database. To try the `.xlsm` export, upload a workbook below 1 MiB (see the first row of the table
+above), import its rows, mark the family ready to export, then export.
+
+**5. Stop and clean up**
+
+Ctrl+C in the window of the application. When it was started in the background, stopping the shell can leave `java` running; stop it by its port:
+
+```bash
+powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort $APP_PORT -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id \$_.OwningProcess -Confirm:\$false }"
+docker rm -fv lg-perf-db                  # removes this container and its anonymous volume only
+```
+
+### Measuring the pages
+
+Do steps 1 to 3 above with the 100,000 listings (the demo seed is not needed, the role OWNER is). Before the restart of step 3, stop the background audit from
+starting by itself, or it runs while the pages are timed:
+
+```bash
+sed -i 's/^LISTING_GUARD_WORKSPACE_AUDIT_AUTO_START=true$/LISTING_GUARD_WORKSPACE_AUDIT_AUTO_START=false/' "$SCRATCH/app.env"
+```
+
+Run nothing else heavy, then:
+
+```bash
+docker exec lg-perf-db psql -U listingguard -d lg_perf_local -c 'DELETE FROM console_login_rate_limit' -c 'ANALYZE'
+scripts/measure-console-pages.sh --url http://127.0.0.1:$APP_PORT --log "$SCRATCH/logs/api.log" --runs 20 --csv "$SCRATCH/logs/pages.csv"
+```
+
+Measure twice and report both runs. A sign-in link is limited to 5 per e-mail in 15 minutes, hence the `DELETE` (a table of this throwaway database). The rows
+`workspace-listing` and `workspace-listing-from-list` answer 302 when the families are on (an Amazon parent or child redirects to the family page), so the
+single-listing page is the `workspace-listing-etsy*` rows; `history` answers 404 in the workspace Console mode. Finish with step 5. The numbers of this
+machine are in [deploy-readiness](deploy-readiness.md#windows--docker-desktop-số-đo-ngày-2026-11-30).
+
+### What is particular to Windows
+
+- **`localhost` costs about 200 ms per connection** when the server listens on IPv4 only (`curl` tries `::1` first: 210 ms to connect, 0.5 ms with
+  `127.0.0.1`). Measurements through `localhost` are wrong by that much.
+- **CRLF.** With `core.autocrlf=true` a file keeps its old line endings until Git rewrites it. `git ls-files --eol <path>` shows `i/lf w/crlf attr/text eol=lf`
+  for a stale file; `git cat-file --filters "HEAD:<path>" > "<path>"` rewrites it as a fresh checkout would.
+- **Files that cannot be deleted.** Files made by another account (for example a sandbox of a coding agent) can be writable but not deletable; `git pull`
+  or `git switch` then prints `unable to unlink old '…': Invalid argument` and stops half way. `icacls "<path>"` shows whether your own account has full
+  control. The fix is made once from an administrator PowerShell: `icacls "<repository folder>" /grant "<computer>\<user>:(OI)(CI)F" /T /C`.
+- **Python:** use `python`; `python3` is the Microsoft Store shortcut. Set `PYTHONUTF8=1` for scripts that print Vietnamese (the default is cp1252).
+- **PowerShell:** Windows PowerShell 5.1 needs a byte-order mark to read a script that has non-ASCII text.
+- **Git Bash paths:** `MSYS_NO_PATHCONV=1` for `docker` arguments that are paths inside a container; `cygpath -w` for a path a Windows program reads.
+- **No `psql`:** run SQL and `seed-perf-data.sh` inside the database container, as above.
+- **Disk:** Docker keeps images, volumes and its build cache in one virtual disk file that grows and does not shrink by itself. Check `docker system df` and
+  the free space of that drive before a build of an image.
+
 ## Documentation links
 
 `docs/check-doc-links.ps1` (PowerShell) and `python3 scripts/check-doc-links.py` (Linux) check that every relative link, image and `<source>` of `README.md` and `docs/**/*.md` exists.
