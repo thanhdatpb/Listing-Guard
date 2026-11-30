@@ -77,6 +77,9 @@ first_etsy="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/wor
 # the big family of the seed (ADR-069): a parent and 65 children; its page is the page of the family, and a child's address goes there
 first_family="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?q=PERF-BIG-P&view=family" | sed -n 's#.*href="\(/console/workspace/families/[0-9a-f-]*\)[?"].*#\1#p' | head -1)"
 last_page="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?view=family" | sed -n 's/.*class="lg-small lg-text-muted">[^<]* \([0-9]*\)<\/span>.*/\1/p' | head -1)"
+# the "Template requirements" tab (ADR-071): the first template of the accounts page that has the link (the flag of ADR-071 on); in the seed this is a
+# template with no Excel file, so the tab shows its columns without values read from a file
+first_requirements="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace/accounts" | sed -n 's#.*href="\(/console/workspace/templates/[0-9a-f-]*/requirements\)["?].*#\1#p' | head -1)"
 PAGES=(
   "home|/console|800"
   "workspace-list|/console/workspace|500"
@@ -95,6 +98,7 @@ PAGES=(
   "workspace-family-65|${first_family:-/console/workspace}|600"
   "workspace-changes|/console/workspace/changes|500"
   "workspace-family-export-dialog-65|/console/workspace/families/export?member=${first_family##*/}|1000"
+  "workspace-template-requirements|${first_requirements:-/console/workspace/accounts}|0"
   "workspace-accounts|/console/workspace/accounts|0"
   "history|/console/history|0"
   "stats|/console/stats|0"
