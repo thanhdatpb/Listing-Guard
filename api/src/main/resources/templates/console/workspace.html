@@ -7,7 +7,7 @@
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
     <script type="module" th:src="@{/console/js/selection.js(v=${assetVersion})}"></script>
-    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script><script type="module" th:if="${familyRows != null}" th:src="@{/console/js/family-list.js(v=${assetVersion})}"></script><link rel="stylesheet" th:if="${familyRows != null}" th:href="@{/console/css/pages/workspace-family.css(v=${assetVersion})}">
+    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script><script type="module" th:if="${familyRows != null}" th:src="@{/console/js/family-list.js(v=${assetVersion})}"></script><link rel="stylesheet" th:if="${familyRows != null}" th:href="@{/console/css/pages/workspace-family.css(v=${assetVersion})}"><script type="module" th:if="${reviewNav != null}" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script><script type="module" th:if="${reviewNav != null}" th:src="@{/console/js/review.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- The listing workspace (ADR-059), built from the component library (ADR-065): every listing of the client, with filters that work without a script (a plain GET form that htmx
@@ -30,7 +30,7 @@
     <form id="workspace-select-form" method="post" th:action="@{/console/workspace/clone}" th:unless="${rows.isEmpty() and familyRows == null}"><input type="hidden" name="family" value="1" th:if="${familyRows != null}">
         <div th:replace="~{console/components/data :: selectionBar('workspace-bulk', #{workspace.bulk.aria}, ${page.total()}, ${rows.size()}, false, ~{::bulkButtons})}"></div>
         <div th:replace="~{console/components/data :: dataTable('workspace-table', #{workspace.table.caption}, true, true, ~{::tableHead}, ~{::tableBody})}"></div>
-    </form>
+    </form><th:block th:if="${reviewNav != null and !(rows.isEmpty() and familyRows == null)}"><th:block th:replace="~{console/components/overlay :: dialogBox('review-send-dialog', #{lrv.bulk.send.dialog.title}, ~{::sendBody}, ~{::sendFoot})}"></th:block></th:block>
 
     <th:block th:unless="${rows.isEmpty() and familyRows == null}"><div th:replace="~{console/components/data :: pager('workspace-shown', ${familyRows != null} ? #{workspace.family.shown(${#strings.toString(first)}, ${#strings.toString(last)}, ${#strings.toString(page.total())})} : #{workspace.shown(${#strings.toString(first)}, ${#strings.toString(last)}, ${#strings.toString(page.total())})}, ${page.page()}, ${page.pages()}, ${prevHref}, ${nextHref}, '#workspace-results')}"></div></th:block>
     </div>
@@ -75,9 +75,12 @@
     <th:block th:fragment="bulkButtons">
         <button type="submit" class="lg-btn lg-btn--small" id="bulk-clone" th:text="${familyRows != null} ? #{workspace.family.bulk.clone} : #{workspace.bulk.clone}"></button>
         <button type="submit" class="lg-btn lg-btn--small" th:unless="${familyRows != null}" id="bulk-export" th:formaction="@{/console/workspace/export}" th:text="#{workspace.bulk.export}"></button>
-        <button type="submit" class="lg-btn lg-btn--small" th:unless="${familyRows != null}" id="bulk-ready" th:formaction="@{/console/workspace/status}" th:text="#{workspace.bulk.ready}"></button>
-        <th:block th:if="${reviewNav != null}"><button type="submit" class="lg-btn lg-btn--small" id="bulk-review" th:formaction="@{/console/workspace/review/send}" th:text="#{lrv.bulk.send}"></button></th:block><span class="lg-small lg-text-muted" th:text="${familyRows != null} ? #{workspace.family.bulk.hint} : #{workspace.bulk.hint}"></span>
+        <button type="submit" class="lg-btn lg-btn--small" th:unless="${familyRows != null or reviewEverywhere == true}" id="bulk-ready" th:formaction="@{/console/workspace/status}" th:text="#{workspace.bulk.ready}"></button>
+        <th:block th:if="${reviewNav != null}"><button type="button" class="lg-btn lg-btn--small" id="bulk-review" data-dialog-open="review-send-dialog" th:text="#{lrv.bulk.send}"></button><noscript><button type="submit" class="lg-btn lg-btn--small" th:formaction="@{/console/workspace/review/send}" th:text="#{lrv.bulk.send}"></button></noscript></th:block><span class="lg-small lg-text-muted" th:text="${familyRows != null} ? (${reviewNav != null} ? #{lrv.list.hint.family} : #{workspace.family.bulk.hint}) : #{workspace.bulk.hint}"></span>
     </th:block>
+    <!--/* what the confirmation of sending the chosen rows says and its button, with the count filled in as it opens (review.js) */-->
+    <th:block th:fragment="sendBody"><p id="review-send-count" data-checked-count="listing" data-checked-form="workspace-select-form" aria-live="polite" th:attr="data-template=${familyRows != null} ? #{lrv.bulk.send.sets('{n}')} : #{lrv.bulk.send.rows('{n}')}" th:text="${familyRows != null} ? #{lrv.bulk.send.sets(0)} : #{lrv.bulk.send.rows(0)}"></p><p class="lg-text-muted" th:text="#{lrv.bulk.send.dialog.text}"></p></th:block>
+    <th:block th:fragment="sendFoot"><button type="submit" form="workspace-select-form" class="lg-btn lg-btn--primary" id="review-send-confirm" data-checked-confirm data-busy th:formaction="@{/console/workspace/review/send}" th:attr="data-template=${familyRows != null} ? #{lrv.bulk.send.confirm.sets('{n}')} : #{lrv.bulk.send.confirm.rows('{n}')}" th:text="${familyRows != null} ? #{lrv.bulk.send.confirm.sets(0)} : #{lrv.bulk.send.confirm.rows(0)}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
     <th:block th:fragment="tableHead">
         <th:block th:if="${familyRows != null}"><tr th:replace="~{console/workspace-families :: head}"></tr></th:block><tr th:unless="${familyRows != null}">
             <th th:replace="~{console/components/data :: selectAllHeader}"></th>

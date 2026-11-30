@@ -289,6 +289,10 @@ public class ConsoleWorkspaceController {
         model.addAttribute("reexport", listings.needsReexport(actor.clientId(), items.stream().map(ListingSummary::id).toList()));
         model.addAttribute("page", page);
         model.addAttribute("sellerAccounts", sellerAccounts);
+        if (review() != null) {
+            // ADR-072: where every account here is reviewed, "ready to export" is no action of this list
+            model.addAttribute("reviewEverywhere", review().allRequired(actor, sellerAccounts));
+        }
         model.addAttribute("owners", emails);
         model.addAttribute("statuses", statuses);
         model.addAttribute("filterAccount", filter.accountId() == null ? "" : filter.accountId().toString());

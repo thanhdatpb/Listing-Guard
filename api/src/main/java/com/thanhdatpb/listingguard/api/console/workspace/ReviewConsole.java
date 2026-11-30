@@ -83,6 +83,13 @@ public class ReviewConsole {
         return rules.visibleProjects(actor).stream().anyMatch(p -> ReviewTransitions.requiredBy(rules.storedSettings(actor, p.id())));
     }
 
+    /** Whether every one of these accounts is in a project that asks for a review: then a list of them marks nothing "ready to export". From the grants, no statement. */
+    public boolean allRequired(Actor actor, java.util.Collection<com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount> accounts) {
+        var rules = access.projects();
+        return !accounts.isEmpty() && accounts.stream()
+                .allMatch(a -> a.projectId() != null && ReviewTransitions.requiredBy(rules.storedSettings(actor, a.projectId())));
+    }
+
     /** The statuses a filter offers. */
     public List<ListingStatus> statusChoices(Actor actor) {
         return anyRequired(actor) ? Arrays.asList(ListingStatus.values()) : ListingStatus.classic();

@@ -92,7 +92,7 @@
         </div>
     </section>
 
-    <th:block th:replace="~{console/workspace-fragments :: release}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: release}"></th:block><div class="lg-section" id="review-slot" th:if="${rv != null}"><th:block th:replace="~{console/review-fragments :: panel(${rv}, 'listing')}"></th:block></div>
 
     <div class="lg-listing__layout">
         <div class="lg-listing__main">
@@ -183,7 +183,7 @@
         <th:block th:replace="~{console/components/page :: stickyAside('listing-aside', #{workspace.page.aside.aria}, ~{::asideBody})}"></th:block>
     </div>
 
-    <div class="lg-section" id="review-slot" th:if="${rv != null}"><th:block th:replace="~{console/review-fragments :: panel(${rv}, 'listing')}"></th:block></div>
+    <!--/* the review of ADR-072 sits above the form, as on the page of a set: a listing sent back says so before its fields */-->
 </main>
 <div th:replace="~{console/components/overlay :: toastRegion}"></div>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>

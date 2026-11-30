@@ -113,6 +113,11 @@ class ReviewPagesIntegrationTest extends ReviewBase {
         assertThat(statusesOf(s)).containsOnly("IN_REVIEW");
         assertThat(send(s.w().reviewer(), enc(s) + "/comments", "from", "review", "listing", s.child(1).id().toString(), "column", "item_name", "body",
                 "Say the <size>").getResponse().getStatus()).isEqualTo(302);
+        // deleting a saved sentence asks first, and only who may delete one has the question
+        reviews.addSentence(actorOf(s.w().reviewer()), s.w().alpha().id(), "Name the size");
+        assertThat(page(s.w().lead(), enc(s) + "?lang=en")).contains("id=\"review-sentence-dialog\"").contains("data-confirm-detail=\"Name the size\"")
+                .contains("Delete this sentence");
+        assertThat(page(s.w().reviewer(), enc(s) + "?lang=en")).contains("Name the size").doesNotContain("review-sentence-dialog");
         Round round = waiting(s);
         assertThat(send(s.w().reviewer(), enc(s) + "/changes", "round", round.id().toString()).getResponse().getStatus()).isEqualTo(302);
 
@@ -173,11 +178,25 @@ class ReviewPagesIntegrationTest extends ReviewBase {
         String dialog = page(s.w().seller(), "/console/workspace/families/export?member=" + s.parent().id() + "&lang=en");
         assertThat(dialog).contains("id=\"fexport-held\"").contains("Not approved").contains("data-held-send").contains("/console/workspace/families/" + s.parent().id() + "#family-review");
         assertThat(page(s.w().seller(), "/console/workspace/changes?lang=en")).contains("2 rows approved · 1 not approved").contains("Changes waiting for review");
-        assertThat(page(s.w().seller(), "/console/workspace?view=family&lang=vi")).contains("Có thay đổi chờ duyệt").contains("value=\"IN_REVIEW\"").contains("id=\"bulk-review\"");
+        assertThat(page(s.w().seller(), "/console/workspace?view=family&lang=vi")).contains("Có thay đổi chờ duyệt").contains("value=\"IN_REVIEW\"").contains("id=\"bulk-review\"")
+                .contains("id=\"review-send-dialog\"").contains("data-checked-count=\"listing\"").contains("Gửi duyệt 0 bộ");
+        // every account of the reader is reviewed: "ready to export" is not offered
+        assertThat(page(s.w().seller(), "/console/workspace?view=rows&lang=en")).contains("id=\"review-send-dialog\"").contains("Send for 0 rows")
+                .doesNotContain("id=\"bulk-ready\"");
         assertThat(page(s.w().seller(), "/console/workspace/families/" + s.parent().id() + "?lang=vi")).contains("id=\"family-review-pending\"")
                 .contains("Gửi duyệt phần thay đổi (1 dòng)");
         assertThat(page(s.w().owner(), "/console/projects/" + s.w().alpha().id() + "?lang=en")).contains("name=\"review.required\"").contains("Review before export");
         assertThat(page(s.w().reviewer(), "/console/workspace?lang=vi")).contains("href=\"/console/workspace/review\"").contains("href=\"/console/workspace/notifications\"");
+
+        // once no project asks for a review, the list has nothing of it: no menu, no button, no dialog and neither script
+        for (var project : List.of(s.w().alpha(), s.w().beta())) {
+            projectStore.putSetting(s.w().client(), project.id(), com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings.REVIEW_REQUIRED_DEFINITION,
+                    "false", null);
+        }
+        nextRequest();
+        assertThat(page(s.w().seller(), "/console/workspace?view=family&lang=en")).doesNotContain("review-send-dialog").doesNotContain("bulk-review")
+                .doesNotContain("/console/js/review.js").doesNotContain("/console/js/dialog.js").doesNotContain("/console/workspace/review");
+        assertThat(page(s.w().seller(), "/console/workspace?view=rows&lang=en")).contains("id=\"bulk-ready\"");
     }
 
     @Test

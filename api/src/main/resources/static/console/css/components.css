@@ -464,6 +464,10 @@
   .lg-secret__field { flex: 1 1 18rem; width: auto; min-width: 0; font-family: var(--font-mono); font-size: 13px; }
   .lg-table td.lg-wrap { min-width: 9rem; }
   .lg-table tbody th[scope="row"].lg-rowhead { min-width: 9rem; }
+  /* the column that names the row stays in view while a wide table scrolls sideways on a narrow screen */
+  .lg-table thead th.lg-rowhead--sticky { left: 0; z-index: 2; }
+  .lg-table tbody th[scope="row"].lg-rowhead--sticky { position: sticky; left: 0; z-index: 1; background: var(--surface-1); }
+  .lg-table tbody tr:hover th[scope="row"].lg-rowhead--sticky { background: var(--surface-2); }
   /* An address in a table: one line, cut with an ellipsis; the whole of it is in the title and in the page for a screen reader. */
   .lg-table td.lg-ellip { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lg-filters .lg-select { max-width: 16rem; text-overflow: ellipsis; }

@@ -42,7 +42,7 @@
                     <li th:each="r : ${group.rows()}" th:attr="data-row-item=${r.sku()}">
                         <a class="lg-review__row" th:attr="data-row-link=${r.id()},aria-current=${r.focus()} ? 'true'" th:href="${r.inGrid()} ? ${'#row-' + r.id()} : @{${here}(row=${r.id()})}">
                             <code class="lg-code" th:text="${r.sku()}"></code>
-                            <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{workspace.role.parent}"></span>
+                            <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{lrv.role.parent}"></span>
                             <span class="lg-chip lg-chip--audit lg-chip--audit-error" th:if="${r.errors() > 0}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="#{lrv.row.errors(${r.errors()})}"></span></span>
                             <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.warnings() > 0}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{lrv.row.warnings(${r.warnings()})}"></span></span>
                             <span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${r.openComments() > 0}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-phrase"/></svg><span th:text="#{lrv.row.comments(${r.openComments()})}"></span></span>
@@ -94,9 +94,9 @@
                 <ul class="lg-threads">
                     <li class="lg-threads__item" th:each="t : ${sentences}">
                         <p th:unless="${canManageSentences}" th:text="${t.body()}"></p>
-                        <form method="post" class="lg-form" th:if="${canManageSentences}" th:action="@{${here + '/sentences/' + t.id()}}" data-busy>
+                        <form method="post" class="lg-form" th:if="${canManageSentences}" th:id="${'review-sentence-' + t.id()}" th:action="@{${here + '/sentences/' + t.id()}}" data-busy>
                             <textarea class="lg-textarea" rows="2" name="body" maxlength="500" th:attr="aria-label=#{lrv.sentence.edit}" th:text="${t.body()}"></textarea>
-                            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--small" th:text="#{lrv.sentence.change}"></button><button type="submit" class="lg-btn lg-btn--small" name="delete" value="1" th:text="#{lrv.sentence.delete}"></button></div>
+                            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--small" th:text="#{lrv.sentence.change}"></button><button type="button" class="lg-btn lg-btn--small lg-btn--destructive" data-dialog-open="review-sentence-dialog" th:attr="data-confirm-form=${'review-sentence-' + t.id()},data-confirm-detail=${t.body()}" th:text="#{lrv.sentence.delete}"></button><noscript><button type="submit" class="lg-btn lg-btn--small" name="delete" value="1" th:text="#{lrv.sentence.delete}"></button></noscript></div>
                         </form>
                     </li>
                 </ul>
@@ -127,6 +127,7 @@
     <th:block th:replace="~{console/components/overlay :: dialogBox('review-changes-dialog', #{lrv.changes}, ~{::changesBody}, ~{::changesFoot})}"></th:block>
 </th:block>
 <th:block th:replace="~{console/components/overlay :: dialogBox('review-cell-dialog', #{lrv.cell.dialog.title}, ~{::cellBody}, ~{::cellFoot})}"></th:block>
+<th:block th:if="${canManageSentences}"><th:block th:replace="~{console/components/overlay :: dialogBox('review-sentence-dialog', #{lrv.sentence.delete.title}, ~{::sentenceBody}, ~{::sentenceFoot})}"></th:block></th:block>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>
 
 <th:block th:remove="all">
@@ -134,13 +135,15 @@
         <a class="lg-btn" id="review-set-open" th:href="@{${setHref}}" th:text="#{lrv.set.open}"></a>
         <button type="button" class="lg-btn lg-btn--small" id="review-shortcuts" data-dialog-open="shortcuts-drawer" data-shortcut="?" th:text="#{workspace.page.shortcuts}"></button>
     </th:block>
+    <th:block th:fragment="sentenceBody"><blockquote class="lg-text" data-confirm-text></blockquote><p class="lg-text-muted" th:text="#{lrv.sentence.delete.text}"></p></th:block>
+    <th:block th:fragment="sentenceFoot"><button type="submit" class="lg-btn lg-btn--destructive" id="review-sentence-confirm" data-confirm-submit data-busy name="delete" value="1" th:text="#{lrv.sentence.delete.confirm}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
     <th:block th:fragment="gridHead">
         <tr><th scope="col" class="lg-fam-sku" th:text="#{workspace.col.sku}"></th><th scope="col" th:each="col : ${rv.columns()}" th:attr="data-key=${col.key()}" th:text="${col.header()}"></th></tr>
     </th:block>
     <th:block th:fragment="gridBody">
         <tr th:each="r : ${rv.grid()}" th:id="${'row-' + r.id()}" th:attr="data-row=${r.id()},data-group=${r.group()}" tabindex="-1">
             <th scope="row" class="lg-fam-sku">
-                <code class="lg-code" th:text="${r.sku()}"></code> <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{workspace.role.parent}"></span>
+                <code class="lg-code" th:text="${r.sku()}"></code> <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{lrv.role.parent}"></span>
                 <br><span class="lg-chip lg-chip--audit lg-chip--audit-info"><span th:text="${r.groupLabel()}"></span></span>
                 <br><span class="lg-small lg-text-muted" th:text="${r.basis()}"></span>
                 <br><a class="lg-cell-note" th:href="@{${here}(row=${r.id()})} + '#review-comment-form'" th:attr="data-note-row=${r.id()},data-note-column='',data-note-label=${r.sku()},data-cell-note=0,aria-label=#{lrv.row.write.aria(${r.sku()})}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-phrase"/></svg><span th:text="#{lrv.row.write}"></span></a>

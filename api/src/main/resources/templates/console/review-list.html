@@ -49,7 +49,7 @@
     <th:block th:fragment="queueHead">
         <tr>
             <th:block th:replace="~{console/components/data :: selectAllHeader}"></th:block>
-            <th scope="col" th:text="#{lrv.col.set}"></th>
+            <th scope="col" class="lg-rowhead--sticky" th:text="#{lrv.col.set}"></th>
             <th scope="col" class="lg-num" th:text="#{lrv.col.children}"></th>
             <th scope="col" class="lg-num" th:text="#{lrv.col.unapproved}"></th>
             <th scope="col" class="lg-num" th:text="#{lrv.col.warnings}"></th>
@@ -61,9 +61,9 @@
     <th:block th:fragment="queueBody">
         <tr th:each="l : ${lines}" th:id="${'queue-' + l.rootId()}" th:attr="data-selectable=${l.selectable()}">
             <td class="lg-table__select"><input type="checkbox" data-select-row name="item" th:if="${l.selectable()}" th:value="${l.item()}" th:attr="aria-label=#{lrv.col.select(${l.sku()})}"><span class="lg-sr-only" th:if="${!l.selectable()}" th:text="${l.why()}"></span></td>
-            <th scope="row" class="lg-wrap">
+            <th scope="row" class="lg-wrap lg-rowhead lg-rowhead--sticky">
                 <a th:href="@{/console/workspace/review/{id}(id=${l.rootId()})}"><code class="lg-code" th:text="${l.sku()}"></code></a>
-                <span class="lg-small lg-text-muted" th:text="${#strings.abbreviate(l.title() == null ? '' : l.title(), 60)}" th:title="${l.title()}"></span>
+                <span class="lg-small" th:text="${#strings.abbreviate(l.title() == null ? '' : l.title(), 60)}" th:title="${l.title()}"></span><br>
                 <span class="lg-small lg-text-muted" th:text="${l.account() + (l.brand() == null ? '' : ' · ' + l.brand()) + ' · ' + l.marketplace()}"></span>
             </th>
             <td class="lg-num" th:text="${l.children()}"></td>
@@ -74,8 +74,8 @@
             <td class="lg-wrap"><span th:replace="~{console/workspace-fragments :: status('in_review', #{workspace.status.in_review})}"></span><br><span class="lg-small lg-text-muted" th:if="${l.why() != null}" th:text="${l.why()}"></span></td>
         </tr>
     </th:block>
-    <th:block th:fragment="bulkBody"><p id="review-bulk-count" aria-live="polite" th:attr="data-template=#{lrv.bulk.dialog.count('{n}')}" th:text="#{lrv.bulk.dialog.count(0)}"></p><p class="lg-text-muted" th:text="#{lrv.bulk.dialog.text}"></p></th:block>
-    <th:block th:fragment="bulkFoot"><button type="submit" form="review-bulk-form" class="lg-btn lg-btn--primary" id="review-bulk-confirm" th:text="#{lrv.bulk.confirm}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
+    <th:block th:fragment="bulkBody"><p id="review-bulk-count" data-checked-count="item" data-checked-form="review-bulk-form" aria-live="polite" th:attr="data-template=#{lrv.bulk.dialog.count('{n}')}" th:text="#{lrv.bulk.dialog.count(0)}"></p><p class="lg-text-muted" th:text="#{lrv.bulk.dialog.text}"></p></th:block>
+    <th:block th:fragment="bulkFoot"><button type="submit" form="review-bulk-form" class="lg-btn lg-btn--primary" id="review-bulk-confirm" data-checked-confirm data-busy th:attr="data-template=#{lrv.bulk.confirm('{n}')}" th:text="#{lrv.bulk.confirm(0)}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
 </th:block>
 </body>
 </html>

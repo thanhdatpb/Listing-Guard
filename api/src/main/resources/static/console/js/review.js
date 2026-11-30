@@ -130,28 +130,46 @@ if (nextComment) {
   }
 }
 
-// the count the confirmation of a bulk approval names
-const bulkCount = document.getElementById('review-bulk-count');
-const bulkOpen = document.getElementById('review-bulk-open');
-if (bulkCount && bulkOpen) {
-  bulkOpen.addEventListener('click', () => {
-    const chosen = document.getElementById('review-bulk-form')?.querySelectorAll('input[name="item"]:checked').length || 0;
-    bulkCount.textContent = (bulkCount.dataset.template || '').replace('{n}', String(chosen));
-    const confirm = document.getElementById('review-bulk-confirm');
-    if (confirm) {
-      confirm.disabled = chosen === 0;
+// what a confirmation names, filled in as the button that opens it is pressed: how many boxes are ticked in the form it sends (in the sentence and on its button),
+// or the text it is about to delete and the form its button sends
+document.addEventListener('click', (event) => {
+  const opener = event.target.closest ? event.target.closest('[data-dialog-open]') : null;
+  const confirmation = opener ? document.getElementById(opener.dataset.dialogOpen) : null;
+  if (!confirmation) {
+    return;
+  }
+  const counted = confirmation.querySelector('[data-checked-count]');
+  if (counted) {
+    const boxes = document.getElementById(counted.dataset.checkedForm)?.querySelectorAll('input[type="checkbox"]:checked') || [];
+    const chosen = [...boxes].filter((box) => box.name === counted.dataset.checkedCount).length;
+    confirmation.querySelectorAll('[data-template]').forEach((element) => {
+      element.textContent = element.dataset.template.replace('{n}', String(chosen));
+    });
+    confirmation.querySelectorAll('[data-checked-confirm]').forEach((button) => {
+      button.disabled = chosen === 0;
+    });
+  }
+  const confirm = confirmation.querySelector('[data-confirm-submit]');
+  if (confirm && opener.dataset.confirmForm) {
+    confirm.setAttribute('form', opener.dataset.confirmForm);
+    const text = confirmation.querySelector('[data-confirm-text]');
+    if (text) {
+      text.textContent = opener.dataset.confirmDetail || '';
     }
-  });
-}
+  }
+});
 
-// a form that was sent cannot be sent twice: its buttons are locked once the browser has taken what they send
+// a form that was sent cannot be sent twice: its buttons are locked once the browser has taken what they send. A button marked data-busy in a form that is not
+// (the list's one form sends many things) locks only itself.
 document.addEventListener('submit', (event) => {
   const form = event.target;
-  if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-busy') || event.defaultPrevented) {
+  const pressed = event.submitter && event.submitter.hasAttribute('data-busy') ? event.submitter : null;
+  if (!(form instanceof HTMLFormElement) || (!form.hasAttribute('data-busy') && !pressed) || event.defaultPrevented) {
     return;
   }
   window.setTimeout(() => {
-    const buttons = [...form.querySelectorAll('button[type="submit"]'), ...(form.id ? document.querySelectorAll('button[form="' + form.id + '"]') : [])];
+    const buttons = !form.hasAttribute('data-busy') ? [pressed]
+      : [...form.querySelectorAll('button[type="submit"]'), ...(form.id ? document.querySelectorAll('button[form="' + form.id + '"]') : [])];
     buttons.forEach((button) => {
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
