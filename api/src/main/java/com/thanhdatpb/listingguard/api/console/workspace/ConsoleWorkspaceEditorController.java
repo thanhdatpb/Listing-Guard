@@ -60,6 +60,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @ConditionalOnExpression("${listing-guard.console.enabled:false} && ${listing-guard.workspace.enabled:false}")
 public class ConsoleWorkspaceEditorController {
 
+    /** The runs of bulk fixes (ADR-073); null while the work queue is off, and then the history says nothing of them. */
+    private com.thanhdatpb.listingguard.api.workspace.bulk.BulkRunStore bulkRuns;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBulkRuns(com.thanhdatpb.listingguard.api.workspace.bulk.BulkRunStore bulkRuns) {
+        this.bulkRuns = bulkRuns;
+    }
+
     /** One input of the editor. {@code body} is what goes between the tags of a textarea (a first line break is added: a browser drops one). */
     public record FieldView(String key, String name, String id, String header, String value, String body, boolean readOnly, boolean multiline,
                             boolean untouched, String counterMode, Integer limit, String limitText, boolean required, String requiredTip, String listId,
@@ -79,7 +87,7 @@ public class ConsoleWorkspaceEditorController {
     public record ConflictRow(String header, String base, String yours, String theirs, boolean yoursChanged, boolean theirsChanged) {
     }
 
-    public record VersionRow(long version, String kind, String status, String by, String when, boolean current, boolean restorable) {
+    public record VersionRow(long version, String kind, String status, String by, String when, boolean current, boolean restorable, String runHref) {
     }
 
     public record ChangeRow(String header, String target, String before, String after) {
@@ -585,11 +593,12 @@ public class ConsoleWorkspaceEditorController {
         List<HistoryEntry> entries = history.versions(actor.clientId(), id);
         boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
         List<VersionRow> versions = new ArrayList<>();
+        Map<Long, UUID> runs = bulkRuns == null ? Map.of() : bulkRuns.runsByVersion(actor.clientId(), id);
         for (HistoryEntry entry : entries) {
             versions.add(new VersionRow(entry.version(), messages.get("workspace.change." + entry.kind().name().toLowerCase(java.util.Locale.ROOT)),
                     labels.status(entry.status()), entry.changedBy() == null ? null : emails.get(entry.changedBy()),
                     ConsoleDates.dateTime(messages, entry.changedAt()), entry.version() == listing.version(),
-                    canEdit && entry.version() != listing.version()));
+                    canEdit && entry.version() != listing.version(), runs.containsKey(entry.version()) ? "/console/workspace/queue/runs/" + runs.get(entry.version()) : null));
         }
         long to = number(params.get("to"), listing.version());
         long from = number(params.get("from"), entries.size() > 1 ? entries.get(1).version() : listing.version());

@@ -76,7 +76,7 @@
                 <tbody>
                 <tr th:each="v : ${versions}" th:attr="data-version=${v.version()}">
                     <td class="lg-num"><span th:text="${v.version()}"></span> <span class="lg-chip lg-chip--neutral" th:if="${v.current()}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-ok"/></svg><span th:text="#{workspace.history.current}"></span></span></td>
-                    <td th:text="${v.kind()}"></td>
+                    <td th:text="${v.kind()}" th:unless="${v.runHref() != null}"></td><td th:if="${v.runHref() != null}"><span th:text="${v.kind()}"></span> <a class="lg-chip lg-chip--neutral" data-bulk-run th:href="@{${v.runHref()}}" th:text="#{bulk.history.chip}"></a></td>
                     <td th:text="${v.status()}"></td>
                     <td th:text="${v.by()}"></td>
                     <td class="lg-nowrap" th:text="${v.when()}"></td>

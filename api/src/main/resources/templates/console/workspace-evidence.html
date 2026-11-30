@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- The evidence of a finding on a page of its own: where "Bằng chứng" leads without a script. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page" id="workspace-evidence">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{evidence.heading}, subtitle=null, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+    <div class="lg-card"><th:block th:replace="~{console/components/impact :: evidencePanel(${evidence})}"></th:block></div>
+</main>
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions"><a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a></th:block>
+</th:block>
+</body>
+</html>

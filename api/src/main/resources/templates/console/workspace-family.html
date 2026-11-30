@@ -165,7 +165,7 @@
 
     </div>
 </main>
-<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div><th:block th:if="${queueNav == true}"><th:block th:replace="~{console/components/impact :: evidenceDrawer}"></th:block></th:block>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('family-cell-drawer', #{workspace.family.cell.drawer}, ~{::cellBody}, ~{::cellFoot})}"></th:block>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('family-findings-drawer', #{workspace.family.findings.drawer}, ~{::findingsBody}, null)}"></th:block>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block><th:block th:if="${fv != null}"><th:block th:replace="~{console/components/overlay :: drawerPanel('family-add-drawer', #{workspace.variations.title}, ~{::addBody}, null)}"></th:block><th:block th:replace="~{console/components/overlay :: dialogBox('family-export-dialog', #{workspace.fexport.title}, ~{::exportBody}, null)}"></th:block><th:block th:replace="~{console/components/overlay :: dialogBox('family-stop-dialog', #{workspace.variations.stop.title}, ~{::stopBody}, ~{::stopFoot})}"></th:block></th:block>

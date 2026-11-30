@@ -124,6 +124,9 @@ public final class WorkspaceModels {
     /** A refusal of the workspace; the {@code code} is the tail of a {@code workspace.error.<code>} message of the console. */
     public static class WorkspaceException extends RuntimeException {
 
+        /** The code for a listing, or what belongs to it, that the person may not see: a page answers it as "not found". */
+        public static final String UNKNOWN_LISTING = "listing.unknown";
+
         private final String code;
 
         public WorkspaceException(String code) {

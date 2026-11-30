@@ -124,6 +124,16 @@
         <pre class="lg-code" th:text="${usage['findings']}"></pre>
     </section>
 
+    <section class="lg-card lg-section" id="sg-impact" aria-labelledby="sg-impact-h">
+        <h2 class="lg-card__title" id="sg-impact-h" th:text="#{sg.impact.title}"></h2>
+        <p class="lg-text-muted" th:text="#{sg.impact.text}"></p>
+        <th:block th:replace="~{console/components/impact :: impactPreview('sg-impact-sample', ${impactSample})}"></th:block>
+        <div class="lg-section"></div>
+        <th:block th:replace="~{console/components/impact :: evidencePanel(${evidenceSample})}"></th:block>
+        <th:block th:replace="~{console/components/impact :: evidencePanel(null)}"></th:block>
+        <pre class="lg-code" th:text="${usage['impact']}"></pre>
+    </section>
+
     <section class="lg-card lg-section" id="sg-charts" aria-labelledby="sg-charts-h">
         <h2 class="lg-card__title" id="sg-charts-h" th:text="#{sg.charts.title}"></h2>
         <p class="lg-text-muted" th:text="#{sg.charts.text}"></p>

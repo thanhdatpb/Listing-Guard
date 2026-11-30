@@ -6,6 +6,26 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Risk-ordered work queue, impact preview and verified bulk fixes (ADR-073)
+
+Behind `listing-guard.workspace.queue.enabled` (`LISTING_GUARD_WORKSPACE_QUEUE_ENABLED`, default false; needs the workspace, the Console, projects, the background audit, the listing page, families and
+`families.variations`). Flag off: no bean, every new route answers 404, no page gains a link or a button, and what V70 adds stays empty (`QueueDisabledIntegrationTest`). No change to `/api/v1`, the SDK, the
+MCP server, the rules or `analysisVersion`; nothing is sent outside and nothing is written to a marketplace.
+
+- **Work queue** `/console/workspace/queue`: the work of a project grouped **by cause** (a trademark mark, a rule at ERROR or WARNING, comments and sets sent back, sets waiting for review, changes not approved,
+  approved rows not exported), ordered by a stated score (level × how exposed the listings are, plus age and size), with "why it is here". A seller starts with their own work, a lead can give sets to a person, a
+  reviewer sees the review's work. In the workspace console a seller lands on it (can be changed) and the menu shows the count of their open groups.
+- **Impact before a change**: of a group, of a bulk fix, of a new mark on a project's watchlist, of a new level of a rule. Nothing is written by any of them.
+- **Bulk fix** in three steps (choose, preview cell by cell with the new text tested, apply): replace or remove a phrase, fill an empty required column, or apply a rule's verified suggestion. One transaction per
+  set, rows changed by someone else are skipped, permission is asked per set, the review states of ADR-072 follow. The whole run can be undone for 24 hours; rows changed since are left and listed.
+- **Evidence** of a finding in a drawer (rule, source, level and why, the trademark record and watchlist entry, the template's requirement, the false positive rate and latest verdicts).
+- **Feedback was used**: a change of level of a rule keeps how many "false positive" verdicts it had; the queue lists those changes.
+- A row whose test found nothing but could not run every check is **not** called clean.
+- **Migration V70** (additive): `first_seen_at` on findings, `false_positives` on rule level events, the bulk run tables, `bulk_run_id` on listing history and family saves, the family save kinds `BULK` and
+  `UNDO`, the start page preference, two indexes. `workspace export` and `workspace purge` handle the new tables.
+- **Known limits**: applying runs inside the request (2,000 rows took 53 s on the measuring machine); a preview is kept in memory of one instance; see ADR-073.
+- `scripts/seed-perf-data.sh --queue` makes the queue's data and `scripts/measure-console-pages.sh` measures the queue.
+
 ## Local baseline on Windows with Docker Desktop
 
 Documentation and one measuring script only; no application code and no test changes.

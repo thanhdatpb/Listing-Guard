@@ -274,6 +274,11 @@ public class TrademarkCheckService {
         return tsdrStatus == null ? result : tsdrStatus.apply(result);
     }
 
+    /** What the scanner reads of a request's listing, through the marketplace's normalizer: for a count that scans only a watchlist (ADR-073 §5). Nothing is stored. */
+    public TrademarkCheckInput scanInput(CheckRequest request) {
+        return input(normalizers.get(request.marketplace()).normalize(request.listing()));
+    }
+
     /**
      * The text the scanner reads, from the normalized listing: title, tags, bullet points, description, brand and search
      * terms. The category is the Etsy category or the Amazon product type; it takes part in the hash and is not scanned.

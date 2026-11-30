@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{rules.title}"></title>
-    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: head}"></th:block><th:block th:if="${queueNav == true}"><th:block th:replace="~{console/layout :: htmxCached}"></th:block></th:block>
 </head>
 <body>
 <!-- The rule profile of one project (ADR-067): the level of every rule with where it comes from, the allowlist of trademark marks, the history and the copy of
@@ -139,7 +139,7 @@
                             <input class="lg-input" type="text" th:id="${'rs-' + r.key()}" name="reason" required th:maxlength="${reasonMax}" autocomplete="off">
                             <p class="lg-field__hint" th:text="#{rules.reason.hint}"></p>
                         </div>
-                        <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{rules.change.submit}"></button></div>
+                        <div class="lg-actions"><button type="submit" class="lg-btn" th:text="#{rules.change.submit}"></button><button type="button" class="lg-btn lg-btn--link" data-rule-impact th:if="${queueNav == true}" th:attr="hx-post=@{/console/workspace/queue/rule-impact}" hx-include="closest form" hx-swap="innerHTML" hx-disabled-elt="this" hx-target="next [data-impact-slot]" th:text="#{impact.rule.button}"></button></div><th:block th:if="${queueNav == true}"><div data-queue-region data-impact-slot aria-live="polite"></div></th:block>
                     </form>
                 </details>
             </td>

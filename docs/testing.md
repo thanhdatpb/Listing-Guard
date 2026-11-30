@@ -281,6 +281,9 @@ ENV
 
 Wait for `curl -sf http://127.0.0.1:$APP_PORT/health`.
 
+For the work queue (ADR-073) add `--queue` to the seed command below (two projects, findings, and a cause on 2,000 listings), seed into a **new** database (`--replace` on a seeded one
+takes more than ten minutes to delete), and add `LISTING_GUARD_WORKSPACE_QUEUE_ENABLED=true` to the settings. The browser demo of the queue is `QueueBrowserIntegrationTest`.
+
 **3. Data**
 
 ```bash

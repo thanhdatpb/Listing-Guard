@@ -136,6 +136,14 @@ public class ConsoleWorkspaceController {
         this.requirements = requirements;
     }
 
+    /** The work queue (ADR-073); null while it is off, and then the list has no bulk fix. */
+    private com.thanhdatpb.listingguard.api.workspace.queue.QueueService queue;
+
+    @Autowired(required = false)
+    void setQueue(com.thanhdatpb.listingguard.api.workspace.queue.QueueService queue) {
+        this.queue = queue;
+    }
+
     /** The background audit's parts (ADR-061); empty while the audit is off, and then the pages are what they were. */
     private ObjectProvider<WorkspaceAuditViews> auditViews;
     private ObjectProvider<AuditStore> auditStore;
@@ -295,6 +303,11 @@ public class ConsoleWorkspaceController {
         }
         model.addAttribute("owners", emails);
         model.addAttribute("statuses", statuses);
+        if (queue != null && familyList != null) {
+            // the bulk fix of the chosen sets (ADR-073): for whoever may fix listings of one of these projects; each set is asked again when it is written
+            model.addAttribute("queueFix", sellerAccounts.stream().map(a -> a.projectId()).filter(java.util.Objects::nonNull).distinct()
+                    .anyMatch(id -> queue.mayFix(actor, id, true)));
+        }
         model.addAttribute("filterAccount", filter.accountId() == null ? "" : filter.accountId().toString());
         model.addAttribute("filterMarketplace", filter.marketplace() == null ? "" : filter.marketplace().name());
         model.addAttribute("filterStatus", filter.status() == null ? "" : filter.status().name());

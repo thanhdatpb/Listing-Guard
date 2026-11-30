@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- The newest bulk fixes of the projects a person sees: where a run is found again, to undo it while its time lasts. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page" id="workspace-bulk-runs">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=null, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+    <th:block th:if="${lines.isEmpty()}"><th:block th:replace="~{console/components/page :: emptyState('bulk-runs-empty', 'bulk-runs-empty-title', #{bulk.runs.empty.title}, #{bulk.runs.empty.text}, null)}"></th:block></th:block>
+    <div class="lg-table-wrap" th:unless="${lines.isEmpty()}">
+        <table class="lg-table">
+            <caption class="lg-sr-only" th:text="${title}"></caption>
+            <thead><tr><th scope="col" th:text="#{bulk.runs.at}"></th><th scope="col" th:text="#{bulk.runs.who}"></th><th scope="col" th:text="#{queue.sets.project}"></th><th scope="col" th:text="#{bulk.runs.operation}"></th><th scope="col" class="lg-num" th:text="#{impact.status.rows}"></th><th scope="col" class="lg-num" th:text="#{impact.status.sets}"></th><th scope="col" th:text="#{bulk.runs.status}"></th></tr></thead>
+            <tbody>
+            <tr th:each="line : ${lines}">
+                <th scope="row"><a th:href="@{/console/workspace/queue/runs/{id}(id=${line.id})}" th:text="${line.at}"></a></th>
+                <td th:text="${line.who}"></td><td th:text="${line.project}"></td><td class="lg-wrap" th:text="${line.operation}"></td>
+                <td class="lg-num" th:text="${line.rows}"></td><td class="lg-num" th:text="${line.sets}"></td><td th:text="${line.status}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions"><a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a></th:block>
+</th:block>
+</body>
+</html>

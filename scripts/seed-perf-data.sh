@@ -17,6 +17,9 @@
 # (default listingguard), --listings N (100000), --accounts N (30), --checks N (20000), --exported, --replace, -h.
 # --exported (ADR-070) also marks the exported and live listings as exported (an `exported_hash` and a time), one in five of them as changed since, and makes the big
 # family "PERF-BIG-P" an exported family with 10 changed, 5 added and 3 stopped children: the data of the screen "changes not exported yet".
+# --queue (ADR-073) also makes the data of the work queue: two projects with the accounts shared between them (perf-admin leads both, every other person sells in both),
+# the two columns of the built-in templates mapped, one finding for every audit whose state says there is one (errors, warnings, and trademark risks of five invented
+# marks), and one more cause, the invented catalog mark "Synthetic", on 2,000 children of project "Perf Alpha": the largest preview of a bulk fix.
 # The password is read from LG_TEST_JDBC_PASSWORD (default listingguard), only for this process.
 set -euo pipefail
 
@@ -29,6 +32,7 @@ ACCOUNTS=30
 CHECKS=20000
 REPLACE=0
 EXPORTED=0
+QUEUE=0
 
 if [ -n "${LG_TEST_JDBC_URL:-}" ]; then
   # jdbc:postgresql://127.0.0.1:54329/lg_test_20261128_120519
@@ -50,6 +54,7 @@ while [ $# -gt 0 ]; do
     --accounts) ACCOUNTS="${2:?}"; shift ;;
     --checks) CHECKS="${2:?}"; shift ;;
     --exported) EXPORTED=1 ;;
+    --queue) QUEUE=1 ;;
     --replace) REPLACE=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -96,6 +101,15 @@ BEGIN
   DELETE FROM workspace_listing WHERE client_id = cid;
   DELETE FROM workspace_template WHERE client_id = cid;
   DELETE FROM workspace_account WHERE client_id = cid;
+  IF to_regclass('workspace_bulk_run') IS NOT NULL THEN
+    DELETE FROM workspace_bulk_run_row WHERE client_id = cid;
+    DELETE FROM workspace_bulk_run WHERE client_id = cid;
+    DELETE FROM workspace_queue_pref WHERE client_id = cid;
+  END IF;
+  IF to_regclass('workspace_project') IS NOT NULL THEN
+    DELETE FROM workspace_project_member WHERE client_id = cid;
+    DELETE FROM workspace_project WHERE client_id = cid;
+  END IF;
   DELETE FROM listing_check WHERE client_id = cid;
   DELETE FROM account WHERE client_id = cid;
   DELETE FROM client WHERE id = cid;
@@ -248,6 +262,50 @@ UPDATE workspace_listing l SET discontinued_at = now() - interval '1 hour'
 COMMIT;
 ANALYZE workspace_listing;
 SQL
+fi
+
+if [ "$QUEUE" -eq 1 ]; then
+  sql <<'SQL'
+BEGIN;
+-- ADR-073: two projects, the accounts shared between them; perf-admin leads both and every other person sells in both
+INSERT INTO workspace_project (client_id, name, code)
+SELECT c.id, v.name, v.code FROM client c, (VALUES ('Perf Alpha', 'PERFA'), ('Perf Beta', 'PERFB')) AS v(name, code) WHERE c.name = 'perfsynth';
+UPDATE workspace_account a SET project_id = p.id FROM client c, workspace_project p
+ WHERE c.name = 'perfsynth' AND a.client_id = c.id AND p.client_id = c.id AND p.code = CASE WHEN right(a.name, 2)::int % 2 = 0 THEN 'PERFB' ELSE 'PERFA' END;
+INSERT INTO workspace_project_member (client_id, project_id, account_id, role)
+SELECT p.client_id, p.id, u.id, CASE WHEN u.email = 'perf-admin@example.test' THEN 'LEAD' ELSE 'SELLER' END
+FROM workspace_project p JOIN client c ON c.id = p.client_id AND c.name = 'perfsynth' JOIN account u ON u.client_id = c.id;
+-- the columns of the built-in Amazon templates, so that a finding of the title has a cell (an Etsy template has the fixed columns of the editor)
+UPDATE workspace_template t SET
+       columns = '[{"index":0,"key":"item_sku","header":"item_sku"},{"index":1,"key":"item_name","header":"item_name"}]'::jsonb,
+       mapping = '{"targets":{"item_sku":"sku","item_name":"title"},"separators":{},"source":{}}'::jsonb
+  FROM client c WHERE c.id = t.client_id AND c.name = 'perfsynth' AND t.version = 1 AND t.kind = 'AMAZON_BULK';
+-- one finding for every audit whose state says there is one, found up to nine days ago
+INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, mark, message, is_new, first_seen_at)
+SELECT au.client_id, au.listing_id, 0,
+       CASE WHEN au.state = 'NEW_RISK' THEN 'trademark-risk' ELSE 'listing-rules' END,
+       CASE au.state WHEN 'NEW_RISK' THEN 'watchlist_match' WHEN 'ERROR' THEN 'title_length'
+            ELSE (ARRAY['title_repeated_words','title_all_caps','description_length'])[1 + abs(hashtext(au.listing_id::text)) % 3] END,
+       CASE au.state WHEN 'NEW_RISK' THEN 'high' WHEN 'ERROR' THEN 'error' ELSE 'warning' END,
+       CASE WHEN au.state = 'NEW_RISK' THEN 'WATCHLIST' ELSE 'RULE' END, 'title',
+       CASE WHEN au.state = 'NEW_RISK' THEN 'Perfmark ' || (1 + abs(hashtext(au.listing_id::text)) % 5) END,
+       'Synthetic finding of the performance data', au.state = 'NEW_RISK', now() - (abs(hashtext(au.listing_id::text)) % 10) * interval '1 day'
+FROM workspace_listing_audit au JOIN client c ON c.id = au.client_id AND c.name = 'perfsynth' WHERE au.state IN ('ERROR', 'WARNING', 'NEW_RISK');
+-- one cause on exactly 2,000 children of "Perf Alpha": the largest preview of a bulk fix (the word is in every synthetic title)
+INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, mark, message, is_new, first_seen_at)
+SELECT l.client_id, l.id, 1, 'trademark-risk', 'trademark_match', 'medium', 'CATALOG', 'title', 'Synthetic', 'Synthetic finding of the performance data', false, now()
+FROM workspace_listing l JOIN client c ON c.id = l.client_id AND c.name = 'perfsynth'
+JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id AND a.marketplace = 'AMAZON'
+JOIN workspace_project p ON p.id = a.project_id AND p.client_id = a.client_id AND p.code = 'PERFA'
+JOIN workspace_listing_audit au ON au.listing_id = l.id AND au.client_id = l.client_id AND au.state = 'CLEAN'
+WHERE l.parent_sku IS NOT NULL AND l.parent_sku <> 'PERF-BIG-P' ORDER BY l.sku LIMIT 2000;
+COMMIT;
+ANALYZE workspace_listing_finding;
+ANALYZE workspace_account;
+ANALYZE workspace_template;
+ANALYZE workspace_project_member;
+SQL
+  sql -At -c "SELECT 'findings ' || count(*) FROM workspace_listing_finding f JOIN client c ON c.id = f.client_id WHERE c.name = 'perfsynth'" >&2
 fi
 
 echo "seed-perf-data: done in $(( $(date +%s) - start )) s" >&2

@@ -394,6 +394,15 @@ public class ListingAuditor {
         return new Draft(kept, trademarkRan, reason, state, texts);
     }
 
+    /**
+     * The findings of one listing rule that come with a fix the rule engine has verified against the whole ruleset (ADR-014), under this run's content scope: what
+     * a bulk "apply the rule's suggestion" applies (ADR-073 §6). Nothing is stored or counted.
+     */
+    public List<Finding> verifiedFixes(Env env, Listing listing, String ruleId) {
+        RuleRun run = checks.evaluate(env.clientId, new CheckRequest(env.marketplace.name(), listing.fields()), CheckScope.content(env.scopeFields));
+        return run.findings().stream().filter(f -> f.ruleId().equals(ruleId) && f.fix() != null && f.field() != null).toList();
+    }
+
     /** The result of {@link #evaluate}: the findings (worst first), whether the trademark part ran in full and why not, the state it would give, and the text of each field. */
     public record Draft(List<NewFinding> findings, boolean trademarkRan, TrademarkReason trademarkReason, State state, Map<String, String> texts) {
     }

@@ -416,7 +416,9 @@ public class AuditStore {
      */
     public boolean save(StoredAudit audit, List<NewFinding> findings) {
         return Boolean.TRUE.equals(transactions.execute(status -> {
-            int written = jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, run_id, state, input_hash, analysis_version, "
+            // ADR-073 §3: while the work queue is on, a finding keeps the time it first appeared on its listing; read before the audit row is replaced
+            Map<String, Instant> firstSeen = keepFirstSeen ? firstSeen(audit.clientId(), audit.listingId()) : null;
+            int written =jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, run_id, state, input_hash, analysis_version, "
                     + "rules_analysis, trademark_analysis, trademark_ran, listing_version, catalog_version, watchlist_version, error_count, warning_count, "
                     + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? "
                     + "FROM workspace_listing l WHERE l.id = ? AND l.client_id = ? AND l.version = ? AND l.deleted_at IS NULL "
@@ -460,8 +462,39 @@ public class AuditStore {
                 ps.setString(17, f.suggestion());
                 ps.setBoolean(18, f.isNew());
             });
+            if (firstSeen != null) {
+                int[] at = {0};
+                jdbc.batchUpdate("UPDATE workspace_listing_finding SET first_seen_at = ? WHERE listing_id = ? AND client_id = ? AND position = ?", findings, 200,
+                        (ps, f) -> {
+                            ps.setTimestamp(1, ts(firstSeen.getOrDefault(f.identity(), audit.auditedAt())));
+                            ps.setObject(2, audit.listingId());
+                            ps.setObject(3, audit.clientId());
+                            ps.setInt(4, at[0]++);
+                        });
+            }
             return true;
         }));
+    }
+
+    /** Whether findings keep the time they first appeared: only while the work queue (ADR-073) is on, so with it off a row is exactly what it was. */
+    private boolean keepFirstSeen;
+
+    @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.queue.enabled:false}")
+    void setKeepFirstSeen(boolean keep) {
+        this.keepFirstSeen = keep;
+    }
+
+    /** When each finding of the listing's stored result first appeared, by what makes it the same finding ({@link StoredFinding#identity}). */
+    private Map<String, Instant> firstSeen(UUID clientId, UUID listingId) {
+        Map<String, Instant> found = new HashMap<>();
+        jdbc.query("SELECT f.source, f.rule_id, f.field, f.watchlist_entry, f.mark, COALESCE(f.first_seen_at, a.audited_at) AS since FROM workspace_listing_finding f "
+                + "JOIN workspace_listing_audit a ON a.listing_id = f.listing_id AND a.client_id = f.client_id WHERE f.listing_id = ? AND f.client_id = ?",
+                (RowCallbackHandler) rs -> {
+                    StoredFinding stored = new StoredFinding(0, 0, "", rs.getString("rule_id"), Level.INFO, Source.valueOf(rs.getString("source")), rs.getString("field"),
+                            null, null, rs.getString("mark"), null, null, rs.getObject("watchlist_entry", UUID.class), null, "", null, false);
+                    found.merge(stored.identity(), instant(rs.getObject("since", OffsetDateTime.class)), (a, b) -> a.isBefore(b) ? a : b);
+                }, listingId, clientId);
+        return found;
     }
 
     private static String cut(String text, int max) {

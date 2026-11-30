@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
-    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script><th:block th:if="${queueNav == true}"><th:block th:replace="~{console/layout :: htmxCached}"></th:block></th:block>
     <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/review.js(v=${assetVersion})}"></script>
 </head>
@@ -84,7 +84,7 @@
                 <p class="lg-text-muted" th:if="${rv.grid().?[!findings().isEmpty()].isEmpty()}" th:text="#{cmp.findings.none}"></p>
                 <div th:each="r : ${rv.grid()}" th:if="${!r.findings().isEmpty()}">
                     <h3 class="lg-fpanel__field"><code class="lg-code" th:text="${r.sku()}"></code></h3>
-                    <ul class="lg-plain"><li class="lg-field-findings__item" th:each="f : ${r.findings()}"><span class="lg-chip lg-chip--audit" th:classappend="${f.severity() == 'severe'} ? 'lg-chip--audit-error' : 'lg-chip--audit-warning'"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${f.severity() == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.level()}"></span></span> <a th:href="${f.href()}" data-goto-cell th:text="${f.message()}"></a></li></ul>
+                    <ul class="lg-plain"><li class="lg-field-findings__item" th:each="f : ${r.findings()}"><span class="lg-chip lg-chip--audit" th:classappend="${f.severity() == 'severe'} ? 'lg-chip--audit-error' : 'lg-chip--audit-warning'"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${f.severity() == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.level()}"></span></span> <a th:href="${f.href()}" data-goto-cell th:text="${f.message()}"></a><a class="lg-btn lg-btn--link" th:if="${f.evidence() != null}" th:href="@{${f.evidence()}}" data-dialog-open="evidence-drawer" th:attr="hx-get=@{${f.evidence()}},hx-target='#evidence-body',hx-swap='innerHTML'" th:text="#{evidence.open}"></a></li></ul>
                 </div>
             </section>
 
@@ -121,7 +121,7 @@
         </noscript>
     </div>
 </main>
-<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div><th:block th:if="${queueNav == true}"><th:block th:replace="~{console/components/impact :: evidenceDrawer}"></th:block></th:block>
 <th:block th:if="${round != null}">
     <th:block th:replace="~{console/components/overlay :: dialogBox('review-approve-dialog', #{lrv.approve.dialog.title}, ~{::approveBody}, ~{::approveFoot})}"></th:block>
     <th:block th:replace="~{console/components/overlay :: dialogBox('review-changes-dialog', #{lrv.changes}, ~{::changesBody}, ~{::changesFoot})}"></th:block>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- Step 1 of a bulk fix (ADR-073 §6): the operation and where it looks. Nothing is written until step 3. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page lg-bulk" id="workspace-bulk">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=${form.groupTitle}, crumb=${form.projectName}, trail=null, actions=null)}"></th:block>
+    <th:block th:replace="~{console/components/page :: stepper(#{bulk.steps.aria}, ${steps}, 1)}"></th:block>
+    <div class="lg-banner lg-banner--error" role="alert" th:if="${problem != null}">
+        <p th:text="${problem}"></p>
+        <form method="post" th:if="${busyToken != null}" th:action="@{/console/workspace/queue/bulk/{t}/cancel(t=${busyToken})}"><a class="lg-btn lg-btn--small" th:href="@{/console/workspace/queue/bulk/{t}(t=${busyToken})}" th:text="#{bulk.busy.open}"></a> <button type="submit" class="lg-btn lg-btn--small" th:text="#{bulk.busy.cancel}"></button></form>
+    </div>
+
+    <section class="lg-card lg-section" id="bulk-accounts" th:if="${!form.accounts.isEmpty() and (form.tooMany or !form.account.isEmpty())}">
+        <p class="lg-banner lg-banner--warning" th:if="${form.tooMany}" th:text="#{bulk.too_many.narrow(${form.count}, ${form.limit})}"></p>
+        <ul class="lg-plain lg-actions">
+            <li th:each="a : ${form.accounts}"><a class="lg-btn lg-btn--small" th:attr="aria-current=${a.value == form.account} ? 'true'"
+                th:href="@{/console/workspace/queue/bulk(project=${form.projectId},kind=${form.kind},key=${form.key},scope=${form.scope},account=${a.value})}" th:text="#{bulk.account.choice(${a.label}, ${a.count})}"></a></li>
+        </ul>
+    </section>
+
+    <form method="post" th:action="@{/console/workspace/queue/bulk/preview}" class="lg-card lg-section" id="bulk-form" th:if="${!form.tooMany}">
+        <input type="hidden" name="project" th:value="${form.projectId}"><input type="hidden" name="kind" th:value="${form.kind}"><input type="hidden" name="key" th:value="${form.key}"><input type="hidden" name="scope" th:value="${form.scope}"><input type="hidden" name="account" th:value="${form.account}">
+        <input type="hidden" name="listing" th:each="id : ${form.listings}" th:value="${id}">
+        <p><strong th:text="#{bulk.form.listings(${form.count})}"></strong></p>
+
+        <fieldset class="lg-field" id="bulk-operations">
+            <legend class="lg-field__label" th:text="#{bulk.operation.legend}"></legend>
+            <label class="lg-bulk__choice"><input type="radio" name="operation" value="REPLACE" th:checked="${values.operation == 'REPLACE'}"> <span th:text="#{bulk.operation.replace}"></span></label>
+            <label class="lg-bulk__choice"><input type="radio" name="operation" value="DELETE" th:checked="${values.operation == 'DELETE'}"> <span th:text="#{bulk.operation.delete}"></span></label>
+            <label class="lg-bulk__choice" th:if="${!form.fillColumns.isEmpty()}"><input type="radio" name="operation" value="FILL" th:checked="${values.operation == 'FILL'}"> <span th:text="#{bulk.operation.fill}"></span></label>
+            <label class="lg-bulk__choice" th:if="${form.suggestion}"><input type="radio" name="operation" value="SUGGESTION" th:checked="${values.operation == 'SUGGESTION'}"> <span th:text="#{bulk.operation.suggestion}"></span></label>
+        </fieldset>
+
+        <fieldset class="lg-field" data-operation-fields="REPLACE DELETE">
+            <legend class="lg-field__label" th:text="#{bulk.phrase.legend}"></legend>
+            <div class="lg-field"><label class="lg-field__label" for="bulk-find" th:text="#{bulk.find}"></label><input class="lg-input" type="text" id="bulk-find" name="find" maxlength="300" autocomplete="off" th:value="${values.find}"></div>
+            <div class="lg-field" data-operation-fields="REPLACE"><label class="lg-field__label" for="bulk-replacement" th:text="#{bulk.replacement}"></label><input class="lg-input" type="text" id="bulk-replacement" name="replacement" maxlength="2000" autocomplete="off" th:value="${values.replacement}"></div>
+            <label class="lg-bulk__choice"><input type="checkbox" name="wholeWord" value="1" th:checked="${values.wholeWord}"> <span th:text="#{bulk.whole_word}"></span></label>
+            <label class="lg-bulk__choice"><input type="checkbox" name="ignoreCase" value="1" th:checked="${values.ignoreCase}"> <span th:text="#{bulk.ignore_case}"></span></label>
+            <fieldset class="lg-field">
+                <legend class="lg-field__label" th:text="#{bulk.where.legend}"></legend>
+                <label class="lg-bulk__choice" th:if="${!form.kind.isEmpty()}"><input type="radio" name="where" value="cells" th:checked="${values.where != 'columns'}"> <span th:text="#{bulk.where.cells}"></span></label>
+                <label class="lg-bulk__choice"><input type="radio" name="where" value="columns" th:checked="${values.where == 'columns' or form.kind.isEmpty()}"> <span th:text="#{bulk.where.columns}"></span></label>
+                <details class="lg-disclosure" th:open="${form.kind.isEmpty() or values.where == 'columns'}">
+                    <summary th:text="#{bulk.where.pick(${form.columns.size()})}"></summary>
+                    <ul class="lg-plain lg-bulk__columns">
+                        <li th:each="c : ${form.columns}"><label><input type="checkbox" name="column" th:value="${c}" th:checked="${values.columns.contains(c)}"> <span th:text="${c}"></span></label></li>
+                    </ul>
+                </details>
+            </fieldset>
+        </fieldset>
+
+        <fieldset class="lg-field" data-operation-fields="FILL" th:if="${!form.fillColumns.isEmpty()}">
+            <legend class="lg-field__label" th:text="#{bulk.fill.legend}"></legend>
+            <div class="lg-field"><label class="lg-field__label" for="bulk-fill-column" th:text="#{bulk.fill.column}"></label>
+                <select class="lg-select" id="bulk-fill-column" name="fillColumn" data-fill-column><option th:each="c : ${form.fillColumns}" th:value="${c}" th:selected="${c == values.column}" th:text="${c}"></option></select></div>
+            <div class="lg-field"><label class="lg-field__label" for="bulk-fill-value" th:text="#{bulk.fill.value}"></label>
+                <input class="lg-input" type="text" id="bulk-fill-value" name="value" maxlength="2000" autocomplete="off" th:value="${values.value}" th:attr="list=${form.fillColumns.isEmpty() ? null : 'bulk-values-0'},aria-describedby='bulk-fill-hint'">
+                <p class="lg-field__hint" id="bulk-fill-hint" th:text="#{bulk.fill.hint}"></p></div>
+            <datalist th:each="c, it : ${form.fillColumns}" th:id="${'bulk-values-' + it.index}" th:attr="data-column=${c}"><option th:each="v : ${form.values.get(c)}" th:value="${v}"></option></datalist>
+        </fieldset>
+
+        <p class="lg-text-muted" data-operation-fields="SUGGESTION" th:if="${form.suggestion}" th:text="#{bulk.suggestion.hint}"></p>
+
+        <div class="lg-actions">
+            <button type="submit" class="lg-btn lg-btn--primary" id="bulk-preview" data-busy th:text="#{bulk.preview.button(${form.count})}"></button>
+            <a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

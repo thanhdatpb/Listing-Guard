@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- Step 2 of a bulk fix: what it would change, cell by cell, with the test of the new text of each row; rows and sets can be taken out; the impact stands right above the
+     button of step 3. While the preview is made the page shows how far it is and stays usable. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page lg-bulk" id="workspace-bulk-preview">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=${preview != null} ? ${operationText} : null, crumb=null, trail=null, actions=null)}"></th:block>
+    <th:block th:replace="~{console/components/page :: stepper(#{bulk.steps.aria}, ${steps}, 2)}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <th:block th:if="${gone}">
+        <th:block th:replace="~{console/components/page :: emptyState('bulk-gone', 'bulk-gone-title', #{bulk.gone.title}, #{workspace.error.bulk.gone}, ~{::backActions})}"></th:block>
+    </th:block>
+    <th:block th:if="${running}">
+        <th:block th:replace="~{console/queue-fragments :: bulkProgress}"></th:block>
+        <noscript><p><a class="lg-btn" th:href="@{/console/workspace/queue/bulk/{t}(t=${token})}" th:text="#{bulk.progress.reload}"></a></p></noscript>
+        <form method="post" th:action="@{/console/workspace/queue/bulk/{t}/cancel(t=${token})}"><button type="submit" class="lg-btn" th:text="#{bulk.busy.cancel}"></button></form>
+    </th:block>
+    <div class="lg-banner lg-banner--error" role="alert" th:if="${failed != null}"><p th:text="${failed}"></p><a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.failed.retry}"></a></div>
+    <div class="lg-banner lg-banner--info" role="status" th:if="${applied != null}"><p th:text="#{workspace.error.bulk.applied}"></p><a class="lg-btn" th:href="@{/console/workspace/queue/runs/{r}(r=${applied})}" th:text="#{bulk.run.open}"></a></div>
+
+    <th:block th:if="${preview != null and applied == null}">
+        <p class="lg-text-muted lg-small" id="bulk-shown" th:text="${shownText}"></p>
+        <form method="post" th:action="@{/console/workspace/queue/bulk/{t}/select(t=${token})}" id="bulk-select" th:attr="hx-post=@{/console/workspace/queue/bulk/{t}/select(t=${token})},hx-target='#bulk-apply',hx-swap='outerHTML',hx-trigger='change'">
+            <input type="hidden" name="page" th:value="${page}">
+            <section class="lg-card lg-section lg-bulk__set" th:each="set, at : ${preview}" th:attr="aria-labelledby='bulk-set-' + ${at.index},data-unit=${set.unit}">
+                <div class="lg-bulk__sethead">
+                    <h2 class="lg-card__title" th:id="${'bulk-set-' + at.index}"><code class="lg-code" th:text="${set.family}"></code> <span class="lg-text-muted lg-small" th:text="${set.account + ' · ' + set.status}"></span></h2>
+                    <span th:if="${set.selectable}">
+                        <button type="submit" class="lg-btn lg-btn--small" name="include" th:value="${set.chosen} ? 'false' : 'true'" th:attr="formaction=@{/console/workspace/queue/bulk/{t}/select(t=${token},set=${set.unit},page=${page})},hx-disinherit='*'" th:text="${set.chosen} ? #{bulk.set.exclude} : #{bulk.set.include}"></button>
+                    </span>
+                </div>
+                <div class="lg-table-wrap">
+                    <table class="lg-table lg-table--dense lg-bulk__rows">
+                        <caption class="lg-sr-only" th:text="#{bulk.rows.caption(${set.family})}"></caption>
+                        <thead><tr><th scope="col" class="lg-table__select" th:text="#{bulk.col.chosen}"></th><th scope="col" th:text="#{workspace.col.sku}"></th><th scope="col" th:text="#{bulk.col.changes}"></th><th scope="col" th:text="#{bulk.col.check}"></th></tr></thead>
+                        <tbody>
+                        <tr th:each="row : ${set.rows}" th:attr="data-listing=${row.listingId}">
+                            <td class="lg-table__select"><th:block th:if="${row.selectable}"><input type="hidden" name="shown" th:value="${row.listingId}"><input type="checkbox" name="keep" th:value="${row.listingId}" th:checked="${row.chosen}" th:attr="aria-label=#{bulk.row.keep(${row.sku})}"></th:block></td>
+                            <th scope="row"><a th:href="@{${row.href}}"><code class="lg-code" th:text="${row.sku}"></code></a> <span class="lg-text-muted lg-small" th:if="${row.parent}" th:text="#{workspace.role.parent}"></span></th>
+                            <td class="lg-wrap">
+                                <dl class="lg-impact__cells" th:if="${!row.cells.isEmpty()}">
+                                    <th:block th:each="c : ${row.cells}">
+                                        <dt th:text="${c.header}"></dt>
+                                        <dd><span class="lg-sr-only" th:text="#{cmp.diff.before}"></span><del class="lg-impact__old" th:text="${c.before.isEmpty()} ? #{cmp.diff.empty} : ${c.before}"></del> <span class="lg-sr-only" th:text="#{cmp.diff.after}"></span><ins class="lg-impact__new" th:text="${c.after.isEmpty()} ? #{cmp.diff.empty} : ${c.after}"></ins></dd>
+                                    </th:block>
+                                </dl>
+                            </td>
+                            <td class="lg-wrap">
+                                <span class="lg-chip lg-chip--audit" th:classappend="${row.severity == 'severe'} ? 'lg-chip--audit-error' : (${row.severity == 'success'} ? 'lg-chip--audit-clean' : (${row.severity == 'caution'} ? 'lg-chip--audit-warning' : 'lg-chip--audit-info'))"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${row.severity == 'severe' ? '#lg-i-risk-severe' : row.severity == 'success' ? '#lg-i-ok' : row.severity == 'caution' ? '#lg-i-warn' : '#lg-i-unchecked'}"/></svg><span th:text="${row.result}"></span></span>
+                                <p class="lg-small lg-text-muted" th:if="${row.reason != null}" th:text="${row.reason}"></p>
+                                <th:block th:if="${!row.fresh.isEmpty()}"><p class="lg-small"><strong th:text="#{bulk.row.new}"></strong></p>
+                                    <ul class="lg-plain lg-small"><li class="lg-field-findings__item" th:each="f : ${row.fresh}"><span class="lg-chip lg-chip--audit" th:classappend="${f.severity == 'severe'} ? 'lg-chip--audit-error' : 'lg-chip--audit-warning'"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${f.severity == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.level}"></span></span> <span th:text="${f.message}"></span></li></ul></th:block>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <noscript><button type="submit" class="lg-btn" th:text="#{bulk.select.save}"></button></noscript>
+        </form>
+        <nav class="lg-actions lg-section" th:if="${pages > 1}" th:aria-label="#{cmp.pager.aria}">
+            <a class="lg-btn lg-btn--small" rel="prev" th:if="${page > 0}" th:href="@{/console/workspace/queue/bulk/{t}(t=${token},page=${page - 1})}" th:text="#{cmp.pager.previous}"></a>
+            <span class="lg-small lg-text-muted" th:text="#{cmp.pager.page(${#strings.toString(page + 1)}, ${#strings.toString(pages)})}"></span>
+            <a class="lg-btn lg-btn--small" rel="next" th:if="${page + 1 < pages}" th:href="@{/console/workspace/queue/bulk/{t}(t=${token},page=${page + 1})}" th:text="#{cmp.pager.next}"></a>
+        </nav>
+        <th:block th:replace="~{console/queue-fragments :: apply}"></th:block>
+    </th:block>
+</main>
+<th:block th:remove="all">
+    <th:block th:fragment="backActions"><a class="lg-btn lg-btn--primary" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a></th:block>
+</th:block>
+</body>
+</html>

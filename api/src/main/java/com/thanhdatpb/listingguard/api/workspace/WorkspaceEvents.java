@@ -20,6 +20,14 @@ public final class WorkspaceEvents {
         }
     }
 
+    /** A bulk fix or its undo wrote these listings of one account (ADR-073): they are audited in the queue, after the commit, as one run. */
+    public record ListingsChanged(UUID clientId, UUID accountId, List<UUID> listingIds, UUID actorId) {
+
+        public ListingsChanged {
+            listingIds = List.copyOf(listingIds);
+        }
+    }
+
     /** One listing was saved by a person (the editor of a later change). It is audited at once, in the same request. */
     public record ListingSaved(UUID clientId, UUID listingId) {
     }

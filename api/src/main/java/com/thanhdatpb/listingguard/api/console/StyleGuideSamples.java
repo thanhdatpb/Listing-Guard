@@ -93,6 +93,28 @@ public class StyleGuideSamples {
                 List.of(title, bullet), 3);
     }
 
+    /** What a change would do, with invented figures and one invented row (ADR-073). */
+    public com.thanhdatpb.listingguard.api.console.workspace.QueueViews.ImpactView impact() {
+        return new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.ImpactView(messages.get("sg.impact.headline"),
+                List.of(new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.Figure("clean", messages.get("impact.figure.clean"), "35", "success"),
+                        new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.Figure("findings", messages.get("impact.figure.findings"), "2", "caution"),
+                        new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.Figure("new_risk", messages.get("impact.figure.new_risk"), "1", "severe"),
+                        new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.Figure("sets", messages.get("impact.figure.sets"), "5", "note")),
+                List.of(new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.StatusLine(messages.get("sg.impact.status"), 5, 37)),
+                List.of(messages.get("sg.impact.note")),
+                List.of(new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.SampleRow("SG-0001", messages.get("sg.impact.account"), null,
+                        messages.get("sg.impact.result"), "success", List.of(new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.CellView(
+                                messages.get("sg.diff.title"), messages.get("sg.diff.title.before"), messages.get("sg.diff.title.after"))))));
+    }
+
+    /** Why a finding is what it is, with invented facts (ADR-073). */
+    public com.thanhdatpb.listingguard.api.console.workspace.QueueViews.EvidenceView evidence() {
+        var rule = new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.Fact(messages.get("evidence.rule.id"), "quantity_conflict", null);
+        var level = new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.Fact(messages.get("evidence.rule.level"), messages.get("reaudit.level.warning"), null);
+        return new com.thanhdatpb.listingguard.api.console.workspace.QueueViews.EvidenceView(messages.get("sg.impact.evidence.title"), null, null,
+                messages.get("sg.findings.message.1"), List.of(rule, level), List.of(), List.of(), List.of(), messages.get("evidence.rate.none", 90), List.of());
+    }
+
     /** A cell of the grid, as the gridCell component takes it (ADR-072). */
     public record Cell(String id, String name, String value, boolean changed, boolean editable, String mark, String markLabel, String markText) {
     }

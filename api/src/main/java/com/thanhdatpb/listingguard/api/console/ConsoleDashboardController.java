@@ -40,6 +40,29 @@ public class ConsoleDashboardController {
         this.auditCard = card;
     }
 
+    /** The work queue (ADR-073): where a person who sells starts in the workspace console; absent while it is off. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.queue.QueueService> queue;
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess> workspaceAccess;
+    private ConsoleMode mode;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setQueue(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.queue.QueueService> queue,
+                  org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess> workspaceAccess, ConsoleMode mode) {
+        this.queue = queue;
+        this.workspaceAccess = workspaceAccess;
+        this.mode = mode;
+    }
+
+    /** Whether opening the console takes this person to the queue: in the workspace console, a seller who did not choose the home page and did not ask for it. */
+    private boolean opensInQueue(ConsoleUser user, String view) {
+        var service = queue == null ? null : queue.getIfAvailable();
+        if (service == null || mode == null || !mode.workspace() || view != null) {
+            return false;
+        }
+        var access = workspaceAccess.getIfAvailable();
+        return access != null && access.actor(user).map(service::opensHere).orElse(false);
+    }
+
     public ConsoleDashboardController(PlanService plans, ConsoleHomeService home, ReauditService reaudit,
                                       CapabilitiesService capabilities, ConsolePilot pilot, ConsoleAccountRoles roles,
                                       RoleHomeService roleHome) {
@@ -54,8 +77,11 @@ public class ConsoleDashboardController {
 
     @GetMapping({"/console", "/console/"})
     public String dashboard(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "days", required = false) String days,
-                            Model model, HttpServletResponse response) {
+                            @RequestParam(name = "view", required = false) String view, Model model, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (opensInQueue(user, view)) {
+            return "redirect:/console/workspace/queue";
+        }
         var card = auditCard == null ? null : auditCard.getIfAvailable();
         if (card != null) {
             model.addAttribute("auditHome", card.of(user).orElse(null));

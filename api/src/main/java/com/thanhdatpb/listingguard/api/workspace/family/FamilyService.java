@@ -140,6 +140,15 @@ public class FamilyService {
      */
     @Transactional
     public SaveResult save(Actor actor, UUID rootId, List<RowInput> inputs) {
+        return save(actor, rootId, inputs, "SAVE", true);
+    }
+
+    /**
+     * The same, recorded as a save of {@code kind} (ADR-073: {@code BULK}, a bulk fix) and, without {@code announce}, leaving the caller to tell the audit once of
+     * all it wrote.
+     */
+    @Transactional
+    public SaveResult save(Actor actor, UUID rootId, List<RowInput> inputs, String kind, boolean announce) {
         Family seen = require(actor, rootId);
         listings.lockAccount(seen.accountId());
         Family family = load(actor.clientId(), seen.accountId(), seen.parentSku()).orElseThrow(() -> new WorkspaceException("listing.unknown"));
@@ -192,7 +201,7 @@ public class FamilyService {
             return new SaveResult(null, 0, unchanged, false);
         }
         UUID root = family.rootId();
-        UUID saveId = store.startSave(actor.clientId(), family.accountId(), family.parentSku(), root, "SAVE", null, actor.accountId());
+        UUID saveId = store.startSave(actor.clientId(), family.accountId(), family.parentSku(), root, kind, null, actor.accountId());
         boolean reverted = false;
         Map<UUID, Long> versions = new HashMap<>();
         members.forEach((id, member) -> versions.put(id, member.version()));
@@ -217,7 +226,7 @@ public class FamilyService {
         for (RowInput input : changed) {
             Listing stored = members.get(input.listingId());
             try {
-                editor.save(actor, stored.id(), versions.get(stored.id()), input.typed(), saveId);
+                editor.save(actor, stored.id(), versions.get(stored.id()), input.typed(), saveId, announce);
             } catch (WorkspaceException e) {
                 if ("forbidden".equals(e.code())) {
                     throw e;

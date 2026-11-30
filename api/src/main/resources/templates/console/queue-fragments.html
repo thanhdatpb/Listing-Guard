@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The parts of the work queue and of the bulk fix that htmx swaps (ADR-073). The pages include the same fragments, so a page without a script shows the same. -->
+
+<!-- The audit at work: why and how far, asked for every few seconds while it runs (the answer carries HX-Refresh once nothing runs). -->
+<div th:fragment="auditProgress" id="queue-progress" class="lg-banner lg-banner--info lg-section" role="status" aria-live="polite" th:if="${progress != null}"
+     th:attr="hx-get=@{/console/workspace/queue/progress} + '?' + ${progressQuery},hx-trigger='every 3s',hx-swap='outerHTML'">
+    <div class="lg-banner__body">
+        <p th:text="${progress.text}"></p>
+        <progress class="lg-coverage__bar" th:value="${progress.done}" th:max="${progress.total}" th:attr="aria-label=#{queue.progress.aria}"></progress>
+    </div>
+</div>
+
+<!-- The sets of an open group, a page at a time; with "give to…" for who may. -->
+<div th:fragment="sets" th:id="${'sets-' + domId}" class="lg-queue__sets">
+    <p class="lg-text-muted" th:if="${lines.isEmpty()}" th:text="#{queue.sets.empty}"></p>
+    <form method="post" th:action="@{/console/workspace/queue/assign}" th:id="${'assign-' + domId}" th:if="${!lines.isEmpty()}">
+        <input type="hidden" name="project" th:value="${project}"><input type="hidden" name="kind" th:value="${kind}"><input type="hidden" name="key" th:value="${key}"><input type="hidden" name="scope" th:value="${scope}">
+        <div class="lg-table-wrap">
+            <table class="lg-table lg-table--dense">
+                <caption class="lg-sr-only" th:text="#{queue.sets.caption(${total})}"></caption>
+                <thead><tr>
+                    <th scope="col" class="lg-table__select" th:if="${mayAssign}"><input type="checkbox" data-select-all th:aria-label="#{cmp.table.select.page}" checked></th>
+                    <th scope="col" th:text="#{queue.sets.set}"></th><th scope="col" th:text="#{queue.sets.account}"></th><th scope="col" th:text="#{queue.sets.owner}"></th>
+                    <th scope="col" th:text="#{queue.sets.status}"></th><th scope="col" class="lg-num" th:text="#{queue.sets.rows}"></th><th scope="col" th:text="#{queue.sets.since}"></th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="line : ${lines}">
+                    <td class="lg-table__select" th:if="${mayAssign}"><input type="checkbox" name="root" th:value="${line.rootId}" data-select-row checked th:aria-label="#{queue.sets.select(${line.sku})}"></td>
+                    <th scope="row"><a th:href="@{${line.href}}"><code class="lg-code" th:text="${line.sku}"></code></a> <span class="lg-queue__title lg-text-muted lg-small" th:if="${line.title != null}" th:text="${line.title}" th:title="${line.title}"></span></th>
+                    <td th:text="${line.account}"></td>
+                    <td><span th:if="${line.owner != null}" th:text="${line.owner}"></span><span class="lg-text-muted" th:if="${line.owner == null}" th:text="#{workspace.owner.none}"></span></td>
+                    <td><span th:replace="~{console/workspace-fragments :: status(${line.statusCode}, ${line.status})}"></span></td>
+                    <td class="lg-num" th:text="${line.rows}"></td>
+                    <td class="lg-nowrap" th:text="${line.since}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <nav class="lg-actions" th:if="${pages > 1}" th:aria-label="#{cmp.pager.aria}">
+            <a class="lg-btn lg-btn--small" rel="prev" th:if="${page > 0}" th:href="@{/console/workspace/queue/sets} + '?' + ${setsQuery} + '&id=' + ${domId} + '&page=' + ${page - 1}"
+               th:attr="hx-get=@{/console/workspace/queue/sets} + '?' + ${setsQuery} + '&id=' + ${domId} + '&page=' + ${page - 1},hx-target='#sets-' + ${domId},hx-swap='outerHTML'" th:text="#{cmp.pager.previous}"></a>
+            <span class="lg-small lg-text-muted" th:text="#{cmp.pager.page(${#strings.toString(page + 1)}, ${#strings.toString(pages)})}"></span>
+            <a class="lg-btn lg-btn--small" rel="next" th:if="${page + 1 < pages}" th:href="@{/console/workspace/queue/sets} + '?' + ${setsQuery} + '&id=' + ${domId} + '&page=' + ${page + 1}"
+               th:attr="hx-get=@{/console/workspace/queue/sets} + '?' + ${setsQuery} + '&id=' + ${domId} + '&page=' + ${page + 1},hx-target='#sets-' + ${domId},hx-swap='outerHTML'" th:text="#{cmp.pager.next}"></a>
+        </nav>
+        <div class="lg-actions lg-queue__assign" th:if="${mayAssign}">
+            <button type="button" class="lg-btn" th:attr="data-dialog-open='assign-dialog-' + ${domId},data-assign-open=${domId}" th:text="#{queue.assign.open}"></button>
+        </div>
+        <dialog class="lg-dialog" th:id="${'assign-dialog-' + domId}" th:if="${mayAssign}" th:attr="aria-labelledby='assign-title-' + ${domId}">
+            <div class="lg-dialog__head"><h2 class="lg-dialog__title" th:id="${'assign-title-' + domId}" th:text="#{queue.assign.title}"></h2></div>
+            <div class="lg-dialog__body">
+                <p th:text="#{queue.assign.text}"></p>
+                <div class="lg-field">
+                    <label class="lg-field__label" th:for="${'assign-owner-' + domId}" th:text="#{queue.assign.owner}"></label>
+                    <select class="lg-select" name="owner" th:id="${'assign-owner-' + domId}" required>
+                        <option value="" th:text="#{queue.assign.choose}"></option>
+                        <option th:each="o : ${owners}" th:value="${o.value}" th:text="${o.label}"></option>
+                    </select>
+                </div>
+                <fieldset class="lg-field">
+                    <legend class="lg-field__label" th:text="#{queue.assign.which}"></legend>
+                    <label><input type="radio" name="whole" value="false" checked> <span th:attr="data-assign-count=${domId},data-template=#{queue.assign.selected('{n}')}" th:text="#{queue.assign.selected(${lines.size()})}"></span></label>
+                    <label><input type="radio" name="whole" value="true"> <span th:text="#{queue.assign.whole(${total})}"></span></label>
+                </fieldset>
+            </div>
+            <div class="lg-dialog__foot">
+                <button type="submit" class="lg-btn lg-btn--primary" th:text="#{queue.assign.confirm}"></button>
+                <button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button>
+            </div>
+        </dialog>
+    </form>
+</div>
+
+<!-- What changing a group would touch (before any operation is chosen). -->
+<div th:fragment="impact" class="lg-queue__impact">
+    <p class="lg-text-muted" th:if="${impact == null}" th:text="#{queue.sets.empty}"></p>
+    <th:block th:if="${impact != null}"><th:block th:replace="~{console/components/impact :: impactPreview('queue-impact', ${impact})}"></th:block></th:block>
+    <p class="lg-actions" th:if="${bulkHref != null}"><a class="lg-btn lg-btn--primary" th:href="@{${bulkHref}}" th:text="#{queue.card.bulk}"></a></p>
+</div>
+
+<!-- The figures of a watchlist entry or of a level of a rule, before it is saved. -->
+<div th:fragment="changeImpact" class="lg-change-impact" aria-live="polite">
+    <div class="lg-banner lg-banner--error" role="alert" th:if="${impactError != null}"><p th:text="${impactError}"></p></div>
+    <th:block th:if="${impact != null}"><th:block th:replace="~{console/components/impact :: impactPreview('change-impact', ${impact})}"></th:block></th:block>
+    <div class="lg-field" th:if="${narrowAccounts != null and !narrowAccounts.isEmpty()}">
+        <label class="lg-field__label" for="impact-account" th:text="#{impact.watch.account}"></label>
+        <select class="lg-select" id="impact-account" name="account">
+            <option th:each="a : ${narrowAccounts}" th:value="${a.value}" th:text="${a.label}"></option>
+        </select>
+    </div>
+</div>
+
+<!-- The evidence of a finding, in the drawer. -->
+<th:block th:fragment="evidence"><th:block th:replace="~{console/components/impact :: evidencePanel(${evidence})}"></th:block></th:block>
+
+<!-- The preview at work. -->
+<div th:fragment="bulkProgress" id="bulk-progress" class="lg-card lg-section" role="status" aria-live="polite"
+     th:attr="hx-get=@{/console/workspace/queue/bulk/{t}/progress(t=${token})},hx-trigger='every 1s',hx-swap='outerHTML'">
+    <p th:text="${progress.text}"></p>
+    <progress class="lg-coverage__bar" th:value="${progress.done}" th:max="${progress.total}" th:attr="aria-label=#{bulk.progress.aria}"></progress>
+</div>
+
+<!-- The step that applies: what the chosen rows would do, and right under it the button that says how much it writes. -->
+<div th:fragment="apply" id="bulk-apply" class="lg-bulk__apply" aria-live="polite">
+    <th:block th:replace="~{console/components/impact :: impactPreview('bulk-impact', ${impact})}"></th:block>
+    <div class="lg-actions lg-bulk__applybar">
+        <button type="button" class="lg-btn lg-btn--primary" id="bulk-apply-open" data-dialog-open="bulk-apply-dialog" th:disabled="${applyRows == 0}" th:text="${applyLabel}"></button>
+        <a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a>
+    </div>
+    <dialog class="lg-dialog" id="bulk-apply-dialog" aria-labelledby="bulk-apply-dialog-title">
+        <div class="lg-dialog__head"><h2 class="lg-dialog__title" id="bulk-apply-dialog-title" th:text="${applyLabel}"></h2></div>
+        <div class="lg-dialog__body"><p th:text="${applyConfirm}"></p></div>
+        <div class="lg-dialog__foot">
+            <form method="post" th:action="@{/console/workspace/queue/bulk/{t}/apply(t=${token})}">
+                <button type="submit" class="lg-btn lg-btn--primary" id="bulk-apply-confirm" data-busy th:disabled="${applyRows == 0}" th:text="${applyLabel}"></button>
+            </form>
+            <button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button>
+        </div>
+    </dialog>
+</div>
+</body>
+</html>

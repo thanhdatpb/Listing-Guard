@@ -1042,3 +1042,29 @@ Gửi duyệt nhiều bộ từ danh sách, và xoá một mẫu góp ý, đều
 ![Trang duyệt có khác biệt](images/console/workspace-review-set-diff-light.png)
 ![Bộ cần sửa phía seller](images/console/workspace-review-set-sent-back-light.png)
 
+## 22. Việc cần làm, sửa hàng loạt và bằng chứng (ADR-073)
+
+Bật bằng `LISTING_GUARD_WORKSPACE_QUEUE_ENABLED=true`, cùng workspace, Console, projects, rà nền, trang listing, bộ sản phẩm và `families.variations`. Mặc định tắt.
+
+**Việc cần làm** (`/console/workspace/queue`) gộp việc theo **nguyên nhân**, không theo listing: một nhãn trademark (kèm nguồn: ai thêm vào watchlist, khi nào, hoặc phiên bản catalog), một rule đang là Lỗi hoặc Cảnh báo, góp ý và bộ Cần sửa, bộ Chờ duyệt, thay đổi chờ duyệt, và phần đã duyệt chưa xuất. Mỗi thẻ ghi số bộ, số child, người phụ trách, tuổi và trạng thái; **Vì sao ở đây** nêu từng phần của điểm. Công thức ở ADR-073 §4: mức rủi ro × trạng thái (đang bán, đã xuất đứng trước) + tuổi + số child.
+
+- **Seller** thấy việc của mình; chuyển sang "Cả project" thì chỉ xem. **Lead/Owner** xem cả project, và **Giao cho…** cả nhóm hoặc vài bộ (tối đa 200 bộ một lần, lịch sử ghi ai đổi). **Reviewer** thấy góp ý và bộ chờ duyệt.
+- Ở chế độ `workspace`, seller mở Console vào thẳng trang này; đổi ở cuối trang. Số cạnh mục menu là số nhóm của mình.
+- Sau khi watchlist, catalog hay rule đổi, trang báo đang rà lại bao nhiêu listing và tự tải lại khi xong.
+- Khối **Thay đổi từ phản hồi**: rule nào đổi mức trong 30 ngày sau khi có phản hồi Báo nhầm.
+
+**Trước khi lưu.** Trang Watchlist của project có nút **Xem số listing bị ảnh hưởng** khi thêm nhãn. Hồ sơ rule có **Xem tác động** cho mức mới của một rule. Hai nút này chỉ đếm, không lưu.
+
+**Sửa hàng loạt** (từ một nhóm, hoặc chọn bộ trên danh sách theo bộ):
+
+1. **Chọn thao tác**: thay cụm từ, xoá cụm từ, điền cột bắt buộc đang trống, hoặc áp gợi ý của rule. Mặc định chỉ sửa ô dính phát hiện; có thể chọn cột. Không bao giờ sửa SKU, parent SKU, parent/child, người phụ trách hay lệnh của file.
+2. **Xem trước**: từng ô trước và sau, kết quả kiểm lại từng dòng (Sạch; Không có phát hiện, chưa kiểm đủ; hoặc còn phát hiện), phát hiện mới nếu có. Bỏ chọn được từng dòng hoặc cả bộ. Tác động nằm ngay trên nút áp dụng. Xem trước không ghi gì. Tối đa 2.000 listing một lượt; mỗi người một lượt xem trước đang chạy.
+3. **Áp dụng**: mỗi bộ ghi trong một giao dịch riêng. Dòng người khác vừa sửa, hoặc bộ không có quyền, bị bỏ qua và nêu lý do. Bộ đang chờ duyệt về Nháp; dòng đã duyệt bị đổi phải duyệt lại. Lượt rất lớn mất tới khoảng một phút; đừng đóng trang.
+
+**Hoàn tác cả lượt** trong 24 giờ, từ trang kết quả (người tạo lượt, hoặc Lead/Owner). Dòng chưa ai sửa tiếp được đưa về bản trước (thành một phiên bản mới); dòng đã sửa tiếp được liệt kê và giữ nguyên. Khi các bộ đủ điều kiện, trang kết quả có **Xuất phần đã đổi**. Người dùng tự tải file lên sàn.
+
+**Bằng chứng.** Mỗi phát hiện ở hàng đợi, trang bộ, trang listing và trang duyệt có liên kết **Bằng chứng**: rule, nguồn, mức và lý do; với trademark là nhãn, serial, trạng thái, nhóm và liên kết tra cứu chính thức nếu có (catalog không lưu chủ sở hữu và ngày nộp); mục watchlist; yêu cầu của template; tỉ lệ Báo nhầm và phản hồi gần nhất. Trademark ở đây là cảnh báo tham khảo, không phải kết luận pháp lý.
+
+![Việc cần làm](images/console/workspace-queue-work-light.png)
+![Xem trước một lượt sửa](images/console/workspace-queue-preview-light.png)
+![Bằng chứng của một phát hiện](images/console/workspace-queue-evidence-light.png)

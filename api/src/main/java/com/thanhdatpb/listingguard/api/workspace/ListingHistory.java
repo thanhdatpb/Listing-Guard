@@ -101,6 +101,15 @@ public class ListingHistory {
      */
     @Transactional
     public Restored restore(Actor actor, UUID listingId, long version, long expectedVersion) {
+        return restore(actor, listingId, version, expectedVersion, null, true);
+    }
+
+    /**
+     * The same as one listing of a save of a family ({@code familySaveId}: the caller moves the set itself) and without telling the audit of it on its own when
+     * {@code announce} is false: the undo of a bulk fix (ADR-073).
+     */
+    @Transactional
+    public Restored restore(Actor actor, UUID listingId, long version, long expectedVersion, UUID familySaveId, boolean announce) {
         Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
@@ -139,7 +148,7 @@ public class ListingHistory {
         if (ordered.equals(listing.data())) {
             throw new WorkspaceException("restore.same");
         }
-        ListingEditor.Saved saved = editor.write(actor, listing, template, account, ordered, ChangeKind.RESTORE, expectedVersion);
+        ListingEditor.Saved saved = editor.write(actor, listing, template, account, ordered, ChangeKind.RESTORE, expectedVersion, familySaveId, announce);
         return new Restored(saved.listing(), dropped);
     }
 

@@ -76,7 +76,7 @@
                     <p class="lg-fentry__source lg-text-muted lg-small"><span th:text="${item.sourceLabel}"></span><span th:if="${item.ruleSource != null}" th:text="${' · ' + item.ruleSource}"></span></p>
                     <p class="lg-fentry__note lg-text-muted lg-small" th:if="${item.levelNote != null}" th:text="${item.levelNote}"></p>
                     <p class="lg-fentry__suggestion" th:if="${item.suggestion != null and !item.suggestion.isBlank()}"><span class="lg-text-muted" th:text="#{cmp.findings.suggestion}"></span> <span th:text="${item.suggestion}"></span></p>
-                    <th:block th:if="${feedback and item.target != null}"><div th:replace="~{console/feedback :: widget(${item.target})}"></div></th:block>
+                    <th:block th:if="${feedback and item.target != null}"><div th:replace="~{console/feedback :: widget(${item.target})}"></div></th:block><p class="lg-fentry__evidence" th:if="${item.evidence != null}"><a class="lg-btn lg-btn--link" th:href="@{${item.evidence}}" data-dialog-open="evidence-drawer" th:attr="hx-get=@{${item.evidence}},hx-target='#evidence-body',hx-swap='innerHTML'" th:text="#{evidence.open}"></a></p>
                 </div>
             </li>
         </ul>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{watchlist.title}"></title>
-    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: head}"></th:block><th:block th:if="${watchImpact == true}"><th:block th:replace="~{console/layout :: htmxCached}"></th:block></th:block>
 </head>
 <body>
 <!-- The watchlist (ADR-031, ADR-042): the client's own marks. Every account reads it; only an administrator changes it. The add form and
@@ -115,8 +115,8 @@
                 </div>
                 <div class="lg-actions">
                     <button type="submit" class="lg-btn lg-btn--primary" th:text="${form.id == null} ? #{watchlist.form.add.submit} : #{watchlist.form.save.submit}"></button>
-                    <a class="lg-btn" th:href="@{/console/watchlist} + ${pq1}" th:text="#{watchlist.form.cancel}"></a>
-                </div>
+                    <a class="lg-btn" th:href="@{/console/watchlist} + ${pq1}" th:text="#{watchlist.form.cancel}"></a><button type="button" class="lg-btn" id="watch-impact-open" th:if="${watchImpact == true and form.id == null}" th:attr="hx-post=@{/console/workspace/queue/watchlist-impact}" hx-include="closest form" hx-swap="innerHTML" hx-disabled-elt="this" hx-target="#watch-impact" hx-indicator="#watch-impact-loading" th:text="#{impact.watch.button}"></button>
+                </div><th:block th:if="${watchImpact == true and form.id == null}"><span th:replace="~{console/components/page :: loadingIndicator('watch-impact-loading', #{impact.loading})}"></span><div id="watch-impact" data-queue-region aria-live="polite"></div></th:block>
             </form>
         </section>
 

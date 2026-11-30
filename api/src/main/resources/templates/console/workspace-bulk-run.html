@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- Step 3: what a bulk fix did, row by row, the export of what changed where its sets may go, and the undo of the whole run while its time lasts. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page lg-bulk" id="workspace-bulk-run" th:attr="data-audit-pending=${auditPending}">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=${operationText}, crumb=${projectName}, trail=null, actions=~{::headerActions})}"></th:block>
+    <th:block th:replace="~{console/components/page :: stepper(#{bulk.steps.aria}, ${steps}, 4)}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <p id="bulk-run-facts"><span th:text="#{bulk.run.by(${who}, ${at})}"></span> <span class="lg-pill" th:text="${statusText}"></span></p>
+    <p class="lg-banner lg-banner--info" id="bulk-run-undone" th:if="${undone != null}" th:text="${undone}"></p>
+    <section class="lg-card lg-section" aria-labelledby="bulk-run-counts">
+        <h2 id="bulk-run-counts" class="lg-card__title" th:text="#{bulk.run.result(${run.rows}, ${run.sets})}"></h2>
+        <dl class="lg-impact__figures">
+            <div class="lg-impact__figure" data-figure="clean"><dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-ok"/></svg><span th:text="#{impact.figure.clean}"></span></dt><dd class="lg-num" th:text="${run.clean}"></dd></div>
+            <div class="lg-impact__figure" data-figure="incomplete" th:if="${run.rows - run.clean - run.withFindings > 0}"><dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{impact.figure.incomplete}"></span></dt><dd class="lg-num" th:text="${run.rows - run.clean - run.withFindings}"></dd></div>
+            <div class="lg-impact__figure" data-figure="findings"><dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{impact.figure.findings}"></span></dt><dd class="lg-num" th:text="${run.withFindings}"></dd></div>
+            <div class="lg-impact__figure" data-figure="skipped"><dt><span th:text="#{bulk.run.skipped.figure}"></span></dt><dd class="lg-num" th:text="${run.skipped}"></dd></div>
+        </dl>
+        <ul class="lg-plain" id="bulk-run-skipped" th:if="${!skippedReasons.isEmpty()}">
+            <li th:each="reason : ${skippedReasons}" th:text="${reason.key + ': ' + reason.value}"></li>
+        </ul>
+        <div class="lg-actions" id="bulk-run-exports" th:if="${!exports.isEmpty()}">
+            <a class="lg-btn lg-btn--primary" th:each="e : ${exports}" th:href="@{${e.href}}" th:text="${e.label}"></a>
+        </div>
+        <ul class="lg-plain lg-small" id="bulk-run-notes" th:if="${!exportNotes.isEmpty()}">
+            <li th:each="n : ${exportNotes}" th:text="${n}"></li>
+        </ul>
+        <p th:if="${auditPending}"><a class="lg-btn lg-btn--small" th:href="@{/console/workspace/queue/runs/{id}(id=${run.id})}" th:text="#{bulk.export.reload}"></a></p>
+        <div class="lg-actions" th:if="${undoable}">
+            <button type="button" class="lg-btn" id="bulk-undo-open" data-dialog-open="bulk-undo-dialog" th:text="#{bulk.undo.button}"></button>
+            <span class="lg-text-muted lg-small" th:text="#{bulk.undo.until(${undoUntil})}"></span>
+        </div>
+    </section>
+
+    <div class="lg-table-wrap lg-section">
+        <table class="lg-table lg-table--dense lg-bulk__rows lg-bulk__rows--run" id="bulk-run-rows">
+            <caption class="lg-sr-only" th:text="#{bulk.run.title}"></caption>
+            <thead><tr><th scope="col" th:text="#{workspace.col.sku}"></th><th scope="col" th:text="#{queue.sets.account}"></th><th scope="col" th:text="#{bulk.col.outcome}"></th><th scope="col" th:text="#{bulk.col.check}"></th><th scope="col" th:text="#{bulk.col.undo}"></th></tr></thead>
+            <tbody>
+            <tr th:each="line : ${lines}">
+                <th scope="row"><a th:if="${line.href != null}" th:href="@{${line.href}}"><code class="lg-code" th:text="${line.sku}"></code></a><code class="lg-code" th:if="${line.href == null}" th:text="${line.sku}"></code></th>
+                <td th:text="${line.account}"></td>
+                <td th:text="${line.outcome}"></td>
+                <td class="lg-wrap"><span class="lg-chip lg-chip--audit" th:classappend="${line.severity == 'severe'} ? 'lg-chip--audit-error' : (${line.severity == 'success'} ? 'lg-chip--audit-clean' : (${line.severity == 'caution'} ? 'lg-chip--audit-warning' : 'lg-chip--audit-info'))"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${line.severity == 'severe' ? '#lg-i-risk-severe' : line.severity == 'success' ? '#lg-i-ok' : line.severity == 'caution' ? '#lg-i-warn' : '#lg-i-unchecked'}"/></svg><span th:text="${line.detail}"></span></span></td>
+                <td th:text="${line.undo != null} ? ${line.undo} : '—'"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <th:block th:if="${pages > 1}"><th:block th:replace="~{console/components/data :: pager('bulk-run-shown', ${shownText}, ${page}, ${pages}, ${'/console/workspace/queue/runs/' + run.id + '?page=' + (page - 1)}, ${'/console/workspace/queue/runs/' + run.id + '?page=' + (page + 1)}, null)}"></th:block></th:block>
+</main>
+<dialog class="lg-dialog" id="bulk-undo-dialog" aria-labelledby="bulk-undo-title" th:if="${undoable}">
+    <div class="lg-dialog__head"><h2 class="lg-dialog__title" id="bulk-undo-title" th:text="#{bulk.undo.button}"></h2></div>
+    <div class="lg-dialog__body"><p th:text="${undoConfirm}"></p></div>
+    <div class="lg-dialog__foot">
+        <form method="post" th:action="@{/console/workspace/queue/runs/{id}/undo(id=${run.id})}"><button type="submit" class="lg-btn lg-btn--primary" id="bulk-undo-confirm" data-busy th:text="#{bulk.undo.confirm.button(${run.rows})}"></button></form>
+        <button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button>
+    </div>
+</dialog>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions"><a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a></th:block>
+</th:block>
+</body>
+</html>
