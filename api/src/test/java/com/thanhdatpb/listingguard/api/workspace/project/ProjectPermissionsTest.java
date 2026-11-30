@@ -20,15 +20,15 @@ class ProjectPermissionsTest {
     private record Row(String who, ConsoleRole role, ProjectRole member, String cells) {
     }
 
-    /** The columns: VIEW EDIT IMPORT REVIEW EXPORT OPEN_GATE MANAGE_PROJECT MANAGE_MEMBERS MANAGE_BRANDS MANAGE_ACCOUNTS CHANGE_OWNER MANAGE_WATCHLIST MANAGE_RULE_PROFILE (ADR-067: a lead and an OWNER) */
+    /** The columns: VIEW EDIT IMPORT REVIEW EXPORT OPEN_GATE MANAGE_PROJECT MANAGE_MEMBERS MANAGE_BRANDS MANAGE_ACCOUNTS CHANGE_OWNER MANAGE_WATCHLIST MANAGE_RULE_PROFILE (ADR-067: a lead and an OWNER) MANAGE_REVIEW (ADR-072: a lead and an OWNER) */
     private static final List<Row> TABLE = List.of(
-            new Row("OWNER (in no project)", ConsoleRole.OWNER, null, "Y Y Y Y Y Y Y Y Y Y Y Y Y"),
-            new Row("ADMIN (in no project)", ConsoleRole.ADMIN, null, "Y N N N N N Y Y Y Y N Y N"),
-            new Row("ADMIN who is a REVIEWER", ConsoleRole.ADMIN, ProjectRole.REVIEWER, "Y N N Y N N Y Y Y Y N Y N"),
-            new Row("MEMBER, LEAD", ConsoleRole.MEMBER, ProjectRole.LEAD, "Y Y Y Y Y Y N Y Y Y Y Y Y"),
-            new Row("MEMBER, SELLER", ConsoleRole.MEMBER, ProjectRole.SELLER, "Y O Y N O N N N N N N N N"),
-            new Row("MEMBER, REVIEWER", ConsoleRole.MEMBER, ProjectRole.REVIEWER, "Y N N Y N N N N N N N N N"),
-            new Row("MEMBER, not in the project", ConsoleRole.MEMBER, null, "N N N N N N N N N N N N N"));
+            new Row("OWNER (in no project)", ConsoleRole.OWNER, null, "Y Y Y Y Y Y Y Y Y Y Y Y Y Y"),
+            new Row("ADMIN (in no project)", ConsoleRole.ADMIN, null, "Y N N N N N Y Y Y Y N Y N N"),
+            new Row("ADMIN who is a REVIEWER", ConsoleRole.ADMIN, ProjectRole.REVIEWER, "Y N N Y N N Y Y Y Y N Y N N"),
+            new Row("MEMBER, LEAD", ConsoleRole.MEMBER, ProjectRole.LEAD, "Y Y Y Y Y Y N Y Y Y Y Y Y Y"),
+            new Row("MEMBER, SELLER", ConsoleRole.MEMBER, ProjectRole.SELLER, "Y O Y N O N N N N N N N N N"),
+            new Row("MEMBER, REVIEWER", ConsoleRole.MEMBER, ProjectRole.REVIEWER, "Y N N Y N N N N N N N N N N"),
+            new Row("MEMBER, not in the project", ConsoleRole.MEMBER, null, "N N N N N N N N N N N N N N"));
 
     private static Grant of(char cell) {
         return switch (cell) {
@@ -56,7 +56,7 @@ class ProjectPermissionsTest {
     void theColumnsOfTheTableAreTheOperationsInTheirOrder() {
         assertThat(Operation.values()).containsExactly(Operation.VIEW, Operation.EDIT, Operation.IMPORT, Operation.REVIEW, Operation.EXPORT,
                 Operation.OPEN_GATE, Operation.MANAGE_PROJECT, Operation.MANAGE_MEMBERS, Operation.MANAGE_BRANDS, Operation.MANAGE_ACCOUNTS,
-                Operation.CHANGE_OWNER, Operation.MANAGE_WATCHLIST, Operation.MANAGE_RULE_PROFILE);
+                Operation.CHANGE_OWNER, Operation.MANAGE_WATCHLIST, Operation.MANAGE_RULE_PROFILE, Operation.MANAGE_REVIEW);
     }
 
     @Test

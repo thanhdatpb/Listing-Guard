@@ -75,6 +75,10 @@
     <span class="lg-pill" th:if="${options == null or options.isEmpty()}" th:text="${currentLabel}"></span>
     <noscript><button type="submit" class="lg-btn lg-btn--small" th:if="${options != null and !options.isEmpty()}" th:text="#{cmp.filter.apply}"></button></noscript>
 </form>
+<!-- Loading indicator (ADR-072): shown while htmx waits for the answer of the element it is in (htmx puts the class htmx-request on that element). It keeps its place while it is
+     hidden, so nothing moves when it shows. id (or null); text: the sentence. A page without a script never shows it. -->
+<span class="lg-loading htmx-indicator" role="status" th:fragment="loadingIndicator(id, text)" th:id="${id}"><span class="lg-loading__spin" aria-hidden="true"></span><span th:text="${text}"></span></span>
+
 <!-- Coverage bar (ADR-071): how much of something was read or understood. id; label: its name for a screen reader; value, max: the two numbers (a native progress, so the value is
      read out); text: the sentence beside it; state: complete, partial or none, said in the word stateLabel and in the shape of the chip, never by colour alone. -->
 <div class="lg-coverage" th:fragment="coverageBar(id, label, value, max, text, state, stateLabel)" th:id="${id}" th:attr="data-state=${state}">

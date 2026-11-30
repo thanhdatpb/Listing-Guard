@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- What the pages of the review share (ADR-072): the comment threads, and where the review of a set or of a listing stands on its own page. Every word a person
+     wrote is printed with th:text. No text is written here (ADR-028). -->
+
+<!-- The threads of the comments. comments: ReviewConsole.CommentView; action: /console/workspace/review/{root id}; from: family, listing or review. -->
+<th:block th:fragment="threads(comments, action, from)">
+    <p class="lg-text-muted" id="review-no-comments" th:if="${comments.isEmpty()}" th:text="#{lrv.comments.none}"></p>
+    <ol class="lg-threads" th:unless="${comments.isEmpty()}">
+        <li class="lg-threads__item" th:each="c : ${comments}" th:id="${'comment-' + c.id()}" th:classappend="${c.resolved()} ? 'lg-threads__item--done'" th:attr="data-resolved=${c.resolved()}">
+            <div class="lg-comment__head"><span class="lg-comment__author" th:text="${c.author()}"></span> <time th:datetime="${c.iso()}" th:text="${c.at()}"></time>
+                <th:block th:if="${c.resolved()}"><span th:replace="~{console/components/page :: statusChip('success', #{lrv.comment.done})}"></span></th:block>
+                <th:block th:unless="${c.resolved()}"><span th:replace="~{console/components/page :: statusChip('warning', #{lrv.comment.open})}"></span></th:block></div>
+            <p class="lg-small lg-text-muted" th:text="${c.place()}"></p>
+            <p class="lg-comment__body" th:text="${c.body()}"></p>
+            <p class="lg-actions"><a class="lg-btn lg-btn--small" data-goto-cell th:if="${c.goHref() != null}" th:href="${c.goHref()}" th:text="#{lrv.comment.goto}"></a></p>
+            <ul class="lg-threads__replies" th:if="${!c.replies().isEmpty()}"><li th:each="r : ${c.replies()}"><div class="lg-comment__head"><span class="lg-comment__author" th:text="${r.author()}"></span> <time th:datetime="${r.iso()}" th:text="${r.at()}"></time></div><p th:text="${r.body()}"></p></li></ul>
+            <form method="post" th:if="${c.mayResolve()}" th:action="@{${action + '/comments/' + c.id() + '/resolve'}}" data-busy>
+                <input type="hidden" name="from" th:value="${from}"><input type="hidden" name="resolved" th:value="${!c.resolved()}">
+                <button type="submit" class="lg-btn lg-btn--small" th:text="${c.resolved()} ? #{lrv.comment.reopen} : #{lrv.comment.fixed}"></button>
+            </form>
+            <details class="lg-disclosure" th:if="${c.mayReply()}">
+                <summary th:text="#{lrv.comment.reply}"></summary>
+                <form method="post" class="lg-form" th:action="@{${action + '/comments'}}" data-busy>
+                    <input type="hidden" name="from" th:value="${from}"><input type="hidden" name="replyTo" th:value="${c.id()}">
+                    <textarea class="lg-textarea" rows="2" name="body" required maxlength="2000" th:attr="aria-label=#{lrv.comment.reply.label(${c.author()})}"></textarea>
+                    <button type="submit" class="lg-btn lg-btn--small" th:text="#{lrv.comment.reply.send}"></button>
+                </form>
+            </details>
+        </li>
+    </ol>
+</th:block>
+
+<!-- Where the review of a set (or of a listing on its own page) stands: what waits, the way to send it, and the comments. rv: ReviewConsole.Panel; from: family or listing. -->
+<section class="lg-card lg-section" id="family-review" aria-labelledby="family-review-heading" th:fragment="panel(rv, from)" th:with="action='/console/workspace/review/' + ${rv.rootId()}">
+    <h2 id="family-review-heading" class="lg-card__title" th:text="#{lrv.panel.title}"></h2>
+    <p class="lg-actions">
+        <th:block th:if="${rv.changesPending()}"><span th:replace="~{console/components/page :: statusChip('warning', #{lrv.chip.pending})}"></span></th:block>
+        <span id="review-waiting-rows" class="lg-num" th:text="${rv.unapproved() > 0} ? #{lrv.panel.unapproved(${rv.unapproved()}, ${rv.rowsNew()}, ${rv.rowsChanged()})} : #{lrv.panel.all.approved}"></span>
+    </p>
+    <p class="lg-text-muted" id="review-sent-by" th:if="${rv.waiting()}" th:text="#{lrv.panel.waiting(${rv.sentBy() ?: '—'}, ${rv.sentAt() ?: '—'})}"></p>
+    <div class="lg-banner lg-banner--warning" id="review-sent-back" role="status" th:if="${rv.sentBack() or rv.open() > 0}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="${rv.sentBack()} ? #{lrv.banner.sentback(${rv.open()})} : #{lrv.banner.open(${rv.open()})}"></p>
+            <p class="lg-actions" th:if="${rv.open() > 0}"><button type="button" class="lg-btn" id="review-next-comment" data-shortcut="n" hidden th:text="#{lrv.banner.next}"></button><a class="lg-btn lg-btn--link" href="#review-comments" th:text="#{lrv.banner.list}"></a></p>
+        </div>
+    </div>
+    <p class="lg-actions">
+        <a class="lg-btn lg-btn--primary" id="review-open" th:if="${rv.reviewHref() != null}" th:href="@{${rv.reviewHref()}}" th:text="#{lrv.panel.open}"></a>
+    </p>
+    <form method="post" id="review-send-form" th:if="${rv.canSend()}" th:action="@{/console/workspace/review/send}" data-busy>
+        <input type="hidden" name="from" th:value="${from}"><input type="hidden" name="id" th:value="${rv.rootId()}"><input type="hidden" name="listing" th:value="${rv.rootId()}">
+        <div class="lg-field" th:if="${rv.canOpenGate()}">
+            <label class="lg-check"><input type="checkbox" name="open" value="1"> <span th:text="#{lrv.send.open}"></span></label>
+            <input class="lg-input" type="text" name="reason" maxlength="500" autocomplete="off" th:attr="aria-label=#{workspace.family.gate.reason}" th:placeholder="#{workspace.family.gate.reason}">
+        </div>
+        <button type="submit" class="lg-btn lg-btn--primary" id="review-send" th:text="${rv.resend()} ? #{lrv.send.changes(${rv.unapproved()})} : #{lrv.send(${rv.unapproved()})}"></button>
+    </form>
+    <form method="post" id="review-withdraw-form" th:if="${rv.canTakeBack()}" th:action="@{${action + '/withdraw'}}" data-busy>
+        <input type="hidden" name="from" th:value="${from}"><button type="submit" class="lg-btn" id="review-withdraw" th:text="#{lrv.withdraw}"></button>
+    </form>
+    <div id="review-comments" aria-live="polite">
+        <h3 class="lg-fpanel__section" th:text="#{lrv.comments.title(${rv.open()})}"></h3>
+        <th:block th:replace="~{console/review-fragments :: threads(${rv.comments()}, ${action}, ${from})}"></th:block>
+    </div>
+</section>
+</body>
+</html>

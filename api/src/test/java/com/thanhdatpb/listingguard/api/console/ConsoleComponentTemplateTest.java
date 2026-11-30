@@ -55,6 +55,22 @@ class ConsoleComponentTemplateTest {
     public record Comment(String author, String role, String at, String iso, String body) {
     }
 
+    public record Cell(String id, String name, String value, boolean changed, boolean editable, String mark, String markLabel, String markText) {
+    }
+
+    public record Note(String anchor, int open, String href, String text, String aria, String row, String column) {
+    }
+
+    @Test
+    void aGridCellIsAnInputOrItsTextWithTheMarksOfFindingsCommentsAndTheDifference() {
+        String cells = case_(render("en"), "case-gridcell");
+        assertThat(cells).contains("name=\"v.row.item_name\"").contains("value=\"" + TITLE_ESCAPED + "\"").contains("list=\"dl-1\"").contains("aria-label=\"MUG item_name\"");
+        assertThat(count(cells, "<input")).isEqualTo(1);
+        assertThat(cells).contains("class=\"lg-fam-cell--severe ").contains("<del>Old &lt;i&gt;text&lt;/i&gt;</del>").contains("<div class=\"lg-fam-ro\" id=\"c-0-1\">New text</div>")
+                .contains("lg-fam-mark--severe").contains(">Error</span>").contains("id=\"cn-1\"").contains("href=\"#comment-1\"").contains("lg-cell-note--open")
+                .contains("aria-label=\"2 open comments\"").contains("data-note-column=\"item_name\"");
+    }
+
     private static final String TITLE = "<b>\"Title\" & more</b>";
     private static final String TITLE_ESCAPED = "&lt;b&gt;&quot;Title&quot; &amp; more&lt;/b&gt;";
 
@@ -93,6 +109,9 @@ class ConsoleComponentTemplateTest {
         List<ChartModel.Input> inputs = List.of(new ChartModel.Input("Checked", List.of(12L, 18L, 9L)), new ChartModel.Input("Held", List.of(2L, 5L, 1L)));
         context.setVariable("line", ChartModel.line(days, inputs));
         context.setVariable("columns", ChartModel.columns(days, inputs));
+        context.setVariable("cellEditable", new Cell("c-0-0", "v.row.item_name", TITLE, false, true, null, null, null));
+        context.setVariable("cellMarked", new Cell("c-0-1", "v.row.bullet", "New text", false, false, "severe", "Error", "Error"));
+        context.setVariable("cellNote", new Note("cn-1", 2, "#comment-1", "2", "2 open comments", "row-1", "item_name"));
         return engine.process("console-test/component-cases", context);
     }
 
@@ -122,6 +141,12 @@ class ConsoleComponentTemplateTest {
                 .contains("aria-label=\"You are here\"");
         String bare = case_(html, "case-header-bare");
         assertThat(bare).contains("<h1>").doesNotContain("lg-actions").doesNotContain("lg-page__sub").doesNotContain("lg-page__crumb").doesNotContain("lg-breadcrumb");
+    }
+
+    @Test
+    void aLoadingIndicatorIsAHiddenSentenceThatHtmxShows() {
+        assertThat(case_(render("en"), "case-loading")).contains("class=\"lg-loading htmx-indicator\"").contains("role=\"status\"").contains("id=\"load-one\"")
+                .contains("class=\"lg-loading__spin\" aria-hidden=\"true\"").contains("<span>" + TITLE_ESCAPED + "</span>");
     }
 
     @Test

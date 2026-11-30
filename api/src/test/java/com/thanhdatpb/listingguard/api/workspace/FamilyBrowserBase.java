@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ExportFormat;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Brand;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,8 +28,16 @@ abstract class FamilyBrowserBase extends ListingPageBrowserBase {
     record Family(Fixture fixture, UUID parent, List<UUID> children) {
     }
 
+    /** The runs of ADR-069 to ADR-071 show the flow without a review, which ADR-072 turns on by default; the run of the review says yes. */
+    boolean reviewAsked() {
+        return false;
+    }
+
     Family family() {
         Fixture fixture = fixture();
+        if (!reviewAsked()) {
+            store.putSetting(fixture.client().getId(), fixture.alpha().id(), ProjectSettings.REVIEW_REQUIRED_DEFINITION, "false", null);
+        }
         Brand brand = store.brands(fixture.client().getId(), fixture.alpha().id()).get(0);
         SellerAccount shop = accounts.create(fixture.client().getId(), Marketplace.AMAZON, "Amazon Alpha", "Zeta Brand", ExportFormat.XLSM, fixture.alpha().id(), brand.id());
         UUID template = UUID.randomUUID();

@@ -59,19 +59,48 @@ public class ProjectStore {
     }
 
     /** One project of a person's grants: the project, their role in it (null: none) and the project's {@code export.permission} (null: never set). */
-    public record GrantRow(Project project, ProjectRole role, String exportPermission) {
+    public record GrantRow(Project project, ProjectRole role, Map<String, String> settings, Map<UUID, String> brandCodes, int unread) {
     }
 
     /**
      * The projects of the client with what one person holds in each, in one statement (a page asks for it on every request): the project, the person's
-     * membership and the setting that decides who exports.
+     * membership, the settings of the project and the codes of its brands (the page of a family asks whether each SKU fits the pattern, ADR-070, and that must not
+     * cost a statement for each row). A pair is joined with the unit separator, which neither a setting nor a code holds.
      */
     public List<GrantRow> grantRows(UUID clientId, UUID accountId) {
-        return jdbc.query("SELECT p.*, m.role AS member_role, (SELECT s.setting_value FROM workspace_project_setting s WHERE s.project_id = p.id "
-                + "AND s.client_id = p.client_id AND s.setting_key = ?) AS export_permission FROM workspace_project p LEFT JOIN workspace_project_member m "
-                + "ON m.project_id = p.id AND m.client_id = p.client_id AND m.account_id = ? WHERE p.client_id = ? ORDER BY lower(p.name)",
-                (rs, n) -> new GrantRow(PROJECT.mapRow(rs, n), rs.getString("member_role") == null ? null : ProjectRole.valueOf(rs.getString("member_role")),
-                        rs.getString("export_permission")), ProjectSettings.EXPORT_PERMISSION, accountId, clientId);
+        // the review's count of what the person was told and did not read yet (ADR-072), only where the review exists: otherwise its table is not read
+        String unread = review ? "(SELECT count(*) FROM workspace_notification n WHERE n.recipient_id = ? AND n.read_at IS NULL AND n.client_id = p.client_id)" : "0";
+        Object[] args = review ? new Object[] {accountId, accountId, clientId} : new Object[] {accountId, clientId};
+        return jdbc.query("SELECT p.*, m.role AS member_role, " + unread + " AS unread, "
+                + "ARRAY(SELECT s.setting_key || chr(31) || s.setting_value FROM workspace_project_setting s WHERE s.project_id = p.id AND s.client_id = p.client_id) AS settings, "
+                + "ARRAY(SELECT b.id::text || chr(31) || b.code FROM workspace_brand b WHERE b.project_id = p.id AND b.client_id = p.client_id) AS brand_codes "
+                + "FROM workspace_project p LEFT JOIN workspace_project_member m ON m.project_id = p.id AND m.client_id = p.client_id AND m.account_id = ? "
+                + "WHERE p.client_id = ? ORDER BY lower(p.name)",
+                (rs, n) -> {
+                    Map<UUID, String> codes = new java.util.HashMap<>();
+                    pairs(rs.getArray("brand_codes")).forEach((id, code) -> codes.put(UUID.fromString(id), code));
+                    return new GrantRow(PROJECT.mapRow(rs, n), rs.getString("member_role") == null ? null : ProjectRole.valueOf(rs.getString("member_role")),
+                            pairs(rs.getArray("settings")), codes, rs.getInt("unread"));
+                }, args);
+    }
+
+    /** Whether the review (ADR-072) exists, set once at startup. */
+    private boolean review;
+
+    @org.springframework.beans.factory.annotation.Value("#{${listing-guard.workspace.enabled:false} && ${listing-guard.console.enabled:false} "
+            + "&& ${listing-guard.workspace.projects.enabled:false} && ${listing-guard.workspace.listing-page.enabled:false} "
+            + "&& ${listing-guard.workspace.families.enabled:false}}")
+    void setReview(boolean review) {
+        this.review = review;
+    }
+
+    private static Map<String, String> pairs(java.sql.Array array) throws java.sql.SQLException {
+        Map<String, String> found = new java.util.HashMap<>();
+        for (String pair : (String[]) array.getArray()) {
+            int at = pair.indexOf(31);
+            found.put(pair.substring(0, at), pair.substring(at + 1));
+        }
+        return found;
     }
 
     public Optional<Project> project(UUID clientId, UUID id) {

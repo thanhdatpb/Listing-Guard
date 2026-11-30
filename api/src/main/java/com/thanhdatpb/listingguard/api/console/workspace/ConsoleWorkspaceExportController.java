@@ -121,6 +121,18 @@ public class ConsoleWorkspaceExportController {
         return access.account(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     // ------------------------------------------------------------------ the form
 
     /** The first step: the account and the filter. With {@code account} the form is for that account. */
@@ -132,7 +144,8 @@ public class ConsoleWorkspaceExportController {
         UUID accountId = uuid(account);
         SellerAccount selected = accountId == null ? null : account(actor, accountId);
         // ADR-068: the page of a listing links here with its SKU and status; a status that is no status of the workspace is the default, as before
-        String chosen = WorkspaceTypes.parse(ListingStatus.class, status).map(Enum::name).orElse(ListingStatus.READY_TO_EXPORT.name());
+        String chosen = WorkspaceTypes.parse(ListingStatus.class, status).map(Enum::name).orElse(
+                selected != null && review() != null && review().required(actor, selected.id()) ? ListingStatus.APPROVED.name() : ListingStatus.READY_TO_EXPORT.name());
         fillForm(model, actor, selected, chosen, "", q == null ? "" : q.strip(), null);
         return "console/workspace-export";
     }
@@ -151,7 +164,7 @@ public class ConsoleWorkspaceExportController {
         model.addAttribute("filterOwner", owner);
         model.addAttribute("filterQuery", query);
         model.addAttribute("owners", roles.emails(actor.clientId()));
-        model.addAttribute("statuses", List.of(ListingStatus.values()).stream().map(s -> new Choice(s.name(), labels.status(s), false)).toList());
+        model.addAttribute("statuses", (review() == null ? ListingStatus.classic() : review().statusChoices(actor)).stream().map(s -> new Choice(s.name(), labels.status(s), false)).toList());
         model.addAttribute("maxListings", exports.maxListings());
         model.addAttribute("error", error != null ? error : model.getAttribute("error"));
         model.addAttribute("preview", null);

@@ -99,6 +99,9 @@ PAGES=(
   "workspace-changes|/console/workspace/changes|500"
   "workspace-family-export-dialog-65|/console/workspace/families/export?member=${first_family##*/}|1000"
   "workspace-template-requirements|${first_requirements:-/console/workspace/accounts}|0"
+  # the review (ADR-072): the queue, and the page of the first set that waits for it (the set of the seed with 65 children, when it waits)
+  "workspace-review-queue|/console/workspace/review|500"
+  "workspace-review-page-65|${first_family/families/review}|700"
   "workspace-accounts|/console/workspace/accounts|0"
   "history|/console/history|0"
   "stats|/console/stats|0"

@@ -62,6 +62,21 @@ public class FamilyService {
     private final ListingHistory history;
     private final WorkspaceFamilies store;
 
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private com.thanhdatpb.listingguard.api.workspace.ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        com.thanhdatpb.listingguard.api.workspace.ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
+    }
+
     public FamilyService(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, ListingEditor editor,
                          ListingStatusService statusService, ListingHistory history, WorkspaceFamilies store) {
         this.access = access;
@@ -181,7 +196,15 @@ public class FamilyService {
         boolean reverted = false;
         Map<UUID, Long> versions = new HashMap<>();
         members.forEach((id, member) -> versions.put(id, member.version()));
-        for (Listing member : family.members()) {
+        var review = reviewOf(actor, family.accountId());
+        List<Listing> asTheyAre = family.members();
+        if (review != null && review.withdraw(actor, asTheyAre.get(0), saveId)) {
+            // a set that waited is a draft again before its rows are written (ADR-072 §3): the versions below are the new ones
+            asTheyAre = load(actor.clientId(), family.accountId(), family.parentSku()).orElseThrow().members();
+            asTheyAre.forEach(member -> versions.put(member.id(), member.version()));
+            reverted = true;
+        }
+        for (Listing member : asTheyAre) {
             if (member.status() == ListingStatus.READY_TO_EXPORT) {
                 // the whole family goes back before its listings are written, so no listing is left ready while another is not, and the versions below are the new ones
                 if (!listings.changeStatus(actor.clientId(), member.id(), ListingStatus.DRAFT, member.version(), actor.accountId(), saveId)) {
@@ -248,6 +271,9 @@ public class FamilyService {
     @Transactional
     public StatusResult markReady(Actor actor, UUID rootId, boolean open, String reason) {
         Family seen = require(actor, rootId);
+        if (reviewOf(actor, seen.accountId()) != null) {
+            throw new WorkspaceException("review.required");
+        }
         if (seen.orphan()) {
             throw new WorkspaceException("family.orphan");
         }
@@ -301,6 +327,10 @@ public class FamilyService {
             if (!access.canEdit(actor, member.accountId(), member.ownerAccountId())) {
                 throw new WorkspaceException("forbidden");
             }
+        }
+        var review = reviewOf(actor, family.accountId());
+        if (review != null) {
+            return review.toDraft(actor, family.members().get(0));
         }
         UUID saveId = null;
         for (Listing member : family.members()) {

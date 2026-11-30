@@ -59,6 +59,18 @@ public class WorkspaceReleaseViews {
         this.access = access;
     }
 
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.ReviewHooks> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    private com.thanhdatpb.listingguard.api.workspace.ReviewHooks review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     /**
      * Adds to the model: {@code exportedAt} (a sentence, or null), {@code canRelease} (the person may change the listing), and for an Etsy listing
      * {@code etsyPanel} (the items), {@code etsyLimitsKnown}, {@code postBlocks} (why "posted" is held back, as words) and {@code postable}.
@@ -77,7 +89,12 @@ public class WorkspaceReleaseViews {
         model.addAttribute("canRelease", canRelease);
         model.addAttribute("needsReexport", release.needsReexport());
         model.addAttribute("isDraft", listing.status() == ListingStatus.DRAFT);
-        model.addAttribute("isReady", listing.status() == ListingStatus.READY_TO_EXPORT);
+        // ADR-072 §5: in a reviewed project a listing may leave when this very content was approved, whatever its status
+        var reviewHooks = review();
+        boolean ready = reviewHooks != null && reviewHooks.required(actor, account.id())
+                ? listing.contentHash().equals(reviewHooks.approvedHashes(actor.clientId(), List.of(listing.id())).get(listing.id()))
+                : listing.status() == ListingStatus.READY_TO_EXPORT;
+        model.addAttribute("isReady", ready);
         model.addAttribute("isExported", listing.status() == ListingStatus.EXPORTED);
         model.addAttribute("isEtsy", account.marketplace() == Marketplace.ETSY);
         if (account.marketplace() != Marketplace.ETSY) {
@@ -86,7 +103,7 @@ public class WorkspaceReleaseViews {
         EditorLimits limits = limits(account, listing);
         model.addAttribute("etsyPanel", panel(listing, limits));
         model.addAttribute("etsyLimitsKnown", limits != null);
-        if (listing.status() == ListingStatus.READY_TO_EXPORT) {
+        if (ready) {
             var verdict = known != null ? known : status.verdictsOf(actor.clientId(), List.of(listing)).get(listing.id());
             model.addAttribute("postBlocks", verdict.blocks().stream().map(labels::block).toList());
             model.addAttribute("postable", verdict.mayGo());

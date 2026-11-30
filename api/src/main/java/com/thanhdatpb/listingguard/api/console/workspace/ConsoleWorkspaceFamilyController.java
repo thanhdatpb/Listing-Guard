@@ -166,6 +166,18 @@ public class ConsoleWorkspaceFamilyController {
         this.variationViews = variationViews;
     }
 
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     private Actor actor(ConsoleUser user) {
         return access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
@@ -288,7 +300,12 @@ public class ConsoleWorkspaceFamilyController {
                       List<RowConflict> conflict, Map<String, String> params) {
         SellerAccount account = account(actor, family);
         FamilyVariationViews varViews = variationViews == null ? null : variationViews.getIfAvailable();
-        Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks = varViews == null ? null : varViews.marks(actor, family);
+        // ADR-072: a reviewed set reads the marks, what was approved and whether anybody wrote about it in one statement
+        ReviewConsole reviewViews = review();
+        com.thanhdatpb.listingguard.api.workspace.review.ReviewStore.PageRows reviewRows = reviewViews != null && reviewViews.required(actor, account.id())
+                ? reviewViews.read(actor, family.members()) : null;
+        Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks = varViews == null ? null
+                : reviewRows != null ? reviewRows.marks() : varViews.marks(actor, family);
         FamilyPageViews.Page page = views.build(actor, family, account, typed, drafts, params.get("focus"), marks);
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         Listing parent = family.parent();
@@ -332,6 +349,14 @@ public class ConsoleWorkspaceFamilyController {
             tabs.add(new Tab(messages.get("workspace.customize.tab"), here + "/customize", null));
         }
         model.addAttribute("fv", fv);
+        if (reviewRows != null) {
+            Map<String, String> headers = new java.util.HashMap<>();
+            page.choices().forEach(f -> headers.put(f.key(), f.header().isBlank() ? f.key() : f.header()));
+            java.util.Set<String> shownColumns = page.cols().stream().map(FamilyPageViews.Col::key).collect(java.util.stream.Collectors.toSet());
+            model.addAttribute("rv", reviewViews.panel(actor, new com.thanhdatpb.listingguard.api.workspace.review.ReviewModels.Unit(family.accountId(),
+                            family.parentSku(), parent, family.members()), reviewRows, emails, (row, column) -> headers.getOrDefault(column, column),
+                    (row, column) -> column != null && shownColumns.contains(column) ? ReviewConsole.anchor(row, column) : "row-" + row));
+        }
         model.addAttribute("pageTabs", tabs);
         model.addAttribute("focus", params.get("focus"));
         model.addAttribute("ruleFilter", params.get("rule"));
@@ -745,8 +770,8 @@ public class ConsoleWorkspaceFamilyController {
         List<SaveRow> saves = new ArrayList<>();
         for (Save save : store.saves(actor.clientId(), family.accountId(), family.parentSku(), properties.historyLimit())) {
             saves.add(new SaveRow(save.id(), messages.get("workspace.family.history.kind." + save.kind().toLowerCase(Locale.ROOT)),
-                    save.detail() == null ? null : "DRAFT".equals(save.detail()) || "READY_TO_EXPORT".equals(save.detail())
-                            ? labels.status(ListingStatus.valueOf(save.detail())) : save.detail(),
+                    save.detail() == null ? null : com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.parse(ListingStatus.class, save.detail()).map(labels::status)
+                            .orElse(save.detail()),
                     save.savedBy() == null ? null : emails.get(save.savedBy()), ConsoleDates.dateTime(messages, save.savedAt()), save.changed(), save.unchanged(),
                     here + "/history/" + save.id(), save.id().equals(saveId)));
         }

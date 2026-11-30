@@ -112,6 +112,7 @@
         <select class="lg-select" name="level" th:attr="aria-label=#{tplreq.filter.level}">
             <option th:each="c : ${filterChoices}" th:value="${c[0]}" th:text="${c[1]}" th:selected="${c[0] == filter}"></option>
         </select>
+        <th:block th:replace="~{console/components/page :: loadingIndicator('req-loading', #{tplreq.filter.loading})}"></th:block>
     </th:block>
     <th:block th:fragment="reqHead">
         <tr>

@@ -93,6 +93,27 @@ public class StyleGuideSamples {
                 List.of(title, bullet), 3);
     }
 
+    /** A cell of the grid, as the gridCell component takes it (ADR-072). */
+    public record Cell(String id, String name, String value, boolean changed, boolean editable, String mark, String markLabel, String markText) {
+    }
+
+    public record Note(String anchor, int open, String href, String text, String aria, String row, String column) {
+    }
+
+    public record GridSample(Cell cell, String label, Note note, String before) {
+    }
+
+    /** Four cells: one to type in, one with an error, one with an open comment, one that differs from the approved version. */
+    public List<GridSample> cells() {
+        return List.of(new GridSample(new Cell("sg-cell-1", "sample.title", messages.get("sg.cell.value"), false, true, null, null, null), messages.get("sg.cell.label"), null, null),
+                new GridSample(new Cell("sg-cell-2", null, messages.get("sg.cell.value"), false, false, "severe", messages.get("workspace.family.mark.severe"),
+                        messages.get("workspace.family.mark.severe.short")), messages.get("sg.cell.label"), null, null),
+                new GridSample(new Cell("sg-cell-3", null, messages.get("sg.cell.value"), false, false, null, null, null), messages.get("sg.cell.label"),
+                        new Note("sg-note-3", 2, "#sg-cell-3", "2", messages.get("sg.cell.note"), "sg", "title"), null),
+                new GridSample(new Cell("sg-cell-4", null, messages.get("sg.cell.value"), false, false, null, null, null), messages.get("sg.cell.label"), null,
+                        messages.get("sg.cell.before")));
+    }
+
     public List<Comment> comments() {
         return List.of(
                 new Comment(messages.get("sg.comment.author.1"), messages.get("sg.comment.role.1"), messages.get("sg.comment.at.1"), "2026-11-20T09:30:00Z", messages.get("sg.comment.body.1")),

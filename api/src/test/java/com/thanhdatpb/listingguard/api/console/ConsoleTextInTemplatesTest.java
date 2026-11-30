@@ -31,6 +31,7 @@ class ConsoleTextInTemplatesTest {
     private static final Path SCRIPTS = Path.of("src/main/resources/static/console");
     private static final Path CONSOLE_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/console");
     private static final Path AUDIT_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/audit");
+    private static final Path REVIEW_MAIL_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/review/ReviewMail.java");
 
     /**
      * Text that may stand in a template because it is not a sentence of ours: the identifiers the API itself uses, and a header and
@@ -191,8 +192,9 @@ class ConsoleTextInTemplatesTest {
             used.add(inTemplates.group(1));
         }
         Pattern literal = Pattern.compile("\"([a-z][a-z0-9]*(?:\\.[a-z0-9]+)+\\.?)\"");
-        // the e-mail of the workspace audit (ADR-061) is written by a class outside the console package, in the same two bundles
-        for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA)) {
+        // the e-mails of the workspace audit (ADR-061) and of the review (ADR-072) are written by classes outside the console package, in the same two bundles;
+        // of the review package only the class of the e-mail is read, since the codes of its refusals look like keys and are not
+        for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA, REVIEW_MAIL_JAVA)) {
             try (Stream<Path> paths = Files.walk(root)) {
                 for (Path source : paths.filter(path -> path.toString().endsWith(".java")).toList()) {
                     Matcher matcher = literal.matcher(read(source));

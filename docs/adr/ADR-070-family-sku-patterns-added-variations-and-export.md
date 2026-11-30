@@ -181,3 +181,9 @@ Quyền: mọi truy vấn lọc `client_id` và theo project được thấy; id
   cho 404/400 y như `main`. Trang nhân bản bằng POST không so được bằng tài khoản ADMIN của seed (không có quyền nhân bản listing của seed): phần đó chỉ có `VariationsDisabledIntegrationTest` (chế độ "theo mẫu của project" không xuất hiện).
 - **Giao diện**: ảnh trước/sau, sáng/tối, rộng 1440 / hẹp 390, VI, trạng thái rỗng, lỗi ở trường, ở [docs/images/console/](../images/console/) (`workspace-variations-*.png`). axe-core (cài ở phiên, không nằm trong repo) không báo lỗi serious/critical
   ở trang mẫu SKU, màn Thay đổi chưa xuất (có dữ liệu và rỗng), trang bộ, hộp thoại xuất và drawer thêm child.
+
+## Bổ sung bởi ADR-072
+
+- **Câu hỏi mở (1)**: [ADR-072](ADR-072-listing-review-workflow.md) §3 trả lời: child ngừng **không tính vào cổng gửi duyệt** và không được duyệt; vẫn hiện, ghi "Ngừng". Cổng "Sẵn sàng xuất" của project không yêu cầu duyệt không đổi.
+- **Câu hỏi mở (2)**: không thêm xác nhận "đã tải lên sàn"; "Có thay đổi" giữ định nghĩa suy ra của §5, và ADR-072 thêm chip riêng "Có thay đổi chờ duyệt".
+- Màn "Thay đổi chưa xuất" hiện trạng thái duyệt và số dòng đã duyệt / chưa duyệt.

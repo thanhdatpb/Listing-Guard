@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{lrv.queue.title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <script type="module" th:src="@{/console/js/selection.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/review.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The queue of the review (ADR-072 §6): the sets of the project chosen that wait, the oldest first, with what waits in each. Only a clean set (no finding, no open
+     comment, not the reviewer's own) can be chosen for approving several at once, and that asks first. Every value goes through th:text. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('review-queue')}"></header>
+<main class="lg-page" id="review-queue">
+    <span id="main" tabindex="-1"></span><th:block th:replace="~{console/workspace-fragments :: projectScope}"></th:block>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=#{lrv.queue.title}, subtitle=#{lrv.queue.intro}, crumb=null, trail=null, actions=null)}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+    <div th:replace="~{console/components/data :: filterBar('review-filters', @{/console/workspace/review}, null, #{lrv.queue.filters}, ~{::filterFields}, ${filtered}, @{/console/workspace/review})}"></div>
+
+    <th:block th:if="${lines.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('review-empty', null, ${filtered} ? #{lrv.queue.empty.filtered} : #{lrv.queue.empty.title}, ${filtered} ? #{lrv.queue.empty.filtered.text} : #{lrv.queue.empty.text}, ~{::emptyActions})}"></div></th:block>
+
+    <form id="review-bulk-form" method="post" th:action="@{/console/workspace/review/approve-bulk}" th:unless="${lines.isEmpty()}" data-busy>
+        <div th:replace="~{console/components/data :: selectionBar('review-bulk', #{lrv.bulk.aria}, ${total}, ${lines.size()}, false, ~{::bulkButtons})}"></div>
+        <div th:replace="~{console/components/data :: dataTable('review-table', #{lrv.queue.caption}, true, true, ~{::queueHead}, ~{::queueBody})}"></div>
+    </form>
+    <th:block th:unless="${lines.isEmpty()}"><div th:replace="~{console/components/data :: pager('review-shown', #{lrv.queue.shown(${#strings.toString(lines.size())}, ${#strings.toString(total)})}, ${pageNumber}, ${pages}, ${prevHref}, ${nextHref}, null)}"></div></th:block>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:replace="~{console/components/overlay :: dialogBox('review-bulk-dialog', #{lrv.bulk.dialog.title}, ~{::bulkBody}, ~{::bulkFoot})}"></th:block>
+
+<th:block th:remove="all">
+    <th:block th:fragment="emptyActions"><a class="lg-btn" th:href="@{/console/workspace}" th:text="#{lrv.queue.empty.action}"></a></th:block>
+    <th:block th:fragment="filterFields">
+        <input type="hidden" name="project" th:value="${project}" th:if="${!project.isEmpty()}">
+        <select class="lg-select" name="account" th:aria-label="#{workspace.filter.account}"><option value="" th:text="#{workspace.filter.account.any}"></option><option th:each="a : ${accounts}" th:value="${a.id()}" th:selected="${a.id().toString() == filterAccount}" th:text="${a.name()}"></option></select>
+        <select class="lg-select" name="brand" th:aria-label="#{lrv.queue.filter.brand}"><option value="" th:text="#{lrv.queue.filter.brand.any}"></option><option th:each="b : ${brands}" th:value="${b.key}" th:selected="${b.key.toString() == filterBrand}" th:text="${b.value}"></option></select>
+        <select class="lg-select" name="seller" th:aria-label="#{lrv.queue.filter.seller}"><option value="" th:text="#{lrv.queue.filter.seller.any}"></option><option th:each="s : ${sellers}" th:value="${s.value()}" th:selected="${s.value() == filterSeller}" th:text="${s.label()}"></option></select>
+    </th:block>
+    <th:block th:fragment="bulkButtons">
+        <button type="button" class="lg-btn lg-btn--primary" id="review-bulk-open" data-dialog-open="review-bulk-dialog" th:text="#{lrv.bulk.open}"></button>
+        <noscript><button type="submit" class="lg-btn" th:text="#{lrv.bulk.open}"></button></noscript>
+        <span class="lg-small lg-text-muted" th:text="#{lrv.bulk.hint}"></span>
+    </th:block>
+    <th:block th:fragment="queueHead">
+        <tr>
+            <th:block th:replace="~{console/components/data :: selectAllHeader}"></th:block>
+            <th scope="col" class="lg-rowhead--sticky" th:text="#{lrv.col.set}"></th>
+            <th scope="col" class="lg-num" th:text="#{lrv.col.children}"></th>
+            <th scope="col" class="lg-num" th:text="#{lrv.col.unapproved}"></th>
+            <th scope="col" class="lg-num" th:text="#{lrv.col.warnings}"></th>
+            <th scope="col" th:text="#{lrv.col.age}"></th>
+            <th scope="col" th:text="#{lrv.col.sender}"></th>
+            <th scope="col" th:text="#{lrv.col.status}"></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="queueBody">
+        <tr th:each="l : ${lines}" th:id="${'queue-' + l.rootId()}" th:attr="data-selectable=${l.selectable()}">
+            <td class="lg-table__select"><input type="checkbox" data-select-row name="item" th:if="${l.selectable()}" th:value="${l.item()}" th:attr="aria-label=#{lrv.col.select(${l.sku()})}"><span class="lg-sr-only" th:if="${!l.selectable()}" th:text="${l.why()}"></span></td>
+            <th scope="row" class="lg-wrap lg-rowhead lg-rowhead--sticky">
+                <a th:href="@{/console/workspace/review/{id}(id=${l.rootId()})}"><code class="lg-code" th:text="${l.sku()}"></code></a>
+                <span class="lg-small" th:text="${#strings.abbreviate(l.title() == null ? '' : l.title(), 60)}" th:title="${l.title()}"></span><br>
+                <span class="lg-small lg-text-muted" th:text="${l.account() + (l.brand() == null ? '' : ' · ' + l.brand()) + ' · ' + l.marketplace()}"></span>
+            </th>
+            <td class="lg-num" th:text="${l.children()}"></td>
+            <td class="lg-num"><span th:text="${l.fresh() + l.changed()}"></span><br><span class="lg-small lg-text-muted lg-nowrap" th:text="#{lrv.col.split(${l.fresh()}, ${l.changed()})}"></span></td>
+            <td class="lg-num"><span th:text="${l.errors() + l.warnings()}"></span><br><span class="lg-small lg-text-muted lg-nowrap" th:if="${l.comments() > 0}" th:text="#{lrv.col.comments(${l.comments()})}"></span></td>
+            <td class="lg-nowrap" th:title="${l.sentAt()}" th:text="${l.age()}"></td>
+            <td class="lg-ellip" th:title="${l.sentBy()}" th:text="${l.sentBy()}"></td>
+            <td class="lg-wrap"><span th:replace="~{console/workspace-fragments :: status('in_review', #{workspace.status.in_review})}"></span><br><span class="lg-small lg-text-muted" th:if="${l.why() != null}" th:text="${l.why()}"></span></td>
+        </tr>
+    </th:block>
+    <th:block th:fragment="bulkBody"><p id="review-bulk-count" data-checked-count="item" data-checked-form="review-bulk-form" aria-live="polite" th:attr="data-template=#{lrv.bulk.dialog.count('{n}')}" th:text="#{lrv.bulk.dialog.count(0)}"></p><p class="lg-text-muted" th:text="#{lrv.bulk.dialog.text}"></p></th:block>
+    <th:block th:fragment="bulkFoot"><button type="submit" form="review-bulk-form" class="lg-btn lg-btn--primary" id="review-bulk-confirm" data-checked-confirm data-busy th:attr="data-template=#{lrv.bulk.confirm('{n}')}" th:text="#{lrv.bulk.confirm(0)}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
+</th:block>
+</body>
+</html>

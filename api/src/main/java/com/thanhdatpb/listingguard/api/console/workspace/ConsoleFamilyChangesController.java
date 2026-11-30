@@ -52,7 +52,8 @@ public class ConsoleFamilyChangesController {
 
     /** One row of the screen. */
     public record Row(UUID rootId, String key, String account, boolean amazon, String title, int children, int added, int changed, int stopped, String statusCode,
-                      String statusLabel, String lastExport, String owner, boolean single, boolean orphan, String href, String diffHref) {
+                      String statusLabel, String lastExport, String owner, boolean single, boolean orphan, String href, String diffHref, String reviewText,
+                      boolean reviewPending) {
     }
 
     /** One child of an opened row: what it is and, when it changed, what differs from the export. */
@@ -71,6 +72,18 @@ public class ConsoleFamilyChangesController {
         this.diffs = diffs;
         this.roles = roles;
         this.messages = messages;
+    }
+
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
     }
 
     private Actor actor(ConsoleUser user) {
@@ -114,8 +127,12 @@ public class ConsoleFamilyChangesController {
         Map<UUID, String> emails = roles.emails(actor.clientId());
         Map<UUID, SellerAccount> byId = new java.util.HashMap<>();
         visible.forEach(a -> byId.put(a.id(), a));
+        // ADR-072: how many rows of each set are approved and how many wait, in one statement for the page
+        var reviewCounts = review() == null ? Map.<String, com.thanhdatpb.listingguard.api.workspace.review.ReviewModels.UnitCounts>of()
+                : review().counts(actor, found.items().stream().map(Pending::accountId).toList(), found.items().stream().map(Pending::key).toList());
         List<Row> rows = new ArrayList<>();
         for (Pending p : found.items()) {
+            var counted = reviewCounts.get(p.accountId() + "|" + p.key());
             SellerAccount account = byId.get(p.accountId());
             if (account == null || p.rootId() == null) {
                 continue;
@@ -124,7 +141,9 @@ public class ConsoleFamilyChangesController {
                     p.status() == null ? "none" : p.status().name().toLowerCase(Locale.ROOT), p.status() == null ? messages.get("workspace.changes.status.none") : labels.status(p.status()),
                     p.lastExportedAt() == null ? "" : ConsoleDates.dateTime(messages, p.lastExportedAt()), p.ownerId() == null ? "" : emails.getOrDefault(p.ownerId(), ""),
                     p.single(), p.orphan(), p.single() ? "/console/workspace/listings/" + p.rootId() : "/console/workspace/families/" + p.rootId(),
-                    "/console/workspace/changes/diff?member=" + p.rootId()));
+                    "/console/workspace/changes/diff?member=" + p.rootId(),
+                    counted == null ? null : messages.get("lrv.changes.counts", counted.approved(), counted.unapproved()),
+                    counted != null && p.status() != null && ReviewConsole.changesPending(p.status(), counted.unapproved())));
         }
         scope.ifPresent(s -> ProjectViews.fill(model, s, "/console/workspace/changes", messages));
         model.addAttribute("rows", rows);

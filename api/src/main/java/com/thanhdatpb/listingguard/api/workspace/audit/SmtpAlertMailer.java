@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("!dev")
-@AlertsEnabled
+@MailersEnabled
 public class SmtpAlertMailer implements AlertMailer {
 
     private final JavaMailSender mailSender;

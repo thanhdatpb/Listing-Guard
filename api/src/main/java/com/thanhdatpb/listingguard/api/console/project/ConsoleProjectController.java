@@ -54,6 +54,23 @@ public class ConsoleProjectController {
     private final ProjectStore store;
     private final ConsoleMessages messages;
 
+    /** Whether the review (ADR-072) exists: only then does the page offer to switch it off for a project. */
+    private boolean reviewExists;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.review.ReviewTransitions> review) {
+        this.reviewExists = review.getIfAvailable() != null;
+    }
+
+    private List<ProjectSettings.Definition> shownSettings() {
+        if (!reviewExists) {
+            return ProjectSettings.all();
+        }
+        List<ProjectSettings.Definition> shown = new ArrayList<>(List.of(ProjectSettings.REVIEW_REQUIRED_DEFINITION));
+        shown.addAll(ProjectSettings.all());
+        return shown;
+    }
+
     public ConsoleProjectController(WorkspaceAccess access, ProjectAccess rules, ProjectService projects, ProjectStore store, ConsoleMessages messages) {
         this.access = access;
         this.rules = rules;
@@ -132,10 +149,10 @@ public class ConsoleProjectController {
         Project project = projects.project(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Map<String, String> values = projects.settings(actor, id);
         List<SettingRow> settings = new ArrayList<>();
-        for (ProjectSettings.Definition definition : ProjectSettings.all()) {
+        for (ProjectSettings.Definition definition : shownSettings()) {
             List<String[]> options = new ArrayList<>();
             definition.allowed().forEach(option -> options.add(new String[] {option, messages.get("project.setting." + definition.key() + "." + option)}));
-            settings.add(new SettingRow(definition.key(), definition.type().name(), values.get(definition.key()),
+            settings.add(new SettingRow(definition.key(), definition.type().name(), values.getOrDefault(definition.key(), definition.defaultValue()),
                     messages.get("project.setting." + definition.key()), messages.get("project.setting." + definition.key() + ".hint"), options));
         }
         ProjectStore.Summary summary = store.summaries(actor.clientId()).getOrDefault(id, new ProjectStore.Summary(0, 0, 0));
@@ -173,7 +190,7 @@ public class ConsoleProjectController {
                            RedirectAttributes redirect) {
         Actor actor = actor(user);
         try {
-            for (ProjectSettings.Definition definition : ProjectSettings.all()) {
+            for (ProjectSettings.Definition definition : shownSettings()) {
                 // a checkbox that is off is not sent: a BOOLEAN is always read, the other types only when they were sent
                 if (params.containsKey(definition.key()) || definition.type() == ProjectSettings.Type.BOOLEAN) {
                     projects.putSetting(actor, id, definition.key(), params.getOrDefault(definition.key(), "false"));

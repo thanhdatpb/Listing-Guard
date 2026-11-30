@@ -71,7 +71,9 @@ public class WorkspaceDataCommands {
     }
 
     /** The workspace tables in delete order (children first). */
-    static final List<String> TABLES = List.of("workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
+    static final List<String> TABLES = List.of(
+            // ADR-072 (V69): what people were told, the comments (which point at a round) and the rounds, before the listings, the accounts and the projects
+            "workspace_notification", "workspace_review_comment", "workspace_review", "workspace_review_template", "workspace_review_pref", "workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
             "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
@@ -346,6 +348,10 @@ public class WorkspaceDataCommands {
         if (writeTemplateRequirements(clientId, emails, directory)) {
             manifest.put("template_requirements", "template-requirements.json");
         }
+        // the review (ADR-072): the rounds with their times, the comments and the saved sentences as people wrote them; a workspace that never sent anything has no file
+        if (writeReview(clientId, emails, directory)) {
+            manifest.put("review", "review.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -543,6 +549,40 @@ public class WorkspaceDataCommands {
         }
         Files.writeString(directory.resolve("template-requirements.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
         return true;
+    }
+
+    /** The review of the client in {@code review.json} (ADR-072): rounds (times and counts), comments, saved sentences and notices; people by e-mail. */
+    private boolean writeReview(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        int rows = reviewRows(clientId, emails, root, "rounds", "SELECT id, root_listing_id, outcome, from_status, submitted_by, submitted_at, decided_by, decided_at, "
+                + "rows_new, rows_changed, rows_approved, comment_count, bulk FROM workspace_review WHERE client_id = ? ORDER BY submitted_at, id")
+                + reviewRows(clientId, emails, root, "comments", "SELECT id, root_listing_id, listing_id, column_key, reply_to, author_id, body, listing_version, created_at, "
+                        + "resolved_by, resolved_at FROM workspace_review_comment WHERE client_id = ? ORDER BY created_at, id")
+                + reviewRows(clientId, emails, root, "sentences", "SELECT id, project_id, body, created_by, created_at FROM workspace_review_template WHERE client_id = ? "
+                        + "ORDER BY created_at, id")
+                + reviewRows(clientId, emails, root, "notices", "SELECT id, recipient_id, root_listing_id, kind, actor_id, row_count, comment_count, created_at, read_at, emailed_at "
+                        + "FROM workspace_notification WHERE client_id = ? ORDER BY id");
+        if (rows == 0) {
+            return false;
+        }
+        Files.writeString(directory.resolve("review.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    private int reviewRows(UUID clientId, Map<UUID, String> emails, ObjectNode root, String name, String sql) {
+        var list = root.putArray(name);
+        jdbc.query(sql, rs -> {
+            ObjectNode row = list.addObject();
+            var meta = rs.getMetaData();
+            for (int i = 1; i <= meta.getColumnCount(); i++) {
+                Object value = rs.getObject(i);
+                if (value != null) {
+                    String text = value instanceof UUID id ? emails.getOrDefault(id, id.toString()) : value.toString();
+                    row.put(meta.getColumnLabel(i), text);
+                }
+            }
+        }, clientId);
+        return list.size();
     }
 
     private boolean writeSkuCounters(UUID clientId, Path directory) throws IOException {

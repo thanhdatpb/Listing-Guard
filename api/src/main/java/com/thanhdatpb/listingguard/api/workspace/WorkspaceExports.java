@@ -81,12 +81,14 @@ public class WorkspaceExports {
      * of this export), and the rows named in {@code actions} carry that text in the column of the template given the standard field {@code operation} (Update,
      * PartialUpdate, Delete): which values the marketplace accepts is unverified. A row not named keeps the value it has.
      *
-     * @param actions the text of the operation column by listing id
+     * @param actions  the text of the operation column by listing id
+     * @param removals the stopped children that leave as rows to delete: they carry nothing to approve (ADR-072 §5)
      */
-    public record FamilyMode(Map<UUID, String> actions) {
+    public record FamilyMode(Map<UUID, String> actions, Set<UUID> removals) {
 
         public FamilyMode {
             actions = actions == null ? Map.of() : Map.copyOf(actions);
+            removals = removals == null ? Set.of() : Set.copyOf(removals);
         }
     }
 
@@ -197,6 +199,25 @@ public class WorkspaceExports {
     private final WorkspaceExportProperties exportProperties;
     private final Clock clock;
 
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
+    }
+
+    private static boolean removal(Request request, UUID id) {
+        return request.family() != null && request.family().removals().contains(id);
+    }
+
     public WorkspaceExports(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings,
                             ListingStatusService status, WorkspaceExportLog exportLog, StandardTargets targets, WorkspaceProperties properties,
                             WorkspaceExportProperties exportProperties, Clock clock) {
@@ -242,6 +263,13 @@ public class WorkspaceExports {
         final Map<UUID, Map<String, String>> customData = new LinkedHashMap<>();
         final Map<UUID, Validation> validations = new LinkedHashMap<>();
         final Map<UUID, Integer> heldByTemplate = new LinkedHashMap<>();
+        /** in a reviewed project, the rows the file leaves behind */
+        final List<Listing> leftInReview = new ArrayList<>();
+    }
+
+    /** The set a row belongs to inside its account: its parent's SKU, or its own for a parent and for a listing that stands alone. */
+    private static String setKey(Listing listing) {
+        return listing.parentSku() != null ? listing.parentSku() : listing.sku();
     }
 
     /** What the export would do, with every reason that stops it. Nothing is written. */
@@ -280,6 +308,9 @@ public class WorkspaceExports {
         Map<String, CustomizationRow> custom = request.kind() == Kind.CUSTOM
                 ? listings.customizationRows(clientId, account.id(), inAccount.stream().map(Listing::sku).toList()) : Map.of();
 
+        // ADR-072 §5: in a reviewed project only a row whose content is the content that was approved leaves, whatever its status
+        ReviewHooks review = reviewOf(actor, account.id());
+        Map<UUID, String> approved = review == null ? Map.of() : review.approvedHashes(clientId, inAccount.stream().map(Listing::id).toList());
         List<Held> held = new ArrayList<>();
         Map<UUID, List<Listing>> byTemplate = new LinkedHashMap<>();
         int missingCustom = 0;
@@ -293,7 +324,9 @@ public class WorkspaceExports {
             String why = null;
             if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
                 why = "forbidden";
-            } else if (request.family() == null ? l.status() != ListingStatus.READY_TO_EXPORT : l.status() == ListingStatus.DRAFT) {
+            } else if (review != null && !removal(request, l.id()) && !l.contentHash().equals(approved.get(l.id()))) {
+                why = "not_approved";
+            } else if (review == null && (request.family() == null ? l.status() != ListingStatus.READY_TO_EXPORT : l.status() == ListingStatus.DRAFT)) {
                 why = "not_ready";
             } else if (!verdict.mayGo()) {
                 why = "gate";
@@ -301,6 +334,9 @@ public class WorkspaceExports {
             if (why != null) {
                 held.add(new Held(l.id(), l.sku(), l.title(), l.status(), why, verdict.blocks()));
                 plan.heldByTemplate.merge(templateId, 1, Integer::sum);
+                if (review != null) {
+                    plan.leftInReview.add(l);
+                }
                 continue;
             }
             if (request.kind() == Kind.CUSTOM) {
@@ -545,6 +581,8 @@ public class WorkspaceExports {
         UUID clientId = actor.clientId();
         listings.lockAccount(request.accountId());
         Plan plan = plan(actor, request);
+        ReviewHooks review = reviewOf(actor, request.accountId());
+        List<Listing> gone = new ArrayList<>();
         Preview preview = plan.preview;
         if (!preview.canExport()) {
             throw new WorkspaceException("export.blocked");
@@ -572,7 +610,8 @@ public class WorkspaceExports {
                 // the listings leave "ready" first, guarded by their version: one that was changed meanwhile is not in the file
                 List<Listing> released = new ArrayList<>();
                 for (Listing l : going) {
-                    if (request.family() == null ? listings.release(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())
+                    if (review != null ? listings.exportApproved(clientId, l.id(), !removal(request, l.id()), l.version(), actor.accountId())
+                            : request.family() == null ? listings.release(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())
                             : listings.exportRow(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())) {
                         released.add(l);
                     } else {
@@ -580,6 +619,7 @@ public class WorkspaceExports {
                     }
                 }
                 going = released;
+                gone.addAll(released);
             }
             if (going.isEmpty()) {
                 continue;
@@ -636,6 +676,13 @@ public class WorkspaceExports {
             opened += groupOpened;
             warnings += groupWarnings;
         }
+        if (review != null && !gone.isEmpty()) {
+            review.exported(actor, gone);
+            // a row of a set that went without it is new to the marketplace: unmarked, neither the screen of changes nor the file of only what changed would hold it
+            Set<String> posted = new HashSet<>();
+            gone.forEach(l -> posted.add(setKey(l)));
+            listings.markHeldBack(clientId, plan.leftInReview.stream().filter(l -> posted.contains(setKey(l))).map(Listing::id).toList());
+        }
         String downloadName = null;
         String contentType = null;
         byte[] bytes = null;
@@ -690,6 +737,8 @@ public class WorkspaceExports {
         CONFLICT,
         /** an Amazon listing: it goes out as a file */
         NOT_ETSY,
+        /** its project asks for a review and this content was not approved (ADR-072) */
+        NOT_APPROVED,
         UNKNOWN
     }
 
@@ -713,7 +762,12 @@ public class WorkspaceExports {
         if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
             return new PostOutcome(PostResult.FORBIDDEN, Set.of());
         }
-        if (l.status() != ListingStatus.READY_TO_EXPORT) {
+        ReviewHooks review = reviewOf(actor, l.accountId());
+        if (review != null) {
+            if (!l.contentHash().equals(review.approvedHashes(actor.clientId(), List.of(id)).get(id))) {
+                return new PostOutcome(PostResult.NOT_APPROVED, Set.of());
+            }
+        } else if (l.status() != ListingStatus.READY_TO_EXPORT) {
             return new PostOutcome(PostResult.NOT_READY, Set.of());
         }
         Verdict verdict = status.verdictsOf(actor.clientId(), List.of(l)).get(id);
@@ -721,8 +775,12 @@ public class WorkspaceExports {
             return new PostOutcome(PostResult.BLOCKED, verdict.blocks());
         }
         listings.lockAccount(l.accountId());
-        if (!listings.release(actor.clientId(), id, ListingStatus.LIVE, l.version(), actor.accountId())) {
+        if (review != null ? !listings.exportApproved(actor.clientId(), id, true, l.version(), actor.accountId())
+                : !listings.release(actor.clientId(), id, ListingStatus.LIVE, l.version(), actor.accountId())) {
             return new PostOutcome(PostResult.CONFLICT, Set.of());
+        }
+        if (review != null) {
+            review.live(actor, l);
         }
         Template template = templates.find(actor.clientId(), l.templateId()).orElse(null);
         boolean opened = verdict.opened() != null && !verdict.blocks().isEmpty();
@@ -739,6 +797,12 @@ public class WorkspaceExports {
         Listing l = access.listing(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
+        }
+        ReviewHooks review = reviewOf(actor, l.accountId());
+        if (review != null && l.status() == ListingStatus.EXPORTED) {
+            // the whole set is on sale: the status is the set's (ADR-072 §2)
+            review.live(actor, l);
+            return true;
         }
         return l.status() == ListingStatus.EXPORTED && listings.markLive(actor.clientId(), id, l.version(), actor.accountId());
     }

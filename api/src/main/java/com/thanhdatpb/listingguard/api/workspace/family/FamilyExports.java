@@ -217,6 +217,11 @@ public class FamilyExports {
         return rows;
     }
 
+    /** The rows that leave as "delete": stopped children, in a bulk file only. */
+    private static Set<UUID> removals(List<Row> rows) {
+        return rows.stream().filter(r -> r.why() == Why.STOPPED).map(Row::id).collect(java.util.stream.Collectors.toSet());
+    }
+
     private static boolean hasIssue(AuditView view) {
         return view != null && (view.errorCount() > 0 || view.warningCount() > 0 || view.newCount() > 0);
     }
@@ -288,7 +293,7 @@ public class FamilyExports {
         if (!rows.isEmpty()) {
             WorkspaceExports.Request request = new WorkspaceExports.Request(accountId, options.kind(), options.medium(), options.encoding(), options.templateId(),
                     rows.stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), null, options.escapeFormulas(),
-                    new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of()));
+                    new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(rows)));
             preview = exports.preview(actor, request);
         }
         if (rows.isEmpty()) {
@@ -335,7 +340,7 @@ public class FamilyExports {
         }
         WorkspaceExports.Request request = new WorkspaceExports.Request(plan.account().id(), options.kind(), options.medium(), options.encoding(), options.templateId(),
                 plan.rows().stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), confirmed, options.escapeFormulas(),
-                new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of()));
+                new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(plan.rows())));
         WorkspaceExports.Result result = exports.export(actor, request);
         log.info("Export of {} set(s) of account {} of client {} by account {}: {} row(s), scope {}", fresh.size(), plan.account().id(), actor.clientId(),
                 actor.accountId(), result.exported(), options.scope());

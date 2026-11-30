@@ -65,7 +65,7 @@ public class ConsoleFamilyExportController {
     }
 
     /** A row that is held back: what it is and why, with the address of its row. */
-    public record HeldView(UUID id, String sku, String title, String reason, List<String> blocks, String href) {
+    public record HeldView(UUID id, String sku, String title, String reason, List<String> blocks, String href, String sendHref) {
     }
 
     /** One radio: the value, the words and how many rows. */
@@ -200,7 +200,7 @@ public class ConsoleFamilyExportController {
             for (WorkspaceExports.Held h : preview.held()) {
                 UUID root = plan.rootOf().get(h.id());
                 held.add(new HeldView(h.id(), h.sku(), h.title(), messages.get("workspace.export.held." + h.why()), h.blocks().stream().map(labels::block).toList(),
-                        root == null ? null : "/console/workspace/families/" + root + "#row-" + h.id()));
+                        root == null ? null : "/console/workspace/families/" + root + "#row-" + h.id(), "not_approved".equals(h.why()) && plan.rootOf().get(h.id()) != null ? "/console/workspace/families/" + plan.rootOf().get(h.id()) + "#family-review" : null));
             }
             model.addAttribute("problems", preview.problems().stream().map(p -> messages.get("workspace.export.problem." + p)).toList());
             boolean noExcel = "nofile".equals(preview.excelProblem());

@@ -863,6 +863,29 @@ Hai lượt, mỗi lượt 20 lần mỗi trang sau 3 lần làm nóng, gzip b�
 
 Cách đo: [docs/testing.md](testing.md#máy-windows--docker-desktop).
 
+### Luồng duyệt (ADR-072)
+
+Đo ngày 2026-11-30, cùng máy và cách đo của mục Windows ở trên; `scripts/seed-perf-data.sh --exported`, thêm 121 lượt chờ duyệt (bộ `PERF-BIG-P` 65 child, trong đó 20 child đã duyệt rồi đổi, và 120 listing Etsy), mọi cờ bật, `review.required` mặc định. 20 lần mỗi trang, trên bản build cuối của PR.
+
+| Trang | p50 / p95 (ms) | HTML / nén (KB) | JS nén (KB) | Ngân sách |
+| --- | --- | --- | --- | --- |
+| Hàng đợi duyệt | 72 / 91 | 93 / 11 | 7 | < 500: đạt |
+| Trang duyệt bộ 65 child | 128 / 159 | 741 / 39 | 5 | < 700: đạt; HTML vượt 150 KB |
+| Danh sách theo bộ | 286 / 303 | 147 / 12 | 21 | < 500: đạt |
+| Danh sách theo bộ có lọc | 155 / 175 | 150 / 13 | 21 | < 500: đạt; HTML vượt 150 KB khoảng 0,4 KB |
+| Danh sách mặc định, trang cuối | 415 / 447 | 65 / 9 | 21 | < 500: đạt, sát ngưỡng |
+| Trang bộ 65 child | 119 / 156 | 433 / 24 | 22 | < 600: đạt; HTML vượt 150 KB |
+| Thay đổi chưa xuất | 202 / 215 | 76 / 9 | 21 | < 500: đạt |
+| Hộp thoại xuất bộ 65 child | 63 / 86 | 38 / 5 | 19 | < 1000: đạt |
+| Trang listing Etsy | 52 / 68 | 26 / 6 | 24 | < 400: đạt |
+
+- Danh sách theo bộ có lọc: tắt duyệt là 151.342 byte (dưới ngưỡng 153.600), bật duyệt là 154.001 byte. Phần thêm 2,7 KB là hộp thoại xác nhận gửi duyệt (khoảng 1,4 KB, chuẩn giao diện yêu cầu), hai mục menu, ba lựa chọn trạng thái và hai script.
+
+- Mốc `main` cùng ngày, cùng database trước khi thêm lượt chờ: danh sách theo bộ p95 286, trang cuối 438, trang bộ 146. Lần đo đầu của nhánh cho danh sách theo bộ p95 **512** (vượt): câu đếm dòng đã duyệt dùng một `JOIN` với `OR`; tách hai nhánh theo index còn 360.
+- Số câu SQL: hàng đợi 9; trang duyệt 15 (16 khi có góp ý, hơn ngân sách một); trang bộ 15; hộp thoại xuất 18.
+- **HTML quá 150 KB**: trang duyệt in mọi ô của mọi dòng chờ; trang bộ 433 KB (nén 24 KB). Với trang bộ, riêng chữ trong các ô của dữ liệu seed đã khoảng 158 KB, nên bớt markup không đưa được xuống dưới ngân sách; muốn đạt phải phân trang lưới hoặc tải chữ dài khi mở (đổi cách dùng, mất form thường khi không có script). Chưa làm, chờ quyết định. Trang tài khoản bán 157 KB như số đo trước.
+- **Nợ T-1 (ENV-0)**: tab "Yêu cầu của template" p95 61–68 ms, 35–36 KB, trong ngân sách; thêm chỉ báo đang tải cho bộ lọc. Trang bộ của project có mẫu SKU từng tốn thêm một câu SQL mỗi child (test ngân sách không đặt mẫu nên không thấy); đã sửa, còn 15 câu.
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.

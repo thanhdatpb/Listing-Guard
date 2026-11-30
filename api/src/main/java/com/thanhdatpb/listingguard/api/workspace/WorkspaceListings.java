@@ -953,6 +953,19 @@ public class WorkspaceListings {
     }
 
     /**
+     * Rows a file of their set left behind in a reviewed project (ADR-072 §5). One that was never exported is new to the marketplace once the rest of its set has
+     * gone, and ADR-070 counts a new row by {@code added_at}: stamps it where there is none. A row that was exported, or is stopped, is left as it is. No version
+     * and no history entry, since the row itself did not change. The caller holds the transaction.
+     */
+    public void markHeldBack(UUID clientId, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        jdbc.update("UPDATE workspace_listing SET added_at = ? WHERE client_id = ? AND id = ANY (?) AND added_at IS NULL AND exported_hash IS NULL "
+                + "AND discontinued_at IS NULL AND deleted_at IS NULL", Timestamp.from(clock.instant()), clientId, ids.toArray(UUID[]::new));
+    }
+
+    /**
      * Stops a listing (a child of a set that is not sold any more), or takes the stop back: sets or clears {@code discontinued_at}, guarded by the version, with a STATUS
      * entry in its history. The listing is never deleted. False when it changed meanwhile or is gone.
      */
@@ -976,6 +989,22 @@ public class WorkspaceListings {
         int changed = jdbc.update("UPDATE workspace_listing SET status = CASE WHEN status = 'READY_TO_EXPORT' THEN ? ELSE status END, exported_at = ?, "
                 + "exported_hash = content_hash, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
                 + "AND status IN ('READY_TO_EXPORT', 'EXPORTED', 'LIVE') AND deleted_at IS NULL", to.name(), now, now, listingId, clientId, expectedVersion);
+        if (changed == 1) {
+            snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
+        }
+        return changed == 1;
+    }
+
+    /**
+     * An approved row leaves the workspace in a file or a text (ADR-072 §5): the time and the hash of this export, whatever its status (the status of its set is moved by
+     * the review). With {@code approvedOnly} only while its content is the content that was approved; a stopped child that leaves as a row to delete carries nothing to
+     * approve. Guarded by the version; records an EXPORT entry. False when it is not approved or changed meanwhile.
+     */
+    public boolean exportApproved(UUID clientId, UUID listingId, boolean approvedOnly, long expectedVersion, UUID changedBy) {
+        Timestamp now = Timestamp.from(clock.instant());
+        int changed = jdbc.update("UPDATE workspace_listing SET exported_at = ?, exported_hash = content_hash, version = version + 1, updated_at = ? WHERE id = ? "
+                + "AND client_id = ? AND version = ? AND deleted_at IS NULL" + (approvedOnly ? " AND approved_hash = content_hash" : ""), now, now, listingId, clientId,
+                expectedVersion);
         if (changed == 1) {
             snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
         }

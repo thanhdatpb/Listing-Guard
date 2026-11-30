@@ -51,6 +51,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
@@ -843,6 +844,161 @@ def axe_check(page, label):
     print(f"axe: no serious or critical violation on {label}")
 
 
+def review_screens(owner, seller, manifest, folder):
+    """The review workflow (ADR-072): the queue empty and with a set, the page of the set with its differences, a comment written from a cell with the keys, the set sent
+    back as the seller finds it, the approval, and the export dialog with a row nobody approved. One run, both themes taken at each stage before the stage is driven."""
+    family = manifest["family"]
+    set_path = f"{WORKSPACE}/families/{family}"
+    queue_path = f"{WORKSPACE}/review"
+    review_path = f"{queue_path}/{family}"
+
+    def go(page, address, main):
+        response = page.goto(address, wait_until="domcontentloaded")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Review page failed ({None if response is None else response.status}): {address}")
+        expect(page.locator(main)).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", "vi")
+
+    def no_sideways_scroll(page, name):
+        for width in (1280, 1024, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            page.set_viewport_size(VIEWPORT)
+            if overflow > 1:
+                raise RuntimeError(f"{name} scrolls sideways by {overflow}px at {width}")
+
+    def shot(page, name, main, path, narrow=False):
+        for theme in ("light", "dark"):
+            go(page, f"{path}{'&' if '?' in path else '?'}lang=vi", main)
+            set_theme(page, theme)
+            save_screen(page, folder, f"workspace-review-{name}", theme, width=1440)
+            axe_check(page, f"review {name} {theme}")
+            if narrow:
+                save_screen(page, folder, f"workspace-review-{name}-narrow", theme, width=390)
+                if theme == "light":
+                    for width in (1280, 1024):
+                        save_screen(page, folder, f"workspace-review-{name}-w{width}", theme, width=width)
+            no_sideways_scroll(page, name)
+
+    def asks_first(page, opener, dialog, name):
+        """A confirmation of its own dialog, in both themes: it opens from its button, Esc closes it and the button has the focus again."""
+        for theme in ("light", "dark"):
+            set_theme(page, theme)
+            opener.click()
+            expect(page.locator(dialog)).to_be_visible()
+            save_screen(page, folder, f"workspace-review-{name}", theme, max_height=1000, width=1440)
+            axe_check(page, f"review {name} {theme}")
+            page.keyboard.press("Escape")
+            expect(page.locator(dialog)).to_be_hidden()
+            expect(opener).to_be_focused()
+
+    shot(owner, "queue-empty", "main#review-queue", queue_path, narrow=True)
+    expect(owner.locator("#review-empty")).to_be_visible()
+
+    shot(seller, "set-draft", "main#workspace-family", set_path)
+    # sending the chosen rows of the list asks first, and says how many sets go
+    go(seller, f"{WORKSPACE}?view=family&lang=vi", "main#workspace-page")
+    seller.locator("#workspace-table tbody tr", has_text="MUG-P").first.locator("input[data-select-row]").check()
+    seller.locator("#bulk-review").click()
+    expect(seller.locator("#review-send-confirm")).to_have_text("Gửi duyệt 1 bộ")
+    seller.keyboard.press("Escape")
+    asks_first(seller, seller.locator("#bulk-review"), "#review-send-dialog", "list-send-dialog")
+    go(seller, f"{set_path}?lang=vi", "main#workspace-family")
+    seller.locator("#family-review #review-send").click()
+    expect(seller.locator("#notice")).to_be_visible()
+    expect(seller.locator("#review-withdraw")).to_be_visible()
+
+    shot(owner, "queue", "main#review-queue", queue_path, narrow=True)
+    shot(owner, "set", "main#review-set", review_path, narrow=True)
+
+    go(owner, f"{review_path}?lang=vi", "main#review-set")
+    set_theme(owner, "light")
+    # the keys: j goes to a row, c writes about its cell, Esc closes the box
+    owner.wait_for_load_state("load")
+    owner.keyboard.press("j")
+    expect(owner.locator("#review-grid tr[data-row]").first).to_be_focused()
+    owner.keyboard.press("c")
+    expect(owner.locator("#review-cell-dialog")).to_be_visible()
+    owner.keyboard.press("Escape")
+    expect(owner.locator("#review-cell-dialog")).to_be_hidden()
+    # a cell opens the box; what is written is kept on that cell
+    owner.locator("#review-grid tr[data-row]").nth(1).locator('td a[data-note-column="item_name"]').click()
+    expect(owner.locator("#review-cell-dialog")).to_be_visible()
+    owner.locator("#review-cell-text").fill("Ghi rõ dung tích trong tiêu đề.")
+    for theme in ("light", "dark"):
+        set_theme(owner, theme)
+        save_screen(owner, folder, "workspace-review-cell-dialog", theme, max_height=1000, width=1440)
+        axe_check(owner, f"review cell dialog {theme}")
+    owner.locator("#review-cell-send").click()
+    expect(owner.locator("#review-comments .lg-threads__item")).to_have_count(1)
+    # a sentence is kept for the project; deleting it asks first
+    owner.locator("#review-sentences summary").click()
+    owner.locator("#review-sentence-new").fill("Ghi rõ dung tích trong tiêu đề.")
+    owner.locator("#review-sentence-save").click()
+    expect(owner.locator("#notice")).to_be_visible()
+    owner.locator("#review-sentences").evaluate("element => element.open = true")
+    remove = owner.locator("#review-sentences button[data-dialog-open='review-sentence-dialog']")
+    asks_first(owner, remove, "#review-sentence-dialog", "sentence-dialog")
+    expect(owner.locator("#review-sentence-dialog [data-confirm-text]")).to_have_text("Ghi rõ dung tích trong tiêu đề.")
+    owner.wait_for_load_state("load")
+    owner.keyboard.press("r")
+    expect(owner.locator("#review-changes-dialog")).to_be_visible()
+    owner.locator("#review-changes-confirm").click()
+    expect(owner.locator("#notice")).to_be_visible()
+
+    shot(seller, "set-sent-back", "main#workspace-family", set_path, narrow=True)
+    shot(seller, "notices", "main#review-notices", f"{WORKSPACE}/notifications")
+    go(seller, f"{set_path}?lang=vi", "main#workspace-family")
+    expect(seller.locator("#review-sent-back")).to_be_visible()
+    seller.locator("#review-next-comment").click()
+    expect(seller.locator("td.lg-cell-target")).to_have_count(1)
+    seller.locator("#review-comments .lg-threads__item button", has_text="Đánh dấu đã sửa").first.click()
+    expect(seller.locator("#notice")).to_be_visible()
+    seller.locator("#family-review #review-send").click()
+    expect(seller.locator("#review-withdraw")).to_be_visible()
+
+    go(owner, f"{review_path}?lang=vi", "main#review-set")
+    owner.wait_for_load_state("load")
+    owner.keyboard.press("a")
+    expect(owner.locator("#review-approve-dialog")).to_be_visible()
+    owner.locator("#review-approve-confirm").click()
+    expect(owner.locator("#notice")).to_be_visible()
+
+    # the seller changes one child after the approval: it waits again, and the export holds it back
+    go(seller, f"{set_path}?lang=vi", "main#workspace-family")
+    seller.locator(f"#row-{manifest['child']} input[name$='.item_name']").fill("Plain mug Red S1, 11 oz")
+    seller.locator("#family-save").click()
+    expect(seller.locator("#notice")).to_be_visible()
+    expect(seller.locator("#family-review-pending")).to_be_visible()
+    shot(seller, "set-changed", "main#workspace-family", set_path)
+    # the audit of the child that was saved is made by the test every second; the export is read after it is
+    time.sleep(3)
+    export_path = f"{WORKSPACE}/families/export?member={family}&scope=WHOLE"
+    shot(seller, "export-held", "main#family-export-page", export_path)
+    # the file takes the four rows that are approved as they are, and not the one that changed
+    go(seller, f"{export_path}&lang=vi", "main#family-export-page")
+    seller.locator("#fexport-medium input[value='TXT']").check()
+    expect(seller.locator("#fexport-go")).to_contain_text("4", timeout=15000)
+    with seller.expect_download() as download:
+        seller.locator("#fexport-go").click()
+    if not download.value.suggested_filename.endswith(".txt"):
+        raise RuntimeError("The export did not make a text file")
+    # the other pages the review changed, with it on: the set exported with a change that waits, in the list, the screen of changes and the rest
+    shot(seller, "list-family", "main#workspace-page", f"{WORKSPACE}?view=family")
+    shot(seller, "list-rows", "main#workspace-page", f"{WORKSPACE}?view=rows")
+    shot(seller, "changes", "main#changes-page", f"{WORKSPACE}/changes", narrow=True)
+    shot(seller, "etsy-listing", "main#workspace-listing", f"{WORKSPACE}/listings/{manifest['listing']}", narrow=True)
+    shot(owner, "project-settings", "main#project-page", f"/console/projects/{manifest['alpha']}")
+    go(seller, f"{export_path}&lang=vi", "main#family-export-page")
+    expect(seller.locator("#fexport-held [data-held-send]")).to_have_count(1)
+    seller.locator("#fexport-held [data-held-send]").click()
+    expect(seller.locator("main#workspace-family #review-send")).to_be_visible()
+    seller.locator("#family-review #review-send").click()
+    expect(seller.locator("#review-withdraw")).to_be_visible()
+    shot(owner, "set-diff", "main#review-set", review_path, narrow=True)
+    expect(owner.locator("#review-grid .lg-cell-diff del")).to_contain_text("Plain mug Red S1")
+
+
 def variations_before_screens(page, manifest, folder, theme):
     """The page of the posted family with the variations OFF: the "before" picture of ADR-070."""
     response = page.goto(f"{WORKSPACE}/families/{manifest['family']}?lang=en", wait_until="domcontentloaded")
@@ -1298,6 +1454,12 @@ def main():
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
                     for theme in ("dark", "light"):
                         template_requirements_owner_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("review"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as reviewer, \
+                        browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as signed:
+                    reviewer.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    review_screens(reviewer.new_page(), signed.new_page(), manifest, staged)
             elif manifest.get("variations"):
                 # the owner writes the patterns, the seller reads the page and the screens; the driven run (light) adds children and exports, so it is the last
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
@@ -1366,6 +1528,8 @@ def main():
         print("Passed: the unified listing page: the findings, the test of unsaved text, the scroll to a finding, Ctrl+S, a verdict, the next listing, Vietnamese and a narrow window, in both themes.")
     elif manifest.get("families"):
         print("Passed: the list by family opened, the grid of a family with a template of text, a marked cell, the summary by rule, the drawer, the copy of a cell, Ctrl+S, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("review"):
+        print("Passed: the queue empty and with a set, the page of the set with its differences and keys, a comment from a cell, the set sent back, approved, changed again and held back by the export, in both themes and at 390 px.")
     elif manifest.get("variations"):
         print("Passed: the SKU patterns with their problems and next SKUs, the family that was posted, the screen of changes with the difference against the exported version, the export dialog, "
               "the three steps of adding children and the export of what changed, in both themes, in Vietnamese and at 390 px.")

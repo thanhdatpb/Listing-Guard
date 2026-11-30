@@ -38,7 +38,7 @@ class FamilyListViews {
     /** A row of the list by family. {@code single} is a listing that is not a family (its link is the page of the listing); {@code rootId} names the page of a family. */
     record FamilyRow(String key, UUID rootId, boolean single, String sku, String title, String account, String marketplace, int children, boolean orphan,
                      String status, String statusLabel, String owner, String updated, String auditCode, String auditLabel, List<StateCount> counts, String href,
-                     String childrenHref) {
+                     String childrenHref, boolean reviewPending) {
     }
 
     /** What the list by family needs from the controller: the page of heads and its rows. */
@@ -63,6 +63,18 @@ class FamilyListViews {
         this.audit = audit;
     }
 
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     /** Whether the list is by family for this person: what they asked for now (remembered), else what they asked for last, else by family. */
     boolean byFamily(Actor actor, String asked) {
         String view = asked == null ? "" : asked.strip().toLowerCase(Locale.ROOT);
@@ -81,6 +93,9 @@ class FamilyListViews {
         Map<String, FamilyAggregate> aggregates = listings.familyAggregates(actor.clientId(), page.items());
         Map<UUID, String> emails = roles.emails(actor.clientId());
         WorkspaceLabels labels = new WorkspaceLabels(messages);
+        // ADR-072: which approved sets have rows that wait, in one statement for the page
+        var reviewCounts = review() == null ? Map.<String, com.thanhdatpb.listingguard.api.workspace.review.ReviewModels.UnitCounts>of()
+                : review().counts(actor, page.items().stream().map(FamilyHead::accountId).toList(), page.items().stream().map(FamilyHead::key).toList());
         List<FamilyRow> rows = new ArrayList<>();
         for (FamilyHead head : page.items()) {
             FamilyAggregate a = aggregates.get(head.id());
@@ -100,7 +115,8 @@ class FamilyListViews {
                     a.orphan(), a.status() == null ? null : a.status().name().toLowerCase(Locale.ROOT), a.status() == null ? null : labels.status(a.status()),
                     a.owner() == null ? null : emails.getOrDefault(a.owner(), ""), a.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, a.updatedAt()), worst,
                     messages.get("workspace.audit.state." + worst), counts, family ? "/console/workspace/families/" + a.rootId() : "/console/workspace/listings/" + a.rootId(),
-                    family ? "/console/workspace/families/" + a.rootId() + "/rows" : null));
+                    family ? "/console/workspace/families/" + a.rootId() + "/rows" : null, a.status() != null && reviewCounts.containsKey(head.id())
+                    && ReviewConsole.changesPending(a.status(), reviewCounts.get(head.id()).unapproved())));
         }
         return new Listing(page, rows);
     }
