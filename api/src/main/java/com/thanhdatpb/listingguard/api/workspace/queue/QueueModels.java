@@ -92,10 +92,29 @@ public final class QueueModels {
      * @param high      a trademark finding of high risk is among them
      * @param freshRows the rows with a risk nobody has seen yet
      * @param since     when the cause appeared on this set; null when nothing says
+     *
+     * A unit can also stand for several sets of one cause that share a status and a person responsible, already added up ({@link #summary}): it names no account
+     * and no set ({@code family} is null), and {@code sets} says how many it stands for.
      */
     public record Unit(UUID projectId, Kind kind, String key, UUID accountId, String accountName, Marketplace marketplace, String family, UUID rootId,
                        String rootSku, ListingStatus status, UUID ownerId, int rows, int children, boolean high, int freshRows, Instant since, String mark,
-                       UUID watchlistEntry, String catalogVersion, String source, String pack, String ruleId, int openComments) {
+                       UUID watchlistEntry, String catalogVersion, String source, String pack, String ruleId, int openComments, int sets) {
+
+        /** One set. */
+        public Unit(UUID projectId, Kind kind, String key, UUID accountId, String accountName, Marketplace marketplace, String family, UUID rootId, String rootSku,
+                    ListingStatus status, UUID ownerId, int rows, int children, boolean high, int freshRows, Instant since, String mark, UUID watchlistEntry,
+                    String catalogVersion, String source, String pack, String ruleId, int openComments) {
+            this(projectId, kind, key, accountId, accountName, marketplace, family, rootId, rootSku, status, ownerId, rows, children, high, freshRows, since, mark,
+                    watchlistEntry, catalogVersion, source, pack, ruleId, openComments, 1);
+        }
+
+        /** Several sets of one cause with one status and one person responsible, added up. */
+        public static Unit summary(UUID projectId, Kind kind, String key, Marketplace marketplace, ListingStatus status, UUID ownerId, int sets, int rows,
+                                   int children, boolean high, int freshRows, Instant since, String mark, UUID watchlistEntry, String catalogVersion,
+                                   String source, String pack, String ruleId) {
+            return new Unit(projectId, kind, key, null, null, marketplace, null, null, null, status, ownerId, rows, children, high, freshRows, since, mark,
+                    watchlistEntry, catalogVersion, source, pack, ruleId, 0, sets);
+        }
     }
 
     /**

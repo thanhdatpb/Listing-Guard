@@ -93,3 +93,5 @@ CREATE INDEX ix_workspace_queue_pref_client ON workspace_queue_pref (client_id);
 
 -- 6. The queue reads the rows of the sets that are not drafts (ADR-073 §10).
 CREATE INDEX ix_workspace_listing_not_draft ON workspace_listing (client_id, account_id) WHERE deleted_at IS NULL AND status <> 'DRAFT';
+-- and when its newest result was made, an account at a time.
+CREATE INDEX ix_workspace_listing_audit_recent ON workspace_listing_audit (client_id, account_id, audited_at);

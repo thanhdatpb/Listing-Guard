@@ -106,9 +106,13 @@ public final class QueueScoring {
         Map<Exposure, Integer> exposure = new EnumMap<>(Exposure.class);
         Set<UUID> owners = new LinkedHashSet<>();
         Set<String> sets = new LinkedHashSet<>();
+        int added = 0;
         for (Unit unit : units) {
-            // the units of one cause are one per set, but a set can come twice for the comments (sent back and with open comments): count it once
-            boolean counted = !sets.add(unit.accountId() + "|" + unit.family());
+            // the units of one cause are one per set, but a set can come twice for the comments (sent back and with open comments): count it once. A unit that
+            // stands for several sets added up counts each of them once already
+            boolean summary = unit.family() == null;
+            boolean counted = !summary && !sets.add(unit.accountId() + "|" + unit.family());
+            added += summary ? unit.sets() : 0;
             children += counted ? 0 : unit.children();
             rows += counted ? 0 : unit.rows();
             fresh += unit.freshRows();
@@ -116,9 +120,9 @@ public final class QueueScoring {
             high |= unit.high();
             if (!counted) {
                 sentBack += unit.status() == ListingStatus.CHANGES_REQUESTED ? 1 : 0;
-                exposure.merge(Exposure.of(unit.status()), 1, Integer::sum);
+                exposure.merge(Exposure.of(unit.status()), unit.sets(), Integer::sum);
                 if (unit.ownerId() == null) {
-                    unowned++;
+                    unowned += unit.sets();
                 } else {
                     owners.add(unit.ownerId());
                 }
@@ -130,7 +134,7 @@ public final class QueueScoring {
         Exposure top = exposure.keySet().stream().min(Comparator.naturalOrder()).orElse(Exposure.DRAFT);
         long days = since == null ? 0 : Math.max(0, Duration.between(since, Objects.requireNonNull(now)).toDays());
         Score score = score(first.kind(), high, top, exposure.getOrDefault(top, 0), days, children);
-        return new Group(first.projectId(), first.kind(), first.key(), tier(first.kind(), high), List.copyOf(units), sets.size(), children, rows, fresh, since,
+        return new Group(first.projectId(), first.kind(), first.key(), tier(first.kind(), high), List.copyOf(units), sets.size() + added, children, rows, fresh, since,
                 exposure, List.copyOf(owners), unowned, sentBack, comments, score);
     }
 }

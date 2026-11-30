@@ -705,7 +705,8 @@ public class ConsoleBulkFixController {
     }
 
     @GetMapping("/runs/{id}")
-    public String run(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, Model model, HttpServletResponse response) {
+    public String run(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam(name = "page", defaultValue = "0") int page,
+                      Model model, HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
         BulkRunStore.Run run;
@@ -716,7 +717,13 @@ public class ConsoleBulkFixController {
         }
         List<BulkRunStore.Row> rows = runStore.rows(actor.clientId(), id);
         Map<UUID, String> emails = roles.emails(actor.clientId());
-        List<RunRow> lines = rows.stream().map(this::runRow).toList();
+        // a run can be of thousands of rows: the page shows them a page at a time, and its figures and its exports are of all of them
+        int pages = Math.max(1, (rows.size() + PAGE_ROWS - 1) / PAGE_ROWS);
+        int at = Math.max(0, Math.min(page, pages - 1));
+        List<RunRow> lines = rows.subList(at * PAGE_ROWS, Math.min(rows.size(), (at + 1) * PAGE_ROWS)).stream().map(this::runRow).toList();
+        model.addAttribute("page", at);
+        model.addAttribute("pages", pages);
+        model.addAttribute("shownText", messages.get("bulk.pager.shown", lines.size(), rows.size()));
         Map<String, Long> skipped = rows.stream().filter(r -> BulkRunStore.SKIPPED.equals(r.outcome()))
                 .collect(Collectors.groupingBy(r -> messages.get("bulk.skip." + r.skipReason().toLowerCase(java.util.Locale.ROOT)), LinkedHashMap::new,
                         Collectors.counting()));

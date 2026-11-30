@@ -102,6 +102,11 @@ PAGES=(
   # the review (ADR-072): the queue, and the page of the first set that waits for it (the set of the seed with 65 children, when it waits)
   "workspace-review-queue|/console/workspace/review|500"
   "workspace-review-page-65|${first_family/families/review}|700"
+  # the work queue (ADR-073; the server needs its flag, the data the seed's --queue): every project, one level of it, the person's own work, and the count of the menu
+  "work-queue|/console/workspace/queue?project=all&scope=all|500"
+  "work-queue-one-level|/console/workspace/queue?project=all&scope=all&tier=ERROR|500"
+  "work-queue-mine|/console/workspace/queue?project=all&scope=mine|500"
+  "work-queue-badge|/console/workspace/queue/badge|500"
   "workspace-accounts|/console/workspace/accounts|0"
   "history|/console/history|0"
   "stats|/console/stats|0"

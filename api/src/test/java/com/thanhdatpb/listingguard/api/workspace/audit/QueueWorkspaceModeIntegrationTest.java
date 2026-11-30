@@ -70,8 +70,9 @@ class QueueWorkspaceModeIntegrationTest extends QueueBase {
         int panel = statements(w.lead(), QUEUE + "/sets?project=" + w.alpha().id() + "&kind=MARK&key=" + key + "&scope=all");
 
         System.out.printf("[query budget] queue: lead with one set %d, lead with six %d, seller %d, the sets of a group %d%n", few, lead, seller, panel);
-        assertThat(lead).isLessThanOrEqualTo(15);
-        assertThat(seller).isLessThanOrEqualTo(15);
+        // the queue reads the review's sets on a thread of its own, and the counter sees this thread's statements only: the budget of 15 leaves 14 here
+        assertThat(lead).isLessThanOrEqualTo(14);
+        assertThat(seller).isLessThanOrEqualTo(14);
         assertThat(panel).isLessThanOrEqualTo(15);
         assertThat(lead).as("the statements do not grow with the sets").isLessThanOrEqualTo(few + 1);
     }

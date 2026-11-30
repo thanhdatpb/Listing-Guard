@@ -51,6 +51,45 @@ class QueueWorkflowIntegrationTest extends QueueBase {
     }
 
     @Test
+    void theFiguresAddedUpInTheDatabaseAreThoseOfTheSetsReadOneByOne() {
+        Marked m = marked();
+        var w = m.w();
+        // sets that differ in everything the figures are added up by: who has them, where they stand, how old the cause is, a second cause and a row that is new
+        nextRequest();
+        queue.assign(actorOf(w.lead()), w.alpha().id(), List.of(m.second().get(0).id()), w.otherSeller().getId());
+        edit(w, m.first().get(1), Map.of("item_name", MARK + " " + "very long mug name ".repeat(15)));
+        audit();
+        jdbc.update("UPDATE workspace_listing SET status = 'EXPORTED' WHERE client_id = ? AND (sku = 'CUP-P' OR parent_sku = 'CUP-P')", w.client());
+        jdbc.update("UPDATE workspace_listing_finding SET first_seen_at = now() - interval '4 days' WHERE listing_id = ?", m.second().get(2).id());
+        // the parent of a set has a finding of the mark too: a row of the set that is no child
+        jdbc.update("INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, mark, message, is_new, "
+                + "watchlist_entry, first_seen_at) SELECT f.client_id, ?, 90, f.pack, f.rule_id, f.level, f.source, f.field, f.mark, f.message, f.is_new, "
+                + "f.watchlist_entry, f.first_seen_at FROM workspace_listing_finding f WHERE f.listing_id = ? AND lower(f.mark) = lower(?) LIMIT 1",
+                m.second().get(0).id(), m.second().get(1).id(), MARK);
+
+        List<Group> added = groups(w.lead(), w.alpha().id(), false).stream().filter(group -> group.kind().fixable()).toList();
+
+        assertThat(added).hasSizeGreaterThanOrEqualTo(2);
+        Group mark = added.stream().filter(group -> group.kind() == Kind.MARK).findFirst().orElseThrow();
+        assertThat(mark.rows()).isEqualTo(6);
+        assertThat(mark.children()).as("the parent is a row, not a child").isEqualTo(5);
+        for (Group group : added) {
+            nextRequest();
+            Group one = queue.group(actorOf(w.lead()), w.alpha().id(), group.kind(), group.key(), false).orElseThrow();
+            assertThat(group.sets()).as(group.key()).isEqualTo(one.sets()).isEqualTo(one.units().size());
+            assertThat(group.rows()).as(group.key()).isEqualTo(one.rows());
+            assertThat(group.children()).as(group.key()).isEqualTo(one.children());
+            assertThat(group.freshRows()).as(group.key()).isEqualTo(one.freshRows());
+            assertThat(group.exposure()).as(group.key()).isEqualTo(one.exposure());
+            assertThat(group.owners()).as(group.key()).containsExactlyInAnyOrderElementsOf(one.owners());
+            assertThat(group.unowned()).as(group.key()).isEqualTo(one.unowned());
+            assertThat(group.since()).as(group.key()).isEqualTo(one.since());
+            assertThat(group.score()).as(group.key()).isEqualTo(one.score());
+            assertThat(group.tier()).as(group.key()).isEqualTo(one.tier());
+        }
+    }
+
+    @Test
     void theAgeOfAFindingStaysWhenTheListingIsAuditedAgain() {
         Marked m = marked();
         Listing child = m.first().get(1);
@@ -327,6 +366,22 @@ class QueueWorkflowIntegrationTest extends QueueBase {
             assertThat(job.plan().rows()).hasSize(82);
             assertThat(job.plan().rows().stream().filter(PlanRow::changes).count()).isEqualTo(82);
         }
+    }
+
+    @Test
+    void aPersonHasTheRunsOfTheirProjectsAndNoOther() {
+        Marked m = marked();
+        var w = m.w();
+        UUID run = apply(w.lead(), previewOfMark(w.lead(), w, replace(MARK, "Plain")));
+        nextRequest();
+
+        assertThat(bulk.run(actorOf(w.seller()), run).rows()).isEqualTo(5);
+        nextRequest();
+        assertThatThrownBy(() -> bulk.rows(actorOf(w.outsider()), run)).extracting(e -> ((WorkspaceException) e).code()).isEqualTo("listing.unknown");
+        var other = world();
+        nextRequest();
+        assertThatThrownBy(() -> bulk.run(actorOf(other.owner()), run)).as("another client").extracting(e -> ((WorkspaceException) e).code())
+                .isEqualTo("listing.unknown");
     }
 
     @Test

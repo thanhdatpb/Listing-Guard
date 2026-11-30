@@ -32,8 +32,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -69,6 +75,15 @@ public class QueueService {
     private final Clock clock;
     private final TransactionTemplate transaction;
     private final Map<UUID, Counted> badges = new ConcurrentHashMap<>();
+    /**
+     * Reads the review's sets beside the findings: the two statements the queue spends its time in, each on a connection of its own, and neither waits for the
+     * other. With both threads busy the request that asks reads them one after the other itself, so nothing ever queues here.
+     */
+    private final ThreadPoolExecutor beside = new ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), task -> {
+        Thread thread = new Thread(task, "queue-read");
+        thread.setDaemon(true);
+        return thread;
+    }, new ThreadPoolExecutor.CallerRunsPolicy());
 
     private record Counted(int groups, Instant at) {
     }
@@ -83,6 +98,11 @@ public class QueueService {
         this.properties = properties;
         this.clock = clock;
         this.transaction = new TransactionTemplate(manager);
+    }
+
+    @PreDestroy
+    void stop() {
+        beside.shutdownNow();
     }
 
     // ------------------------------------------------------------------ who
@@ -142,10 +162,23 @@ public class QueueService {
                 .filter(hit -> !own || actor.accountId().equals(hit.rootOwnerId())).toList();
     }
 
+    /** The units of every group: those of the findings added up, however many sets there are; those of the review one per set. */
     private List<Unit> units(Actor actor, Collection<UUID> projectIds) {
-        List<Unit> units = new ArrayList<>(store.findingUnits(actor.clientId(), projectIds));
-        units.addAll(workflowUnits(actor, projectIds));
+        UUID clientId = actor.clientId();
+        // only the statement runs beside: what a person may see is decided on this thread, where the request is
+        CompletableFuture<List<QueueStore.Flow>> flows = CompletableFuture.supplyAsync(() -> store.flows(clientId, projectIds), beside);
+        List<Unit> units = new ArrayList<>(store.findingSummary(clientId, projectIds));
+        units.addAll(workflowUnits(actor, projectIds, joined(flows)));
         return units;
+    }
+
+    private static <T> T joined(CompletableFuture<T> read) {
+        try {
+            return read.join();
+        } catch (CompletionException e) {
+            // the failure of the statement, not the wrapper around it
+            throw e.getCause() instanceof RuntimeException cause ? cause : e;
+        }
     }
 
     /** A reviewer sees the comments and the sets that wait; "my work" is the work of the sets a person is responsible for. */
@@ -162,10 +195,14 @@ public class QueueService {
 
     /** The groups made of statuses and comments (ADR-073 §2). */
     private List<Unit> workflowUnits(Actor actor, Collection<UUID> projectIds) {
+        return workflowUnits(actor, projectIds, store.flows(actor.clientId(), projectIds));
+    }
+
+    private List<Unit> workflowUnits(Actor actor, Collection<UUID> projectIds, List<QueueStore.Flow> flows) {
         List<Unit> units = new ArrayList<>();
         Map<UUID, QueueStore.Commented> commented = new LinkedHashMap<>();
         store.commented(actor.clientId(), projectIds).forEach(c -> commented.put(c.rootId(), c));
-        for (QueueStore.Flow flow : store.flows(actor.clientId(), projectIds)) {
+        for (QueueStore.Flow flow : flows) {
             if (reviewRequired(actor, flow.projectId())) {
                 if (flow.status() == ListingStatus.IN_REVIEW) {
                     units.add(unit(flow, Kind.WAITING, WAITING_KEY, Math.max(1, flow.unapproved()), flow.unapprovedChildren(), flow.sentAt(), 0));
@@ -226,7 +263,7 @@ public class QueueService {
     }
 
     public Instant lastAudited(Actor actor, Collection<UUID> projectIds) {
-        return audits.lastAuditedAt(actor.clientId(), projectIds);
+        return store.lastAudited(actor.clientId(), projectIds);
     }
 
     public List<QueueStore.RuleChange> ruleChanges(Actor actor, Collection<UUID> projectIds) {

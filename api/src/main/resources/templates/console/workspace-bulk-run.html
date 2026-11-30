@@ -59,6 +59,7 @@
             </tbody>
         </table>
     </div>
+    <th:block th:if="${pages > 1}"><th:block th:replace="~{console/components/data :: pager('bulk-run-shown', ${shownText}, ${page}, ${pages}, ${'/console/workspace/queue/runs/' + run.id + '?page=' + (page - 1)}, ${'/console/workspace/queue/runs/' + run.id + '?page=' + (page + 1)}, null)}"></th:block></th:block>
 </main>
 <dialog class="lg-dialog" id="bulk-undo-dialog" aria-labelledby="bulk-undo-title" th:if="${undoable}">
     <div class="lg-dialog__head"><h2 class="lg-dialog__title" id="bulk-undo-title" th:text="#{bulk.undo.button}"></h2></div>

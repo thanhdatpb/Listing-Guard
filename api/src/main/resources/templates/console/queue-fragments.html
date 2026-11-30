@@ -114,7 +114,7 @@
         <div class="lg-dialog__body"><p th:text="${applyConfirm}"></p></div>
         <div class="lg-dialog__foot">
             <form method="post" th:action="@{/console/workspace/queue/bulk/{t}/apply(t=${token})}">
-                <button type="submit" class="lg-btn lg-btn--primary" id="bulk-apply-confirm" th:disabled="${applyRows == 0}" th:text="${applyLabel}"></button>
+                <button type="submit" class="lg-btn lg-btn--primary" id="bulk-apply-confirm" data-busy th:disabled="${applyRows == 0}" th:text="${applyLabel}"></button>
             </form>
             <button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button>
         </div>

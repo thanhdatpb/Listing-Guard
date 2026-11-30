@@ -62,15 +62,23 @@ public class QueueStore {
             + "f.watchlist_entry, f.catalog_version, f.is_new, COALESCE(f.first_seen_at, au.audited_at) AS since, l.id, l.account_id, a.name AS account_name, "
             + "a.marketplace, l.sku, l.parent_sku, CASE WHEN a.marketplace = 'AMAZON' THEN COALESCE(l.parent_sku, l.sku) ELSE l.sku END AS family, "
             // whether the row is the parent of its set: a row without a parent that other rows of an Amazon account name as their parent
-            + "(l.parent_sku IS NULL AND a.marketplace = 'AMAZON' AND EXISTS (SELECT 1 FROM workspace_listing c WHERE c.client_id = l.client_id "
-            + "AND c.account_id = l.account_id AND c.parent_sku = l.sku AND c.deleted_at IS NULL)) AS is_parent "
+            + "(l.parent_sku IS NULL AND a.marketplace = 'AMAZON' AND (l.account_id, l.sku) IN (SELECT c.account_id, c.parent_sku FROM workspace_listing c "
+            + "WHERE c.client_id = ? AND c.parent_sku IS NOT NULL AND c.deleted_at IS NULL)) AS is_parent "
             + "FROM workspace_listing_finding f "
             + "JOIN workspace_listing_audit au ON au.listing_id = f.listing_id AND au.client_id = f.client_id "
             + "JOIN workspace_listing l ON l.id = f.listing_id AND l.client_id = f.client_id AND l.deleted_at IS NULL AND l.discontinued_at IS NULL "
             + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
-            + "WHERE f.client_id = ? AND a.project_id = ANY (?) AND f.level <> 'info' AND NOT (f.rule_id = 'required_fields' AND f.field IS NOT NULL AND EXISTS "
-            + "(SELECT 1 FROM workspace_listing_finding t WHERE t.client_id = f.client_id AND t.listing_id = f.listing_id AND t.rule_id = 'template_required_missing' "
-            + "AND t.field = f.field AND (t.level = 'error' OR f.level <> 'error')))";
+            + "WHERE f.client_id = ? AND a.project_id = ANY (?) AND f.level <> 'info' AND NOT (f.rule_id = 'required_fields' AND f.field IS NOT NULL "
+            // the template's own finding of the field is an error, or the legacy finding is not one either
+            + "AND ((f.listing_id, f.field) IN (SELECT t.listing_id, t.field FROM workspace_listing_finding t WHERE t.client_id = ? "
+            + "AND t.rule_id = 'template_required_missing' AND t.level = 'error' AND t.field IS NOT NULL) OR (f.level <> 'error' AND (f.listing_id, f.field) IN "
+            + "(SELECT t.listing_id, t.field FROM workspace_listing_finding t WHERE t.client_id = ? AND t.rule_id = 'template_required_missing' "
+            + "AND t.field IS NOT NULL))))";
+
+    /** The parameters of {@link #HITS}, in the order its question marks come. */
+    private static List<Object> hitsArguments(UUID clientId, Collection<UUID> projectIds) {
+        return new ArrayList<>(List.of(clientId, clientId, array(projectIds), clientId, clientId));
+    }
 
     /** One unit for each set under each cause of the findings of these projects, with the root row of the set (a set without a parent: its first child). */
     public List<Unit> findingUnits(UUID clientId, Collection<UUID> projectIds) {
@@ -83,8 +91,54 @@ public class QueueStore {
             return List.of();
         }
         List<Object> args = new ArrayList<>();
-        args.add(clientId);
-        args.add(array(projectIds));
+        String sql = unitsSql(clientId, projectIds, kind, cause, args) + " ORDER BY u.project_id, u.kind, u.cause, u.account_name, u.family";
+        List<Unit> found = new ArrayList<>();
+        jdbc.query(sql, (RowCallbackHandler) rs -> {
+            UUID rootId = rs.getObject("root_id", UUID.class);
+            if (rootId == null) {
+                return;
+            }
+            String entry = rs.getString("entry");
+            String status = rs.getString("status");
+            found.add(new Unit(rs.getObject("project_id", UUID.class), Kind.valueOf(rs.getString("kind")), rs.getString("cause"),
+                    rs.getObject("account_id", UUID.class), rs.getString("account_name"), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("family"),
+                    rootId, rs.getString("root_sku"), status == null ? null : ListingStatus.valueOf(status), rs.getObject("owner_id", UUID.class), rs.getInt("rows"),
+                    rs.getInt("children"), rs.getBoolean("high"), rs.getInt("fresh"), instant(rs.getObject("since", OffsetDateTime.class)), rs.getString("mark"),
+                    entry == null ? null : UUID.fromString(entry), rs.getString("catalog_version"), rs.getString("source"), rs.getString("pack"),
+                    rs.getString("rule_id"), 0));
+        }, args.toArray());
+        return found;
+    }
+
+    /**
+     * What the queue, its chips and the count of the menu are made of: the sets of each cause already added up for each status and each person responsible, which
+     * is all a group is scored and shown from, in a few hundred rows however many sets there are. The figures are those of {@link #findingUnits(UUID, Collection)}.
+     */
+    public List<Unit> findingSummary(UUID clientId, Collection<UUID> projectIds) {
+        if (projectIds.isEmpty()) {
+            return List.of();
+        }
+        List<Object> args = new ArrayList<>();
+        String sql = "SELECT d.project_id, d.kind, d.cause, d.status, d.owner_id, count(*) AS sets, sum(d.rows) AS rows, sum(d.children) AS children, "
+                + "bool_or(d.high) AS high, sum(d.fresh) AS fresh, min(d.since) AS since, min(d.mark) AS mark, min(d.entry) AS entry, "
+                + "max(d.catalog_version) AS catalog_version, min(d.source) AS source, min(d.pack) AS pack, min(d.rule_id) AS rule_id, "
+                + "min(d.marketplace) AS marketplace FROM (" + unitsSql(clientId, projectIds, null, null, args) + ") d WHERE d.root_id IS NOT NULL "
+                + "GROUP BY d.project_id, d.kind, d.cause, d.status, d.owner_id ORDER BY d.project_id, d.kind, d.cause, d.status, d.owner_id";
+        List<Unit> found = new ArrayList<>();
+        jdbc.query(sql, (RowCallbackHandler) rs -> {
+            String entry = rs.getString("entry");
+            String status = rs.getString("status");
+            found.add(Unit.summary(rs.getObject("project_id", UUID.class), Kind.valueOf(rs.getString("kind")), rs.getString("cause"),
+                    Marketplace.valueOf(rs.getString("marketplace")), status == null ? null : ListingStatus.valueOf(status), rs.getObject("owner_id", UUID.class),
+                    rs.getInt("sets"), rs.getInt("rows"), rs.getInt("children"), rs.getBoolean("high"), rs.getInt("fresh"),
+                    instant(rs.getObject("since", OffsetDateTime.class)), rs.getString("mark"), entry == null ? null : UUID.fromString(entry),
+                    rs.getString("catalog_version"), rs.getString("source"), rs.getString("pack"), rs.getString("rule_id")));
+        }, args.toArray());
+        return found;
+    }
+
+    private static String unitsSql(UUID clientId, Collection<UUID> projectIds, Kind kind, String cause, List<Object> args) {
+        args.addAll(hitsArguments(clientId, projectIds));
         String filter = "";
         if (kind != null) {
             filter = " WHERE h.kind = ? AND h.cause = ?";
@@ -93,7 +147,7 @@ public class QueueStore {
         }
         args.add(clientId);
         args.add(clientId);
-        String sql = "SELECT u.*, COALESCE(r.id, o.id) AS root_id, COALESCE(r.sku, o.sku) AS root_sku, COALESCE(r.status, o.status) AS status, "
+        return "SELECT u.*, COALESCE(r.id, o.id) AS root_id, COALESCE(r.sku, o.sku) AS root_sku, COALESCE(r.status, o.status) AS status, "
                 + "COALESCE(r.owner_account_id, o.owner_account_id) AS owner_id FROM (SELECT h.project_id, h.kind, h.cause, h.account_id, h.account_name, h.marketplace, "
                 + "h.family, count(DISTINCT h.id) AS rows, count(DISTINCT h.id) FILTER (WHERE NOT h.is_parent) AS children, bool_or(h.level = 'high') AS high, "
                 + "count(DISTINCT h.id) FILTER (WHERE h.is_new) AS fresh, min(h.since) AS since, min(h.mark) AS mark, min(h.watchlist_entry::text) AS entry, "
@@ -101,24 +155,17 @@ public class QueueStore {
                 + "FROM (" + HITS + ") h" + filter + " GROUP BY h.project_id, h.kind, h.cause, h.account_id, h.account_name, h.marketplace, h.family) u "
                 + "LEFT JOIN workspace_listing r ON r.client_id = ? AND r.account_id = u.account_id AND r.sku = u.family AND r.deleted_at IS NULL "
                 + "LEFT JOIN LATERAL (SELECT x.id, x.sku, x.status, x.owner_account_id FROM workspace_listing x WHERE r.id IS NULL AND x.client_id = ? "
-                + "AND x.account_id = u.account_id AND x.parent_sku = u.family AND x.deleted_at IS NULL ORDER BY x.sku LIMIT 1) o ON TRUE "
-                + "ORDER BY u.project_id, u.kind, u.cause, u.account_name, u.family";
-        List<Unit> found = new ArrayList<>();
-        jdbc.query(sql, (RowCallbackHandler) rs -> {
-            UUID root = rs.getObject("root_id", UUID.class);
-            if (root == null) {
-                return;
-            }
-            String entry = rs.getString("entry");
-            String status = rs.getString("status");
-            found.add(new Unit(rs.getObject("project_id", UUID.class), Kind.valueOf(rs.getString("kind")), rs.getString("cause"),
-                    rs.getObject("account_id", UUID.class), rs.getString("account_name"), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("family"),
-                    root, rs.getString("root_sku"), status == null ? null : ListingStatus.valueOf(status), rs.getObject("owner_id", UUID.class), rs.getInt("rows"),
-                    rs.getInt("children"), rs.getBoolean("high"), rs.getInt("fresh"), instant(rs.getObject("since", OffsetDateTime.class)), rs.getString("mark"),
-                    entry == null ? null : UUID.fromString(entry), rs.getString("catalog_version"), rs.getString("source"), rs.getString("pack"),
-                    rs.getString("rule_id"), 0));
-        }, args.toArray());
-        return found;
+                + "AND x.account_id = u.account_id AND x.parent_sku = u.family AND x.deleted_at IS NULL ORDER BY x.sku LIMIT 1) o ON TRUE";
+    }
+
+    /** When a listing of these projects was last audited: the newest result of each account, each answered by its index. */
+    public Instant lastAudited(UUID clientId, Collection<UUID> projectIds) {
+        if (projectIds.isEmpty()) {
+            return null;
+        }
+        return instant(jdbc.queryForObject("SELECT max(x.audited_at) FROM workspace_account a CROSS JOIN LATERAL (SELECT au.audited_at FROM "
+                + "workspace_listing_audit au WHERE au.client_id = a.client_id AND au.account_id = a.id ORDER BY au.audited_at DESC LIMIT 1) x "
+                + "WHERE a.client_id = ? AND a.project_id = ANY (?)", OffsetDateTime.class, clientId, array(projectIds)));
     }
 
     /** One listing a cause is on: what a bulk fix of the group starts from. */
@@ -127,6 +174,8 @@ public class QueueStore {
 
     /** The listings (each once per finding) a cause is on, in the order of their account, set and SKU. */
     public List<HitListing> hitListings(UUID clientId, UUID projectId, Kind kind, String cause) {
+        List<Object> hitArguments = hitsArguments(clientId, List.of(projectId));
+        hitArguments.addAll(List.of(clientId, kind.name(), cause));
         String sql = "SELECT h.id, h.account_id, h.family, r.owner_account_id AS root_owner, f.field, f.message, f.position, au.input_hash FROM (" + HITS + ") h "
                 + "JOIN workspace_listing_finding f ON f.client_id = ? AND f.listing_id = h.id AND f.rule_id = h.rule_id AND f.level = h.level "
                 + "JOIN workspace_listing_audit au ON au.listing_id = f.listing_id AND au.client_id = f.client_id "
@@ -138,7 +187,7 @@ public class QueueStore {
             found.add(new HitListing(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class), rs.getString("family"),
                     rs.getObject("root_owner", UUID.class), rs.getString("field"), rs.getString("message"), rs.getLong("position"),
                     hash == null ? null : hash.strip()));
-        }, clientId, array(List.of(projectId)), clientId, kind.name(), cause);
+        }, hitArguments.toArray());
         return found;
     }
 
