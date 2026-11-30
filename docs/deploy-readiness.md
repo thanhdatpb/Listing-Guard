@@ -815,6 +815,54 @@ Cùng máy, cùng dữ liệu tổng hợp như mục ADR-069 nhưng seed bằng
   vì lần nhìn đầu tính kế hoạch hai lần (một lần để đếm phạm vi, một lần cho phạm vi đã chọn); nay chỉ tính lại khi không có gì chưa xuất. Gộp thêm cần đổi `WorkspaceExports.preview` để nhận dữ liệu đã đọc: chưa làm, ghi ở Roadmap.
 - **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; xuất thật một bộ 65 child ra tệp `.xlsm` (thời gian ghi tệp; `workspace roundtrip --simulate-changed` kiểm đúng các dòng nhưng không đo giờ); màn Thay đổi chưa xuất khi mở diff của cả trăm bộ cùng lúc (mỗi diff tải khi mở một hàng).
 
+### Windows + Docker Desktop: số đo ngày 2026-11-30
+
+Đo lại trên một máy khác máy của các mục trên, bù cho F-1 (ADR-069), F-2 (ADR-070) và T-1 (ADR-071), là các phiên không có Docker. Mã: `main` tại `7a5c1e8`.
+
+| Cấu hình | Giá trị |
+| --- | --- |
+| CPU, RAM | Intel Core i5-11400 (6 nhân, 12 luồng), 31,8 GB |
+| Hệ điều hành | Windows 11 Pro 10.0.26200 |
+| Docker Desktop | 29.9.3; cấp cho Docker 12 CPU và 9,7 GiB RAM |
+| Ứng dụng | JVM Temurin 21.0.12 chạy **trên Windows** (không trong container), profile `dev`, `SERVER_ADDRESS=127.0.0.1` |
+| Database | container `pgvector/pgvector:pg16` (PostgreSQL 16.15) trên cùng máy |
+| Dữ liệu | `scripts/seed-perf-data.sh --exported`: 100.066 listing, 30 tài khoản bán, 20.000 lượt kiểm |
+| Cờ | chế độ workspace, rà nền bật nhưng không tự chạy lúc đo, project, hồ sơ rule, trang listing, bộ sản phẩm, thêm child, yêu cầu template |
+| Người đo | `perf-admin` với vai trò **OWNER** (xem trang và sửa được), qua `http://127.0.0.1` |
+
+Hai lượt, mỗi lượt 20 lần mỗi trang sau 3 lần làm nóng, gzip bật, `time_starttransfer`. Số dòng kết quả rà không đổi trong lúc đo; log server không có dòng `ERROR`.
+
+| Trang | Lượt 1 p50 / p95 | Lượt 2 p50 / p95 | HTML (KB) | HTML nén (KB) | JS nén (KB) | Ngân sách p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Trang chủ | 217 / 236 | 204 / 229 | 28 | 5 | 1 | < 800: đạt |
+| Danh sách (mặc định, theo bộ) | 289 / 330 | 301 / 346 | 144 | 12 | 20 | < 500: đạt |
+| Danh sách theo bộ (`view=family`) | 276 / 300 | 298 / 325 | 144 | 12 | 20 | < 500: đạt |
+| Danh sách mặc định, trang cuối | 392 / 410 | 408 / 437 | 61 | 8 | 20 | < 500: đạt |
+| Danh sách theo bộ, tìm "amber mug" | 117 / 145 | 113 / 134 | 145 | 12 | 20 | < 500: đạt |
+| Danh sách theo bộ, tìm SKU của một child | 45 / 61 | 42 / 66 | 26 | 6 | 20 | < 500: đạt |
+| Danh sách, lọc trạng thái và sàn | 148 / 194 | 140 / 156 | 147 | 12 | 20 | < 500: đạt |
+| Danh sách theo từng dòng | 130 / 151 | 132 / 158 | 91 | 10 | 20 | < 500: đạt |
+| Trang bộ `PERF-BIG-P` (65 child) | 112 / 144 | 100 / 154 | **433** | 23 | 20 | < 600: đạt; **HTML vượt 150 KB** |
+| Thay đổi chưa xuất | 194 / 211 | 201 / 218 | 73 | 8 | 21 | < 500: đạt |
+| Hộp thoại xuất, bộ 65 child | 47 / 73 | 43 / 68 | 35 | 5 | 19 | < 1000: đạt |
+| Tab Yêu cầu của template | 58 / 75 | 54 / 77 | 35 | 6 | 19 | không có ngân sách riêng |
+| Trang listing đơn (Etsy) | 44 / 63 | 40 / 54 | 24 | 5 | 23 | < 400: đạt |
+| Trang listing đơn, từ danh sách đã lọc | 91 / 137 | 83 / 104 | 25 | 5 | 23 | < 400: đạt |
+| Trang listing đơn, từ cả danh sách | 150 / 165 | 154 / 162 | 25 | 5 | 23 | < 400: đạt |
+| Tài khoản bán và template (30 tài khoản) | 124 / 150 | 118 / 150 | **157** | 10 | 2 | không có; **HTML vượt 150 KB** |
+| Thống kê | 61 / 76 | 60 / 76 | 18 | 4 | 1 | không có |
+| Khoá API | 35 / 54 | 30 / 42 | 15 | 3 | 2 | không có |
+
+- **Mọi trang có ngân sách thời gian đều đạt.** Trang gần ngưỡng nhất là trang cuối của danh sách (p95 410 và 437 ms so với 500). JavaScript của các trang đã đo đều dưới 30 KB truyền đi.
+- **Hai trang vượt 150 KB HTML.** Trang bộ 65 child 433 KB (nén 23 KB), cùng nguyên nhân đã ghi ở ADR-069. Trang tài khoản bán 157 KB: ở ADR-066 là 148 KB khi bật project; nay đã qua ngưỡng.
+- Danh sách mặc định và các dạng theo bộ có HTML 144–147 KB, còn cách ngưỡng vài KB.
+- **Đọc template 4.925 KB, 150 cột** (ADR-071, ngân sách < 3 s): **1,9 s và 2,2 s** (hai lần chạy `TemplateRequirementsMeasureTest`, mỗi lần lấy tốt nhất của 3). Đo trong **container Linux** trên máy này, vì trên Windows test hỏng ở lỗi quyền POSIX của `XlsxReader`.
+- **Số câu SQL**: không đo lại bằng script này; các test đếm câu (`Console*QueryBudgetTest`) đều qua trong lượt `verify` đầy đủ cùng ngày, với Testcontainers.
+- **Hai lần đo bị loại.** (1) Qua `http://localhost` khi server chỉ nghe IPv4, mỗi request cộng khoảng 210 ms thời gian kết nối. (2) Với `perf-admin` chưa có vai trò OWNER, trang bộ được dựng ở chế độ chỉ đọc (HTML 296 KB thay vì 433 KB).
+- **Chưa đo**: Oracle A1 qua Cloudflare Tunnel; dữ liệu thật; thời gian vẽ trong trình duyệt; trang Hồ sơ rule; tab Yêu cầu của template với template đọc từ file thật (template của seed không có file Excel); trang chi tiết cũ của listing Amazon cha/con (khi cờ bộ sản phẩm bật, địa chỉ đó trả 302 sang trang bộ, nên hai dòng `workspace-listing` và `workspace-listing-from-list` của script chỉ đo lần chuyển hướng).
+
+Cách đo: [docs/testing.md](testing.md#máy-windows--docker-desktop).
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.
