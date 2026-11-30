@@ -343,6 +343,7 @@ start-up log warns once. An unknown value stops the start. See the [workspace gu
 
 - **Đổi hành vi khi projects, trang listing và bộ sản phẩm cùng bật**: cài đặt project `review.required` mặc định **bật**. Gửi duyệt, duyệt hoặc yêu cầu sửa, góp ý theo ô, chỉ xuất dòng đã duyệt, hàng đợi duyệt, thông báo. Bộ đã xuất/đang bán từ trước phải được duyệt một lần trước khi xuất lại. Tắt cài đặt để giữ luồng cũ.
 - Migration **V69** (chỉ thêm): ba trạng thái mới, nới `status` thành `VARCHAR(24)`, ba cột `approved_*`, năm bảng. `workspace purge` và `export` gồm chúng.
+- Gửi duyệt nhiều bộ và xoá mẫu góp ý hỏi trước trong hộp thoại. Listing đơn đặt khối Duyệt trên form. Dòng bị để lại ở lần xuất đầu vẫn ở "Thay đổi chưa xuất" và file "chỉ phần mới hoặc đã đổi".
 - Email duyệt: `LISTING_GUARD_WORKSPACE_REVIEW_EMAIL_ENABLED` (mặc định `false`).
 - Nợ T-1: chỉ báo đang tải cho bộ lọc "Yêu cầu của template"; sửa trang bộ của project có mẫu SKU tốn một câu SQL mỗi child.
 

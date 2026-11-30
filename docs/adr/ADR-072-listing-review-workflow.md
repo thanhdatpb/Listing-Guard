@@ -34,10 +34,14 @@ Tắt `review.required` hay chuyển tài khoản sang project khác: lượt ch
 `OPEN_GATE` là LEAD/OWNER. Thêm `MANAGE_REVIEW` (LEAD, OWNER): sửa, xoá mẫu góp ý; người có `REVIEW` thêm mẫu. Trang người duyệt là 404 với người không duyệt; thao tác không được phép 403; project không được xem 404.
 
 ### 5. Xuất
-Chỉ dòng `content_hash = approved_hash` được xuất, bất kể trạng thái (`not_approved` ở nhóm bị chặn, có liên kết Gửi duyệt). Ngoại lệ: child ngừng đi như dòng "xoá" không cần duyệt (nếu bắt thì không bao giờ gửi được). Bộ `APPROVED` có dòng được xuất chuyển cả bộ `EXPORTED`. Etsy "Đã đăng" cần dòng đã duyệt, rồi `LIVE`. `export.permission` như cũ.
+Chỉ dòng `content_hash = approved_hash` được xuất, bất kể trạng thái (`not_approved` ở nhóm bị chặn, có liên kết Gửi duyệt). Dòng chưa từng xuất bị để lại khi phần còn lại của bộ đã đi được ghi `added_at`: với sàn đó là dòng mới, nên nó nằm trong "Thay đổi chưa xuất" và file "chỉ child mới hoặc đã đổi" (trước đó nó không nằm ở đâu cả). Tắt duyệt thì giữ cách tính của ADR-070. Ngoại lệ: child ngừng đi như dòng "xoá" không cần duyệt (nếu bắt thì không bao giờ gửi được). Bộ `APPROVED` có dòng được xuất chuyển cả bộ `EXPORTED`. Etsy "Đã đăng" cần dòng đã duyệt, rồi `LIVE`. `export.permission` như cũ.
 
 ### 6. Giao diện
 Hàng đợi `/console/workspace/review` và trang `/review/{id}` ba vùng; lưới khác biệt so với bản lịch sử có hash bằng `approved_hash`. Dòng chưa từng duyệt so với rỗng và ghi "chưa từng duyệt"; có `approved_hash` mà lịch sử không còn bản đó thì ghi riêng "lịch sử không còn bản lúc duyệt" (khác nhẹ yêu cầu, để không nói sai). Mặc định chỉ cột có thay đổi (bỏ `parent_sku` của dòng chưa có bản duyệt). Phím `j`, `k`, `c`, `a`, `r`, `/`, `?`; `n` ở trang bộ; `a`, `r` mở hộp xác nhận. Component mới `gridCell` (nợ ADR-069, CSS chuyển vào `library.css`) và `loadingIndicator`, có ở `/console/_components` (`gridCell`, `loadingIndicator`) và `ConsoleComponentTemplateTest`. Góp ý dùng `review-fragments :: threads` (cần trả lời, "đã sửa", "đi tới ô").
+
+Trang một listing (Etsy, Amazon không có parent) đặt khối duyệt ngay **trên form**, như trang bộ: listing bị trả về nói "Cần sửa" trước các ô. Vì vậy khối `review-slot` mà ADR-068 chừa ở cuối trang được dời lên; tắt duyệt thì trang không đổi.
+
+Gửi duyệt hàng loạt từ danh sách và xoá câu góp ý mẫu đều hỏi trước trong hộp thoại, nêu số lượng và hệ quả; nút xác nhận ghi động từ và số. Danh sách mà mọi tài khoản đều thuộc project yêu cầu duyệt thì không còn nút "Chuyển Sẵn sàng xuất".
 
 ### 7. Thông báo, email
 `workspace_notification` chỉ có id, số, thời điểm: seller (phụ trách và người gửi) khi được duyệt hay cần sửa; người duyệt khi bộ đang chờ bị rút. Số chưa đọc đi cùng câu quyền của request. Email sau cờ `listing-guard.workspace.review.email.enabled` (**mặc định false**): gộp mỗi người sau `batch-delay`; tóm tắt hằng ngày chỉ cho người tự bật. Văn bản thuần, không ô listing, không chữ góp ý.
