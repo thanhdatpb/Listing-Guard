@@ -865,17 +865,21 @@ Cách đo: [docs/testing.md](testing.md#máy-windows--docker-desktop).
 
 ### Luồng duyệt (ADR-072)
 
-Đo ngày 2026-11-30, cùng máy và cách đo của mục Windows ở trên; `scripts/seed-perf-data.sh --exported`, thêm 121 lượt chờ duyệt (bộ `PERF-BIG-P` 65 child, trong đó 20 child đã duyệt rồi đổi, và 120 listing Etsy), mọi cờ bật, `review.required` mặc định. 20 lần mỗi trang.
+Đo ngày 2026-11-30, cùng máy và cách đo của mục Windows ở trên; `scripts/seed-perf-data.sh --exported`, thêm 121 lượt chờ duyệt (bộ `PERF-BIG-P` 65 child, trong đó 20 child đã duyệt rồi đổi, và 120 listing Etsy), mọi cờ bật, `review.required` mặc định. 20 lần mỗi trang, trên bản build cuối của PR.
 
 | Trang | p50 / p95 (ms) | HTML / nén (KB) | JS nén (KB) | Ngân sách |
 | --- | --- | --- | --- | --- |
-| Hàng đợi duyệt | 74 / 98 | 92 / 11 | 7 | < 500: đạt |
-| Trang duyệt bộ 65 child | 147 / 180 | 740 / 38 | 5 | < 700: đạt; HTML vượt 150 KB |
-| Danh sách theo bộ | 315 / 360 | 145 / 12 | 20 | < 500: đạt |
-| Danh sách mặc định, trang cuối | 444 / 490 | 63 / 9 | 20 | < 500: đạt, sát ngưỡng |
-| Trang bộ 65 child | 140 / 164 | 433 / 24 | 21 | < 600: đạt; HTML vượt 150 KB |
-| Thay đổi chưa xuất | 221 / 252 | 76 / 9 | 21 | < 500: đạt |
-| Trang listing Etsy | 50 / 55 | 26 / 6 | 23 | < 400: đạt |
+| Hàng đợi duyệt | 72 / 91 | 93 / 11 | 7 | < 500: đạt |
+| Trang duyệt bộ 65 child | 128 / 159 | 741 / 39 | 5 | < 700: đạt; HTML vượt 150 KB |
+| Danh sách theo bộ | 286 / 303 | 147 / 12 | 21 | < 500: đạt |
+| Danh sách theo bộ có lọc | 155 / 175 | 150 / 13 | 21 | < 500: đạt; HTML vượt 150 KB khoảng 0,4 KB |
+| Danh sách mặc định, trang cuối | 415 / 447 | 65 / 9 | 21 | < 500: đạt, sát ngưỡng |
+| Trang bộ 65 child | 119 / 156 | 433 / 24 | 22 | < 600: đạt; HTML vượt 150 KB |
+| Thay đổi chưa xuất | 202 / 215 | 76 / 9 | 21 | < 500: đạt |
+| Hộp thoại xuất bộ 65 child | 63 / 86 | 38 / 5 | 19 | < 1000: đạt |
+| Trang listing Etsy | 52 / 68 | 26 / 6 | 24 | < 400: đạt |
+
+- Danh sách theo bộ có lọc: tắt duyệt là 151.342 byte (dưới ngưỡng 153.600), bật duyệt là 154.001 byte. Phần thêm 2,7 KB là hộp thoại xác nhận gửi duyệt (khoảng 1,4 KB, chuẩn giao diện yêu cầu), hai mục menu, ba lựa chọn trạng thái và hai script.
 
 - Mốc `main` cùng ngày, cùng database trước khi thêm lượt chờ: danh sách theo bộ p95 286, trang cuối 438, trang bộ 146. Lần đo đầu của nhánh cho danh sách theo bộ p95 **512** (vượt): câu đếm dòng đã duyệt dùng một `JOIN` với `OR`; tách hai nhánh theo index còn 360.
 - Số câu SQL: hàng đợi 9; trang duyệt 15 (16 khi có góp ý, hơn ngân sách một); trang bộ 15; hộp thoại xuất 18.
