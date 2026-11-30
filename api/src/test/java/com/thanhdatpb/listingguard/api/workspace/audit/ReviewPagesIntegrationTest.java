@@ -147,6 +147,9 @@ class ReviewPagesIntegrationTest extends ReviewBase {
                 .doesNotContain("id=\"release-posted\"").doesNotContain("??");
         assertThat(workspaceExports.markPosted(actorOf(w.seller()), mug.id()).result()).isEqualTo(
                 com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.PostResult.NOT_APPROVED);
+        // the refusal is a sentence on the page (a POST takes its language from the cookie, so here it is the default one)
+        assertThat(send(w.seller(), path + "/posted").getFlashMap().get("error")).isEqualTo("This content is not approved.");
+        assertThat(fresh(mug).status().name()).isEqualTo("DRAFT");
         assertThat(reviews.send(actorOf(w.seller()), List.of(mug.id()), false, null).get(0).sent()).isTrue();
         Round round = reviewStore.pending(w.client(), mug.id()).orElseThrow();
         assertThat(page(w.reviewer(), "/console/workspace/review/" + mug.id() + "?lang=en")).contains("id=\"review-grid\"").contains("Ceramic mug");

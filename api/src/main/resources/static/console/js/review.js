@@ -44,7 +44,7 @@ document.addEventListener('click', (event) => {
     if (target) {
       event.preventDefault();
       target.scrollIntoView({ block: 'center', inline: 'center' });
-      const field = target.closest('td') ? target.closest('td').querySelector('input, textarea, a') : target;
+      const field = target.closest('td') ? target.closest('td').querySelector('input,textarea,a') : target;
       (field || target).focus({ preventScroll: true });
       outline(target);
     }
@@ -117,7 +117,8 @@ document.addEventListener('keydown', (event) => {
 // "next comment" on the page of a set or of a listing: the cells (or fields) that have an open comment, one after the other
 const nextComment = document.getElementById('review-next-comment');
 if (nextComment) {
-  const places = () => [...document.querySelectorAll('#family-review .lg-threads__item[data-resolved="false"] a[data-goto-cell]')];
+  const places = () => [...(document.getElementById('family-review')?.querySelectorAll('.lg-threads__item[data-resolved="false"]') || [])]
+    .flatMap((thread) => [...thread.querySelectorAll('a[data-goto-cell]')]);
   if (places().length) {
     nextComment.hidden = false;
     let at = -1;
@@ -134,7 +135,7 @@ const bulkCount = document.getElementById('review-bulk-count');
 const bulkOpen = document.getElementById('review-bulk-open');
 if (bulkCount && bulkOpen) {
   bulkOpen.addEventListener('click', () => {
-    const chosen = document.querySelectorAll('#review-bulk-form input[name="item"]:checked').length;
+    const chosen = document.getElementById('review-bulk-form')?.querySelectorAll('input[name="item"]:checked').length || 0;
     bulkCount.textContent = (bulkCount.dataset.template || '').replace('{n}', String(chosen));
     const confirm = document.getElementById('review-bulk-confirm');
     if (confirm) {

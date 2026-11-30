@@ -195,7 +195,12 @@ class WorkspaceRulesTest {
         String variations = Files.readString(Path.of("src/main/resources/db/migration/V67__workspace_family_variations.sql"), StandardCharsets.UTF_8);
         // V68 (ADR-071) creates the three tables of the template requirements (workspace_*, each with client_id and a composite key to the template) and adds one nullable column to the audit.
         String requirements = Files.readString(Path.of("src/main/resources/db/migration/V68__workspace_template_requirements.sql"), StandardCharsets.UTF_8);
-        String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements;
+        // V69 (ADR-072) creates the five tables of the review (workspace_*, each with client_id) and adds three nullable columns to the listings; it widens the two status
+        // columns, and its one DROP replaces the check of the statuses with one that holds the old ones and three more
+        String review = Files.readString(Path.of("src/main/resources/db/migration/V69__workspace_listing_review.sql"), StandardCharsets.UTF_8);
+        assertThat(review).containsOnlyOnce("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements
+                + "\n" + review;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
