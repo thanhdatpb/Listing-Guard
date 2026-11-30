@@ -886,6 +886,26 @@ Cách đo: [docs/testing.md](testing.md#máy-windows--docker-desktop).
 - **HTML quá 150 KB**: trang duyệt in mọi ô của mọi dòng chờ; trang bộ 433 KB (nén 24 KB). Với trang bộ, riêng chữ trong các ô của dữ liệu seed đã khoảng 158 KB, nên bớt markup không đưa được xuống dưới ngân sách; muốn đạt phải phân trang lưới hoặc tải chữ dài khi mở (đổi cách dùng, mất form thường khi không có script). Chưa làm, chờ quyết định. Trang tài khoản bán 157 KB như số đo trước.
 - **Nợ T-1 (ENV-0)**: tab "Yêu cầu của template" p95 61–68 ms, 35–36 KB, trong ngân sách; thêm chỉ báo đang tải cho bộ lọc. Trang bộ của project có mẫu SKU từng tốn thêm một câu SQL mỗi child (test ngân sách không đặt mẫu nên không thấy); đã sửa, còn 15 câu.
 
+### Hàng đợi và sửa hàng loạt (ADR-073)
+
+Đo ngày 2026-11-30 trên máy phát triển Windows 11 (jar chạy trên host, PostgreSQL `pgvector/pg16` trong Docker, localhost), dữ liệu `scripts/seed-perf-data.sh --exported --queue` vào một database mới: 100.066 listing, 80.188 kết quả rà, khoảng 22.000 phát hiện ở hai project. `scripts/measure-console-pages.sh`, 20 lần mỗi trang sau 3 lần làm nóng.
+
+| Trang | p50 | p95 | Ngân sách |
+| --- | --- | --- | --- |
+| Việc cần làm, mọi project (`scope=all`) | 449 ms | **487 ms** | < 500 ms |
+| Việc cần làm, lọc một mức | 372 ms | 447 ms | < 500 ms |
+| Việc cần làm, của tôi | 360 ms | 391 ms | < 500 ms |
+| Số cạnh menu (đã giữ trong 60 s) | 8 ms | 25 ms | |
+
+- Lần đo đầu của hàng đợi là p95 **1.692 ms** (vượt). Trong đó khoảng 800 ms là PostgreSQL biên dịch JIT cho câu gom, vì hai truy vấn con tương quan đẩy chi phí ước tính lên 626.000. Đã bỏ truy vấn con tương quan, cho câu trả về số đã cộng sẵn, chạy song song câu đọc bộ của luồng duyệt, và đọc "rà lần cuối" qua index.
+- Biên còn lại hẹp: 13 ms ở trang chậm nhất. Chưa đo trên Oracle A1.
+- Lần tính số cạnh menu đầu tiên của một người (chưa giữ) tốn tương đương một lần tính hàng đợi.
+- Số câu SQL (`QueueWorkspaceModeIntegrationTest`): lead 14, seller 15, không tăng khi từ 1 lên 6 bộ; trong đó 1 câu chạy trên thread riêng mà bộ đếm của test không thấy, nên test chặn ở 14 trên thread của request. Danh sách bộ của một nhóm: 9.
+- **Xem trước 2.000 listing** (955 bộ), 4 lần: 7,0 / 4,7 / 4,8 / 5,0 s (ngân sách < 10 s); request bắt đầu trả lời sau 2,1–2,3 s rồi hiện tiến độ; request khác trong lúc đó chậm nhất 0,36 s; số listing và tổng version không đổi (không ghi gì).
+- **Áp dụng** lượt đó, 1 lần: 2.000 dòng, 955 bộ, **53 s**, đồng bộ trong request. Không có ngân sách; xem ADR-073 "Chưa làm". Hoàn tác lượt lớn **chưa đo** (dữ liệu đo không có lịch sử).
+- Trang kết quả của lượt đó từng nặng 1.112 KB (in cả 2.000 dòng); đã phân trang 50 dòng (chưa đo lại kích thước sau khi phân trang).
+- `seed-perf-data.sh --replace` trên database đã có 100.000 listing chạy hơn 10 phút ở bước xoá (đã dừng); hãy seed vào database mới.
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.
