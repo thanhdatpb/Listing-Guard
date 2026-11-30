@@ -354,8 +354,9 @@ public class ConsoleQueueController {
         return kind == Kind.WAITING ? "/console/workspace/review/" + unit.rootId() : "/console/workspace/families/" + unit.rootId();
     }
 
+    /** The sellers and leads of the project, from one read of its members; the service asks again who may be responsible when the work is given. */
     private List<Choice> candidates(Actor actor, UUID project, Map<UUID, String> emails) {
-        return projectStore.members(actor.clientId(), project).stream().filter(m -> access.projects().mayBeResponsible(actor.clientId(), project, m.accountId()))
+        return projectStore.members(actor.clientId(), project).stream().filter(m -> m.role() == ProjectRole.SELLER || m.role() == ProjectRole.LEAD)
                 .map(m -> new Choice(m.accountId().toString(), emails.getOrDefault(m.accountId(), "—"))).distinct().toList();
     }
 
