@@ -106,6 +106,13 @@ public class WorkspaceAudit {
         request(event.clientId(), event.accountId(), Reason.IMPORT, event.listingIds(), event.actorId());
     }
 
+    /** A bulk fix or its undo wrote many listings (ADR-073): they are audited in the queue, like an import, after the commit. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onChanged(WorkspaceEvents.ListingsChanged event) {
+        request(event.clientId(), event.accountId(), Reason.SAVE, event.listingIds(), event.actorId());
+    }
+
     /**
      * A listing was saved: it is audited at once, and a person who saved it sees the answer on the next page. Like {@link #onImported}, in a
      * transaction of its own: the editor says this inside its transaction and the audit must read what was committed.

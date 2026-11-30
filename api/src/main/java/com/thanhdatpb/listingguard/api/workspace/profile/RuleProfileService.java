@@ -68,6 +68,14 @@ public class RuleProfileService {
         this.clock = clock;
     }
 
+    /** The work queue, told of each change of a level (ADR-073); null while it is off. */
+    private org.springframework.beans.factory.ObjectProvider<LevelChangeListener> listeners;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setListeners(org.springframework.beans.factory.ObjectProvider<LevelChangeListener> listeners) {
+        this.listeners = listeners;
+    }
+
     private void require(Actor actor, UUID projectId) {
         if (projectId == null || !access.canView(actor, projectId)) {
             throw new ProjectException("not-found");
@@ -138,6 +146,10 @@ public class RuleProfileService {
         store.putLevel(actor.clientId(), projectId, entry.key(), level, level == base ? null : why, actor.accountId());
         int version = store.bump(actor.clientId(), projectId, actor.accountId()).orElseThrow(() -> new ProjectException("not-found"));
         store.event(actor.clientId(), projectId, RuleProfileStore.EventKind.LEVEL, entry.key(), null, from, level, why, version, actor.accountId());
+        LevelChangeListener listener = listeners == null ? null : listeners.getIfAvailable();
+        if (listener != null) {
+            listener.levelChanged(actor.clientId(), projectId, entry, version);
+        }
         log.info("Rule profile of project {} of client {}: {} {} -> {} by account {} (version {})", projectId, actor.clientId(), entry.key(), from, level,
                 actor.accountId(), version);
         return version;

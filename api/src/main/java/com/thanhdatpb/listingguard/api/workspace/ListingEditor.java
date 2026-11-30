@@ -228,6 +228,15 @@ public class ListingEditor {
     /** The same, as one listing of the save of a family (ADR-069): the history entry says which save, and the family does not follow the listing back to a draft. */
     @Transactional
     public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted, UUID familySaveId) {
+        return save(actor, listingId, expectedVersion, posted, familySaveId, true);
+    }
+
+    /**
+     * The same; without {@code announce} the audit is not told of this listing on its own: the caller writes many listings and tells the audit once, in the queue
+     * (ADR-073, a bulk fix).
+     */
+    @Transactional
+    public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted, UUID familySaveId, boolean announce) {
         Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
@@ -244,7 +253,7 @@ public class ListingEditor {
         if (data.equals(listing.data())) {
             return new Saved(listing, false, false);
         }
-        return write(actor, listing, template, account, data, ChangeKind.EDIT, expectedVersion, familySaveId);
+        return write(actor, listing, template, account, data, ChangeKind.EDIT, expectedVersion, familySaveId, announce);
     }
 
     /**
@@ -260,6 +269,11 @@ public class ListingEditor {
     /** A listing of a family is saved with its family: one that was ready makes the others that are ready go back to a draft too (ADR-069), unless a family save does it itself. */
     Saved write(Actor actor, Listing listing, Template template, SellerAccount account, Map<String, String> data, ChangeKind kind,
                 long expectedVersion, UUID familySaveId) {
+        return write(actor, listing, template, account, data, kind, expectedVersion, familySaveId, true);
+    }
+
+    Saved write(Actor actor, Listing listing, Template template, SellerAccount account, Map<String, String> data, ChangeKind kind,
+                long expectedVersion, UUID familySaveId, boolean announce) {
         Built built = content.build(account.marketplace(), template, data);
         ListingRole role = checkedRole(actor, account, listing.sku(), built);
         boolean wasReady = listing.status() == ListingStatus.READY_TO_EXPORT;
@@ -278,7 +292,9 @@ public class ListingEditor {
         } else if (wasReady && familySaveId == null && families() != null && families().memberOf(listing)) {
             families().followDraft(actor, state, false, null);
         }
-        events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), listing.id()));
+        if (announce) {
+            events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), listing.id()));
+        }
         log.info("Workspace listing {} of client {} written as {} (version {})", listing.id(), actor.clientId(), kind, expectedVersion + 1);
         return new Saved(access.listing(actor, listing.id()).orElseThrow(), true, wasReady);
     }

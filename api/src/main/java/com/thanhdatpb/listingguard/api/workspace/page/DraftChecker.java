@@ -91,8 +91,7 @@ public class DraftChecker {
         Map<UUID, Listing> found = access.listings(actor, drafts.stream().map(Draft::listingId).toList());
         Map<UUID, SellerAccount> accounts = new HashMap<>();
         Map<UUID, Template> templateOf = new HashMap<>();
-        Map<String, ListingAuditor.Env> envs = new HashMap<>();
-        List<Item> items = new ArrayList<>();
+        List<Prepared> prepared = new ArrayList<>();
         for (Draft draft : drafts) {
             Listing stored = found.get(draft.listingId());
             if (stored == null) {
@@ -102,21 +101,51 @@ public class DraftChecker {
                     id -> access.account(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown")));
             Template template = templateOf.computeIfAbsent(stored.templateId(),
                     id -> templates.find(actor.clientId(), id).orElseThrow(() -> new WorkspaceException("template.none")));
+            prepared.add(new Prepared(stored, account, template, draft.data() == null ? Map.of() : draft.data()));
+        }
+        List<Item> items = evaluate(actor.clientId(), prepared, new Envs());
+        log.debug("Draft test of {} listing(s) of client {}", items.size(), actor.clientId());
+        return new Result(items);
+    }
+
+    /** One listing the caller has read and has asked who may see, with the columns to put over it. */
+    public record Prepared(Listing stored, SellerAccount account, Template template, Map<String, String> typed) {
+    }
+
+    /** The environments of a run of tests, one for each account and template, kept from one batch to the next. */
+    public static final class Envs {
+        private final Map<String, ListingAuditor.Env> byAccountAndTemplate = new HashMap<>();
+    }
+
+    /** The environment the test and the audit of this account's listings of this template run in: the project's levels, allowlist and watchlist. */
+    public ListingAuditor.Env env(UUID clientId, SellerAccount account, Template template, Envs envs) {
+        return envs.byAccountAndTemplate.computeIfAbsent(account.id() + ":" + template.id(), key -> auditor.env(clientId, account.id(), account.marketplace(),
+                template, contexts.of(clientId, account.marketplace().name(), account.projectId()), java.util.Collections::emptyMap));
+    }
+
+    /**
+     * The test itself, for a caller that has read the listings and asked who may see them: the preview of a bulk change (ADR-073 §5), which has its own limits (one
+     * preview of a person at a time, a most number of listings) and so is not counted by the limit of the test button. At most {@link #MAX_LISTINGS} at a time.
+     * Nothing is written, as in {@link #check}.
+     */
+    public List<Item> evaluate(UUID clientId, List<Prepared> listings, Envs envs) {
+        if (listings.size() > MAX_LISTINGS) {
+            throw new WorkspaceException("check.too_many");
+        }
+        List<Item> items = new ArrayList<>();
+        for (Prepared one : listings) {
+            Listing stored = one.stored();
             Listing built;
             try {
-                built = editor.draftOf(stored, template, account, draft.data() == null ? Map.of() : draft.data());
+                built = editor.draftOf(stored, one.template(), one.account(), one.typed());
             } catch (WorkspaceException e) {
                 items.add(new Item(stored.id(), false, e.code(), List.of(), false, null, null, Map.of(), stored));
                 continue;
             }
-            ListingAuditor.Env env = envs.computeIfAbsent(account.id() + ":" + template.id(), key -> auditor.env(actor.clientId(), account.id(),
-                    account.marketplace(), template, contexts.of(actor.clientId(), account.marketplace().name(), account.projectId()),
-                    java.util.Collections::emptyMap));
-            ListingAuditor.Draft result = auditor.evaluate(env, built);
+            ListingAuditor.Draft result = auditor.evaluate(env(clientId, one.account(), one.template(), envs), built);
             items.add(new Item(stored.id(), true, null, result.findings(), result.trademarkRan(), result.trademarkReason(), result.state(), result.texts(), built));
         }
-        log.debug("Draft test of {} listing(s) of client {}", items.size(), actor.clientId());
-        return new Result(List.copyOf(items));
+        return List.copyOf(items);
     }
 
     /**

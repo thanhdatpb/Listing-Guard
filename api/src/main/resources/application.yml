@@ -70,6 +70,25 @@ listing-guard:
         zone: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_ZONE:Asia/Ho_Chi_Minh}
         # How long the file of a family export can be fetched again; it is held in memory for the person who made it and then forgotten (0 keeps nothing).
         download-keep: ${LISTING_GUARD_WORKSPACE_FAMILIES_VARIATIONS_DOWNLOAD_KEEP:10m}
+    # ADR-073: the work queue "Việc cần làm" (groups of work by cause, in the order of risk), the preview of what a bulk change would do, the bulk fix of the
+    # findings of a group with a test of every row before it is written and an undo, the evidence of each finding, and where the Console opens for a seller.
+    # Needs projects, audit, listing-page, families and families.variations. Off by default: nothing of it exists, V70's columns stay null and its tables empty.
+    queue:
+      enabled: ${LISTING_GUARD_WORKSPACE_QUEUE_ENABLED:false}
+      # The most listings one preview, one bulk fix or one impact count reads; more is refused with a way to narrow it.
+      preview-max-listings: ${LISTING_GUARD_WORKSPACE_QUEUE_PREVIEW_MAX_LISTINGS:2000}
+      # How long the request that starts a preview waits for it before it shows the progress.
+      preview-wait: ${LISTING_GUARD_WORKSPACE_QUEUE_PREVIEW_WAIT:1500ms}
+      # How long a finished preview is kept, in memory, for the person who made it.
+      preview-keep: ${LISTING_GUARD_WORKSPACE_QUEUE_PREVIEW_KEEP:30m}
+      # How many rows with their cells before and after the impact lists.
+      sample-rows: ${LISTING_GUARD_WORKSPACE_QUEUE_SAMPLE_ROWS:20}
+      # How long a bulk fix can be undone as a whole.
+      undo-window: ${LISTING_GUARD_WORKSPACE_QUEUE_UNDO_WINDOW:24h}
+      # How long the count of the menu is kept for a person.
+      badge-ttl: ${LISTING_GUARD_WORKSPACE_QUEUE_BADGE_TTL:60s}
+      # How many groups, and how many sets of an open group, a page shows.
+      page-size: ${LISTING_GUARD_WORKSPACE_QUEUE_PAGE_SIZE:20}
     # ADR-071: the required columns and valid values that an account's own Amazon template file states: read once when a template is uploaded (or on request), kept per template version, marked by hand
     # with a reason, applied by three rules of the pack template-requirements in the audit, the test of unsaved text and the gate, and shown on the tab "Yêu cầu của template", the family grid and the listing page.
     # Off by default: nothing of it exists, V68 is neither read nor written by the application and the audit, the gate and the pages are what they were. Not verified with a real Amazon template:

@@ -75,6 +75,8 @@ public class WorkspaceDataCommands {
             // ADR-072 (V69): what people were told, the comments (which point at a round) and the rounds, before the listings, the accounts and the projects
             "workspace_notification", "workspace_review_comment", "workspace_review", "workspace_review_template", "workspace_review_pref", "workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
             "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
+            // ADR-073 (V70): the rows of the bulk fixes before the runs, both before the listings and the projects (the history and the saves are set null)
+            "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log",
@@ -352,6 +354,10 @@ public class WorkspaceDataCommands {
         if (writeReview(clientId, emails, directory)) {
             manifest.put("review", "review.json");
         }
+        // the bulk fixes (ADR-073): each run with the words typed into it and what each row came to; no cell of a listing
+        if (writeBulkRuns(clientId, emails, directory)) {
+            manifest.put("bulk_runs", "bulk-runs.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -391,11 +397,15 @@ public class WorkspaceDataCommands {
             }
         }, clientId, projectId);
         var events = profile.putArray("events");
-        jdbc.query("SELECT kind, rule_key, mark_label, from_level, to_level, reason, profile_version, created_at, created_by FROM workspace_rule_event "
+        jdbc.query("SELECT kind, rule_key, mark_label, from_level, to_level, reason, profile_version, created_at, created_by, false_positives FROM workspace_rule_event "
                 + "WHERE client_id = ? AND project_id = ? ORDER BY id", r -> {
             UUID by = r.getObject("created_by", UUID.class);
             ObjectNode event = events.addObject().put("kind", r.getString("kind")).put("version", r.getInt("profile_version"))
                     .put("at", String.valueOf(r.getObject("created_at", java.time.OffsetDateTime.class))).put("by", by == null ? "" : emails.getOrDefault(by, by.toString()));
+            // ADR-073: set only for a change made while the work queue was on
+            if (r.getObject("false_positives") != null) {
+                event.put("false_positives", r.getInt("false_positives"));
+            }
             for (String column : new String[] {"rule_key", "mark_label", "from_level", "to_level", "reason"}) {
                 if (r.getString(column) != null) {
                     event.put(column, r.getString(column));
@@ -566,6 +576,21 @@ public class WorkspaceDataCommands {
             return false;
         }
         Files.writeString(directory.resolve("review.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    /** The bulk fixes of the client in {@code bulk-runs.json} (ADR-073): the runs and their rows, ids, codes and counts and the words typed into each operation. */
+    private boolean writeBulkRuns(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        int rows = reviewRows(clientId, emails, root, "runs", "SELECT id, project_id, operation, find_text, replace_text, whole_word, ignore_case, column_name, rule_id, "
+                + "group_key, created_by, created_at, undo_until, status, sets_changed, rows_changed, rows_clean, rows_findings, rows_skipped, undone_by, undone_at, "
+                + "rows_restored FROM workspace_bulk_run WHERE client_id = ? ORDER BY created_at, id")
+                + reviewRows(clientId, emails, root, "rows", "SELECT run_id, listing_id, root_listing_id, outcome, skip_reason, before_version, result, errors, warnings, "
+                        + "new_findings, undo_outcome FROM workspace_bulk_run_row WHERE client_id = ? ORDER BY run_id, listing_id");
+        if (rows == 0) {
+            return false;
+        }
+        Files.writeString(directory.resolve("bulk-runs.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
         return true;
     }
 
