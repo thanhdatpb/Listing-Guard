@@ -859,6 +859,14 @@ def review_screens(owner, seller, manifest, folder):
         expect(page.locator(main)).to_be_visible()
         expect(page.locator("html")).to_have_attribute("lang", "vi")
 
+    def no_sideways_scroll(page, name):
+        for width in (1280, 1024, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            page.set_viewport_size(VIEWPORT)
+            if overflow > 1:
+                raise RuntimeError(f"{name} scrolls sideways by {overflow}px at {width}")
+
     def shot(page, name, main, path, narrow=False):
         for theme in ("light", "dark"):
             go(page, f"{path}{'&' if '?' in path else '?'}lang=vi", main)
@@ -867,16 +875,35 @@ def review_screens(owner, seller, manifest, folder):
             axe_check(page, f"review {name} {theme}")
             if narrow:
                 save_screen(page, folder, f"workspace-review-{name}-narrow", theme, width=390)
-                page.set_viewport_size({"width": 390, "height": 844})
-                overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-                page.set_viewport_size(VIEWPORT)
-                if overflow > 1:
-                    raise RuntimeError(f"{name} scrolls sideways by {overflow}px at 390")
+                if theme == "light":
+                    for width in (1280, 1024):
+                        save_screen(page, folder, f"workspace-review-{name}-w{width}", theme, width=width)
+            no_sideways_scroll(page, name)
+
+    def asks_first(page, opener, dialog, name):
+        """A confirmation of its own dialog, in both themes: it opens from its button, Esc closes it and the button has the focus again."""
+        for theme in ("light", "dark"):
+            set_theme(page, theme)
+            opener.click()
+            expect(page.locator(dialog)).to_be_visible()
+            save_screen(page, folder, f"workspace-review-{name}", theme, max_height=1000, width=1440)
+            axe_check(page, f"review {name} {theme}")
+            page.keyboard.press("Escape")
+            expect(page.locator(dialog)).to_be_hidden()
+            expect(opener).to_be_focused()
 
     shot(owner, "queue-empty", "main#review-queue", queue_path, narrow=True)
     expect(owner.locator("#review-empty")).to_be_visible()
 
     shot(seller, "set-draft", "main#workspace-family", set_path)
+    # sending the chosen rows of the list asks first, and says how many sets go
+    go(seller, f"{WORKSPACE}?view=family&lang=vi", "main#workspace-page")
+    seller.locator("#workspace-table tbody tr", has_text="MUG-P").first.locator("input[data-select-row]").check()
+    seller.locator("#bulk-review").click()
+    expect(seller.locator("#review-send-confirm")).to_have_text("Gửi duyệt 1 bộ")
+    seller.keyboard.press("Escape")
+    asks_first(seller, seller.locator("#bulk-review"), "#review-send-dialog", "list-send-dialog")
+    go(seller, f"{set_path}?lang=vi", "main#workspace-family")
     seller.locator("#family-review #review-send").click()
     expect(seller.locator("#notice")).to_be_visible()
     expect(seller.locator("#review-withdraw")).to_be_visible()
@@ -904,6 +931,15 @@ def review_screens(owner, seller, manifest, folder):
         axe_check(owner, f"review cell dialog {theme}")
     owner.locator("#review-cell-send").click()
     expect(owner.locator("#review-comments .lg-threads__item")).to_have_count(1)
+    # a sentence is kept for the project; deleting it asks first
+    owner.locator("#review-sentences summary").click()
+    owner.locator("#review-sentence-new").fill("Ghi rõ dung tích trong tiêu đề.")
+    owner.locator("#review-sentence-save").click()
+    expect(owner.locator("#notice")).to_be_visible()
+    owner.locator("#review-sentences").evaluate("element => element.open = true")
+    remove = owner.locator("#review-sentences button[data-dialog-open='review-sentence-dialog']")
+    asks_first(owner, remove, "#review-sentence-dialog", "sentence-dialog")
+    expect(owner.locator("#review-sentence-dialog [data-confirm-text]")).to_have_text("Ghi rõ dung tích trong tiêu đề.")
     owner.wait_for_load_state("load")
     owner.keyboard.press("r")
     expect(owner.locator("#review-changes-dialog")).to_be_visible()
@@ -939,6 +975,21 @@ def review_screens(owner, seller, manifest, folder):
     time.sleep(3)
     export_path = f"{WORKSPACE}/families/export?member={family}&scope=WHOLE"
     shot(seller, "export-held", "main#family-export-page", export_path)
+    # the file takes the four rows that are approved as they are, and not the one that changed
+    go(seller, f"{export_path}&lang=vi", "main#family-export-page")
+    seller.locator("#fexport-medium input[value='TXT']").check()
+    expect(seller.locator("#fexport-go")).to_contain_text("4", timeout=15000)
+    with seller.expect_download() as download:
+        seller.locator("#fexport-go").click()
+    if not download.value.suggested_filename.endswith(".txt"):
+        raise RuntimeError("The export did not make a text file")
+    # the other pages the review changed, with it on: the set exported with a change that waits, in the list, the screen of changes and the rest
+    shot(seller, "list-family", "main#workspace-page", f"{WORKSPACE}?view=family")
+    shot(seller, "list-rows", "main#workspace-page", f"{WORKSPACE}?view=rows")
+    shot(seller, "changes", "main#changes-page", f"{WORKSPACE}/changes", narrow=True)
+    shot(seller, "etsy-listing", "main#workspace-listing", f"{WORKSPACE}/listings/{manifest['listing']}", narrow=True)
+    shot(owner, "project-settings", "main#project-page", f"/console/projects/{manifest['alpha']}")
+    go(seller, f"{export_path}&lang=vi", "main#family-export-page")
     expect(seller.locator("#fexport-held [data-held-send]")).to_have_count(1)
     seller.locator("#fexport-held [data-held-send]").click()
     expect(seller.locator("main#workspace-family #review-send")).to_be_visible()

@@ -23,6 +23,11 @@ class ReviewBrowserIntegrationTest extends VariationsBrowserBase {
 
     @TempDir Path files;
 
+    @Override
+    boolean reviewAsked() {
+        return true;
+    }
+
     @Test
     void aSetIsSentSentBackFixedApprovedChangedAndHeldBackFromTheExport() throws Exception {
         Family family = family();
@@ -30,6 +35,8 @@ class ReviewBrowserIntegrationTest extends VariationsBrowserBase {
         Map<String, Object> manifest = manifest(family, "review");
         manifest.put("family", family.parent().toString());
         manifest.put("child", family.children().get(0).toString());
+        // an Etsy listing of the same project, which the review covers on its own page
+        manifest.put("listing", family.fixture().first().id().toString());
         // the rows of the family are written by hand with a placeholder hash: give each the hash of its text, as an import would
         for (var row : jdbc.queryForList("SELECT id, role, data::text AS data FROM workspace_listing WHERE client_id = ?", client)) {
             Map<String, String> data = mapper.readValue((String) row.get("data"), new com.fasterxml.jackson.core.type.TypeReference<java.util.LinkedHashMap<String, String>>() { });
@@ -59,5 +66,12 @@ class ReviewBrowserIntegrationTest extends VariationsBrowserBase {
                 String.class, client, family.parent())).containsExactly("IN_REVIEW");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing WHERE client_id = ? AND approved_hash IS NOT NULL AND approved_hash <> content_hash", Long.class, client)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_review_comment WHERE client_id = ? AND column_key IS NOT NULL AND resolved_at IS NOT NULL", Long.class, client)).isEqualTo(1);
+        // the file took the parent and the three children approved as they are; the child that changed was left out
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing WHERE client_id = ? AND exported_hash = content_hash AND approved_hash = content_hash", Long.class, client))
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing WHERE client_id = ? AND exported_hash IS NOT NULL AND approved_hash IS DISTINCT FROM content_hash", Long.class,
+                client)).isZero();
+        // the sentence the reviewer kept is still there: the question was closed with Esc, not answered
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_review_template WHERE client_id = ?", Long.class, client)).isEqualTo(1);
     }
 }
