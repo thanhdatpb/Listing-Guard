@@ -1,7 +1,8 @@
 // Dialogs, drawers and toasts (ADR-065). The native <dialog> traps the focus, closes on Escape and makes the page behind it inert; this file only opens one from a button
 // (data-dialog-open="<id>"), closes it from a button (data-dialog-close), closes it on a click on the dimmed backdrop, gives the focus back to the button that opened it, and removes a
 // toast whose button has data-toast-dismiss. It holds no sentence.
-let opener = null;
+// the button that opened each dialog, so a dialog opened from another one (the evidence from the findings) gives the focus back to the right place
+const openers = new WeakMap();
 
 document.addEventListener('click', (event) => {
   const target = event.target;
@@ -9,7 +10,7 @@ document.addEventListener('click', (event) => {
   if (open) {
     const dialog = document.getElementById(open.dataset.dialogOpen);
     if (dialog && typeof dialog.showModal === 'function' && !dialog.open) {
-      opener = open;
+      openers.set(dialog, open);
       dialog.showModal();
     }
     return;
@@ -36,8 +37,9 @@ document.addEventListener('click', (event) => {
 
 // "close" does not bubble: listen in the capture phase
 document.addEventListener('close', (event) => {
-  if (event.target instanceof HTMLDialogElement && opener) {
+  const opener = event.target instanceof HTMLDialogElement ? openers.get(event.target) : null;
+  if (opener) {
+    openers.delete(event.target);
     opener.focus();
-    opener = null;
   }
 }, true);

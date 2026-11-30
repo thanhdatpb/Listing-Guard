@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- An impact on a page of its own: of a group of the queue, or of a watchlist entry or a level of a rule before it is saved (without a script). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page lg-queue" id="workspace-queue-impact">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=#{impact.nothing.written}, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+    <div class="lg-banner lg-banner--error" role="alert" th:if="${impactError != null}"><p th:text="${impactError}"></p></div>
+    <th:block th:if="${impact != null}"><th:block th:replace="~{console/components/impact :: impactPreview('queue-impact', ${impact})}"></th:block></th:block>
+    <p class="lg-text-muted" th:if="${impact == null and impactError == null}" th:text="#{queue.sets.empty}"></p>
+    <p class="lg-actions" th:if="${bulkHref != null}"><a class="lg-btn lg-btn--primary" th:href="@{${bulkHref}}" th:text="#{queue.card.bulk}"></a></p>
+</main>
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions"><a class="lg-btn" th:href="@{/console/workspace/queue}" th:text="#{bulk.back.queue}"></a></th:block>
+</th:block>
+</body>
+</html>

@@ -197,4 +197,75 @@
 
   /* ---------- the style guide: a usage line under each part ---------- */
   pre.lg-code { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-0); white-space: pre-wrap; }
+
+  /* ---------- the work queue (ADR-073): groups by cause, one card each ---------- */
+  .lg-queue__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
+  .lg-queue__bar > * { margin: 0; }
+  .lg-queue__bar #queue-updated { margin-inline-start: auto; }
+  .lg-queue__chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; }
+  .lg-queue__chip { min-height: 32px; text-decoration: none; }
+  .lg-queue__chip[aria-current="true"] { outline: 2px solid var(--brand); outline-offset: 1px; font-weight: 600; }
+  .lg-queue__list { display: grid; gap: var(--space-3); margin: 0; padding: 0; }
+  .lg-queue__card { min-width: 0; }
+  .lg-queue__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .lg-queue__title-line { margin: var(--space-2) 0 var(--space-1); font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+  .lg-queue__meta { margin: 0 0 var(--space-1); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .lg-queue__actions { margin: var(--space-3) 0 var(--space-2); }
+  .lg-queue__why ul { margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+  .lg-queue__panel:not(:empty) { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line-soft); }
+  .lg-queue__panel .lg-card, .lg-queue__impact .lg-card { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+  .lg-queue__sets { min-width: 0; }
+  .lg-queue__title { display: inline-block; max-width: 24rem; margin-inline-start: var(--space-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; font-weight: 400; }
+  .lg-queue__assign { margin-top: var(--space-3); }
+  .lg-queue__change { padding: var(--space-3) 0; }
+  .lg-queue__change + .lg-queue__change { border-top: 1px solid var(--line-soft); }
+  .lg-queue__change p { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
+
+  /* ---------- what a change would do (impactPreview) ---------- */
+  .lg-impact { min-width: 0; }
+  .lg-impact__figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .lg-impact__figure { padding: var(--space-2) var(--space-3); border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--surface-0); }
+  .lg-impact__figure dt { display: flex; align-items: center; gap: var(--space-1); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-impact__figure dt .lg-icon { flex: none; }
+  .lg-impact__figure dd { margin: var(--space-1) 0 0; font-size: 22px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lg-impact__figure[data-severity="severe"] dt .lg-icon { color: var(--danger); }
+  .lg-impact__figure[data-severity="caution"] dt .lg-icon, .lg-impact__figure[data-figure="findings"] dt .lg-icon { color: var(--warning); }
+  .lg-impact__figure[data-severity="success"] dt .lg-icon, .lg-impact__figure[data-figure="clean"] dt .lg-icon { color: var(--success); }
+  .lg-impact__statuses { max-width: 32rem; }
+  .lg-impact__notes { margin: var(--space-3) 0; padding: 0; }
+  .lg-impact__notes li { margin-bottom: var(--space-1); }
+  .lg-impact__sample ul { margin: 0; padding: 0; }
+  .lg-impact__row { padding: var(--space-2) 0; }
+  .lg-impact__row + .lg-impact__row { border-top: 1px solid var(--line-soft); }
+  .lg-impact__rowhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-1); }
+  .lg-impact__cells { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: 13px; line-height: 20px; }
+  .lg-impact__cells dt { color: var(--ink-muted); overflow-wrap: anywhere; }
+  .lg-impact__cells dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .lg-impact__old { display: block; padding: 0 2px; border-radius: var(--radius-sm); background: var(--danger-subtle); color: var(--danger); text-decoration-line: line-through; }
+  .lg-impact__new { display: block; margin-top: 2px; padding: 0 2px; border-radius: var(--radius-sm); background: var(--success-subtle); color: var(--success); text-decoration-line: underline; text-underline-offset: 3px; }
+  .lg-change-impact:not(:empty) { margin-top: var(--space-3); }
+  [data-queue-region] .lg-card { margin: var(--space-3) 0 0; }
+  @media (max-width: 600px) { .lg-impact__cells { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---------- why a finding is what it is (evidencePanel, in a drawer or on a page) ---------- */
+  .lg-evidence { min-width: 0; }
+  .lg-evidence section { margin-bottom: var(--space-4); }
+  .lg-evidence__message { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .lg-evidence__facts { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: 14px; line-height: 20px; }
+  .lg-evidence__facts dt { color: var(--ink-muted); }
+  .lg-evidence__facts dd { margin: 0; overflow-wrap: anywhere; }
+  .lg-fentry__evidence { margin: var(--space-1) 0 0; }
+
+  /* ---------- the bulk fix: three steps ---------- */
+  .lg-bulk { min-width: 0; }
+  .lg-bulk fieldset { min-width: 0; padding: 0; border: 0; }
+  .lg-bulk__choice { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; margin: 0; }
+  .lg-bulk__columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-1) var(--space-3); max-height: 18rem; overflow: auto; margin: var(--space-2) 0 0; padding: var(--space-1); }
+  .lg-bulk__columns label { display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+  .lg-bulk__sethead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .lg-bulk__rows td { vertical-align: top; min-width: 12rem; }
+  .lg-bulk__rows td.lg-table__select { min-width: 0; }
+  .lg-bulk__rows th[scope="row"] { vertical-align: top; white-space: nowrap; }
+  .lg-bulk__apply { margin-top: var(--space-4); }
+  .lg-bulk__applybar { position: sticky; bottom: 0; z-index: 4; margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--surface-1); }
 }

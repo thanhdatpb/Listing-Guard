@@ -54,6 +54,8 @@ public class ConsoleStyleGuideController {
         model.addAttribute("comments", samples.comments());
         model.addAttribute("sampleCells", samples.cells());
         model.addAttribute("findings", samples.findings());
+        model.addAttribute("impactSample", samples.impact());
+        model.addAttribute("evidenceSample", samples.evidence());
         model.addAttribute("line", samples.line());
         model.addAttribute("columns", samples.columns());
         model.addAttribute("usage", usage());
@@ -89,6 +91,7 @@ public class ConsoleStyleGuideController {
         usage.put("list", "filterBar(id, action, '#results', label, ~{::fields}, filtered, resetHref) + table(id, caption, dense, ~{::head}, ~{::rows}) + selectionBar(...) + pager(...)   // console/components/data");
         usage.put("overlay", "dialog(id, title, ~{::body}, ~{::foot}), drawer(...), toastRegion, toast('success', text)   // console/components/overlay; open with data-dialog-open=\"id\"");
         usage.put("review", "diff(id, caption, rows), commentThread(id, title, comments, ~{::form})   // console/components/review");
+        usage.put("impact", "impactPreview('id', ${impact}); evidenceDrawer once on a page, opened with data-dialog-open=\"evidence-drawer\" + hx-get; evidencePanel(${evidence}), null when stale   // console/components/impact");
         usage.put("chart", "line(chart, id, title), columns(chart, id, title) with ChartModel.line(categories, inputs) / ChartModel.columns(...)   // console/components/chart");
         return usage;
     }

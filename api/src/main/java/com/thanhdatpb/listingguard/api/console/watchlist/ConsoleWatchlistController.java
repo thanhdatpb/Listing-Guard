@@ -136,6 +136,14 @@ public class ConsoleWatchlistController {
         this.workspace = workspace;
     }
 
+    /** The work queue (ADR-073); null while it is off. With it, a project's list shows what a new mark would flag, and a saved change is audited at once. */
+    private com.thanhdatpb.listingguard.api.workspace.queue.QueueRescan rescan;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRescan(com.thanhdatpb.listingguard.api.workspace.queue.QueueRescan rescan) {
+        this.rescan = rescan;
+    }
+
     /** The scope of this request: the {@code project} parameter, blank for the client's own list. A project the person may not see is a 404. */
     private UUID project(ConsoleUser user) {
         if (projects == null) {
@@ -168,8 +176,12 @@ public class ConsoleWatchlistController {
 
     private WatchlistView replace(ConsoleUser user, List<EntryInput> entries, String actor, long revision) {
         UUID project = project(user);
-        return project == null ? watchlists.replace(user.clientId(), entries, actor, revision)
+        WatchlistView saved = project == null ? watchlists.replace(user.clientId(), entries, actor, revision)
                 : watchlists.replaceProject(user.clientId(), project, entries, actor, revision);
+        if (rescan != null) {
+            rescan.request();
+        }
+        return saved;
     }
 
     /** Whether the person may change the list of this scope: the client's list is an ADMIN's (and an OWNER's); a project's is its lead's, an OWNER's or an ADMIN's. */
@@ -370,6 +382,9 @@ public class ConsoleWatchlistController {
         model.addAttribute("pqa", projectQuery(user, "&"));
         model.addAttribute("pq1", projectQuery(user, "?"));
         model.addAttribute("watchlistProject", project(user));
+        if (rescan != null) {
+            model.addAttribute("watchImpact", project(user) != null && mayEdit(user));
+        }
         if (projects != null) {
             fillPicker(model, user);
         }

@@ -185,7 +185,7 @@
 
     <!--/* the review of ADR-072 sits above the form, as on the page of a set: a listing sent back says so before its fields */-->
 </main>
-<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div><th:block th:if="${queueNav == true}"><th:block th:replace="~{console/components/impact :: evidenceDrawer}"></th:block></th:block>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>
 
 <th:block th:remove="all">

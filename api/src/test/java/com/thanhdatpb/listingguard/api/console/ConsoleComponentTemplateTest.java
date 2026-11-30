@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
+import com.thanhdatpb.listingguard.api.console.workspace.QueueViews;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeAll;
@@ -112,6 +113,16 @@ class ConsoleComponentTemplateTest {
         context.setVariable("cellEditable", new Cell("c-0-0", "v.row.item_name", TITLE, false, true, null, null, null));
         context.setVariable("cellMarked", new Cell("c-0-1", "v.row.bullet", "New text", false, false, "severe", "Error", "Error"));
         context.setVariable("cellNote", new Note("cn-1", 2, "#comment-1", "2", "2 open comments", "row-1", "item_name"));
+        context.setVariable("impact", new QueueViews.ImpactView(TITLE, List.of(new QueueViews.Figure("clean", "Clean", "35", "success"),
+                new QueueViews.Figure("new_risk", "New risk", "2", "severe"), new QueueViews.Figure("sets", "Sets", "5", "note")),
+                List.of(new QueueViews.StatusLine("Approved", 5, 37)), List.of("Reviewed <again>"),
+                List.of(new QueueViews.SampleRow("SKU<1>", "Shop", null, "Clean", "success", List.of(new QueueViews.CellView("item_name", "Old <b>word</b>", ""),
+                        new QueueViews.CellView("colour", "Only the cell", null))))));
+        context.setVariable("bareImpact", new QueueViews.ImpactView("Nothing changes", List.of(), List.of(), List.of(), List.of()));
+        context.setVariable("evidence", new QueueViews.EvidenceView("Evidence: <rule>", "SKU<1>", "listings/1", "A <script>x()</script> word",
+                List.of(new QueueViews.Fact("Rule", "quantity_conflict", null)),
+                List.of(new QueueViews.Fact("Official lookup", "Open", "https://tsdr.uspto.gov/#caseNumber=1")), List.of(), List.of(), "No verdict yet",
+                List.of(new QueueViews.VerdictLine("False positive", "ann@example.test", "20 Nov", "<i>note</i>", "SKU-2", "listings/2"))));
         return engine.process("console-test/component-cases", context);
     }
 
@@ -373,6 +384,32 @@ class ConsoleComponentTemplateTest {
         assertThatThrownBy(() -> ChartModel.line(List.of("a"), List.of(new ChartModel.Input("x", List.of(1L)), new ChartModel.Input("y", List.of(1L)),
                 new ChartModel.Input("z", List.of(1L)), new ChartModel.Input("w", List.of(1L))))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> ChartModel.line(List.of("a", "b"), List.of(new ChartModel.Input("x", List.of(1L))))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void anImpactPreviewSaysEveryFigureInWordsShowsTheCellsBeforeAndAfterAndLeavesNothingForWhatIsEmpty() {
+        String html = render("en");
+        String full = case_(html, "case-impact");
+        assertThat(full).contains("id=\"impact-one\"").contains("aria-labelledby=\"impact-one-heading\"").contains(TITLE_ESCAPED)
+                .contains("data-figure=\"clean\"").contains("data-severity=\"severe\"").contains("#lg-i-risk-severe").contains("#lg-i-ok")
+                .contains("<del class=\"lg-impact__old\">Old &lt;b&gt;word&lt;/b&gt;</del>").contains("<ins class=\"lg-impact__new\">")
+                .contains("<dd>Only the cell</dd>").contains("SKU&lt;1&gt;").contains("Reviewed &lt;again&gt;").doesNotContain("<b>");
+        // a figure that is only a note has no shape
+        assertThat(count(full, "#lg-i-warn")).isZero();
+        assertThat(case_(html, "case-impact-bare")).contains("Nothing changes").doesNotContain("lg-impact__figures").doesNotContain("<table")
+                .doesNotContain("lg-impact__notes").doesNotContain("<details");
+    }
+
+    @Test
+    void theEvidencePanelShowsOnlyTheSectionsItHasAndSaysWhenTheFindingIsOfAnOlderText() {
+        String html = render("en");
+        String full = case_(html, "case-evidence");
+        assertThat(full).contains("Evidence: &lt;rule&gt;").contains("data-evidence=\"rule\"").contains("data-evidence=\"trademark\"").contains("data-evidence=\"feedback\"")
+                .doesNotContain("data-evidence=\"watchlist\"").doesNotContain("data-evidence=\"template\"").contains("rel=\"noopener noreferrer\"")
+                .contains("&lt;i&gt;note&lt;/i&gt;").doesNotContain("<script>");
+        assertThat(case_(html, "case-evidence-stale")).contains("role=\"status\"").doesNotContain("data-evidence");
+        assertThat(case_(html, "case-evidence-drawer")).contains("id=\"evidence-drawer\"").contains("id=\"evidence-body\"").contains("aria-live=\"polite\"");
+        assertThat(case_(render("vi"), "case-evidence-drawer")).contains("Bằng chứng");
     }
 
     @Test

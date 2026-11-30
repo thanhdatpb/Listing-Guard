@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 5 (ADR-073): what a change would do, and why a finding is what it is. Every parameter is a record the server made; no text is written here
+     (ADR-028), and every word of a listing, of a person or of a file is printed with th:text. -->
+
+<!-- Impact of a change that is not made yet. id; headingLevel is always 2. impact: an ImpactView (headline; figures: code, label, value, severity; statuses: label, sets, rows;
+     notes: sentences; sample: sku, account, href, result, severity, cells with column, before and after — after null where the new text is not known). A figure and a result are a
+     word and a shape, never colour alone. -->
+<section class="lg-card lg-impact" th:fragment="impactPreview(id, impact)" th:id="${id}" th:attr="aria-labelledby=${id + '-heading'}">
+    <h2 class="lg-card__title" th:id="${id + '-heading'}" th:text="${impact.headline}"></h2>
+    <dl class="lg-impact__figures" th:if="${!impact.figures.isEmpty()}">
+        <div class="lg-impact__figure" th:each="f : ${impact.figures}" th:attr="data-figure=${f.code},data-severity=${f.severity}">
+            <dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false" th:if="${f.severity != 'note'}"><use th:href="${f.severity == 'severe' ? '#lg-i-risk-severe' : f.severity == 'success' ? '#lg-i-ok' : '#lg-i-warn'}"/></svg><span th:text="${f.label}"></span></dt>
+            <dd class="lg-num" th:text="${f.value}"></dd>
+        </div>
+    </dl>
+    <div class="lg-table-wrap" th:if="${!impact.statuses.isEmpty()}">
+        <table class="lg-table lg-table--dense lg-impact__statuses">
+            <caption class="lg-sr-only" th:text="#{impact.status.caption}"></caption>
+            <thead><tr><th scope="col" th:text="#{impact.status.status}"></th><th scope="col" class="lg-num" th:text="#{impact.status.sets}"></th><th scope="col" class="lg-num" th:text="#{impact.status.rows}"></th></tr></thead>
+            <tbody><tr th:each="s : ${impact.statuses}"><th scope="row" th:text="${s.label}"></th><td class="lg-num" th:text="${s.sets}"></td><td class="lg-num" th:text="${s.rows}"></td></tr></tbody>
+        </table>
+    </div>
+    <ul class="lg-plain lg-impact__notes" th:if="${!impact.notes.isEmpty()}">
+        <li th:each="note : ${impact.notes}" th:text="${note}"></li>
+    </ul>
+    <details class="lg-disclosure lg-impact__sample" th:if="${!impact.sample.isEmpty()}" open>
+        <summary th:text="#{impact.sample.title(${impact.sample.size()})}"></summary>
+        <ul class="lg-plain">
+            <li class="lg-impact__row" th:each="row : ${impact.sample}">
+                <p class="lg-impact__rowhead"><a th:if="${row.href != null}" th:href="@{${row.href}}"><code class="lg-code" th:text="${row.sku}"></code></a><code class="lg-code" th:if="${row.href == null}" th:text="${row.sku}"></code> <span class="lg-text-muted lg-small" th:text="${row.account}"></span>
+                    <span class="lg-chip lg-chip--audit" th:if="${row.result != null}" th:classappend="${row.severity == 'severe'} ? 'lg-chip--audit-error' : (${row.severity == 'success'} ? 'lg-chip--audit-clean' : 'lg-chip--audit-warning')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${row.severity == 'severe' ? '#lg-i-risk-severe' : row.severity == 'success' ? '#lg-i-ok' : '#lg-i-warn'}"/></svg><span th:text="${row.result}"></span></span></p>
+                <dl class="lg-impact__cells" th:if="${!row.cells.isEmpty()}">
+                    <th:block th:each="c : ${row.cells}">
+                        <dt th:text="${c.column}"></dt>
+                        <dd th:if="${c.after == null}" th:text="${c.before}"></dd>
+                        <dd th:if="${c.after != null}"><span class="lg-sr-only" th:text="#{cmp.diff.before}"></span><del class="lg-impact__old" th:text="${c.before.isEmpty()} ? #{cmp.diff.empty} : ${c.before}"></del> <span class="lg-sr-only" th:text="#{cmp.diff.after}"></span><ins class="lg-impact__new" th:text="${c.after.isEmpty()} ? #{cmp.diff.empty} : ${c.after}"></ins></dd>
+                    </th:block>
+                </dl>
+            </li>
+        </ul>
+    </details>
+</section>
+
+<!-- The drawer a piece of evidence loads into (htmx): one on a page. An opener is a link to the evidence page with data-dialog-open="evidence-drawer" and hx-get of the same address,
+     hx-target="#evidence-body": without a script the link opens the page. -->
+<th:block th:fragment="evidenceDrawer">
+    <th:block th:replace="~{console/components/overlay :: drawerPanel('evidence-drawer', #{evidence.heading}, ~{console/components/impact :: evidenceSlot}, null)}"></th:block>
+</th:block>
+<div id="evidence-body" th:fragment="evidenceSlot" data-queue-region aria-live="polite"><p class="lg-text-muted" th:text="#{evidence.loading}"></p></div>
+
+<!-- Why a finding is what it is. evidence: an EvidenceView (title; sku and listingHref of the finding's listing, null for the evidence of a group; message, null for a group;
+     rule, trademark, watchlist and template: lists of facts (label, value, href); rate: the sentence of the false positives; recent: verdict, who, at, note, sku, href), or null
+     when the result it was shown with is gone. -->
+<div class="lg-evidence" th:fragment="evidencePanel(evidence)">
+    <div class="lg-banner lg-banner--warning" role="status" th:if="${evidence == null}"><p th:text="#{evidence.stale}"></p></div>
+    <th:block th:if="${evidence != null}">
+        <h3 class="lg-fpanel__section" th:text="${evidence.title}"></h3>
+        <p th:if="${evidence.sku != null}"><a th:href="@{${evidence.listingHref}}"><code class="lg-code" th:text="${evidence.sku}"></code></a></p>
+        <p class="lg-evidence__message" th:if="${evidence.message != null}" th:text="${evidence.message}"></p>
+        <th:block th:each="section : ${ {'rule', 'trademark', 'watchlist', 'template'} }" th:with="facts=${section == 'rule' ? evidence.rule : section == 'trademark' ? evidence.trademark : section == 'watchlist' ? evidence.watchlist : evidence.template}">
+            <section th:if="${!facts.isEmpty()}" th:attr="data-evidence=${section}">
+                <h4 class="lg-fpanel__field" th:text="${section == 'rule'} ? #{evidence.section.rule} : (${section == 'trademark'} ? #{evidence.section.trademark} : (${section == 'watchlist'} ? #{evidence.section.watchlist} : #{evidence.section.template}))"></h4>
+                <dl class="lg-evidence__facts">
+                    <th:block th:each="fact : ${facts}">
+                        <dt th:text="${fact.label}"></dt>
+                        <dd><a th:if="${fact.href != null}" th:href="${fact.href}" target="_blank" rel="noopener noreferrer" th:text="${fact.value}"></a><span th:if="${fact.href == null}" th:text="${fact.value}"></span></dd>
+                    </th:block>
+                </dl>
+            </section>
+        </th:block>
+        <section data-evidence="feedback">
+            <h4 class="lg-fpanel__field" th:text="#{evidence.section.feedback}"></h4>
+            <p th:text="${evidence.rate}"></p>
+            <ul class="lg-plain" th:if="${!evidence.recent.isEmpty()}">
+                <li class="lg-comment" th:each="v : ${evidence.recent}">
+                    <div class="lg-comment__head"><span class="lg-pill" th:text="${v.verdict}"></span> <span class="lg-comment__author" th:text="${v.who}"></span> <span class="lg-text-muted lg-small" th:text="${v.at}"></span> <a th:href="@{${v.href}}"><code class="lg-code" th:text="${v.sku}"></code></a></div>
+                    <p class="lg-comment__body" th:if="${v.note != null}" th:text="${v.note}"></p>
+                </li>
+            </ul>
+        </section>
+    </th:block>
+</div>
+</body>
+</html>

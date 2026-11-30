@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- "Việc cần làm" (ADR-073): the work of the chosen project as groups by cause, the most urgent first. Each card says its level in a word and a shape, names its cause in a
+     sentence, says who has it, how old it is and how its listings stand, and offers what the reader may do. Nothing is written by opening anything. -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace-queue')}"></header>
+<main class="lg-page lg-queue" id="workspace-queue">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=#{queue.subtitle}, crumb=null, trail=null, actions=~{::headerActions})}"></th:block>
+
+    <div class="lg-queue__bar">
+        <th:block th:replace="~{console/components/page :: scopeSwitcher('queue-project', @{/console/workspace/queue}, 'project', ${pickerCurrent}, ${pickerLabel}, ${pickerOptions})}"></th:block>
+        <th:block th:replace="~{console/components/page :: tabs('queue-scope', #{queue.scope.aria}, ${scopeTabs}, ${scopeCurrent})}"></th:block>
+        <p class="lg-text-muted lg-small" id="queue-updated" th:text="${updatedText}"></p>
+    </div>
+    <p class="lg-banner lg-banner--info lg-section" id="queue-readonly" th:if="${readOnlyScope}" th:text="#{queue.scope.readonly}"></p>
+    <p class="lg-banner lg-banner--info lg-section" id="queue-reviewer" th:if="${reviewerOnly}" th:text="#{queue.scope.reviewer}"></p>
+
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <th:block th:replace="~{console/queue-fragments :: progress}"></th:block>
+
+    <ul class="lg-plain lg-queue__chips" id="queue-chips" th:attr="aria-label=#{queue.chips.aria}" th:if="${total > 0}">
+        <li th:each="c : ${chips}">
+            <a class="lg-chip lg-chip--audit lg-queue__chip" th:classappend="(${c.severity == 'severe'} ? 'lg-chip--audit-error' : (${c.severity == 'caution'} ? 'lg-chip--audit-warning' : 'lg-chip--audit-info'))"
+               th:href="@{${c.href}}" th:attr="aria-current=${c.current} ? 'true',data-tier=${c.code}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${c.severity == 'severe' ? '#lg-i-risk-severe' : c.severity == 'caution' ? '#lg-i-warn' : '#lg-i-unchecked'}"/></svg><span th:text="${c.label}"></span> <span class="lg-num" th:text="${c.count}"></span></a>
+        </li>
+    </ul>
+
+    <th:block th:if="${cards.isEmpty()}">
+        <th:block th:replace="~{console/components/page :: emptyState('queue-empty', 'queue-empty-title', #{queue.empty.title}, ${own} ? #{queue.empty.text.mine} : #{queue.empty.text}, ~{::emptyActions})}"></th:block>
+    </th:block>
+
+    <ol class="lg-plain lg-queue__list" id="queue-list" th:unless="${cards.isEmpty()}">
+        <li th:each="card : ${cards}">
+            <article class="lg-card lg-queue__card" th:id="${card.id}" th:attr="aria-labelledby=${card.id + '-title'},data-kind=${card.kind},data-tier=${card.tier.code}">
+                <div class="lg-queue__head">
+                    <span class="lg-chip lg-chip--audit" th:classappend="${card.tier.severity == 'severe'} ? 'lg-chip--audit-error' : (${card.tier.severity == 'caution'} ? 'lg-chip--audit-warning' : 'lg-chip--audit-info')"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${card.tier.severity == 'severe' ? '#lg-i-risk-severe' : card.tier.severity == 'caution' ? '#lg-i-warn' : '#lg-i-unchecked'}"/></svg><span th:text="${card.tier.label}"></span></span>
+                    <span class="lg-chip lg-chip--audit lg-chip--audit-new_risk" th:if="${card.fresh}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-new"/></svg><span th:text="${card.freshText}"></span></span>
+                    <span class="lg-pill" th:if="${card.projectName != null}" th:text="${card.projectName}"></span>
+                </div>
+                <h2 class="lg-queue__title-line" th:id="${card.id + '-title'}" th:text="${card.title}"></h2>
+                <p class="lg-queue__meta lg-small"><span th:if="${!card.owners.isEmpty()}"><span class="lg-text-muted" th:text="#{queue.card.owners}"></span> <span th:text="${card.owners}"></span> · </span><span class="lg-text-muted" th:text="#{queue.card.age}"></span> <span th:text="${card.age}"></span> · <span th:text="${card.statuses}"></span></p>
+                <p class="lg-text-muted lg-small" th:if="${card.sourceLine != null}" th:text="${card.sourceLine}"></p>
+                <div class="lg-actions lg-queue__actions">
+                    <button type="button" class="lg-btn" th:if="${card.mayImpact}" data-queue-toggle th:attr="aria-expanded='false',aria-controls=${card.id + '-impact'},hx-get=@{/console/workspace/queue/impact} + '?' + ${card.query},hx-target='#' + ${card.id + '-impact'},hx-swap='innerHTML'" th:text="#{queue.card.impact}"></button>
+                    <noscript><a class="lg-btn" th:if="${card.mayImpact}" th:href="@{/console/workspace/queue/impact} + '?' + ${card.query}" th:text="#{queue.card.impact}"></a></noscript>
+                    <a class="lg-btn" th:classappend="${card.tier.severity == 'severe'} ? 'lg-btn--primary'" th:if="${card.mayBulk}" th:href="@{/console/workspace/queue/bulk} + '?' + ${card.query}" th:text="#{queue.card.bulk}"></a>
+                    <button type="button" class="lg-btn" data-queue-toggle th:attr="aria-expanded='false',aria-controls=${card.id + '-sets'},hx-get=@{/console/workspace/queue/sets} + '?' + ${card.query} + '&id=' + ${card.id},hx-target='#' + ${card.id + '-sets'},hx-swap='innerHTML'" th:text="${card.mayAssign} ? #{queue.card.sets.assign(${card.sets})} : #{queue.card.sets(${card.sets})}"></button>
+                    <noscript><a class="lg-btn" th:href="@{/console/workspace/queue/sets} + '?' + ${card.query}" th:text="#{queue.card.sets(${card.sets})}"></a></noscript>
+                    <a class="lg-btn lg-btn--link" th:if="${card.evidence}" th:href="@{/console/workspace/evidence} + '?' + ${card.query}" data-dialog-open="evidence-drawer" th:attr="hx-get=@{/console/workspace/evidence} + '?' + ${card.query},hx-target='#evidence-body',hx-swap='innerHTML'" th:text="#{evidence.open}"></a>
+                </div>
+                <details class="lg-disclosure lg-queue__why">
+                    <summary th:text="#{queue.why.title(${card.score})}"></summary>
+                    <ul class="lg-plain lg-small"><li th:each="line : ${card.why}" th:text="${line}"></li></ul>
+                </details>
+                <div th:id="${card.id + '-impact'}" class="lg-queue__panel" aria-live="polite"></div>
+                <div th:id="${card.id + '-sets'}" class="lg-queue__panel" aria-live="polite"></div>
+            </article>
+        </li>
+    </ol>
+    <th:block th:if="${!cards.isEmpty() and pages > 1}"><th:block th:replace="~{console/components/data :: pager('queue-shown', ${shownText}, ${page}, ${pages}, ${pageBase + '&page=' + (page - 1)}, ${pageBase + '&page=' + (page + 1)}, null)}"></th:block></th:block>
+
+    <section class="lg-card lg-section" id="queue-changes" aria-labelledby="queue-changes-heading" th:if="${!changes.isEmpty()}">
+        <h2 id="queue-changes-heading" class="lg-card__title" th:text="#{queue.changes.title}"></h2>
+        <ul class="lg-plain">
+            <li class="lg-queue__change" th:each="change : ${changes}">
+                <p><strong th:text="${change.rule}"></strong> <span class="lg-pill" th:text="${change.project}"></span> <span th:text="#{queue.changes.line(${change.from}, ${change.to}, ${change.who}, ${change.at})}"></span></p>
+                <p class="lg-small"><span th:text="#{queue.changes.reason(${change.reason})}"></span> <span class="lg-text-muted" th:text="#{queue.changes.count(${change.falsePositives})}"></span></p>
+                <p th:if="${change.yours}"><span class="lg-chip lg-chip--audit lg-chip--audit-clean"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-ok"/></svg><span th:text="#{queue.changes.yours}"></span></span></p>
+            </li>
+        </ul>
+    </section>
+
+    <section class="lg-card lg-section" id="queue-start" aria-labelledby="queue-start-heading" th:if="${startPage != null}">
+        <h2 id="queue-start-heading" class="lg-card__title" th:text="#{queue.start.title}"></h2>
+        <form method="post" th:action="@{/console/workspace/queue/start-page}" class="lg-actions">
+            <label><input type="radio" name="start" value="QUEUE" th:checked="${startPage == 'QUEUE'}"> <span th:text="#{queue.start.queue}"></span></label>
+            <label><input type="radio" name="start" value="HOME" th:checked="${startPage == 'HOME'}"> <span th:text="#{queue.start.home}"></span></label>
+            <button type="submit" class="lg-btn" th:text="#{queue.start.save}"></button>
+        </form>
+    </section>
+</main>
+<th:block th:replace="~{console/components/impact :: evidenceDrawer}"></th:block>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions">
+        <a class="lg-btn" th:href="@{/console/workspace/queue/runs}" th:text="#{bulk.runs.title}"></a>
+    </th:block>
+    <th:block th:fragment="emptyActions">
+        <a class="lg-btn lg-btn--primary" id="queue-empty-changes" th:href="@{${changesHref}}" th:text="#{queue.empty.changes}"></a>
+    </th:block>
+</th:block>
+</body>
+</html>

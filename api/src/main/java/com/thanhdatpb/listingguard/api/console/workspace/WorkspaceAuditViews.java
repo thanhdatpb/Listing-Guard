@@ -151,8 +151,32 @@ public class WorkspaceAuditViews {
                 List.copyOf(rows), a.newCount() > 0, a.errorCount(), a.warningCount()));
     }
 
+    /** Whether the findings have an evidence drawer (ADR-073): only while the work queue is on. */
+    private boolean evidenceOn;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setEvidence(ObjectProvider<com.thanhdatpb.listingguard.api.workspace.queue.EvidenceService> evidence) {
+        this.evidenceOn = evidence.getIfAvailable() != null;
+    }
+
+    /** The address of the evidence of a stored finding of a listing, or null while the work queue is off. */
+    String evidenceHref(UUID listingId, StoredFinding f, String inputHash) {
+        return evidenceOn && inputHash != null ? "/console/workspace/evidence?listing=" + listingId + "&position=" + f.position() + "&hash=" + inputHash : null;
+    }
+
+    /** The same two lines for the evidence of a finding (ADR-073 §7): the source of a finding of a rule and why its level in the project is not the ruleset's. */
+    String[] sourceAndLevel(UUID clientId, StoredFinding f, String marketplace, UUID projectId) {
+        RuleProfiles ruleProfiles = projectId == null ? null : profiles.getIfAvailable();
+        RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.viewForDisplay(clientId, projectId);
+        return describe(f, marketplace, profile, profile == null ? null : catalog.getIfAvailable(), profile == null ? null : sources.getIfAvailable());
+    }
+
     /** The source line and the note on the level of a finding of a rule (ADR-067 §7); both null for a finding that is not a rule's or a project without a profile. */
     private String[] describe(StoredFinding f, SellerAccount account, RuleProfiles.View profile, RuleCatalog rules, FindingSources findingSources) {
+        return describe(f, account == null ? null : account.marketplace().name(), profile, rules, findingSources);
+    }
+
+    private String[] describe(StoredFinding f, String accountMarket, RuleProfiles.View profile, RuleCatalog rules, FindingSources findingSources) {
         String ruleSource = null;
         String levelNote = null;
         // ADR-071: a finding of the template's own requirements always says where it comes from, with the profiles on or off
@@ -161,7 +185,7 @@ public class WorkspaceAuditViews {
             ruleSource = templateSource(fromTemplate.get());
         }
         if (rules != null && f.source() == com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source.RULE) {
-            String market = RuleCatalog.LISTING_PACK.equals(f.pack()) || RuleCatalog.TEMPLATE_PACK.equals(f.pack()) ? account.marketplace().name() : RuleCatalog.ANY;
+            String market = RuleCatalog.LISTING_PACK.equals(f.pack()) || RuleCatalog.TEMPLATE_PACK.equals(f.pack()) ? accountMarket : RuleCatalog.ANY;
             RuleEntry entry = rules.find(f.pack(), market, f.ruleId()).orElse(null);
             if (entry != null && !entry.locked()) {
                 if (entry.kind() == RuleEntry.Kind.TEMPLATE) {
@@ -238,7 +262,7 @@ public class WorkspaceAuditViews {
                     items.add(new FindingsPanel.Item(++number, f.level().name().toLowerCase(Locale.ROOT), WorkspaceHighlights.severity(f.level().code()),
                             messages.get("reaudit.level." + f.level().code()), path.isEmpty() ? "" : fieldLabel(f), text(f), f.suggestion(), f.mark(),
                             messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), described[0], described[1],
-                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target));
+                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target, addressable ? evidenceHref(listing.id(), f, inputHash) : null));
                 }
                 StoredFinding head = findings.get(indexes.get(0));
                 boolean place = !stale && binding != null && !binding.whole() && head.hasSpan() && FindingsPanel.marks(head);

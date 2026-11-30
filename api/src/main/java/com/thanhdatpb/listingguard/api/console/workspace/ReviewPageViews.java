@@ -52,7 +52,7 @@ class ReviewPageViews {
     }
 
     /** What the checks found in a row, in a word: the level and the sentence, and the cell it is in. */
-    record Found(String severity, String level, String message, String href) {
+    record Found(String severity, String level, String message, String href, String evidence) {
     }
 
     /** A row of the page. {@code group} is new, changed, approved or stopped; {@code basis} says what the row is compared with. */
@@ -180,7 +180,8 @@ class ReviewPageViews {
                 }
                 String severity = weight >= 3 ? "severe" : "caution";
                 lines.add(new Found(severity, messages.get("workspace.family.mark." + severity), audit == null ? finding.message() : audit.text(finding),
-                        gridRow ? "#" + (binding != null ? binding.inputId() : "row-" + member.id()) : here + "?row=" + member.id() + "#row-" + member.id()));
+                        gridRow ? "#" + (binding != null ? binding.inputId() : "row-" + member.id()) : here + "?row=" + member.id() + "#row-" + member.id(),
+                        audit == null ? null : audit.evidenceHref(member.id(), finding, a.inputHash())));
             }
             List<DiffCell> cells = new ArrayList<>();
             if (gridRow) {
