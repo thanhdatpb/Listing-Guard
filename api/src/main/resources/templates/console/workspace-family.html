@@ -226,7 +226,7 @@
     <!-- The right column: the family's gate and status, the person responsible, and what the checks found, by rule. -->
     <th:block th:fragment="asideBody">
         <section class="lg-card lg-listing__gate" id="family-gate" aria-labelledby="family-gate-heading" th:if="${!orphan}">
-            <h2 id="family-gate-heading" class="lg-card__title" th:text="#{workspace.family.gate.title}"></h2>
+            <h2 id="family-gate-heading" class="lg-card__title" th:text="${rv != null} ? #{lrv.gate.title} : #{workspace.family.gate.title}"></h2>
             <p class="lg-text-muted" th:if="${!page.gateActive}" th:text="#{workspace.page.gate.off}"></p>
             <p class="lg-banner lg-banner--info" th:if="${page.gateActive and !page.auditOn}" th:text="#{workspace.status.audit.off}"></p>
             <th:block th:if="${page.gateActive and page.gate.isEmpty()}"><span th:replace="~{console/components/page :: statusChip('success', #{workspace.family.gate.clear})}"></span></th:block>

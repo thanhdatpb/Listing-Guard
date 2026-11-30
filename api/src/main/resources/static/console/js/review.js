@@ -11,7 +11,7 @@ function outline(element) {
   if (outlined) {
     outlined.classList.remove('lg-cell-target');
   }
-  outlined = element ? element.closest('td') || element.closest('.lg-field') : null;
+  outlined = element ? element.closest('td') || element.closest('.lg-field') || element : null;
   if (outlined) {
     outlined.classList.add('lg-cell-target');
   }

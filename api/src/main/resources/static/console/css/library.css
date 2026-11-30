@@ -171,7 +171,7 @@
   .lg-cell-note { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); padding: 2px var(--space-2); min-height: 24px; border: 1px dashed transparent; border-radius: var(--radius-full); font-size: 12px; line-height: 18px; color: var(--brand-text); text-decoration: none; }
   .lg-cell-note--open { border: 1px solid var(--brand); background: var(--brand-subtle); font-weight: 600; font-variant-numeric: tabular-nums; }
   .lg-cell-note:hover, .lg-cell-note:focus-visible { border-color: var(--brand); }
-  td.lg-cell-target { outline: 2px solid var(--brand); outline-offset: -2px; }
+  td.lg-cell-target, tr.lg-cell-target > * { outline: 2px solid var(--brand); outline-offset: -2px; }
 
   /* ---------- review (ADR-072): the three parts of the page of a set that waits, its bar at the bottom, and the comment threads ---------- */
   .lg-review { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }

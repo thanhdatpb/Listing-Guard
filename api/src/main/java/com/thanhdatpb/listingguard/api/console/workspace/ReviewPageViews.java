@@ -125,6 +125,10 @@ class ReviewPageViews {
                 String now = value(row.data(), field.key());
                 String before = approved.containsKey(row.id()) ? value(approved.get(row.id()), field.key()) : "";
                 boolean waits = fresh.contains(row.id()) || changed.contains(row.id());
+                // what ties a row to its parent says nothing to a reviewer unless it changed since the approval
+                if (!allColumns && (field.kind() == Kind.PARENT_SKU || field.kind() == Kind.PARENT_CHILD) && !approved.containsKey(row.id())) {
+                    continue;
+                }
                 if (allColumns || !waits ? !now.isEmpty() || !before.isEmpty() : !now.equals(before)) {
                     shownKeys.add(field.key());
                     break;
