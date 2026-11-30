@@ -587,7 +587,7 @@ public class ConsoleQueueController {
         List<QueueViews.SampleRow> sample = found.sample().stream().map(hit -> new QueueViews.SampleRow(hit.sku(), hit.accountName(),
                 "/console/workspace/families/" + hit.listingId(), auditViews.fieldLabel(hit.field()), "caution", List.of())).toList();
         return new QueueViews.ImpactView(messages.get("impact.watch.headline", found.mark(), found.newRisk(), found.sets()), figures,
-                views.statusLines(found.setsByExposure(), Map.of()), notes, sample);
+                views.statusLines(found.setsByExposure(), found.rowsByExposure()), notes, sample);
     }
 
     @PostMapping("/queue/rule-impact")

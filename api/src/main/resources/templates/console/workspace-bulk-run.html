@@ -24,6 +24,7 @@
         <h2 id="bulk-run-counts" class="lg-card__title" th:text="#{bulk.run.result(${run.rows}, ${run.sets})}"></h2>
         <dl class="lg-impact__figures">
             <div class="lg-impact__figure" data-figure="clean"><dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-ok"/></svg><span th:text="#{impact.figure.clean}"></span></dt><dd class="lg-num" th:text="${run.clean}"></dd></div>
+            <div class="lg-impact__figure" data-figure="incomplete" th:if="${run.rows - run.clean - run.withFindings > 0}"><dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{impact.figure.incomplete}"></span></dt><dd class="lg-num" th:text="${run.rows - run.clean - run.withFindings}"></dd></div>
             <div class="lg-impact__figure" data-figure="findings"><dt><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{impact.figure.findings}"></span></dt><dd class="lg-num" th:text="${run.withFindings}"></dd></div>
             <div class="lg-impact__figure" data-figure="skipped"><dt><span th:text="#{bulk.run.skipped.figure}"></span></dt><dd class="lg-num" th:text="${run.skipped}"></dd></div>
         </dl>
@@ -44,7 +45,7 @@
     </section>
 
     <div class="lg-table-wrap lg-section">
-        <table class="lg-table lg-table--dense" id="bulk-run-rows">
+        <table class="lg-table lg-table--dense lg-bulk__rows lg-bulk__rows--run" id="bulk-run-rows">
             <caption class="lg-sr-only" th:text="#{bulk.run.title}"></caption>
             <thead><tr><th scope="col" th:text="#{workspace.col.sku}"></th><th scope="col" th:text="#{queue.sets.account}"></th><th scope="col" th:text="#{bulk.col.outcome}"></th><th scope="col" th:text="#{bulk.col.check}"></th><th scope="col" th:text="#{bulk.col.undo}"></th></tr></thead>
             <tbody>

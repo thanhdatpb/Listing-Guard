@@ -24,6 +24,11 @@ With "listingPage": true in the manifest (ListingPageBrowserIntegrationTest, ADR
 and the previous listing, the Vietnamese words and a narrow window: workspace-listing-<theme>. With "listingPageBefore": true (ListingPageBeforeBrowserIntegrationTest) it takes the detail page and the editor of the same
 listing with the page OFF: workspace-listing-before-detail and workspace-listing-before-edit.
 
+With "queue": true in the manifest (QueueBrowserIntegrationTest, ADR-073) it drives the whole demo of the work queue in Vietnamese: an OWNER counts what a new mark of the project's watchlist would
+flag and saves it, sees the audit at work (the test starts it only when the script writes the marker file the manifest names), finds the group of the new mark, reads what changing it would touch
+and the evidence in its drawer, fixes it in bulk in three steps, undoes the run, fixes it again, has the sets reviewed and downloads what changed; a SELLER lands on the queue. Pictures of the
+queue (with work, empty, auditing), the preview, the run and the evidence drawer in both themes, and at 390 px: workspace-queue-<name>-<theme>.png.
+
 With "variations": true in the manifest (VariationsBrowserIntegrationTest, ADR-070) an OWNER writes the SKU patterns of a project (chips, the problem under the field, the next SKUs, the drawer of the tokens)
 and a SELLER works on a family that was posted: the line "3 children not exported yet", the screen of changes with the difference against the exported version and the case where that version is
 gone, the export dialog by scope, the three steps of adding children, the export of what changed with its toast and its file, and the empty screen of a project with nothing to export, in both
@@ -1407,6 +1412,191 @@ def template_requirements_seller_screens(page, manifest, folder, theme, drive):
     axe_check(page, "the page of a listing with its requirements")
 
 
+def queue_screens(owner, seller, manifest, folder):
+    """The work queue and the bulk fix (ADR-073), the whole demo flow. Both themes are taken at each stage before the stage is driven."""
+    family = manifest["family"]
+    alpha = manifest["alpha"]
+    mark = manifest["mark"]
+    queue_path = f"{WORKSPACE}/queue"
+    alpha_queue = f"{queue_path}?project={alpha}&scope=all"
+
+    def go(page, address, main):
+        response = page.goto(address + ("&" if "?" in address else "?") + "lang=vi", wait_until="load")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Queue page failed ({None if response is None else response.status}): {address}")
+        expect(page.locator(main)).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", "vi")
+
+    def no_sideways_scroll(page, name):
+        for width in (1440, 1280, 1024, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            page.set_viewport_size(VIEWPORT)
+            if overflow > 1:
+                raise RuntimeError(f"{name} scrolls sideways by {overflow}px at {width}")
+
+    def take(page, name, narrow=False, max_height=2200):
+        """The page as it is now, in both themes; nothing is loaded again, so what was opened stays open."""
+        for theme in ("light", "dark"):
+            set_theme(page, theme)
+            save_screen(page, folder, f"workspace-queue-{name}", theme, max_height=max_height, width=1440)
+            axe_check(page, f"queue {name} {theme}")
+            if narrow:
+                save_screen(page, folder, f"workspace-queue-{name}-narrow", theme, max_height=3200, width=390)
+        set_theme(page, "light")
+        no_sideways_scroll(page, name)
+
+    def take_open(page, name):
+        """A dialog or a drawer that is open, in both themes."""
+        for theme in ("light", "dark"):
+            set_theme_open(page, theme)
+            save_screen(page, folder, f"workspace-queue-{name}", theme, max_height=1000, width=1440)
+            axe_check(page, f"queue {name} {theme}")
+        set_theme_open(page, "light")
+
+    # nothing to do in the second project
+    go(owner, f"{queue_path}?project={manifest['beta']}", "main#workspace-queue")
+    expect(owner.locator("#queue-empty")).to_be_visible()
+    take(owner, "empty", narrow=True)
+
+    # the new mark of the project's watchlist: how many listings it would flag, before it is saved
+    go(owner, f"/console/watchlist?project={alpha}&add=1", "main#watchlist-page")
+    owner.locator("#mark").fill(mark)
+    owner.locator("#watch-impact-open").click()
+    expect(owner.locator("#watch-impact #change-impact")).to_be_visible()
+    expect(owner.locator("#change-impact")).to_contain_text(mark)
+    take(owner, "watch-impact")
+    owner.locator("#save-form button[type=submit]").click()
+    expect(owner.locator("#notice")).to_be_visible()
+
+    # the audit waits for the marker: the queue says what is being audited again and why
+    go(owner, alpha_queue, "main#workspace-queue")
+    expect(owner.locator("#queue-progress")).to_be_visible(timeout=20000)
+    take(owner, "auditing")
+    Path(manifest["go"]).write_text("go", encoding="utf-8")
+    # the banner asks every few seconds and reads the page again once nothing runs
+    expect(owner.locator("#queue-progress")).to_have_count(0, timeout=90000)
+    group = owner.locator("#queue-list article[data-kind='MARK']", has_text=mark)
+    expect(group).to_have_count(1)
+    # an OWNER is responsible for no set: the count of the menu stays hidden, not an empty mark
+    expect(owner.locator("[data-queue-badge]")).to_be_hidden()
+    group.locator("details.lg-queue__why").evaluate("element => element.open = true")
+    take(owner, "work", narrow=True)
+
+    # what changing it would touch, and why it is there
+    group.get_by_role("button", name="Xem tác động").click()
+    expect(owner.locator("#queue-impact")).to_be_visible()
+    take(owner, "impact")
+    opener = group.locator("a[data-dialog-open='evidence-drawer']")
+    opener.click()
+    expect(owner.locator("#evidence-body [data-evidence='watchlist']")).to_be_visible()
+    take_open(owner, "evidence")
+    owner.keyboard.press("Escape")
+    expect(owner.locator("#evidence-drawer")).to_be_hidden()
+    expect(opener).to_be_focused()
+
+    # the sets of a group, and giving them to a person: the box asks first, Esc closes it and the button has the focus again
+    group.get_by_role("button", name="Mở từng bộ").click()
+    sets = group.locator(".lg-queue__sets")
+    expect(sets).to_contain_text("MUG-P")
+    take(owner, "sets", narrow=True)
+    assign = sets.locator("button[data-assign-open]")
+    assign.click()
+    expect(owner.locator("dialog[id^='assign-dialog-']")).to_be_visible()
+    take_open(owner, "assign")
+    owner.keyboard.press("Escape")
+    expect(owner.locator("dialog[id^='assign-dialog-']")).to_be_hidden()
+    expect(assign).to_be_focused()
+
+    def fix(shots):
+        go(owner, alpha_queue, "main#workspace-queue")
+        card = owner.locator("#queue-list article[data-kind='MARK']", has_text=mark)
+        expect(card).to_have_count(1, timeout=60000)
+        card.get_by_role("link", name="Sửa hàng loạt").click()
+        expect(owner.locator("main#workspace-bulk #bulk-form")).to_be_visible()
+        owner.locator("input[name=operation][value=DELETE]").check()
+        expect(owner.locator("#bulk-replacement")).to_be_hidden()
+        owner.locator("input[name=operation][value=REPLACE]").check()
+        expect(owner.locator("#bulk-replacement")).to_be_visible()
+        expect(owner.locator("#bulk-find")).to_have_value(mark)
+        owner.locator("#bulk-replacement").fill("Plain")
+        if shots:
+            take(owner, "bulk-choose", narrow=True)
+        owner.locator("#bulk-preview").click()
+        expect(owner.locator("#bulk-apply-open")).to_be_visible(timeout=60000)
+        expect(owner.locator("#bulk-apply-open")).to_have_text("Áp dụng cho 4 child ở 1 bộ")
+        if shots:
+            take(owner, "preview", narrow=True, max_height=3200)
+            # a row taken out: the button says the new number, and taking it back restores it
+            box = owner.locator("#bulk-select input[name=keep]").first
+            box.uncheck()
+            expect(owner.locator("#bulk-apply-open")).to_have_text("Áp dụng cho 3 child ở 1 bộ")
+            box.check()
+            expect(owner.locator("#bulk-apply-open")).to_have_text("Áp dụng cho 4 child ở 1 bộ")
+        owner.locator("#bulk-apply-open").click()
+        expect(owner.locator("#bulk-apply-dialog")).to_be_visible()
+        if shots:
+            take_open(owner, "apply-confirm")
+        owner.locator("#bulk-apply-confirm").click()
+        expect(owner.locator("main#workspace-bulk-run #bulk-run-rows")).to_be_visible(timeout=60000)
+        return owner.url.split("?")[0]
+
+    # apply, undo the whole run, and apply again
+    first = fix(shots=True)
+    take(owner, "run", narrow=True)
+    owner.locator("#bulk-undo-open").click()
+    expect(owner.locator("#bulk-undo-dialog")).to_be_visible()
+    owner.locator("#bulk-undo-confirm").click()
+    expect(owner.locator("#bulk-run-undone")).to_be_visible(timeout=60000)
+    take(owner, "run-undone")
+    second = fix(shots=False)
+    if first == second:
+        raise RuntimeError("The second fix has to be a run of its own")
+
+    # the seller lands on the queue, sends the fixed set to review; the owner approves it
+    response = seller.goto("/console/?lang=vi", wait_until="load")
+    if response is None or not response.ok or "/console/workspace/queue" not in seller.url:
+        raise RuntimeError(f"The seller did not land on the queue: {seller.url}")
+    expect(seller.locator("[data-queue-badge]")).to_have_text(re.compile(r"^[0-9]+ nhóm$"))
+    take(seller, "seller", narrow=True)
+    # the audit of the rows that were written is made by the test every second; the gate reads it. A queue whose audit just ended reads itself again, so the next page
+    # is asked for once that is over
+    expect(seller.locator("#queue-progress")).to_have_count(0, timeout=90000)
+    time.sleep(4)
+    seller.wait_for_load_state("load")
+    go(seller, f"{WORKSPACE}/families/{family}", "main#workspace-family")
+    seller.locator("#family-review #review-send").click()
+    expect(seller.locator("#review-withdraw")).to_be_visible()
+    go(owner, f"{WORKSPACE}/review/{family}", "main#review-set")
+    owner.keyboard.press("a")
+    expect(owner.locator("#review-approve-dialog")).to_be_visible()
+    owner.locator("#review-approve-confirm").click()
+    expect(owner.locator("#notice")).to_be_visible()
+
+    # the page of the run now offers the export of what changed
+    go(owner, second, "main#workspace-bulk-run")
+    expect(owner.locator("#bulk-run-exports a")).to_have_count(1)
+    take(owner, "run-export")
+    owner.locator("#bulk-run-exports a").click()
+    expect(owner.locator("main#family-export-page")).to_be_visible()
+    owner.locator("#fexport-medium input[value='TXT']").check()
+    expect(owner.locator("#fexport-go")).to_be_enabled(timeout=15000)
+    with owner.expect_download() as download:
+        owner.locator("#fexport-go").click()
+    if not download.value.suggested_filename.endswith(".txt"):
+        raise RuntimeError("The export of what changed did not make a text file")
+
+    # the queue after it all: the group of the mark is gone
+    go(owner, alpha_queue, "main#workspace-queue")
+    expect(owner.locator("#queue-list article[data-kind='MARK']", has_text=mark)).to_have_count(0, timeout=60000)
+
+
+def set_theme_open(page, theme):
+    """The theme of a page with a dialog open: the picker of the theme is behind the dialog, so the attribute it sets is set."""
+    page.evaluate("theme => document.documentElement.setAttribute('data-console-theme', theme)", theme)
+    expect(page.locator("html")).to_have_attribute("data-console-theme", theme)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: capture-workspace-screens.py <manifest.json>")
@@ -1454,6 +1644,12 @@ def main():
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
                     for theme in ("dark", "light"):
                         template_requirements_owner_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("queue"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block", accept_downloads=True) as lead, \
+                        browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as signed:
+                    lead.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    queue_screens(lead.new_page(), signed.new_page(), manifest, staged)
             elif manifest.get("review"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as reviewer, \
                         browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as signed:
@@ -1528,6 +1724,8 @@ def main():
         print("Passed: the unified listing page: the findings, the test of unsaved text, the scroll to a finding, Ctrl+S, a verdict, the next listing, Vietnamese and a narrow window, in both themes.")
     elif manifest.get("families"):
         print("Passed: the list by family opened, the grid of a family with a template of text, a marked cell, the summary by rule, the drawer, the copy of a cell, Ctrl+S, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("queue"):
+        print("Passed: the work queue empty, auditing and with work, what a watchlist mark and a group would touch, the evidence drawer, a bulk fix in three steps, its undo, the fix again, the review and the export of what changed, in both themes and at 390 px.")
     elif manifest.get("review"):
         print("Passed: the queue empty and with a set, the page of the set with its differences and keys, a comment from a cell, the set sent back, approved, changed again and held back by the export, in both themes and at 390 px.")
     elif manifest.get("variations"):

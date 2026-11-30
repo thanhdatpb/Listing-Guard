@@ -104,7 +104,12 @@ public final class BulkModels {
         }
 
         public boolean clean() {
-            return changes() && remaining == 0;
+            return changes() && remaining == 0 && result != State.INCOMPLETE;
+        }
+
+        /** The new text has no finding, but not every check could run on it: it is not said to be clean. */
+        public boolean incomplete() {
+            return changes() && remaining == 0 && result == State.INCOMPLETE;
         }
 
         /** What tells one set from another. */
@@ -138,7 +143,7 @@ public final class BulkModels {
      * @param sample          the first rows that change, cell by cell
      */
     public record Impact(int sets, int rows, int children, Map<Exposure, Integer> setsByExposure, Map<Exposure, Integer> rowsByExposure, int clean,
-                         int withFindings, int rowsWithNew, int setsBackToDraft, int setsToApprove, int rowsToExport, int excludedSets, int unchanged,
+                         int incomplete, int withFindings, int rowsWithNew, int setsBackToDraft, int setsToApprove, int rowsToExport, int excludedSets, int unchanged,
                          List<Sample> sample) {
 
         /** The impact of the rows of a plan the person left chosen. */
@@ -148,6 +153,7 @@ public final class BulkModels {
             Map<Exposure, Integer> rowsBy = new EnumMap<>(Exposure.class);
             int children = 0;
             int clean = 0;
+            int incomplete = 0;
             int dirty = 0;
             int fresh = 0;
             int exported = 0;
@@ -157,6 +163,8 @@ public final class BulkModels {
                 children += row.parent() ? 0 : 1;
                 if (row.clean()) {
                     clean++;
+                } else if (row.incomplete()) {
+                    incomplete++;
                 } else {
                     dirty++;
                 }
@@ -180,13 +188,13 @@ public final class BulkModels {
             plan.rows().stream().filter(row -> row.status() == RowStatus.FORBIDDEN).forEach(row -> forbidden.add(row.unit()));
             int unchanged = (int) plan.rows().stream().filter(row -> row.status() == RowStatus.SAME).count();
             List<Sample> sample = rows.stream().limit(sampleRows)
-                    .map(row -> new Sample(row.listingId(), row.sku(), row.accountName(), row.cells(), row.clean(), row.remaining())).toList();
-            return new Impact(units.size(), rows.size(), children, setsBy, rowsBy, clean, dirty, fresh, back, approve, exported, forbidden.size(), unchanged,
+                    .map(row -> new Sample(row.listingId(), row.sku(), row.accountName(), row.cells(), row.clean(), row.incomplete(), row.remaining())).toList();
+            return new Impact(units.size(), rows.size(), children, setsBy, rowsBy, clean, incomplete, dirty, fresh, back, approve, exported, forbidden.size(), unchanged,
                     sample);
         }
     }
 
     /** One line of the sample of an impact; {@code remaining} is -1 where the new text is not tested. */
-    public record Sample(UUID listingId, String sku, String accountName, List<CellChange> cells, boolean clean, int remaining) {
+    public record Sample(UUID listingId, String sku, String accountName, List<CellChange> cells, boolean clean, boolean incomplete, int remaining) {
     }
 }

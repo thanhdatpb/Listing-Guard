@@ -93,8 +93,8 @@ public class BulkRunStore {
     public void finish(UUID clientId, UUID runId) {
         jdbc.update("UPDATE workspace_bulk_run r SET rows_changed = f.changed, rows_clean = f.clean, rows_findings = f.dirty, rows_skipped = f.skipped, "
                 + "sets_changed = f.sets FROM (SELECT count(*) FILTER (WHERE outcome = 'CHANGED') AS changed, count(*) FILTER (WHERE outcome = 'CHANGED' AND "
-                + "result = 'CLEAN') AS clean, count(*) FILTER (WHERE outcome = 'CHANGED' AND result <> 'CLEAN') AS dirty, count(*) FILTER (WHERE outcome = "
-                + "'SKIPPED') AS skipped, count(DISTINCT root_listing_id) FILTER (WHERE outcome = 'CHANGED') AS sets FROM workspace_bulk_run_row WHERE client_id = ? "
+                + "result = 'CLEAN') AS clean, count(*) FILTER (WHERE outcome = 'CHANGED' AND result <> 'CLEAN' AND (result <> 'INCOMPLETE' OR errors + warnings > 0)) "
+                + "AS dirty, count(*) FILTER (WHERE outcome = 'SKIPPED') AS skipped, count(DISTINCT root_listing_id) FILTER (WHERE outcome = 'CHANGED') AS sets FROM workspace_bulk_run_row WHERE client_id = ? "
                 + "AND run_id = ?) f WHERE r.id = ? AND r.client_id = ?", clientId, runId, runId, clientId);
     }
 

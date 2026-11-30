@@ -541,13 +541,17 @@ public class ConsoleBulkFixController {
     }
 
     private QueueViews.ImpactView impactView(BulkModels.Plan plan, BulkModels.Impact impact) {
-        List<QueueViews.Figure> figures = List.of(views.figure("sets", impact.sets(), "note"), views.figure("rows", impact.rows(), "note"),
+        List<QueueViews.Figure> figures = new ArrayList<>(List.of(views.figure("sets", impact.sets(), "note"), views.figure("rows", impact.rows(), "note"),
                 views.figure("children", impact.children(), "note"), views.figure("clean", impact.clean(), "success"),
                 views.figure("findings", impact.withFindings(), impact.withFindings() > 0 ? "caution" : "note"),
                 views.figure("new_findings", impact.rowsWithNew(), impact.rowsWithNew() > 0 ? "severe" : "note"),
                 views.figure("back", impact.setsBackToDraft(), impact.setsBackToDraft() > 0 ? "caution" : "note"),
                 views.figure("approve", impact.setsToApprove(), impact.setsToApprove() > 0 ? "caution" : "note"),
-                views.figure("export", impact.rowsToExport(), impact.rowsToExport() > 0 ? "caution" : "note"));
+                views.figure("export", impact.rowsToExport(), impact.rowsToExport() > 0 ? "caution" : "note")));
+        if (impact.incomplete() > 0) {
+            // beside the clean rows: no finding, and not every check could run
+            figures.add(4, views.figure("incomplete", impact.incomplete(), "caution"));
+        }
         List<String> notes = new ArrayList<>();
         if (impact.setsBackToDraft() > 0) {
             notes.add(messages.get("impact.note.back", impact.setsBackToDraft()));
@@ -565,7 +569,8 @@ public class ConsoleBulkFixController {
             notes.add(messages.get("impact.note.unchanged", impact.unchanged()));
         }
         List<QueueViews.SampleRow> sample = impact.sample().stream().map(s -> new QueueViews.SampleRow(s.sku(), s.accountName(),
-                "/console/workspace/families/" + s.listingId(), s.clean() ? messages.get("bulk.result.clean") : messages.get("bulk.result.findings", s.remaining()),
+                "/console/workspace/families/" + s.listingId(), s.clean() ? messages.get("bulk.result.clean")
+                        : s.incomplete() ? messages.get("bulk.result.incomplete") : messages.get("bulk.result.findings", s.remaining()),
                 s.clean() ? "success" : "caution", s.cells().stream().map(c -> new QueueViews.CellView(c.header(), c.before(), c.after())).toList())).toList();
         return new QueueViews.ImpactView(messages.get("bulk.impact.headline", impact.children(), impact.sets()), figures,
                 views.statusLines(impact.setsByExposure(), impact.rowsByExposure()), notes, sample);
@@ -584,7 +589,8 @@ public class ConsoleBulkFixController {
         String result;
         String severity;
         if (row.status() == RowStatus.CHANGE) {
-            result = row.clean() ? messages.get("bulk.result.clean") : messages.get("bulk.result.findings", row.remaining());
+            result = row.clean() ? messages.get("bulk.result.clean")
+                    : row.incomplete() ? messages.get("bulk.result.incomplete") : messages.get("bulk.result.findings", row.remaining());
             severity = row.clean() ? "success" : row.errors() > 0 ? "severe" : "caution";
         } else {
             result = messages.get("bulk.result." + row.status().name().toLowerCase(java.util.Locale.ROOT));
@@ -743,9 +749,11 @@ public class ConsoleBulkFixController {
         String detail;
         if (BulkRunStore.CHANGED.equals(row.outcome())) {
             boolean clean = "CLEAN".equals(row.result());
+            boolean incomplete = "INCOMPLETE".equals(row.result()) && row.errors() + row.warnings() == 0;
             outcome = messages.get("bulk.run.changed");
             severity = clean ? "success" : row.errors() > 0 ? "severe" : "caution";
-            detail = clean ? messages.get("bulk.result.clean") : messages.get("bulk.result.findings", row.errors() + row.warnings());
+            detail = clean ? messages.get("bulk.result.clean")
+                    : incomplete ? messages.get("bulk.result.incomplete") : messages.get("bulk.result.findings", row.errors() + row.warnings());
         } else {
             outcome = messages.get("bulk.run.skipped");
             severity = "note";

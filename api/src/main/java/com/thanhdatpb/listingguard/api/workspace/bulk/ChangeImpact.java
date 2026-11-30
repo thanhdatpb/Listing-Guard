@@ -96,7 +96,8 @@ public class ChangeImpact {
      * @param neverAudited  listings that would be reported but have no audit yet, so nothing would be called new
      */
     public record WatchImpact(String mark, boolean alreadyListed, long inProject, boolean tooMany, int listings, int newRisk, int neverAudited, int sets,
-                              int children, Map<Exposure, Integer> setsByExposure, List<WatchHit> sample) {
+                              int children, Map<Exposure, Integer> setsByExposure,
+                              Map<Exposure, Integer> rowsByExposure, List<WatchHit> sample) {
     }
 
     /**
@@ -131,7 +132,7 @@ public class ChangeImpact {
         });
         long inProject = store.countProjectListings(actor.clientId(), projectId, accountId);
         if (listed || inProject > properties.previewMaxListings()) {
-            return new WatchImpact(clean.mark(), listed, inProject, !listed, 0, 0, 0, 0, 0, Map.of(), List.of());
+            return new WatchImpact(clean.mark(), listed, inProject, !listed, 0, 0, 0, 0, 0, Map.of(), Map.of(), List.of());
         }
         List<UUID> ids = store.projectListings(actor.clientId(), projectId, accountId, properties.previewMaxListings());
         Map<UUID, Listing> found = listings.findMany(actor.clientId(), ids);
@@ -174,7 +175,9 @@ public class ChangeImpact {
         Map<Exposure, Integer> exposure = new EnumMap<>(Exposure.class);
         // a child follows the status of its set
         units.values().forEach(listing -> exposure.merge(Exposure.of(listing.status()), 1, Integer::sum));
-        return new WatchImpact(clean.mark(), false, inProject, false, hits.size(), fresh, never, units.size(), children, exposure,
+        Map<Exposure, Integer> rowsBy = new EnumMap<>(Exposure.class);
+        hits.forEach(hit -> rowsBy.merge(Exposure.of(found.get(hit.listingId()).status()), 1, Integer::sum));
+        return new WatchImpact(clean.mark(), false, inProject, false, hits.size(), fresh, never, units.size(), children, exposure, rowsBy,
                 hits.stream().limit(properties.sampleRows()).toList());
     }
 
