@@ -28,6 +28,13 @@ public final class WorkspaceEvents {
         }
     }
 
+    /**
+     * Something the dashboards count changed (ADR-074): a listing, an audit result, an export or a verdict of an account. Heard after the commit when the
+     * dashboards are on; nobody else listens. {@code accountId} is null when only the listing is known.
+     */
+    public record DataTouched(UUID clientId, UUID accountId, UUID listingId) {
+    }
+
     /** One listing was saved by a person (the editor of a later change). It is audited at once, in the same request. */
     public record ListingSaved(UUID clientId, UUID listingId) {
     }

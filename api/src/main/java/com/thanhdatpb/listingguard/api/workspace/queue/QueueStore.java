@@ -158,6 +158,14 @@ public class QueueStore {
                 + "AND x.account_id = u.account_id AND x.parent_sku = u.family AND x.deleted_at IS NULL ORDER BY x.sku LIMIT 1) o ON TRUE";
     }
 
+    /** The stored settings of a project, for a read made without a person. */
+    public Map<String, String> settings(UUID clientId, UUID projectId) {
+        Map<String, String> found = new HashMap<>();
+        jdbc.query("SELECT setting_key, setting_value FROM workspace_project_setting WHERE client_id = ? AND project_id = ?",
+                (RowCallbackHandler) rs -> found.put(rs.getString(1), rs.getString(2)), clientId, projectId);
+        return found;
+    }
+
     /** When a listing of these projects was last audited: the newest result of each account, each answered by its index. */
     public Instant lastAudited(UUID clientId, Collection<UUID> projectIds) {
         if (projectIds.isEmpty()) {

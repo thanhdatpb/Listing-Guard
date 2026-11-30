@@ -92,6 +92,19 @@ listing-guard:
       badge-ttl: ${LISTING_GUARD_WORKSPACE_QUEUE_BADGE_TTL:60s}
       # How many groups, and how many sets of an open group, a page shows.
       page-size: ${LISTING_GUARD_WORKSPACE_QUEUE_PAGE_SIZE:20}
+    # ADR-074: "Bảng điều hành" for an OWNER, the board of a project for its lead, and the report for a manager. The counts are kept in their own tables, made again
+    # after each change and, from the data, on a schedule. Needs everything the queue needs, and the queue. Off by default: nothing of it exists, V71's tables
+    # stay empty and unread, and every page is what it was.
+    dashboards:
+      enabled: ${LISTING_GUARD_WORKSPACE_DASHBOARDS_ENABLED:false}
+      auto-refresh: ${LISTING_GUARD_WORKSPACE_DASHBOARDS_AUTO_REFRESH:true}
+      # How often the accounts that changed are counted again: changes that come together are counted once.
+      refresh-delay: ${LISTING_GUARD_WORKSPACE_DASHBOARDS_REFRESH_DELAY:3s}
+      # How often every account is counted again from the data.
+      reconcile-interval: ${LISTING_GUARD_WORKSPACE_DASHBOARDS_RECONCILE_INTERVAL:15m}
+      history-days: ${LISTING_GUARD_WORKSPACE_DASHBOARDS_HISTORY_DAYS:100}
+      # The time zone whose days and weeks the boards count in.
+      zone: ${LISTING_GUARD_WORKSPACE_DASHBOARDS_ZONE:Asia/Ho_Chi_Minh}
     # ADR-071: the required columns and valid values that an account's own Amazon template file states: read once when a template is uploaded (or on request), kept per template version, marked by hand
     # with a reason, applied by three rules of the pack template-requirements in the audit, the test of unsaved text and the gate, and shown on the tab "Yêu cầu của template", the family grid and the listing page.
     # Off by default: nothing of it exists, V68 is neither read nor written by the application and the audit, the gate and the pages are what they were. Not verified with a real Amazon template:

@@ -47,6 +47,30 @@ public class WorkspaceExportLog {
                 entry.uncatalogued());
     }
 
+    /** Whether a row keeps how many sets it held and of what scope: only while the dashboards (ADR-074) count it; otherwise the row is what it was. */
+    private boolean keepSets;
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDashboards(@org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.dashboards.enabled:false}") boolean on,
+                       org.springframework.context.ApplicationEventPublisher publisher) {
+        this.keepSets = on;
+        this.events = publisher;
+    }
+
+    /** The same row, with how many sets it held and, for an export of families (ADR-070), whether whole sets or only what changed went. */
+    public void add(UUID clientId, Entry entry, int sets, String scope) {
+        add(clientId, entry);
+        if (keepSets) {
+            // the row this transaction just wrote: the newest of the account, whose lock the export holds
+            jdbc.update("UPDATE workspace_export_log SET set_count = ?, export_scope = ? WHERE client_id = ? AND id = (SELECT max(x.id) FROM workspace_export_log x "
+                    + "WHERE x.client_id = ? AND x.account_id = ?)", sets, scope, clientId, clientId, entry.accountId());
+        }
+        if (events != null) {
+            events.publishEvent(new WorkspaceEvents.DataTouched(clientId, entry.accountId(), null));
+        }
+    }
+
     /** The newest rows of an account, newest first. */
     public List<Entry> recent(UUID clientId, UUID accountId, int limit) {
         return jdbc.query("SELECT id, account_id, template_id, template_version, template_kind, format, encoding, listing_count, blocked_count, "
