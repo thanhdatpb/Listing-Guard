@@ -94,7 +94,7 @@
                     <ul class="lg-plain">
                         <li th:each="h : ${held}"><a th:if="${h.href() != null}" th:href="${h.href()}"><code class="lg-code" th:text="${h.sku()}"></code></a><code class="lg-code" th:if="${h.href() == null}" th:text="${h.sku()}"></code>
                             <span class="lg-chip lg-chip--audit lg-chip--audit-error"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="${h.reason()}"></span></span>
-                            <span class="lg-small" th:text="${#strings.listJoin(h.blocks(), ', ')}"></span></li>
+                            <span class="lg-small" th:text="${#strings.listJoin(h.blocks(), ', ')}"></span><th:block th:if="${h.sendHref() != null}"> <a class="lg-btn lg-btn--link" data-held-send th:href="@{${h.sendHref()}}" th:text="#{lrv.export.send}"></a></th:block></li>
                     </ul>
                 </section>
 

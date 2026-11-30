@@ -102,6 +102,21 @@ public class ListingEditor {
         return familyProvider == null ? null : familyProvider.getIfAvailable();
     }
 
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
+    }
+
     public ListingEditor(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings,
                          TemplateService templateService, ListingContent content, StandardTargets targets, EtsyFields etsy,
                          ApplicationEventPublisher events) {
@@ -256,7 +271,11 @@ public class ListingEditor {
         if (!listings.updateContent(actor.clientId(), new Write(listing.id(), state, kind, actor.accountId(), expectedVersion), familySaveId)) {
             throw new VersionConflict(access.listing(actor, listing.id()).orElseThrow(() -> new WorkspaceException("listing.unknown")));
         }
-        if (wasReady && familySaveId == null && families() != null && families().memberOf(listing)) {
+        ReviewHooks review = familySaveId == null ? reviewOf(actor, listing.accountId()) : null;
+        if (review != null) {
+            // a set that waited is taken back, and the rows follow their parent; the content that was approved is told by its hash (ADR-072 §3)
+            review.changed(actor, List.of(listing, state));
+        } else if (wasReady && familySaveId == null && families() != null && families().memberOf(listing)) {
             families().followDraft(actor, state, false, null);
         }
         events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), listing.id()));
@@ -429,6 +448,10 @@ public class ListingEditor {
                 built.title(), data, built.fields(), ListingContent.hash(data, role), actor.accountId(), ListingStatus.DRAFT, ListingSource.NEW,
                 null, 0, null, null, null);
         listings.insertAll(actor.clientId(), List.of(new Write(id, state, ChangeKind.NEW, actor.accountId(), 0)));
+        ReviewHooks review = state.parentSku() == null ? null : reviewOf(actor, accountId);
+        if (review != null) {
+            review.changed(actor, List.of(state));
+        }
         events.publishEvent(new WorkspaceEvents.ListingSaved(actor.clientId(), id));
         log.info("Workspace listing {} of client {} created in account {}", id, actor.clientId(), accountId);
         return access.listing(actor, id).orElseThrow();

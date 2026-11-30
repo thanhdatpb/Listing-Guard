@@ -214,6 +214,18 @@ public class ConsoleWorkspaceController {
         }
     }
 
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     // ------------------------------------------------------------------ list
 
     @GetMapping
@@ -259,7 +271,7 @@ public class ConsoleWorkspaceController {
         List<SellerAccount> sellerAccounts = scope.isEmpty() ? accounts.list(actor.clientId())
                 : access.accounts(actor).stream().filter(a -> scope.get().effective().contains(a.projectId())).toList();
         List<String[]> statuses = new ArrayList<>();
-        for (ListingStatus status : ListingStatus.values()) {
+        for (ListingStatus status : review() == null ? ListingStatus.classic() : review().statusChoices(actor)) {
             statuses.add(new String[] {status.name(), labels.status(status)});
         }
         model.addAttribute("rows", rows);

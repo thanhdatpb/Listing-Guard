@@ -40,9 +40,17 @@ public final class WorkspaceTypes {
         PARENT, CHILD, STANDALONE
     }
 
-    /** Draft, ready to export, exported, live. */
+    /**
+     * Draft, ready to export, exported, live; and the three of the review (ADR-072): waiting for a reviewer, sent back with comments, approved. Each equals a value of
+     * {@code ck_workspace_listing_status} (V69). A project that does not ask for a review never writes the three of the review.
+     */
     public enum ListingStatus {
-        DRAFT, READY_TO_EXPORT, EXPORTED, LIVE
+        DRAFT, READY_TO_EXPORT, IN_REVIEW, CHANGES_REQUESTED, APPROVED, EXPORTED, LIVE;
+
+        /** The statuses a listing has while no review is asked for: the choices of a list or a filter before ADR-072. */
+        public static java.util.List<ListingStatus> classic() {
+            return java.util.List.of(DRAFT, READY_TO_EXPORT, EXPORTED, LIVE);
+        }
     }
 
     public enum ListingSource {

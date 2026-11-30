@@ -106,6 +106,21 @@ public class FamilyVariations {
     private final VariationProperties properties;
     private final ObjectProvider<DraftChecker> checker;
 
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private com.thanhdatpb.listingguard.api.workspace.ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        com.thanhdatpb.listingguard.api.workspace.ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
+    }
+
     public FamilyVariations(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, ListingEditor editor,
                             FamilyService families, WorkspaceFamilies store, SkuPatterns patterns, VariationProperties properties, ObjectProvider<DraftChecker> checker) {
         this.access = access;
@@ -417,6 +432,11 @@ public class FamilyVariations {
         List<UUID> ids = made.stream().map(Listing::id).toList();
         listings.markAdded(actor.clientId(), ids, saveId);
         store.finishSave(actor.clientId(), saveId, made.size(), family.members().size());
+        var review = reviewOf(actor, family.accountId());
+        if (review != null) {
+            // a set that waited is taken back, and the new rows take the status of their parent; nobody approved them yet (ADR-072 §3)
+            review.changed(actor, made);
+        }
         log.info("{} child(ren) added to a family of account {} of client {} by account {}{}", made.size(), family.accountId(), actor.clientId(), actor.accountId(),
                 reverted ? ", the family went back to a draft" : "");
         return new Created(saveId, made.size(), reverted, ids);
@@ -457,6 +477,11 @@ public class FamilyVariations {
         }
         if (saveId != null) {
             store.finishSave(actor.clientId(), saveId, changed, family.children().size() - changed);
+            var review = reviewOf(actor, family.accountId());
+            if (review != null) {
+                // stopping a row changes what a reviewer was asked to look at: a set that waited is taken back (ADR-072 §3)
+                review.changed(actor, family.children());
+            }
         }
         return changed;
     }

@@ -40,7 +40,9 @@ public final class ProjectPermissions {
         /** The project's own trademark watchlist. */
         MANAGE_WATCHLIST,
         /** The project's rule profile: the level of each rule, the allowlist of marks, copying a profile (ADR-067). */
-        MANAGE_RULE_PROFILE
+        MANAGE_RULE_PROFILE,
+        /** Changes or removes the sentences the reviewers of the project keep for their comments (ADR-072); a reviewer adds them with {@code REVIEW}. */
+        MANAGE_REVIEW
     }
 
     public enum Grant {

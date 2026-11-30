@@ -31,7 +31,7 @@
         <td class="lg-ellip" th:title="${row.title}" th:text="${row.title}"></td>
         <td><span th:text="${row.account}"></span><br><span class="lg-text-muted lg-small" th:text="${row.marketplace}"></span></td>
         <td class="lg-nowrap"><span th:if="${!row.single}" th:text="#{workspace.family.children.count(${row.children})}"></span><span class="lg-text-muted" th:if="${row.single}" th:text="#{workspace.family.single}"></span></td>
-        <td><span th:if="${row.status != null}" th:replace="~{console/workspace-fragments :: status(${row.status}, ${row.statusLabel})}"></span><span class="lg-text-muted" th:if="${row.status == null}" th:text="#{workspace.family.orphan.nostatus}"></span></td>
+        <td><span th:if="${row.status != null}" th:replace="~{console/workspace-fragments :: status(${row.status}, ${row.statusLabel})}"></span><span class="lg-text-muted" th:if="${row.status == null}" th:text="#{workspace.family.orphan.nostatus}"></span><th:block th:if="${row.reviewPending}"><br><span class="lg-chip lg-chip--audit lg-chip--audit-warning"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{lrv.chip.pending}"></span></span></th:block></td>
         <td class="lg-ellip" th:title="${row.owner}"><span th:if="${row.owner != null}" th:text="${row.owner}"></span><span class="lg-text-muted" th:if="${row.owner == null}" th:text="#{workspace.owner.none}"></span></td>
         <td>
             <th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block>

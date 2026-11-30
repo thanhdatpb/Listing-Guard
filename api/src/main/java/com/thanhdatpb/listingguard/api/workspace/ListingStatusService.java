@@ -67,7 +67,9 @@ public class ListingStatusService {
         /** not a listing of the client */
         UNKNOWN,
         /** a member of an Amazon family: a family is made ready as a whole, on the page of the family (ADR-069) */
-        FAMILY
+        FAMILY,
+        /** its project asks for a review: it is sent to the review, not made ready (ADR-072) */
+        REVIEW
     }
 
     /**
@@ -112,6 +114,21 @@ public class ListingStatusService {
 
     private FamilyHooks families() {
         return familyProvider == null ? null : familyProvider.getIfAvailable();
+    }
+
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
     }
 
     /** The requirements of the account's template (ADR-071); null while they are off or where the service is built by hand, and then every result is as fresh as its text. */
@@ -311,7 +328,9 @@ public class ListingStatusService {
             }
             Verdict verdict = verdicts.get(id);
             Result result;
-            if (!asFamily && families() != null && families().memberOf(l)) {
+            if (reviewOf(actor, l.accountId()) != null) {
+                result = Result.REVIEW;
+            } else if (!asFamily && families() != null && families().memberOf(l)) {
                 result = Result.FAMILY;
             } else if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
                 result = Result.FORBIDDEN;
@@ -349,6 +368,11 @@ public class ListingStatusService {
         Listing l = access.listing(actor, id).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.canEdit(actor, l.accountId(), l.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
+        }
+        ReviewHooks review = reviewOf(actor, l.accountId());
+        if (review != null) {
+            // the review writes the statuses of a reviewed project: a set that waits is taken back, and the whole set moves
+            return review.toDraft(actor, l) > 0;
         }
         boolean moved = l.status() != ListingStatus.DRAFT && listings.changeStatus(actor.clientId(), id, ListingStatus.DRAFT, l.version(), actor.accountId());
         if (moved && families() != null && families().memberOf(l)) {

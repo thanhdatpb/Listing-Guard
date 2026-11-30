@@ -156,8 +156,10 @@ class WorkspaceRulesTest {
         assertThat(constraint(sql, "ck_workspace_account_export")).containsExactlyElementsOf(names(WorkspaceTypes.ExportFormat.values()));
         assertThat(constraint(sql, "ck_workspace_template_kind")).containsExactlyElementsOf(names(WorkspaceTypes.TemplateKind.values()));
         assertThat(constraint(sql, "ck_workspace_listing_role")).containsExactlyElementsOf(names(WorkspaceTypes.ListingRole.values()));
-        assertThat(constraint(sql, "ck_workspace_listing_status")).containsExactlyElementsOf(names(WorkspaceTypes.ListingStatus.values()));
         assertThat(constraint(sql, "ck_workspace_listing_source")).containsExactlyElementsOf(names(WorkspaceTypes.ListingSource.values()));
+        // V69 (ADR-072) replaced the statuses with the ones of the review added
+        String review = Files.readString(Path.of("src/main/resources/db/migration/V69__workspace_listing_review.sql"), StandardCharsets.UTF_8);
+        assertThat(constraint(review, "ck_workspace_listing_status")).containsExactlyElementsOf(names(WorkspaceTypes.ListingStatus.values()));
         // V59 (ADR-062) replaced the kinds of change; the value list it writes is the one the enum has
         String editor = Files.readString(Path.of("src/main/resources/db/migration/V59__workspace_editor_and_cloning.sql"), StandardCharsets.UTF_8);
         assertThat(constraint(editor, "ck_workspace_history_kind")).containsExactlyElementsOf(names(WorkspaceTypes.ChangeKind.values()));

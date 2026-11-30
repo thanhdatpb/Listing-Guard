@@ -69,8 +69,8 @@ class ConsoleVariationsQueryBudgetTest {
      * patterns or without them.
      */
     private static final int SET_PAGE_BUDGET = ConsoleQueryBudgetBase.BUDGET;
-    /** The export dialog: the set, its account, the marks, the audits, the gate and the template, read once for the plan; the planning is done once, not once for each scope. */
-    private static final int DIALOG_BUDGET = 17;
+    /** The export dialog: the set, its account, the marks, the audits, the gate and the template, read once for the plan (the planning is done once, not once for each scope), and, since these projects ask for a review (ADR-072), one for what was approved. */
+    private static final int DIALOG_BUDGET = 18;
 
     private static final List<String> KEYS = List.of("item_sku", "parent_sku", "item_name", "bullet_point1", "bullet_point2", "bullet_point3", "bullet_point4", "bullet_point5",
             "product_description", "generic_keywords", "standard_price", "quantity", "color_name", "size_name");

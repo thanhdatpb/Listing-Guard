@@ -144,6 +144,57 @@
   }
   @keyframes lg-loading-turn { to { transform: rotate(360deg); } }
 
+  /* ---------- a cell of a grid of listings (gridCell, ADR-072; the styles were the page of a set's, ADR-069) ---------- */
+  .lg-fam-input { width: 100%; min-width: 8rem; font: inherit; }
+  textarea.lg-fam-input { resize: vertical; min-height: 3.2rem; }
+  .lg-fam-ro { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .lg-fam-open { margin-top: var(--space-1); }
+  /* a cell the checks found something in: a tint, a border that is solid for an error and dashed for a warning, and the word with its shape (see .lg-fam-mark) */
+  .lg-fam-cell--severe { background: var(--danger-subtle); box-shadow: inset 3px 0 0 var(--danger); }
+  .lg-fam-cell--caution { background: var(--warning-subtle); box-shadow: inset 3px 0 0 var(--warning); }
+  .lg-fam-cell--note { box-shadow: inset 3px 0 0 var(--border-strong); }
+  .lg-fam-cell--severe .lg-fam-input { border-style: solid; border-color: var(--danger); }
+  .lg-fam-cell--caution .lg-fam-input { border-style: dashed; border-color: var(--warning); }
+  .lg-fam-mark { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 12px; font-weight: 600; margin-top: var(--space-1); }
+  .lg-fam-mark--severe { color: var(--danger); }
+  .lg-fam-mark--caution { color: var(--warning); }
+  .lg-fam-mark--note { color: var(--ink-soft); }
+
+  /* a cell that differs from what is stored: an underline and a word, not only a colour */
+  .lg-fam-cell--changed .lg-fam-input { border-bottom: 2px dotted var(--brand-text); }
+  .lg-fam-edited { display: block; font-size: 12px; color: var(--brand-text); margin-top: var(--space-1); }
+
+  /* the difference against the approved version: what it held is struck through above what it holds now */
+  .lg-cell-diff del { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); text-decoration-thickness: 1px; }
+  .lg-cell-diff + .lg-fam-ro { margin-top: var(--space-1); padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--brand); }
+  /* the mark of the comments of a cell, and the way to write one: a shape and a word or a count */
+  .lg-cell-note { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); padding: 2px var(--space-2); min-height: 24px; border: 1px dashed transparent; border-radius: var(--radius-full); font-size: 12px; line-height: 18px; color: var(--brand-text); text-decoration: none; }
+  .lg-cell-note--open { border: 1px solid var(--brand); background: var(--brand-subtle); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lg-cell-note:hover, .lg-cell-note:focus-visible { border-color: var(--brand); }
+  td.lg-cell-target { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+  /* ---------- review (ADR-072): the three parts of the page of a set that waits, its bar at the bottom, and the comment threads ---------- */
+  .lg-review { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .lg-review > * { min-width: 0; }
+  .lg-review__rows ul { margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+  .lg-review__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-md); }
+  .lg-review__row[aria-current="true"] { background: var(--brand-subtle); box-shadow: inset 3px 0 0 var(--brand); }
+  .lg-review__grid table { min-width: 36rem; }
+  .lg-review__grid .lg-fam-sku { position: sticky; left: 0; z-index: 1; background: var(--surface-1); min-width: 9rem; vertical-align: top; }
+  .lg-review__grid thead .lg-fam-sku { z-index: 3; }
+  .lg-review__grid td { min-width: 10rem; max-width: 22rem; vertical-align: top; }
+  .lg-review__side { display: grid; gap: var(--space-4); }
+  .lg-review__bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-3); background: var(--surface-1); border: 1px solid var(--line-soft); border-radius: var(--radius-md); }
+  .lg-review__bar .lg-review__count { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+  @media (min-width: 900px) { .lg-review { grid-template-columns: 14rem minmax(0, 1fr); } .lg-review__side { grid-column: 1 / -1; } }
+  @media (min-width: 1280px) { .lg-review { grid-template-columns: 14rem minmax(0, 1fr) 20rem; } .lg-review__side { grid-column: auto; } }
+  .lg-threads { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+  .lg-threads__item { padding: var(--space-3); border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--surface-0); }
+  .lg-threads__item--done { border-style: dashed; }
+  .lg-threads__item p { margin: 0 0 var(--space-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .lg-threads__replies { margin: var(--space-2) 0 0; padding: 0 0 0 var(--space-3); list-style: none; border-inline-start: 2px solid var(--line-soft); }
+  @media (max-width: 600px) { .lg-review__bar .lg-btn { flex: 1 1 auto; } }
+
   /* ---------- the style guide: a usage line under each part ---------- */
   pre.lg-code { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-0); white-space: pre-wrap; }
 }

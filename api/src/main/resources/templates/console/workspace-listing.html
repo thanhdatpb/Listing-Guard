@@ -12,7 +12,7 @@
     <script type="module" th:src="@{/console/js/unsaved-changes.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
-    <script type="module" th:src="@{/console/js/listing-page.js(v=${assetVersion})}"></script><script type="module" th:if="${hasLists == true}" th:src="@{/console/js/template-lists.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/listing-page.js(v=${assetVersion})}"></script><script type="module" th:if="${hasLists == true}" th:src="@{/console/js/template-lists.js(v=${assetVersion})}"></script><script type="module" th:if="${rv != null}" th:src="@{/console/js/review.js(v=${assetVersion})}"></script>
 </head>
 <body>
 <!-- The page of one listing (ADR-068): reading and editing in one place, for an Etsy listing and an Amazon listing without a parent. Left, the form: the columns of the template
@@ -183,7 +183,7 @@
         <th:block th:replace="~{console/components/page :: stickyAside('listing-aside', #{workspace.page.aside.aria}, ~{::asideBody})}"></th:block>
     </div>
 
-    <div class="lg-section" id="review-slot" th:if="${reviewPanel != null}"><th:block th:replace="${reviewPanel}"></th:block></div>
+    <div class="lg-section" id="review-slot" th:if="${rv != null}"><th:block th:replace="~{console/review-fragments :: panel(${rv}, 'listing')}"></th:block></div>
 </main>
 <div th:replace="~{console/components/overlay :: toastRegion}"></div>
 <th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>
@@ -194,8 +194,8 @@
         <button type="submit" form="listing-form" class="lg-btn lg-btn--primary" id="listing-save" th:if="${canEdit and !groups.isEmpty()}" th:text="#{workspace.edit.save}"></button>
         <button type="submit" form="listing-form" class="lg-btn" id="listing-check" th:if="${canCheck and !groups.isEmpty()}" data-keep="false"
                 th:attr="formaction=@{/console/workspace/listings/{id}/check(id=${listing.id()})} + ${listQuery},formmethod='post',hx-post=@{/console/workspace/listings/{id}/check(id=${listing.id()})} + ${listQuery},hx-include='#listing-form',hx-target='#findings-panel',hx-swap='outerHTML'" th:text="#{workspace.page.check}"></button>
-        <form method="post" th:if="${canEdit and listing.status().name() == 'DRAFT'}" th:action="@{/console/workspace/status}"><input type="hidden" name="listing" th:value="${listing.id()}"><button type="submit" class="lg-btn" id="listing-ready" th:text="#{workspace.edit.ready}"></button></form>
-        <form method="post" th:if="${canEdit and listing.status().name() == 'READY_TO_EXPORT'}" th:action="@{/console/workspace/listings/{id}/draft(id=${listing.id()})}"><button type="submit" class="lg-btn" id="listing-draft" th:text="#{workspace.edit.draft}"></button></form>
+        <form method="post" th:if="${canEdit and listing.status().name() == 'DRAFT' and rv == null}" th:action="@{/console/workspace/status}"><input type="hidden" name="listing" th:value="${listing.id()}"><button type="submit" class="lg-btn" id="listing-ready" th:text="#{workspace.edit.ready}"></button></form>
+        <form method="post" th:if="${canEdit and listing.status().name() == 'READY_TO_EXPORT' and rv == null}" th:action="@{/console/workspace/listings/{id}/draft(id=${listing.id()})}"><button type="submit" class="lg-btn" id="listing-draft" th:text="#{workspace.edit.draft}"></button></form>
         <form method="post" th:if="${canClone}" th:action="@{/console/workspace/clone}"><input type="hidden" name="listing" th:value="${listing.id()}"><button type="submit" class="lg-btn" id="listing-clone" th:text="#{workspace.edit.clone}"></button></form>
         <a class="lg-btn" id="listing-history" th:href="@{/console/workspace/listings/{id}/history(id=${listing.id()})}" th:text="#{workspace.edit.history}"></a>
         <a class="lg-btn" id="listing-copy-open" href="#etsy-copy" th:if="${isEtsy and etsyPanel != null}" th:text="#{workspace.page.copy.open}"></a>

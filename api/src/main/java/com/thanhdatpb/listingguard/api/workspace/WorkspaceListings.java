@@ -982,6 +982,22 @@ public class WorkspaceListings {
         return changed == 1;
     }
 
+    /**
+     * An approved row leaves the workspace in a file or a text (ADR-072 §5): the time and the hash of this export, whatever its status (the status of its set is moved by
+     * the review). With {@code approvedOnly} only while its content is the content that was approved; a stopped child that leaves as a row to delete carries nothing to
+     * approve. Guarded by the version; records an EXPORT entry. False when it is not approved or changed meanwhile.
+     */
+    public boolean exportApproved(UUID clientId, UUID listingId, boolean approvedOnly, long expectedVersion, UUID changedBy) {
+        Timestamp now = Timestamp.from(clock.instant());
+        int changed = jdbc.update("UPDATE workspace_listing SET exported_at = ?, exported_hash = content_hash, version = version + 1, updated_at = ? WHERE id = ? "
+                + "AND client_id = ? AND version = ? AND deleted_at IS NULL" + (approvedOnly ? " AND approved_hash = content_hash" : ""), now, now, listingId, clientId,
+                expectedVersion);
+        if (changed == 1) {
+            snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
+        }
+        return changed == 1;
+    }
+
     /** Takes the lock that serializes the writes of one seller account until the transaction ends (ADR-059). */
     public void lockAccount(UUID accountId) {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {

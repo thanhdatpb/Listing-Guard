@@ -129,6 +129,18 @@ public class ConsoleWorkspaceImportController {
     }
 
     /** The signed-in account in the capacity it acts in; every step of an import is refused to a role that {@code import-roles} does not list (ADR-064 §2). */
+    /** The review (ADR-072); absent while it is off. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     private Actor actor(ConsoleUser user) {
         Actor actor = access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         if (!consoleMode.mayImport(actor.role())) {
@@ -201,7 +213,8 @@ public class ConsoleWorkspaceImportController {
         }
         model.addAttribute("kinds", kinds);
         List<String[]> statuses = new ArrayList<>();
-        for (ListingStatus status : ListingStatus.values()) {
+        // ADR-072: a file never says a row was approved; in a reviewed project a new row is a draft, or what the marketplace already has
+        for (ListingStatus status : review() != null && review().anyRequired(actor) ? List.of(ListingStatus.DRAFT, ListingStatus.EXPORTED, ListingStatus.LIVE) : ListingStatus.classic()) {
             statuses.add(new String[] {status.name(), labels.status(status)});
         }
         model.addAttribute("statuses", statuses);

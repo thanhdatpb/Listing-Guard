@@ -25,8 +25,15 @@ public final class ProjectSettings {
     public static final String OWNER_AFTER_APPROVAL = "OWNER_AFTER_APPROVAL";
     public static final String LEAD_ONLY = "LEAD_ONLY";
     public static final String ANY_SELLER = "ANY_SELLER";
-    /** Whether a person may approve their own listing (the review flow of a later change reads it; this change only stores it). */
+    /** Whether a person may approve their own listing (read by the review, ADR-072). */
     public static final String REVIEW_SELF_APPROVE = "review.self-approve";
+
+    /**
+     * Whether the listings of the project go to a review before they are exported (ADR-072); true unless a project switches it off. Not in {@link #all()}: the settings
+     * page shows it only where the review exists (the projects, the families and the listing page are on).
+     */
+    public static final String REVIEW_REQUIRED = "review.required";
+    public static final Definition REVIEW_REQUIRED_DEFINITION = new Definition(REVIEW_REQUIRED, Type.BOOLEAN, "true", List.of());
 
     /**
      * The pattern of the SKU of a parent and of a child of a project (ADR-070): text with tokens ({@code {BRAND}{MM}{YY}{SEQ:2}}, {@code {PARENT}N{CHILD}}); empty means
@@ -44,6 +51,7 @@ public final class ProjectSettings {
         add(new Definition(REVIEW_SELF_APPROVE, Type.BOOLEAN, "false", List.of()));
         PATTERNS.put(SKU_PARENT_PATTERN, new Definition(SKU_PARENT_PATTERN, Type.STRING, "", List.of()));
         PATTERNS.put(SKU_CHILD_PATTERN, new Definition(SKU_CHILD_PATTERN, Type.STRING, "", List.of()));
+        PATTERNS.put(REVIEW_REQUIRED, REVIEW_REQUIRED_DEFINITION);
     }
 
     private ProjectSettings() {

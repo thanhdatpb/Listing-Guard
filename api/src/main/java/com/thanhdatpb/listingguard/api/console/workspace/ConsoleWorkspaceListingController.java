@@ -185,6 +185,18 @@ public class ConsoleWorkspaceListingController {
         return hooks != null && account.marketplace() == Marketplace.AMAZON && !hooks.memberOf(listing);
     }
 
+    /** The review (ADR-072); absent while it is off, and then the page is what it was. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReviewViews(org.springframework.beans.factory.ObjectProvider<ReviewConsole> review) {
+        this.reviewProvider = review;
+    }
+
+    private ReviewConsole review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     private Actor actor(ConsoleUser user) {
         return access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
@@ -354,6 +366,18 @@ public class ConsoleWorkspaceListingController {
         model.addAttribute("limitsKnown", limits != null);
         model.addAttribute("canCheck", canEdit && draftChecker.getIfAvailable() != null && audit != null);
         releaseViews.fill(model, actor, listing, account, gate);
+        ReviewConsole reviewViews = review();
+        if (reviewViews != null && reviewViews.required(actor, account.id())) {
+            Map<String, String> headers = new java.util.HashMap<>();
+            Map<String, String> inputs = new java.util.HashMap<>();
+            Stream.concat(groups.stream().flatMap(g -> g.fields().stream()), passthrough.stream()).forEach(f -> {
+                headers.put(f.key(), f.header());
+                inputs.put(f.key(), f.id());
+            });
+            var unit = new com.thanhdatpb.listingguard.api.workspace.review.ReviewModels.Unit(listing.accountId(), listing.sku(), listing, List.of(listing));
+            model.addAttribute("rv", reviewViews.panel(actor, unit, reviewViews.read(actor, List.of(listing)), emails,
+                    (row, column) -> headers.getOrDefault(column, column), (row, column) -> column == null ? "listing-form" : inputs.getOrDefault(column, "listing-form")));
+        }
         model.addAttribute("isAmazon", account.marketplace() == Marketplace.AMAZON);
         model.addAttribute("options", options(listing, account));
         model.addAttribute("exportHref", "/console/workspace/export?account=" + account.id() + "&status=" + listing.status().name() + "&q="

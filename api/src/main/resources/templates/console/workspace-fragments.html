@@ -141,7 +141,7 @@
         <p class="lg-text-muted" th:if="${exportedAt != null}" th:text="#{workspace.detail.exported(${exportedAt})}"></p>
         <form method="post" th:if="${isExported}" th:action="@{/console/workspace/listings/{id}/live(id=${listing.id()})}"><button type="submit" class="lg-btn" id="release-live" th:text="#{workspace.detail.live}"></button></form>
         <form method="post" th:if="${isEtsy and isReady}" th:action="@{/console/workspace/listings/{id}/posted(id=${listing.id()})}"><button type="submit" class="lg-btn lg-btn--primary" id="release-posted" th:disabled="${postable != true}" th:text="#{workspace.etsy.posted}"></button></form>
-        <form method="post" th:if="${listing.status().name() != 'DRAFT' and listing.status().name() != 'READY_TO_EXPORT'}" th:action="@{/console/workspace/listings/{id}/draft(id=${listing.id()})}"><button type="submit" class="lg-btn" id="release-draft" th:text="#{workspace.edit.draft}"></button></form>
+        <form method="post" th:if="${listing.status().name() != 'DRAFT' and listing.status().name() != 'READY_TO_EXPORT' and rv == null}" th:action="@{/console/workspace/listings/{id}/draft(id=${listing.id()})}"><button type="submit" class="lg-btn" id="release-draft" th:text="#{workspace.edit.draft}"></button></form>
     </div>
     <div class="lg-banner lg-banner--warning lg-section" id="release-blocked" th:if="${isEtsy and isReady and postable == false}"><p th:text="#{workspace.etsy.posted.blocked}"></p><ul class="lg-plain"><li th:each="b : ${postBlocks}" th:text="${b}"></li></ul></div>
     <div class="lg-banner lg-banner--info lg-section" id="release-unchecked" th:if="${isEtsy and isReady and postable == true and postUnchecked == true}"><p th:text="#{workspace.etsy.posted.unchecked}"></p></div>

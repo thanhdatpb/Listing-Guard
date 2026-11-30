@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/shortcuts.js(v=${assetVersion})}"></script>
+    <script type="module" th:src="@{/console/js/review.js(v=${assetVersion})}"></script>
+</head>
+<body>
+<!-- The page of a set that waits (ADR-072 §6): on the left its rows, the ones that wait (new, changed) and the approved ones; in the middle the differences cell by cell
+     against the version each row was approved in; on the right the comments and what the checks found. A cell opens a box to write about it. The bar at the bottom approves
+     exactly the rows shown as they were shown (their content hashes go with the form), or sends the set back. Without a script every action is a plain form. Every value
+     goes through th:text or th:value. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('review-queue')}"></header>
+<main class="lg-page" id="review-set" th:attr="data-root=${rootId}">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(title=${title}, subtitle=${headTitle}, crumb=null, trail=${trail}, actions=~{::headerActions})}"></th:block>
+    <div class="lg-listing__facts">
+        <span><span class="lg-text-muted" th:text="#{workspace.detail.account}"></span> <strong th:text="${account.name()}"></strong> <span class="lg-text-muted" th:text="${marketplaceLabel}"></span></span>
+        <span th:if="${account.brand() != null}"><span class="lg-text-muted" th:text="#{workspace.page.brand}"></span> <strong th:text="${account.brand()}"></strong></span>
+        <span id="review-status"><span th:replace="~{console/workspace-fragments :: status(${statusCode}, ${statusLabel})}"></span></span>
+        <span th:if="${round != null}" th:text="#{lrv.panel.waiting(${sentBy}, ${sentAt})}"></span>
+    </div>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+    <div class="lg-banner lg-banner--error lg-section" id="review-stale" role="alert" th:if="${staleBanner != null}"><div class="lg-banner__body"><p th:text="${staleBanner}"></p><p><a class="lg-btn lg-btn--primary" th:href="@{${here}}" th:text="#{lrv.stale.reload}"></a></p></div></div>
+    <div class="lg-banner lg-banner--error lg-section" id="review-blocked" role="alert" th:if="${blockers != null}"><div class="lg-banner__body"><p class="lg-banner__title" th:text="#{lrv.blocked.title}"></p><ul class="lg-plain"><li th:each="b : ${blockers}" th:text="${b}"></li></ul></div></div>
+    <div class="lg-banner lg-banner--info lg-section" id="review-not-waiting" role="status" th:if="${round == null}"><p th:text="#{lrv.notwaiting}"></p></div>
+    <div class="lg-banner lg-banner--info lg-section" id="review-own" th:if="${round != null and own}"><p th:text="#{lrv.own}"></p></div>
+    <div class="lg-banner lg-banner--warning lg-section" id="review-gate" role="status" th:if="${round != null and rv.blocked()}"><p th:text="#{lrv.gate.blocked(${#strings.listJoin(rv.blockedRows(), ', ')})}"></p></div>
+
+    <div class="lg-review">
+        <nav class="lg-card lg-review__rows" id="review-rows" th:attr="aria-label=#{lrv.rows.aria}">
+            <label class="lg-field__label" for="review-row-filter" th:text="#{lrv.rows.filter}"></label>
+            <input class="lg-input" type="search" id="review-row-filter" autocomplete="off" data-row-filter data-shortcut="/">
+            <th:block th:each="group : ${rv.groups()}">
+                <h2 class="lg-fpanel__section" th:id="${'review-group-' + group.code()}"><span th:text="${group.label()}"></span> <span class="lg-num lg-text-muted" th:text="${group.rows().size()}"></span></h2>
+                <ul>
+                    <li th:each="r : ${group.rows()}" th:attr="data-row-item=${r.sku()}">
+                        <a class="lg-review__row" th:attr="data-row-link=${r.id()},aria-current=${r.focus()} ? 'true'" th:href="${r.inGrid()} ? ${'#row-' + r.id()} : @{${here}(row=${r.id()})}">
+                            <code class="lg-code" th:text="${r.sku()}"></code>
+                            <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{workspace.role.parent}"></span>
+                            <span class="lg-chip lg-chip--audit lg-chip--audit-error" th:if="${r.errors() > 0}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-risk-severe"/></svg><span th:text="#{lrv.row.errors(${r.errors()})}"></span></span>
+                            <span class="lg-chip lg-chip--audit lg-chip--audit-warning" th:if="${r.warnings() > 0}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{lrv.row.warnings(${r.warnings()})}"></span></span>
+                            <span class="lg-chip lg-chip--audit lg-chip--audit-info" th:if="${r.openComments() > 0}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-phrase"/></svg><span th:text="#{lrv.row.comments(${r.openComments()})}"></span></span>
+                        </a>
+                    </li>
+                </ul>
+            </th:block>
+        </nav>
+
+        <section class="lg-card lg-review__grid" id="review-diff" aria-labelledby="review-diff-heading">
+            <h2 id="review-diff-heading" class="lg-card__title" th:text="${rv.allColumns()} ? #{lrv.diff.title.all} : #{lrv.diff.title}"></h2>
+            <p class="lg-actions">
+                <a class="lg-btn lg-btn--small" id="review-columns" th:href="${rv.allColumns()} ? @{${here}} : @{${here}(cols='all')}" th:attr="aria-pressed=${rv.allColumns()},role='button'" th:text="${rv.allColumns()} ? #{lrv.diff.only.changed} : #{lrv.diff.all.columns}"></a>
+            </p>
+            <th:block th:if="${rv.grid().isEmpty()}"><div th:replace="~{console/components/page :: emptyState('review-diff-empty', null, #{lrv.diff.empty.title}, #{lrv.diff.empty.text}, null)}"></div></th:block>
+            <th:block th:unless="${rv.grid().isEmpty()}"><div th:replace="~{console/components/data :: dataTable('review-grid', #{lrv.diff.caption}, true, true, ~{::gridHead}, ~{::gridBody})}"></div></th:block>
+        </section>
+
+        <aside class="lg-review__side" th:attr="aria-label=#{lrv.side.aria}">
+            <section class="lg-card" id="review-comments" aria-labelledby="review-comments-heading" aria-live="polite">
+                <h2 id="review-comments-heading" class="lg-card__title" th:text="#{lrv.comments.title(${newComments})}"></h2>
+                <form method="post" class="lg-form" id="review-comment-form" th:action="@{${here + '/comments'}}" data-busy>
+                    <input type="hidden" name="from" value="review">
+                    <input type="hidden" name="listing" th:value="${chosenRow}" data-comment-listing>
+                    <input type="hidden" name="column" th:value="${chosenColumn}" data-comment-column>
+                    <p class="lg-small"><span class="lg-text-muted" th:text="#{lrv.comment.about}"></span> <strong data-comment-place th:text="${chosenPlace}"></strong></p>
+                    <div class="lg-field" th:if="${!sentences.isEmpty()}">
+                        <label class="lg-field__label" for="review-sentence" th:text="#{lrv.comment.sentence}"></label>
+                        <select class="lg-select" id="review-sentence" name="sentence" data-sentence-for="review-body"><option value="" th:text="#{lrv.comment.sentence.none}"></option><option th:each="t : ${sentences}" th:value="${t.id()}" th:attr="data-body=${t.body()}" th:text="${#strings.abbreviate(t.body(), 70)}"></option></select>
+                    </div>
+                    <div class="lg-field"><label class="lg-field__label" for="review-body" th:text="#{lrv.comment.body}"></label><textarea class="lg-textarea" id="review-body" name="body" rows="3" maxlength="2000"></textarea></div>
+                    <button type="submit" class="lg-btn" id="review-comment-send" th:text="#{lrv.comment.send}"></button>
+                </form>
+                <th:block th:replace="~{console/review-fragments :: threads(${comments}, ${here}, 'review')}"></th:block>
+            </section>
+
+            <section class="lg-card" id="review-findings" aria-labelledby="review-findings-heading">
+                <h2 id="review-findings-heading" class="lg-card__title" th:text="#{cmp.findings.title}"></h2>
+                <p class="lg-text-muted" th:if="${rv.grid().?[!findings().isEmpty()].isEmpty()}" th:text="#{cmp.findings.none}"></p>
+                <div th:each="r : ${rv.grid()}" th:if="${!r.findings().isEmpty()}">
+                    <h3 class="lg-fpanel__field"><code class="lg-code" th:text="${r.sku()}"></code></h3>
+                    <ul class="lg-plain"><li class="lg-field-findings__item" th:each="f : ${r.findings()}"><span class="lg-chip lg-chip--audit" th:classappend="${f.severity() == 'severe'} ? 'lg-chip--audit-error' : 'lg-chip--audit-warning'"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${f.severity() == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.level()}"></span></span> <a th:href="${f.href()}" data-goto-cell th:text="${f.message()}"></a></li></ul>
+                </div>
+            </section>
+
+            <details class="lg-card lg-disclosure" id="review-sentences">
+                <summary th:text="#{lrv.sentence.title}"></summary>
+                <p class="lg-text-muted lg-small" th:text="#{lrv.sentence.hint}"></p>
+                <ul class="lg-threads">
+                    <li class="lg-threads__item" th:each="t : ${sentences}">
+                        <p th:unless="${canManageSentences}" th:text="${t.body()}"></p>
+                        <form method="post" class="lg-form" th:if="${canManageSentences}" th:action="@{${here + '/sentences/' + t.id()}}" data-busy>
+                            <textarea class="lg-textarea" rows="2" name="body" maxlength="500" th:attr="aria-label=#{lrv.sentence.edit}" th:text="${t.body()}"></textarea>
+                            <div class="lg-actions"><button type="submit" class="lg-btn lg-btn--small" th:text="#{lrv.sentence.change}"></button><button type="submit" class="lg-btn lg-btn--small" name="delete" value="1" th:text="#{lrv.sentence.delete}"></button></div>
+                        </form>
+                    </li>
+                </ul>
+                <form method="post" class="lg-form" th:action="@{${here + '/sentences'}}" data-busy>
+                    <input type="hidden" name="project" th:value="${projectId}">
+                    <label class="lg-field__label" for="review-sentence-new" th:text="#{lrv.sentence.new}"></label>
+                    <textarea class="lg-textarea" id="review-sentence-new" rows="2" name="body" maxlength="500" required></textarea>
+                    <button type="submit" class="lg-btn lg-btn--small" id="review-sentence-save" th:text="#{lrv.sentence.save}"></button>
+                </form>
+            </details>
+        </aside>
+    </div>
+
+    <div class="lg-review__bar" id="review-bar" th:if="${round != null}">
+        <span class="lg-review__count"><span th:text="#{lrv.bar.count(${rv.unapproved()}, ${rv.fresh()}, ${rv.changed()})}"></span> · <span id="review-new-comments" th:text="#{lrv.bar.comments(${newComments})}"></span></span>
+        <button type="button" class="lg-btn lg-btn--primary" id="review-approve-open" data-dialog-open="review-approve-dialog" data-shortcut="a" th:disabled="${own or rv.unapproved() == 0 or (rv.blocked() and !canOpenGate)}" th:text="#{lrv.approve(${rv.unapproved()})}"></button>
+        <button type="button" class="lg-btn" id="review-changes-open" data-dialog-open="review-changes-dialog" data-shortcut="r" th:text="#{lrv.changes}"></button>
+        <a class="lg-btn" id="review-next" th:if="${nextHref != null}" th:href="@{${nextHref}}" th:text="#{lrv.next}"></a>
+        <span class="lg-btn" aria-disabled="true" th:if="${nextHref == null}" th:text="#{lrv.next.none}"></span>
+        <noscript>
+            <form method="post" th:action="@{${here + '/approve'}}"><input type="hidden" name="round" th:value="${round.id()}"><input type="hidden" name="seen" th:each="s : ${rv.seen()}" th:value="${s.key + ':' + s.value}"><button type="submit" class="lg-btn" th:disabled="${own}" th:text="#{lrv.approve(${rv.unapproved()})}"></button></form>
+        </noscript>
+    </div>
+</main>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+<th:block th:if="${round != null}">
+    <th:block th:replace="~{console/components/overlay :: dialogBox('review-approve-dialog', #{lrv.approve.dialog.title}, ~{::approveBody}, ~{::approveFoot})}"></th:block>
+    <th:block th:replace="~{console/components/overlay :: dialogBox('review-changes-dialog', #{lrv.changes}, ~{::changesBody}, ~{::changesFoot})}"></th:block>
+</th:block>
+<th:block th:replace="~{console/components/overlay :: dialogBox('review-cell-dialog', #{lrv.cell.dialog.title}, ~{::cellBody}, ~{::cellFoot})}"></th:block>
+<th:block th:replace="~{console/components/overlay :: drawerPanel('shortcuts-drawer', #{workspace.page.shortcuts.title}, ~{::shortcutsBody}, null)}"></th:block>
+
+<th:block th:remove="all">
+    <th:block th:fragment="headerActions">
+        <a class="lg-btn" id="review-set-open" th:href="@{${setHref}}" th:text="#{lrv.set.open}"></a>
+        <button type="button" class="lg-btn lg-btn--small" id="review-shortcuts" data-dialog-open="shortcuts-drawer" data-shortcut="?" th:text="#{workspace.page.shortcuts}"></button>
+    </th:block>
+    <th:block th:fragment="gridHead">
+        <tr><th scope="col" class="lg-fam-sku" th:text="#{workspace.col.sku}"></th><th scope="col" th:each="col : ${rv.columns()}" th:attr="data-key=${col.key()}" th:text="${col.header()}"></th></tr>
+    </th:block>
+    <th:block th:fragment="gridBody">
+        <tr th:each="r : ${rv.grid()}" th:id="${'row-' + r.id()}" th:attr="data-row=${r.id()},data-group=${r.group()}" tabindex="-1">
+            <th scope="row" class="lg-fam-sku">
+                <code class="lg-code" th:text="${r.sku()}"></code> <span class="lg-small lg-text-muted" th:if="${r.parent()}" th:text="#{workspace.role.parent}"></span>
+                <br><span class="lg-chip lg-chip--audit lg-chip--audit-info"><span th:text="${r.groupLabel()}"></span></span>
+                <br><span class="lg-small lg-text-muted" th:text="${r.basis()}"></span>
+                <br><a class="lg-cell-note" th:href="@{${here}(row=${r.id()})} + '#review-comment-form'" th:attr="data-note-row=${r.id()},data-note-column='',data-note-label=${r.sku()},data-cell-note=0,aria-label=#{lrv.row.write.aria(${r.sku()})}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-phrase"/></svg><span th:text="#{lrv.row.write}"></span></a>
+            </th>
+            <th:block th:each="c, s : ${r.cells()}"><td th:replace="~{console/components/data :: gridCell(${c.cell()}, ${rv.columns()[s.index].longText()}, ${r.sku() + ' · ' + rv.columns()[s.index].header()}, null, ${c.note()}, ${c.before()})}"></td></th:block>
+        </tr>
+    </th:block>
+    <th:block th:fragment="approveBody">
+        <p id="review-approve-text" th:text="#{lrv.approve.dialog.text(${rv.unapproved()}, ${title})}"></p>
+        <p class="lg-text-muted" th:text="#{lrv.approve.dialog.hint}"></p>
+        <form method="post" id="review-approve-form" th:action="@{${here + '/approve'}}" data-busy>
+            <input type="hidden" name="round" th:value="${round.id()}">
+            <input type="hidden" name="seen" th:each="s : ${rv.seen()}" th:value="${s.key + ':' + s.value}">
+            <div class="lg-field" th:if="${rv.blocked() and canOpenGate}">
+                <label class="lg-check"><input type="checkbox" name="open" value="1"> <span th:text="#{lrv.send.open}"></span></label>
+                <input class="lg-input" type="text" name="reason" maxlength="500" autocomplete="off" th:attr="aria-label=#{workspace.family.gate.reason}" th:placeholder="#{workspace.family.gate.reason}">
+            </div>
+        </form>
+    </th:block>
+    <th:block th:fragment="approveFoot"><button type="submit" form="review-approve-form" class="lg-btn lg-btn--primary" id="review-approve-confirm" th:text="#{lrv.approve(${rv.unapproved()})}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
+    <th:block th:fragment="changesBody">
+        <p th:text="#{lrv.changes.dialog.text(${newComments})}"></p>
+        <form method="post" id="review-changes-form" th:action="@{${here + '/changes'}}" data-busy>
+            <input type="hidden" name="round" th:value="${round.id()}">
+            <label class="lg-field__label" for="review-note" th:text="${newComments > 0} ? #{lrv.changes.note.optional} : #{lrv.changes.note.required}"></label>
+            <textarea class="lg-textarea" id="review-note" name="note" rows="3" maxlength="2000" th:required="${newComments == 0}"></textarea>
+        </form>
+    </th:block>
+    <th:block th:fragment="changesFoot"><button type="submit" form="review-changes-form" class="lg-btn lg-btn--primary" id="review-changes-confirm" th:text="#{lrv.changes}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
+    <th:block th:fragment="cellBody">
+        <form method="post" class="lg-form" id="review-cell-form" th:action="@{${here + '/comments'}}" data-busy>
+            <input type="hidden" name="from" value="review"><input type="hidden" name="listing" data-cell-listing><input type="hidden" name="column" data-cell-column>
+            <p><strong data-cell-place></strong></p>
+            <div class="lg-field" th:if="${!sentences.isEmpty()}">
+                <label class="lg-field__label" for="review-cell-sentence" th:text="#{lrv.comment.sentence}"></label>
+                <select class="lg-select" id="review-cell-sentence" name="sentence" data-sentence-for="review-cell-text"><option value="" th:text="#{lrv.comment.sentence.none}"></option><option th:each="t : ${sentences}" th:value="${t.id()}" th:attr="data-body=${t.body()}" th:text="${#strings.abbreviate(t.body(), 70)}"></option></select>
+            </div>
+            <div class="lg-field"><label class="lg-field__label" for="review-cell-text" th:text="#{lrv.comment.body}"></label><textarea class="lg-textarea" id="review-cell-text" name="body" rows="4" maxlength="2000" required></textarea></div>
+        </form>
+    </th:block>
+    <th:block th:fragment="cellFoot"><button type="submit" form="review-cell-form" class="lg-btn lg-btn--primary" id="review-cell-send" th:text="#{lrv.comment.send}"></button><button type="button" class="lg-btn" data-dialog-close th:text="#{cmp.dialog.close}"></button></th:block>
+    <th:block th:fragment="shortcutsBody">
+        <ul class="lg-plain">
+            <li><kbd th:text="'j'"></kbd> <span th:text="#{lrv.shortcut.next}"></span></li>
+            <li><kbd th:text="'k'"></kbd> <span th:text="#{lrv.shortcut.prev}"></span></li>
+            <li><kbd th:text="'c'"></kbd> <span th:text="#{lrv.shortcut.comment}"></span></li>
+            <li><kbd th:text="'a'"></kbd> <span th:text="#{lrv.shortcut.approve}"></span></li>
+            <li><kbd th:text="'r'"></kbd> <span th:text="#{lrv.shortcut.changes}"></span></li>
+            <li><kbd th:text="'?'"></kbd> <span th:text="#{workspace.page.shortcuts.help}"></span></li>
+        </ul>
+    </th:block>
+</th:block>
+</body>
+</html>

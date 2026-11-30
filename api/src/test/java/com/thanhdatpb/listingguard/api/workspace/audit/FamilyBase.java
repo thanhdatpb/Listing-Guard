@@ -38,6 +38,26 @@ abstract class FamilyBase extends ListingPageBase {
     @Autowired
     protected FamilyService families;
 
+    /**
+     * Whether the projects of the world ask for a review (ADR-072). The tests of the families are the proof that a project which does not ask for one keeps the
+     * flow of ADR-062 as it was, so they say no; the tests of the review say yes.
+     */
+    protected boolean reviewAsked() {
+        return false;
+    }
+
+    @Override
+    protected World world() {
+        World w = super.world();
+        if (!reviewAsked()) {
+            for (var project : java.util.List.of(w.alpha(), w.beta())) {
+                projectStore.putSetting(w.client(), project.id(), com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings.REVIEW_REQUIRED_DEFINITION, "false",
+                        null);
+            }
+        }
+        return w;
+    }
+
     /** The Amazon account of project Alpha with the brand of the world; the importer of the team is its lead and the member a seller. */
     protected SellerAccount amazonShop(World w, String name) {
         projectStore.putMember(w.client(), w.alpha().id(), w.team().adminAccount().getId(), ProjectRole.LEAD, null);

@@ -76,7 +76,7 @@
         <button type="submit" class="lg-btn lg-btn--small" id="bulk-clone" th:text="${familyRows != null} ? #{workspace.family.bulk.clone} : #{workspace.bulk.clone}"></button>
         <button type="submit" class="lg-btn lg-btn--small" th:unless="${familyRows != null}" id="bulk-export" th:formaction="@{/console/workspace/export}" th:text="#{workspace.bulk.export}"></button>
         <button type="submit" class="lg-btn lg-btn--small" th:unless="${familyRows != null}" id="bulk-ready" th:formaction="@{/console/workspace/status}" th:text="#{workspace.bulk.ready}"></button>
-        <span class="lg-small lg-text-muted" th:text="${familyRows != null} ? #{workspace.family.bulk.hint} : #{workspace.bulk.hint}"></span>
+        <th:block th:if="${reviewNav != null}"><button type="submit" class="lg-btn lg-btn--small" id="bulk-review" th:formaction="@{/console/workspace/review/send}" th:text="#{lrv.bulk.send}"></button></th:block><span class="lg-small lg-text-muted" th:text="${familyRows != null} ? #{workspace.family.bulk.hint} : #{workspace.bulk.hint}"></span>
     </th:block>
     <th:block th:fragment="tableHead">
         <th:block th:if="${familyRows != null}"><tr th:replace="~{console/workspace-families :: head}"></tr></th:block><tr th:unless="${familyRows != null}">

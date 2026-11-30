@@ -642,7 +642,28 @@ public class ListingImportService {
                 conflicts, created, template.version(), prep.plan.customizationsUnlinked(), overwritten, keptEdited);
     }
 
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
+    }
+
     private int writeListings(Actor actor, Params p, Prepared prep, Template template) {
+        ReviewHooks review = reviewOf(actor, p.accountId());
+        // the status a new row may be given: a file never says a row was approved, or waits (ADR-072 §3)
+        WorkspaceTypes.ListingStatus asked = p.newStatus() == null ? WorkspaceTypes.ListingStatus.DRAFT : p.newStatus();
+        boolean allowed = review == null ? WorkspaceTypes.ListingStatus.classic().contains(asked)
+                : asked == WorkspaceTypes.ListingStatus.EXPORTED || asked == WorkspaceTypes.ListingStatus.LIVE;
+        WorkspaceTypes.ListingStatus newStatus = allowed ? asked : WorkspaceTypes.ListingStatus.DRAFT;
         List<Write> inserts = new ArrayList<>();
         List<Write> updates = new ArrayList<>();
         for (Draft d : prep.drafts) {
@@ -652,12 +673,28 @@ public class ListingImportService {
             boolean isNew = d.existing() == null;
             Listing state = new Listing(isNew ? UUID.randomUUID() : d.existing().id(), actor.clientId(), p.accountId(), template.id(), d.sku(),
                     d.parentSku(), d.role(), d.title(), d.data(), d.fields(), hash(d.data(), d.role()), d.owner(),
-                    p.newStatus() == null ? WorkspaceTypes.ListingStatus.DRAFT : p.newStatus(), ListingSource.IMPORT, null, 0, null, null, null);
+                    newStatus, ListingSource.IMPORT, null, 0, null, null, null);
             Write write = new Write(state.id(), state, ChangeKind.IMPORT, actor.accountId(), isNew ? 0 : d.existing().version());
             (isNew ? inserts : updates).add(write);
         }
+        // the rows as they were: a row whose parent changed leaves a set that the review has to look at too
+        java.util.Map<UUID, WorkspaceModels.Listing> before = review == null ? java.util.Map.of()
+                : listings.findMany(actor.clientId(), updates.stream().map(Write::id).toList());
         listings.insertAll(actor.clientId(), inserts);
         List<Write> conflicts = listings.updateAll(actor.clientId(), updates);
+        if (review != null) {
+            java.util.Set<UUID> skipped = new java.util.HashSet<>();
+            conflicts.forEach(w -> skipped.add(w.id()));
+            List<WorkspaceModels.Listing> touched = new ArrayList<>();
+            inserts.forEach(w -> touched.add(w.state()));
+            updates.stream().filter(w -> !skipped.contains(w.id())).forEach(w -> {
+                touched.add(w.state());
+                if (before.containsKey(w.id())) {
+                    touched.add(before.get(w.id()));
+                }
+            });
+            review.changed(actor, touched);
+        }
         if (events != null) {
             // the rows this import really wrote: the new ones and the updated ones that nobody else changed first (ADR-061)
             java.util.Set<UUID> notWritten = new java.util.HashSet<>();

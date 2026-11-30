@@ -110,6 +110,18 @@ public class ProjectService {
         return store.project(actor.clientId(), id).filter(p -> access.canView(actor, p.id()));
     }
 
+    /** The review (ADR-072); null while it is off. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.review.ReviewTransitions> reviewProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.review.ReviewTransitions> review) {
+        this.reviewProvider = review;
+    }
+
+    private com.thanhdatpb.listingguard.api.workspace.review.ReviewTransitions review() {
+        return reviewProvider == null ? null : reviewProvider.getIfAvailable();
+    }
+
     // ------------------------------------------------------------------ settings
 
     /** The setting values of a project: the ones that were set, the defaults for the rest, in the order of {@link ProjectSettings#all()}. */
@@ -118,6 +130,7 @@ public class ProjectService {
         Map<String, String> set = store.settings(actor.clientId(), projectId);
         Map<String, String> values = new java.util.LinkedHashMap<>();
         ProjectSettings.all().forEach(definition -> values.put(definition.key(), set.getOrDefault(definition.key(), definition.defaultValue())));
+        values.put(ProjectSettings.REVIEW_REQUIRED, set.getOrDefault(ProjectSettings.REVIEW_REQUIRED, ProjectSettings.REVIEW_REQUIRED_DEFINITION.defaultValue()));
         return values;
     }
 
@@ -131,6 +144,7 @@ public class ProjectService {
         return values;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void putSetting(Actor actor, UUID projectId, String key, String value) {
         requireView(actor, projectId);
         if (!access.canManageProject(actor, projectId)) {
@@ -146,6 +160,9 @@ public class ProjectService {
         }
         store.putSetting(actor.clientId(), projectId, definition, normalized, actor.accountId());
         log.info("Setting {} of project {} changed by account {}", key, projectId, actor.accountId());
+        if (ProjectSettings.REVIEW_REQUIRED.equals(key) && "false".equals(normalized) && review() != null) {
+            review().release(actor, projectId, null, false);
+        }
     }
 
     private Project requireView(Actor actor, UUID projectId) {
@@ -249,6 +266,7 @@ public class ProjectService {
      * of the new project is given: it is then listed for the lead of the new project to assign. The brand's name is copied to the old free-text
      * column, so a file or an export that reads it says what the brand says.
      */
+    @org.springframework.transaction.annotation.Transactional
     public void assignAccount(Actor actor, UUID accountId, UUID projectId, UUID brandId) {
         SellerAccount account = accounts.find(actor.clientId(), accountId).orElseThrow(() -> new ProjectException("not-found"));
         UUID currentProject = account.projectId();
@@ -276,6 +294,10 @@ public class ProjectService {
         }
         if (brand == null && account.marketplace() == Marketplace.AMAZON && !moving) {
             throw new ProjectException("brand.required");
+        }
+        if (moving && review() != null) {
+            // who reviews changes with the project: nothing stays waiting, and a project without a review takes no status of it (ADR-072 §3)
+            review().release(actor, null, accountId, com.thanhdatpb.listingguard.api.workspace.review.ReviewTransitions.requiredBy(store.settings(actor.clientId(), target)));
         }
         accounts.assign(actor.clientId(), accountId, target, brand == null ? null : brand.id(), brand == null ? null : brand.name());
         log.info("Account {} of client {} placed in project {} by account {}", accountId, actor.clientId(), target, actor.accountId());

@@ -41,6 +41,7 @@ public class ProjectAccess {
         private final Map<UUID, ProjectRole> memberships;
         private final Map<UUID, Map<String, String>> settings;
         private final Map<UUID, String> brandCodes;
+        private int unread;
         private final Map<UUID, UUID> accountProjects = new HashMap<>();
         private boolean accountsLoaded;
 
@@ -151,6 +152,7 @@ public class ProjectAccess {
             brandCodes.putAll(row.brandCodes());
         }
         Grants grants = new Grants(projects, memberships, settings, brandCodes);
+        grants.unread = found.isEmpty() ? 0 : found.get(0).unread();
         if (request != null) {
             request.setAttribute(key, grants, RequestAttributes.SCOPE_REQUEST);
         }
@@ -185,6 +187,11 @@ public class ProjectAccess {
     /** The settings of a project as they are stored (a setting that was never set is absent), read with the grants of the request. Empty for a project that is not there. */
     public Map<String, String> storedSettings(Actor actor, UUID projectId) {
         return projectId == null ? Map.of() : Map.copyOf(grants(actor).settings.getOrDefault(projectId, Map.of()));
+    }
+
+    /** How many things the review told the person that they did not read yet; read with the grants of the request. */
+    public int unreadNotices(Actor actor) {
+        return grants(actor).unread;
     }
 
     /** The code of a brand of the client, read with the grants of the request; empty for none or a blank code. */

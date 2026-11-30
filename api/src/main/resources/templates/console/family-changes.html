@@ -88,7 +88,7 @@
                 <td class="lg-num" th:text="${r.added()}"></td>
                 <td class="lg-num" th:text="${r.changed()}"></td>
                 <td class="lg-num" th:text="${r.stopped()}"></td>
-                <td><span th:replace="~{console/workspace-fragments :: status(${r.statusCode()}, ${r.statusLabel()})}"></span></td>
+                <td><span th:replace="~{console/workspace-fragments :: status(${r.statusCode()}, ${r.statusLabel()})}"></span><th:block th:if="${r.reviewPending()}"><br><span class="lg-chip lg-chip--audit lg-chip--audit-warning"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{lrv.chip.pending}"></span></span></th:block><th:block th:if="${r.reviewText() != null}"><br><span class="lg-small lg-text-muted lg-nowrap" data-review-counts th:text="${r.reviewText()}"></span></th:block></td>
                 <td class="lg-nowrap" th:text="${r.lastExport()}"></td>
                 <td class="lg-wrap" th:text="${r.owner()}"></td>
             </tr>

@@ -128,6 +128,21 @@ public class ListingCloner {
         return access == null ? listings.findMany(actor.clientId(), ids) : access.listings(actor, ids);
     }
 
+    /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
+    private org.springframework.beans.factory.ObjectProvider<ReviewHooks> reviewProvider;
+
+    /** Looked up when it is used, not when the bean is made: the review uses this class, so a plain reference would be a circle. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReview(org.springframework.beans.factory.ObjectProvider<ReviewHooks> review) {
+        this.reviewProvider = review;
+    }
+
+    /** The review when the listings of this account are reviewed, else null. */
+    private ReviewHooks reviewOf(Actor actor, UUID accountId) {
+        ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
+        return review != null && review.required(actor, accountId) ? review : null;
+    }
+
     public ListingCloner(WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, TemplateService templateService,
                          ListingContent content, StandardTargets targets, ApplicationEventPublisher events) {
         this.accounts = accounts;
@@ -450,6 +465,11 @@ public class ListingCloner {
             ids.add(id);
         }
         listings.insertAll(actor.clientId(), writes);
+        ReviewHooks review = reviewOf(actor, preview.target().id());
+        if (review != null) {
+            // a child cloned into a set of the same account joins it: the set follows (ADR-072 §3)
+            review.changed(actor, writes.stream().map(Write::state).filter(l -> l.parentSku() != null).toList());
+        }
         int custom = preview.customizations() > 0 ? copyCustomizations(actor, preview, prep, destination) : 0;
         events.publishEvent(new WorkspaceEvents.ListingsImported(actor.clientId(), preview.target().id(), ids, actor.accountId()));
         log.info("Workspace clone into account {} of client {}: {} listings, {} customization rows", preview.target().id(), actor.clientId(),
