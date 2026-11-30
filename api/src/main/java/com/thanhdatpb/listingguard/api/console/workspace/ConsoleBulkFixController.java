@@ -70,7 +70,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/console/workspace/queue")
 @QueueEnabled
-public class ConsoleBulkController {
+public class ConsoleBulkFixController {
 
     static final int PAGE_ROWS = 50;
     private static final int SELECTION_MAX = 5_000;
@@ -132,7 +132,7 @@ public class ConsoleBulkController {
     private final ConsoleMessages messages;
     private final Clock clock;
 
-    public ConsoleBulkController(WorkspaceAccess access, QueueService queue, QueueStore store, QueueViews views, QueueProperties properties, PreviewJobs jobs,
+    public ConsoleBulkFixController(WorkspaceAccess access, QueueService queue, QueueStore store, QueueViews views, QueueProperties properties, PreviewJobs jobs,
                                  BulkService bulk, BulkRunStore runStore, WorkspaceListings listings, WorkspaceTemplates templates, CellLocator cells,
                                  ReviewTransitions transitions, ReviewStore reviews, ListingStatusService gate, WorkspaceAuditViews auditViews,
                                  ObjectProvider<TemplateRequirementService> requirements, ConsoleAccountRoles roles, ConsoleMessages messages, Clock clock) {
@@ -178,7 +178,7 @@ public class ConsoleBulkController {
     }
 
     private static List<UUID> uuids(List<String> values) {
-        return values == null ? List.of() : values.stream().map(ConsoleBulkController::uuid).filter(Objects::nonNull).distinct().toList();
+        return values == null ? List.of() : values.stream().map(ConsoleBulkFixController::uuid).filter(Objects::nonNull).distinct().toList();
     }
 
     private UUID project(Actor actor, String text) {
@@ -679,7 +679,7 @@ public class ConsoleBulkController {
                        HttpServletResponse response) {
         noStore(response);
         Actor actor = actor(user);
-        var picked = access.scope(actor, requested).orElseThrow(ConsoleBulkController::notFound);
+        var picked = access.scope(actor, requested).orElseThrow(ConsoleBulkFixController::notFound);
         Map<UUID, String> emails = roles.emails(actor.clientId());
         Map<UUID, String> projects = access.projects().visibleProjects(actor).stream().collect(Collectors.toMap(Project::id, Project::name, (a, b) -> a));
         model.addAttribute("title", messages.get("bulk.runs.title"));
