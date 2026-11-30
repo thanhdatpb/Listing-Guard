@@ -47,7 +47,7 @@ class DashboardPagesIntegrationTest extends DashboardBase {
 
     private static List<Link> links(String card) {
         List<Link> found = new ArrayList<>();
-        Matcher item = Pattern.compile("data-figure=\"([a-z_\\-]+)\"[^>]*>\\s*<dt>[^<]*</dt>\\s*<dd>\\s*<a class=\"lg-figures__value lg-num\" href=\"([^\"]+)\""
+        Matcher item = Pattern.compile("data-figure=\"([a-z_\\-]+)\"[^>]*>\\s*<dt>[^<]*</dt>\\s*<dd>\\s*<a class=\"lg-figures__value\" href=\"([^\"]+)\""
                 + "[^>]*>([^<]*)</a>").matcher(card);
         while (item.find()) {
             found.add(new Link(item.group(1), item.group(2).replace("&amp;", "&"), item.group(3)));

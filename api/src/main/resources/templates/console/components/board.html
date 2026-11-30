@@ -10,8 +10,8 @@
     <div class="lg-figures__item" th:each="f : ${figures}" th:attr="data-figure=${f.code},data-severity=${f.severity}">
         <dt th:text="${f.label}"></dt>
         <dd>
-            <a class="lg-figures__value lg-num" th:if="${f.href != null}" th:href="${f.href}" th:attr="aria-label=#{cmp.board.open(${f.label}, ${f.value})}" th:text="${f.value}"></a>
-            <span class="lg-figures__value lg-num" th:unless="${f.href != null}" th:text="${f.value}"></span>
+            <a class="lg-figures__value" th:if="${f.href != null}" th:href="${f.href}" th:attr="aria-label=#{cmp.board.open(${f.label}, ${f.value})}" th:text="${f.value}"></a>
+            <span class="lg-figures__value" th:unless="${f.href != null}" th:text="${f.value}"></span>
             <span class="lg-figures__flag" th:if="${f.severity != null}"><svg class="lg-icon" width="14" height="14" aria-hidden="true" focusable="false"><use th:href="${f.severity == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.severity == 'severe'} ? #{cmp.board.severe} : #{cmp.board.caution}"></span></span>
             <span class="lg-figures__note" th:if="${f.note != null}" th:text="${f.note}"></span>
         </dd>

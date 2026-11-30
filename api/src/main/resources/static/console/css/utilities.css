@@ -42,6 +42,7 @@
     .lg-board-report { page: pilot; max-width: none; padding: 0; color-scheme: light; color: CanvasText; background: Canvas; }
     .lg-board-report .lg-board-report__controls, .lg-board-report .lg-page__head .lg-actions { display: none; }
     .lg-board-report table { width: 100%; font-size: 8pt; }
+    .lg-board-report .lg-table th, .lg-board-report .lg-table td { font-size: 8pt; line-height: 11pt; }
     .lg-board-report th, .lg-board-report td { padding: 2pt 3pt; white-space: normal; position: static; }
     .lg-board-report .lg-board__name { max-width: 9rem; min-width: 0; }
     .lg-board-report .lg-table-wrap { border: 0; }
