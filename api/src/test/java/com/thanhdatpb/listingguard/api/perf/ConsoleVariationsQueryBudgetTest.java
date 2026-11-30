@@ -64,11 +64,11 @@ import org.springframework.test.web.servlet.MvcResult;
 class ConsoleVariationsQueryBudgetTest {
 
     /**
-     * The page of a set with the variations on: the 14 statements of ADR-069 (15 for a set that was exported, which asks which members need to be exported again) plus the
-     * marks of the members (one statement, which also answers "needs to be exported again") and the SKU patterns of the project (one). One over the budget of the others:
-     * said here and in docs/deploy-readiness.md, not hidden.
+     * The page of a set with the variations on: the 14 statements of ADR-069 plus the marks of the members (one statement, which also answers "needs to be exported
+     * again"). The SKU patterns of the project and the code of the brand come with the grants of the request (ADR-072), so the page is in the budget of the others, with
+     * patterns or without them.
      */
-    private static final int SET_PAGE_BUDGET = 16;
+    private static final int SET_PAGE_BUDGET = ConsoleQueryBudgetBase.BUDGET;
     /** The export dialog: the set, its account, the marks, the audits, the gate and the template, read once for the plan; the planning is done once, not once for each scope. */
     private static final int DIALOG_BUDGET = 17;
 
@@ -193,12 +193,22 @@ class ConsoleVariationsQueryBudgetTest {
         }
     }
 
+    /** Gives the project of the listing's account these SKU patterns, as its settings page stores them. */
+    private void patterns(UUID listing, String parentPattern, String childPattern) {
+        for (String[] setting : new String[][] {{"sku.parent-pattern", parentPattern}, {"sku.child-pattern", childPattern}}) {
+            jdbc.update("INSERT INTO workspace_project_setting (client_id, project_id, setting_key, value_type, setting_value, updated_at) SELECT l.client_id, a.project_id, ?, "
+                    + "'STRING', ?, now() FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id WHERE l.id = ?", setting[0], setting[1], listing);
+        }
+    }
+
     @Test
     void theScreenOfChangesTheDialogAndThePageOfASetStayInTheBudgetWhateverHowManyChanged() throws Exception {
         World few = world(65, true);
         exported(few, 1);
         World many = world(65, true);
         exported(many, 40);
+        // a project with SKU patterns: every row is asked whether the pattern could have made its SKU, and that costs no statement for each row
+        patterns(many.parent(), "{BRAND}{MM}{YY}{SEQ:2}", "{PARENT}N{CHILD}");
         for (World w : List.of(few, many)) {
             QueryCounter.Counted<MvcResult> changes = page(w.owner(), "/console/workspace/changes");
             QueryCounter.Counted<MvcResult> dialog = page(w.owner(), "/console/workspace/families/export?member=" + w.parent());

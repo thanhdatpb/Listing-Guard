@@ -39,14 +39,16 @@ public class ProjectAccess {
 
         private final Map<UUID, Project> projects;
         private final Map<UUID, ProjectRole> memberships;
-        private final Map<UUID, String> exportPermissions;
+        private final Map<UUID, Map<String, String>> settings;
+        private final Map<UUID, String> brandCodes;
         private final Map<UUID, UUID> accountProjects = new HashMap<>();
         private boolean accountsLoaded;
 
-        Grants(Map<UUID, Project> projects, Map<UUID, ProjectRole> memberships, Map<UUID, String> exportPermissions) {
+        Grants(Map<UUID, Project> projects, Map<UUID, ProjectRole> memberships, Map<UUID, Map<String, String>> settings, Map<UUID, String> brandCodes) {
             this.projects = projects;
             this.memberships = memberships;
-            this.exportPermissions = exportPermissions;
+            this.settings = settings;
+            this.brandCodes = brandCodes;
         }
     }
 
@@ -138,17 +140,17 @@ public class ProjectAccess {
         }
         Map<UUID, Project> projects = new LinkedHashMap<>();
         Map<UUID, ProjectRole> memberships = new HashMap<>();
-        Map<UUID, String> exportPermissions = new HashMap<>();
+        Map<UUID, Map<String, String>> settings = new HashMap<>();
+        Map<UUID, String> brandCodes = new HashMap<>();
         for (ProjectStore.GrantRow row : found) {
             projects.put(row.project().id(), row.project());
             if (row.role() != null) {
                 memberships.put(row.project().id(), row.role());
             }
-            if (row.exportPermission() != null) {
-                exportPermissions.put(row.project().id(), row.exportPermission());
-            }
+            settings.put(row.project().id(), row.settings());
+            brandCodes.putAll(row.brandCodes());
         }
-        Grants grants = new Grants(projects, memberships, exportPermissions);
+        Grants grants = new Grants(projects, memberships, settings, brandCodes);
         if (request != null) {
             request.setAttribute(key, grants, RequestAttributes.SCOPE_REQUEST);
         }
@@ -177,7 +179,17 @@ public class ProjectAccess {
     // ------------------------------------------------------------------ the decision
 
     private static String exportPermission(Grants grants, UUID projectId) {
-        return grants.exportPermissions.get(projectId);
+        return grants.settings.getOrDefault(projectId, Map.of()).get(ProjectSettings.EXPORT_PERMISSION);
+    }
+
+    /** The settings of a project as they are stored (a setting that was never set is absent), read with the grants of the request. Empty for a project that is not there. */
+    public Map<String, String> storedSettings(Actor actor, UUID projectId) {
+        return projectId == null ? Map.of() : Map.copyOf(grants(actor).settings.getOrDefault(projectId, Map.of()));
+    }
+
+    /** The code of a brand of the client, read with the grants of the request; empty for none or a blank code. */
+    public Optional<String> brandCode(Actor actor, UUID brandId) {
+        return Optional.ofNullable(brandId == null ? null : grants(actor).brandCodes.get(brandId)).filter(code -> !code.isBlank());
     }
 
     /**

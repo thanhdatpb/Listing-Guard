@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 /**
  * What the page of a family shows of ADR-070: which rows are new, changed or stopped since the last export, how many rows that makes (the "3 children not exported yet" at
  * the head), what the person may do with them (add children, stop a child, export by scope), and the SKUs that do not fit the pattern of the project (an information, never
- * a stop). Read once for the page: the marks of the members in one statement, the patterns of the project in one more.
+ * a stop). Read once for the page: the marks of the members in one statement, the patterns of the project come with the grants of the request.
  */
 @Component
 @VariationsEnabled
@@ -92,10 +92,13 @@ class FamilyVariationViews {
         boolean mayEdit = !family.orphan() && access.canEdit(actor, family.accountId(), family.parent().ownerAccountId());
         List<String> off = new ArrayList<>();
         Set<UUID> offIds = new LinkedHashSet<>();
-        SkuPatterns.Patterns known = patterns.patterns(actor.clientId(), account.projectId());
+        // the patterns and the code of the brand come with the grants of the request: no statement of their own, and none for each row (the variations need the projects)
+        var rules = access.projects();
+        SkuPatterns.Patterns known = patterns.patterns(rules.storedSettings(actor, account.projectId()), account.projectId());
         if (known.any()) {
+            String brand = rules.brandCode(actor, account.brandId()).orElse(null);
             for (Listing member : family.members()) {
-                if (!patterns.fits(actor.clientId(), account, member, known)) {
+                if (!SkuPatterns.fits(brand, member, known)) {
                     off.add(member.sku());
                     offIds.add(member.id());
                 }

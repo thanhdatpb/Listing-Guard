@@ -71,7 +71,11 @@ public class SkuPatterns implements com.thanhdatpb.listingguard.api.workspace.Cl
         if (projectId == null) {
             return new Patterns(null, null);
         }
-        Map<String, String> stored = projects.settings(clientId, projectId);
+        return patterns(projects.settings(clientId, projectId), projectId);
+    }
+
+    /** The same from settings the caller has read (a page reads them with its grants). */
+    public Patterns patterns(Map<String, String> stored, UUID projectId) {
         return new Patterns(read(stored.get(ProjectSettings.SKU_PARENT_PATTERN), SkuPattern.Kind.PARENT, projectId),
                 read(stored.get(ProjectSettings.SKU_CHILD_PATTERN), SkuPattern.Kind.CHILD, projectId));
     }
@@ -341,8 +345,7 @@ public class SkuPatterns implements com.thanhdatpb.listingguard.api.workspace.Cl
      * its parent's SKU. {@code true} when the project has no pattern for that kind (nothing to disagree with), when the pattern needs a brand code the account has not, or
      * when the listing has no parent SKU it can be compared to. An answer of {@code false} is a piece of information on the family page and never stops anything.
      */
-    public boolean fits(UUID clientId, SellerAccount account, Listing listing, Patterns patterns) {
-        String brand = brandCode(clientId, account).orElse(null);
+    public static boolean fits(String brand, Listing listing, Patterns patterns) {
         boolean child = listing.parentSku() != null && !listing.parentSku().isBlank();
         SkuPattern pattern = child ? patterns.child() : patterns.parent();
         if (pattern == null) {
