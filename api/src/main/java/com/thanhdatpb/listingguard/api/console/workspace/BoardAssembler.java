@@ -84,12 +84,14 @@ class BoardAssembler {
     private final ObjectProvider<RuleProfileStore> profileStore;
     private final boolean templateRequirements;
     private final boolean ruleProfiles;
+    /** The review (ADR-072), when it exists: a board shows its parts only while a project the person sees asks for one (FLAT-1). */
+    private final ObjectProvider<ReviewConsole> reviews;
 
     BoardAssembler(DashboardReader reader, DashboardRollupStore store, DashboardProperties properties, QueueStore queue, WorkspaceAccess access,
                    ConsoleAccountRoles roles, ConsoleMessages messages, Clock clock, ObjectProvider<RuleProfileProperties> profileProperties,
                    ObjectProvider<RuleProfileStore> profileStore,
                    @Value("${listing-guard.workspace.template-requirements.enabled:false}") boolean templateRequirements,
-                   @Value("${listing-guard.workspace.rule-profiles.enabled:false}") boolean ruleProfiles) {
+                   @Value("${listing-guard.workspace.rule-profiles.enabled:false}") boolean ruleProfiles, ObjectProvider<ReviewConsole> review) {
         this.reader = reader;
         this.store = store;
         this.properties = properties;
@@ -102,6 +104,7 @@ class BoardAssembler {
         this.profileStore = profileStore;
         this.templateRequirements = templateRequirements;
         this.ruleProfiles = ruleProfiles;
+        this.reviews = review;
     }
 
     /** What one request reads once, and the few ways it adds it up. */
@@ -117,6 +120,8 @@ class BoardAssembler {
         final Map<UUID, DashboardReader.Waiting> waiting;
         final List<DashboardReader.Risks> risks;
         final Instant since;
+        /** Whether a project the person sees asks for a review: only then the board shows what waits for one, what was sent and the chart of it (FLAT-1). */
+        final boolean review;
         final NumberFormat number = NumberFormat.getIntegerInstance(LocaleContextHolder.getLocale());
 
         Page(Actor actor, List<Project> projects, int days) {
@@ -136,6 +141,8 @@ class BoardAssembler {
             this.tiers = work.groups();
             this.waiting = work.waiting().stream().collect(Collectors.toMap(DashboardReader.Waiting::projectId, Function.identity()));
             this.risks = reader.risks(actor.clientId(), ids, since);
+            ReviewConsole console = reviews.getIfAvailable();
+            this.review = console != null && console.anyRequired(actor);
         }
 
         long sum(Part part, Predicate<Count> wanted) {
@@ -211,10 +218,12 @@ class BoardAssembler {
             UUID id = project.id();
             DashboardReader.Waiting waiting = page.waiting.get(id);
             List<Figure> stuck = new ArrayList<>();
-            stuck.add(page.figure("waiting", messages.get("dash.figure.waiting"), waiting == null ? 0 : waiting.sets(), review(id), null));
-            stuck.add(Figure.of("wait-median", messages.get("dash.figure.wait.median"), waiting == null ? "—" : duration(waiting.medianSeconds())));
-            stuck.add(new Figure("wait-oldest", messages.get("dash.figure.wait.oldest"), waiting == null ? "—" : duration(waiting.oldestSeconds()), null,
-                    waiting != null && waiting.oldestSeconds() >= 3 * 86_400 ? "caution" : null, null));
+            if (page.review) {
+                stuck.add(page.figure("waiting", messages.get("dash.figure.waiting"), waiting == null ? 0 : waiting.sets(), review(id), null));
+                stuck.add(Figure.of("wait-median", messages.get("dash.figure.wait.median"), waiting == null ? "—" : duration(waiting.medianSeconds())));
+                stuck.add(new Figure("wait-oldest", messages.get("dash.figure.wait.oldest"), waiting == null ? "—" : duration(waiting.oldestSeconds()), null,
+                        waiting != null && waiting.oldestSeconds() >= 3 * 86_400 ? "caution" : null, null));
+            }
             stuck.add(page.figure("new-children", messages.get("dash.figure.new.children"), page.now(id, "new_children"), changes(id), null));
             stuck.add(page.figure("blocked", messages.get("dash.figure.blocked"), page.now(id, "sets_blocked"), list(id, "&check=BLOCKED"), "severe"));
             stuck.add(page.figure("new-risk", messages.get("dash.figure.new.risk"), page.now(id, "sets_new_risk"), list(id, "&check=NEW_RISK"), "severe"));
@@ -222,8 +231,8 @@ class BoardAssembler {
             List<Figure> statuses = new ArrayList<>();
             for (ListingStatus status : ListingStatus.values()) {
                 long sets = page.sum(Part.NOW, c -> c.projectId().equals(id) && c.metric().equals("sets") && c.dim().equals(status.name()));
-                boolean always = status == ListingStatus.DRAFT || status == ListingStatus.IN_REVIEW || status == ListingStatus.APPROVED
-                        || status == ListingStatus.EXPORTED;
+                boolean always = status == ListingStatus.DRAFT || status == ListingStatus.EXPORTED
+                        || page.review && (status == ListingStatus.IN_REVIEW || status == ListingStatus.APPROVED);
                 if (sets > 0 || always) {
                     statuses.add(page.figure("status-" + status.name().toLowerCase(Locale.ROOT), labels.status(status), sets,
                             list(id, "&status=" + status.name()), null));
@@ -242,7 +251,7 @@ class BoardAssembler {
                     page.text(page.tiers.stream().filter(t -> t.projectId().equals(id)).mapToLong(DashboardReader.Tiered::resolved).sum())));
 
             List<Figure> done = new ArrayList<>();
-            for (String metric : List.of("sent", "approved", "sent_back")) {
+            for (String metric : page.review ? List.of("sent", "approved", "sent_back") : List.<String>of()) {
                 done.add(Figure.of(metric.replace('_', '-'), messages.get("dash.figure." + metric), page.text(page.period(id, metric))));
             }
             long whole = page.sum(Part.PERIOD, c -> c.projectId().equals(id) && c.metric().equals("export_sets") && !partial(c.dim()));
@@ -511,18 +520,22 @@ class BoardAssembler {
         DateTimeFormatter label = DateTimeFormatter.ofPattern("dd/MM");
         List<String> labels = weeks.stream().map(label::format).toList();
         Function<String, List<Long>> series = metric -> weeks.stream().map(w -> values.getOrDefault(metric + w, 0L)).toList();
-        return List.of(
-                new Chart("board-chart-review", messages.get("dash.trend.review"), ChartModel.line(labels, List.of(
-                        new ChartModel.Input(messages.get("dash.figure.sent"), series.apply("sent")),
-                        new ChartModel.Input(messages.get("dash.figure.approved"), series.apply("approved")),
-                        new ChartModel.Input(messages.get("dash.figure.sent_back"), series.apply("sent_back")))), true),
+        List<Chart> charts = new ArrayList<>();
+        if (page.review) {
+            charts.add(new Chart("board-chart-review", messages.get("dash.trend.review"), ChartModel.line(labels, List.of(
+                    new ChartModel.Input(messages.get("dash.figure.sent"), series.apply("sent")),
+                    new ChartModel.Input(messages.get("dash.figure.approved"), series.apply("approved")),
+                    new ChartModel.Input(messages.get("dash.figure.sent_back"), series.apply("sent_back")))), true));
+        }
+        charts.addAll(List.of(
                 new Chart("board-chart-export", messages.get("dash.trend.export"), ChartModel.columns(labels, List.of(
                         new ChartModel.Input(messages.get("dash.figure.export_sets"), series.apply("export_sets")))), false),
                 new Chart("board-chart-risk", messages.get("dash.trend.risk"), ChartModel.line(labels, List.of(
                         new ChartModel.Input(messages.get("dash.trend.risk.new"), series.apply("risk_new")),
                         new ChartModel.Input(messages.get("dash.trend.risk.resolved"), series.apply("risk_resolved")))), true),
                 new Chart("board-chart-groups", messages.get("dash.trend.groups"), ChartModel.columns(labels, List.of(
-                        new ChartModel.Input(messages.get("dash.figure.groups_resolved"), series.apply("groups_resolved")))), false));
+                        new ChartModel.Input(messages.get("dash.figure.groups_resolved"), series.apply("groups_resolved")))), false)));
+        return charts;
     }
 
     private Table topRules(Page page) {
