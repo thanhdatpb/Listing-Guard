@@ -136,7 +136,7 @@ class ConsoleMagicLinkIntegrationTest {
         mvc.perform(post("/login").with(csrf()).param("email", email))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "If an account can be created or signed in for that address, a sign-in link will be sent.")));
+                        "If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.")));
 
         mvc.perform(post("/login/verify").session(authenticatedSession).with(csrf()).param("token", token))
                 .andExpect(status().isOk())
@@ -162,7 +162,7 @@ class ConsoleMagicLinkIntegrationTest {
                             .param("email", email))
                     .andExpect(status().isOk())
                     .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                            "If an account can be created or signed in for that address, a sign-in link will be sent.")));
+                            "If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.")));
         }
         verify(mailSender, times(5)).send(any(SimpleMailMessage.class));
     }
@@ -241,9 +241,25 @@ class ConsoleMagicLinkIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String neutralMessage =
-                "If an account can be created or signed in for that address, a sign-in link will be sent.";
+                "If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.";
         assertThat(newAddress.getResponse().getContentAsString()).contains(neutralMessage);
         assertThat(existingAddress.getResponse().getContentAsString()).contains(neutralMessage);
+    }
+
+    @Test
+    void theFormKeepsTheAddressTheLinkWasAskedForAndTheMessageNamesIt() throws Exception {
+        // UX-17 of PREVIEW-2: the field came back empty, so the person could not see which address the link went to; it keeps what was typed
+        String email = "Kept-" + UUID.randomUUID() + "@Example.test";
+
+        MvcResult answer = mvc.perform(post("/login").with(csrf()).param("email", email))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String html = answer.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("value=\"" + email + "\"")
+                .contains("If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.");
+        assertThat(answer.getResponse().getHeader("Cache-Control")).contains("no-store");
+        verify(mailSender).send(any(SimpleMailMessage.class));
     }
 
     @Test

@@ -348,7 +348,8 @@ class ConsoleLocalizationIntegrationTest {
 
         String page = html(in(post("/login").with(csrf()).param("email", email), "vi"));
 
-        assertThat(page).contains("Nếu có thể tạo hoặc đăng nhập tài khoản cho địa chỉ này");
+        assertThat(page).contains("Nếu có thể tạo hoặc đăng nhập tài khoản cho " + email + ", một liên kết đăng nhập sẽ được gửi tới địa chỉ này.")
+                .contains("value=\"" + email + "\"");
         ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(mail.capture());
         assertThat(mail.getValue().getSubject()).isEqualTo("Liên kết đăng nhập Listing Guard của bạn");
