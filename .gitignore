@@ -90,3 +90,6 @@ replay_pid*.log
 
 # Vivibe local state
 .vivibe/
+
+# Playwright MCP local state (page snapshots and screenshots of browser sessions)
+.playwright-mcp/

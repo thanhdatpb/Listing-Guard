@@ -46,6 +46,10 @@ With "menu": true in the manifest (ConsoleMenuBrowserBase, ADR-064) it takes onl
 MEMBER, in both themes, and checks which entries and which paths the mode shows: console-menu-<mode>-<role>-<theme>.png (English; the Vietnamese menu is held by
 ConsoleWorkspaceModeTest).
 
+With "logo": true in the manifest (ConsoleLogoBrowserIntegrationTest, UX-16 of PREVIEW-2) it counts the lockup images a person sees (offsetParent not null) on the sign-in page, on the
+page of a sign-in link and in the sidebar of the home page, with a light and with a dark system and for each choice of the theme picker (System, Light, Dark): exactly one, loaded, in
+the file of the theme in force; on paper the two sign-in pages show the cobalt file. It takes no picture.
+
 Environment: LG_WORKSPACE_URL and LG_WORKSPACE_TEST_ASSERTION (set by the test, a local server only; LG_WORKSPACE_MEMBER_ASSERTION is the MEMBER's for the menu run),
 LG_WORKSPACE_SCREENSHOTS (a folder: keep the PNG files),
 LG_CHROMIUM_PATH (an installed Chromium, when Playwright's own was not downloaded). Nothing here saves anything in the workspace: a re-import stops at its
@@ -758,6 +762,41 @@ def menu_screens(page, manifest, role, folder, theme):
         status = page.goto(path, wait_until="domcontentloaded").status
         if (status == 404) != (mode == "workspace"):
             raise RuntimeError(f"{path} answered {status} in the {mode} console")
+
+
+# the lockup images a person sees: offsetParent is null for an image that is not drawn, or that sits in a part that is not
+LOCKUPS_SHOWN = """() => [...document.querySelectorAll('.lg-lockup img')].filter((img) => img.offsetParent !== null)
+    .map((img) => ({file: (img.currentSrc || img.src).split('?')[0].split('/').pop(), loaded: img.complete && img.naturalWidth > 0}))"""
+
+
+def logo_checks(page, scheme, signed_in, problems):
+    """UX-16 of PREVIEW-2: one lockup image on the page, loaded, in the file of the theme in force, for each choice of the theme picker; on paper the cobalt file.
+
+    "scheme" is the theme of the system (prefers-color-scheme of the context). Signed out: the sign-in page and the page of a sign-in link (no token); signed in:
+    the home page with its sidebar (the sidebar is not printed, so paper is checked on the first two only). A problem is added to "problems", so one run lists
+    every case. Nothing is saved but the choice of the theme, in the browser."""
+    pages = (("/console?lang=en", ".app-side"),) if signed_in else (("/login?lang=en", "main.lg-auth"), ("/login/verify?lang=en", "main.lg-auth"))
+    for path, part in pages:
+        response = page.goto(path, wait_until="load")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Page failed: {path}")
+        expect(page.locator(part).first).to_be_visible()
+        for choice in ("system", "light", "dark"):
+            page.locator("#console-theme").select_option(choice)
+            chosen = page.evaluate("() => document.documentElement.getAttribute('data-console-theme')")
+            if chosen != (None if choice == "system" else choice):
+                raise RuntimeError(f"{path}: the theme picker set {chosen!r} for {choice}")
+            dark = choice == "dark" or (choice == "system" and scheme == "dark")
+            expected = "lockup-horizontal-reverse.svg" if dark else "lockup-horizontal.svg"
+            shown = page.evaluate(LOCKUPS_SHOWN)
+            if len(shown) != 1 or shown[0] != {"file": expected, "loaded": True}:
+                problems.append(f"{path}, system {scheme}, theme {choice}: expected one {expected}, saw {shown}")
+            if not signed_in:
+                page.emulate_media(media="print")
+                printed = page.evaluate(LOCKUPS_SHOWN)
+                page.emulate_media(media="screen")
+                if len(printed) != 1 or printed[0] != {"file": "lockup-horizontal.svg", "loaded": True}:
+                    problems.append(f"{path} on paper, system {scheme}, theme {choice}: expected one lockup-horizontal.svg, saw {printed}")
 
 
 def components_screens(page, folder, theme, language, interact):
@@ -1824,6 +1863,19 @@ def main():
                         signed.route("**/*", signing(origin, assertion))
                         for theme in ("light", "dark"):
                             project_screens(signed.new_page(), manifest, role, staged, theme)
+            elif manifest.get("logo"):
+                problems = []
+                for scheme in ("light", "dark"):
+                    with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block",
+                                             color_scheme=scheme) as visitor:
+                        visitor.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort())
+                        logo_checks(visitor.new_page(), scheme, False, problems)
+                    with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block",
+                                             color_scheme=scheme) as signed:
+                        signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                        logo_checks(signed.new_page(), scheme, True, problems)
+                if problems:
+                    raise SystemExit("The lockup is not shown once in the file of the theme in force:\n" + "\n".join(problems))
             elif manifest.get("menu"):
                 for role, assertion in (("admin", os.environ["LG_WORKSPACE_TEST_ASSERTION"]), ("member", os.environ["LG_WORKSPACE_MEMBER_ASSERTION"])):
                     with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block") as signed:
@@ -1868,6 +1920,9 @@ def main():
         print("Passed: the list and the accounts page with the projects off, in both themes.")
     elif manifest.get("projects"):
         print("Passed: the project picker, the projects, their settings, people and brands for an owner and a seller in both themes.")
+    elif manifest.get("logo"):
+        print("Passed: one lockup, in the file of the theme in force, on the sign-in page, the page of a sign-in link and the sidebar, with a light and a dark system and each "
+              "choice of the theme picker, and the cobalt one on paper.")
     elif manifest.get("menu"):
         print(f"Passed: the {manifest['mode']} console menu for an administrator and a member in both themes.")
     else:

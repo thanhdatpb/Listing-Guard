@@ -69,8 +69,9 @@ public class ConsoleLoginController {
             return "console/login";
         }
         magicLinks.getObject().requestSignIn(form.email(), request.getRemoteAddr());
-        model.addAttribute("message", messages.get("login.message.requested"));
-        model.addAttribute("emailForm", new EmailForm(""));
+        // The form keeps the address as typed and the message names it (UX-17): the person sees where the link went and can correct a typo. The
+        // message is the same whether or not the address has an account.
+        model.addAttribute("message", messages.get("login.message.requested", form.email()));
         return "console/login";
     }
 

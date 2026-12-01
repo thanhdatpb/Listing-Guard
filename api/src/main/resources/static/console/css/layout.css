@@ -30,13 +30,17 @@
     border-right: 1px solid var(--border);
   }
   .app-side__brand { display: block; margin: var(--space-1) var(--space-2) var(--space-6); }
-  .app-side__logo { display: block; height: 28px; width: auto; }
-  .lg-lockup__light, .lg-lockup__dark { display: none; }
+  /* The lockup (layout.html "logo"): one of its three images is drawn, the system's (picture) or that of the theme chosen in the console. The
+     class that sizes it is on the wrapper and sizes the image inside without a display of its own, and the rules that hide an image outweigh any
+     "wrapper img" rule, wherever it is written: a page cannot draw the image of the other theme as well (UX-16). Paper: utilities.css. */
+  .lg-lockup img { display: block; }
+  .lg-lockup > .lg-lockup__light, .lg-lockup > .lg-lockup__dark { display: none; }
   @media screen {
     :root[data-console-theme] .lg-lockup > picture { display: none; }
-    :root[data-console-theme="light"] .lg-lockup__light,
-      :root[data-console-theme="dark"] .lg-lockup__dark { display: block; }
+    :root[data-console-theme="light"] .lg-lockup > .lg-lockup__light,
+      :root[data-console-theme="dark"] .lg-lockup > .lg-lockup__dark { display: block; }
   }
+  .app-side__logo img { height: 28px; width: auto; }
   .app-theme { margin: 0 var(--space-2) var(--space-3); }
   .app-theme .lg-select { min-width: 0; width: 100%; }
   .app-nav__label--icon { display: flex; align-items: center; gap: var(--space-2); }
@@ -170,7 +174,8 @@
   /* The page is a column so that the demo banner, when there is one, takes its height and the card is centered in what is left. */
   body:has(> .lg-auth) { display: flex; flex-direction: column; min-height: 100vh; }
   .lg-auth { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; padding: var(--space-6); }
-  .lg-auth__logo { display: block; height: 30px; width: auto; margin-bottom: 28px; }
+  .lg-auth__logo { display: block; margin-bottom: 28px; }
+  .lg-auth__logo img { height: 30px; width: auto; }
   .lg-auth__title { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
   .lg-auth__lead { margin: 6px 0 var(--space-6); color: var(--ink-muted); font-size: 14px; line-height: 22px; }
   .lg-auth__note { margin-top: var(--space-4); color: var(--ink-muted); font-size: 13px; line-height: 20px; }
