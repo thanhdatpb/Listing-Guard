@@ -941,3 +941,40 @@ Số câu SQL của một request (đếm bằng `api/src/test/.../perf/`, trạ
 
 Các listing của fixture chưa có finding, nên trang listing chưa đọc hồ sơ; với một listing có finding, trang đọc thêm 3 câu (version, mức, allowlist) và vẫn ≤ 15 trong các ca đã chạy (trang chi tiết có 3 finding: kiểm bằng tay trong `RuleProfileConsoleIntegrationTest`, **chưa đo bằng bộ đếm**).
 **Chưa đo**: p95 thời gian của trang Hồ sơ rule và của trang listing trên 100.000 listing (`scripts/seed-perf-data.sh`, `scripts/measure-console-pages.sh` cần một server chạy lâu; không làm trong phiên này), và chi phí rà lại toàn bộ khi bật cờ lần đầu.
+
+## UI-8: đo lại toàn bộ trang (ADR-075), ngày 2026-12-01
+
+Windows 11 + Docker Desktop theo [testing.md](testing.md#máy-windows--docker-desktop): 100.000 listing tổng hợp (`seed-perf-data.sh --exported --queue --dashboards`), rà nền không tự chạy, `scripts/measure-console-pages.sh --runs 20`, qua `127.0.0.1`.
+Nhánh được đo hai lần. `main` (`d3a21ba6`) được đo một lần, trên **cùng** cơ sở dữ liệu, sau đó. p95 tính bằng ms; HTML và JS (đã nén) bằng KB.
+
+| Trang | main p95 | nhánh p95 lần 1 / lần 2 | HTML main / nhánh | JS main / nhánh | Ngân sách |
+| --- | --- | --- | --- | --- | --- |
+| Kho, theo bộ | 399 | 372 / 365 | 146 / 148 | 23 / 25 | p95 < 500, đạt |
+| Kho, có lọc | 215 | 176 / 163 | 150 / 151 | 23 / 25 | p95 đạt; HTML > 150 trên cả hai |
+| Kho, trang sâu | 487 | 450 / 431 | 65 / 66 | 23 / 25 | đạt |
+| Trang listing Etsy | 89 | 49 / 53 | 27 / 29 | 26 / 28 | < 400, đạt |
+| Trang bộ 65 child | 260 | 162 / 176 | 437 / 438 | 24 / 26 | < 600, đạt; HTML > 150 trên cả hai |
+| Trang duyệt 65 child | 183 | 206 / 175 | 721 / 722 | 23 / 25 | < 700, đạt; HTML > 150 trên cả hai |
+| Việc cần làm | 597 | 654 / 500 | 95 / 97 | 20 / 22 | **không đạt < 500 ở cả main và nhánh** |
+| Việc cần làm, một cấp | 569 | 476 / 407 | 34 / 37 | 20 / 22 | nhánh đạt |
+| Bảng điều hành | 119 | 84 / 98 | 114 / 115 | 20 / 23 | < 800, đạt |
+| Tài khoản & template | 223 | 158 / 124 | 157 / 158 | 3 / 6 | HTML > 150 trên cả hai |
+| Hàng đợi duyệt | 72 | 44 / 31 | 20 / 21 | 9 / 11 | đạt |
+| Thay đổi chưa xuất | 267 | 212 / 245 | 77 / 79 | 23 / 25 | đạt |
+
+- Phần PR này thêm trên mỗi trang: khoảng 1–2 KB HTML (hộp tìm nhanh) và 2–3 KB JavaScript đã nén (`palette.js`). Trang nặng JS nhất 28 KB (< 30 KB). Không trang nào vượt thêm một ngân sách so với `main`.
+- Số câu SQL do `api/src/test/.../perf/` giữ; các test đó qua. Menu theo vai trò đọc từ grant của request.
+- Chênh lệch thời gian giữa hai bản nằm trong dao động của máy (một máy, bộ nhớ đệm nóng, đo nối tiếp); không coi là cải thiện.
+- Hàng `home` của script đo `/console`: trên nhánh, chủ sở hữu được chuyển sang Bảng điều hành (302), nên số của trang chủ không đo được bằng hàng này.
+- Hàng đợi và các trang HTML > 150 KB là nợ có từ trước (ADR-069, ADR-072, ADR-073).
+
+**Tìm nhanh** (`GET /console/workspace/search`, 20 lượt mỗi câu sau 3 lượt làm nóng, đo từ trình duyệt trên cùng máy, chủ sở hữu thấy cả 100.000 listing), ngân sách p95 < 300 ms:
+
+| Câu tìm | p50 | p95 |
+| --- | --- | --- |
+| SKU của một bộ | 12 | 14 |
+| một SKU | 12 | 15 |
+| tiền tố mọi SKU đều có | 182 | 202 |
+| hai chữ có trong nhiều tiêu đề (`Synthetic Amber`) | 45 | 51 |
+| hai ký tự (không dùng được chỉ mục trigram) | 173 | 179 |
+| không có kết quả | 8–9 | 9–10 |

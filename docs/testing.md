@@ -214,6 +214,16 @@ On 2026-11-30 the four tests passed both times (74 pictures). Only the screens o
 listing page and of the family page do not. A passing run prints nothing about axe in the Maven log; pointing `LG_AXE_PATH` at a missing file makes
 `VariationsBrowserIntegrationTest` fail, which shows that the check runs. The tests call `python` on Windows (`LG_WORKSPACE_PYTHON` overrides it).
 
+### Every Console page, per role (ADR-075)
+
+With the application of the next section running with the `dev` profile (its log holds the sign-in links), this walks every page of the workspace Console for each role, takes pictures at 1440, 1024 and 390 px
+in both themes, measures sideways scroll and, with `--axe`, runs axe-core. It only reads. The sign-in is limited to 5 links per e-mail in 15 minutes.
+
+```bash
+PYTHONUTF8=1 python scripts/audit-console-ui.py --log "$SCRATCH/logs/api.log" --out "$SCRATCH/audit" \
+  --role owner=perf-admin@example.test --role seller=perf-owner-3@example.test --axe "$SCRATCH/axe/node_modules/axe-core/axe.min.js"
+```
+
 ### The application, as a person uses it
 
 `powershell -File scripts/demo-local.ps1` **does not work on this setup** at `7a5c1e8`:
