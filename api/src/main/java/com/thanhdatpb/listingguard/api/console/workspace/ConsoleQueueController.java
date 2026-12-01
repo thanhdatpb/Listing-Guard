@@ -233,7 +233,7 @@ public class ConsoleQueueController {
         model.addAttribute("updatedText", updated == null ? messages.get("queue.updated.never") : messages.get("queue.updated", views.date(updated)));
         model.addAttribute("changes", queue.ruleChanges(actor, effective).stream().map(change -> changeLine(change, emails, projects)).toList());
         model.addAttribute("changesHref", "/console/workspace/changes");
-        model.addAttribute("startPage", queue.startsWithOwn(actor, effective) ? queue.startPage(actor) : null);
+        model.addAttribute("startPage", queue.startPage(actor));
         return "console/workspace-queue";
     }
 

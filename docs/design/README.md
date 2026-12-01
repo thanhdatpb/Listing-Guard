@@ -24,6 +24,33 @@ Nguồn thiết kế chính thức cho console và mọi bề mặt của Listin
 - Font và logo tự host, không tải từ CDN.
 - Logo: không đổi màu, không kéo giãn, khoảng trống tối thiểu bằng chiều cao chữ "x"; dưới 120px chiều rộng chỉ dùng `symbol`.
 
+## Bảng thuật ngữ
+
+Chữ trên giao diện: tiếng Việt là chính (tiếng Anh đi kèm trong `messages.properties`). Một khái niệm chỉ có một tên. Câu ngắn; nút là động từ, kèm số khi có ("Xuất 7 dòng", "Gửi duyệt 3 bộ"); thông báo lỗi nói cách sửa. Thêm khái niệm mới thì thêm vào bảng này trong cùng PR (ADR-075).
+
+| Giao diện VI | Giao diện EN | Nghĩa | Không dùng |
+| --- | --- | --- | --- |
+| Bộ | Family | Một parent Amazon và 2–65 child | family, nhóm sản phẩm |
+| Parent | Parent | Dòng gốc của bộ | cha, dòng mẹ |
+| Child | Child | Một biến thể trong bộ | con, biến thể con |
+| Kho | Listings | Trang danh sách listing của workspace | danh mục |
+| Lỗi (chặn xuất) | Error (blocks export) | Phải sửa mới xuất được; chỉ yêu cầu bắt buộc của sàn và trademark rủi ro cao | ERROR, lỗi nghiêm trọng |
+| Cảnh báo | Warning | Nên xem, không chặn | WARNING, cảnh cáo |
+| Gợi ý | Hint | Tuỳ chọn | INFO, khuyến nghị |
+| Rủi ro mới | New risk | Nhãn mới trúng một listing sau lần rà trước, chưa ai đánh dấu đã xem | cảnh báo mới |
+| Nháp | Draft | Đang soạn | draft |
+| Chờ duyệt | In review | Đã gửi, đang đợi người duyệt | pending, đang review |
+| Cần sửa | Changes requested | Người duyệt trả về | từ chối, rejected |
+| Đã duyệt | Approved | Được duyệt đúng nội dung hiện tại | approved |
+| Có thay đổi | Changed | Đã sửa sau lần xuất hoặc lần duyệt | modified |
+| Đã xuất | Exported | Đã có file xuất của nội dung này | exported |
+| Cần xuất lại | Needs re-export | File đã xuất không còn khớp nội dung | xuất lại cần thiết |
+| Báo nhầm | False positive | Người dùng báo một phát hiện không đúng | dương tính giả, false positive |
+| Việc cần làm | Work queue | Việc gộp theo nguyên nhân (ADR-073) | hàng đợi việc |
+| Hàng đợi duyệt | Review queue | Các bộ đang Chờ duyệt (ADR-072) | queue duyệt |
+
+Tên giữ nguyên tiếng Anh vì seller và sàn dùng như vậy: SKU, parent, child, project, brand, template, trademark, watchlist, seller, lead. Vai trò OWNER của khách hàng viết trong câu là "chủ sở hữu".
+
 ## Thư viện component
 
 Từ [ADR-065](../adr/ADR-065-console-ui-foundation-and-performance-budget.md), mọi trang console mới dựng từ các fragment Thymeleaf trong

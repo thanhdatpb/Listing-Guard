@@ -54,6 +54,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    /** The HTML error page of the workspace console (ADR-075); absent without the console. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.console.ConsoleErrorPage> consoleError;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setConsoleError(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.console.ConsoleErrorPage> consoleError) {
+        this.consoleError = consoleError;
+    }
+
     @ExceptionHandler(UnknownMarketplaceException.class)
     public ProblemDetail unknownMarketplace(UnknownMarketplaceException e) {
         return Problems.of(HttpStatus.BAD_REQUEST, "unknown-marketplace", e.getMessage());
@@ -296,6 +304,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 problem.setDetail("No endpoint matches " + web.getRequest().getRequestURI());
             }
             Problems.decorate(problem, Problems.codeFor(status));
+            var page = consoleError == null ? null : consoleError.getIfAvailable();
+            if (page != null && request instanceof ServletWebRequest web && web.getResponse() != null) {
+                Object requestId = problem.getProperties() == null ? null : problem.getProperties().get("requestId");
+                return page.of(web.getRequest(), web.getResponse(), status, requestId).orElse(response);
+            }
         }
         return response;
     }

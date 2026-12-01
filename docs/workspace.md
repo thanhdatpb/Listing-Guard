@@ -1107,3 +1107,33 @@ Bật: mọi cờ của mục 22 và `LISTING_GUARD_WORKSPACE_DASHBOARDS_ENABLED
 
 Compose chỉ truyền `ENABLED`; bốn biến còn lại dùng mặc định trong container.
 
+## 24. Menu theo vai trò, trang mở đầu và tìm nhanh (ADR-075)
+
+Ở chế độ Console `workspace`, khi project bật:
+
+| Vai trò | Menu chính | Mở console vào |
+| --- | --- | --- |
+| Seller | Việc cần làm, Kho, Thay đổi chưa xuất | Việc cần làm |
+| Reviewer | Hàng đợi duyệt, Kho | Hàng đợi duyệt |
+| Lead, chủ sở hữu | Bảng điều hành, Việc cần làm, Hàng đợi duyệt, Kho, Thay đổi chưa xuất, Hồ sơ rule; chủ sở hữu thêm Cài đặt project | Bảng điều hành |
+
+Mục chỉ hiện khi phần tương ứng bật. Mọi trang khác bạn được mở nằm dưới **Thêm**. Trang mở đầu theo vai trò cần hàng đợi (mục 22) bật; muốn luôn mở Trang chủ thì chọn ở cuối trang "Việc cần làm".
+
+**Tìm nhanh:** bấm `Ctrl+K` (macOS: `Cmd+K`) hoặc nút "Tìm nhanh". Gõ ít nhất 2 ký tự của SKU, tiêu đề hoặc parent SKU; chỉ thấy listing của project bạn được xem (và đúng project đang chọn trên địa chỉ). Cũng tìm được tên trang trong menu của bạn và vài lệnh (Xuất file, Thêm child, Tạo listing, Nhập dữ liệu). Mũi tên để chọn, `Enter` để mở, `Esc` để đóng.
+
+<p align="center">
+  <img src="images/console/ui8-menu-owner-light.png" alt="Trang Việc cần làm của chủ sở hữu: menu ngắn gồm nút Tìm nhanh, Bảng điều hành, Việc cần làm, Hàng đợi duyệt kèm số đang chờ, Kho, Thay đổi chưa xuất, Hồ sơ rule, Cài đặt project và mục Thêm đang đóng.">
+</p>
+<p align="center">
+  <img src="images/console/ui8-menu-seller-dark.png" alt="Chế độ tối, vai trò seller: menu chỉ có Việc cần làm kèm số nhóm, Kho, Thay đổi chưa xuất và mục Thêm; cuối trang là lựa chọn trang mở đầu.">
+</p>
+<p align="center">
+  <img src="images/console/ui8-menu-more-open-light.png" alt="Mục Thêm đang mở, liệt kê các trang còn lại người dùng được mở; phía trên là Hàng đợi duyệt có một bộ.">
+</p>
+<p align="center">
+  <img src="images/console/ui8-palette-light.png" alt="Hộp Tìm nhanh đang tìm PERF-BIG: tám kết quả, dòng đầu là bộ, các dòng sau là child kèm parent SKU, dưới cùng là hướng dẫn phím.">
+</p>
+<p align="center">
+  <img src="images/console/ui8-error-light.png" alt="Trang lỗi: Không mở được trang này, một câu nói cách xử lý, nút Thử lại và Về trang đầu.">
+</p>
+

@@ -440,6 +440,24 @@ public class WorkspaceListings {
     }
 
     /**
+     * The first listings whose SKU or title holds {@code query}, for the quick search of the console (ADR-075): the filter of the list, so the same rows and no
+     * others, without a count. The exact SKU comes first, then the parents (a parent SKU is the SKU of its parent row), then the SKU.
+     */
+    public List<ListingSummary> quickFind(UUID clientId, java.util.Set<UUID> projectIds, String query, int limit) {
+        Filtered filtered = filtered(clientId, new ListingFilter(null, null, null, null, false, query, projectIds), null);
+        List<Object> args = new ArrayList<>(filtered.args());
+        args.add(query.strip());
+        args.add(limit);
+        return jdbc.query("SELECT l.id, l.account_id, a.name AS account_name, a.marketplace, l.sku, l.parent_sku, l.role, l.title, l.status, l.owner_account_id, "
+                + "l.updated_at" + filtered.from() + " ORDER BY (lower(l.sku) = lower(?)) DESC, (l.role = 'PARENT') DESC, l.sku, l.id LIMIT ?",
+                (rs, n) -> new ListingSummary(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class),
+                        rs.getString("account_name"), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("sku"),
+                        rs.getString("parent_sku"), ListingRole.valueOf(rs.getString("role")), rs.getString("title"),
+                        ListingStatus.valueOf(rs.getString("status")), rs.getObject("owner_account_id", UUID.class),
+                        rs.getObject("updated_at", OffsetDateTime.class).toInstant()), args.toArray());
+    }
+
+    /**
      * One page of the list. Children follow their parent: the order is the family (the parent SKU, else the SKU), the parent row first,
      * then the SKU. {@code query} matches a part of the SKU or the title, ignoring case.
      */

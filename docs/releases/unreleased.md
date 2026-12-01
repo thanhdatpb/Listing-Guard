@@ -6,6 +6,18 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Console UI consolidation before the pilot (ADR-075)
+
+Workspace Console mode only; the classic Console renders as before. No migration, no change to `/api/v1`, the SDK, the MCP server, the rules or `analysisVersion`.
+
+- **The menu follows the role** (with the projects on): a seller sees "Việc cần làm", "Kho" and "Thay đổi chưa xuất"; a reviewer the review queue with the number of sets that wait, and "Kho"; a lead and an OWNER the boards,
+  both queues, "Kho", the changes and the rule profile (an OWNER also the project settings). Every other page the person may open is under "Thêm".
+- **Where the Console opens** (with the work queue on): an OWNER and a lead now open on the boards (before: the home page), a reviewer on the review queue, a seller on their work. "Trang chủ" can be chosen at the bottom of the work queue.
+- **Quick search, Ctrl/Cmd+K:** pages of the person's menu, a few commands, and listings by SKU or title within the projects they may see.
+- A browser that opens a Console address it cannot be shown (404, 403, a hidden Sheet tool) reads an HTML page with "Thử lại" instead of JSON; the status and every non-browser answer are unchanged.
+- Fixed: the workspace menu held links inside a link when the projects were on. A printed family page leaves out buttons, tabs and filters. Some Vietnamese words of the workspace that still said `HIGH`, `owner` or `error`.
+- **Tell the team before the upgrade:** the menu and the first page change for people with a project role.
+
 ## Portfolio and project dashboards (ADR-074)
 
 - New, off by default: `LISTING_GUARD_WORKSPACE_DASHBOARDS_ENABLED` (needs the work queue and what it needs). "Bảng điều hành" for an OWNER, a board for each project for its lead, and a manager report that prints on A4 (`/console/workspace/dashboard`).

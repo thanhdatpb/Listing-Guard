@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{page.error.title(${status})}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- What a person who opens an address of the workspace console in a browser sees when it cannot be shown (ADR-075), instead of the JSON of the API. It says nothing about
+     what is behind the address: a page that is not theirs reads like one that does not exist. No text is written here (ADR-028). -->
+<main id="main" class="lg-auth">
+    <div class="lg-card lg-auth__card">
+        <h1 class="lg-auth__title" th:text="${#messages.msg(titleKey)}"></h1>
+        <p class="lg-auth__lead" role="alert" th:text="${#messages.msg(textKey)}"></p>
+        <p class="lg-actions">
+            <a class="lg-btn lg-btn--primary" th:href="${path}" th:text="#{page.error.retry}"></a>
+            <a class="lg-btn" th:href="@{/console}" th:text="#{page.error.home}"></a>
+        </p>
+        <p class="lg-auth__note" th:if="${requestId != null}" th:text="#{page.error.request(${requestId})}"></p>
+    </div>
+</main>
+</body>
+</html>

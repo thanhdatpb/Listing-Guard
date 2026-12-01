@@ -87,3 +87,6 @@ policy-monitor/out/
 # JVM crash and replay dumps
 hs_err_pid*.log
 replay_pid*.log
+
+# Vivibe local state
+.vivibe/

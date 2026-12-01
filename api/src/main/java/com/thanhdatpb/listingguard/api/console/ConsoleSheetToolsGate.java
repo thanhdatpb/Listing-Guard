@@ -31,8 +31,10 @@ public class ConsoleSheetToolsGate {
     };
 
     @Bean
-    public FilterRegistrationBean<Filter> consoleSheetToolsGateFilter(ConsoleMode mode) {
-        FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>(new NotFound());
+    public FilterRegistrationBean<Filter> consoleSheetToolsGateFilter(ConsoleMode mode,
+            org.springframework.beans.factory.ObjectProvider<ConsoleErrorPage> errorPage,
+            org.springframework.beans.factory.ObjectProvider<org.springframework.web.servlet.LocaleResolver> locales) {
+        FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>(new NotFound(errorPage, locales));
         registration.addUrlPatterns(PATHS);
         registration.setName("consoleSheetToolsGate");
         // before the security chain: a hidden path is not found for anybody, signed in or not
@@ -42,9 +44,32 @@ public class ConsoleSheetToolsGate {
     }
 
     static final class NotFound implements Filter {
+        private final org.springframework.beans.factory.ObjectProvider<ConsoleErrorPage> errorPage;
+        private final org.springframework.beans.factory.ObjectProvider<org.springframework.web.servlet.LocaleResolver> locales;
+
+        NotFound(org.springframework.beans.factory.ObjectProvider<ConsoleErrorPage> errorPage,
+                 org.springframework.beans.factory.ObjectProvider<org.springframework.web.servlet.LocaleResolver> locales) {
+            this.errorPage = errorPage;
+            this.locales = locales;
+        }
+
         @Override
         public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
-            ((HttpServletResponse) response).sendError(HttpServletResponse.SC_NOT_FOUND);
+            HttpServletResponse answer = (HttpServletResponse) response;
+            // a browser that opens the address reads the error page of the console (ADR-075); every other request is answered as before
+            ConsoleErrorPage page = errorPage.getIfAvailable();
+            var resolver = locales.getIfAvailable();
+            if (page != null && resolver != null && request instanceof jakarta.servlet.http.HttpServletRequest asked) {
+                var found = page.of(asked, answer, org.springframework.http.HttpStatus.NOT_FOUND, null, resolver.resolveLocale(asked));
+                if (found.isPresent()) {
+                    answer.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                    answer.setContentType("text/html;charset=UTF-8");
+                    answer.setHeader("Cache-Control", "no-store");
+                    answer.getWriter().write(String.valueOf(found.get().getBody()));
+                    return;
+                }
+            }
+            answer.sendError(HttpServletResponse.SC_NOT_FOUND);
         }
     }
 }

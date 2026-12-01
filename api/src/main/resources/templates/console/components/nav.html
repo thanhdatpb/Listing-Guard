@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 6: the menu of a role and the quick search (ADR-075). Only the workspace console includes them (layout.html). No text is written here (ADR-028). -->
+
+<!-- One entry of the menu. The label comes first in the markup and the icon first on screen, as in layout.html. count: a chip filled by queue.js from the address, or null. -->
+<a class="app-nav__link" th:fragment="entry(href, current, label, icon, countUrl, countText)" th:href="${href}" th:aria-current="${current} ? 'page'"><th:block th:text="${label}"></th:block><span class="lg-chip lg-chip--flag app-nav__count" hidden th:if="${countUrl != null}" th:attr="data-queue-badge=${countUrl},data-template=${countText},data-failed=#{queue.htmx.failed}"></span><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use th:attr="href=${'#' + icon}"/></svg></a>
+
+<!-- The menu of a person with a project role. roleNav.main is the short list of the role, in its order; roleNav.more is everything else the person may open, folded. -->
+<th:block th:fragment="roleMenu(active)">
+    <th:block th:each="item : ${roleNav.main()}"><a th:replace="~{console/components/nav :: entry(${item.href()}, ${item.current(active, workspaceNav?.section())}, ${#messages.msg(item.label())}, ${item.icon()}, ${item.countPath()}, ${item.countKey() == null ? null : #messages.msg(item.countKey(), '{n}')})}"></a></th:block>
+    <details class="app-nav__more" th:if="${!roleNav.more().isEmpty()}" th:open="${roleNav.moreOpen(active, workspaceNav?.section())}">
+        <summary class="app-nav__summary"><span th:text="#{nav.more}"></span> <span class="lg-chip lg-chip--flag app-nav__count" th:if="${reviewNav != null and reviewNav.unread() > 0}" th:text="#{lrv.nav.unread(${reviewNav.unread()})}"></span></summary>
+        <th:block th:each="item : ${roleNav.more()}"><a th:replace="~{console/components/nav :: entry(${item.href()}, ${item.current(active, workspaceNav?.section())}, ${#messages.msg(item.label())}, ${item.icon()}, null, null)}"></a></th:block>
+    </details>
+    <script type="module" th:if="${queueNav == true or roleNav.counts()}" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
+</th:block>
+
+<!-- The quick search: a button in the bar and a dialog. palette.js lists the pages from the menu of this very document (so they are the pages this person is offered), the
+     commands below, and asks the server for the listings the person may see. Ctrl+K or Cmd+K opens it. -->
+<th:block th:fragment="palette">
+    <button type="button" class="lg-btn lg-btn--small app-search" data-palette-open aria-keyshortcuts="Control+K Meta+K"><span th:text="#{palette.open}"></span> <kbd class="app-search__kbd" th:text="#{palette.shortcut}"></kbd></button>
+    <dialog class="lg-dialog lg-palette" id="console-palette" aria-labelledby="console-palette-title" th:attr="data-search=@{/console/workspace/search},data-failed=#{palette.failed}">
+        <div class="lg-dialog__body">
+            <h2 class="lg-sr-only" id="console-palette-title" th:text="#{palette.title}"></h2>
+            <label class="lg-sr-only" for="console-palette-input" th:text="#{palette.label}"></label>
+            <input class="lg-input lg-palette__input" id="console-palette-input" type="search" role="combobox" aria-expanded="true" aria-controls="console-palette-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" maxlength="100" th:placeholder="#{palette.placeholder}">
+            <p class="lg-palette__status lg-muted" role="status" data-palette-status th:attr="data-none=#{palette.none},data-loading=#{palette.loading},data-count=#{palette.count('{n}')}"></p>
+            <ul class="lg-palette__list" id="console-palette-list" role="listbox" th:aria-label="#{palette.title}"></ul>
+            <p class="lg-palette__keys lg-muted" th:text="#{palette.keys}"></p>
+        </div>
+        <template data-palette-commands>
+            <a th:href="@{/console/workspace/export}" th:data-words="#{palette.cmd.export.words}" th:text="#{palette.cmd.export}"></a>
+            <a th:href="@{/console/workspace(view='families')}" th:data-words="#{palette.cmd.addchild.words}" th:text="#{palette.cmd.addchild}"></a>
+            <a th:href="@{/console/workspace/new}" th:data-words="#{palette.cmd.new.words}" th:text="#{palette.cmd.new}"></a>
+            <a th:if="${workspaceNav != null and workspaceNav.mayImport()}" th:href="@{/console/workspace/import}" th:data-words="#{palette.cmd.import.words}" th:text="#{palette.cmd.import}"></a>
+        </template>
+    </dialog>
+    <script type="module" th:src="@{/console/js/palette.js(v=${assetVersion})}"></script>
+</th:block>
+
+<!-- What the server answers to the quick search: one option for each listing the person may see. -->
+<ul th:fragment="searchResults">
+    <li th:each="hit : ${hits}"><a th:href="${hit.href()}" th:title="${hit.title()}"><span class="lg-palette__main" th:text="${hit.sku()}"></span> <span class="lg-palette__note" th:text="${hit.note()}"></span></a></li>
+</ul>
+</body>
+</html>
