@@ -191,6 +191,37 @@ class DashboardPagesIntegrationTest extends DashboardBase {
                 .contains("/console/workspace/accounts");
     }
 
+    /**
+     * FLAT-1: the parts of a board that are about the review (the sets that wait for one, how long they wait, the sets sent, approved and sent back, and the
+     * chart of them) show only while a project the person sees asks for a review; the rest of the board stays as it was.
+     */
+    @Test
+    void theReviewPartsOfABoardShowOnlyWhileAProjectThePersonSeesAsksForAReview() throws Exception {
+        var w = world();
+        refresher.drain();
+        List<String> review = List.of("data-figure=\"waiting\"", "data-figure=\"wait-median\"", "data-figure=\"wait-oldest\"", "data-figure=\"sent\"",
+                "data-figure=\"approved\"", "data-figure=\"sent-back\"", "data-figure=\"status-in_review\"", "data-figure=\"status-approved\"",
+                "id=\"board-chart-review\"");
+        List<String> kept = List.of("data-figure=\"blocked\"", "data-figure=\"new-risk\"", "data-figure=\"status-draft\"", "data-figure=\"export-sets\"",
+                "id=\"board-chart-export\"");
+
+        String asked = read(w.owner(), BOARD + "?project=all&lang=vi");
+        assertThat(asked).contains(review).contains(kept);
+
+        for (var project : List.of(w.alpha(), w.beta())) {
+            projectStore.putSetting(w.client(), project.id(), ProjectSettings.REVIEW_REQUIRED_DEFINITION, "false", null);
+        }
+        String flat = read(w.owner(), BOARD + "?project=all&lang=vi");
+        assertThat(review).allSatisfy(part -> assertThat(flat).as(part).doesNotContain(part));
+        assertThat(flat).contains(kept);
+        assertThat(read(w.lead(), BOARD + "?project=" + w.alpha().id() + "&lang=en")).doesNotContain("id=\"board-chart-review\"")
+                .doesNotContain("data-figure=\"waiting\"");
+
+        // one project the person sees asks again: its review parts are back
+        projectStore.putSetting(w.client(), w.alpha().id(), ProjectSettings.REVIEW_REQUIRED_DEFINITION, "true", null);
+        assertThat(read(w.owner(), BOARD + "?project=all&lang=vi")).contains("data-figure=\"waiting\"").contains("id=\"board-chart-review\"");
+    }
+
     @Test
     void aBoardMakesNoMoreStatementsThanTheBudgetAndItsPageStaysSmall() throws Exception {
         Marked m = worked();
