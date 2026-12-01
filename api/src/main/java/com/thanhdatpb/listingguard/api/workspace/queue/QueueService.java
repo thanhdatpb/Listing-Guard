@@ -181,6 +181,17 @@ public class QueueService {
         }
     }
 
+    /**
+     * Every unit of work of one project, one for each set under each cause, as a lead of it sees them. For the counts of the dashboards (ADR-074), which are
+     * made without a person: whoever shows them asks who may see the project.
+     */
+    public List<Unit> allUnits(UUID clientId, UUID projectId) {
+        List<Unit> units = new ArrayList<>(store.findingUnits(clientId, List.of(projectId)));
+        boolean reviewed = ReviewTransitions.requiredBy(store.settings(clientId, projectId));
+        units.addAll(workflowUnits(clientId, List.of(projectId), store.flows(clientId, List.of(projectId)), id -> reviewed));
+        return units;
+    }
+
     /** A reviewer sees the comments and the sets that wait; "my work" is the work of the sets a person is responsible for. */
     private List<Unit> visible(Actor actor, List<Unit> units, boolean own) {
         Map<UUID, ProjectRole> roles = new HashMap<>();
@@ -199,11 +210,15 @@ public class QueueService {
     }
 
     private List<Unit> workflowUnits(Actor actor, Collection<UUID> projectIds, List<QueueStore.Flow> flows) {
+        return workflowUnits(actor.clientId(), projectIds, flows, id -> reviewRequired(actor, id));
+    }
+
+    private List<Unit> workflowUnits(UUID clientId, Collection<UUID> projectIds, List<QueueStore.Flow> flows, java.util.function.Predicate<UUID> reviewed) {
         List<Unit> units = new ArrayList<>();
         Map<UUID, QueueStore.Commented> commented = new LinkedHashMap<>();
-        store.commented(actor.clientId(), projectIds).forEach(c -> commented.put(c.rootId(), c));
+        store.commented(clientId, projectIds).forEach(c -> commented.put(c.rootId(), c));
         for (QueueStore.Flow flow : flows) {
-            if (reviewRequired(actor, flow.projectId())) {
+            if (reviewed.test(flow.projectId())) {
                 if (flow.status() == ListingStatus.IN_REVIEW) {
                     units.add(unit(flow, Kind.WAITING, WAITING_KEY, Math.max(1, flow.unapproved()), flow.unapprovedChildren(), flow.sentAt(), 0));
                 } else if (flow.status() == ListingStatus.CHANGES_REQUESTED) {

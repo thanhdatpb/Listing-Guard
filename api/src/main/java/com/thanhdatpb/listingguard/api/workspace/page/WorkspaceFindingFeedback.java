@@ -37,6 +37,14 @@ public class WorkspaceFindingFeedback {
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
+    /** Whoever counts verdicts (ADR-074) hears of one. */
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
     public WorkspaceFindingFeedback(WorkspaceAccess access, AuditStore audits, JdbcTemplate jdbc, Clock clock) {
         this.access = access;
         this.audits = audits;
@@ -79,6 +87,9 @@ public class WorkspaceFindingFeedback {
                 RETURNING (xmax = 0)""", Boolean.class, actor.clientId(), listing.id(), actor.accountId(), audit.inputHash(), finding.position(),
                 finding.pack(), finding.ruleId(), marketplace, finding.source().name(), finding.level().code(), audit.analysisVersion(),
                 verdict.name(), cleaned, now, now));
+        if (events != null) {
+            events.publishEvent(new com.thanhdatpb.listingguard.api.workspace.WorkspaceEvents.DataTouched(actor.clientId(), listing.accountId(), listing.id()));
+        }
         return new Stored(verdict, cleaned, created);
     }
 

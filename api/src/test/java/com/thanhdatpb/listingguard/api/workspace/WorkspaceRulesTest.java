@@ -203,8 +203,11 @@ class WorkspaceRulesTest {
         // replaces the check of the kinds of a family's save with one that holds the old ones and two more
         String queue = Files.readString(Path.of("src/main/resources/db/migration/V70__workspace_work_queue_and_bulk_fixes.sql"), StandardCharsets.UTF_8);
         assertThat(queue).containsOnlyOnce("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V71 (ADR-074) creates the five tables of the dashboards (workspace_*, each with client_id) and adds two nullable columns to the log of exports
+        String dashboards = Files.readString(Path.of("src/main/resources/db/migration/V71__workspace_portfolio_dashboards.sql"), StandardCharsets.UTF_8);
+        assertThat(dashboards).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements
-                + "\n" + review + "\n" + queue;
+                + "\n" + review + "\n" + queue + "\n" + dashboards;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

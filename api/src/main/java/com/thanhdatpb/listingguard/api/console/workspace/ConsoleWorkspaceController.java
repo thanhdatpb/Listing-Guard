@@ -318,7 +318,7 @@ public class ConsoleWorkspaceController {
                 || filter.status() != null || filter.owner() != null || filter.noOwner() || !filter.query().isEmpty()) || check != null);
         if (audit != null) {
             List<String[]> checks = new ArrayList<>();
-            for (String code : CHECKS) {
+            for (String code : checkCodes()) {
                 checks.add(new String[] {code, messages.get("workspace.audit.state." + code.toLowerCase(java.util.Locale.ROOT))});
             }
             model.addAttribute("auditOn", true);
@@ -425,13 +425,30 @@ public class ConsoleWorkspaceController {
     /** The states of the audit's filter, in the order the list offers them; {@code NONE} is a listing that was never audited. */
     private static final List<String> CHECKS = List.of("NEW_RISK", "ERROR", "WARNING", "CLEAN", "INCOMPLETE", "NONE");
 
+    /** Whether the dashboards (ADR-074) are on: the list then also filters by "blocked", which their numbers link to. */
+    private boolean boards;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBoards(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.dashboard.DashboardReader> reader) {
+        this.boards = reader.getIfAvailable() != null;
+    }
+
+    private List<String> checkCodes() {
+        if (!boards) {
+            return CHECKS;
+        }
+        List<String> codes = new ArrayList<>(CHECKS);
+        codes.add("BLOCKED");
+        return codes;
+    }
+
     /** A value of the {@code check} parameter the list knows, upper case, or null: an unknown word is no filter, never an error. */
-    private static String checkFilter(String value) {
+    private String checkFilter(String value) {
         if (value == null) {
             return null;
         }
         String code = value.strip().toUpperCase(java.util.Locale.ROOT);
-        return CHECKS.contains(code) ? code : null;
+        return checkCodes().contains(code) ? code : null;
     }
 
     private static String targetOf(Template template, String key) {

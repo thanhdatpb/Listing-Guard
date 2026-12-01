@@ -224,11 +224,7 @@ listing page and of the family page do not. A passing run prints nothing about a
    `Demo command completed.` and **never exits** (the thread `scheduling-1` stays). Reproduced with the jar and the settings of the `admin` service; the image
    was not built.
 
-Also, `docker-compose.yml` does not pass these flags to the `api` (or `admin`) container, so writing them in `.env.demo` changes nothing:
-`LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED`, `…_RULE_PROFILES_ENABLED`, `…_LISTING_PAGE_ENABLED`, `…_FAMILIES_ENABLED`,
-`…_FAMILIES_VARIATIONS_ENABLED`, `…_TEMPLATE_REQUIREMENTS_ENABLED`. (To pass them to Compose without changing the repository, put those six under
-`services.api.environment` in a second Compose file outside the repository and set `COMPOSE_FILE='docker-compose.yml;<Windows path of that file>'`. Only the
-merged `docker compose config` of this was checked.)
+Since P-3 both Compose files pass every workspace switch to the `api` container (`WorkspaceComposeFlagsTest`), so `.env.demo` made from `deploy/env.demo-local.example` turns the parts on.
 
 Until that is fixed, run the jar on the host against a database container. The seed script accepts only a database named `lg_test_*` or `lg_perf_*`.
 
@@ -280,6 +276,10 @@ ENV
 ```
 
 Wait for `curl -sf http://127.0.0.1:$APP_PORT/health`.
+
+For the boards (ADR-074) add `--dashboards` to `--queue`, set `LISTING_GUARD_WORKSPACE_DASHBOARDS_ENABLED=true`, give `perf-admin` the role OWNER, and give each
+child the status of its parent before comparing a status number with its list (the seed does not keep that rule of ADR-069). The browser run is
+`DashboardBrowserIntegrationTest`.
 
 For the work queue (ADR-073) add `--queue` to the seed command below (two projects, findings, and a cause on 2,000 listings), seed into a **new** database (`--replace` on a seeded one
 takes more than ten minutes to delete), and add `LISTING_GUARD_WORKSPACE_QUEUE_ENABLED=true` to the settings. The browser demo of the queue is `QueueBrowserIntegrationTest`.

@@ -37,6 +37,22 @@
     #pilot-print th, #pilot-print td { padding: 3pt; }
     #pilot-print tr { break-inside: avoid; }
   }
+  @media print {
+    /* the report of the boards (ADR-074): the paper has the figures, not the controls */
+    .lg-board-report { page: pilot; max-width: none; padding: 0; color-scheme: light; color: CanvasText; background: Canvas; }
+    .lg-board-report .lg-board-report__controls, .lg-board-report .lg-page__head .lg-actions { display: none; }
+    .lg-board-report table { width: 100%; font-size: 8pt; }
+    .lg-board-report .lg-table th, .lg-board-report .lg-table td { font-size: 8pt; line-height: 11pt; }
+    .lg-board-report th, .lg-board-report td { padding: 2pt 3pt; white-space: normal; position: static; }
+    .lg-board-report .lg-board__name { max-width: 9rem; min-width: 0; }
+    .lg-board-report .lg-table-wrap { border: 0; }
+    .lg-board-report tr, .lg-board-report .lg-board__chart, .lg-board-report .lg-figures { break-inside: avoid; }
+    .lg-board-report h2 { break-after: avoid; }
+    .lg-board-report .lg-board__charts { grid-template-columns: 1fr 1fr; }
+    .lg-board-report .lg-board__chart .lg-chart { min-width: 0; }
+    .lg-board-report .lg-figure .lg-disclosure { display: none; }
+    .lg-board-report .lg-figures__value { font-size: 13pt; line-height: 17pt; text-decoration: none; color: CanvasText; }
+  }
   .lg-small { font-size: 13px; line-height: 18px; }
   .lg-nowrap { white-space: nowrap; }
   .lg-wrap { overflow-wrap: break-word; }

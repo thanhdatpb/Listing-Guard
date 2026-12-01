@@ -6,6 +6,19 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Portfolio and project dashboards (ADR-074)
+
+- New, off by default: `LISTING_GUARD_WORKSPACE_DASHBOARDS_ENABLED` (needs the work queue and what it needs). "Bảng điều hành" for an OWNER, a board for each project for its lead, and a manager report that prints on A4 (`/console/workspace/dashboard`).
+- Migration **V71** (additive): five `workspace_dashboard_*` tables and two nullable columns of the export log. The counts are made again after each change and, from the data, at the start and every 15 minutes; on 100,000 listings a full count takes 4.7-7 s in the background.
+- With the flag on, the list takes `check=BLOCKED`, the project settings have "show figures per person" (on), `workspace export` writes `dashboard-history.json` and `workspace purge` removes the new tables.
+- **Before turning it on:** history that only the dashboards keep (when a new risk or a group of work was resolved, how many sets an export held) starts then.
+- A banner with the `hidden` attribute could still show, because its class sets `display`; fixed for the boards' banner.
+
+## Workspace switches reach the containers
+
+- Both Compose files now pass every switch of a part of the workspace (projects, rule profiles, listing page, families, variations, template requirements, review e-mails, queue, dashboards) with the application's default (off). Before, writing them in `.env` changed nothing.
+- `deploy/env.pilot.example` and `deploy/env.demo-local.example` turn the parts on (review e-mails stay off); **compare your `.env` before copying them over an existing deployment**. The admin job gets the workspace, projects and multipart settings.
+
 ## Risk-ordered work queue, impact preview and verified bulk fixes (ADR-073)
 
 Behind `listing-guard.workspace.queue.enabled` (`LISTING_GUARD_WORKSPACE_QUEUE_ENABLED`, default false; needs the workspace, the Console, projects, the background audit, the listing page, families and

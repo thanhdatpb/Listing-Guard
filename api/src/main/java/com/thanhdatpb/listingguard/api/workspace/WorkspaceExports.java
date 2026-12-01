@@ -84,7 +84,7 @@ public class WorkspaceExports {
      * @param actions  the text of the operation column by listing id
      * @param removals the stopped children that leave as rows to delete: they carry nothing to approve (ADR-072 §5)
      */
-    public record FamilyMode(Map<UUID, String> actions, Set<UUID> removals) {
+    public record FamilyMode(Map<UUID, String> actions, Set<UUID> removals, String scope) {
 
         public FamilyMode {
             actions = actions == null ? Map.of() : Map.copyOf(actions);
@@ -669,7 +669,8 @@ public class WorkspaceExports {
             int groupWarnings = plan.validations.getOrDefault(entry.getKey(), Validation.of("OFF")).cells();
             exportLog.add(clientId, new WorkspaceExportLog.Entry(0, preview.account().id(), template.id(), template.version(), template.kind(),
                     format, encodingCode, going.size(), plan.heldByTemplate.getOrDefault(entry.getKey(), 0), groupOpened, groupUntrademarked,
-                    groupWarnings, groupReplaced, actor.accountId(), now, groupUncatalogued));
+                    groupWarnings, groupReplaced, actor.accountId(), now, groupUncatalogued), (int) going.stream().map(WorkspaceExports::setKey).distinct().count(),
+                    request.family() == null ? null : request.family().scope());
             exported += going.size();
             untrademarked += groupUntrademarked;
             uncatalogued += groupUncatalogued;
@@ -786,7 +787,7 @@ public class WorkspaceExports {
         boolean opened = verdict.opened() != null && !verdict.blocks().isEmpty();
         exportLog.add(actor.clientId(), new WorkspaceExportLog.Entry(0, l.accountId(), template == null ? null : template.id(),
                 template == null ? null : template.version(), TemplateKind.ETSY_FIELDS, OutputFormat.ETSY_POSTED, null, 1, 0, opened ? 1 : 0,
-                verdict.trademarkChecked() ? 0 : 1, 0, 0, actor.accountId(), clock.instant(), verdict.catalogUnchecked() ? 1 : 0));
+                verdict.trademarkChecked() ? 0 : 1, 0, 0, actor.accountId(), clock.instant(), verdict.catalogUnchecked() ? 1 : 0), 1, null);
         log.info("Workspace listing {} of client {} posted by account {}", id, actor.clientId(), actor.accountId());
         return new PostOutcome(opened ? PostResult.POSTED_OPENED : PostResult.POSTED, verdict.blocks());
     }

@@ -32,6 +32,8 @@
 <div id="case-coverage"><div th:replace="~{console/components/page :: coverageBar('cov-full', ${title}, 8, 8, 'Read 8/8 columns', 'complete', 'Complete')}"></div><div th:replace="~{console/components/page :: coverageBar('cov-part', 'Columns read', 5, 8, 'Read 5/8 columns', 'partial', 'Partial')}"></div><div th:replace="~{console/components/page :: coverageBar('cov-none', 'Columns read', 0, 0, 'Nothing read', 'none', 'None yet')}"></div></div>
 <div id="case-template-findings"><section th:replace="~{console/components/review :: findingsPanel(${templatePanel}, false)}"></section></div>
 <div id="case-aside"><aside th:replace="~{console/components/page :: stickyAside('aside-one', ${title}, ~{::actionSlot})}"></aside></div>
+<div id="case-board-card"><article th:replace="~{console/components/board :: projectCard(${boardCard})}"></article></div>
+<div id="case-board-table"><div th:replace="~{console/components/board :: figureTable(${boardTable})}"></div><div th:replace="~{console/components/board :: figureTable(${boardEmpty})}"></div></div>
 <div id="case-impact"><th:block th:replace="~{console/components/impact :: impactPreview('impact-one', ${impact})}"></th:block></div>
 <div id="case-impact-bare"><th:block th:replace="~{console/components/impact :: impactPreview('impact-two', ${bareImpact})}"></th:block></div>
 <div id="case-evidence"><th:block th:replace="~{console/components/impact :: evidencePanel(${evidence})}"></th:block></div>

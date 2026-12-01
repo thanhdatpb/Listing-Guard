@@ -43,6 +43,13 @@ public final class ProjectSettings {
     public static final String SKU_PARENT_PATTERN = "sku.parent-pattern";
     public static final String SKU_CHILD_PATTERN = "sku.child-pattern";
 
+    /**
+     * Whether the board of the project (ADR-074) shows its figures person by person (each seller's sets, changes asked and waiting times); true unless the project
+     * switches it off. Only an OWNER and a lead see the board. Not in {@link #all()}: the settings page shows it only where the dashboards are on.
+     */
+    public static final String DASHBOARD_PEOPLE = "dashboard.show-people";
+    public static final Definition DASHBOARD_PEOPLE_DEFINITION = new Definition(DASHBOARD_PEOPLE, Type.BOOLEAN, "true", List.of());
+
     private static final Map<String, Definition> KNOWN = new LinkedHashMap<>();
     private static final Map<String, Definition> PATTERNS = new LinkedHashMap<>();
 
@@ -52,6 +59,7 @@ public final class ProjectSettings {
         PATTERNS.put(SKU_PARENT_PATTERN, new Definition(SKU_PARENT_PATTERN, Type.STRING, "", List.of()));
         PATTERNS.put(SKU_CHILD_PATTERN, new Definition(SKU_CHILD_PATTERN, Type.STRING, "", List.of()));
         PATTERNS.put(REVIEW_REQUIRED, REVIEW_REQUIRED_DEFINITION);
+        PATTERNS.put(DASHBOARD_PEOPLE, DASHBOARD_PEOPLE_DEFINITION);
     }
 
     private ProjectSettings() {

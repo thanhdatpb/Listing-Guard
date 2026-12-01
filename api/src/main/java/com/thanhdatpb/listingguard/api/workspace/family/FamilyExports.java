@@ -293,7 +293,7 @@ public class FamilyExports {
         if (!rows.isEmpty()) {
             WorkspaceExports.Request request = new WorkspaceExports.Request(accountId, options.kind(), options.medium(), options.encoding(), options.templateId(),
                     rows.stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), null, options.escapeFormulas(),
-                    new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(rows)));
+                    new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(rows), options.scope().name()));
             preview = exports.preview(actor, request);
         }
         if (rows.isEmpty()) {
@@ -340,7 +340,7 @@ public class FamilyExports {
         }
         WorkspaceExports.Request request = new WorkspaceExports.Request(plan.account().id(), options.kind(), options.medium(), options.encoding(), options.templateId(),
                 plan.rows().stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), confirmed, options.escapeFormulas(),
-                new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(plan.rows())));
+                new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(plan.rows()), options.scope().name()));
         WorkspaceExports.Result result = exports.export(actor, request);
         log.info("Export of {} set(s) of account {} of client {} by account {}: {} row(s), scope {}", fresh.size(), plan.account().id(), actor.clientId(),
                 actor.accountId(), result.exported(), options.scope());

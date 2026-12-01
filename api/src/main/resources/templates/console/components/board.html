@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library, part 7: the parts of a board of figures (ADR-074). No text is written here (ADR-028): the caller gives every sentence, and the component's own
+     words are cmp.board.* keys. A fragment never reads the model of a page. -->
+
+<!-- Figures: numbers with their names, in a grid that stacks on a narrow screen. id; figures: a list with code, label, value (a written number), href (the filtered
+     list the number counts, or null), severity (severe, caution or null: said by a word and a shape beside the number, never by color alone) and note (or null). -->
+<dl class="lg-figures" th:fragment="figureList(id, figures)" th:id="${id}">
+    <div class="lg-figures__item" th:each="f : ${figures}" th:attr="data-figure=${f.code},data-severity=${f.severity}">
+        <dt th:text="${f.label}"></dt>
+        <dd>
+            <a class="lg-figures__value" th:if="${f.href != null}" th:href="${f.href}" th:attr="aria-label=#{cmp.board.open(${f.label}, ${f.value})}" th:text="${f.value}"></a>
+            <span class="lg-figures__value" th:unless="${f.href != null}" th:text="${f.value}"></span>
+            <span class="lg-figures__flag" th:if="${f.severity != null}"><svg class="lg-icon" width="14" height="14" aria-hidden="true" focusable="false"><use th:href="${f.severity == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${f.severity == 'severe'} ? #{cmp.board.severe} : #{cmp.board.caution}"></span></span>
+            <span class="lg-figures__note" th:if="${f.note != null}" th:text="${f.note}"></span>
+        </dd>
+    </div>
+</dl>
+
+<!-- Project card: one project of a portfolio. card: id, name, href (its own board), noLead, disabled and blocks (code, title, figures). -->
+<article class="lg-card lg-board__card" th:fragment="projectCard(card)" th:id="${'project-' + card.id}" th:attr="aria-labelledby=${'project-' + card.id + '-title'}">
+    <div class="lg-board__card-head">
+        <h3 class="lg-board__card-title" th:id="${'project-' + card.id + '-title'}"><a th:href="${card.href}" th:text="${card.name}" th:title="${card.name}"></a></h3>
+        <th:block th:if="${card.noLead}"><span th:replace="~{console/components/page :: statusChip('warning', #{cmp.board.nolead})}"></span></th:block>
+        <th:block th:if="${card.disabled}"><span th:replace="~{console/components/page :: statusChip('neutral', #{cmp.board.disabled})}"></span></th:block>
+    </div>
+    <section class="lg-board__block" th:each="block : ${card.blocks}" th:attr="data-block=${block.code}">
+        <h4 class="lg-board__block-title" th:text="${block.title}"></h4>
+        <dl th:replace="~{console/components/board :: figureList(${'figures-' + card.id + '-' + block.code}, ${block.figures})}"></dl>
+    </section>
+</article>
+
+<!-- Figure table: a table of figures read, not selected. table: id, caption, columns (label, number), rows (lists of cells: text, href, number, chip) and empty (the
+     sentence when it has no row). The first cell of a row is its heading and stays in view when the table scrolls sideways. The caption is the table's name, shown. -->
+<div class="lg-table-wrap lg-board__table" th:fragment="figureTable(table)" tabindex="0" role="region" th:attr="aria-labelledby=${table.id + '-caption'}">
+    <table class="lg-table lg-table--sticky-first" th:id="${table.id}">
+        <caption th:id="${table.id + '-caption'}" th:text="${table.caption}"></caption>
+        <thead th:unless="${table.rows.isEmpty()}">
+        <tr>
+            <th scope="col" th:each="column : ${table.columns}" th:classappend="${column.number} ? 'lg-num'" th:text="${column.label}"></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${table.rows.isEmpty()}"><td class="lg-text-muted" th:attr="colspan=${table.columns.size()}" th:text="${table.empty}"></td></tr>
+        <tr th:each="row : ${table.rows}">
+            <th:block th:each="cell, it : ${row}">
+                <th scope="row" class="lg-board__name" th:if="${it.first}" th:title="${cell.text}"><a th:if="${cell.href != null}" th:href="${cell.href}" th:text="${cell.text}"></a><span th:if="${cell.href == null}" th:text="${cell.text}"></span></th>
+                <td th:unless="${it.first}" th:classappend="${cell.number} ? 'lg-num'">
+                    <a th:if="${cell.href != null}" th:href="${cell.href}" th:text="${cell.text}"></a>
+                    <span th:if="${cell.href == null and cell.chip == null}" th:text="${cell.text}"></span>
+                    <th:block th:if="${cell.chip != null}"><span th:replace="~{console/components/page :: statusChip(${cell.chip}, ${cell.text})}"></span></th:block>
+                </td>
+            </th:block>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

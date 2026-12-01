@@ -17,7 +17,7 @@
             <p class="lg-page__sub" th:text="#{manager.period(${overview.period.from},${overview.period.to})}"></p>
         </div>
         <a class="lg-btn lg-btn--primary" id="manager-report-link"
-           th:href="@{/console/stats/pilot(from=${overview.period.from},to=${overview.period.to})}" th:text="#{manager.report}"></a>
+           th:href="@{/console/stats/pilot(from=${overview.period.from},to=${overview.period.to})}" th:text="#{manager.report}"></a><th:block th:if="${boardNav == true}"><a class="lg-btn" id="manager-board-link" th:href="@{/console/workspace/dashboard}" th:text="#{dash.managers.link}"></a></th:block>
     </div>
     <nav class="lg-actions" th:aria-label="#{manager.period.label}">
         <a class="lg-btn" th:each="days : ${periods}" th:href="@{/console/(days=${days})}"

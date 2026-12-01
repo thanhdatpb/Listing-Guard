@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.console;
 
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -155,5 +156,27 @@ public class StyleGuideSamples {
     private List<String> days() {
         return List.of(messages.get("sg.day.1"), messages.get("sg.day.2"), messages.get("sg.day.3"), messages.get("sg.day.4"), messages.get("sg.day.5"),
                 messages.get("sg.day.6"), messages.get("sg.day.7"));
+    }
+
+    /** A project of a portfolio with every state a figure has: a link, a flag of each severity, a note and a plain number. */
+    BoardViews.ProjectCard boardCard() {
+        return new BoardViews.ProjectCard(java.util.UUID.fromString("00000000-0000-0000-0000-000000000074"), messages.get("sg.board.project"), "#sg-board", true,
+                false, List.of(new BoardViews.Block("stuck", messages.get("dash.block.stuck"), List.of(
+                        new BoardViews.Figure("waiting", messages.get("dash.figure.waiting"), "7", "#sg-board", null, null),
+                        new BoardViews.Figure("blocked", messages.get("dash.figure.blocked"), "3", "#sg-board", "severe", null),
+                        new BoardViews.Figure("wait-oldest", messages.get("dash.figure.wait.oldest"), messages.get("dash.duration.days", 4, 2), null, "caution", null),
+                        new BoardViews.Figure("export-sets", messages.get("dash.figure.export_sets"), "12", null, null,
+                                messages.get("dash.figure.export.note", 9, 3, 140, 5))))));
+    }
+
+    BoardViews.Table boardTable() {
+        return new BoardViews.Table("sg-board-table", messages.get("dash.by.account"), List.of(new BoardViews.Column(messages.get("dash.col.account"), false),
+                new BoardViews.Column(messages.get("dash.col.sets"), true), new BoardViews.Column(messages.get("dash.accuracy.col.state"), false)),
+                List.of(List.of(BoardViews.Cell.link("Amazon sample", "#sg-board"), BoardViews.Cell.number("1.284", "#sg-board"),
+                        BoardViews.Cell.chip("warning", messages.get("dash.accuracy.state.review")))), messages.get("dash.empty.accounts"));
+    }
+
+    BoardViews.Table boardEmptyTable() {
+        return new BoardViews.Table("sg-board-empty", messages.get("dash.by.brand"), boardTable().columns(), List.of(), messages.get("dash.empty.brands"));
     }
 }

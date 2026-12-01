@@ -80,6 +80,8 @@ last_page="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/work
 # the "Template requirements" tab (ADR-071): the first template of the accounts page that has the link (the flag of ADR-071 on); in the seed this is a
 # template with no Excel file, so the tab shows its columns without values read from a file
 first_requirements="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace/accounts" | sed -n 's#.*href="\(/console/workspace/templates/[0-9a-f-]*/requirements\)["?].*#\1#p' | head -1)"
+# the first project of the portfolio (ADR-074), for the board of one project
+first_project="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace/dashboard?project=all" | sed -n 's#.*href="\(/console/workspace/dashboard?project=[0-9a-f-]\{36\}\)&amp;days=30".*#\1\&days=30#p' | head -1)"
 PAGES=(
   "home|/console|800"
   "workspace-list|/console/workspace|500"
@@ -107,6 +109,11 @@ PAGES=(
   "work-queue-one-level|/console/workspace/queue?project=all&scope=all&tier=ERROR|500"
   "work-queue-mine|/console/workspace/queue?project=all&scope=mine|500"
   "work-queue-badge|/console/workspace/queue/badge|500"
+  # the boards (ADR-074): 404 while they are off; the board of one project needs its id, read from the portfolio
+  "dashboard-portfolio|/console/workspace/dashboard?project=all&days=30|800"
+  "dashboard-portfolio-90|/console/workspace/dashboard?project=all&days=90|800"
+  "dashboard-project|${first_project:-/console/workspace/dashboard}|800"
+  "dashboard-report|/console/workspace/dashboard/report?project=all&days=90|800"
   "workspace-accounts|/console/workspace/accounts|0"
   "history|/console/history|0"
   "stats|/console/stats|0"

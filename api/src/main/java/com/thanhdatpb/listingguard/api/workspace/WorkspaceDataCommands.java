@@ -72,6 +72,8 @@ public class WorkspaceDataCommands {
 
     /** The workspace tables in delete order (children first). */
     static final List<String> TABLES = List.of(
+            // ADR-074 (V71): the counts of the dashboards, before the listings, the accounts and the projects they point to
+            "workspace_dashboard_count", "workspace_dashboard_state", "workspace_dashboard_group", "workspace_dashboard_breakdown", "workspace_dashboard_risk",
             // ADR-072 (V69): what people were told, the comments (which point at a round) and the rounds, before the listings, the accounts and the projects
             "workspace_notification", "workspace_review_comment", "workspace_review", "workspace_review_template", "workspace_review_pref", "workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
             "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
@@ -358,6 +360,10 @@ public class WorkspaceDataCommands {
         if (writeBulkRuns(clientId, emails, directory)) {
             manifest.put("bulk_runs", "bulk-runs.json");
         }
+        // the history only the dashboards keep (ADR-074): when each new risk and group of work came and went. Their counts are made again from the data
+        if (writeDashboardHistory(clientId, emails, directory)) {
+            manifest.put("dashboard_history", "dashboard-history.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -576,6 +582,20 @@ public class WorkspaceDataCommands {
             return false;
         }
         Files.writeString(directory.resolve("review.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    /** The history of the dashboards in {@code dashboard-history.json} (ADR-074): the new risks and the groups of work with their times; ids, codes and marks. */
+    private boolean writeDashboardHistory(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        int rows = reviewRows(clientId, emails, root, "new_risks", "SELECT project_id, account_id, listing_id, mark, trigger_kind, trigger_version, opened_at, resolved_at, "
+                + "resolution FROM workspace_dashboard_risk WHERE client_id = ? ORDER BY opened_at, id")
+                + reviewRows(clientId, emails, root, "work_groups", "SELECT project_id, kind, cause, tier, opened_at, resolved_at FROM workspace_dashboard_group "
+                        + "WHERE client_id = ? ORDER BY opened_at, id");
+        if (rows == 0) {
+            return false;
+        }
+        Files.writeString(directory.resolve("dashboard-history.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
         return true;
     }
 

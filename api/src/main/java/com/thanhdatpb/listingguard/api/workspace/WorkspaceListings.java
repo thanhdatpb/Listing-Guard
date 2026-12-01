@@ -215,7 +215,22 @@ public class WorkspaceListings {
         return conflicts;
     }
 
+    /** Whoever counts listings (ADR-074) hears that one changed; with nothing listening this does nothing. */
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    private void touched(UUID clientId, UUID accountId, UUID listingId) {
+        if (events != null) {
+            events.publishEvent(new WorkspaceEvents.DataTouched(clientId, accountId, listingId));
+        }
+    }
+
     private void writeHistory(UUID clientId, List<Write> writes, java.util.function.ToLongFunction<Write> version) {
+        writes.stream().map(w -> w.state().accountId()).distinct().forEach(accountId -> touched(clientId, accountId, null));
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.batchUpdate("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, "
                 + "owner_account_id, changed_by, changed_at) VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?)", writes, 500, (ps, w) -> {
@@ -320,6 +335,7 @@ public class WorkspaceListings {
 
     /** A history entry of the listing as it is now; with a family save (ADR-069) the entry says which one, without it the statement is the one of before the families. */
     void snapshot(UUID clientId, UUID listingId, ChangeKind kind, UUID changedBy, UUID familySaveId) {
+        touched(clientId, null, listingId);
         if (familySaveId != null) {
             jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
                     + "changed_by, changed_at, family_save_id) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ?, ? "
@@ -337,6 +353,31 @@ public class WorkspaceListings {
     /** {@code ?, ?, ?}: the markers of a short IN list (a handful of project ids), so no array type is needed. */
     public static String placeholders(int count) {
         return String.join(", ", java.util.Collections.nCopies(count, "?"));
+    }
+
+    /**
+     * Whether a row (alias {@code l}, with its stored result as {@code au} from a left join) is held back by the gate as far as the database knows (ADR-074
+     * §4): it has no result, or its result has an error or lacks a trademark part that holds back, and nobody opened the block for this content. A result of
+     * older text counts as it is until the listing is audited again. With the gate off nothing is blocked.
+     */
+    public static String blockedCondition(boolean blockOnError) {
+        if (!blockOnError) {
+            return "FALSE";
+        }
+        String holds = java.util.Arrays.stream(com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.TrademarkReason.values())
+                .filter(com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.TrademarkReason::holdsBack).map(r -> "'" + r.name() + "'")
+                .collect(java.util.stream.Collectors.joining(", "));
+        return "(l.discontinued_at IS NULL AND (au.listing_id IS NULL OR au.error_count > 0 OR au.trademark_reason IS NULL OR au.trademark_reason IN (" + holds
+                + ")) AND NOT EXISTS (SELECT 1 FROM workspace_status_override ov WHERE ov.client_id = l.client_id AND ov.listing_id = l.id "
+                + "AND ov.content_hash = l.content_hash))";
+    }
+
+    /** The gate's switch, for the list's check "blocked" that the dashboards link to. */
+    private boolean blockOnError = true;
+
+    @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.block-on-error:true}")
+    void setBlockOnError(boolean block) {
+        this.blockOnError = block;
     }
 
     /** The FROM and WHERE of a list and its arguments: the one place the filters of the list are turned into SQL. */
@@ -384,7 +425,9 @@ public class WorkspaceListings {
         String join = "";
         if (check != null) {
             join = " LEFT JOIN workspace_listing_audit au ON au.listing_id = l.id AND au.client_id = l.client_id";
-            if ("NONE".equals(check)) {
+            if ("BLOCKED".equals(check)) {
+                where.append(" AND ").append(blockedCondition(blockOnError));
+            } else if ("NONE".equals(check)) {
                 where.append(" AND au.listing_id IS NULL");
             } else {
                 where.append(" AND au.state = ?");

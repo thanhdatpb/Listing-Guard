@@ -1591,6 +1591,121 @@ def queue_screens(owner, seller, manifest, folder):
     expect(owner.locator("#queue-list article[data-kind='MARK']", has_text=mark)).to_have_count(0, timeout=60000)
 
 
+def board_screens(owner, seller, manifest, folder):
+    """The boards (ADR-074): the portfolio of every project and the board of one, the period kept in the address, a number that opens its list, the report on screen and as
+    it prints on A4, the empty board of a project with no account, the sentence when an answer does not come, and a seller who gets nothing. Both themes and 390 px."""
+    alpha = manifest["alpha"]
+    beta = manifest["beta"]
+    boards = f"{WORKSPACE}/dashboard"
+
+    def go(page, address, main="main#workspace-board"):
+        response = page.goto(address + ("&" if "?" in address else "?") + "lang=vi", wait_until="load")
+        if response is None or not response.ok:
+            raise RuntimeError(f"Board page failed ({None if response is None else response.status}): {address}")
+        expect(page.locator(main)).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", "vi")
+
+    def no_sideways_scroll(page, name):
+        for width in (1440, 1280, 1024, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            page.set_viewport_size(VIEWPORT)
+            if overflow > 1:
+                raise RuntimeError(f"{name} scrolls sideways by {overflow}px at {width}")
+
+    def take(page, name, narrow=False):
+        for theme in ("light", "dark"):
+            set_theme(page, theme)
+            save_screen(page, folder, f"workspace-dashboard-{name}", theme, max_height=4200, width=1440)
+            axe_check(page, f"dashboard {name} {theme}")
+            if narrow:
+                save_screen(page, folder, f"workspace-dashboard-{name}-narrow", theme, max_height=6000, width=390)
+                page.set_viewport_size({"width": 390, "height": 844})
+                axe_check(page, f"dashboard {name} narrow {theme}")
+                page.set_viewport_size(VIEWPORT)
+        set_theme(page, "light")
+        no_sideways_scroll(page, name)
+
+    # the counts are made by the application's own thread: the board is read again until nothing is said to be missing and the set that waits is there
+    for _ in range(60):
+        go(owner, boards + "?project=all&days=30")
+        sent = owner.locator(f"#project-{alpha} [data-figure='sent'] .lg-figures__value")
+        if owner.locator("#board-partial").count() == 0 and sent.count() == 1 and sent.inner_text() != "0":
+            break
+        owner.wait_for_timeout(1000)
+    expect(owner.locator("#board-partial")).to_have_count(0)
+    expect(owner.locator("#board-request-failed")).to_be_hidden()
+    expect(owner.locator(f"#project-{alpha} [data-figure='sent'] .lg-figures__value")).not_to_have_text("0")
+    expect(owner.locator("#board-updated")).to_contain_text("Cập nhật lúc")
+    expect(owner.locator(f"#project-{beta}")).to_contain_text("Chưa có lead")
+    take(owner, "portfolio", narrow=True)
+
+    # the period stays in the address; htmx swaps the board and the focus stays on the period that was chosen
+    go(owner, boards + "?project=all&days=30")
+    owner.locator("#board-period a", has_text="7 ngày").focus()
+    owner.keyboard.press("Enter")
+    expect(owner).to_have_url(re.compile(r"days=7"))
+    expect(owner.locator("#board-period a[aria-current='page']")).to_contain_text("7 ngày")
+    expect(owner.locator("#board-period a[aria-current='page']")).to_be_focused()
+
+    # a chart's numbers are a table a person opens with the keys
+    owner.locator("#board-chart-review summary").focus()
+    owner.keyboard.press("Enter")
+    expect(owner.locator("#board-chart-review-table")).to_be_visible()
+
+    # an answer that does not come is said, with a way to try again, and the board stays
+    owner.route(re.compile(r".*/console/workspace/dashboard\?project=all&days=90.*"), lambda route: route.abort())
+    owner.locator("#board-period a", has_text="90 ngày").click()
+    expect(owner.locator("#board-request-failed")).to_be_visible()
+    expect(owner.locator("#board-stuck")).to_be_visible()
+    for theme in ("light", "dark"):
+        set_theme_open(owner, theme)
+        save_screen(owner, folder, "workspace-dashboard-failed", theme, max_height=900, width=1440)
+        axe_check(owner, f"dashboard failed {theme}")
+    owner.unroute_all()
+
+    # a number opens its list, filtered the same way
+    go(owner, boards + "?project=all&days=30")
+    owner.locator(f"#project-{alpha} [data-figure='waiting'] a").click()
+    expect(owner).to_have_url(re.compile(r"/console/workspace/review\?project=" + alpha))
+
+    go(owner, boards + f"?project={alpha}&days=30")
+    expect(owner.locator("#board-sellers")).to_be_visible()
+    take(owner, "project", narrow=True)
+
+    go(owner, boards + f"?project={beta}&days=30")
+    expect(owner.locator("#board-empty")).to_be_visible()
+    take(owner, "empty")
+
+    go(owner, boards + "/report?project=all&days=30", "main#workspace-board-report")
+    expect(owner.locator("#report-print")).to_be_visible()
+    take(owner, "report")
+    owner.emulate_media(media="print")
+    expect(owner.locator("#report-print")).to_be_hidden()
+    expect(owner.locator(".app-side")).to_be_hidden()
+    if folder is not None:
+        # A4 at 96 dots an inch, inside the 12 mm margins of the page
+        owner.set_viewport_size({"width": 703, "height": 1032})
+        owner.screenshot(path=folder / "workspace-dashboard-print-light.png", full_page=True, animations="disabled", scale="css")
+        optimize_png(folder / "workspace-dashboard-print-light.png")
+        pdf = owner.pdf(prefer_css_page_size=True, print_background=False)
+        pages = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", pdf))
+        print(f"report: {pages} page(s) on A4")
+        owner.set_viewport_size(VIEWPORT)
+    owner.emulate_media(media="screen")
+
+    response = owner.goto(boards + "?project=all&lang=en", wait_until="load")
+    if response is None or not response.ok:
+        raise RuntimeError("The English board failed")
+    expect(owner.locator("h1")).to_contain_text("Portfolio dashboard")
+    save_screen(owner, folder, "workspace-dashboard-portfolio-en", "light", max_height=1400, width=1440)
+    owner.goto(boards + "?project=all&lang=vi", wait_until="load")
+
+    response = seller.goto(boards + "?lang=vi", wait_until="load")
+    if response is None or response.status != 404:
+        raise RuntimeError(f"A seller got {None if response is None else response.status} for the dashboard")
+
+
 def set_theme_open(page, theme):
     """The theme of a page with a dialog open: the picker of the theme is behind the dialog, so the attribute it sets is set."""
     page.evaluate("theme => document.documentElement.setAttribute('data-console-theme', theme)", theme)
@@ -1644,6 +1759,12 @@ def main():
                     signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
                     for theme in ("dark", "light"):
                         template_requirements_owner_screens(signed.new_page(), manifest, staged, theme, drive=(theme == "light"))
+            elif manifest.get("boards"):
+                with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as lead, \
+                        browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as signed:
+                    lead.route("**/*", signing(origin, os.environ["LG_WORKSPACE_TEST_ASSERTION"]))
+                    signed.route("**/*", signing(origin, os.environ["LG_WORKSPACE_MEMBER_ASSERTION"]))
+                    board_screens(lead.new_page(), signed.new_page(), manifest, staged)
             elif manifest.get("queue"):
                 with browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block", accept_downloads=True) as lead, \
                         browser.new_context(base_url=origin, viewport=VIEWPORT, device_scale_factor=1, locale="vi-VN", service_workers="block") as signed:
@@ -1724,6 +1845,8 @@ def main():
         print("Passed: the unified listing page: the findings, the test of unsaved text, the scroll to a finding, Ctrl+S, a verdict, the next listing, Vietnamese and a narrow window, in both themes.")
     elif manifest.get("families"):
         print("Passed: the list by family opened, the grid of a family with a template of text, a marked cell, the summary by rule, the drawer, the copy of a cell, Ctrl+S, Vietnamese and a narrow window, in both themes.")
+    elif manifest.get("boards"):
+        print("Passed: the portfolio and a project board, the period in the address, a number that opens its list, the failed request, the empty board, the report on screen and on A4, in both themes and at 390 px.")
     elif manifest.get("queue"):
         print("Passed: the work queue empty, auditing and with work, what a watchlist mark and a group would touch, the evidence drawer, a bulk fix in three steps, its undo, the fix again, the review and the export of what changed, in both themes and at 390 px.")
     elif manifest.get("review"):

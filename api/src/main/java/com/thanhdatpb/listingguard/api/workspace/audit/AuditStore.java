@@ -472,8 +472,19 @@ public class AuditStore {
                             ps.setInt(4, at[0]++);
                         });
             }
+            if (events != null) {
+                events.publishEvent(new com.thanhdatpb.listingguard.api.workspace.WorkspaceEvents.DataTouched(audit.clientId(), audit.accountId(), audit.listingId()));
+            }
             return true;
         }));
+    }
+
+    /** Whoever counts results (ADR-074) hears that one was stored, after the commit; with nothing listening this does nothing. */
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     /** Whether findings keep the time they first appeared: only while the work queue (ADR-073) is on, so with it off a row is exactly what it was. */

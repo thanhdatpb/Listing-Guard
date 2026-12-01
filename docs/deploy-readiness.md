@@ -906,6 +906,21 @@ Cách đo: [docs/testing.md](testing.md#máy-windows--docker-desktop).
 - Trang kết quả của lượt đó từng nặng 1.112 KB (in cả 2.000 dòng); đã phân trang 50 dòng (chưa đo lại kích thước sau khi phân trang).
 - `seed-perf-data.sh --replace` trên database đã có 100.000 listing chạy hơn 10 phút ở bước xoá (đã dừng); hãy seed vào database mới.
 
+### Bảng điều hành (ADR-074)
+
+Đo ngày 2026-12-01, Windows + Docker Desktop, jar chạy trên máy, database trong container, 100.000 listing / 30 tài khoản (`scripts/seed-perf-data.sh --exported --queue --dashboards`: thêm 6.000 lượt duyệt, 3.000 lượt xuất, 3.000 rủi ro mới, 2.000 phản hồi trong 90 ngày; 2 project), 20 lần mỗi trang sau khi làm nóng, hai lượt (p50 và p95 của lượt 1, p95 của lượt 2; ms). Ngân sách p95 800 ms.
+
+| Trang | p50 | p95 | p95 lượt 2 | HTML | JavaScript (nén) |
+| --- | --- | --- | --- | --- | --- |
+| Bảng điều hành, 30 ngày | 85 | 93 | 98 | 125 KB | 20 KB |
+| Bảng điều hành, 90 ngày | 99 | 118 | 102 | 125 KB | 20 KB |
+| Bảng project | 74 | 97 | 87 | 113 KB | 20 KB |
+| Báo cáo, 90 ngày | 93 | 117 | 107 | 106 KB | 4 KB |
+
+- Số câu SQL: tối đa 15 một trang (`DashboardPagesIntegrationTest`); trang không đọc bảng listing.
+- **Đếm lại toàn bộ** (khởi động và mỗi 15 phút, luồng nền): 30 tài khoản 6,96 s lần đầu, 4,69 s lần sau. Bảng đếm khoảng 20.700 dòng. Thời gian trang **trong lúc đang đếm chưa đo**.
+- Cỡ HTML đo trước khi thêm giới hạn 12 thay đổi và 15 tài khoản template, với 2 project. Mỗi project thêm khoảng 10 KB: **chưa đo** với 4 project trở lên.
+
 ### Chưa đo
 
 - Oracle A1 (2 OCPU, 12 GB) qua Cloudflare Tunnel: mọi số ở trên là localhost, nên thiếu độ trễ mạng và thiếu CPU của ARM. Lệnh đo ở trên chạy được trên A1 với `--url http://localhost:<port>` từ chính máy đó.
