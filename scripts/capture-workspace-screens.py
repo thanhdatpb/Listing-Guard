@@ -1479,7 +1479,7 @@ def queue_screens(owner, seller, manifest, folder):
     group = owner.locator("#queue-list article[data-kind='MARK']", has_text=mark)
     expect(group).to_have_count(1)
     # an OWNER is responsible for no set: the count of the menu stays hidden, not an empty mark
-    expect(owner.locator("[data-queue-badge]")).to_be_hidden()
+    expect(owner.locator("[data-queue-badge$='/queue/badge']")).to_be_hidden()
     group.locator("details.lg-queue__why").evaluate("element => element.open = true")
     take(owner, "work", narrow=True)
 
@@ -1557,7 +1557,7 @@ def queue_screens(owner, seller, manifest, folder):
     response = seller.goto("/console/?lang=vi", wait_until="load")
     if response is None or not response.ok or "/console/workspace/queue" not in seller.url:
         raise RuntimeError(f"The seller did not land on the queue: {seller.url}")
-    expect(seller.locator("[data-queue-badge]")).to_have_text(re.compile(r"^[0-9]+ nhóm$"))
+    expect(seller.locator("[data-queue-badge$='/queue/badge']")).to_have_text(re.compile(r"^[0-9]+ nhóm$"))
     take(seller, "seller", narrow=True)
     # the audit of the rows that were written is made by the test every second; the gate reads it. A queue whose audit just ended reads itself again, so the next page
     # is asked for once that is over
