@@ -279,6 +279,8 @@ public class ConsoleWorkspaceListingController {
         Template template = ownTemplate ? newest.get() : templates.find(actor.clientId(), listing.templateId()).orElseThrow();
         boolean newerTemplate = !ownTemplate && newest.isPresent() && newest.get().version() > template.version();
         Map<UUID, String> emails = roles.emails(actor.clientId());
+        // FLAT-1: who changed the listing last and when, from its history (one statement)
+        model.addAttribute("lastChange", labels.lastChange(listings.lastChange(actor.clientId(), java.util.List.of(listing.id())), emails));
         boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
         ListingComparison.Comparison compared = access.projects() != null && listing.clonedFrom() != null && access.listing(actor, listing.clonedFrom()).isEmpty() ? null
                 : comparison.of(actor.clientId(), listing, template, account).orElse(null);

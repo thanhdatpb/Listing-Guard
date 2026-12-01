@@ -273,6 +273,28 @@ public class WorkspaceListings {
     public record HistoryEntry(long version, ChangeKind kind, ListingStatus status, UUID ownerAccountId, UUID changedBy, Instant changedAt) {
     }
 
+    /**
+     * Who changed these listings last and when (FLAT-1): the newest entry of their kept history, in one statement whatever the number of listings (a set
+     * passes all its members); empty when none is kept. {@code changedBy} is null for a change no person made.
+     */
+    public Optional<LastChange> lastChange(UUID clientId, Collection<UUID> listingIds) {
+        if (listingIds.isEmpty()) {
+            return Optional.empty();
+        }
+        List<UUID> ids = List.copyOf(listingIds);
+        return jdbc.query(con -> {
+            var ps = con.prepareStatement("SELECT changed_by, changed_at FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?) "
+                    + "ORDER BY id DESC LIMIT 1");
+            ps.setObject(1, clientId);
+            ps.setArray(2, con.createArrayOf("uuid", ids.toArray()));
+            return ps;
+        }, (rs, n) -> new LastChange(rs.getObject("changed_by", UUID.class), rs.getObject("changed_at", OffsetDateTime.class).toInstant())).stream()
+                .findFirst();
+    }
+
+    public record LastChange(UUID changedBy, Instant changedAt) {
+    }
+
     /** Changes the responsible person, guarded by the version. Returns false when the listing is not found or changed meanwhile. */
     public boolean changeOwner(UUID clientId, UUID listingId, UUID ownerAccountId, long expectedVersion, UUID changedBy) {
         return changeOwner(clientId, listingId, ownerAccountId, expectedVersion, changedBy, null);

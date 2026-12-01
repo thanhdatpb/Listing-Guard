@@ -314,6 +314,8 @@ public class ConsoleWorkspaceFamilyController {
         String back = "/console/workspace" + ConsoleWorkspaceListingController.listQuery(params).replace("&nav=1", "").replace("?nav=1", "");
         String here = "/console/workspace/families/" + family.rootId();
         Map<UUID, String> emails = page.emails();
+        // FLAT-1: who changed the set last and when, from the history of all its members (one statement)
+        model.addAttribute("lastChange", labels.lastChange(listings.lastChange(actor.clientId(), family.members().stream().map(Listing::id).toList()), emails));
         model.addAttribute("family", family);
         model.addAttribute("page", page);
         model.addAttribute("account", account);

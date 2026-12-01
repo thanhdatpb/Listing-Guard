@@ -31,6 +31,7 @@
         <span><span class="lg-text-muted" th:text="#{workspace.detail.account}"></span> <strong th:text="${account.name()}"></strong> <span class="lg-text-muted" th:text="${marketplaceLabel}"></span></span>
         <span th:if="${brandName != null and !brandName.isBlank()}" id="listing-brand"><span class="lg-text-muted" th:text="#{workspace.page.brand}"></span> <strong th:text="${brandName}"></strong></span>
         <span><span class="lg-text-muted" th:text="#{workspace.detail.owner}"></span> <strong th:if="${ownerEmail != null}" th:text="${ownerEmail}"></strong><span class="lg-text-muted" th:if="${ownerEmail == null}" th:text="#{workspace.owner.none}"></span></span>
+        <span class="lg-text-muted" id="listing-last-change" th:if="${lastChange != null}" th:text="${lastChange}"></span>
         <span th:replace="~{console/workspace-fragments :: status(${statusCode}, ${statusLabel})}"></span>
         <span class="lg-chip lg-chip--audit lg-chip--audit-warning" id="needs-reexport" th:if="${needsReexport == true}"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#lg-i-warn"/></svg><span th:text="#{workspace.reexport.chip}"></span></span>
         <th:block th:if="${auditOn != true}"><span th:replace="~{console/workspace-fragments :: unchecked}"></span></th:block>

@@ -1137,3 +1137,29 @@ Mục chỉ hiện khi phần tương ứng bật. Mọi trang khác bạn đư�
   <img src="images/console/ui8-error-light.png" alt="Trang lỗi: Không mở được trang này, một câu nói cách xử lý, nút Thử lại và Về trang đầu.">
 </p>
 
+## 25. Chế độ làm việc phẳng (FLAT-1)
+
+Seller không cần duyệt: ai viết thì tự đưa listing tới "Sẵn sàng xuất", và content của một project là của chung project. Ví dụ: A viết content, B thêm
+biến thể sau. Rule và trademark vẫn là lớp bảo vệ: lỗi chặn vẫn không cho xuất, trừ khi người có quyền mở cổng kèm lý do. Mã duyệt (ADR-072) vẫn giữ;
+mặc định `review.required` trong mã **không đổi**.
+
+**Bật cho một project, theo thứ tự:**
+
+1. **Tắt duyệt ở trang cài đặt project** (Cài đặt project → project → bỏ chọn "Phải duyệt trước khi xuất" → Lưu cài đặt). Không sửa thẳng trong
+   database: lưu cài đặt mới chạy phần dọn các bộ đang dở. Bộ đang chờ duyệt hoặc bị trả về sửa quay về Nháp; lượt duyệt đang chờ được rút và người
+   duyệt nhận thông báo. Bộ đã duyệt chuyển thành "Sẵn sàng xuất", và cổng kiểm lại khi xuất.
+2. **`LISTING_GUARD_WORKSPACE_MEMBER_EDIT_SCOPE=all`** (biến của bản triển khai, áp cho mọi project). Seller sửa được mọi listing của các project
+   mình là thành viên, kể cả thêm biến thể vào bộ do người khác phụ trách. Người ở project khác vẫn không thấy và không sửa được.
+3. **"Ai được xuất listing" = "Mọi seller của project"** (`export.permission=ANY_SELLER`) ở cùng trang cài đặt.
+
+**Giao diện.**
+- Khi không project nào người xem thấy còn bật duyệt:
+  - menu "Hàng đợi duyệt", thông báo duyệt, nút "Gửi duyệt" và bộ lọc trạng thái duyệt tự ẩn;
+  - bảng điều hành ẩn các ô chờ duyệt (số bộ, trung vị, lâu nhất), các ô gửi/duyệt/trả về, biểu đồ của chúng, và các ô trạng thái "Chờ duyệt" và
+    "Đã duyệt" khi không có bộ nào.
+- Trang listing và trang bộ ghi **"Sửa lần cuối: email · giờ"**, lấy từ lịch sử. Mỗi trang thêm một câu SQL, vẫn trong ngân sách ADR-065.
+
+**Chưa làm.**
+- Phạm vi sửa theo từng project.
+- Bảng tổng quan và bảng theo người của bảng điều hành vẫn còn các cột về duyệt.
+- REVIEWER trong một project tắt duyệt chỉ còn quyền xem.
