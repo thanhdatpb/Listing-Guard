@@ -139,6 +139,8 @@ services:
       LISTING_GUARD_CONSOLE_BULK_DEFAULT_SCOPE: ${LISTING_GUARD_CONSOLE_BULK_DEFAULT_SCOPE:-}
       # The language of a console page whose reader has not chosen one (ADR-028): en or vi.
       LISTING_GUARD_CONSOLE_DEFAULT_LOCALE: ${LISTING_GUARD_CONSOLE_DEFAULT_LOCALE:-en}
+      # The zone the console prints a time in (ADR-076): a time zone id such as Asia/Ho_Chi_Minh. Stored times stay UTC.
+      LISTING_GUARD_CONSOLE_TIME_ZONE: ${LISTING_GUARD_CONSOLE_TIME_ZONE:-UTC}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-25}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}

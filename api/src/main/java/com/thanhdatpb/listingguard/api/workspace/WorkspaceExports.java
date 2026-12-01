@@ -24,8 +24,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -61,7 +60,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkspaceExports {
 
     private static final Logger log = LoggerFactory.getLogger(WorkspaceExports.class);
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
     /** The most distinct wrong values one column of the confirmation lists. */
     static final int EXAMPLES = 5;
 
@@ -198,6 +196,8 @@ public class WorkspaceExports {
     private final WorkspaceProperties properties;
     private final WorkspaceExportProperties exportProperties;
     private final Clock clock;
+    /** The zone of the time in a file's name: the console's zone (ADR-076), so the name says when the reader exported it. */
+    private final ZoneId zone;
 
     /** The review (ADR-072); null while it is off, and then nothing here asks anything of it. */
     private org.springframework.beans.factory.ObjectProvider<ReviewHooks> reviewProvider;
@@ -220,7 +220,8 @@ public class WorkspaceExports {
 
     public WorkspaceExports(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings,
                             ListingStatusService status, WorkspaceExportLog exportLog, StandardTargets targets, WorkspaceProperties properties,
-                            WorkspaceExportProperties exportProperties, Clock clock) {
+                            WorkspaceExportProperties exportProperties, Clock clock,
+                            com.thanhdatpb.listingguard.api.console.ConsoleProperties console) {
         this.access = access;
         this.accounts = accounts;
         this.templates = templates;
@@ -231,6 +232,7 @@ public class WorkspaceExports {
         this.properties = properties;
         this.exportProperties = exportProperties;
         this.clock = clock;
+        this.zone = console.zone();
     }
 
     public int maxListings() {
@@ -591,7 +593,7 @@ public class WorkspaceExports {
             throw new WorkspaceException("export.changed");
         }
         Instant now = clock.instant();
-        String stamp = STAMP.format(now);
+        String stamp = com.thanhdatpb.listingguard.api.console.ConsoleDates.fileStamp(zone, now);
         String slug = slug(preview.account().name());
         String kindWord = preview.kind() == Kind.BULK ? "bulk" : "custom";
         List<ExportFile> files = new ArrayList<>();

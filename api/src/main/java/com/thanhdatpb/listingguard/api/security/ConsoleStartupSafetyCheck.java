@@ -64,6 +64,8 @@ public final class ConsoleStartupSafetyCheck {
         if (!ConsoleLocales.isSupported(properties.defaultLocale())) {
             throw new IllegalStateException("listing-guard.console.default-locale must be one of " + ConsoleLocales.codes() + ".");
         }
+        // the zone the console prints a time in (ADR-076): a wrong id stops the start instead of printing times in a zone nobody chose
+        properties.zone();
         if (dev && properties.magicLinkEnabled()) log.warn("Console development mail delivery logs magic links. Do not use the 'dev' profile in production.");
     }
 }

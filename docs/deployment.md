@@ -247,6 +247,7 @@ batch and health-report files and the MCP server do not change language.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `LISTING_GUARD_CONSOLE_DEFAULT_LOCALE` | `en` | The language of a page whose reader has not chosen one: `en` or `vi`. Any other value, empty included, stops the API from starting. Set `vi` for Vietnamese sellers. |
+| `LISTING_GUARD_CONSOLE_TIME_ZONE` | `UTC` | The zone the console prints a time in (ADR-076): a time zone id such as `Asia/Ho_Chi_Minh`. Every time on a page says its zone, "15:18 (UTC+7)", and so does the time in an exported file's name. Stored times stay UTC, and the periods of whole UTC days (reports, quota, weekly charts) stay UTC and say so. A value that is not a zone id stops the API from starting. Set `Asia/Ho_Chi_Minh` for Vietnamese sellers. |
 
 - What stays as the API gave it, in both languages: rule ids, fields, evidence, versions, codes such as `ERROR` or `HIGH`, and the
   message, suggestion and fix of each finding. Under each finding the page adds one sentence saying what its rule checks
