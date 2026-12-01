@@ -22,6 +22,19 @@ final class WorkspaceLabels {
         return messages.get("workspace.status." + lower(status));
     }
 
+    /**
+     * "Last changed: who · when" of a listing or a set (FLAT-1), from the newest entry of its history; the person by their address (an account keeps no other
+     * name), or only the time for a change no person made. Null when no history is kept.
+     */
+    String lastChange(java.util.Optional<com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.LastChange> last, java.util.Map<java.util.UUID, String> emails) {
+        if (last.isEmpty()) {
+            return null;
+        }
+        String when = com.thanhdatpb.listingguard.api.console.ConsoleDates.dateTime(messages, last.get().changedAt());
+        String who = last.get().changedBy() == null ? null : emails.get(last.get().changedBy());
+        return who == null ? messages.get("workspace.last.change.time", when) : messages.get("workspace.last.change", who, when);
+    }
+
     String role(ListingRole role) {
         return messages.get("workspace.role." + lower(role));
     }
