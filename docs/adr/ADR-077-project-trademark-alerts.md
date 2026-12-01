@@ -12,9 +12,10 @@
   - email và bản ghi cảnh báo trademark của kho listing;
   - migration **V72**, chỉ thêm bảng, không sửa bảng cũ.
   - Không đổi `/api/v1`, SDK, MCP, ruleset, `analysisVersion`, luật "rủi ro mới" hay cổng xuất.
-- Số: **ADR-077** và **V72** trống trên `origin/main` (`e56bd591`). PR1b chuyển sang ADR-078 và V73.
-- **Phụ thuộc:** giờ gửi bản tin dùng `listing-guard.console.time-zone` của ADR-076 (PR2, nhánh `fix/console-local-time`, **chưa merge**).
-  Mã của ADR này chỉ merge sau PR2. Nếu PR2 không merge thì bản tin chạy theo UTC và ADR này phải sửa lại.
+- Số:
+  - **ADR-077** và **V72** chưa dùng trên `origin/main` (`aa1c9f2d`) và trên các nhánh chưa merge (quét ngày 2026-12-02).
+  - ADR-078 và V73 dành cho PR1b.
+- **Phụ thuộc:** giờ gửi bản tin dùng `listing-guard.console.time-zone` của ADR-076. PR2 đã merge vào main (#179, `aa1c9f2d`).
 
 ## Bối cảnh
 
