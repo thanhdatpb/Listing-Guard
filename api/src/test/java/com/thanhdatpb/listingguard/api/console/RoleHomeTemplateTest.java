@@ -41,7 +41,7 @@ class RoleHomeTemplateTest {
                 "manager-weekly-table", "40,0%", "&lt;xss&gt;").doesNotContain("<xss>");
         String en = mvc.perform(get("/print").locale(Locale.ENGLISH))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(en).contains("Manager report", "lg-manager-print", "Print / save PDF", "Generated 2026-11-27 12:30 UTC",
+        assertThat(en).contains("Manager report", "lg-manager-print", "Print / save PDF", "Generated Nov 27, 2026 12:30 (UTC)",
                 "40.0%", "pilot.csv", "&lt;xss&gt;").doesNotContain("<xss>", "id=\"pilot-daily\"");
         String seller = mvc.perform(get("/member").locale(Locale.forLanguageTag("vi")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

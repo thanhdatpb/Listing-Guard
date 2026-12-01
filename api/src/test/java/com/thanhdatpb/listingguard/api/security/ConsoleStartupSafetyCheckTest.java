@@ -59,6 +59,27 @@ class ConsoleStartupSafetyCheckTest {
     }
 
     @Test
+    void theTimeZoneMustBeAZoneIdAndUtcIsTheDefault() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("dev");
+        ConsoleProperties properties = new ConsoleProperties(true, "http://localhost:8080", false,
+                "", 5, 30, Duration.ofMinutes(15), 5, "en");
+
+        org.assertj.core.api.Assertions.assertThat(properties.timeZone()).isEqualTo("UTC");
+        new ConsoleStartupSafetyCheck(properties, null, environment);
+        for (String good : new String[] {"UTC", "Asia/Ho_Chi_Minh", "Europe/Berlin"}) {
+            new ConsoleStartupSafetyCheck(properties.withTimeZone(good), null, environment);
+        }
+        for (String bad : new String[] {"", " ", "Asia/Hanoi", "VN", "Asia/Ho Chi Minh", "GMT+25"}) {
+            assertThatThrownBy(() -> new ConsoleStartupSafetyCheck(properties.withTimeZone(bad), null, environment))
+                    .as("'" + bad + "'")
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("listing-guard.console.time-zone")
+                    .hasMessageContaining("Asia/Ho_Chi_Minh");
+        }
+    }
+
+    @Test
     void onlyDevMayUseAnInsecureCookieAndWithoutSmtp() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("dev");
