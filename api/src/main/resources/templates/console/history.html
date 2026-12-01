@@ -65,7 +65,7 @@
         <p th:unless="${filters.active()}"><a class="lg-btn lg-btn--primary" th:href="@{/console/bulk}" th:text="#{nav.bulk}"></a></p>
     </div>
 
-    <div class="lg-table-wrap" th:unless="${history.rows().isEmpty()}" th:with="datetime=#{format.datetime}">
+    <div class="lg-table-wrap" th:unless="${history.rows().isEmpty()}">
         <table class="lg-table lg-table--scroll lg-table--dense" id="history-table">
             <caption class="lg-sr-only" th:text="#{history.table.caption}"></caption>
             <thead>
@@ -82,8 +82,8 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${history.rows()}">
-                <td class="lg-nowrap"><span th:text="${#temporals.format(row.checkedAt(), datetime)}"></span>
+            <tr th:each="row : ${history.rows()}" th:with="when=${@consoleMessages.dateTime(row.checkedAt())}">
+                <td class="lg-nowrap"><span th:text="${when}"></span>
                     <th:block th:unless="${row.status() == 'COMPLETE' or row.status() == 'COMPLETED'}"><br><span th:replace="~{console/history-fragments :: status(${row.status()})}"></span></th:block></td>
                 <td class="lg-ellip" th:title="${row.checker()}" th:text="${row.checker()}"></td>
                 <td th:text="${row.marketplace()}"></td>
@@ -97,7 +97,7 @@
                     <th:block th:if="${row.feedbackGiven() > 0}" th:text="#{history.feedback.given(${#strings.toString(row.feedbackGiven())}, ${#strings.toString(row.feedbackTotal())})}"></th:block>
                 </td>
                 <td><a th:href="@{/console/history/{pack}/{id}(pack=${row.pack()},id=${row.checkId()})}" th:text="#{history.open}"
-                       th:aria-label="#{history.open.aria(${#temporals.format(row.checkedAt(), datetime)})}"></a></td>
+                       th:aria-label="#{history.open.aria(${when})}"></a></td>
             </tr>
             </tbody>
         </table>

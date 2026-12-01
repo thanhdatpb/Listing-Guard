@@ -72,6 +72,10 @@ A time is printed in the pattern of the language (`ConsoleDates`; `format.dateti
 in UTC where the column says UTC: `17/11/2026 03:33` in Vietnamese, `Nov 17, 2026 03:33` in English. It was an ISO text on the keys, the
 watchlist, the re-audit, the statistics, the report and the home page.
 
+> **Changed by [ADR-076](ADR-076-console-local-time-zone.md):** a time is printed in the zone of `listing-guard.console.time-zone`
+> (UTC by default) and says its zone after it, "01/12/2026 15:18 (UTC+7)". The stored instant stays UTC, and periods of whole UTC
+> days (reports, quota, weekly charts) stay UTC and say so.
+
 ### 4. What the review of the whole console found
 
 Looked at 375, 768 and 1280 px, light and dark, with a script that measures the page and a look at each:

@@ -25,4 +25,9 @@ public final class ConsoleMessagesTestSupport {
     public static ConsoleMessages messages() {
         return new ConsoleMessages(source());
     }
+
+    /** The same, printing times in {@code zone} as a deployment with {@code listing-guard.console.time-zone} set does (ADR-076). */
+    public static ConsoleMessages messages(java.time.ZoneId zone) {
+        return new ConsoleMessages(source(), zone);
+    }
 }

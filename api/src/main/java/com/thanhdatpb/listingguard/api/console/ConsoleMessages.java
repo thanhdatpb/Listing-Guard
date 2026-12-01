@@ -21,9 +21,58 @@ public class ConsoleMessages {
     private static final String RULE_PREFIX = "rule.";
 
     private final MessageSource source;
+    private final java.time.ZoneId zone;
 
+    /** Messages that print a time in UTC: a unit test without settings. */
     public ConsoleMessages(MessageSource source) {
+        this(source, java.time.ZoneOffset.UTC);
+    }
+
+    /** Messages that print a time in {@code zone} (ADR-076). */
+    public ConsoleMessages(MessageSource source, java.time.ZoneId zone) {
         this.source = source;
+        this.zone = zone;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ConsoleMessages(MessageSource source, ConsoleProperties properties) {
+        this(source, properties.zone());
+    }
+
+    /** The zone a time is printed in: {@code listing-guard.console.time-zone}, UTC when unset (ADR-076). */
+    public java.time.ZoneId zone() {
+        return zone;
+    }
+
+    /**
+     * A stored time as the console prints it, for a template: an {@link java.time.Instant} or a time with an offset (the database
+     * gives both), in {@link #zone()} and with the zone after it. Empty for no time.
+     */
+    public String dateTime(Object value) {
+        java.time.Instant instant = ConsoleDates.instant(value);
+        return instant == null ? "" : ConsoleDates.dateTime(this, instant);
+    }
+
+    /** The day of a stored time in {@link #zone()} ({@code format.date}), for a template. Empty for no time. */
+    public String date(Object value) {
+        java.time.Instant instant = ConsoleDates.instant(value);
+        return instant == null ? "" : ConsoleDates.date(this, instant);
+    }
+
+    /** The day and month of a stored time in {@link #zone()} ({@code format.daymonth}), for a template. Empty for no time. */
+    public String dayMonth(Object value) {
+        java.time.Instant instant = ConsoleDates.instant(value);
+        return instant == null ? "" : ConsoleDates.dayMonth(this, instant);
+    }
+
+    /**
+     * The UTC day of a time that ends a period of whole UTC days, such as the reset of the monthly quota (ADR-076 keeps those in UTC); the
+     * page says "(UTC)" beside it. Empty for no time.
+     */
+    public String utcDate(Object value) {
+        java.time.Instant instant = ConsoleDates.instant(value);
+        return instant == null ? "" : java.time.format.DateTimeFormatter.ofPattern(get("format.date"), LocaleContextHolder.getLocale())
+                .withZone(ConsoleDates.UTC).format(instant);
     }
 
     /** The message in the language of the current request. */

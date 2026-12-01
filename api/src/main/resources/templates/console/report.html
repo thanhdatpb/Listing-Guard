@@ -53,7 +53,7 @@
             <p class="lg-text-muted">
                 <time th:datetime="${report.period.from}" th:with="pattern=#{format.date}" th:text="${#temporals.format(report.period.from, pattern)}"></time> <span th:text="#{report.overview.to}"></span> <time th:datetime="${report.period.to}" th:with="pattern=#{format.date}" th:text="${#temporals.format(report.period.to, pattern)}"></time>
                 (<span th:text="#{report.overview.days(${#strings.toString(report.period.days)})}"></span>)<span th:if="${report.marketplace != null}"> &middot; <span th:text="#{report.overview.marketplace}"></span>
-                <strong th:text="${report.marketplace}"></strong></span>. <time th:datetime="${report.generatedAt}" th:with="pattern=#{format.datetime}" th:text="#{report.overview.generated.at(${#temporals.format(report.generatedAt, pattern)})}"></time>
+                <strong th:text="${report.marketplace}"></strong></span>. <time th:datetime="${report.generatedAt}" th:text="#{report.overview.generated.at(${@consoleMessages.dateTime(report.generatedAt)})}"></time>
             </p>
             <p class="lg-small lg-text-muted" th:text="#{report.overview.note}"></p>
             <div class="lg-table-wrap">

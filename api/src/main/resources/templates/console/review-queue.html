@@ -75,7 +75,7 @@
                     <td th:text="${item.marketplace}"></td>
                     <td th:text="${item.severity}"></td>
                     <td th:text="${reviewStatusLabels[item.status]}"></td>
-                    <td><time th:datetime="${item.createdAt}" th:text="${item.createdAt}"></time></td>
+                    <td><time th:datetime="${item.createdAt}" th:text="${@consoleMessages.dateTime(item.createdAt)}"></time></td>
                 </tr></tbody>
             </table>
         </div>

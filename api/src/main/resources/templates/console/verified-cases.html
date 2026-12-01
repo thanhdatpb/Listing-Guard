@@ -19,12 +19,12 @@
             <p th:if="${record.revokedAt == null and verifiedView.expired}" th:text="#{verified.expired}"></p>
             <dl>
                 <dt th:text="#{verified.record.version}"></dt><dd th:text="${record.metadataVersion}"></dd>
-                <dt th:text="#{verified.until}"></dt><dd th:text="${record.expiresAt}"></dd>
+                <dt th:text="#{verified.until}"></dt><dd th:text="${@consoleMessages.dateTime(record.expiresAt)}"></dd>
             </dl>
             <ul th:aria-label="#{verified.audit}">
                 <li th:each="event : ${verifiedView.events}">
                     <span th:text="${event.action == 'VERIFIED'} ? #{verified.save} : #{verified.revoked}"></span>
-                    <time th:datetime="${event.occurredAt}" th:text="${event.occurredAt}"></time>
+                    <time th:datetime="${event.occurredAt}" th:text="${@consoleMessages.dateTime(event.occurredAt)}"></time>
                 </li>
             </ul>
             <form th:if="${record.revokedAt == null}" class="lg-form" method="post"

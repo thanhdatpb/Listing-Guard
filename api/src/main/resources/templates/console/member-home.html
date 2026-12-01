@@ -49,7 +49,7 @@
                    th:text="#{work.phrases(${item.rows},${item.blocked})}"></a>
                 <a th:if="${item.pack == 'reaudit' and sheetToolsHidden != true}" th:href="@{/console/reaudit}"
                    th:text="#{work.audit(${item.rows},${item.blocked})}"></a><span th:if="${item.pack == 'reaudit' and sheetToolsHidden == true}" th:text="#{work.audit(${item.rows},${item.blocked})}"></span>
-                <time class="lg-small" th:datetime="${item.at}" th:text="${#temporals.format(item.at,'yyyy-MM-dd HH:mm','UTC')}"></time>
+                <time class="lg-small" th:datetime="${item.at}" th:text="${@consoleMessages.dateTime(item.at)}"></time>
             </li>
         </ul>
     </section>
