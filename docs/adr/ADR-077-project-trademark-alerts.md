@@ -6,8 +6,8 @@
   - **thay** §7 "Email" của [ADR-061](ADR-061-workspace-background-audit-highlights-and-email-alerts.md) và câu "Email cảnh báo" của
     [ADR-066](ADR-066-projects-brands-and-project-roles.md);
   - giữ cách tính "rủi ro mới" của [ADR-035](ADR-035-periodic-reaudit.md);
-  - dùng góp ý "Báo nhầm" của ADR-068 §5, trạng thái USPTO của ADR-034 (bảng `tsdr_status`, V34), bảng điều hành của ADR-074, múi giờ
-    console của ADR-076.
+  - dùng góp ý "Báo nhầm" của ADR-068 §5, trạng thái USPTO của ADR-009 mục "TSDR status check" (job `tsdr-status`, bảng `tsdr_status`,
+    V34), bảng điều hành của ADR-074, múi giờ console của ADR-076.
 - Phạm vi:
   - email và bản ghi cảnh báo trademark của kho listing;
   - migration **V72**, chỉ thêm bảng, không sửa bảng cũ.
@@ -195,3 +195,10 @@ Mức này không đổi cổng xuất: lỗi chặn vẫn theo rule và tradema
    được cấp (mục 2).
 3. Ngày làm việc là thứ Hai đến thứ Sáu, cộng setting danh sách ngày lễ, mặc định rỗng (mục 6).
 4. Rủi ro HIGH trên listing đang bán thì gửi ngay; phần còn lại vào bản tóm tắt 08:00 hằng ngày (mục 3).
+
+## Chưa quyết
+
+- **Nguồn trạng thái đơn của nhãn USPTO.**
+  - `tsdr_status` chỉ có dữ liệu khi job `tsdr-status` (ADR-009) chạy. Job này mặc định tắt và chưa có API key TSDR.
+  - Khi chưa biết trạng thái đơn, đề xuất coi là **"Cần sửa ngay"** (an toàn hơn), và ghi "chưa rõ trạng thái" trong email.
+  - Cần người duy trì quyết.
