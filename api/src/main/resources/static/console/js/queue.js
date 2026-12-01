@@ -3,7 +3,7 @@
 // list of valid values of the chosen column. No sentence is written here: the templates give the sentences with {n}.
 
 const badge = document.querySelector('[data-queue-badge]');
-if (badge) {
+for (const badge of document.querySelectorAll('[data-queue-badge]')) {
   fetch(badge.dataset.queueBadge, { credentials: 'same-origin', headers: { Accept: 'text/plain' } })
     .then((response) => (response.ok ? response.text() : '0'))
     .then((text) => {

@@ -130,6 +130,17 @@ public class ConsoleReviewController {
 
     // ------------------------------------------------------------------ the queue
 
+    /** The number of sets that wait in the projects this person reviews, as plain text; the menu asks for it after the page (ADR-075). */
+    @GetMapping(path = "/review/badge", produces = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<String> badge(@AuthenticationPrincipal ConsoleUser user) {
+        Actor actor = actor(user);
+        Set<UUID> projects = console.reviewable(actor, null);
+        long waiting = projects.isEmpty() ? 0 : store.queue(actor.clientId(), projects, null, null, null, 0, 1).total();
+        return org.springframework.http.ResponseEntity.ok().header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, max-age=60")
+                .body(String.valueOf(waiting));
+    }
+
     @GetMapping("/review")
     public String queue(@AuthenticationPrincipal ConsoleUser user, @RequestParam Map<String, String> params, Model model, HttpServletResponse response) {
         noStore(response);

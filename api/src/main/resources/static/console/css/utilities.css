@@ -53,6 +53,13 @@
     .lg-board-report .lg-figure .lg-disclosure { display: none; }
     .lg-board-report .lg-figures__value { font-size: 13pt; line-height: 17pt; text-decoration: none; color: CanvasText; }
   }
+  @media print {
+    /* the page of a family on paper (ADR-075): its facts and its grid, without the menu, the buttons and the parts that only act */
+    .app-search, .lg-palette { display: none; }
+    body:has(#family-form) .lg-page__head .lg-actions, body:has(#family-form) .lg-tabs, body:has(#family-form) .lg-listing__actions,
+    body:has(#family-form) button, body:has(#family-form) .lg-filter { display: none; }
+    body:has(#family-form) input, body:has(#family-form) textarea, body:has(#family-form) select { border: 0; background: transparent; color: CanvasText; }
+  }
   .lg-small { font-size: 13px; line-height: 18px; }
   .lg-nowrap { white-space: nowrap; }
   .lg-wrap { overflow-wrap: break-word; }

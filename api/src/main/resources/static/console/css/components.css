@@ -3,6 +3,19 @@
   /* The one icon set: strokes that take the color of the text around them. Decorative (aria-hidden); the words carry the meaning. */
   .lg-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .app-nav__link .app-nav__count { min-height: 22px; padding: 0 8px; font-size: 12px; line-height: 18px; }
+  /* the menu of a role (ADR-075): the rest of the pages stay folded under one line */
+  .app-nav__more { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); }
+  /* a list item, so the browser draws the mark that says it opens and which way it is */
+  .app-nav__summary { display: list-item; min-height: 40px; padding: 10px; border-radius: var(--radius-md); font-size: 14px; line-height: 20px; color: var(--ink-muted); cursor: pointer; }
+  .app-nav__summary:hover { background: var(--hover); color: var(--ink); }
+  .app-nav__summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* the quick search: its button in the bar */
+  .app-search { justify-content: space-between; margin: 0 0 var(--space-3); }
+  .app-search__kbd { margin-left: var(--space-2); color: var(--ink-muted); font-size: 12px; }
+  @media (max-width: 860px) {
+    .app-search { margin: 0 var(--space-2) 0 0; min-height: 44px; }
+    .app-search__kbd { display: none; }
+  }
   .lg-working:not([hidden]) { color: var(--ink-muted); margin-block: var(--space-2); }
   .lg-working:not([hidden])::before {
     content: "";

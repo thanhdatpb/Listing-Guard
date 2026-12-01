@@ -53,14 +53,42 @@ public class ConsoleDashboardController {
         this.mode = mode;
     }
 
-    /** Whether opening the console takes this person to the queue: in the workspace console, a seller who did not choose the home page and did not ask for it. */
-    private boolean opensInQueue(ConsoleUser user, String view) {
+    /** What the person is in the projects (ADR-075); absent while the projects are off. */
+    private org.springframework.beans.factory.ObjectProvider<ConsoleLandingProfile> landing;
+    private boolean boards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setLanding(org.springframework.beans.factory.ObjectProvider<ConsoleLandingProfile> landing,
+                    @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.dashboards.enabled:false}") boolean boards) {
+        this.landing = landing;
+        this.boards = boards;
+    }
+
+    /**
+     * Where opening the console takes this person (ADR-075, extending ADR-058 and ADR-073 §9): in the workspace console, for a person who did not choose the home
+     * page and did not ask for it. A lead starts on the boards, a reviewer on the review queue, a seller on their work. Null: the home page.
+     */
+    private String startsAt(ConsoleUser user, String view) {
         var service = queue == null ? null : queue.getIfAvailable();
         if (service == null || mode == null || !mode.workspace() || view != null) {
-            return false;
+            return null;
         }
         var access = workspaceAccess.getIfAvailable();
-        return access != null && access.actor(user).map(service::opensHere).orElse(false);
+        var actor = access == null ? null : access.actor(user).orElse(null);
+        if (actor == null || actor.role() == ConsoleRole.ADMIN || "HOME".equals(service.startPage(actor))) {
+            return null;
+        }
+        var profiles = landing == null ? null : landing.getIfAvailable();
+        if (profiles != null) {
+            var profile = profiles.of(actor).orElse(null);
+            if (profile == RoleNav.Profile.LEAD && boards && profiles.leads(actor)) {
+                return "/console/workspace/dashboard";
+            }
+            if (profile == RoleNav.Profile.REVIEWER && profiles.reviewsSomewhere(actor)) {
+                return "/console/workspace/review";
+            }
+        }
+        return service.opensHere(actor) ? "/console/workspace/queue" : null;
     }
 
     public ConsoleDashboardController(PlanService plans, ConsoleHomeService home, ReauditService reaudit,
@@ -79,8 +107,9 @@ public class ConsoleDashboardController {
     public String dashboard(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "days", required = false) String days,
                             @RequestParam(name = "view", required = false) String view, Model model, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        if (opensInQueue(user, view)) {
-            return "redirect:/console/workspace/queue";
+        String start = startsAt(user, view);
+        if (start != null) {
+            return "redirect:" + start;
         }
         var card = auditCard == null ? null : auditCard.getIfAvailable();
         if (card != null) {
