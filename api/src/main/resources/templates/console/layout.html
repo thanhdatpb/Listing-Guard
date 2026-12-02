@@ -6,6 +6,9 @@
      them too, before anyone is signed in. "nav" is the sidebar of a signed-in page, "logo" the lockup in its light or dark file.
      No text is written in a template (ADR-028): every sentence is a key of messages.properties and messages_vi.properties. -->
 
+<!-- The title of a page that does not name the product in its own message: with the app frame on (ADR-080) the product's name follows it. -->
+<title th:fragment="pageTitle(text)" th:text="${appShell == true} ? #{app.title(${text}, #{app.name})} : ${text}"></title>
+
 <!-- What every console page puts in its head after the title: icons, the colors of the browser bar, the design tokens and app.css. The
      address of each file carries the hash of the build (BrandAssets), so a long cache never serves an old file. The two theme colors
      are the page ground (--surface-0) of each scheme; BrandTokensInSyncTest holds them equal to tokens.css. -->
@@ -151,7 +154,7 @@
                 <a class="app-nav__link" th:if="${consoleNavigation.policyChanges}" th:href="@{/console/policy-changes}" th:aria-current="${active == 'impact'} ? 'page'"><th:block th:text="#{impact.heading}"></th:block><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use href="#lg-i-impact"/></svg></a>
                 <a class="app-nav__link" th:if="${consoleNavigation.pod}" th:href="@{/console/pod-readiness}" th:aria-current="${active == 'pod'} ? 'page'"><th:block th:text="#{pod.title}"></th:block><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use href="#lg-i-pod"/></svg></a>
             </th:block>
-        </nav><nav class="app-nav app-nav--workspace" th:if="${workspaceMode == true}" th:aria-label="#{nav.aria}">
+        </nav><nav class="app-nav app-nav--workspace" th:if="${workspaceMode == true}" th:unless="${appMenu != null}" th:aria-label="#{nav.aria}">
                 <th:block th:if="${roleNav != null}"><th:block th:replace="~{console/components/nav :: roleMenu(${active})}"></th:block></th:block><th:block th:if="${roleNav == null}">
                 <a class="app-nav__link" th:href="${queueNav == true} ? @{/console(view='home')} : @{/console}" th:aria-current="${active == 'dashboard'} ? 'page'"><th:block th:text="#{nav.dashboard}"></th:block><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use href="#lg-i-home"/></svg></a><th:block th:if="${boardNav == true}"><a class="app-nav__link" th:href="@{/console/workspace/dashboard}" th:aria-current="${active == 'workspace-board'} ? 'page'"><th:block th:text="#{nav.ws.board}"></th:block><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use href="#lg-i-audit"/></svg></a></th:block><th:block th:if="${queueNav == true}"><a class="app-nav__link" th:href="@{/console/workspace/queue}" th:aria-current="${active == 'workspace-queue'} ? 'page'"><th:block th:text="#{nav.ws.queue}"></th:block><span class="lg-chip lg-chip--flag app-nav__count" hidden th:attr="data-queue-badge=@{/console/workspace/queue/badge},data-template=#{nav.ws.queue.count('{n}')},data-failed=#{queue.htmx.failed}"></span><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use href="#lg-i-review"/></svg></a><script type="module" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script></th:block>
                 <p class="app-nav__label" th:text="#{nav.group.workspace}"></p>
@@ -194,7 +197,7 @@
                 <a class="app-nav__link" th:if="${consoleNavigation.pod}" th:href="@{/console/pod-readiness}" th:aria-current="${active == 'pod'} ? 'page'"><th:block th:text="#{pod.title}"></th:block><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use href="#lg-i-pod"/></svg></a>
             </th:block>
                 </th:block>
-        </nav>
+        </nav><th:block th:if="${appMenu != null}"><th:block th:replace="~{console/components/nav :: appMenu(${active})}"></th:block></th:block>
         <div class="app-side__foot">
             <div class="app-account" th:if="${consoleAccount != null}">
                 <span class="app-account__avatar" aria-hidden="true" th:text="${consoleAccount.initial}"></span>
@@ -213,7 +216,7 @@
     </div>
 </header>
 <div th:fragment="themeSwitch" class="app-theme" data-console-theme-controls hidden>
-    <label class="lg-sr-only" for="console-theme" th:text="#{theme.label}"></label>
+    <label class="lg-sr-only" for="console-theme" th:text="${appShell == true} ? #{app.theme.label} : #{theme.label}"></label>
     <select class="lg-select" id="console-theme" data-console-theme-switch>
         <option value="system" th:text="#{theme.system}"></option>
         <option value="light" th:text="#{theme.light}"></option>

@@ -71,6 +71,10 @@
   .app-nav__link[aria-current="page"] { background: var(--brand-subtle); color: var(--brand-text); font-weight: 600; }
   .app-nav__icon { order: -1; width: 18px; height: 18px; }
   .app-nav__count { margin-left: auto; white-space: nowrap; }
+  /* The pages of an entry of the app frame (ADR-080): under it, shown for the entry the reader is in. */
+  .app-nav__tabs { display: flex; flex-direction: column; gap: var(--space-1); padding-left: var(--space-6); }
+  .app-nav__tabs[hidden] { display: none; }
+  .app-nav__link[aria-current="true"] { color: var(--ink); font-weight: 600; }
   .app-side__foot {
     margin-top: auto;
     padding-top: var(--space-3);

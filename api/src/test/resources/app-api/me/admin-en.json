@@ -1,0 +1,186 @@
+{
+  "data" : {
+    "viewer" : {
+      "accountId" : "00000000-0000-4000-8000-00000000e004",
+      "email" : "contract-admin@example.test",
+      "clientRole" : {
+        "code" : "ADMIN",
+        "label" : "Administrator"
+      },
+      "projects" : [ {
+        "id" : "00000000-0000-4000-8000-00000000a000",
+        "name" : "Alpha",
+        "code" : "ALPHA",
+        "enabled" : true,
+        "role" : null
+      }, {
+        "id" : "00000000-0000-4000-8000-00000000b000",
+        "name" : "Beta",
+        "code" : "BETA",
+        "enabled" : true,
+        "role" : null
+      } ]
+    },
+    "nav" : {
+      "home" : "/console",
+      "groups" : [ {
+        "item" : {
+          "code" : "ADMIN",
+          "label" : "Administration"
+        },
+        "href" : "/console/projects",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "PROJECTS",
+            "label" : "Projects"
+          },
+          "href" : "/console/projects",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
+            "code" : "PROJECT_MEMBERS",
+            "label" : "People of a project"
+          },
+          "href" : "/console/project-members",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
+            "code" : "PROJECT_BRANDS",
+            "label" : "Brands"
+          },
+          "href" : "/console/project-brands",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
+            "code" : "ACCOUNTS",
+            "label" : "Accounts and templates"
+          },
+          "href" : "/console/workspace/accounts",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
+            "code" : "IMPORT",
+            "label" : "Import data"
+          },
+          "href" : "/console/workspace/import",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
+            "code" : "WATCHLIST",
+            "label" : "Watchlist"
+          },
+          "href" : "/console/watchlist",
+          "section" : {
+            "code" : "MONITOR",
+            "label" : "Monitoring"
+          }
+        }, {
+          "item" : {
+            "code" : "AUDIT",
+            "label" : "Background audit"
+          },
+          "href" : "/console/workspace/audit",
+          "section" : {
+            "code" : "MONITOR",
+            "label" : "Monitoring"
+          }
+        }, {
+          "item" : {
+            "code" : "POLICY_CHANGES",
+            "label" : "Policy changes"
+          },
+          "href" : "/console/policy-changes",
+          "section" : {
+            "code" : "MONITOR",
+            "label" : "Monitoring"
+          }
+        }, {
+          "item" : {
+            "code" : "POD",
+            "label" : "POD readiness"
+          },
+          "href" : "/console/pod-readiness",
+          "section" : {
+            "code" : "TOOLS",
+            "label" : "Tools"
+          }
+        }, {
+          "item" : {
+            "code" : "STATS",
+            "label" : "Statistics"
+          },
+          "href" : "/console/stats",
+          "section" : {
+            "code" : "FIGURES",
+            "label" : "Figures"
+          }
+        }, {
+          "item" : {
+            "code" : "REPORT",
+            "label" : "Report"
+          },
+          "href" : "/console/report",
+          "section" : {
+            "code" : "FIGURES",
+            "label" : "Figures"
+          }
+        }, {
+          "item" : {
+            "code" : "API_KEYS",
+            "label" : "API keys"
+          },
+          "href" : "/console/api-keys",
+          "section" : {
+            "code" : "SYSTEM",
+            "label" : "System"
+          }
+        }, {
+          "item" : {
+            "code" : "QUICK_CHECK",
+            "label" : "Quick check"
+          },
+          "href" : "/console/check",
+          "section" : {
+            "code" : "LABS",
+            "label" : "Labs"
+          }
+        } ]
+      } ]
+    },
+    "features" : {
+      "workQueue" : true,
+      "listingReview" : true,
+      "dashboards" : true,
+      "demoCatalog" : false
+    },
+    "csrf" : {
+      "headerName" : "X-CSRF-TOKEN",
+      "token" : "<masked>"
+    },
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

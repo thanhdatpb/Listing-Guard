@@ -1,0 +1,51 @@
+{
+  "data" : {
+    "viewer" : {
+      "accountId" : "00000000-0000-4000-8000-00000000e006",
+      "email" : "contract-outsider@example.test",
+      "clientRole" : {
+        "code" : "MEMBER",
+        "label" : "Member"
+      },
+      "projects" : [ ]
+    },
+    "nav" : {
+      "home" : "/console",
+      "groups" : [ {
+        "item" : {
+          "code" : "LISTINGS",
+          "label" : "Listings"
+        },
+        "href" : "/console/workspace",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "LISTINGS",
+            "label" : "All listings"
+          },
+          "href" : "/console/workspace",
+          "section" : null
+        } ]
+      } ]
+    },
+    "features" : {
+      "workQueue" : true,
+      "listingReview" : true,
+      "dashboards" : true,
+      "demoCatalog" : false
+    },
+    "csrf" : {
+      "headerName" : "X-CSRF-TOKEN",
+      "token" : "<masked>"
+    },
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

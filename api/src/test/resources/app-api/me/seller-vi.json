@@ -1,0 +1,115 @@
+{
+  "data" : {
+    "viewer" : {
+      "accountId" : "00000000-0000-4000-8000-00000000e002",
+      "email" : "contract-seller@example.test",
+      "clientRole" : {
+        "code" : "MEMBER",
+        "label" : "Thành viên"
+      },
+      "projects" : [ {
+        "id" : "00000000-0000-4000-8000-00000000a000",
+        "name" : "Alpha",
+        "code" : "ALPHA",
+        "enabled" : true,
+        "role" : {
+          "code" : "SELLER",
+          "label" : "Seller"
+        }
+      } ]
+    },
+    "nav" : {
+      "home" : "/console",
+      "groups" : [ {
+        "item" : {
+          "code" : "MY_WORK",
+          "label" : "Việc của tôi"
+        },
+        "href" : "/console/workspace/queue",
+        "badges" : [ {
+          "code" : "OPEN_WORK",
+          "count" : null,
+          "countPath" : "/console/workspace/queue/badge"
+        } ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "MY_WORK",
+            "label" : "Việc của tôi"
+          },
+          "href" : "/console/workspace/queue",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "REVIEW_NOTICES",
+            "label" : "Thông báo"
+          },
+          "href" : "/console/workspace/notifications",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "LISTINGS",
+          "label" : "Listing"
+        },
+        "href" : "/console/workspace",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "LISTINGS",
+            "label" : "Tất cả listing"
+          },
+          "href" : "/console/workspace",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "LISTING_NEW",
+            "label" : "Tạo mới"
+          },
+          "href" : "/console/workspace/new",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "EXPORT",
+          "label" : "Xuất file"
+        },
+        "href" : "/console/workspace/export",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "EXPORT",
+            "label" : "Xuất"
+          },
+          "href" : "/console/workspace/export",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "EXPORT_CHANGES",
+            "label" : "Thay đổi chưa xuất"
+          },
+          "href" : "/console/workspace/changes",
+          "section" : null
+        } ]
+      } ]
+    },
+    "features" : {
+      "workQueue" : true,
+      "listingReview" : true,
+      "dashboards" : true,
+      "demoCatalog" : false
+    },
+    "csrf" : {
+      "headerName" : "X-CSRF-TOKEN",
+      "token" : "<masked>"
+    },
+    "locale" : "vi",
+    "timeZone" : "Asia/Ho_Chi_Minh"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "vi",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

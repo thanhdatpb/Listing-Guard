@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${title}"></title>
+    <title th:replace="~{console/layout :: pageTitle(${title})}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
@@ -84,7 +84,7 @@
     </section>
 
     <section class="lg-card lg-section" id="queue-start" aria-labelledby="queue-start-heading" th:if="${startPage != null}">
-        <h2 id="queue-start-heading" class="lg-card__title" th:text="#{queue.start.title}"></h2>
+        <h2 id="queue-start-heading" class="lg-card__title" th:text="${appShell == true} ? #{app.queue.start.title} : #{queue.start.title}"></h2>
         <form method="post" th:action="@{/console/workspace/queue/start-page}" class="lg-actions">
             <label><input type="radio" name="start" value="QUEUE" th:checked="${startPage == 'QUEUE'}"> <span th:text="#{queue.start.queue}"></span></label>
             <label><input type="radio" name="start" value="HOME" th:checked="${startPage == 'HOME'}"> <span th:text="#{queue.start.home}"></span></label>

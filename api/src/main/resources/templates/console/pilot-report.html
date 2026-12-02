@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${overview != null} ? #{manager.report} : #{pilot.report}"></title>
+    <title th:replace="~{console/layout :: pageTitle(${overview != null} ? #{manager.report} : #{pilot.report})}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
 <th:block th:if="${overview != null}"><link rel="stylesheet" th:href="@{/console/role-home.css(v=${assetVersion})}">
     <script defer th:src="@{/console/manager-print.js(v=${assetVersion})}"></script></th:block></head>

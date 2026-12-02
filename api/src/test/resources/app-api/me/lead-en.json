@@ -1,0 +1,185 @@
+{
+  "data" : {
+    "viewer" : {
+      "accountId" : "00000000-0000-4000-8000-00000000e001",
+      "email" : "contract-lead@example.test",
+      "clientRole" : {
+        "code" : "MEMBER",
+        "label" : "Member"
+      },
+      "projects" : [ {
+        "id" : "00000000-0000-4000-8000-00000000a000",
+        "name" : "Alpha",
+        "code" : "ALPHA",
+        "enabled" : true,
+        "role" : {
+          "code" : "LEAD",
+          "label" : "Lead"
+        }
+      } ]
+    },
+    "nav" : {
+      "home" : "/console",
+      "groups" : [ {
+        "item" : {
+          "code" : "MY_WORK",
+          "label" : "My work"
+        },
+        "href" : "/console/workspace/queue",
+        "badges" : [ {
+          "code" : "OPEN_WORK",
+          "count" : null,
+          "countPath" : "/console/workspace/queue/badge"
+        } ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "MY_WORK",
+            "label" : "My work"
+          },
+          "href" : "/console/workspace/queue",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "LISTINGS",
+          "label" : "Listings"
+        },
+        "href" : "/console/workspace",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "LISTINGS",
+            "label" : "All listings"
+          },
+          "href" : "/console/workspace",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "LISTING_NEW",
+            "label" : "Create new"
+          },
+          "href" : "/console/workspace/new",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "EXPORT",
+          "label" : "Export"
+        },
+        "href" : "/console/workspace/export",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "EXPORT",
+            "label" : "Export"
+          },
+          "href" : "/console/workspace/export",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "EXPORT_CHANGES",
+            "label" : "Changes not exported"
+          },
+          "href" : "/console/workspace/changes",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "REVIEW",
+          "label" : "Review"
+        },
+        "href" : "/console/workspace/review",
+        "badges" : [ {
+          "code" : "WAITING_REVIEW",
+          "count" : null,
+          "countPath" : "/console/workspace/review/badge"
+        } ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "REVIEW_QUEUE",
+            "label" : "Review queue"
+          },
+          "href" : "/console/workspace/review",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "REVIEW_NOTICES",
+            "label" : "Notifications"
+          },
+          "href" : "/console/workspace/notifications",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "PROJECT_STATUS",
+          "label" : "Project status"
+        },
+        "href" : "/console/workspace/dashboard",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "PROJECT_STATUS",
+            "label" : "Project status"
+          },
+          "href" : "/console/workspace/dashboard",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "SETTINGS",
+          "label" : "Settings"
+        },
+        "href" : "/console/project-members",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "PROJECT_MEMBERS",
+            "label" : "People of a project"
+          },
+          "href" : "/console/project-members",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "PROJECT_BRANDS",
+            "label" : "Brands"
+          },
+          "href" : "/console/project-brands",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "ACCOUNTS",
+            "label" : "Accounts and templates"
+          },
+          "href" : "/console/workspace/accounts",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "RULE_PROFILE",
+            "label" : "Rule profile"
+          },
+          "href" : "/console/rule-profile",
+          "section" : null
+        } ]
+      } ]
+    },
+    "features" : {
+      "workQueue" : true,
+      "listingReview" : true,
+      "dashboards" : true,
+      "demoCatalog" : false
+    },
+    "csrf" : {
+      "headerName" : "X-CSRF-TOKEN",
+      "token" : "<masked>"
+    },
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

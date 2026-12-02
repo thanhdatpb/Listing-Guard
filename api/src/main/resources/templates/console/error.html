@@ -15,7 +15,7 @@
         <p class="lg-auth__lead" role="alert" th:text="${#messages.msg(textKey)}"></p>
         <p class="lg-actions">
             <a class="lg-btn lg-btn--primary" th:href="${path}" th:text="#{page.error.retry}"></a>
-            <a class="lg-btn" th:href="@{/console}" th:text="#{page.error.home}"></a>
+            <a class="lg-btn" th:href="@{/console}" th:text="${appShell == true} ? #{app.page.error.home} : #{page.error.home}"></a>
         </p>
         <p class="lg-auth__note" th:if="${requestId != null}" th:text="#{page.error.request(${requestId})}"></p>
     </div>

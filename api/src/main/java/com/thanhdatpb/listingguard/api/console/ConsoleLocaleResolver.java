@@ -89,7 +89,7 @@ public final class ConsoleLocaleResolver implements LocaleResolver {
         return Optional.empty();
     }
 
-    /** The pages of the console and of its sign-in, as the security chain of the console names them. */
+    /** The pages of the console, of its sign-in and its own JSON ({@code /app-api}, ADR-080), as the security chain of the console names them. */
     static boolean isConsolePath(HttpServletRequest request) {
         String path = request.getRequestURI();
         String context = request.getContextPath();
@@ -99,6 +99,7 @@ public final class ConsoleLocaleResolver implements LocaleResolver {
         if (context != null && !context.isEmpty() && path.startsWith(context)) {
             path = path.substring(context.length());
         }
-        return path.equals("/console") || path.startsWith("/console/") || path.equals("/login") || path.startsWith("/login/");
+        return path.equals("/console") || path.startsWith("/console/") || path.equals("/login") || path.startsWith("/login/")
+                || path.equals("/app-api") || path.startsWith("/app-api/");
     }
 }

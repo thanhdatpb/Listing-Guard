@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{phrase.heading}"></title>
+    <title th:replace="~{console/layout :: pageTitle(#{phrase.heading})}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmx}"></th:block>
     <script th:src="@{/console/phrase-screening.js(v=${assetVersion})}" defer></script>
