@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
+import com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts.Context;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.Progress;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.Run;
@@ -45,6 +46,14 @@ public class AuditRunner {
     private final ReauditBaselines baselines;
     private final AuditProperties properties;
     private final ObjectProvider<AlertService> alerts;
+
+    /** The alerts by project (ADR-077); absent in the legacy mode. */
+    private ObjectProvider<ProjectAlerts> projectAlerts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setProjectAlerts(ObjectProvider<ProjectAlerts> found) {
+        this.projectAlerts = found;
+    }
 
     public AuditRunner(AuditStore store, ListingAuditor auditor, AuditContexts contexts, WorkspaceAccounts accounts, WorkspaceTemplates templates,
                        WorkspaceListings listings, ReauditBaselines baselines, AuditProperties properties, ObjectProvider<AlertService> alerts) {
@@ -144,6 +153,17 @@ public class AuditRunner {
         store.prune(clientId, run.accountId(), properties.keepRuns());
         log.info("Audit run {} of account {} finished: {} audited, {} unchanged, {} failed, {} listings with a new risk{}", run.id(),
                 run.accountId(), done, skipped, failed, end.newRiskListings(), note == null ? "" : ", stopped: " + note);
+        ProjectAlerts byProject = projectAlerts.getIfAvailable();
+        if (byProject != null) {
+            try {
+                // every run, with a new risk or not: a run is also what finds that a risk is gone (ADR-077 §6)
+                byProject.afterRun(clientId, run.accountId());
+            } catch (RuntimeException e) {
+                // the audit is done and stored; the next run or the morning summary catches up
+                log.warn("The alerts of run {} failed ({})", run.id(), e.getClass().getSimpleName());
+            }
+            return;
+        }
         AlertService alert = alerts.getIfAvailable();
         if (alert != null && end.newRiskListings() > 0) {
             try {

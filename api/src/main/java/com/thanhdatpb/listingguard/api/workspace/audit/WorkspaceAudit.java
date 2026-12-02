@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
+import com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.AuditView;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Reason;
@@ -35,6 +36,14 @@ public class WorkspaceAudit {
     private final WorkspaceTemplates templates;
     private final WorkspaceListings listings;
     private final org.springframework.beans.factory.ObjectProvider<AlertService> alerts;
+
+    /** The alerts by project (ADR-077); absent in the legacy mode. */
+    private org.springframework.beans.factory.ObjectProvider<ProjectAlerts> projectAlerts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setProjectAlerts(org.springframework.beans.factory.ObjectProvider<ProjectAlerts> found) {
+        this.projectAlerts = found;
+    }
 
     public WorkspaceAudit(AuditStore store, ListingAuditor auditor, AuditContexts contexts, WorkspaceAccounts accounts, WorkspaceTemplates templates,
                           WorkspaceListings listings, org.springframework.beans.factory.ObjectProvider<AlertService> alerts) {
@@ -121,6 +130,16 @@ public class WorkspaceAudit {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onSaved(WorkspaceEvents.ListingSaved event) {
         auditNow(event.clientId(), event.listingId());
+        ProjectAlerts byProject = projectAlerts.getIfAvailable();
+        if (byProject != null) {
+            try {
+                // ADR-077 §3: the alerts follow the save, and nothing is sent for it
+                byProject.afterSave(event.clientId(), event.listingId());
+            } catch (RuntimeException e) {
+                // the save is done; the next run or the morning summary catches up
+            }
+            return;
+        }
         AlertService alert = alerts.getIfAvailable();
         if (alert != null) {
             try {
