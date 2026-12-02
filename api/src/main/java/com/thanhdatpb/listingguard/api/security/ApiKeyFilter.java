@@ -57,8 +57,10 @@ public final class ApiKeyFilter extends OncePerRequestFilter {
         if (path.startsWith("/brand/")) {
             return true;
         }
+        // /app-api is the console's own JSON: it runs on the console's session, never on a key (ADR-080)
         if (consoleEnabled && (path.equals("/login") || path.startsWith("/login/")
-                || path.equals("/console") || path.startsWith("/console/") || path.equals("/logout"))) {
+                || path.equals("/console") || path.startsWith("/console/") || path.equals("/logout")
+                || path.equals("/app-api") || path.startsWith("/app-api/"))) {
             return true;
         }
         return docsPublic && (path.equals("/swagger-ui.html") || path.startsWith("/swagger-ui/") || path.startsWith("/v3/api-docs"));

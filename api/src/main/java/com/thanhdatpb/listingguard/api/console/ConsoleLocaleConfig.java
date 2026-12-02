@@ -35,7 +35,7 @@ public class ConsoleLocaleConfig {
                         resolver.remember(request, response);
                         return true;
                     }
-                }).addPathPatterns("/console", "/console/**", "/login", "/login/**");
+                }).addPathPatterns("/console", "/console/**", "/login", "/login/**", "/app-api/**");
             }
         };
     }

@@ -8,9 +8,12 @@ import com.thanhdatpb.listingguard.api.console.bulk.BulkProperties;
 import com.thanhdatpb.listingguard.api.image.ImageProperties;
 import com.thanhdatpb.listingguard.api.phrase.PhraseScreeningProperties;
 import com.thanhdatpb.listingguard.api.web.BodyLimitFilter;
+import com.thanhdatpb.listingguard.api.web.ProblemResponses;
 import com.thanhdatpb.listingguard.api.web.RequestIdFilter;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -22,10 +25,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
@@ -125,15 +133,37 @@ public class ApiSecurityConfig {
     @Order(1)
     @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
     public SecurityFilterChain consoleSecurityFilterChain(HttpSecurity http, ConsoleProperties console,
-                                                            com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService accessLogin) throws Exception {
-        http.securityMatcher("/login", "/login/**", "/console", "/console/**", "/logout")
+                                                            com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService accessLogin,
+                                                            ObjectMapper mapper) throws Exception {
+        AccessDeniedHandler pages = new AccessDeniedHandlerImpl();
+        // /app-api (ADR-080) is the console's own JSON: the same session and CSRF rules as the pages, answered with problems instead of redirects
+        http.securityMatcher("/login", "/login/**", "/console", "/console/**", "/logout", "/app-api", "/app-api/**")
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/login", "/login/**").permitAll()
                         .anyRequest().authenticated())
                 .csrf(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId()))
-                .exceptionHandling(exception -> exception.authenticationEntryPoint(
-                        (request, response, authException) -> response.sendRedirect("/login")))
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            if (isAppApi(request)) {
+                                notSignedIn(request, response, mapper);
+                            } else {
+                                response.sendRedirect("/login");
+                            }
+                        })
+                        .accessDeniedHandler((request, response, denied) -> {
+                            if (!isAppApi(request)) {
+                                pages.handle(request, response, denied);
+                            } else if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                                // the CSRF filter runs first: a request with no session is told that, not that its token is missing
+                                notSignedIn(request, response, mapper);
+                            } else if (denied instanceof CsrfException) {
+                                ProblemResponses.write(request, response, mapper, HttpStatus.FORBIDDEN, "csrf",
+                                        "The CSRF token is missing or does not match the session.");
+                            } else {
+                                ProblemResponses.write(request, response, mapper, HttpStatus.FORBIDDEN, "forbidden", "This account may not do that.");
+                            }
+                        }))
                 .logout(logout -> logout.logoutUrl("/logout")
                         .logoutSuccessUrl(console.cloudflareAccessEnabled() ? "/cdn-cgi/access/logout" : "/login?logout")
                         .invalidateHttpSession(true)
@@ -153,8 +183,21 @@ public class ApiSecurityConfig {
         http.securityMatcher("/**")
                 .csrf(csrf -> csrf.ignoringRequestMatchers(ApiSecurityConfig::authenticatedByApiKey))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll());
+                // /app-api belongs to the console chain above. Were that chain gone (the console off) or its matcher changed, nothing of
+                // it may fall through to this open chain (ADR-080 §1.2.2).
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/app-api", "/app-api/**").denyAll()
+                        .anyRequest().permitAll());
         return http.build();
+    }
+
+    private static boolean isAppApi(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return path.equals("/app-api") || path.startsWith("/app-api/");
+    }
+
+    private static void notSignedIn(HttpServletRequest request, HttpServletResponse response, ObjectMapper mapper) throws IOException {
+        ProblemResponses.write(request, response, mapper, HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in to the console first.");
     }
 
     /**
