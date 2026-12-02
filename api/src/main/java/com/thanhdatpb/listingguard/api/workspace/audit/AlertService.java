@@ -107,13 +107,14 @@ public class AlertService {
         // and of their own; with them off an ADMIN is told of every listing, as before
         var rules = projects == null ? null : projects.getIfAvailable();
         Map<UUID, Set<UUID>> runners = rules == null ? null : rules.runners(clientId, people);
+        Map<UUID, Integer> sentToday = store.sentCounts(clientId, today);
         for (ConsoleAccount person : people) {
             boolean admin = runners == null ? person.getRole() == ConsoleRole.ADMIN
                     : runners.values().stream().anyMatch(ids -> ids.contains(person.getId()));
             List<AlertRow> mine = rows.stream().filter(r -> (runners == null ? admin
                     : runners.getOrDefault(r.projectId(), Set.of()).contains(person.getId())) || person.getId().equals(r.ownerId())).toList();
             if (mine.isEmpty() || off.contains(person.getId())
-                    || store.sentOn(clientId, person.getId(), today) >= properties.dailyCap()) {
+                    || sentToday.getOrDefault(person.getId(), 0) >= properties.dailyCap()) {
                 continue;
             }
             List<AlertDigest.Item> items = new ArrayList<>();

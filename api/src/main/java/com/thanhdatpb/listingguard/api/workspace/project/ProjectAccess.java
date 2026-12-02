@@ -99,9 +99,11 @@ public class ProjectAccess {
         Map<UUID, Set<UUID>> runners = new LinkedHashMap<>();
         List<UUID> all = persons.stream().filter(p -> p.getRole() == ConsoleRole.OWNER || p.getRole() == ConsoleRole.ADMIN)
                 .map(com.thanhdatpb.listingguard.api.console.ConsoleAccount::getId).toList();
+        // the leads of every project in one statement, whatever the number of projects (ADR-077 §7)
+        Map<UUID, Set<UUID>> leads = store.leadsByProject(clientId);
         for (Project project : store.projects(clientId)) {
             Set<UUID> ids = new LinkedHashSet<>(all);
-            store.members(clientId, project.id()).stream().filter(m -> m.role() == ProjectRole.LEAD).forEach(m -> ids.add(m.accountId()));
+            ids.addAll(leads.getOrDefault(project.id(), Set.of()));
             runners.put(project.id(), ids);
         }
         return runners;

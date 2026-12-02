@@ -662,9 +662,12 @@ public class AuditStore {
                 + "WHERE workspace_alert_pref.client_id = EXCLUDED.client_id", accountId, clientId, enabled, ts(clock.instant()));
     }
 
-    public int sentOn(UUID clientId, UUID recipientId, LocalDate day) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_alert_log WHERE client_id = ? AND recipient_id = ? AND sent_on = ?", Integer.class,
-                clientId, recipientId, java.sql.Date.valueOf(day));
+    /** How many e-mails each person got on this day, in one statement; a person with none is absent. */
+    public Map<UUID, Integer> sentCounts(UUID clientId, LocalDate day) {
+        Map<UUID, Integer> sent = new HashMap<>();
+        jdbc.query("SELECT recipient_id, COUNT(*) FROM workspace_alert_log WHERE client_id = ? AND sent_on = ? GROUP BY recipient_id",
+                (RowCallbackHandler) rs -> sent.put(rs.getObject(1, UUID.class), rs.getInt(2)), clientId, java.sql.Date.valueOf(day));
+        return sent;
     }
 
     public void logSent(UUID clientId, UUID recipientId, UUID runId, LocalDate day, int listings) {
