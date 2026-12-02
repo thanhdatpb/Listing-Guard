@@ -1,4 +1,9 @@
 listing-guard:
+  # ADR-080 (UI-1): the menu by role, the name "Listing Guard" and the console's own JSON /app-api/me. Off (default): every page is what it was. On, it takes
+  # effect only with the Console, the workspace and the projects on and console.mode=workspace. Read at start-up.
+  app:
+    nav:
+      enabled: ${LISTING_GUARD_APP_NAV_ENABLED:false}
   demo:
     enabled: ${LISTING_GUARD_DEMO_ENABLED:false}
     client-name: ${LISTING_GUARD_DEMO_CLIENT_NAME:demo}
