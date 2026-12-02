@@ -154,6 +154,19 @@ listing-guard:
         batch-delay: ${LISTING_GUARD_WORKSPACE_REVIEW_EMAIL_BATCH_DELAY:PT5M}
         digest-cron: ${LISTING_GUARD_WORKSPACE_REVIEW_EMAIL_DIGEST_CRON:0 0 8 * * *}
     alerts:
+      # ADR-077: legacy (the default: the e-mails of ADR-061 and ADR-066, unchanged) or project (alerts recorded and sent by project; needs the audit and the
+      # projects). Set it back to legacy and restart to roll back. The settings below it are read in both modes and used in project mode.
+      mode: ${LISTING_GUARD_WORKSPACE_ALERTS_MODE:legacy}
+      # Also alert on marks that are only applied for, as "watch", and tell again when they are granted.
+      include-pending: ${LISTING_GUARD_WORKSPACE_ALERTS_INCLUDE_PENDING:false}
+      # A mark that touches more listings of one project in a day than this becomes one group alert for the leads and the owner.
+      group-threshold: ${LISTING_GUARD_WORKSPACE_ALERTS_GROUP_THRESHOLD:20}
+      # The daily summary, read in listing-guard.console.time-zone.
+      digest-cron: ${LISTING_GUARD_WORKSPACE_ALERTS_DIGEST_CRON:0 0 8 * * *}
+      # Days (yyyy-MM-dd, comma separated) that are not working days, beside Saturday and Sunday.
+      holidays: ${LISTING_GUARD_WORKSPACE_ALERTS_HOLIDAYS:}
+      reminder-days: ${LISTING_GUARD_WORKSPACE_ALERTS_REMINDER_DAYS:2}
+      overdue-days: ${LISTING_GUARD_WORKSPACE_ALERTS_OVERDUE_DAYS:5}
       email:
         enabled: ${LISTING_GUARD_WORKSPACE_ALERTS_EMAIL_ENABLED:false}
         # The most e-mails one person gets in a day (UTC); what was not sent stays untold and goes in the next summary.

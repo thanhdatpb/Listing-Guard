@@ -71,7 +71,9 @@ public class WorkspaceDataCommands {
     }
 
     /** The workspace tables in delete order (children first). */
-    static final List<String> TABLES = List.of(
+    public static final List<String> TABLES = List.of(
+            // ADR-077 (V72): what was sent and the false positives before the alerts, the alerts before their groups, all before the listings and the projects
+            "workspace_alert_delivery", "workspace_alert_dismissal", "workspace_alert", "workspace_alert_group",
             // ADR-074 (V71): the counts of the dashboards, before the listings, the accounts and the projects they point to
             "workspace_dashboard_count", "workspace_dashboard_state", "workspace_dashboard_group", "workspace_dashboard_breakdown", "workspace_dashboard_risk",
             // ADR-072 (V69): what people were told, the comments (which point at a round) and the rounds, before the listings, the accounts and the projects
@@ -364,6 +366,10 @@ public class WorkspaceDataCommands {
         if (writeDashboardHistory(clientId, emails, directory)) {
             manifest.put("dashboard_history", "dashboard-history.json");
         }
+        // the trademark alerts by project (ADR-077): the alerts, their groups, what was sent and the false positives
+        if (writeAlerts(clientId, emails, directory)) {
+            manifest.put("alerts", "alerts.json");
+        }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
         log.info("Workspace export of client {}: {} listing rows, {} customization rows, {} template versions", clientId, listingRows,
@@ -596,6 +602,25 @@ public class WorkspaceDataCommands {
             return false;
         }
         Files.writeString(directory.resolve("dashboard-history.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    /** The alerts of the client in {@code alerts.json} (ADR-077): ids, codes, times, marks, the matched words and the reasons typed; people by e-mail. */
+    private boolean writeAlerts(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        int rows = reviewRows(clientId, emails, root, "alerts", "SELECT id, project_id, listing_id, subject_kind, mark_label, phrase, field, level, urgency, "
+                + "mark_status, mark_status_date, status, group_id, opened_at, resolved_at, resolved_by, resolution_note FROM workspace_alert WHERE client_id = ? "
+                + "ORDER BY opened_at, id")
+                + reviewRows(clientId, emails, root, "groups", "SELECT id, project_id, subject_kind, mark_label, opened_on, listing_count FROM workspace_alert_group "
+                        + "WHERE client_id = ? ORDER BY opened_at, id")
+                + reviewRows(clientId, emails, root, "deliveries", "SELECT alert_id, group_id, recipient_id, channel, kind, sent_at FROM workspace_alert_delivery "
+                        + "WHERE client_id = ? ORDER BY id")
+                + reviewRows(clientId, emails, root, "false_positives", "SELECT id, project_id, alert_id, mark_norm, phrase_norm, reason, requested_by, requested_at, "
+                        + "confirmed_by, confirmed_at, rejected_by, rejected_at FROM workspace_alert_dismissal WHERE client_id = ? ORDER BY requested_at, id");
+        if (rows == 0) {
+            return false;
+        }
+        Files.writeString(directory.resolve("alerts.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
         return true;
     }
 
