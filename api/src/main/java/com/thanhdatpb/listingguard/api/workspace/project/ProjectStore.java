@@ -205,6 +205,15 @@ public class ProjectStore {
                         rs.getObject("created_at", OffsetDateTime.class).toInstant()), clientId, projectId);
     }
 
+    /** The leads of every project of the client, by project; a project without one is absent. */
+    public Map<UUID, java.util.Set<UUID>> leadsByProject(UUID clientId) {
+        Map<UUID, java.util.Set<UUID>> leads = new HashMap<>();
+        jdbc.query("SELECT project_id, account_id FROM workspace_project_member WHERE client_id = ? AND role = 'LEAD' ORDER BY account_id", rs -> {
+            leads.computeIfAbsent(rs.getObject(1, UUID.class), id -> new java.util.LinkedHashSet<>()).add(rs.getObject(2, UUID.class));
+        }, clientId);
+        return leads;
+    }
+
     /** The projects a person is in and their role in each. */
     public Map<UUID, ProjectRole> memberships(UUID clientId, UUID accountId) {
         Map<UUID, ProjectRole> roles = new HashMap<>();

@@ -83,7 +83,7 @@ public final class AlertDigest {
     }
 
     /** One line of at most {@code max} characters: control characters and line breaks become a space, runs of white space one space. */
-    static String cell(String text, int max) {
+    public static String cell(String text, int max) {
         if (text == null) {
             return "-";
         }

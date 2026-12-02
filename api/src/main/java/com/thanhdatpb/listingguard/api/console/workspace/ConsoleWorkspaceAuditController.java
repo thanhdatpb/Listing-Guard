@@ -68,6 +68,14 @@ public class ConsoleWorkspaceAuditController {
     private final ConsoleMessages messages;
     private final org.springframework.beans.factory.ObjectProvider<AlertService> alerts;
 
+    /** The alerts by project (ADR-077); absent in the legacy mode. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setProjectAlerts(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> found) {
+        this.projectAlerts = found;
+    }
+
     public ConsoleWorkspaceAuditController(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceListings listings, AuditStore store,
                                            WorkspaceAudit audit, ConsoleAccountRoles roles, ConsoleMessages messages,
                                            org.springframework.beans.factory.ObjectProvider<AlertService> alerts) {
@@ -185,6 +193,7 @@ public class ConsoleWorkspaceAuditController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (store.acknowledge(actor.clientId(), id)) {
+            projectAlerts.ifAvailable(alerts -> alerts.seen(actor.clientId(), id));
             redirect.addFlashAttribute("notice", messages.get("workspace.audit.ack.saved"));
         }
         return "redirect:/console/workspace/listings/" + id;

@@ -38,6 +38,30 @@ Mặc định tắt. Cờ cần bản mã có UI-1, chế độ `LISTING_GUARD_C
    trang Thành viên của project.
 4. Tắt: đặt lại `false` rồi khởi động lại API. Không có dữ liệu nào bị đổi.
 
+## Nhãn mới được cấp, cảnh báo đúng người (ADR-077)
+
+1. Trong `.env.demo`, bỏ dấu `#` ở `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_WORKSPACE_ALERTS_EMAIL_ENABLED=true` (chưa có thì thêm).
+2. Dựng lại: `docker compose --env-file .env.demo up -d --build api`. Chạy lại `demo seed` (script `demo-local.ps1`, không cần `-Reset`) để có project
+   **Beta Demo**. Chờ khoảng một phút cho lượt rà đầu của Beta Demo xong (trang Rà nền): lần rà đầu không có rủi ro mới.
+3. Đưa nhãn hư cấu vào catalog DEMO ở trạng thái đang chờ:
+
+   ```powershell
+   docker compose --env-file .env.demo --profile tools run --rm admin demo catalog add-mark --mark=Vellumquist --status=pending
+   ```
+
+   Sau lượt rà: listing Beta Demo có phát hiện, nhưng **không** có email (chỉ nhãn đã cấp mới cảnh báo).
+4. Cấp nhãn:
+
+   ```powershell
+   docker compose --env-file .env.demo --profile tools run --rm admin demo catalog add-mark --mark=Vellumquist --status=registered
+   ```
+
+5. Xem email trong log: `docker compose --env-file .env.demo logs --tail=200 api`, tìm `Development alert e-mail`. `beta-lead@example.test` và
+   `beta-seller@example.test` nhận ngay cảnh báo của `BETA-001` (đang bán). `BETA-002` (đã xuất, chưa bán) vào bản tóm tắt 08:00; muốn xem ngay thì đặt
+   `LISTING_GUARD_WORKSPACE_ALERTS_DIGEST_CRON` sang vài phút tới rồi khởi động lại API. Người của project khác và tài khoản ADMIN demo không nhận gì.
+
+Lệnh admin có thể không trả lại dấu nhắc sau khi in kết quả (lỗi đã biết của job admin); khi đã thấy dòng `Demo command completed.` thì bấm Ctrl+C.
+
 ## Kịch bản 5 phút
 
 1. Mở **Tổng quan** với tài khoản ADMIN demo. Chọn 30 ngày, chỉ ra băng demo, số listing có lỗi chặn và phần tình trạng dữ liệu.

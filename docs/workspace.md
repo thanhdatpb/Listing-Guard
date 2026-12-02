@@ -201,6 +201,8 @@ Trang chi tiết có khối **Nội dung đã rà**: mỗi trường (tiêu đ�
 
 ### 9.6 Email
 
+> Đây là chế độ `legacy` (mặc định) của `LISTING_GUARD_WORKSPACE_ALERTS_MODE`. Chế độ `project` thay cách gửi này: xem [mục 26](#26-cảnh-báo-trademark-theo-project-adr-077).
+
 Sau mỗi lượt có rủi ro mới, mỗi người nhận **tối đa một email** một lượt: người phụ trách listing nhận listing của mình; **mọi ADMIN** của client nhận tất cả (kể cả listing chưa có người phụ trách) kèm số listing theo tài khoản bán. Bảng `SKU | Tài khoản | Trường | Nhãn | Mức`, một **đoạn ngắn** quanh chỗ khớp, link mở Console. Không bao giờ gửi cả listing, tiêu đề đầy đủ hay mô tả. Mỗi người **tự tắt** trên trang Rà nền. Vượt trần ngày thì không gửi và phần chưa báo vào email lần sau. Gửi bằng SMTP của đăng nhập magic link (`SPRING_MAIL_HOST`, `LISTING_GUARD_CONSOLE_MAIL_FROM`); ứng dụng không khởi động nếu bật email mà thiếu hai biến này (trừ profile `dev`). **Profile `dev` (demo-local) ghi email ra log** như link đăng nhập, và chỉ nên dùng với dữ liệu tổng hợp. Ngôn ngữ email là `LISTING_GUARD_CONSOLE_DEFAULT_LOCALE` (`en` mặc định).
 
 
@@ -1163,3 +1165,65 @@ mặc định `review.required` trong mã **không đổi**.
 - Phạm vi sửa theo từng project.
 - Bảng tổng quan và bảng theo người của bảng điều hành vẫn còn các cột về duyệt.
 - REVIEWER trong một project tắt duyệt chỉ còn quyền xem.
+
+## 26. Cảnh báo trademark theo project (ADR-077)
+
+Mỗi sáng mỗi người biết listing nào của mình vừa bị nhãn mới chạm tới. Phần lõi: bản ghi cảnh báo, người nhận, lịch gửi, cảnh báo nhóm, nhắc quá hạn,
+báo nhầm. **Chưa có màn hình Cảnh báo** (UI-3): trạng thái cảnh báo hiện đi qua service; listing và Kho hiển thị như trước.
+
+### 26.1 Bật và các cờ
+
+Cần kho, Console, rà nền và projects đang bật. Bật `mode=project` mà projects tắt thì ứng dụng không khởi động.
+
+| Biến (`LISTING_GUARD_WORKSPACE_ALERTS_…`) | Mặc định | Nghĩa |
+| --- | --- | --- |
+| `MODE` | `legacy` | `legacy`: email của ADR-061/066 như cũ. `project`: mục này. Đặt lại `legacy` rồi khởi động lại là rollback; bảng V72 nằm yên |
+| `EMAIL_ENABLED` | `false` | công tắc chung của email, dùng cho cả hai chế độ. Tắt thì cảnh báo vẫn được ghi |
+| `EMAIL_DAILY_CAP` | `3` | số email mỗi người một ngày (theo múi giờ console); quá trần thì phần còn lại vào bản tóm tắt |
+| `INCLUDE_PENDING` | `false` | `true`: nhãn đang chờ cũng mở cảnh báo mức "Theo dõi", và được báo lại "Cần sửa ngay" khi được cấp |
+| `GROUP_THRESHOLD` | `20` | một nhãn chạm **hơn** số này listing của một project trong một ngày thì gộp thành một cảnh báo nhóm |
+| `DIGEST_CRON` | `0 0 8 * * *` | giờ bản tóm tắt, đọc theo `LISTING_GUARD_CONSOLE_TIME_ZONE` |
+| `HOLIDAYS` | rỗng | ngày nghỉ `yyyy-MM-dd`, cách nhau dấu phẩy, không tính là ngày làm việc |
+| `REMINDER_DAYS` / `OVERDUE_DAYS` | `2` / `5` | mở quá số ngày làm việc này thì nhắc LEAD một lần / vào "Quá hạn" của CCO |
+
+Email viết bằng `LISTING_GUARD_CONSOLE_DEFAULT_LOCALE` (đặt `vi` để có tiếng Việt). Profile `dev` ghi email ra log, gồm địa chỉ người nhận và đoạn
+trích: chỉ dùng với dữ liệu tổng hợp. Profile khác gửi bằng SMTP và log chỉ ghi id và số đếm.
+
+### 26.2 Khi nào mở, đóng, báo lại
+
+- Mở: lượt rà đánh dấu rủi ro mới (ADR-035) cho một cặp (nhãn hoặc mục watchlist, listing). Nhãn catalog phải là **REGISTERED**. Nhãn chuyển từ đang chờ
+  sang đã cấp giữa hai version catalog cũng mở cảnh báo, với listing đã có từ trước và không đổi từ đó.
+- "Đã xem" trên trang listing, hoặc sửa listing mà phát hiện vẫn còn: **Đang xử lý**.
+- Lần kiểm lại không còn phát hiện: **Đã sửa** (người sửa lấy từ lịch sử). Nhãn hết hiệu lực mà listing không đổi: đóng bởi hệ thống,
+  `resolution_note = mark_ended:catalog=<version>` (khi có ADR-079 sẽ là `mark_ended:lot=N`). Không phát hiện được vì phần trademark không chạy thì **không** đóng.
+- Báo lại một cảnh báo đã đóng bằng báo nhầm hoặc chấp nhận: chỉ khi mức tăng.
+
+### 26.3 Ai nhận gì
+
+| Người | Nhận |
+| --- | --- |
+| Người phụ trách listing (SELLER hoặc LEAD của project, hoặc OWNER) | listing của mình |
+| LEAD | mọi cảnh báo của project mình lead, nhóm theo seller; nhắc quá hạn; cảnh báo nhóm |
+| OWNER (CCO) | tổng hợp **theo project**: số mới, số cần sửa ngay, số quá hạn, không trích listing; cảnh báo nhóm |
+| ADMIN, REVIEWER, người ở project khác | không nhận (ADMIN chỉ nhận theo vai trò trong project) |
+| Listing chưa có người phụ trách (hoặc người đó không còn trong project) | LEAD; không có LEAD thì OWNER |
+
+- **Gửi ngay**: HIGH hoặc ERROR trên listing **đang bán** (`LIVE`), sau lượt rà, khi project không còn lượt rà đang chờ. Lưu listing không gửi gì.
+- **Bản tóm tắt 08:00**: mọi thứ người đó **chưa nhận**, tối đa một bản mỗi ngày.
+- Người đã tắt mail (trang Rà nền) không nhận email; bật lại thì nhận các cảnh báo còn mở.
+- **Báo nhầm**: người thấy cảnh báo gửi yêu cầu; trong lúc chờ cảnh báo vẫn hiện và vẫn tính quá hạn. LEAD hoặc OWNER xác nhận thì bộ
+  (nhãn, cụm từ, project) không báo lại; từ chối thì giữ nguyên.
+
+`workspace purge` xoá và `workspace export` ghi (`alerts.json`) bốn bảng `workspace_alert*` của V72.
+
+### 26.4 Demo: thêm một nhãn mới
+
+`demo seed` (khi kho và projects bật) tạo thêm project hư cấu **Beta Demo**: `beta-lead@example.test`, `beta-seller@example.test`, tài khoản bán và ba
+listing. Lệnh admin đưa một nhãn hư cấu vào **catalog DEMO**:
+
+```text
+demo catalog add-mark --mark=Vellumquist --status=registered|pending [--status-date=yyyy-MM-dd]
+```
+
+Lệnh tạo một version catalog DEMO mới và trỏ workspace demo vào đó; API đang chạy tự rà lại sau tối đa một chu kỳ so ngữ cảnh. Lệnh từ chối mọi client
+không được đánh dấu demo và mọi catalog không phải DEMO; nó không đụng nhật ký activation. Các bước: [docs/demo.md](demo.md).

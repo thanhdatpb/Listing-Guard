@@ -12,7 +12,7 @@ import org.springframework.core.env.Profiles;
  */
 @Configuration
 @AuditEnabled
-@EnableConfigurationProperties({AuditProperties.class, AlertProperties.class})
+@EnableConfigurationProperties({AuditProperties.class, AlertProperties.class, com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlertProperties.class})
 public class WorkspaceAuditConfig {
 
     /**
@@ -30,6 +30,20 @@ public class WorkspaceAuditConfig {
             }
         }
         return new AuditStartupCheck();
+    }
+
+    /** Refuses to start with the alerts by project (ADR-077) and no projects: there would be nobody to tell. */
+    @Bean
+    public ProjectModeCheck workspaceAlertModeCheck(com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlertProperties alerts,
+                                                    Environment environment) {
+        if (alerts.byProject() && !environment.getProperty("listing-guard.workspace.projects.enabled", Boolean.class, false)) {
+            throw new IllegalStateException("listing-guard.workspace.alerts.mode=project needs listing-guard.workspace.projects.enabled=true.");
+        }
+        return new ProjectModeCheck();
+    }
+
+    /** Marker bean: its creation means the check passed. */
+    public static final class ProjectModeCheck {
     }
 
     /** Marker bean: its creation means the check passed. */

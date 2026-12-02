@@ -206,8 +206,12 @@ class WorkspaceRulesTest {
         // V71 (ADR-074) creates the five tables of the dashboards (workspace_*, each with client_id) and adds two nullable columns to the log of exports
         String dashboards = Files.readString(Path.of("src/main/resources/db/migration/V71__workspace_portfolio_dashboards.sql"), StandardCharsets.UTF_8);
         assertThat(dashboards).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements
+        String before = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements
                 + "\n" + review + "\n" + queue + "\n" + dashboards;
+        // V72 (ADR-077) creates the four tables of the alerts by project (workspace_*, each with client_id); it changes no table
+        String alerts = Files.readString(Path.of("src/main/resources/db/migration/V72__workspace_project_alerts.sql"), StandardCharsets.UTF_8);
+        assertThat(alerts).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
