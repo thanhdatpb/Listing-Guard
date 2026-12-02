@@ -501,12 +501,13 @@ docker compose run --rm uspto-convert --input-dir=uspto --output=<name>.jsonl [-
   missing, and a record that cannot be placed, does not replace an earlier one. A mark that is not live in its latest record is
   **left out of the catalog** (not written as inactive: the scanner ignores a mark's status), so a mark that was live and is
   cancelled later disappears, and one that was dead and is revived is written with its later data.
-- **Filters** (`uspto/uspto-convert-filters-2026-11.yaml`, every value `unverified`): `nice_classes` (a record needs at least one;
-  9, 14, 16, 18, 20, 21, 24, 25, 26 and 28 are shipped), `live_status_codes` (the 121 codes the status map sends to `REGISTERED`
+- **Filters** (`uspto/uspto-convert-filters-2026-12.yaml`, every value `unverified`): `nice_classes` (a record needs at least one;
+  9, 14, 16, 18, 20, 21, 24, 25, 26 and 28 are shipped), `live_status_codes` (the 127 codes the status map sends to `REGISTERED`
   or `PENDING`) and `text_only` (a mark without words is dropped). The file is immutable like a ruleset: to change a list, copy
   it to a new file in `catalogs/raw/` with a new `version`, and set `USPTO_FILTERS=file:/catalogs/raw/<file>.yaml` in `.env`
   (`listing-guard.trademark.uspto.filters`). The `include_classes` and `include_status` of the manifest still apply at import,
   after these.
+- **A status code the map does not list** (`status_unmapped:<code>`) is never dropped quietly. The record does not take part in the order and is not written, so a live mark whose only record has such a code would be missing. The report counts them (`statusUnmappedTotal`, `statusUnmapped` by code), the converter logs a warning, and `uspto-sync` ends the run with `needsAttention` (non-zero exit) and names the codes (not the marks). Add the codes to a new version of the status map. `uspto-status-map-2026-12` added 22 codes of the 2023 table (706, 707, 708, 739 `REGISTERED`; 410, 413 `PENDING`; 16 dead codes `CANCELLED`); the next sync after the upgrade converts again once, because the status map is part of the input digest.
 - **Problems and `--strict`.** A file that cannot be read (not well-formed XML, not a daily applications file, another
   `version-no`) is left out whole and listed in the report with its name and the line and column; a record without a serial
   number or a real `transaction-date` is counted and listed with its file and record number (the first 100; the counts are
@@ -518,7 +519,7 @@ docker compose run --rm uspto-convert --input-dir=uspto --output=<name>.jsonl [-
   found. `USPTO_ALLOW_OTHER_VERSION=true` (`listing-guard.trademark.uspto.allow-other-version`) reads it anyway; the output
   is then unchecked against that version.
 - **What is kept.** One record per `case-file`: the serial number is the `source_id`, `mark-identification` the mark, the
-  header `status-code` is mapped through `uspto-status-map-2026-11.yaml` (the 149 codes of Table 1 of the documentation,
+  header `status-code` is mapped through `uspto-status-map-2026-12.yaml` (the 149 codes of Table 1 of the documentation of 2005 plus the 22 codes of the 2023 table, ADR-030;
   `source.status: unverified`), and the `international-code` values from 1 to 45 are the classes. Every record is counted
   once in the report, under the first check it fails, in this order: a record error (`missing_serial`, `invalid_serial`,
   `missing_transaction_date`, `invalid_transaction_date`), a status that carries no status of the mark

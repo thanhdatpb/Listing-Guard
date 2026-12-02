@@ -21,8 +21,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties(prefix = "listing-guard.trademark.uspto")
 public record UsptoConvertProperties(
         @DefaultValue("false") boolean allowOtherVersion,
-        @DefaultValue("classpath:uspto/uspto-status-map-2026-11.yaml") String statusMap,
-        @DefaultValue("classpath:uspto/uspto-convert-filters-2026-11.yaml") String filters,
+        @DefaultValue("classpath:uspto/uspto-status-map-2026-12.yaml") String statusMap,
+        @DefaultValue("classpath:uspto/uspto-convert-filters-2026-12.yaml") String filters,
         @DefaultValue("false") boolean strict,
         @DefaultValue("12000000") int maxDistinctSerials) {
 }

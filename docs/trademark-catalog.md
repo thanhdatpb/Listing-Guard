@@ -34,7 +34,7 @@ catalog cannot be activated as production data. Catalog history and rollback com
    by a later transaction, removed because their latest status is not live, filtered by each reason, written), and prints the
    `sha256` for the manifest. For each serial number only the record with the latest `transaction-date` is kept, whatever the
    order of the files, and only the Nice classes, live status codes and marks with words of a filters file
-   (`uspto-convert-filters-2026-11.yaml`; every value is `unverified`). It reads the XML as a stream, stops on a `version-no`
+   (`uspto-convert-filters-2026-12.yaml`; every value is `unverified`). It reads the XML as a stream, stops on a `version-no`
    other than 2.0, and without `--strict` leaves a file it cannot read out and ends `INCOMPLETE`. It is unverified against
    real data, and a daily file holds changes only ([ADR-009](adr/ADR-009-trademark-risk-scanner.md), PR A2c).
 2. **Describe it in `catalogs/manifest.yaml`:** a `version` label, `file`, `format_version: jsonl-1`, `source_name`,

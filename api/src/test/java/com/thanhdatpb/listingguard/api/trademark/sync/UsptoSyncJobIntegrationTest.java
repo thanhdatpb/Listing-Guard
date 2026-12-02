@@ -245,6 +245,35 @@ class UsptoSyncJobIntegrationTest {
     }
 
     @Test
+    void aStatusCodeTheMapDoesNotListNeedsAttentionAndIsNamed() throws IOException {
+        loadBackfile();
+        day("day1", "apc260105.zip",
+                UsptoSyncTestFiles.caseFile("90000008", "20260105", "Silvermoor", "4000", "999", "025"),
+                live("90000009", "20260105", "Flintwave"));
+
+        Result result = offline().run(inputDir("inbox/day1"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(result.needsAttention()).as("a code nobody mapped is never dropped quietly").isTrue();
+        assertThat(result.notes()).anyMatch(note -> note.contains("999 x1") && note.contains("status map"));
+        assertThat(result.notes()).noneMatch(note -> note.contains("Silvermoor"));
+        assertThat(marks(result.catalogVersion())).contains("Flintwave").doesNotContain("Silvermoor");
+    }
+
+    @Test
+    void aSectionSeventyOneRegistrationIsInTheCatalogAndNeedsNoAttention() throws IOException {
+        loadBackfile();
+        day("day1", "apc260105.zip",
+                UsptoSyncTestFiles.caseFile("90000008", "20260105", "Silvermoor", "4000", "706", "025"));
+
+        Result result = offline().run(inputDir("inbox/day1"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(result.needsAttention()).isFalse();
+        assertThat(marks(result.catalogVersion())).contains("Silvermoor");
+    }
+
+    @Test
     void dailyFilesWithoutABackfileAreBlocked() throws IOException {
         day("day1", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
 

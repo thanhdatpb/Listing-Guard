@@ -119,6 +119,27 @@ public record ConversionReport(
         return filtered.values().stream().mapToLong(Long::longValue).sum();
     }
 
+    /**
+     * The status codes the map does not list, with the number of records that carried each (a code that is not three
+     * digits is {@code missing} or {@code invalid}). Such a record does not take part in the order and is never written, so
+     * a live mark whose only record carries one of them is left out of the catalog; a run that sees any needs the
+     * operator, who adds the code to a new version of the status map.
+     */
+    public Map<String, Long> unmappedStatusCodes() {
+        Map<String, Long> unmapped = new TreeMap<>();
+        String prefix = UsptoCatalogConverter.STATUS_UNMAPPED;
+        filtered.forEach((reason, count) -> {
+            if (reason.startsWith(prefix)) {
+                unmapped.put(reason.substring(prefix.length()), count);
+            }
+        });
+        return Collections.unmodifiableMap(unmapped);
+    }
+
+    public long unmappedStatusTotal() {
+        return unmappedStatusCodes().values().stream().mapToLong(Long::longValue).sum();
+    }
+
     public long filesFailed() {
         return files.stream().filter(f -> f.status() == FileStatus.FAILED).count();
     }
@@ -160,6 +181,8 @@ public record ConversionReport(
         json.put("distinctSerials", distinctSerials);
         json.put("ignoredClassCodes", ignoredClassCodes);
         json.put("filtered", filtered);
+        json.put("statusUnmappedTotal", unmappedStatusTotal());
+        json.put("statusUnmapped", unmappedStatusCodes());
         json.put("errors", errors);
         json.put("deadByStatus", deadByStatus);
         List<Map<String, Object>> detailJson = new ArrayList<>();

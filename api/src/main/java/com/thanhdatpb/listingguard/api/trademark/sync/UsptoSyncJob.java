@@ -909,6 +909,7 @@ public class UsptoSyncJob {
         state.note("Converted: " + report.recordsRead() + " records read, " + report.recordsWritten() + " written, "
                 + report.superseded() + " replaced by a later transaction, " + report.deadRemoved() + " no longer live, "
                 + report.filteredTotal() + " filtered.");
+        noteUnmappedStatusCodes(report, state);
 
         Files.writeString(catalogDir.resolve(CatalogManifest.FILE_NAME), manifest(label, file, report.outputSha256(),
                 dataDate, statusMap, filters), StandardCharsets.UTF_8);
@@ -917,6 +918,28 @@ public class UsptoSyncJob {
         state.note("Imported catalog version " + imported.catalog().version() + " (" + imported.outcome() + ", "
                 + imported.counts().loaded() + " entries).");
         return new Converted(imported.catalogVersionId(), imported.catalog().version(), report);
+    }
+
+    /**
+     * A status code the map does not list is never dropped quietly: the records that carry it are not written, so a live
+     * mark whose only record has such a code would be missing from the catalog. The run goes on (the catalog is still the
+     * best one there is) but ends as needing the operator, who adds the codes to a new version of the status map.
+     */
+    private static void noteUnmappedStatusCodes(ConversionReport report, RunState state) {
+        Map<String, Long> unmapped = report.unmappedStatusCodes();
+        if (unmapped.isEmpty()) {
+            return;
+        }
+        List<String> shown = new ArrayList<>();
+        unmapped.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .limit(LISTED_NAMES).forEach(e -> shown.add(e.getKey() + " x" + e.getValue()));
+        String more = unmapped.size() > shown.size() ? " and " + (unmapped.size() - shown.size()) + " more" : "";
+        state.attention = report.unmappedStatusTotal() + " record(s) carry " + unmapped.size() + " status code(s) that the "
+                + "status map does not list (" + String.join(", ", shown) + more + "). They were not written, so a live mark "
+                + "whose only record has such a code is missing from this catalog. Add the codes to a new version of the "
+                + "status map (uspto-status-map) and run again.";
+        state.warn(state.attention);
     }
 
     /** The manifest of one catalog the sync made: the {@code sources:} form with the key {@code uspto}. */
