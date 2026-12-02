@@ -16,6 +16,22 @@
     <script type="module" th:if="${queueNav == true or roleNav.counts()}" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
 </th:block>
 
+<!-- The menu of the app frame (ADR-080 §3), printed from AppNav while listing-guard.app.nav.enabled is on: one entry for each of the reader's kinds of work, and
+     under an entry the pages of its group. Every page of every entry is in the document (so the quick search offers them all); those of the entry the reader is
+     in are shown. An entry with one page lists none. -->
+<th:block th:fragment="appMenu(active)">
+    <nav class="app-nav app-nav--workspace app-nav--role" th:aria-label="#{app.nav.aria}" th:with="here=${appMenu.at(active)}">
+        <th:block th:each="group : ${appMenu.nav().groups()}" th:with="inside=${group.item().code() == here.group()},many=${group.tabs().size() > 1}">
+            <a class="app-nav__link" th:href="${group.href()}" th:aria-current="${inside ? (many ? 'true' : 'page') : null}"><th:block th:text="${group.item().label()}"></th:block><th:block th:each="badge : ${group.badges()}"><span class="lg-chip lg-chip--flag app-nav__count" hidden th:if="${badge.countPath() != null}" th:attr="data-queue-badge=${badge.countPath()},data-template=${#messages.msg(appMenu.countKey(badge.code()), '{n}')},data-failed=#{queue.htmx.failed}"></span><span class="lg-chip lg-chip--flag app-nav__count" th:if="${badge.count() != null}" th:text="${#messages.msg(appMenu.countKey(badge.code()), badge.count())}"></span></th:block><svg class="lg-icon app-nav__icon" aria-hidden="true" focusable="false"><use th:attr="href=${'#' + appMenu.icon(group.item().code())}"/></svg></a>
+            <div class="app-nav__tabs" th:if="${many}" th:hidden="${!inside}"><th:block th:each="tab, it : ${group.tabs()}" th:with="heading=${tab.section()},previous=${it.index > 0 ? group.tabs()[it.index - 1].section() : null}">
+                <p class="app-nav__label" th:if="${heading != null and (previous == null or previous.code() != heading.code())}" th:text="${heading.label()}"></p>
+                <a class="app-nav__link app-nav__link--tab" th:href="${tab.href()}" th:aria-current="${tab.item().code() == here.tab() ? 'page' : null}" th:text="${tab.item().label()}"></a></th:block>
+            </div>
+        </th:block>
+    </nav>
+    <script type="module" th:if="${queueNav == true or appMenu.asksCounts()}" th:src="@{/console/js/queue.js(v=${assetVersion})}"></script>
+</th:block>
+
 <!-- The quick search: a button in the bar and a dialog. palette.js lists the pages from the menu of this very document (so they are the pages this person is offered), the
      commands below, and asks the server for the listings the person may see. Ctrl+K or Cmd+K opens it. -->
 <th:block th:fragment="palette">

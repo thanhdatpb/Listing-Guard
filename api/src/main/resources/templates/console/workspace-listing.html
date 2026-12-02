@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${listing.sku()}"></title>
+    <title th:replace="~{console/layout :: pageTitle(${listing.sku()})}"></title>
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <th:block th:replace="~{console/layout :: htmxCached}"></th:block>
     <link rel="stylesheet" th:href="@{/console/css/pages/workspace-listing.css(v=${assetVersion})}">

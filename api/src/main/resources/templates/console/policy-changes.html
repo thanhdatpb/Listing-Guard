@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{impact.heading}"></title>
+    <title th:replace="~{console/layout :: pageTitle(#{impact.heading})}"></title>
     <script th:src="@{/console/policy-changes.js(v=${assetVersion})}" defer></script>
     <th:block th:replace="~{console/layout :: head}"></th:block>
 </head>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><title th:text="#{workspace.title}"></title></head>
+<head><meta charset="UTF-8"><title th:replace="~{console/layout :: pageTitle(#{workspace.title})}"></title></head>
 <body>
 <!-- The parts of the list by family (ADR-069 §2), taken into the list page by workspace.html: the header row, a row for each family (or for each listing that is not a family),
      and the rows of the children of one family, which htmx brings under a family when a person opens it. A family row says what the family is as a whole: the parent, the

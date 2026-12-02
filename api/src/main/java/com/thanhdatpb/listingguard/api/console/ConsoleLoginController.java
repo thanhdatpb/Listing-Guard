@@ -40,16 +40,26 @@ public class ConsoleLoginController {
         this.messages = messages;
     }
 
+    /** The app frame of ADR-080: with it on, the sign-in page names the product where it said "console". */
+    private boolean appShell;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setAppShell(org.springframework.beans.factory.ObjectProvider<AppNavAdvice> frame) {
+        this.appShell = frame.getIfAvailable() != null;
+    }
+
     @GetMapping("/login")
     public String login(Model model, @RequestParam(required = false) String logout,
                         @RequestParam(required = false) String access, HttpServletResponse response) {
         boolean denied = "denied".equals(access);
         if (denied) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            model.addAttribute("error", messages.get("login.error.accessdenied"));
+            model.addAttribute("error", messages.get(appShell ? "app.login.error.accessdenied" : "login.error.accessdenied"));
         }
         if (properties.cloudflareAccessEnabled() && !properties.magicLinkEnabled()) {
-            if (logout != null && !denied) model.addAttribute("message", messages.get("login.message.signedout.access"));
+            if (logout != null && !denied) {
+                model.addAttribute("message", messages.get(appShell ? "app.login.message.signedout.access" : "login.message.signedout.access"));
+            }
             model.addAttribute("accessLogin", true);
             model.addAttribute("accessAvailable", true);
             return "console/login";

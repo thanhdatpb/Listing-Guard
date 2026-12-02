@@ -27,10 +27,15 @@ public class ConsoleErrorPage {
     private final SpringTemplateEngine templates;
     private final String assetVersion;
 
-    public ConsoleErrorPage(ConsoleMode mode, SpringTemplateEngine templates, com.thanhdatpb.listingguard.api.brand.BrandAssets assets) {
+    /** The app frame of ADR-080: this page is rendered outside the controller advices, so it asks for itself. */
+    private final org.springframework.beans.factory.ObjectProvider<AppNavAdvice> frame;
+
+    public ConsoleErrorPage(ConsoleMode mode, SpringTemplateEngine templates, com.thanhdatpb.listingguard.api.brand.BrandAssets assets,
+                            org.springframework.beans.factory.ObjectProvider<AppNavAdvice> frame) {
         this.mode = mode;
         this.templates = templates;
         this.assetVersion = assets.version();
+        this.frame = frame;
     }
 
     /** The page for this request, or empty when the answer stays the problem of the API. */
@@ -50,6 +55,7 @@ public class ConsoleErrorPage {
         WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(request.getServletContext()).buildExchange(request, response),
                 locale);
         context.setVariable("assetVersion", assetVersion);
+        context.setVariable("appShell", frame.getIfAvailable() != null);
         context.setVariable("status", String.valueOf(status.value()));
         // 403 and 404 say the same sentence on purpose: a page that is not yours reads like one that does not exist
         boolean missing = status.value() == 404 || status.value() == 403;
