@@ -50,10 +50,15 @@ final class FakeOdpServer implements AutoCloseable {
     private final Map<String, String> redirects = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> sinceBehaviour = new ConcurrentHashMap<>();
     private volatile String listingOverride;
+    private final Map<String, AtomicInteger> apiFiles = new ConcurrentHashMap<>();
+    private final AtomicInteger inFlight = new AtomicInteger();
+    private final AtomicInteger maxInFlight = new AtomicInteger();
 
     FakeOdpServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/api/v1/datasets/products/", this::product);
+        // the documented download path answers with a 302 to the "signed" address, as the ODP does (public documentation)
+        server.createContext("/api/v1/datasets/products/files/", this::apiFile);
         server.createContext("/files/", this::file);
         server.start();
     }
@@ -126,6 +131,40 @@ final class FakeOdpServer implements AutoCloseable {
                     + "\",\"productFileBag\":{\"fileDataBag\":[" + files + "]}}]}";
         }
         send(exchange, 200, body.getBytes(StandardCharsets.UTF_8), null);
+    }
+
+    private void apiFile(HttpExchange exchange) throws IOException {
+        record(exchange);
+        String path = exchange.getRequestURI().getPath().substring("/api/v1/datasets/products/files/".length());
+        String name = path.substring(path.indexOf('/') + 1);
+        apiFiles.computeIfAbsent(name, n -> new AtomicInteger()).incrementAndGet();
+        enter();
+        try {
+            exchange.getResponseHeaders().add("Location", baseUrl() + "/files/" + name);
+            send(exchange, 302, new byte[0], null);
+        } finally {
+            leave();
+        }
+    }
+
+    /** Requests of the API file path of {@code name} (each is one download request in the ODP's own count). */
+    int apiDownloads(String name) {
+        AtomicInteger count = apiFiles.get(name);
+        return count == null ? 0 : count.get();
+    }
+
+    private void enter() {
+        int now = inFlight.incrementAndGet();
+        maxInFlight.accumulateAndGet(now, Math::max);
+    }
+
+    private void leave() {
+        inFlight.decrementAndGet();
+    }
+
+    /** The most requests this server ever served at the same time. */
+    int maxConcurrent() {
+        return maxInFlight.get();
     }
 
     private void file(HttpExchange exchange) throws IOException {

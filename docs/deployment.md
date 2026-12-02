@@ -656,6 +656,13 @@ and adds the foreign key from an activation to its run. Nothing changes for a de
   versions it made beyond `keep-versions` (3). It needs `listing-guard.trademark.uspto.sync.catalog.license`
   (`USPTO_SYNC_LICENSE`). Options: `--input-dir`, `--backfile`, `--backfile-through`, `--no-activate`, `--force-activate`,
   `--ignore-file` with `--reason`, `--max-files`, `--dry-run`.
+- **The ODP key and the daily files** (ADR-079): [trademark-odp-key.md](trademark-odp-key.md) (in Vietnamese) is the runbook: who
+  holds the key, `uspto-odp-check` (a one-shot profile and compose service that lists the latest daily files, downloads the smallest,
+  reads it and prints the counts by event, writing nothing to the database), and the settings. `sync.hf-base=true`
+  (`USPTO_SYNC_HF_BASE`, off) makes the job only fetch and store the daily files after the served base's `source_date` and convert
+  nothing yet. The client follows the public ODP documentation (header `X-API-KEY`; a 302 to a signed address that lives about 5
+  seconds, followed at once and never kept; one call at a time; `min-interval` 3 s; at most `max-downloads-per-file` 15 downloads
+  of one file; 401 and 403 stop the run) and is **unverified against the real API**.
 - Rolling back the migrations (only before the sync was used): `DROP TABLE uspto_sync_file; ALTER TABLE
   trademark_catalog_activation DROP CONSTRAINT fk_trademark_catalog_activation_sync_run; DROP TABLE uspto_sync_run;
   DROP TABLE trademark_catalog_activation; DROP FUNCTION trademark_catalog_activation_append_only();` and delete the two rows of

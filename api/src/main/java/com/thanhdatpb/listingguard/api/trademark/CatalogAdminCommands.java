@@ -33,10 +33,15 @@ public class CatalogAdminCommands {
 
     private final CatalogActivations activations;
     private final TrademarkCatalogLock lock;
+    private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle>
+            keyIdle;
 
-    public CatalogAdminCommands(CatalogActivations activations, TrademarkCatalogLock lock) {
+    public CatalogAdminCommands(CatalogActivations activations, TrademarkCatalogLock lock,
+            org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle>
+                    keyIdle) {
         this.activations = activations;
         this.lock = lock;
+        this.keyIdle = keyIdle;
     }
 
     /**
@@ -88,6 +93,10 @@ public class CatalogAdminCommands {
         }
         out.println("The activation log decides what is served only where listing-guard.trademark.activation.follow is "
                 + "true (TRADEMARK_FOLLOW_ACTIVATION); elsewhere listing-guard.trademark.catalog-version does.");
+        com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle idle = keyIdle.getIfAvailable();
+        if (idle != null) {
+            idle.warning().ifPresent(text -> out.println("WARNING: " + text));
+        }
     }
 
     private void activate(String version, String note, PrintStream out) {

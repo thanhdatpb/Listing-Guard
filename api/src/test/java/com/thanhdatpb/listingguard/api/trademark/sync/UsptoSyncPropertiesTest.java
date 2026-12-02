@@ -27,7 +27,12 @@ class UsptoSyncPropertiesTest {
         assertThat(properties.download().enabled()).isFalse();
         assertThat(properties.download().hasKey()).isFalse();
         assertThat(properties.download().baseUrl()).startsWith("https://");
-        assertThat(properties.download().allowedHosts()).containsExactly("api.uspto.gov");
+        assertThat(properties.download().allowedHosts()).containsExactly("api.uspto.gov", "*.uspto.gov", "*.amazonaws.com",
+                "*.cloudfront.net");
+        assertThat(properties.download().minInterval()).isEqualTo(java.time.Duration.ofSeconds(3));
+        assertThat(properties.download().maxDownloadsPerFile()).isEqualTo(15);
+        assertThat(properties.download().useListedUri()).isFalse();
+        assertThat(properties.hfBase()).isFalse();
         assertThat(properties.keepVersions()).isEqualTo(3);
         assertThat(properties.requireBackfile()).isTrue();
         assertThat(properties.catalog().license()).as("the operator must state the terms").isEmpty();

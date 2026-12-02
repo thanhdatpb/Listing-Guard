@@ -1,0 +1,4 @@
+# Profile for the one-shot ODP check (docs/trademark-odp-key.md): no web server, the process ends when the check ends.
+spring:
+  main:
+    web-application-type: none

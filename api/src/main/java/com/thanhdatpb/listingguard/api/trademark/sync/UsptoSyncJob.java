@@ -311,6 +311,9 @@ public class UsptoSyncJob {
             return Outcome.of(RunStatus.FAILED, "The download stopped: " + state.stopped + " Files fetched before it are "
                     + "kept; the next run continues.", true);
         }
+        if (properties.hfBase()) {
+            return hfBaseOutcome(state);
+        }
         Inputs inputs = inputs(state, true);
         if (inputs.blocked() != null) {
             return Outcome.of(RunStatus.BLOCKED, inputs.blocked(), true);
@@ -342,6 +345,44 @@ public class UsptoSyncJob {
         prune(versionId, state);
         reportSuperseded(inputs.through(), state);
         return outcome;
+    }
+
+    // --- the Hugging Face base plus daily files (ADR-079) ---
+
+    /**
+     * The last day the served catalog covers when that catalog is the Hugging Face base: its {@code source_date}, or
+     * {@code sync.daily-from} minus a day when that is set (the operator's word wins). Daily files up to this day are
+     * already in the base.
+     */
+    private LocalDate hfBaseThrough() {
+        if (!properties.dailyFrom().isBlank()) {
+            return dailyFrom().minusDays(1);
+        }
+        return activations.current().map(Activation::catalogVersionId).flatMap(id -> id == null ? Optional.empty()
+                        : activations.find(id)).map(CatalogVersion::sourceDate)
+                .orElseThrow(() -> new IllegalArgumentException("sync.hf-base is on but no catalog is served and "
+                        + "sync.daily-from is empty: set daily-from to the first day after the base (the day after the "
+                        + "data of the Hugging Face build)."));
+    }
+
+    /**
+     * {@code sync.hf-base}: the job fetched or registered the daily files after the base, and stops there. Nothing is
+     * converted or imported: the served catalog stays the Hugging Face base until the lots of ADR-079 read these files.
+     */
+    private Outcome hfBaseOutcome(RunState state) {
+        LocalDate through = hfBaseThrough();
+        List<SyncFile> after = store.files(Kind.DAILY).stream().filter(f -> f.dataDate().isAfter(through)).toList();
+        long stored = after.stream().filter(f -> f.status() == FileStatus.STORED).count();
+        List<SyncFile> missing = after.stream().filter(f -> NOT_YET.contains(f.status())).toList();
+        boolean attention = state.attention != null || !missing.isEmpty();
+        if (!missing.isEmpty()) {
+            state.warn(missing.size() + " daily file(s) after " + through + " are not stored yet: " + missing.stream()
+                    .limit(LISTED_NAMES).map(f -> f.name() + " (" + f.status() + (f.error() == null ? "" : ": " + f.error())
+                            + ")").collect(java.util.stream.Collectors.joining("; ")));
+        }
+        return Outcome.of(RunStatus.NO_CHANGE, "Hugging Face base mode: " + stored + " daily file(s) after " + through
+                + " are stored, " + state.added + " of them new in this run; nothing is converted or imported, the served "
+                + "catalog is unchanged (ADR-079).", attention);
     }
 
     // --- ignoring a file ---
@@ -413,6 +454,14 @@ public class UsptoSyncJob {
         }
         if (others > 0) {
             notes.add(others + " file(s) in the folder are neither .zip nor .xml and are not read.");
+        }
+        long folders;
+        try (Stream<Path> list = Files.list(input)) {
+            folders = list.filter(Files::isDirectory).count();
+        }
+        if (folders > 0) {
+            notes.add(folders + " sub-folder(s) in the folder are not read; a file in one is registered by "
+                    + "--input-dir=<that sub-folder>.");
         }
         if (!problems.isEmpty()) {
             throw new IllegalArgumentException("These files cannot be registered as " + (kind == Kind.DAILY ? "daily"
@@ -569,6 +618,14 @@ public class UsptoSyncJob {
         }
         int budget = state.options.maxFiles() != null ? state.options.maxFiles()
                 : properties.download().maxFilesPerRun();
+        store.lastDownloadRunEnd().ifPresent(last -> {
+            long idleDays = java.time.Duration.between(last, clock.instant()).toDays();
+            if (idleDays >= properties.download().keyIdleWarning().toDays()) {
+                state.warn("The ODP key was not used for " + idleDays + " days before this run (the last download run ended "
+                        + last + "); a key unused for 90 days is deleted. If the next request is refused with 401 or 403, "
+                        + "get a new key (docs/trademark-odp-key.md).");
+            }
+        });
         try {
             if (state.options.backfile()) {
                 downloadBackfile(state, budget, record);
@@ -625,7 +682,7 @@ public class UsptoSyncJob {
 
     private void downloadDaily(RunState state, int budget, boolean record) throws IOException, DownloadException {
         UsptoSyncProperties.Download settings = properties.download();
-        LocalDate through = activeBackfile().map(BackfileSet::through).orElse(null);
+        LocalDate through = properties.hfBase() ? hfBaseThrough() : activeBackfile().map(BackfileSet::through).orElse(null);
         if (through == null) {
             if (properties.requireBackfile()) {
                 state.warn("No complete backfile set is stored, so no daily file is downloaded; load a backfile first "
@@ -708,6 +765,15 @@ public class UsptoSyncJob {
                 state.warn("max-files-per-run reached; the next run continues with " + (wanted.size() - i)
                         + " more file(s).");
                 return;
+            }
+            int cap = properties.download().maxDownloadsPerFile();
+            if (row.attempts() >= cap) {
+                state.attention = row.name() + " was asked for " + row.attempts() + " times already (limit "
+                        + "download.max-downloads-per-file " + cap + "; the ODP allows 20 downloads of one file a year per "
+                        + "key). It is not asked for again by this job; download it by hand and register it with "
+                        + "--input-dir (docs/trademark-odp-key.md).";
+                state.warn(state.attention);
+                continue;
             }
             left--;
             RemoteFile file = remote.getOrDefault(row.name(),

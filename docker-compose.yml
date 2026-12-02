@@ -326,6 +326,31 @@ services:
       LISTING_GUARD_TRADEMARK_USPTO_SYNC_CATALOG_LICENSE: ${USPTO_SYNC_LICENSE:-}
       LISTING_GUARD_TRADEMARK_USPTO_SYNC_KEEP_VERSIONS: ${USPTO_SYNC_KEEP_VERSIONS:-3}
       LISTING_GUARD_TRADEMARK_USPTO_SYNC_DOWNLOAD_ENABLED: ${USPTO_SYNC_DOWNLOAD_ENABLED:-false}
+      # true: the served catalog is the Hugging Face base; the job only fetches and stores the daily files after it (ADR-079)
+      LISTING_GUARD_TRADEMARK_USPTO_SYNC_HF_BASE: ${USPTO_SYNC_HF_BASE:-false}
+      LISTING_GUARD_USPTO_ODP_API_KEY: ${LISTING_GUARD_USPTO_ODP_API_KEY:-}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/catalogs/raw/uspto-sync.override.yml
+    volumes:
+      - ./catalogs/raw:/catalogs/raw
+
+  # The one command to run when the ODP key exists (docs/trademark-odp-key.md): lists the latest daily files, downloads the
+  # smallest into catalogs/raw/odp-check/daily, checks it, reads it and prints the counts by event. It writes nothing to the
+  # database or the catalog. Exit code 0 when every step worked. The ODP paths and names are UNVERIFIED; this checks them.
+  #   docker compose --profile uspto-odp-check run --rm uspto-odp-check
+  uspto-odp-check:
+    image: listing-guard-api:dev
+    profiles: ["uspto-odp-check"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["--out-dir=/catalogs/raw/odp-check/daily"]
+    environment:
+      SPRING_PROFILES_ACTIVE: uspto-odp-check
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-listingguard}
+      DB_USER: ${POSTGRES_USER:-listingguard}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-listingguard}
+      CATALOGS_DIR: /catalogs
+      LISTING_GUARD_TRADEMARK_USPTO_FILTERS: ${USPTO_FILTERS:-classpath:uspto/uspto-convert-filters-2026-11.yaml}
       LISTING_GUARD_USPTO_ODP_API_KEY: ${LISTING_GUARD_USPTO_ODP_API_KEY:-}
       SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/catalogs/raw/uspto-sync.override.yml
     volumes:

@@ -27,6 +27,9 @@ import org.springframework.util.unit.DataSize;
  * @param backfileNamePattern the whole name of a backfile file; the date groups give the last day covered, an optional
  *                            {@code part} group the part number (parts must then run from 1 without a gap)
  * @param dailyFrom           without a backfile ({@code require-backfile=false} only): the first day to list; empty for none
+ * @param hfBase              the served catalog is the Hugging Face base (ADR-030) and this job only fetches and stores the
+ *                            daily files that come after the base's last day (ADR-079); it needs no backfile, converts and
+ *                            imports nothing yet, and ends with {@code NO_CHANGE}. Off by default: the job is as it was
  */
 @ConfigurationProperties(prefix = "listing-guard.trademark.uspto.sync")
 public record UsptoSyncProperties(
@@ -41,6 +44,7 @@ public record UsptoSyncProperties(
         @DefaultValue(DEFAULT_DAILY_PATTERN) String dailyNamePattern,
         @DefaultValue(DEFAULT_BACKFILE_PATTERN) String backfileNamePattern,
         @DefaultValue("") String dailyFrom,
+        @DefaultValue("false") boolean hfBase,
         @DefaultValue Archive archive,
         @DefaultValue Catalog catalog,
         @DefaultValue Download download) {
@@ -134,6 +138,20 @@ public record UsptoSyncProperties(
      * The download from the ODP Bulk Datasets API, off by default and unverified (ADR-009, PR A2d, Decision 5).
      *
      * @param apiKey the key, only from {@code LISTING_GUARD_USPTO_ODP_API_KEY}; sent only to the host of {@code baseUrl}
+     * @param allowedHosts the hosts a request or a redirect may use; an entry {@code *.example.com} also allows every
+     *                     sub-domain. The ODP answers a file request with a 302 to a <b>signed</b> address that lives about
+     *                     5 seconds, on a host the public documentation does not name (unverified), so the defaults allow
+     *                     the USPTO's own domain and the two big storage domains; the key is never sent to them
+     * @param minInterval  at least this long between the starts of two requests to the API; the ODP allows 5 files per
+     *                     10 seconds from one address, 3 s keeps under it. A redirect to the signed address is not
+     *                     delayed: the address would expire
+     * @param useListedUri use the address in the listing's {@code fileDownloadURI} instead of {@code file-path}; off: the
+     *                     documented path is asked for every download, so no address (which may be signed and short-lived)
+     *                     is ever kept from a listing
+     * @param maxDownloadsPerFile the most downloads of one file the job asks for, over all its runs; the ODP allows 20 a year
+     *                     for the same file and key (XML files more, the number is not published), so 15 leaves a margin
+     * @param keyIdleWarning warn the operator when the last run that reached the ODP is older than this: an ODP key that is
+     *                     not used for 90 days is deleted
      */
     public record Download(
             @DefaultValue("false") boolean enabled,
@@ -150,9 +168,10 @@ public record UsptoSyncProperties(
             @DefaultValue("/bulkDataProductBag/0/productFileBag/fileDataBag") String filesPointer,
             @DefaultValue Fields fields,
             @DefaultValue("SHA-256") String checksumAlgorithm,
-            @DefaultValue("api.uspto.gov") List<String> allowedHosts,
+            @DefaultValue({"api.uspto.gov", "*.uspto.gov", "*.amazonaws.com", "*.cloudfront.net"})
+            List<String> allowedHosts,
             @DefaultValue("5") int maxRedirects,
-            @DefaultValue("2s") Duration minInterval,
+            @DefaultValue("3s") Duration minInterval,
             @DefaultValue("5") int maxAttempts,
             @DefaultValue("5s") Duration initialBackoff,
             @DefaultValue("5m") Duration maxBackoff,
@@ -161,12 +180,21 @@ public record UsptoSyncProperties(
             @DefaultValue("60") int maxFilesPerRun,
             @DefaultValue("20GB") DataSize maxFileSize,
             @DefaultValue("32MB") DataSize maxListingSize,
-            @DefaultValue("listing-guard-uspto-sync") String userAgent) {
+            @DefaultValue("listing-guard-uspto-sync") String userAgent,
+            @DefaultValue("false") boolean useListedUri,
+            @DefaultValue("15") int maxDownloadsPerFile,
+            @DefaultValue("60d") Duration keyIdleWarning) {
 
         public Download {
             apiKey = apiKey == null ? "" : apiKey.trim();
             allowedHosts = allowedHosts.stream().map(h -> h.trim().toLowerCase(Locale.ROOT)).filter(h -> !h.isEmpty())
                     .toList();
+            if (maxDownloadsPerFile < 1 || maxDownloadsPerFile > 20 || keyIdleWarning == null
+                    || keyIdleWarning.isNegative() || keyIdleWarning.compareTo(Duration.ofDays(89)) > 0) {
+                throw new IllegalArgumentException("listing-guard.trademark.uspto.sync.download: max-downloads-per-file is "
+                        + "from 1 to 20 (the ODP allows 20 downloads of one file a year) and key-idle-warning from 0 to 89 "
+                        + "days (an ODP key unused for 90 days is deleted).");
+            }
             if (maxAttempts < 1 || maxRedirects < 0 || listWindowDays < 1 || maxFilesPerRun < 1) {
                 throw new IllegalArgumentException("listing-guard.trademark.uspto.sync.download: max-attempts, "
                         + "list-window-days and max-files-per-run must be at least 1, max-redirects at least 0.");
@@ -187,7 +215,7 @@ public record UsptoSyncProperties(
                 throw new IllegalArgumentException("listing-guard.trademark.uspto.sync.download.base-url must be https "
                         + "(plain http only to this machine), without a user name.");
             }
-            if (!allowedHosts.contains(host)) {
+            if (!hostAllowed(allowedHosts, host)) {
                 throw new IllegalArgumentException("listing-guard.trademark.uspto.sync.download.allowed-hosts must "
                         + "contain the host of base-url (" + host + ").");
             }
@@ -195,6 +223,18 @@ public record UsptoSyncProperties(
 
         public boolean hasKey() {
             return !apiKey.isEmpty();
+        }
+
+        /** True when {@code host} is listed, or is a sub-domain of a listed {@code *.suffix}. */
+        public static boolean hostAllowed(List<String> allowed, String host) {
+            String h = host == null ? "" : host.toLowerCase(Locale.ROOT);
+            for (String entry : allowed) {
+                if (entry.equals(h) || (entry.startsWith("*.") && h.length() > entry.length() - 1
+                        && h.endsWith(entry.substring(1)))) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Never prints the key. */
