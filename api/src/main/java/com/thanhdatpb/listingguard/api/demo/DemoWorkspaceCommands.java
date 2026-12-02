@@ -22,6 +22,7 @@ import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogImporter;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistModels.EntryInput;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistService;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceDataCommands;
 import com.thanhdatpb.listingguard.trademark.catalog.load.CatalogManifest;
 import com.thanhdatpb.listingguard.trademark.catalog.load.NormalizationIdentity;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -115,8 +116,23 @@ public class DemoWorkspaceCommands {
         this.falsePositivePercent = percentage(falsePositivePercent);
     }
 
+    /** The second project of the demo (ADR-077 §8); absent while the workspace or the projects are off. */
+    private ObjectProvider<DemoBetaProject> beta;
+    private ObjectProvider<DemoCatalogMarks> marks;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setProjectAlertParts(ObjectProvider<DemoBetaProject> beta, ObjectProvider<DemoCatalogMarks> marks) {
+        this.beta = beta;
+        this.marks = marks;
+    }
+
     public void execute(ApplicationArguments args) {
         List<String> command = args.getNonOptionArgs();
+        if (command.equals(List.of("demo", "catalog", "add-mark")) && List.of("mark", "status", "status-date").containsAll(args.getOptionNames())) {
+            String version = marks.getObject().add(name, option(args, "mark", null), option(args, "status", null), option(args, "status-date", null));
+            System.out.println("The demo workspace now serves the DEMO catalog version " + version + ".");
+            return;
+        }
         if (command.equals(List.of("demo", "reset")) && args.getOptionNames().isEmpty()) {
             reset();
         } else if (command.equals(List.of("demo", "seed"))
@@ -124,7 +140,8 @@ public class DemoWorkspaceCommands {
             seed(Integer.parseInt(option(args, "weeks", "6")), Long.parseLong(option(args, "seed", "42")),
                     option(args, "admin-email", "demo-admin@example.test"));
         } else {
-            throw new IllegalArgumentException("Use demo seed [--weeks=6] [--seed=42] [--admin-email=<email>] or demo reset.");
+            throw new IllegalArgumentException("Use demo seed [--weeks=6] [--seed=42] [--admin-email=<email>], demo reset or "
+                    + "demo catalog add-mark --mark=<invented word> --status=registered|pending [--status-date=yyyy-MM-dd].");
         }
     }
 
@@ -139,7 +156,7 @@ public class DemoWorkspaceCommands {
         if (bulkChecks == null || reaudits == null) {
             throw new IllegalArgumentException("Enable Console and periodic re-audit for the demo seed job.");
         }
-        return transactions.execute(status -> {
+        UUID seeded = transactions.execute(status -> {
             Workspace existing = lockedWorkspace();
             if (existing != null) {
                 if (!Integer.valueOf(weeks).equals(existing.weeks()) || !Long.valueOf(randomSeed).equals(existing.seed())
@@ -169,6 +186,11 @@ public class DemoWorkspaceCommands {
             populate(client, account, weeks, new Random(randomSeed), bulkChecks, reaudits);
             return client;
         });
+        // also for a workspace seeded before: running the seed again adds what is missing and changes nothing else
+        if (beta != null) {
+            beta.ifAvailable(project -> project.ensure(seeded, name));
+        }
+        return seeded;
     }
 
     public void reset() {
@@ -178,6 +200,10 @@ public class DemoWorkspaceCommands {
                 return;
             }
             UUID client = workspace.client();
+            // the workspace rows of the client first, in the order of workspace purge: they point at its people and itself
+            for (String table : WorkspaceDataCommands.TABLES) {
+                jdbc.update("DELETE FROM " + table + " WHERE client_id = ?", client);
+            }
             jdbc.update("DELETE FROM login_token WHERE email IN (SELECT email FROM account WHERE client_id = ?)", client);
             for (String table : PURGE) {
                 jdbc.update("DELETE FROM " + table + " WHERE client_id = ?", client);
