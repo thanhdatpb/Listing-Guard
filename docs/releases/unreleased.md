@@ -6,6 +6,18 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## App frame: the menu by role, "Listing Guard" and `/app-api/me` (ADR-080, UI-1)
+
+- New, **off by default**: `LISTING_GUARD_APP_NAV_ENABLED` (`listing-guard.app.nav.enabled`). It needs the Console, the workspace, the projects and `LISTING_GUARD_CONSOLE_MODE=workspace`; without them it
+  does nothing and the start-up log says so. No migration, no change to `/api/v1`, OpenAPI, the SDK, the MCP server, the rules, permissions, data or jobs. Off, every page is what it was.
+- With it on: the menu is "My work", "Listings", "Export" for a seller; a lead adds "Review", "Project status" and "Settings"; a reviewer has "Review" and "Listings"; an OWNER "Project status" and
+  "Settings"; an ADMIN "Administration". The folded "More" list is gone; every earlier address still opens. The tools of a pasted Sheet are in no menu.
+- Tab titles name "Listing Guard", and the sentences of the sign-in page and the menu that said "console" do too. The e-mails still say "Console".
+- New internal endpoint `GET /app-api/me` ([docs](../app-api/me.md)) on the Console's session. `/app-api/**` is refused without a session, whatever the flag. **Behind Cloudflare Access**, which guards
+  `/console/*` only, the path is protected by the application's session alone.
+- **Tell the team before turning it on:** members lose the menu entries for the quick check, the keyword screening, the print readiness, the background audit and, with the pilot off, the watchlist,
+  statistics, report and API keys; a lead loses the entry for the project's watchlist; an OWNER loses the entries for the review queue, the list and the export. The pages still open by address.
+
 ## Console UI consolidation before the pilot (ADR-075)
 
 Workspace Console mode only; the classic Console renders as before. No migration, no change to `/api/v1`, the SDK, the MCP server, the rules or `analysisVersion`.

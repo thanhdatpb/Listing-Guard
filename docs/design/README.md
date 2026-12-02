@@ -106,6 +106,30 @@ Server ghép chúng một lần lúc khởi động và phát thành **một fil
 `components`) hoặc ở `static/console/<trang>.css` (không lớp, thắng mọi lớp, chỉ dùng class của riêng trang). Một rule ghi đè component trên cùng một phần tử phải ở lớp `components`, sau component đó:
 lớp thấp hơn luôn thua bất kể độ đặc hiệu. `scripts/compare-console-styles.py` so style tính toán của từng phần tử trước và sau một thay đổi CSS.
 
+## Khung app: menu theo vai trò và `/app-api` (ADR-080)
+
+Từ [ADR-080](../adr/ADR-080-role-based-console-and-app-api-ready-frontend.md) (bước UI-1). Cờ `listing-guard.app.nav.enabled` (`LISTING_GUARD_APP_NAV_ENABLED`), **mặc định tắt**. Chỉ có hiệu lực khi
+console, kho listing, projects bật và `listing-guard.console.mode=workspace`; console classic không đọc cờ (`ConsoleClassicNavFlagGoldenTest`). Cách bật cho demo: [demo.md](../demo.md#bật-menu-theo-vai-trò-adr-080).
+
+Mã ở gói `api.app`, ngoài `console`:
+
+| Lớp | Việc |
+| --- | --- |
+| `Viewer`, `ViewerResolver` | người đang xem: tài khoản, vai trò client, vai trò trong từng project, ngôn ngữ, múi giờ. Dựng ở rìa HTTP; service nhận nó như một giá trị. |
+| `ScreenId`, `ScreenAccess` | một nơi trả lời "màn này mở cho người này không": `OPEN`, `FORBIDDEN`, `HIDDEN`. Không cấp quyền mới: mỗi dòng lặp đúng quy tắc của trang. Trang cũ vẫn giữ kiểm tra riêng cho tới khi được làm lại; ba test `ScreenAccess*ParityIntegrationTest` mở mọi trang bằng mọi vai trò và đối chiếu. |
+| `nav.AppNav`, `nav.AppNavService` | menu theo bảng §3: vai trò quyết mục và thứ tự, `ScreenAccess` quyết trang nào đứng trong mục; mục rỗng bị bỏ. `nav.NavPlaces` đặt mỗi tên `layout :: nav(active)` vào đúng một nhóm (`AppFrameSourceTest`). |
+| `api.AppApiMeController` | [`GET /app-api/me`](../app-api/me.md). |
+| `Coded`, `Page` | giá trị liệt kê (`code`, `label`) và vị trí trang của view model. |
+
+HTML dựng menu bằng fragment `console/components/nav :: appMenu(active)`: mỗi mục là một liên kết, bên dưới là các trang của nhóm (`app-nav__tabs`), chỉ nhóm đang ở mới hiện; mọi liên kết đều có trong tài liệu
+nên tìm nhanh Ctrl+K vẫn thấy.
+
+**Thêm một trang console mới:** (1) đặt tên `nav('<tên>')` và thêm vào `NavPlaces`; (2) nếu có trong menu: thêm `ScreenId`, một dòng trong `ScreenAccess`, chỗ đứng trong `AppNavService`; (3) tiêu đề trang không có
+sẵn "Listing Guard" thì viết `<title th:replace="~{console/layout :: pageTitle(#{x.title})}"></title>`; (4) cập nhật mẫu `app-api/me` nếu menu đổi.
+
+**`/app-api`:** cùng phiên đăng nhập và CSRF của console (chuỗi bảo mật của console); chưa đăng nhập là 401 dạng problem; chuỗi còn lại của ứng dụng từ chối `/app-api/**` để không bao giờ rơi vào chỗ mở. Controller
+JSON không đọc `WorkspaceAccess`, `ProjectAccess`, `Environment` hay security context; script của console không quyết gì theo vai trò (hai điều do `AppFrameSourceTest` giữ).
+
 ## Ảnh màn hình hiện tại
 
 Gallery chụp giao diện thật của client DEMO ở 1440 px, gồm ảnh sáng, tối và bản in báo cáo quản lý. Script từ chối

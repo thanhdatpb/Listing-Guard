@@ -28,6 +28,16 @@ Client `demo` có dữ liệu POD tự đặt để trình bày Listing Guard. C
 | Không tìm thấy magic link | Gửi lại yêu cầu đăng nhập cùng email đã seed và xem 100 dòng log gần nhất. |
 | Seed từ chối email hoặc tên | Chọn email chưa thuộc client khác. Nếu trùng tên với client thật, đổi `LISTING_GUARD_DEMO_CLIENT_NAME`. |
 
+## Bật menu theo vai trò (ADR-080)
+
+Mặc định tắt. Cờ cần bản mã có UI-1, chế độ `LISTING_GUARD_CONSOLE_MODE=workspace` và projects bật (file mẫu demo đã có cả hai).
+
+1. Trong `.env.demo`, bỏ dấu `#` ở dòng `LISTING_GUARD_APP_NAV_ENABLED=true` (chưa có thì thêm).
+2. Dựng lại và khởi động lại API: `docker compose --env-file .env.demo up -d --build api`.
+3. Đăng nhập lại và mở `http://localhost:8088/console`. Menu theo vai trò trong **project**: tài khoản chưa thuộc project nào chỉ thấy "Listing", ADMIN chưa thuộc project chỉ thấy "Quản trị". Thêm vai trò ở
+   trang Thành viên của project.
+4. Tắt: đặt lại `false` rồi khởi động lại API. Không có dữ liệu nào bị đổi.
+
 ## Kịch bản 5 phút
 
 1. Mở **Tổng quan** với tài khoản ADMIN demo. Chọn 30 ngày, chỉ ra băng demo, số listing có lỗi chặn và phần tình trạng dữ liệu.
