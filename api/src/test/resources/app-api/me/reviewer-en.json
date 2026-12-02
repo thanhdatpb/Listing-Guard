@@ -1,0 +1,86 @@
+{
+  "data" : {
+    "viewer" : {
+      "accountId" : "00000000-0000-4000-8000-00000000e003",
+      "email" : "contract-reviewer@example.test",
+      "clientRole" : {
+        "code" : "MEMBER",
+        "label" : "Member"
+      },
+      "projects" : [ {
+        "id" : "00000000-0000-4000-8000-00000000a000",
+        "name" : "Alpha",
+        "code" : "ALPHA",
+        "enabled" : true,
+        "role" : {
+          "code" : "REVIEWER",
+          "label" : "Reviewer"
+        }
+      } ]
+    },
+    "nav" : {
+      "home" : "/console",
+      "groups" : [ {
+        "item" : {
+          "code" : "REVIEW",
+          "label" : "Review"
+        },
+        "href" : "/console/workspace/review",
+        "badges" : [ {
+          "code" : "WAITING_REVIEW",
+          "count" : null,
+          "countPath" : "/console/workspace/review/badge"
+        } ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "REVIEW_QUEUE",
+            "label" : "Review queue"
+          },
+          "href" : "/console/workspace/review",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "REVIEW_NOTICES",
+            "label" : "Notifications"
+          },
+          "href" : "/console/workspace/notifications",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "LISTINGS",
+          "label" : "Listings"
+        },
+        "href" : "/console/workspace",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "LISTINGS",
+            "label" : "All listings"
+          },
+          "href" : "/console/workspace",
+          "section" : null
+        } ]
+      } ]
+    },
+    "features" : {
+      "workQueue" : true,
+      "listingReview" : true,
+      "dashboards" : true,
+      "demoCatalog" : false
+    },
+    "csrf" : {
+      "headerName" : "X-CSRF-TOKEN",
+      "token" : "<masked>"
+    },
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "data" : {
+    "viewer" : {
+      "accountId" : "00000000-0000-4000-8000-00000000e000",
+      "email" : "contract-owner@example.test",
+      "clientRole" : {
+        "code" : "OWNER",
+        "label" : "Owner"
+      },
+      "projects" : [ {
+        "id" : "00000000-0000-4000-8000-00000000a000",
+        "name" : "Alpha",
+        "code" : "ALPHA",
+        "enabled" : true,
+        "role" : {
+          "code" : "LEAD",
+          "label" : "Lead"
+        }
+      }, {
+        "id" : "00000000-0000-4000-8000-00000000b000",
+        "name" : "Beta",
+        "code" : "BETA",
+        "enabled" : true,
+        "role" : {
+          "code" : "LEAD",
+          "label" : "Lead"
+        }
+      } ]
+    },
+    "nav" : {
+      "home" : "/console",
+      "groups" : [ {
+        "item" : {
+          "code" : "PROJECT_STATUS",
+          "label" : "Project status"
+        },
+        "href" : "/console/workspace/dashboard",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "PROJECT_STATUS",
+            "label" : "Project status"
+          },
+          "href" : "/console/workspace/dashboard",
+          "section" : null
+        } ]
+      }, {
+        "item" : {
+          "code" : "SETTINGS",
+          "label" : "Settings"
+        },
+        "href" : "/console/projects",
+        "badges" : [ ],
+        "tabs" : [ {
+          "item" : {
+            "code" : "PROJECTS",
+            "label" : "Projects"
+          },
+          "href" : "/console/projects",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "PROJECT_MEMBERS",
+            "label" : "People of a project"
+          },
+          "href" : "/console/project-members",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "PROJECT_BRANDS",
+            "label" : "Brands"
+          },
+          "href" : "/console/project-brands",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "ACCOUNTS",
+            "label" : "Accounts and templates"
+          },
+          "href" : "/console/workspace/accounts",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "RULE_PROFILE",
+            "label" : "Rule profile"
+          },
+          "href" : "/console/rule-profile",
+          "section" : null
+        }, {
+          "item" : {
+            "code" : "IMPORT",
+            "label" : "Import data"
+          },
+          "href" : "/console/workspace/import",
+          "section" : null
+        } ]
+      } ]
+    },
+    "features" : {
+      "workQueue" : true,
+      "listingReview" : true,
+      "dashboards" : true,
+      "demoCatalog" : false
+    },
+    "csrf" : {
+      "headerName" : "X-CSRF-TOKEN",
+      "token" : "<masked>"
+    },
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "en",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

@@ -30,6 +30,8 @@ class ConsoleTextInTemplatesTest {
     private static final Path TEMPLATES = Path.of("src/main/resources/templates/console");
     private static final Path SCRIPTS = Path.of("src/main/resources/static/console");
     private static final Path CONSOLE_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/console");
+    /** The screens of ADR-080: their view models name their words by key. */
+    private static final Path APP_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/app");
     private static final Path AUDIT_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/audit");
     private static final Path REVIEW_MAIL_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/review/ReviewMail.java");
 
@@ -194,7 +196,7 @@ class ConsoleTextInTemplatesTest {
         Pattern literal = Pattern.compile("\"([a-z][a-z0-9]*(?:\\.[a-z0-9]+)+\\.?)\"");
         // the e-mails of the workspace audit (ADR-061) and of the review (ADR-072) are written by classes outside the console package, in the same two bundles;
         // of the review package only the class of the e-mail is read, since the codes of its refusals look like keys and are not
-        for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA, REVIEW_MAIL_JAVA)) {
+        for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA, REVIEW_MAIL_JAVA, APP_JAVA)) {
             try (Stream<Path> paths = Files.walk(root)) {
                 for (Path source : paths.filter(path -> path.toString().endsWith(".java")).toList()) {
                     Matcher matcher = literal.matcher(read(source));
