@@ -29,6 +29,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The client of the USPTO Open Data Portal Bulk Datasets API for the {@code uspto-sync} job (ADR-009, PR A2d, Decision 5).
@@ -48,11 +49,31 @@ import java.util.Set;
  * </ul>
  * {@link HttpURLConnection} is used because it has a read timeout per read, so a stalled body ends; the JDK
  * {@code HttpClient} has none for a streamed body.
+ *
+ * <p><b>What the public ODP documentation says, and what this client does about it</b> (data.uspto.gov/apis, read
+ * 2026-12-02; nothing here was run against the real API, the key was not available):
+ * <ul>
+ *   <li>One call at a time per key: every listing and download goes through one lock of the process ({@link #GATE}), so two
+ *       requests never overlap here; the job's catalog lock stops a second process.</li>
+ *   <li>A file request is answered with a 302 to a <b>signed address that expires after about 5 seconds</b>: the redirect is
+ *       followed at once (no wait between the two hops), the address is never kept, and a refusal from the storage host (not
+ *       the API) means the address expired, so the client asks the API again (it counts as one attempt).</li>
+ *   <li>At most 5 files per 10 seconds from one address: {@code min-interval} (3 s) between the starts of two API requests.</li>
+ *   <li>20 downloads of one file a year per key: the job counts the attempts per file and stops asking at
+ *       {@code max-downloads-per-file}; a file that is stored is never asked for again.</li>
+ *   <li>The key goes in the header {@code X-API-KEY}; the listing gives no checksum, so the client checks the size and
+ *       records the SHA-256 it computed.</li>
+ * </ul>
  */
 public class UsptoBulkClient {
 
     /** One file of a listing; {@code size}, {@code checksum} and {@code uri} are null when the listing does not give them. */
-    public record RemoteFile(String name, Long size, String checksum, URI uri) {
+    public record RemoteFile(String name, Long size, String checksum, URI uri, String dataFrom, String dataTo,
+                             String released) {
+
+        public RemoteFile(String name, Long size, String checksum, URI uri) {
+            this(name, size, checksum, uri, null, null, null);
+        }
     }
 
     /** What a listing found: the files, and whether the answer had a file list at all. */
@@ -127,6 +148,8 @@ public class UsptoBulkClient {
         T run(int attempt) throws IOException, DownloadException, Retryable;
     }
 
+    /** Every exchange with the ODP of this process runs under this lock: one call at a time per key. */
+    private static final ReentrantLock GATE = new ReentrantLock();
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
     private static final Set<Integer> RETRIED = Set.of(408, 429, 500, 502, 503, 504);
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -214,9 +237,15 @@ public class UsptoBulkClient {
                 continue;
             }
             files.add(new RemoteFile(name.asText().trim(), size(item.get(fields.size())), checksum(item, fields),
-                    uri(item.get(fields.url()))));
+                    settings.useListedUri() ? uri(item.get(fields.url())) : null, text(item, "fileDataFromDate"),
+                    text(item, "fileDataToDate"), text(item, "fileReleaseDate")));
         }
         return new Listing(List.copyOf(files), skipped, true);
+    }
+
+    private static String text(JsonNode item, String field) {
+        JsonNode node = item.get(field);
+        return node == null || !node.isTextual() || node.asText().isBlank() ? null : node.asText().trim();
     }
 
     private static Long size(JsonNode node) {
@@ -347,6 +376,15 @@ public class UsptoBulkClient {
     // --- one exchange ---
 
     private <T> T withRetries(String what, Attempt<T> attempt) throws DownloadException {
+        GATE.lock();
+        try {
+            return withRetriesLocked(what, attempt);
+        } finally {
+            GATE.unlock();
+        }
+    }
+
+    private <T> T withRetriesLocked(String what, Attempt<T> attempt) throws DownloadException {
         String last = null;
         for (int n = 1; n <= settings.maxAttempts(); n++) {
             Duration wait;
@@ -412,7 +450,10 @@ public class UsptoBulkClient {
         URI current = uri;
         for (int hop = 0; ; hop++) {
             requireAllowed(current, what, attempt);
-            pace(what, attempt);
+            if (hop == 0) {
+                // a redirect is the signed address of the file, which lives about 5 seconds: no wait before it
+                pace(what, attempt);
+            }
             HttpURLConnection connection = (HttpURLConnection) current.toURL().openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
@@ -455,9 +496,16 @@ public class UsptoBulkClient {
             throw new DownloadException(DownloadException.Reason.NOT_FOUND, what + ": the source answered HTTP " + code
                     + ".", attempt);
         }
+        if ((code == 400 || code == 401 || code == 403) && !fromApi(connection)) {
+            // the storage host that the API redirected to refused the signed address: it expired (about 5 seconds), so ask the
+            // API for a new one; this is not a problem of the key
+            throw new Retryable(what + ": the signed download address was refused by the storage host (HTTP " + code
+                    + "), most likely expired; asking for a new one", null);
+        }
         if (code == 401 || code == 403) {
-            throw new DownloadException(DownloadException.Reason.REFUSED, what + ": the source refused the request (HTTP "
-                    + code + "); check LISTING_GUARD_USPTO_ODP_API_KEY and api-key-header.", attempt);
+            throw new DownloadException(DownloadException.Reason.REFUSED, what + ": ODP key invalid or expired (khoá ODP "
+                    + "không hợp lệ hoặc hết hạn): the API answered HTTP " + code + "; check "
+                    + "LISTING_GUARD_USPTO_ODP_API_KEY and api-key-header.", attempt);
         }
         if (RETRIED.contains(code)) {
             throw new Retryable(what + ": HTTP " + code, retryAfter(connection.getHeaderField("Retry-After")));
@@ -487,12 +535,21 @@ public class UsptoBulkClient {
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
         boolean https = "https".equalsIgnoreCase(uri.getScheme());
         boolean loopbackHttp = "http".equalsIgnoreCase(uri.getScheme()) && isLoopback(host);
-        if (!(https || loopbackHttp) || uri.getRawUserInfo() != null || !settings.allowedHosts().contains(host)) {
+        if (!(https || loopbackHttp) || uri.getRawUserInfo() != null
+                || !UsptoSyncProperties.Download.hostAllowed(settings.allowedHosts(), host)) {
             throw new DownloadException(DownloadException.Reason.FAILED, what + ": an address on host '" + host
                     + "' (scheme " + uri.getScheme() + ") is not allowed; listing-guard.trademark.uspto.sync.download."
                     + "allowed-hosts lists the hosts a download or a redirect may use, over HTTPS (ADR-009, verification "
                     + "step 5).", attempt);
         }
+    }
+
+    /** True when this exchange ended at the API host itself and not at a host it redirected to. */
+    private boolean fromApi(HttpURLConnection connection) {
+        java.net.URL url = connection.getURL();
+        int urlPort = url.getPort() >= 0 ? url.getPort() : url.getDefaultPort();
+        return url.getProtocol().equalsIgnoreCase(base.getScheme()) && url.getHost().equalsIgnoreCase(base.getHost())
+                && urlPort == port(base);
     }
 
     private static boolean sameOrigin(URI a, URI b) {

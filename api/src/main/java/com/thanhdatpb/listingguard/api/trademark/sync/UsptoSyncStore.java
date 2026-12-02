@@ -160,6 +160,18 @@ public class UsptoSyncStore {
         return jdbc.query("SELECT * FROM uspto_sync_run WHERE id = ?", RUN, id).stream().findFirst();
     }
 
+    /**
+     * When the latest download run that finished without failing ended: the last time the ODP key was used for real. A run
+     * that the ODP refused ends {@code FAILED} and does not count (a refused key is not a key in use).
+     */
+    public Optional<Instant> lastDownloadRunEnd() {
+        return jdbc.query("""
+                SELECT max(finished_at) AS at FROM uspto_sync_run
+                WHERE mode = 'DOWNLOAD' AND status IN ('ACTIVATED', 'IMPORTED', 'NO_CHANGE') AND finished_at IS NOT NULL""",
+                (rs, i) -> Optional.ofNullable(instant(rs.getTimestamp("at")))).stream().findFirst()
+                .flatMap(at -> at);
+    }
+
     /** The latest run that made or reused a catalog version, still stored, from the same inputs. */
     public Optional<Run> runWithDigest(String inputDigest) {
         return jdbc.query("""

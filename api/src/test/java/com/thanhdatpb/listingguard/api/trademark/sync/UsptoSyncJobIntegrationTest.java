@@ -113,8 +113,18 @@ class UsptoSyncJobIntegrationTest {
                 .bindOrCreate("listing-guard.trademark.uspto.sync", UsptoSyncProperties.class);
     }
 
+    private UsptoSyncProperties downloading(FakeOdpServer server, Map<String, String> more) {
+        Map<String, String> values = new HashMap<>(downloadingValues(server));
+        values.putAll(more);
+        return properties(values);
+    }
+
     private UsptoSyncProperties downloading(FakeOdpServer server) {
-        return properties(Map.of(
+        return properties(downloadingValues(server));
+    }
+
+    private static Map<String, String> downloadingValues(FakeOdpServer server) {
+        return (Map.of(
                 "listing-guard.trademark.uspto.sync.download.enabled", "true",
                 "listing-guard.trademark.uspto.sync.download.api-key", KEY,
                 "listing-guard.trademark.uspto.sync.download.base-url", server.baseUrl(),
@@ -242,6 +252,127 @@ class UsptoSyncJobIntegrationTest {
         assertThat(activations.history(10).get(1).catalogVersion()).isEqualTo(third.catalogVersion());
         assertThat(jdbc.queryForList("SELECT status FROM uspto_sync_run ORDER BY id", String.class))
                 .containsExactly("ACTIVATED", "NO_CHANGE", "ACTIVATED", "ACTIVATED", "ACTIVATED");
+    }
+
+    // --- the Hugging Face base plus the daily files (ADR-079) ---
+
+    private static final String HF_BASE = "listing-guard.trademark.uspto.sync.hf-base";
+
+    @Test
+    void theHuggingFaceBaseModeStoresTheDailyFilesAfterTheBaseAndConvertsNothing() throws IOException {
+        Result base = loadBackfile(); // stands for the served base: its source date is 2025-12-31
+        try (FakeOdpServer server = new FakeOdpServer()) {
+            server.offer("TRTDXFAP", "apc260105.zip", zip("apc260105.zip", xml(live("90000005", "20260105", "Flintwave"))))
+                    .offer("TRTDXFAP", "apc260106.zip", zip("apc260106.zip", xml(live("90000006", "20260106", "Corvanta"))))
+                    .offer("TRTDXFAP", "apc251230.zip", zip("apc251230.zip", xml(live("90000007", "20251230", "Olden"))));
+            UsptoSyncJob job = job(downloading(server, Map.of(HF_BASE, "true")));
+
+            Result first = job.run(Options.defaults());
+
+            assertThat(first.status()).isEqualTo(RunStatus.NO_CHANGE);
+            assertThat(first.needsAttention()).isFalse();
+            assertThat(first.message()).contains("2 daily file(s) after 2025-12-31 are stored");
+            assertThat(store.files(Kind.DAILY)).extracting(SyncFile::name).containsExactly("apc260105.zip", "apc260106.zip");
+            assertThat(activations.current().orElseThrow().catalogVersion()).as("the served catalog is untouched")
+                    .isEqualTo(base.catalogVersion());
+            assertThat(server.requests().get(0).query()).as("only the days after the base are listed")
+                    .contains("fileDataFromDate=2026-01-01");
+
+            Result second = job.run(Options.defaults());
+
+            assertThat(second.status()).isEqualTo(RunStatus.NO_CHANGE);
+            assertThat(server.apiDownloads("apc260105.zip")).as("a stored file is never asked for again").isEqualTo(1);
+            assertThat(server.apiDownloads("apc260106.zip")).isEqualTo(1);
+            assertThat(server.requests()).allSatisfy(r -> assertThat(r.key()).isIn(KEY, null));
+            assertThat(first.notes().toString() + first.message()).doesNotContain(KEY);
+        }
+    }
+
+    @Test
+    void theHuggingFaceBaseModeNeedsADayWhenNoCatalogIsServed() throws IOException {
+        try (FakeOdpServer server = new FakeOdpServer()) {
+            assertThatThrownBy(() -> job(downloading(server, Map.of(HF_BASE, "true"))).run(Options.defaults()))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("daily-from");
+            server.offer("TRTDXFAP", "apc260105.zip", zip("apc260105.zip", xml(live("90000005", "20260105", "Flintwave"))));
+
+            Result result = job(downloading(server, Map.of(HF_BASE, "true",
+                    "listing-guard.trademark.uspto.sync.daily-from", "2026-01-01"))).run(Options.defaults());
+
+            assertThat(result.status()).isEqualTo(RunStatus.NO_CHANGE);
+            assertThat(store.files(Kind.DAILY)).extracting(SyncFile::name).containsExactly("apc260105.zip");
+        }
+    }
+
+    @Test
+    void aFileAskedForAsOftenAsTheLimitIsNotAskedForAgainAndNeedsAttention() throws IOException {
+        try (FakeOdpServer server = new FakeOdpServer()) {
+            server.offer("TRTDXFAP", "apc260105.zip", new byte[] {1}).behave("apc260105.zip", Behaviour.FAIL);
+            UsptoSyncJob job = job(downloading(server, Map.of(HF_BASE, "true",
+                    "listing-guard.trademark.uspto.sync.daily-from", "2026-01-01",
+                    "listing-guard.trademark.uspto.sync.download.max-downloads-per-file", "3")));
+
+            Result first = job.run(Options.defaults());
+            assertThat(first.needsAttention()).isTrue();
+            assertThat(server.apiDownloads("apc260105.zip")).as("max-attempts 3 downloads in one run").isEqualTo(3);
+            assertThat(store.file(Kind.DAILY, "apc260105.zip").orElseThrow().attempts()).isEqualTo(3);
+
+            Result second = job.run(Options.defaults());
+
+            assertThat(second.needsAttention()).isTrue();
+            assertThat(server.apiDownloads("apc260105.zip")).as("the ODP allows 20 a year: it is not asked for again")
+                    .isEqualTo(3);
+            assertThat(second.notes()).anyMatch(note -> note.contains("apc260105.zip was asked for 3 times already")
+                    && note.contains("--input-dir"));
+        }
+    }
+
+    @Test
+    void anOdpKeyThatNoRunUsedForSixtyDaysIsWarnedAboutWithoutCallingAnything() throws IOException {
+        loadBackfile();
+        try (FakeOdpServer server = new FakeOdpServer()) {
+            server.offer("TRTDXFAP", "apc260105.zip", zip("apc260105.zip", xml(live("90000005", "20260105", "Flintwave"))));
+            UsptoSyncProperties on = downloading(server, Map.of(HF_BASE, "true"));
+            Clock soon = Clock.fixed(Instant.now().plusSeconds(10L * 86_400), ZoneOffset.UTC);
+            Clock late = Clock.fixed(Instant.now().plusSeconds(61L * 86_400), ZoneOffset.UTC);
+            assertThat(new OdpKeyIdle(on, store, late).warning()).as("a key is set but no download run ended yet")
+                    .hasValueSatisfying(text -> assertThat(text).contains("no uspto-sync download run has finished"));
+
+            job(on).run(Options.defaults());
+            int requests = server.requests().size();
+
+            assertThat(store.lastDownloadRunEnd()).isPresent();
+            assertThat(new OdpKeyIdle(on, store, soon).warning()).isEmpty();
+            assertThat(new OdpKeyIdle(on, store, late).warning()).hasValueSatisfying(text -> assertThat(text)
+                    .contains("days ago").contains("deleted").doesNotContain(KEY));
+            assertThat(new OdpKeyIdle(properties(Map.of()), store, late).warning()).as("download off: nothing to warn")
+                    .isEmpty();
+            assertThat(server.requests()).as("the check only reads the run state").hasSize(requests);
+        }
+    }
+
+    @Test
+    void dailyFilesPlacedByHandAreRegisteredInTheHuggingFaceBaseModeWhateverTheFormat() throws IOException {
+        loadBackfile();
+        day("hand", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        write(inbox("hand"), "apc260106.xml", xml(live("90000006", "20260106", "Corvanta"))
+                .getBytes(StandardCharsets.UTF_8));
+        Files.createDirectories(inbox("hand").resolve("2026-01"));
+        write(inbox("hand").resolve("2026-01"), "apc260107.zip", zip("apc260107.zip",
+                xml(live("90000007", "20260107", "Sylvarine"))));
+
+        Result result = job(properties(Map.of(HF_BASE, "true"))).run(inputDir("inbox/hand"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.NO_CHANGE);
+        assertThat(result.needsAttention()).isFalse();
+        assertThat(store.files(Kind.DAILY)).extracting(SyncFile::name).containsExactly("apc260105.zip", "apc260106.xml");
+        assertThat(store.files(Kind.DAILY)).allSatisfy(f -> assertThat(f.origin()).isEqualTo(Origin.OFFLINE));
+        assertThat(result.notes()).anyMatch(note -> note.contains("1 sub-folder(s)") && note.contains("--input-dir"));
+
+        Result sub = job(properties(Map.of(HF_BASE, "true"))).run(inputDir("inbox/hand/2026-01"));
+
+        assertThat(sub.status()).isEqualTo(RunStatus.NO_CHANGE);
+        assertThat(store.files(Kind.DAILY)).extracting(SyncFile::name).containsExactly("apc260105.zip", "apc260106.xml",
+                "apc260107.zip");
     }
 
     @Test

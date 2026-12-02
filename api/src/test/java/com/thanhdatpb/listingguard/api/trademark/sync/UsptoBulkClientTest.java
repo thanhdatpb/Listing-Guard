@@ -69,7 +69,7 @@ class UsptoBulkClientTest {
                 "/bulkDataProductBag/0/productFileBag/fileDataBag",
                 new UsptoSyncProperties.Fields("fileName", "fileSize", "fileDownloadURI", checksumField), "SHA-256", hosts,
                 5, MIN_INTERVAL, 3, INITIAL_BACKOFF, maxBackoff, Duration.ofSeconds(5), Duration.ofSeconds(5), 60,
-                maxFileSize, DataSize.ofKilobytes(64), "listing-guard-uspto-sync-test");
+                maxFileSize, DataSize.ofKilobytes(64), "listing-guard-uspto-sync-test", false, 15, Duration.ofDays(60));
     }
 
     private UsptoBulkClient client() {
@@ -112,8 +112,8 @@ class UsptoBulkClientTest {
                 "fileDataFromDate=2026-11-01&fileDataToDate=2026-11-12&includeFiles=true");
 
         assertThat(listing.listPresent()).isTrue();
-        assertThat(listing.files()).containsExactly(new RemoteFile("apc261110.zip", (long) bytes.length, null,
-                URI.create(server.baseUrl() + "/files/apc261110.zip")));
+        assertThat(listing.files()).as("the listed address is not kept: the documented path is asked for every download")
+                .containsExactly(new RemoteFile("apc261110.zip", (long) bytes.length, null, null));
         FakeOdpServer.Request request = server.requests().get(0);
         assertThat(request.path()).isEqualTo("/api/v1/datasets/products/" + DAILY);
         assertThat(request.query()).isEqualTo("fileDataFromDate=2026-11-01&fileDataToDate=2026-11-12&includeFiles=true");
