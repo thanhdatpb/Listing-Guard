@@ -1,8 +1,10 @@
 # ADR-077 — Cảnh báo trademark theo project
 
-- Trạng thái: **Bản nháp, chờ duyệt.** Viết ngày 2026-12-01; sửa ngày 2026-12-02 theo các quyết định của người duy trì (mục "Đã quyết"),
+- Trạng thái: **Đã duyệt (2026-12-02).** Viết ngày 2026-12-01; sửa ngày 2026-12-02 theo các quyết định của người duy trì (mục "Đã quyết"),
   sửa lần hai cùng ngày: **chỉ nhãn đã cấp** (mục 2, 5, 6; liên quan [ADR-079](ADR-079-catalog-base-plus-change-lots-and-reverse-matching.md)).
   Chưa có mã.
+- Triển khai: **phần lõi làm ngay, không chờ ADR-079**: V72, người nhận, lịch gửi, cảnh báo nhóm, báo nhầm, demo seed. Phần **nối vào lô
+  "vừa được cấp" (GRANTED) và "hết hiệu lực" (ENDED)** làm khi ADR-079 có mã.
 - Liên quan:
   - **thay** §7 "Email" của [ADR-061](ADR-061-workspace-background-audit-highlights-and-email-alerts.md) và câu "Email cảnh báo" của
     [ADR-066](ADR-066-projects-brands-and-project-roles.md);

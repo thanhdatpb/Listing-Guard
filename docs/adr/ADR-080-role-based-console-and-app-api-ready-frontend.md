@@ -1,6 +1,6 @@
 # ADR-080 — Giao diện theo vai trò, sẵn sàng tách frontend
 
-- Trạng thái: **Bản nháp, chờ duyệt.** Viết ngày 2026-12-02. Chưa có mã.
+- Trạng thái: **Đã duyệt (2026-12-02).** Viết ngày 2026-12-02; 13 câu hỏi đã được trả lời (mục "Đã quyết"). Chưa có mã.
 - Liên quan: [ADR-028](ADR-028-console-localization.md) (hai ngôn ngữ), [ADR-040](ADR-040-console-visual-identity-and-design-system.md)–[ADR-042](ADR-042-console-manage-pages.md) (design system, trang), [ADR-058](ADR-058-role-based-home-and-manager-report.md) và [ADR-075](ADR-075-console-ui-consolidation-before-the-pilot.md) (menu và trang mở đầu theo vai trò), [ADR-063](ADR-063-workspace-export-by-account-template.md) và [ADR-070](ADR-070-family-sku-patterns-added-variations-and-export.md) (xuất file), [ADR-064](ADR-064-workspace-first-console-mode.md) (chế độ workspace), [ADR-065](ADR-065-console-ui-foundation-and-performance-budget.md) (ngân sách), [ADR-066](ADR-066-projects-brands-and-project-roles.md) (project, vai trò), [ADR-074](ADR-074-portfolio-and-project-dashboards.md) (bảng điều hành), [ADR-076](ADR-076-console-local-time-zone.md) (múi giờ), [ADR-077](ADR-077-project-trademark-alerts.md) (cảnh báo), [ADR-079](ADR-079-catalog-base-plus-change-lots-and-reverse-matching.md) (catalog).
 - Phạm vi: **chỉ thiết kế.** Quy tắc cho mọi màn hình làm từ nay, cấu trúc thông tin theo vai trò, tên hiển thị, lộ trình UI-1 → UI-5 và điều kiện cho hướng B. Không mã, không migration, không đổi `/api/v1`, SDK, MCP, ruleset, `analysisVersion`, OpenAPI công khai, quyền (`ProjectAccess`, `WorkspaceAccess`), dữ liệu, job hay cảnh báo. Không thêm dependency. Chế độ classic của console (ADR-064, file golden) **không đổi từng byte**.
 - Số: **080** trống trên `origin/main` (`de6e8fb`) và trên mọi nhánh còn mở, quét ngày 2026-12-02. 077 và 079 đã merge; **078 dành cho PR1b**. Không dùng số migration.
@@ -142,7 +142,7 @@ Test chung (một lần, mở rộng dần):
 - **`ConsoleMessageBundlesTest`** (đã có) bao phủ khoá mới `app.*`: mỗi khoá có ở `messages.properties` (EN, mặc định) **và** `messages_vi.properties`; `ConsoleTextInTemplatesTest` cấm chữ cứng trong template mới.
 - Test ngân sách SQL hiện có (`Console*QueryBudgetTest`) thêm một phép đo qua `/app-api` để chứng minh không tăng câu.
 
-### 3. Cấu trúc thông tin theo vai trò (đề xuất, chờ duyệt)
+### 3. Cấu trúc thông tin theo vai trò
 
 Nguyên tắc: **menu là tên việc của người dùng, không phải tên chức năng hệ thống**; mỗi mục chính là một nhóm trang có tab; **bỏ hẳn nhóm "Thêm"**. Menu là **view model** (`AppNav`) do `AppNavService` dựng từ `Viewer` và `ScreenAccess`, thay `RoleNavAdvice`, `ProjectNavAdvice` và phần menu của `layout.html`; HTML dựng từ `AppNav`, `GET /app-api/me` trả cùng `AppNav`.
 
@@ -256,22 +256,28 @@ ADR-065 vẫn đúng cho trang HTML: HTML < 150 KB, JS < 30 KB nén, ≤ 15 câu
 - Thêm một gói `app` và khoảng 25–35% công mỗi màn mới; khung (UI-1) 6–8 ngày một lần.
 - Không đổi dữ liệu, quyền, job, cảnh báo, `/api/v1`. Chế độ classic không đổi byte.
 
-## Chưa làm / câu hỏi cần quyết
+## Đã quyết (2026-12-02)
 
-Mỗi câu có **một đề xuất** (không tự chọn hướng lớn); câu 1, 2, 3, 6, 7 cần anh Đạt chốt trước khi bắt đầu UI-1.
+Số câu giữ nguyên để các chỗ ghi "Q…" trong ADR trỏ đúng.
 
-1. **Tên sản phẩm** "Listing Guard" thay "Console" trên tiêu đề, logo, đăng nhập, e-mail. *Đề xuất: đồng ý.*
-2. **CCO không có mục "Listing" trong menu** (đi sâu từ Tổng quan → Tình hình project → listing, hoặc Ctrl+K). *Đề xuất: giữ ba mục như yêu cầu; theo dõi trong pilot.*
-3. **Menu REVIEWER**: Duyệt · Listing · Cảnh báo (không có Xuất file). *Đề xuất: như vậy; REVIEWER không xuất (quyền đã không có).*
-4. **Không đặt số phiên bản** trong `/app-api` ở giai đoạn A. *Đề xuất: đồng ý, thêm `v2` chỉ khi frontend triển khai tách rời.*
-5. **Giờ trong JSON**: offset của múi giờ console (`+07:00`) cộng `meta.timeZone`, hay UTC `Z`. *Đề xuất: offset console (người đọc JSON và file mẫu thấy giờ địa phương; dữ liệu vẫn là UTC).*
-6. **Chuỗi "Sẵn sàng xuất → (duyệt) → Xuất"** (khảo sát 1f): hôm nay seller bấm "Sẵn sàng xuất" riêng, rồi (có duyệt) chờ, rồi mới xuất; nút "Xuất file" một bấm không được bỏ qua cổng. *Đề xuất: nút Xuất file chạy cổng và, khi project **không** bật duyệt và listing đủ điều kiện, chuyển "Sẵn sàng" và xuất trong **một giao dịch**; khi bật duyệt thì nút chỉ mở khi đã Đã duyệt. Đổi hành vi ADR-062/063, cần ADR hoặc phụ lục riêng.*
-7. **Ngân sách JS riêng cho trang lưới (GRID-1)**: ≤ 60 KB nén chỉ cho trang đó (các trang khác giữ 30 KB). *Đề xuất: đồng ý, quyết trong ADR của GRID-1.*
-8. **Trang "đồng bộ trademark", "ruleset", "backtest"** chưa có trong console. *Đề xuất: không tạo trong ADR này; Quản trị chỉ gom các trang đã có.*
-9. **Link USPTO**: các phát hiện hôm nay đã có `sourceLinks` (TSDR) trong kết quả kiểm; chưa kiểm bằng mắt rằng link mở đúng hồ sơ với catalog thật, và ADR-079 có thể đổi nguồn. *Đề xuất: UI-4(a) dùng `sourceLinks` hiện có, thêm test mẫu; xác minh với nhãn thật trước khi ra seller.*
-10. **Mở "Báo cáo/Thống kê" cho CCO** (hiện là `manage`: ADMIN khi pilot). *Đề xuất: không mở ở UI-1; CCO dùng Tổng quan rủi ro; xem lại sau pilot.*
-11. **Liên kết trong e-mail → đăng nhập → quay lại đúng trang** (tham số `next`, chỉ đường nội bộ). *Đề xuất: làm trong UI-3 (cảnh báo e-mail trỏ vào đó), không đợi UI-5.*
-12. **Công cụ Sheet cũ** (bulk, so sánh, lịch sử, rà theo file) trong Quản trị > Thử nghiệm, hay bỏ hẳn khỏi menu. *Đề xuất: giữ đường (không 404), bỏ khỏi menu cho đến khi HappyC xác nhận không dùng.*
-13. **Người bản ngữ đọc chữ VI/EN** của tên mới trước khi bật cho seller.
+1. **Tên sản phẩm:** đồng ý "Listing Guard" trên tiêu đề, logo, đăng nhập và e-mail; đường `/console` giữ nguyên.
+2. **Menu CCO:** giữ ba mục (Tổng quan rủi ro trademark · Cảnh báo toàn công ty · Cài đặt) cộng Ctrl+K; xem lại sau pilot.
+3. **Menu REVIEWER:** Duyệt · Listing · Cảnh báo (không có Xuất file).
+4. **Phiên bản `/app-api`:** không đặt số phiên bản trong đường dẫn ở giai đoạn A.
+5. **Giờ trong JSON:** offset của múi giờ console (`+07:00`) kèm `meta.timeZone`.
+6. **Nút "Xuất file" một bấm:** đồng ý. Project không bật duyệt và listing đủ điều kiện thì chuyển "Sẵn sàng" và xuất trong **một giao dịch**; project bật duyệt thì nút chỉ mở khi đã duyệt. Đổi hành vi ADR-062/063: viết **phụ lục ADR riêng khi làm UI-4(b)**.
+7. **Ngân sách JS cho lưới:** đồng ý ≤ 60 KB nén, chỉ cho trang lưới; chốt trong ADR của GRID-1.
+8. **Trang mới:** không tạo trang mới trong UI-1. Trang "Đồng bộ trademark" cho ADMIN làm cùng CAT-D2 (ADR-079 đã dự kiến).
+9. **Link USPTO:** đồng ý dùng `sourceLinks` hiện có, thêm test mẫu; xác minh với nhãn thật trước khi ra seller.
+10. **Báo cáo/Thống kê cho CCO:** không mở ở UI-1.
+11. **Quay lại sau đăng nhập:** tham số `next` (chỉ nhận đường nội bộ) làm trong **UI-3**, thay cho việc ghi ở dòng UI-5 của mục 4.
+12. **Công cụ Sheet cũ:** bỏ khỏi menu (kể cả trong Quản trị, khác mục 3), giữ đường (không 404).
+13. **Chữ của tên mới:** anh Đạt đọc chữ VI trước khi bật cờ cho seller; agent tự kiểm chữ EN.
+
+**Thứ tự làm:** UI-1 trước; ALERT-1 (phần lõi, [ADR-077](ADR-077-project-trademark-alerts.md)) làm song song với UI-1; UI-3 sau khi cả hai đã merge; UI-2 sau UI-1.
+
+## Chưa làm
+
+Không còn câu hỏi mở.
 
 Chưa kiểm, ghi để khỏi hiểu nhầm: chưa đo kích thước HTML/JS và số SQL bằng app chạy (số lấy từ mã và `deploy-readiness.md`); chưa đọc từng dòng của 43 controller (phân loại A/B/C là phép đếm); chưa thử với seller, LEAD hay CCO thật; chưa thử trên điện thoại thật, Safari, Firefox hay trình đọc màn hình.
