@@ -16,7 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # a green verify takes 13 to 20 minutes on a shared runner
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
 

@@ -125,7 +125,7 @@ Khoá trong hồ sơ rule: `template-requirements:AMAZON:<ruleId>`. Hàm duy nh�
 
 ### 8. Hiệu năng
 
-- **Đọc template 5 MB < 3 s, chỉ khi tải template**: `TemplateRequirementsMeasureTest` đọc một file tổng hợp 4,9 MB (150 cột, sheet định nghĩa, 40 danh sách, sheet "Valid Values" văn bản ngẫu nhiên): **1,8 s** (tốt nhất của 3 lần; test khẳng định < 3 s).
+- **Đọc template 5 MB < 3 s, chỉ khi tải template**: `TemplateRequirementsMeasureTest` đọc một file tổng hợp 4,9 MB (150 cột, sheet định nghĩa, 40 danh sách, sheet "Valid Values" văn bản ngẫu nhiên): **1,8 s** (tốt nhất của 3 lần; test khẳng định < 3 s). Trên runner CI dùng chung, cùng file đó đọc mất từ 1,5 s đến hơn 3 s tùy lần chạy, nên khi có biến `CI` test chỉ khẳng định < 6 s để bắt hồi quy lớn; ngân sách 3 s giữ nguyên.
 - **Rà một listing không đọc file**: chỉ hỏi cache; mỗi template tốn 2–3 câu SQL lần đầu (bộ + hàng + tên người) rồi 0. `ConsoleTemplateRequirementsQueryBudgetTest`: trang bộ 65 child có yêu cầu **không tốn câu SQL nào hơn** cùng trang không có yêu cầu và vẫn ≤ 15 câu (ADR-065);
   hai test của `ConsoleFamilyQueryBudgetTest` chạy lại với cờ bật.
 
