@@ -350,7 +350,7 @@ services:
       DB_USER: ${POSTGRES_USER:-listingguard}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-listingguard}
       CATALOGS_DIR: /catalogs
-      LISTING_GUARD_TRADEMARK_USPTO_FILTERS: ${USPTO_FILTERS:-classpath:uspto/uspto-convert-filters-2026-11.yaml}
+      LISTING_GUARD_TRADEMARK_USPTO_FILTERS: ${USPTO_FILTERS:-classpath:uspto/uspto-convert-filters-2026-12.yaml}
       LISTING_GUARD_USPTO_ODP_API_KEY: ${LISTING_GUARD_USPTO_ODP_API_KEY:-}
       SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/catalogs/raw/uspto-sync.override.yml
     volumes:
