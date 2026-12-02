@@ -2,7 +2,7 @@
 
 - Trạng thái: **Đã duyệt (2026-12-02).** Viết ngày 2026-12-01; sửa ngày 2026-12-02 theo các quyết định của người duy trì (mục "Đã quyết"),
   sửa lần hai cùng ngày: **chỉ nhãn đã cấp** (mục 2, 5, 6; liên quan [ADR-079](ADR-079-catalog-base-plus-change-lots-and-reverse-matching.md)).
-  Chưa có mã.
+  **Phần lõi đã có mã** (V72, mục "Khi viết mã" ở cuối); màn hình Cảnh báo (UI-3) chưa làm.
 - Triển khai: **phần lõi làm ngay, không chờ ADR-079**: V72, người nhận, lịch gửi, cảnh báo nhóm, báo nhầm, demo seed. Phần **nối vào lô
   "vừa được cấp" (GRANTED) và "hết hiệu lực" (ENDED)** làm khi ADR-079 có mã.
 - Liên quan:
@@ -216,3 +216,17 @@ Mức này không đổi cổng xuất: lỗi chặn vẫn theo rule và tradema
 ## Chưa quyết
 
 Không còn câu hỏi mở về nguồn trạng thái đơn. Việc còn lại thuộc [ADR-079](ADR-079-catalog-base-plus-change-lots-and-reverse-matching.md) (khoá ODP, giờ chạy lô).
+
+## Khi viết mã (2026-12-02)
+
+Cách mã hiểu những chỗ ADR không nói hết:
+
+- Bảng V72 có thêm cột ngoài "cột chính" của mục 5: `subject`, cụm từ khớp (`phrase`, `phrase_norm`, vị trí), `input_hash` (biết listing có được sửa không),
+  `catalog_version`; nhóm có `opened_on`; báo nhầm có `level` (để "báo lại khi mức tăng").
+- Giao nhận được tính là "đã báo" khi gửi **sau** lần mở (hoặc mở lại) của cảnh báo; mở lại đặt lại `opened_at`. `kind = ESCALATED` chưa dùng.
+- Nhãn đang chờ chuyển thành đã cấp không phải "rủi ro mới" theo ADR-035. Lớp cảnh báo (`MarkChanges`) nhận ra bằng cách so với version catalog trước của
+  tài khoản; đây cũng là chỗ lô GRANTED và ENDED của ADR-079 nối vào. Luật "rủi ro mới" không đổi.
+- `include-pending`: trạng thái đơn lấy từ mục catalog; `tsdr_status` chỉ cho ngày đổi trạng thái (bảng mã của V34 không phân biệt đã cấp với đang chờ).
+- Trần ngày chỉ chặn email gửi ngay; mọi email đều được đếm. Bản tóm tắt giới hạn một bản mỗi người mỗi ngày.
+- Gửi ngay hoãn khi project còn lượt rà đang chờ hoặc đang chạy, để cảnh báo nhóm không bị gửi lẻ.
+- Chưa làm: "Chấp nhận rủi ro" (trạng thái có sẵn trong bảng), nút trên Console, màn hình, `/app-api/alerts`.
