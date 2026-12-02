@@ -106,6 +106,12 @@ public class UsptoConvertRunner implements ApplicationRunner {
         }
         report.files().stream().filter(f -> f.status() == ConversionReport.FileStatus.OK && !f.dataAvailable())
                 .forEach(f -> log.warn("{} says it holds no data (data-available-code N).", f.name()));
+        if (report.unmappedStatusTotal() > 0) {
+            log.warn("{} record(s) carry {} status code(s) the status map does not list ({}): they were not written, so a "
+                            + "live mark whose only record has such a code is missing. Add them to a new version of the "
+                            + "status map.", report.unmappedStatusTotal(), report.unmappedStatusCodes().size(),
+                    report.unmappedStatusCodes());
+        }
         if (report.completeness() == Completeness.INCOMPLETE) {
             log.warn("The conversion is INCOMPLETE: a file was left out or a record could not be placed, so an older "
                     + "record may stand for a serial number whose latest record was lost. Do not rely on this catalog; fix "
