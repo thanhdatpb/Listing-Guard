@@ -50,6 +50,17 @@ listing-guard:
       directory: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:}
       max-per-listing: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING:20}
       concurrent-uploads: 2
+    # ADR-082 §3: near duplicates inside a client. Off by default; needs the workspace. The vectors are made by a background job and only when the AI sidecar
+    # (listing-guard.ai.sidecar.base-url) is set; without it the search still finds near copies of a title (pg_trgm) and says the rest is not on.
+    # threshold is the cosine similarity from which a listing is shown (0.78 is a default, not a measure: docs/ocr-and-embedding-measurement.md).
+    duplicates:
+      enabled: ${LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED:false}
+      threshold: ${LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD:0.78}
+      title-similarity: 0.80
+      limit: 5
+      batch-size: 16
+      poll-interval: 15s
+      auto-start: true
     # ADR-066: projects, brands and project roles. Off by default: the workspace and the Console are what they were.
     projects:
       enabled: ${LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED:false}
