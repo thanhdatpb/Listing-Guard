@@ -81,6 +81,8 @@ public class WorkspaceDataCommands {
             "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
             // ADR-073 (V70): the rows of the bulk fixes before the runs, both before the listings and the projects (the history and the saves are set null)
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
+            // ADR-081 (V79): the pictures point at the listings
+            "workspace_listing_asset",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log",
@@ -233,13 +235,77 @@ public class WorkspaceDataCommands {
             throw new IllegalArgumentException("The confirmation code does not fit the current data (it changes with every count). "
                     + "Run the command without --confirm to see the counts and the new code.");
         }
+        // asked before anything is deleted: rows are the only record of which objects exist
+        var store = assetStoreFor(counts.get("workspace_listing_asset"));
         transaction.executeWithoutResult(status -> {
             for (String table : TABLES) {
                 jdbc.update("DELETE FROM " + table + " WHERE client_id = ?", client.getId());
             }
         });
+        if (store != null) {
+            store.deleteClient(client.getId());
+        }
         log.info("Workspace data of client {} purged: {}", client.getId(), counts);
         out.println("Deleted " + total + " rows of client " + client.getId() + ".");
+    }
+
+    // ------------------------------------------------------------------ the pictures (ADR-081)
+
+    /** The folder the pictures are in; null where none is named, and then a client with pictures can be neither purged nor exported. */
+    private com.thanhdatpb.listingguard.api.workspace.assets.AssetStore assets;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAssetStore(com.thanhdatpb.listingguard.api.workspace.assets.AssetStore assets) {
+        this.assets = assets;
+    }
+
+    private com.thanhdatpb.listingguard.api.workspace.assets.AssetStore assetStoreFor(long rows) {
+        if (rows > 0 && assets == null) {
+            throw new IllegalStateException("The client has " + rows + " pictures of listings, and this job cannot reach their folder. Set "
+                    + "LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY (listing-guard.workspace.assets.directory) and run it again.");
+        }
+        return assets;
+    }
+
+    private boolean writeAssets(UUID clientId, Map<UUID, String> emails, Path directory, boolean includeDeleted) throws IOException {
+        record Row(UUID id, UUID listing, String sku, String account, String kind, String mime, String sha, long bytes, String ocrStatus, String ocrText,
+                   UUID by, String createdAt, boolean deleted) {
+        }
+        List<Row> rows = jdbc.query("SELECT s.id, s.listing_id, l.sku, a.name AS account, s.kind, s.mime, s.sha256, s.bytes, s.ocr_status, s.ocr_text, "
+                        + "s.created_by, s.created_at::text AS created_at, s.deleted_at IS NOT NULL AS deleted FROM workspace_listing_asset s "
+                        + "JOIN workspace_listing l ON l.id = s.listing_id AND l.client_id = s.client_id "
+                        + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id WHERE s.client_id = ? "
+                        + (includeDeleted ? "" : "AND s.deleted_at IS NULL ") + "ORDER BY a.name, l.sku, s.position",
+                (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getObject("listing_id", UUID.class), rs.getString("sku"), rs.getString("account"),
+                        rs.getString("kind"), rs.getString("mime"), rs.getString("sha256"), rs.getLong("bytes"), rs.getString("ocr_status"),
+                        rs.getString("ocr_text"), rs.getObject("created_by", UUID.class), rs.getString("created_at"), rs.getBoolean("deleted")), clientId);
+        if (rows.isEmpty()) {
+            return false;
+        }
+        var store = assetStoreFor(rows.stream().filter(row -> !row.deleted()).count());
+        Files.createDirectories(directory.resolve("assets"));
+        ObjectNode root = mapper.createObjectNode();
+        var list = root.putArray("assets");
+        for (Row row : rows) {
+            ObjectNode entry = list.addObject().put("id", row.id().toString()).put("listing_id", row.listing().toString()).put("account", row.account())
+                    .put("sku", row.sku()).put("kind", row.kind()).put("mime", row.mime()).put("sha256", row.sha()).put("bytes", row.bytes())
+                    .put("ocr_status", row.ocrStatus()).put("ocr_text", row.ocrText()).put("created_by", row.by() == null ? null : emails.get(row.by()))
+                    .put("created_at", row.createdAt()).put("deleted", row.deleted());
+            if (!row.deleted()) {
+                String name = "assets/" + row.id() + ("image/png".equals(row.mime()) ? ".png" : ".jpg");
+                var bytes = store.read(new com.thanhdatpb.listingguard.api.workspace.assets.AssetStore.Key(clientId, row.listing(), row.id()));
+                if (bytes.isPresent()) {
+                    Files.write(directory.resolve(name), bytes.get());
+                    entry.put("file", name);
+                } else {
+                    // said, not hidden: the row is there and its object is not
+                    entry.put("file", (String) null);
+                    out.println("The file of picture " + row.id() + " is missing from the asset folder.");
+                }
+            }
+        }
+        Files.writeString(directory.resolve("assets.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
     }
 
     // ------------------------------------------------------------------ export
@@ -371,6 +437,10 @@ public class WorkspaceDataCommands {
         // the trademark alerts by project (ADR-077): the alerts, their groups, what was sent and the false positives
         if (writeAlerts(clientId, emails, directory)) {
             manifest.put("alerts", "alerts.json");
+        }
+        // the pictures of the listings (ADR-081): one file each and their facts; a workspace that never kept one has no file
+        if (writeAssets(clientId, emails, directory, includeDeleted)) {
+            manifest.put("assets", "assets.json");
         }
         Files.writeString(directory.resolve("manifest.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);

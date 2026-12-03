@@ -211,7 +211,10 @@ class WorkspaceRulesTest {
         // V72 (ADR-077) creates the four tables of the alerts by project (workspace_*, each with client_id); it changes no table
         String alerts = Files.readString(Path.of("src/main/resources/db/migration/V72__workspace_project_alerts.sql"), StandardCharsets.UTF_8);
         assertThat(alerts).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts;
+        // V79 (ADR-081) creates the table of the pictures of the listings (workspace_*, with client_id); it changes no table. V78 only adds columns to the listings
+        String pictures = Files.readString(Path.of("src/main/resources/db/migration/V79__workspace_listing_assets.sql"), StandardCharsets.UTF_8);
+        assertThat(pictures).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts + "\n" + pictures;
         Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

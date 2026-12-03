@@ -1,0 +1,190 @@
+package com.thanhdatpb.listingguard.api.workspace.assets;
+
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * The pictures of a stored listing (ADR-081 §1.4): who may see a listing may see its pictures, who may edit it adds and removes them. A listing the person
+ * does not see is "not found". Nothing of a picture is logged but ids.
+ */
+public class ListingAssets {
+
+    public enum Kind {
+        MOCKUP, DESIGN
+    }
+
+    public record Asset(UUID id, UUID listingId, Kind kind, String mime, long bytes, int width, int height, int position, String sha256, Instant createdAt) {
+    }
+
+    public record Content(String mime, byte[] bytes) {
+    }
+
+    /** Why nothing was done; {@link #code()} is one of the {@code Reason} codes. */
+    public static final class AssetException extends RuntimeException {
+
+        public enum Reason {
+            NOT_FOUND, FORBIDDEN, NOT_A_PICTURE, TOO_MANY, BUSY
+        }
+
+        private final Reason reason;
+
+        AssetException(Reason reason) {
+            super(reason.name());
+            this.reason = reason;
+        }
+
+        public Reason reason() {
+            return reason;
+        }
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(ListingAssets.class);
+
+    private static final String COLUMNS = "id, listing_id, kind, mime, bytes, width, height, position, sha256, created_at";
+
+    private static final RowMapper<Asset> ASSET = (rs, n) -> new Asset(rs.getObject("id", UUID.class), rs.getObject("listing_id", UUID.class),
+            Kind.valueOf(rs.getString("kind")), rs.getString("mime"), rs.getLong("bytes"), rs.getInt("width"), rs.getInt("height"), rs.getInt("position"),
+            rs.getString("sha256"), rs.getTimestamp("created_at").toInstant());
+
+    private final AssetProperties properties;
+    private final AssetStore store;
+    private final WorkspaceAccess access;
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactions;
+    private final Clock clock;
+    private final Semaphore uploads;
+
+    ListingAssets(AssetProperties properties, AssetStore store, WorkspaceAccess access, JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock) {
+        this.properties = properties;
+        this.store = store;
+        this.access = access;
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.clock = clock;
+        this.uploads = new Semaphore(properties.concurrentUploads());
+    }
+
+    private Listing visible(Actor actor, UUID listingId) {
+        return access.listing(actor, listingId).filter(listing -> listing.deletedAt() == null)
+                .orElseThrow(() -> new AssetException(AssetException.Reason.NOT_FOUND));
+    }
+
+    private Listing editable(Actor actor, UUID listingId) {
+        Listing listing = visible(actor, listingId);
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+            throw new AssetException(AssetException.Reason.FORBIDDEN);
+        }
+        return listing;
+    }
+
+    /** The pictures of a listing, in the order they were added. */
+    public List<Asset> list(Actor actor, UUID listingId) {
+        visible(actor, listingId);
+        return jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL "
+                + "ORDER BY position, created_at", ASSET, actor.clientId(), listingId);
+    }
+
+    /**
+     * Keeps a picture with a listing. The same picture of the same kind added again is the one already there.
+     *
+     * @throws AssetException when the listing is not seen or not editable, the bytes are no acceptable picture, the listing is full or too many uploads run
+     */
+    public Asset add(Actor actor, UUID listingId, Kind kind, byte[] bytes) {
+        editable(actor, listingId);
+        if (!uploads.tryAcquire()) {
+            throw new AssetException(AssetException.Reason.BUSY);
+        }
+        try {
+            UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_A_PICTURE));
+            return keep(actor, listingId, kind, image, bytes);
+        } finally {
+            uploads.release();
+        }
+    }
+
+    private Asset keep(Actor actor, UUID listingId, Kind kind, UploadedImage image, byte[] bytes) {
+        String sha = sha256(bytes);
+        UUID id = UUID.randomUUID();
+        AssetStore.Key key = new AssetStore.Key(actor.clientId(), listingId, id);
+        boolean[] written = {false};
+        try {
+            return transactions.execute(status -> {
+                // one upload at a time for a listing, so that the count and the order hold
+                jdbc.queryForList("SELECT id FROM workspace_listing WHERE client_id = ? AND id = ? FOR UPDATE", UUID.class, actor.clientId(), listingId);
+                Optional<Asset> same = jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND kind = ? "
+                        + "AND sha256 = ? AND deleted_at IS NULL", ASSET, actor.clientId(), listingId, kind.name(), sha).stream().findFirst();
+                if (same.isPresent()) {
+                    return same.get();
+                }
+                int count = jdbc.queryForObject("SELECT count(*) FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL",
+                        Integer.class, actor.clientId(), listingId);
+                if (count >= properties.maxPerListing()) {
+                    throw new AssetException(AssetException.Reason.TOO_MANY);
+                }
+                int position = jdbc.queryForObject("SELECT COALESCE(max(position) + 1, 0) FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ?",
+                        Integer.class, actor.clientId(), listingId);
+                Instant now = clock.instant();
+                jdbc.update("INSERT INTO workspace_listing_asset (id, client_id, listing_id, kind, storage, object_key, sha256, mime, bytes, width, height, "
+                        + "position, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
+                        store.storage(), key.path(), sha, image.mime(), (long) bytes.length, image.width(), image.height(), position, actor.accountId(),
+                        Timestamp.from(now));
+                store.put(key, bytes);
+                written[0] = true;
+                log.info("Asset {} added to listing {} by account {}", id, listingId, actor.accountId());
+                return new Asset(id, listingId, kind, image.mime(), bytes.length, image.width(), image.height(), position, sha, now);
+            });
+        } catch (RuntimeException e) {
+            // the row did not stay: neither does the object
+            if (written[0]) {
+                store.delete(key);
+            }
+            throw e;
+        }
+    }
+
+    /** The bytes of a picture of a listing the person sees; empty when the listing has no such picture or its object is gone. */
+    public Optional<Content> read(Actor actor, UUID listingId, UUID assetId) {
+        visible(actor, listingId);
+        return jdbc.query("SELECT mime FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND id = ? AND deleted_at IS NULL",
+                        (rs, n) -> rs.getString("mime"), actor.clientId(), listingId, assetId).stream().findFirst()
+                .flatMap(mime -> store.read(new AssetStore.Key(actor.clientId(), listingId, assetId)).map(bytes -> new Content(mime, bytes)));
+    }
+
+    /** Removes a picture: its object is deleted, its row stays marked as deleted, without the text read from it. */
+    public boolean remove(Actor actor, UUID listingId, UUID assetId) {
+        editable(actor, listingId);
+        int changed = jdbc.update("UPDATE workspace_listing_asset SET deleted_at = ?, ocr_text = NULL WHERE client_id = ? AND listing_id = ? AND id = ? "
+                + "AND deleted_at IS NULL", Timestamp.from(clock.instant()), actor.clientId(), listingId, assetId);
+        if (changed == 0) {
+            return false;
+        }
+        store.delete(new AssetStore.Key(actor.clientId(), listingId, assetId));
+        log.info("Asset {} removed from listing {} by account {}", assetId, listingId, actor.accountId());
+        return true;
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
