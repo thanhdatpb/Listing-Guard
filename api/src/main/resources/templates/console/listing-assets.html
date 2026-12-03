@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:replace="~{console/layout :: pageTitle(#{workspace.asset.title})}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+</head>
+<body>
+<!-- The mockup and design images of a listing (ADR-081 §1.4): the list, the upload and the removal. An image is shown by its number and its kind; the name of
+     the file that was sent is never kept, so none is printed. The images are served by the application (no public address). No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<header th:replace="~{console/layout :: nav('workspace')}"></header>
+<main class="lg-page" id="listing-assets">
+    <span id="main" tabindex="-1"></span>
+    <th:block th:replace="~{console/components/page :: pageHeader(#{workspace.asset.heading(${listing.sku()})}, #{workspace.asset.sub(${limitKb}, ${limitMegapixels}, ${limitCount})}, null, null, ~{::backLink})}"></th:block>
+    <th:block th:replace="~{console/workspace-fragments :: notices}"></th:block>
+
+    <form class="lg-card lg-form lg-section" id="asset-form" method="post" enctype="multipart/form-data" th:if="${canAdd}"
+          th:action="@{/console/workspace/listings/{id}/assets(id=${listing.id()})}">
+        <h2 class="lg-card__title" th:text="#{workspace.asset.upload.heading}"></h2>
+        <div class="lg-field">
+            <label class="lg-field__label" for="asset-file" th:text="#{workspace.asset.upload.file}"></label>
+            <input class="lg-input" type="file" id="asset-file" name="file" accept="image/png,image/jpeg,image/webp" required>
+        </div>
+        <div class="lg-field">
+            <label class="lg-field__label" for="asset-kind" th:text="#{workspace.asset.upload.kind}"></label>
+            <select class="lg-select" id="asset-kind" name="kind">
+                <option value="MOCKUP" th:text="#{workspace.asset.kind.MOCKUP}"></option>
+                <option value="DESIGN" th:text="#{workspace.asset.kind.DESIGN}"></option>
+            </select>
+        </div>
+        <p><button type="submit" class="lg-btn lg-btn--primary" id="asset-upload" th:text="#{workspace.asset.upload.submit}"></button></p>
+    </form>
+    <div class="lg-banner lg-banner--warning lg-section" id="asset-readonly" th:unless="${canEdit}"><p th:text="#{workspace.asset.readonly}"></p></div>
+    <div class="lg-banner lg-banner--warning lg-section" id="asset-full" th:if="${canEdit and !canAdd}"><p th:text="#{workspace.asset.full(${limitCount})}"></p></div>
+
+    <th:block th:if="${rows.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('asset-empty', null, #{workspace.asset.empty.title}, #{workspace.asset.empty.text}, null)}"></div></th:block>
+
+    <th:block th:unless="${rows.isEmpty()}"><div class="lg-section"><div th:replace="~{console/components/data :: dataTable('asset-table', #{workspace.asset.table}, false, false, ~{::assetHead}, ~{::assetBody})}"></div></div></th:block>
+</main>
+
+<!--/* The slots of the page's parts (a fragment each), written once and removed from the page. */-->
+<th:block th:remove="all">
+    <th:block th:fragment="backLink"><a class="lg-btn" th:href="@{/console/workspace/listings/{id}/edit(id=${listing.id()})}" th:text="#{workspace.asset.back}"></a></th:block>
+    <th:block th:fragment="assetHead">
+        <tr>
+            <th scope="col" th:text="#{workspace.asset.col.image}"></th>
+            <th scope="col" th:text="#{workspace.asset.col.kind}"></th>
+            <th scope="col" th:text="#{workspace.asset.col.type}"></th>
+            <th scope="col" th:text="#{workspace.asset.col.size}"></th>
+            <th scope="col" th:text="#{workspace.asset.col.weight}"></th>
+            <th scope="col" th:if="${canEdit}"><span class="lg-sr-only" th:text="#{workspace.asset.col.actions}"></span></th>
+        </tr>
+    </th:block>
+    <th:block th:fragment="assetBody">
+        <tr th:each="row : ${rows}" th:id="'asset-' + ${row.id()}">
+            <td><a th:href="${row.href()}" th:text="#{workspace.asset.open(${row.number()})}"></a><br>
+                <img th:src="${row.href()}" th:alt="#{workspace.asset.alt(${row.number()})}" width="96" loading="lazy"></td>
+            <td th:text="${row.kindLabel()}"></td>
+            <td th:text="${row.mime()}"></td>
+            <td th:text="#{workspace.asset.px(${row.dimensions()})}"></td>
+            <td th:text="#{workspace.asset.kb(${row.size()})}"></td>
+            <td th:if="${canEdit}">
+                <form method="post" th:action="@{/console/workspace/listings/{id}/assets/{asset}/delete(id=${listing.id()}, asset=${row.id()})}">
+                    <button type="submit" class="lg-btn lg-btn--small" th:text="#{workspace.asset.delete}"></button>
+                </form>
+            </td>
+        </tr>
+    </th:block>
+</th:block>
+</body>
+</html>
