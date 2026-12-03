@@ -93,6 +93,7 @@
         <th:block th:if="${events.isEmpty()}"><div th:replace="~{console/components/page :: emptyState('rules-history-empty', null, #{rules.history.empty.title}, #{rules.history.empty.text}, null)}"></div></th:block>
         <th:block th:unless="${events.isEmpty()}"><div th:replace="~{console/components/data :: dataTable('rules-history-table', #{rules.history.caption}, true, true, ~{::eventHead}, ~{::eventBody})}"></div></th:block>
     </section>
+    <p class="lg-actions" th:if="${niceClassesPage == true and projectId != null}"><a class="lg-btn" id="rules-nice-classes" th:href="@{/console/projects/{id}/nice-classes(id=${projectId})}" th:text="#{niceclass.title}"></a></p>
 </main>
 
 <!--/* The slots of the tables (a fragment each), written once and removed from the page. */-->

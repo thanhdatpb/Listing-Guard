@@ -234,6 +234,12 @@ public class DashboardRollupStore {
                 + "AND r.account_id = ? AND r.resolved_at IS NULL AND o.client_id = r.client_id AND o.listing_id = r.listing_id AND o.opened_at >= r.opened_at", client, id);
         jdbc.update("UPDATE workspace_dashboard_risk r SET resolved_at = l.deleted_at, resolution = 'REMOVED' FROM workspace_listing l WHERE r.client_id = ? "
                 + "AND r.account_id = ? AND r.resolved_at IS NULL AND l.id = r.listing_id AND l.client_id = r.client_id AND l.deleted_at IS NOT NULL", client, id);
+        // noise reduction (ADR-082): the mark is only informed about now. Nobody's work did that, so the risk leaves without counting as resolved
+        jdbc.update("UPDATE workspace_dashboard_risk r SET resolved_at = au.audited_at, resolution = 'REMOVED' FROM workspace_listing_audit au WHERE r.client_id = ? "
+                + "AND r.account_id = ? AND r.resolved_at IS NULL AND au.listing_id = r.listing_id AND au.client_id = r.client_id AND au.audited_at > r.opened_at "
+                + "AND EXISTS (SELECT 1 FROM workspace_listing_finding f WHERE f.listing_id = r.listing_id AND f.client_id = r.client_id AND f.source <> 'RULE' "
+                + "AND " + MARK_KEY + " = r.mark_key AND f.level = 'info') AND NOT EXISTS (SELECT 1 FROM workspace_listing_finding f WHERE f.listing_id = r.listing_id "
+                + "AND f.client_id = r.client_id AND f.source <> 'RULE' AND " + MARK_KEY + " = r.mark_key AND f.level <> 'info')", client, id);
         // clean: a result made after the news, whose trademark part ran, no longer has the mark
         jdbc.update("UPDATE workspace_dashboard_risk r SET resolved_at = au.audited_at, resolution = 'CLEAN' FROM workspace_listing_audit au WHERE r.client_id = ? "
                 + "AND r.account_id = ? AND r.resolved_at IS NULL AND au.listing_id = r.listing_id AND au.client_id = r.client_id AND au.audited_at > r.opened_at "

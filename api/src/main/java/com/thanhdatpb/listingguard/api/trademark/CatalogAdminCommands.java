@@ -26,8 +26,31 @@ public class CatalogAdminCommands {
     public static final String USAGE = """
               catalog list
               catalog activate <version> [--note=<text>]
-              catalog rollback [--to=<version>] [--note=<text>]\
+              catalog rollback [--to=<version>] [--note=<text>]
+              catalog common-words <file>\
             """;
+
+    // the word list of the noise reduction (ADR-082); set by the container, absent where the commands are built by hand
+    private CommonWordList commonWords;
+    private TrademarkNoiseProperties noise;
+    private org.springframework.core.io.ResourceLoader resources;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void noiseReduction(CommonWordList commonWords, TrademarkNoiseProperties noise, org.springframework.core.io.ResourceLoader resources) {
+        this.commonWords = commonWords;
+        this.noise = noise;
+        this.resources = resources;
+    }
+
+    private void commonWords(List<String> args, PrintStream out) {
+        if (args.isEmpty()) {
+            throw new IllegalArgumentException("Missing the word list file (scripts/build-common-words.py makes it).");
+        }
+        var ruleset = TrademarkRulesets.read(resources, noise.ruleset());
+        int words = commonWords.load(java.nio.file.Path.of(args.get(0)), ruleset);
+        out.println("Stored the common word list " + ruleset.noise().listVersion() + " (" + words + " words, SHA-256 "
+                + ruleset.noise().listSha256() + "). Set listing-guard.trademark.noise-reduction.enabled=true and restart to use it.");
+    }
 
     private static final int HISTORY = 10;
 
@@ -60,6 +83,7 @@ public class CatalogAdminCommands {
                 activate(args.get(0), option(arguments, "note"), out);
             }
             case "rollback" -> rollback(option(arguments, "to"), option(arguments, "note"), out);
+            case "common-words" -> commonWords(args, out);
             default -> throw new IllegalArgumentException("Unknown command 'catalog " + command + "'.");
         }
     }

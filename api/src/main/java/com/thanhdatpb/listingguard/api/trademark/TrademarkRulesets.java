@@ -10,8 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -36,18 +38,41 @@ public class TrademarkRulesets implements SmartInitializingSingleton {
 
     private volatile Map<String, Long> versionIdByMarketplace = Map.of();
 
+    /** Without noise reduction (ADR-082): the configured ruleset, and no word list is read. */
     public TrademarkRulesets(TrademarkProperties properties, ResourceLoader resources,
                              RulesetVersionRepository versions, TransactionTemplate transactions) {
+        this(properties, TrademarkNoiseProperties.OFF, null, resources, versions, transactions);
+    }
+
+    @Autowired
+    public TrademarkRulesets(TrademarkProperties properties, TrademarkNoiseProperties noise, CommonWordList commonWords,
+                             ResourceLoader resources, RulesetVersionRepository versions, TransactionTemplate transactions) {
         this.properties = properties;
         this.versions = versions;
         this.transactions = transactions;
+        TrademarkRuleset loaded = read(resources, noise.enabled() ? noise.ruleset() : properties.ruleset());
+        this.ruleset = noise.enabled() ? withCommonWords(loaded, commonWords) : loaded;
+    }
+
+    static TrademarkRuleset read(ResourceLoader resources, String location) {
         try {
-            this.ruleset = TrademarkRulesetLoader.parse(
-                    resources.getResource(properties.ruleset()).getContentAsString(StandardCharsets.UTF_8));
+            return TrademarkRulesetLoader.parse(resources.getResource(location).getContentAsString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new TrademarkRulesetException("Cannot read the trademark ruleset " + properties.ruleset(), e);
+            throw new TrademarkRulesetException("Cannot read the trademark ruleset " + location, e);
         } catch (TrademarkRulesetException e) {
-            throw new TrademarkRulesetException("Trademark ruleset " + properties.ruleset() + ": " + e.getMessage(), e);
+            throw new TrademarkRulesetException("Trademark ruleset " + location + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Noise reduction never runs by halves: without exactly the list the ruleset names, the application does not start. */
+    private static TrademarkRuleset withCommonWords(TrademarkRuleset loaded, CommonWordList commonWords) {
+        String listVersion = loaded.noise().listVersion();
+        Set<String> words = loaded.noise().declared() ? commonWords.stored(listVersion) : Set.of();
+        try {
+            return loaded.withCommonWords(words);
+        } catch (TrademarkRulesetException e) {
+            throw new IllegalStateException("listing-guard.trademark.noise-reduction.enabled is true, but " + e.getMessage()
+                    + (loaded.noise().declared() ? ". Load the list with the noise reduction off: admin catalog common-words <file>" : ""), e);
         }
     }
 

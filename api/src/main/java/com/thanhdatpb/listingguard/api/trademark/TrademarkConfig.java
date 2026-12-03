@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @EnableConfigurationProperties({TrademarkProperties.class, TrademarkRetentionProperties.class,
-        TrademarkImportProperties.class, UsptoConvertProperties.class, TrademarkActivationProperties.class})
+        TrademarkImportProperties.class, UsptoConvertProperties.class, TrademarkActivationProperties.class,
+        TrademarkNoiseProperties.class})
 public class TrademarkConfig {
 }

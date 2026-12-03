@@ -35,9 +35,25 @@ public class AuditContexts {
      * @param ruleProfile     the token of the project's rule profile and its version (ADR-067) when the profiles are on and the account has a project,
      *                        otherwise null. Not null, it is part of {@link #key()} and {@link #analysisVersion}: another version audits that project's
      *                        listings again and no other project's. Null, both are what they were before ADR-067
+     * @param niceClasses     the project's default Nice classes (ADR-082), as stored, when noise reduction is on and the project set some, otherwise null.
+     *                        Not null, it is part of {@link #key()} and {@link #analysisVersion}, like the rule profile
      */
     public record Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
-                          long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile) {
+                          long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile,
+                          String niceClasses) {
+
+        /** A context without default Nice classes: what every context was before ADR-082. */
+        public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
+                       long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile) {
+            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, cloneLeftover,
+                    projectId, ruleProfile, null);
+        }
+
+        /** The project's default Nice classes; empty when it has none or noise reduction is off. */
+        public Set<Integer> defaultNiceClasses() {
+            return com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings.niceClasses(niceClasses).<Set<Integer>>map(classes -> classes)
+                    .orElse(Set.of());
+        }
 
         /** A context without a rule profile: what every context was before ADR-067. */
         public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
@@ -82,6 +98,10 @@ public class AuditContexts {
                 // ADR-067: only with a profile; without one the list, and so the key, is the one of before
                 parts.add(ruleProfile);
             }
+            if (niceClasses != null) {
+                // ADR-082: only with default classes set; the classes are not in a listing's text, so without this a re-audit would keep the old result
+                parts.add("nice:" + niceClasses);
+            }
             return AuditHasher.analysis(parts);
         }
 
@@ -107,6 +127,23 @@ public class AuditContexts {
     private final AuditProperties properties;
     private final CloneLeftoverPack clonePack;
     private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles> profiles;
+
+    /** Read only with noise reduction on (ADR-082), for the project's default Nice classes. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.project.ProjectStore> projects;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setProjects(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.project.ProjectStore> projects) {
+        this.projects = projects;
+    }
+
+    private String defaultNiceClasses(UUID clientId, UUID projectId) {
+        var store = projectId == null || projects == null || !trademarkRulesets.ruleset().noise().declared() ? null : projects.getIfAvailable();
+        if (store == null) {
+            return null;
+        }
+        String value = store.settings(clientId, projectId).get(com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings.DEFAULT_NICE_CLASSES);
+        return value == null || value.isBlank() ? null : value;
+    }
 
     public AuditContexts(ActiveRulesets rulesets, TrademarkRulesets trademarkRulesets, TrademarkCatalogRuntime catalog,
                          WatchlistService watchlists, AuditProperties properties, CloneLeftoverPack clonePack,
@@ -142,6 +179,7 @@ public class AuditContexts {
         var ruleProfiles = projectId == null ? null : profiles.getIfAvailable();
         String ruleProfile = ruleProfiles == null ? null : ruleProfiles.token(clientId, projectId);
         return new Context(code, rules, trademarkRulesets.ruleset().version(), catalogVersion, watchlistVersion, watchlist.revision(),
-                availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile);
+                availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile,
+                defaultNiceClasses(clientId, projectId));
     }
 }

@@ -14,6 +14,7 @@ import com.thanhdatpb.listingguard.trademark.CanonicalInput;
 import com.thanhdatpb.listingguard.trademark.Completeness;
 import com.thanhdatpb.listingguard.trademark.TrademarkCheckInput;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
+import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
 import java.util.Map;
 import java.util.Locale;
@@ -131,10 +132,50 @@ public class TrademarkCheckService {
     public TrademarkCheckResult check(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
         // the last TSDR status is added to the answer only (ADR-009, "TSDR status check"): never stored, never cached, and
         // nothing when the deployment has not turned it on
-        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType));
+        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null));
     }
 
-    private TrademarkCheckResult checkStored(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
+    /**
+     * A check of a stored listing (the workspace). With a ruleset that reduces noise (ADR-082) its Nice classes come from the
+     * product type of its template or else from {@code projectDefault}, and enter the analysis version. With any other
+     * ruleset this is the check above with no product type.
+     *
+     * @param projectDefault the project's default Nice classes; empty when it has none
+     */
+    public TrademarkCheckResult checkListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
+        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault));
+    }
+
+    /** {@link #evaluate} of a stored listing, with its Nice classes determined as {@link #checkListing} determines them. */
+    public TrademarkResult evaluateListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
+        return scanOnly(clientId, projectId, request, projectDefault);
+    }
+
+    /** Whether the served ruleset lowers findings by ADR-082, so that the workspace keeps what it lowered to LOW. */
+    public boolean reducesNoise() {
+        return rulesets.ruleset().noise().declared();
+    }
+
+    private Optional<ListingClasses> listingClasses(String marketplace, Listing listing, Set<Integer> projectDefault) {
+        if (projectDefault == null) {
+            return Optional.empty();
+        }
+        // the column of the template that says what the product is: product_type for Amazon, category for Etsy
+        String productType = "ETSY".equals(marketplace) ? listing.category() : listing.productType();
+        return ListingClasses.resolve(rulesets.ruleset().noise(), marketplace, productType, projectDefault);
+    }
+
+    private static Map<String, String> withClasses(Map<String, String> components, ListingClasses classes) {
+        if (classes == null) {
+            return components;
+        }
+        Map<String, String> all = new java.util.TreeMap<>(components);
+        all.put("listing_classes", classes.fingerprintValue());
+        return all;
+    }
+
+    private TrademarkCheckResult checkStored(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType,
+                                             Set<Integer> projectDefault) {
         PlanService.Admission admission = plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
@@ -144,7 +185,8 @@ public class TrademarkCheckService {
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
         // the watchlist and, when the LLM judge is on (ADR-036), its prompt and models are part of the analysis version; with both
         // absent the map is empty and the fingerprint is the one a check always had
-        var watchlistComponents = watchlist.watchlist().fingerprintComponents();
+        ListingClasses classes = listingClasses(marketplace, listing, projectDefault).orElse(null);
+        var watchlistComponents = withClasses(watchlist.watchlist().fingerprintComponents(), classes);
         var demo = runtime.demoServing(clientId, marketplace, watchlistComponents);
         Prepared prepared = demo.map(serving -> new Prepared(serving.scanner(), serving.fingerprint().value(), serving.catalogVersionId()))
                 .orElseGet(() -> {
@@ -172,7 +214,7 @@ public class TrademarkCheckService {
         // the judge may be given an evidence pack (ADR-051): the Nice classes of the declared product type come from the ruleset's own
         // mapping, and the client's id lets it read this client's verified decisions and no other's
         Set<Integer> productClasses = productType == null ? null : scanner.ruleset().productClasses().classesOf(productType);
-        TrademarkResult scanned = scanner.scan(input, watchlist.watchlist());
+        TrademarkResult scanned = scanner.scan(input, watchlist.watchlist(), classes);
         TrademarkResult result = demo.isPresent() ? scanned : judge.judge(input, scanned, scanner.catalog(),
                 new JudgeContext(clientId, marketplace, productClasses));
         try {
@@ -238,14 +280,20 @@ public class TrademarkCheckService {
      * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code trademark-risk} pack
      */
     public TrademarkResult evaluate(UUID clientId, UUID projectId, CheckRequest request) {
+        return scanOnly(clientId, projectId, request, null);
+    }
+
+    private TrademarkResult scanOnly(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
         String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
-        var components = watchlist.watchlist().fingerprintComponents();
+        ListingClasses classes = listingClasses(marketplace, listing, projectDefault).orElse(null);
+        var components = withClasses(watchlist.watchlist().fingerprintComponents(), classes);
         return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
-                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner()).scan(input(listing, null), watchlist.watchlist());
+                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner())
+                .scan(input(listing, null), watchlist.watchlist(), classes);
     }
 
     /**

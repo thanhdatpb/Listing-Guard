@@ -29,6 +29,30 @@ public final class ProjectSettings {
     public static final String REVIEW_SELF_APPROVE = "review.self-approve";
 
     /**
+     * The Nice classes of the listings of a project whose product type says nothing (ADR-082 §1.2), as "25" or "16,21"; empty is not set. Neither in {@link #all()}
+     * nor known to {@link #find}: the generic save needs the right to manage the project, which a lead does not have, so it has a save of its own.
+     */
+    public static final String DEFAULT_NICE_CLASSES = "trademark.default-nice-classes";
+    public static final Definition DEFAULT_NICE_CLASSES_DEFINITION = new Definition(DEFAULT_NICE_CLASSES, Type.STRING, "", List.of());
+
+    /**
+     * The classes of a text: whole numbers from 1 to 45, none twice, separated by commas. Empty for blank text; absent when the text is anything else.
+     */
+    public static Optional<java.util.SortedSet<Integer>> niceClasses(String text) {
+        java.util.SortedSet<Integer> classes = new java.util.TreeSet<>();
+        if (text == null || text.isBlank()) {
+            return Optional.of(classes);
+        }
+        for (String part : text.split(",", -1)) {
+            String number = part.strip();
+            if (!number.matches("[1-9][0-9]?") || Integer.parseInt(number) > 45 || !classes.add(Integer.parseInt(number))) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(classes);
+    }
+
+    /**
      * Whether the listings of the project go to a review before they are exported (ADR-072); true unless a project switches it off. Not in {@link #all()}: the settings
      * page shows it only where the review exists (the projects, the families and the listing page are on).
      */

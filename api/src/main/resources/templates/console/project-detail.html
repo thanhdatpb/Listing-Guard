@@ -73,7 +73,7 @@
 
     <p class="lg-actions">
         <a class="lg-btn" th:href="@{/console/project-members(project=${project.id()})}" th:text="#{nav.project.members}"></a>
-        <a class="lg-btn" th:href="@{/console/project-brands(project=${project.id()})}" th:text="#{nav.project.brands}"></a><a class="lg-btn" id="project-sku-patterns" th:if="${skuPatternsHref != null}" th:href="@{${skuPatternsHref}}" th:text="#{sku.pattern.title}"></a>
+        <a class="lg-btn" th:href="@{/console/project-brands(project=${project.id()})}" th:text="#{nav.project.brands}"></a><a class="lg-btn" id="project-sku-patterns" th:if="${skuPatternsHref != null}" th:href="@{${skuPatternsHref}}" th:text="#{sku.pattern.title}"></a><a class="lg-btn" id="project-nice-classes" th:if="${niceClassesPage == true}" th:href="@{/console/projects/{id}/nice-classes(id=${project.id()})}" th:text="#{niceclass.title}"></a>
         <a class="lg-btn" th:href="@{/console/projects}" th:text="#{project.back}"></a>
     </p>
 </main>
