@@ -431,6 +431,8 @@ java -jar api/target/listing-guard-api.jar --spring.profiles.active=admin worksp
 
 Lệnh đọc file, đoán cột như lúc nhập, xuất lại `.xlsm`/`.xlsx` và `.txt` vào một thư mục tạm (in đường dẫn), đọc lại và in **khác biệt từng ô** (kể cả "cùng số, ghi khác chữ", ví dụ `19.50` và `19.5`) và **các part của gói bị đổi** (sheet, shared strings, styles đổi theo thiết kế; macro phải "kept byte for byte"; data validation và sheet phụ phải còn). Với `--clone-to`, in **bảng ghép cột** giữa hai template theo đúng phép ghép của lúc nhân bản: cột ghép được, cột của template đầu **không có chỗ**, cột của template sau **còn trống**. Việc cần bạn làm: chạy lệnh với file `.xlsm`/`.txt` thật của từng tài khoản, tải thử file `roundtrip.*` lên Amazon (tài khoản thử), và ghi kết quả vào ADR-063 (mục chưa xác minh).
 
+File `.csv` (bảng listing Etsy: một dòng tên cột ở trên cùng) được đoán cột theo Etsy, ghi lại thành `roundtrip.csv` (UTF-8, ô có dấu phẩy, ngoặc kép hay xuống dòng được đặt trong ngoặc kép) và so từng ô. Số đo trên 5 mẫu hư cấu của repo (3 `.xlsm`, 2 `.csv`): [ocr-and-embedding-measurement.md](ocr-and-embedding-measurement.md#round-trip-template-hư-cấu).
+
 ### 12.5 Chưa làm, chưa đo
 
 - Chưa xác minh với template Amazon thật: kiểu ô số, ô có xuống dòng, dòng header của `.txt`, vị trí data validation (`dataValidation` hay `extLst`).
