@@ -70,10 +70,12 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" --data-urlenc
 [ "$code" = "302" ] || { echo "measure-console-pages: sign-in failed (HTTP $code)" >&2; exit 1; }
 
 # --- the pages: name|path|budget in ms (0: none)
-# the link of a row may carry the query of the list (ADR-068), so the address ends at the first "?" or quote
-first_listing="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?view=rows" | sed -n 's#.*href="\(/console/workspace/listings/[0-9a-f-]*\)[?"].*#\1#p' | head -1)"
+# the link of a row may carry the query of the list (ADR-068), so the address ends at the first "?" or quote. With the Workbench on (ADR-081) the rows link to
+# it; the rows below measure the page of the listing, so only the id is taken from the link.
+listing_link='s#.*href="/console/\(workspace/listings\|workbench\)/\([0-9a-f-]\{36\}\)[?"].*#/console/workspace/listings/\2#p'
+first_listing="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?view=rows" | sed -n "$listing_link" | head -1)"
 # an Etsy listing is always on the unified page (ADR-068); the page of an Amazon parent or child is the older one
-first_etsy="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?marketplace=ETSY" | sed -n 's#.*href="\(/console/workspace/listings/[0-9a-f-]*\)[?"].*#\1#p' | head -1)"
+first_etsy="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?marketplace=ETSY" | sed -n "$listing_link" | head -1)"
 # the big family of the seed (ADR-069): a parent and 65 children; its page is the page of the family, and a child's address goes there
 first_family="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?q=PERF-BIG-P&view=family" | sed -n 's#.*href="\(/console/workspace/families/[0-9a-f-]*\)[?"].*#\1#p' | head -1)"
 last_page="$(curl -s -b "$JAR" -H 'Accept-Encoding: identity' "$URL/console/workspace?view=family" | sed -n 's/.*class="lg-small lg-text-muted">[^<]* \([0-9]*\)<\/span>.*/\1/p' | head -1)"

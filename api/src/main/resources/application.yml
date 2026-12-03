@@ -61,10 +61,10 @@ listing-guard:
       batch-size: 16
       poll-interval: 15s
       auto-start: true
-    # ADR-081 §2: the split-pane workbench, /console/workbench/{id}. Off; needs the workspace, the Console, the background audit and the unified listing
-    # page. No page links to it yet and parts of the ADR are missing (docs/workspace.md §28), so the switch is not in the Compose files.
+    # ADR-081 §2: the split-pane workbench, /console/workbench/{id}. Off by default; needs the workspace, the Console, the background audit and the unified listing
+    # page. On, the listing links of the Console lead to it. Parts of the ADR are still missing (docs/workspace.md §28).
     workbench:
-      enabled: false
+      enabled: ${LISTING_GUARD_WORKSPACE_WORKBENCH_ENABLED:false}
     # ADR-066: projects, brands and project roles. Off by default: the workspace and the Console are what they were.
     projects:
       enabled: ${LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED:false}

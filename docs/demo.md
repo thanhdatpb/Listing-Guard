@@ -28,6 +28,11 @@ Client `demo` có dữ liệu POD tự đặt để trình bày Listing Guard. C
 | Không tìm thấy magic link | Gửi lại yêu cầu đăng nhập cùng email đã seed và xem 100 dòng log gần nhất. |
 | Seed từ chối email hoặc tên | Chọn email chưa thuộc client khác. Nếu trùng tên với client thật, đổi `LISTING_GUARD_DEMO_CLIENT_NAME`. |
 
+## Workbench ba cột (ADR-081)
+
+File mẫu demo bật `LISTING_GUARD_WORKSPACE_WORKBENCH_ENABLED=true`: bấm một listing ở danh sách, Việc cần làm hoặc tìm nhanh sẽ mở Workbench; "Trang chi tiết" ở
+đầu màn mở trang cũ. `.env.demo` tạo từ trước chưa có dòng này: thêm vào rồi chạy `docker compose --env-file .env.demo up -d --build api`.
+
 ## Bật menu theo vai trò (ADR-080)
 
 Mặc định tắt. Cờ cần bản mã có UI-1, chế độ `LISTING_GUARD_CONSOLE_MODE=workspace` và projects bật (file mẫu demo đã có cả hai).

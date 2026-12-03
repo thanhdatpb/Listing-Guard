@@ -36,8 +36,10 @@ class WorkspaceComposeFlagsTest {
             assertThat(read("deploy/env.prod.example")).as(flag).contains(flag + "=");
             // the e-mails need SMTP, and the pictures (ADR-081) a folder and its backup: neither example turns them on
             if (!flag.endsWith("_EMAIL_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_ASSETS_ENABLED")) {
-                for (String file : List.of("deploy/env.demo-local.example", "deploy/env.pilot.example")) {
-                    assertThat(read(file).lines()).as("%s turns on %s", file, flag).contains(flag + "=true");
+                assertThat(read("deploy/env.demo-local.example").lines()).as("the demo turns on %s", flag).contains(flag + "=true");
+                // the Workbench is shown in the demo only while parts of ADR-081 are missing (docs/workspace.md §28)
+                if (!flag.equals("LISTING_GUARD_WORKSPACE_WORKBENCH_ENABLED")) {
+                    assertThat(read("deploy/env.pilot.example").lines()).as("the pilot turns on %s", flag).contains(flag + "=true");
                 }
             }
         }

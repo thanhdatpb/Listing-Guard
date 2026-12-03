@@ -1260,8 +1260,10 @@ nhóm "Chữ trên ảnh" được thay, chữ đang gõ giữ nguyên. Sidecar 
 Bật cờ thì liên kết listing ở danh sách (kể cả dòng đơn của danh sách theo bộ), Việc cần làm (bằng chứng), tìm nhanh và Trước/Tiếp trỏ tới màn này
 (`ListingLinks`). Trang listing cũ vẫn còn, đầu Workbench có "Trang chi tiết". Liên kết của luồng duyệt (ADR-072), thay đổi của bộ và e-mail vẫn tới trang cũ.
 
-**Chưa có:** báo nhầm; golden; test Playwright và axe; đo p95; biến cờ
-`workbench` trong các file Compose.
+Trên Compose: biến `LISTING_GUARD_WORKSPACE_WORKBENCH_ENABLED` (mặc định `false`). File mẫu demo bật; file mẫu pilot và production để tắt vì còn thiếu các
+phần dưới đây. Tắt lại: đặt `false` rồi khởi động lại API, không đổi dữ liệu.
+
+**Chưa có:** báo nhầm (dùng "Trang chi tiết" để gửi); golden; test Playwright và axe; đo p95.
 
 - `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
   xuất", lớp Nice, chữ đọc từ ảnh. Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch. Không ghi gì, không tự rà. Không thấy listing thì 404.
