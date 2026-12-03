@@ -112,13 +112,28 @@ public final class TrademarkScanner {
      * @throws com.thanhdatpb.listingguard.trademark.config.UnknownProductTypeException as {@link #scan(TrademarkCheckInput)}
      */
     public TrademarkResult scan(TrademarkCheckInput input, Watchlist watchlist) {
+        return scan(input, watchlist, (ListingClasses) null);
+    }
+
+    /**
+     * A scan of a stored listing whose Nice classes the caller determined (ADR-082). They count only with a ruleset that
+     * has a {@code noise_reduction} section and an input that names no product type.
+     *
+     * @param listing null when the classes are not determined: then nothing is lowered for want of them
+     */
+    public TrademarkResult scan(TrademarkCheckInput input, Watchlist watchlist, ListingClasses listing) {
         return scan(CanonicalInput.of(input), watchlist, catalog,
-                context -> WatchlistMatcher.candidates(context, watchlist, normalizer));
+                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), listing);
     }
 
     /** Applies the same rule pipeline with a request-scoped catalog lookup. */
     TrademarkResult scan(CanonicalInput canonical, Watchlist watchlist, TrademarkCatalog lookup,
                          Function<ScanContext, List<Candidate>> watchlistCandidates) {
+        return scan(canonical, watchlist, lookup, watchlistCandidates, null);
+    }
+
+    private TrademarkResult scan(CanonicalInput canonical, Watchlist watchlist, TrademarkCatalog lookup,
+                                 Function<ScanContext, List<Candidate>> watchlistCandidates, ListingClasses listing) {
         String productType = canonical.productType();
         Set<Integer> productClasses = productType == null ? null : ruleset.productClasses().classesOf(productType);
         Set<String> failed = new LinkedHashSet<>();
@@ -127,7 +142,8 @@ public final class TrademarkScanner {
         List<String> fieldOrder = new ArrayList<>();
         ScanContext context = null;
         try {
-            context = ScanContext.create(ruleset, lookup, normalizer, canonical, productType, productClasses);
+            context = ScanContext.create(ruleset, lookup, normalizer, canonical, productType, productClasses, listing,
+                    watched(watchlist));
             context.fields().forEach(field -> fieldOrder.add(field.name()));
         } catch (RuntimeException e) {
             log.error("Trademark scan could not normalize the input; every rule is reported as failed", e);
@@ -190,6 +206,20 @@ public final class TrademarkScanner {
         return new TrademarkResult(canonical.hash(), ruleset.version(), catalogVersion,
                 riskLevel(findings, completeness), completeness, findings, List.copyOf(failed), ruleset.disclaimer(),
                 List.copyOf(skipped), ruleset.calibration() != null);
+    }
+
+    /** The match forms of every watched mark and alias; only needed where a common word could be lowered. */
+    private Set<String> watched(Watchlist watchlist) {
+        if (!ruleset.noise().declared() || watchlist.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> forms = new LinkedHashSet<>();
+        watchlist.entries().forEach(entry -> {
+            forms.add(normalizer.normalizeMark(entry.mark()));
+            entry.aliases().forEach(alias -> forms.add(normalizer.normalizeMark(alias)));
+        });
+        forms.remove("");
+        return forms;
     }
 
     private TrademarkFinding finding(ScanContext context, Candidate candidate, WatchlistSettings settings) {

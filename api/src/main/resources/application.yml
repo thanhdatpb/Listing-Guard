@@ -289,6 +289,11 @@ listing-guard:
   trademark:
     # The trademark ruleset (ADR-009), registered for each marketplace below as pack `trademark-risk` (ADR-010).
     ruleset: ${LISTING_GUARD_TRADEMARK_RULESET:classpath:rulesets/trademark-risk-2026-11b.yaml}
+    # ADR-082 §1: lowers to INFO a catalog finding on a common English word outside the Nice classes of the listing. Off by default. On, the ruleset
+    # trademark-risk-2026-12b is served instead of `ruleset` above, and the application starts only when the word list it names is stored
+    # (scripts/build-common-words.py, then `admin catalog common-words <file>` with this switch off). Measure before you turn it on (docs/trademark-noise-reduction.md).
+    noise-reduction:
+      enabled: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:false}
     watchlist:
       # Each client's own list of marks (ADR-031), scanned by every trademark check next to the catalog. The settings file holds
       # the minimum level of a watchlist finding (HIGH) and its messages; it is versioned and immutable like a ruleset. Point this

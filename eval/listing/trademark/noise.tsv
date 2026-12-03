@@ -1,0 +1,20 @@
+id	use	marketplace	title	brand	shop_name	product_type	default	watchlist	expected
+brand-field	BRAND_USE	AMAZON	-	Garden	-	SHIRT	-	-	HIGH
+brand-shop	BRAND_USE	AMAZON	-	-	Coffee	SHIRT	-	-	HIGH
+brand-title-declared	BRAND_USE	AMAZON	Garden tee	Garden	-	SHIRT	-	-	HIGH
+brand-shop-title	BRAND_USE	AMAZON	Garden tee	-	Garden Goods	SHIRT	-	-	HIGH
+brand-same-class	BRAND_USE	AMAZON	Family hoodie	-	-	SHIRT	-	-	HIGH
+brand-same-class-default	BRAND_USE	ETSY	Family hoodie	-	-	Clothing	25	-	HIGH
+brand-watchlist	BRAND_USE	AMAZON	Coffee tee	-	-	SHIRT	-	Coffee	HIGH
+brand-coined	BRAND_USE	AMAZON	Zorvex tee	-	-	SHIRT	-	-	MEDIUM
+brand-phrase	BRAND_USE	AMAZON	Garden Summer tee	-	-	SHIRT	-	-	MEDIUM
+brand-no-classes	BRAND_USE	AMAZON	Garden tee	-	-	SOMETHING_ELSE	-	-	HIGH
+design-undeclared-brand	BY_DESIGN	AMAZON	Garden tee	-	-	SHIRT	-	-	INFO
+design-fuzzy-outside	BY_DESIGN	AMAZON	Harborlin tee	-	-	SHIRT	-	-	INFO
+ordinary-coffee	ORDINARY	AMAZON	Coffee lover tee	-	-	SHIRT	-	-	INFO
+ordinary-river	ORDINARY	AMAZON	River beach shirt	-	-	SHIRT	-	-	INFO
+ordinary-wonder	ORDINARY	AMAZON	Wonder print hoodie	-	-	SWEATSHIRT	-	-	INFO
+ordinary-summer	ORDINARY	AMAZON	Summer pattern tee	-	-	SHIRT	-	-	INFO
+ordinary-default	ORDINARY	AMAZON	Coffee gift	-	-	SOMETHING_ELSE	25	-	INFO
+ordinary-etsy-default	ORDINARY	ETSY	River mug	-	-	Mugs	21	-	INFO
+ordinary-no-data	ORDINARY	ETSY	River mug	-	-	Mugs	-	-	HIGH

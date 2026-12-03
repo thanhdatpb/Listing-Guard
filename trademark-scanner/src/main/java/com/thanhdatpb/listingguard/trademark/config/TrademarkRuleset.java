@@ -44,7 +44,7 @@ public record TrademarkRuleset(
         PureColor pureColor,
         ProductClasses productClasses,
         GenericWords genericWords,
-        SourceLinks sourceLinks, CatalogCalibration calibration) {
+        SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise) {
 
     public static final String PACK_ID = "trademark-risk";
 
@@ -55,6 +55,29 @@ public record TrademarkRuleset(
 
     public TrademarkRuleset {
         ruleOrder = List.copyOf(ruleOrder);
+    }
+
+    /** A ruleset without the section {@code noise_reduction}. */
+    public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
+                            NormalizationSettings normalization, Matching matching, Lexicon lexicon, List<String> ruleOrder,
+                            CatalogRule catalogExact, CatalogRule catalogPhrase, CatalogRule catalogFuzzy, GeoSport geoSport,
+                            ColorContainsMark colorContainsMark, PureColor pureColor, ProductClasses productClasses,
+                            GenericWords genericWords, SourceLinks sourceLinks, CatalogCalibration calibration) {
+        this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder, catalogExact,
+                catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses, genericWords,
+                sourceLinks, calibration, NoiseReduction.NONE);
+    }
+
+    /**
+     * This ruleset with the common word list its {@code noise_reduction} section names. The version and content hash stay:
+     * the hash already holds the SHA-256 of the list.
+     *
+     * @throws TrademarkRulesetException if the ruleset has no such section or the words are another list
+     */
+    public TrademarkRuleset withCommonWords(Set<String> words) {
+        return new TrademarkRuleset(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon,
+                ruleOrder, catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
+                genericWords, sourceLinks, calibration, noise.withWords(words));
     }
 
     /**

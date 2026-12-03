@@ -1,6 +1,10 @@
 package com.thanhdatpb.listingguard.trademark.rules;
 
 import com.thanhdatpb.listingguard.trademark.CanonicalInput;
+import com.thanhdatpb.listingguard.trademark.ListingClasses;
+import java.util.HashSet;
+import com.thanhdatpb.listingguard.trademark.ListingClasses;
+import java.util.HashSet;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
@@ -25,12 +29,23 @@ public final class ScanContext {
     private final Memo<List<CatalogHits.Hit>> exact;
     private final Memo<List<CatalogHits.Hit>> fuzzy;
 
+    private final ListingClasses listingClasses;
+    private final Set<String> brandWords;
+    private final Set<String> watched;
+
     private ScanContext(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<NormalizedField> fields,
-                        String productType, Set<Integer> productClasses) {
+                        String productType, Set<Integer> productClasses, ListingClasses listingClasses,
+                        Set<String> brandWords, Set<String> watched) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.fields = List.copyOf(fields);
         this.productType = productType;
+        this.listingClasses = listingClasses;
+        this.brandWords = Set.copyOf(brandWords);
+        this.watched = Set.copyOf(watched);
+        if (productClasses == null && listingClasses != null) {
+            productClasses = new HashSet<>(listingClasses.classes());
+        }
         this.productClasses = productClasses == null ? null : Set.copyOf(productClasses);
         this.exact = new Memo<>(() -> CatalogHits.exact(this));
         this.fuzzy = new Memo<>(() -> CatalogHits.fuzzy(this));
@@ -49,13 +64,45 @@ public final class ScanContext {
      */
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses) {
+        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, null, Set.of());
+    }
+
+    /**
+     * @param listing the classes determined for a stored listing (ADR-082), null when none are; they stand for the
+     *                product classes when the request named no product type
+     * @param watched the match forms of the watchlist's marks and aliases: a catalog mark among them is never lowered
+     *                as a common word
+     */
+    public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
+                                     CanonicalInput canonical, String productType, Set<Integer> productClasses,
+                                     ListingClasses listing, Set<String> watched) {
         List<NormalizedField> fields = new ArrayList<>();
+        Set<String> brandWords = new HashSet<>();
         for (CanonicalInput.Field field : canonical.fields()) {
             if (isScanned(ruleset, field.name())) {
                 fields.add(new NormalizedField(field.name(), field.text(), normalizer.tokenize(field.text())));
             }
+            if (ruleset.noise().declared() && (field.name().equals("brand") || field.name().equals("shop_name"))) {
+                brandWords.addAll(normalizer.tokenTexts(field.text()));
+            }
         }
-        return new ScanContext(ruleset, catalog, fields, productType, productClasses);
+        boolean applies = ruleset.noise().declared() && productType == null;
+        return new ScanContext(ruleset, catalog, fields, productType, productClasses, applies ? listing : null, brandWords,
+                watched);
+    }
+
+    /** The determined classes of a stored listing; null for a request with a product type or without classes. */
+    ListingClasses listingClasses() {
+        return listingClasses;
+    }
+
+    /** Whether the word stands in the listing's brand or shop name. */
+    boolean inBrand(String word) {
+        return brandWords.contains(word);
+    }
+
+    boolean watched(String mark) {
+        return watched.contains(mark);
     }
 
     private static boolean isScanned(TrademarkRuleset ruleset, String fieldName) {

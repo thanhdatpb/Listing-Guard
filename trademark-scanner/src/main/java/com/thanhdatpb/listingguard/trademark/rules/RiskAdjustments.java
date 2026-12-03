@@ -1,6 +1,8 @@
 package com.thanhdatpb.listingguard.trademark.rules;
 
 import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
+import com.thanhdatpb.listingguard.trademark.ListingClasses;
+import com.thanhdatpb.listingguard.trademark.config.NoiseReduction;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
@@ -44,19 +46,35 @@ final class RiskAdjustments {
         RiskLevel risk = base;
 
         Set<Integer> productClasses = context.productClasses();
-        if (productClasses != null && !mark.niceClasses().isEmpty()
-                && mark.niceClasses().stream().noneMatch(productClasses::contains)) {
+        NoiseReduction noise = ruleset.noise();
+        // ADR-082: in the fields the section exempts (brand, shop_name) neither classes nor a common word lower anything
+        boolean exempt = noise.declared() && noise.exempts(fieldName);
+        boolean outside = productClasses != null && !mark.niceClasses().isEmpty()
+                && mark.niceClasses().stream().noneMatch(productClasses::contains);
+        if (outside && !exempt) {
             TrademarkRuleset.ProductClasses settings = ruleset.productClasses();
             RiskLevel to = RiskLevel.values()[Math.max(0, base.ordinal() - settings.downgradeLevels())];
             if (to != base) {
-                adjustments.add(new RiskAdjustment(AdjustmentReason.OUTSIDE_PRODUCT_CLASSES, base, to,
-                        Templates.fill(settings.note(), Map.of("mark", mark.display(),
+                ListingClasses listing = context.listingClasses();
+                String note = listing == null
+                        ? Templates.fill(settings.note(), Map.of("mark", mark.display(),
                                 "mark_classes", numbers(mark.niceClasses()),
                                 "product_type", context.productType(),
                                 "product_classes", numbers(productClasses.stream().sorted().toList()),
-                                "from", base.name(), "to", to.name()))));
+                                "from", base.name(), "to", to.name()))
+                        : listingNote(noise, noise.classNote(), mark, listing, productClasses, base, to);
+                adjustments.add(new RiskAdjustment(AdjustmentReason.OUTSIDE_PRODUCT_CLASSES, base, to, note));
                 risk = lowest(risk, to);
             }
+        }
+
+        // ADR-082 §1.2, all of: an exact match of one word; a common word that is not protected; the listing's classes
+        // known, the mark's known and none shared; not in the brand or shop name; not on the watchlist
+        if (outside && !exempt && type == MatchType.EXACT && mark.tokenCount() == 1 && noise.isCommon(mark.normalized())
+                && !context.inBrand(mark.normalized()) && !context.watched(mark.normalized()) && base != RiskLevel.LOW) {
+            adjustments.add(new RiskAdjustment(AdjustmentReason.COMMON_WORD, base, RiskLevel.LOW,
+                    listingNote(noise, noise.wordNote(), mark, context.listingClasses(), productClasses, base, RiskLevel.LOW)));
+            risk = RiskLevel.LOW;
         }
 
         TrademarkRuleset.GenericWords generic = ruleset.genericWords();
@@ -71,6 +89,17 @@ final class RiskAdjustments {
             }
         }
         return new Outcome(risk, adjustments);
+    }
+
+    /** @param listing null when the classes are those of a request's product type */
+    private static String listingNote(NoiseReduction noise, String template, CatalogMark mark, ListingClasses listing,
+                                      Set<Integer> classes, RiskLevel from, RiskLevel to) {
+        boolean byDefault = listing != null && listing.source() == ListingClasses.Source.PROJECT_DEFAULT;
+        return Templates.fill(template, Map.of("mark", mark.display(),
+                "mark_classes", numbers(mark.niceClasses()),
+                "product_classes", numbers(classes.stream().sorted().toList()),
+                "class_source", byDefault ? noise.fromProjectDefault() : noise.fromProductType(),
+                "from", from.name(), "to", to.name()));
     }
 
     /** An exact or phrase match in a field the ruleset lists: the word stands as the product's own brand. */

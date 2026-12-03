@@ -165,6 +165,37 @@ public class ProjectService {
         }
     }
 
+    /** The project's default Nice classes as stored (ADR-082); empty when none are set. */
+    public String defaultNiceClasses(Actor actor, UUID projectId) {
+        requireView(actor, projectId);
+        return store.settings(actor.clientId(), projectId).getOrDefault(ProjectSettings.DEFAULT_NICE_CLASSES, "");
+    }
+
+    /** Whether the person may change them: whoever manages the project's rule profile (its OWNER and its leads), while the project is on. */
+    public boolean maySetNiceClasses(Actor actor, UUID projectId) {
+        return requireView(actor, projectId).enabled() && access.can(actor, Operation.MANAGE_RULE_PROFILE, projectId, null);
+    }
+
+    /**
+     * Stores the project's default Nice classes. Every change is one line of the application log with the project, the old and the new value and
+     * who made it; the background audit then sees another context and audits the project's accounts again.
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public void putDefaultNiceClasses(Actor actor, UUID projectId, String value) {
+        if (!maySetNiceClasses(actor, projectId)) {
+            throw new ProjectException("forbidden");
+        }
+        String next = ProjectSettings.niceClasses(value).orElseThrow(() -> new ProjectException("setting.invalid"))
+                .stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        String old = store.settings(actor.clientId(), projectId).getOrDefault(ProjectSettings.DEFAULT_NICE_CLASSES, "");
+        if (old.equals(next)) {
+            return;
+        }
+        store.putSetting(actor.clientId(), projectId, ProjectSettings.DEFAULT_NICE_CLASSES_DEFINITION, next, actor.accountId());
+        log.info("Setting {} of project {} changed from '{}' to '{}' by account {}", ProjectSettings.DEFAULT_NICE_CLASSES, projectId, old, next,
+                actor.accountId());
+    }
+
     private Project requireView(Actor actor, UUID projectId) {
         return store.project(actor.clientId(), projectId).filter(p -> access.canView(actor, p.id())).orElseThrow(() -> new ProjectException("not-found"));
     }

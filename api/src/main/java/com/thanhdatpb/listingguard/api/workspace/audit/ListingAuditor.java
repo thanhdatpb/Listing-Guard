@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException;
 import com.thanhdatpb.listingguard.api.plan.QuotaExceededException;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckResult;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
+import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.api.workspace.EtsyFields;
@@ -255,7 +256,7 @@ public class ListingAuditor {
         String watchlistVersion = env.context.watchlistVersion();
         if (trademarks.available(env.clientId, env.context.projectId())) {
             try {
-                TrademarkCheckResult result = trademarks.check(env.clientId, env.context.projectId(), request, null);
+                TrademarkCheckResult result = trademarks.checkListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses());
                 trademarkAnalysis = result.analysisVersion();
                 trademarkRan = result.completeness() == Completeness.COMPLETE && result.catalogStatus() == TrademarkCheckResult.CatalogStatus.SERVED;
                 trademarkReason = trademarkRan ? TrademarkReason.RAN
@@ -358,7 +359,7 @@ public class ListingAuditor {
         TrademarkReason reason = unavailableReason(env);
         if (trademarks.available(env.clientId, env.context.projectId())) {
             try {
-                TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), request);
+                TrademarkResult result = trademarks.evaluateListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses());
                 boolean served = result.catalogVersion() != null;
                 trademarkRan = result.completeness() == Completeness.COMPLETE && served;
                 reason = trademarkRan ? TrademarkReason.RAN : served ? TrademarkReason.INCOMPLETE
@@ -377,7 +378,8 @@ public class ListingAuditor {
                     String url = evidence.sourceLinks().isEmpty() ? null : evidence.sourceLinks().get(0).url();
                     acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), evidence.field(), evidence.start(),
                             evidence.end(), evidence.matchedMark(), watchlist != null ? watchlist.mark() : evidence.matchedMark(),
-                            watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()), entry, url, finding.message(), finding.suggestion()),
+                            watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()), entry, url, finding.message(), finding.suggestion(),
+                            evidence.riskAdjustments().stream().anyMatch(a -> loweredByListing(a.reason().code()))),
                             result.catalogVersion(), texts, found);
                 }
             } catch (PlanNotAllowedException e) {
@@ -543,18 +545,27 @@ public class ListingAuditor {
             String url = finding.sourceLinks().isEmpty() ? null : finding.sourceLinks().get(0).url();
             UUID entry = finding.watchlistEntry() == null ? null : finding.watchlistEntry().entryId();
             acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), finding.field(), finding.start(),
-                    finding.end(), finding.mark(), mark, serial, entry, url, finding.message(), finding.suggestion()), result.catalogVersion(), texts, found);
+                    finding.end(), finding.mark(), mark, serial, entry, url, finding.message(), finding.suggestion(),
+                    finding.riskAdjustments().stream().anyMatch(a -> loweredByListing(a.reason()))), result.catalogVersion(), texts, found);
         }
     }
 
     /** One trademark finding as the two scans give it, before the rules of the workspace look at it: {@code catalogMark} is the mark of the catalog, {@code mark} what is shown. */
     private record Hit(String ruleId, RiskLevel risk, Source source, String field, int start, int end, String catalogMark, String mark, String serial,
-                       UUID watchlistEntry, String url, String message, String suggestion) {
+                       UUID watchlistEntry, String url, String message, String suggestion, boolean lowered) {
+    }
+
+    /** The two reasons of ADR-082 that lower a finding because of what the listing is. */
+    private static boolean loweredByListing(String reason) {
+        return AdjustmentReason.COMMON_WORD.code().equals(reason) || AdjustmentReason.OUTSIDE_PRODUCT_CLASSES.code().equals(reason);
     }
 
     /** What the audit and the test of unsaved text both do with a trademark finding: HIGH and MEDIUM only, the project's allowlist, the span in the stored text. */
     private void acceptTrademark(Env env, Hit hit, String catalogVersion, Map<String, String> texts, List<NewFinding> found) {
-        if (hit.risk() != RiskLevel.HIGH && hit.risk() != RiskLevel.MEDIUM) {
+        // ADR-082 §1.2: with noise reduction on, a finding the listing's classes lowered to LOW is kept as INFO: in the panel, never marked, blocking or
+        // alerted. Every other LOW finding is left out as before
+        boolean info = hit.risk() == RiskLevel.LOW && hit.lowered() && trademarks.reducesNoise();
+        if (!info && hit.risk() != RiskLevel.HIGH && hit.risk() != RiskLevel.MEDIUM) {
             return;
         }
         // ADR-067 §4: a catalog mark the project allows (with a reason and a history) is not reported for this project. Nothing else about a
@@ -573,7 +584,7 @@ public class ListingAuditor {
                 end = span.get().end();
             }
         }
-        found.add(new NewFinding(TRADEMARK_PACK, hit.ruleId(), hit.risk() == RiskLevel.HIGH ? Level.HIGH : Level.MEDIUM, hit.source(),
+        found.add(new NewFinding(TRADEMARK_PACK, hit.ruleId(), info ? Level.INFO : hit.risk() == RiskLevel.HIGH ? Level.HIGH : Level.MEDIUM, hit.source(),
                 hit.field(), start, end, hit.mark(), hit.serial(), hit.source() == Source.CATALOG ? catalogVersion : null, hit.watchlistEntry(),
                 hit.url(), hit.message(), hit.suggestion(), false));
     }
@@ -624,7 +635,8 @@ public class ListingAuditor {
             } else if (f.source() == Source.WATCHLIST && f.watchlistEntry() != null) {
                 fresh = !baseline.watchlistEntryKnown().test(f.watchlistEntry());
             }
-            marked.add(f.withNew(fresh || priorNew.contains(f.identity())));
+            // a finding that only informs (ADR-082) is never news
+            marked.add(f.withNew(f.level() != Level.INFO && (fresh || priorNew.contains(f.identity()))));
         }
         return marked;
     }

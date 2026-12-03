@@ -12,7 +12,9 @@ import com.thanhdatpb.listingguard.api.workspace.alerts.AlertStore.CatalogEntry;
 import com.thanhdatpb.listingguard.api.workspace.alerts.AlertStore.Found;
 import com.thanhdatpb.listingguard.api.workspace.alerts.AlertStore.Subject;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditProperties;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source;
+import java.util.HashSet;
 import com.thanhdatpb.listingguard.api.workspace.audit.FieldTexts;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.time.Clock;
@@ -46,6 +48,8 @@ public class AlertRecorder {
 
     static final String NOTE_DELETED = "listing_deleted";
     static final String NOTE_GONE = "no_longer_found";
+    /** The finding is still there and noise reduction keeps it only as INFO (ADR-082 §1.3): closed by the system, nobody is e-mailed. */
+    static final String NOTE_NOISE = "noise_reduction";
 
     private static final Logger log = LoggerFactory.getLogger(AlertRecorder.class);
 
@@ -93,12 +97,18 @@ public class AlertRecorder {
             return;
         }
         Map<UUID, Map<String, Candidate>> candidates = new HashMap<>();
+        Map<UUID, Set<String>> informing = new HashMap<>();
         Set<String> versions = new LinkedHashSet<>();
         Set<String> marks = new LinkedHashSet<>();
         Set<String> serials = new LinkedHashSet<>();
         for (Found found : store.findings(clientId, subjects.keySet())) {
             Candidate candidate = candidate(found);
             if (candidate == null) {
+                continue;
+            }
+            // a trademark finding is INFO only when noise reduction lowered it (ADR-082): it asks nothing of anyone
+            if (found.level() == Level.INFO) {
+                informing.computeIfAbsent(found.listingId(), l -> new HashSet<>()).add(candidate.kind() + "|" + candidate.subject());
                 continue;
             }
             candidates.computeIfAbsent(found.listingId(), l -> new LinkedHashMap<>())
@@ -176,7 +186,8 @@ public class AlertRecorder {
                         }
                     }
                     case FIXED -> {
-                        if (news && !quiet) {
+                        // an alert noise reduction closed comes back as soon as the finding asks for action again, news or not
+                        if ((news || NOTE_NOISE.equals(existing.resolutionNote())) && !quiet) {
                             changed.add(reopened(existing, fresh));
                         }
                     }
@@ -189,7 +200,14 @@ public class AlertRecorder {
             });
             for (Map.Entry<String, Alert> entry : mine.entrySet()) {
                 Alert existing = entry.getValue();
-                if (!existing.status().open() || here.containsKey(entry.getKey()) || !trustworthy(listing, existing)) {
+                if (!existing.status().open() || here.containsKey(entry.getKey())) {
+                    continue;
+                }
+                if (informing.getOrDefault(listing.listingId(), Set.of()).contains(entry.getKey())) {
+                    changed.add(existing.closed(Status.FIXED, now, null, NOTE_NOISE));
+                    continue;
+                }
+                if (!trustworthy(listing, existing)) {
                     continue;
                 }
                 boolean edited = !Objects.equals(existing.inputHash(), listing.inputHash());
