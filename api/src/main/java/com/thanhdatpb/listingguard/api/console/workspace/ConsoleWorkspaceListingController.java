@@ -354,7 +354,7 @@ public class ConsoleWorkspaceListingController {
         model.addAttribute("canEdit", canEdit);
         Map<LiveStatus, String> liveStatusLabels = new java.util.EnumMap<>(LiveStatus.class);
         for (LiveStatus value : LiveStatus.values()) {
-            liveStatusLabels.put(value, messages.get("workspace.live_status." + value.name().toLowerCase(java.util.Locale.ROOT)));
+            liveStatusLabels.put(value, messages.get("workspace.marketplace.state." + value.name().toLowerCase(java.util.Locale.ROOT)));
         }
         model.addAttribute("liveStatusLabels", liveStatusLabels);
         model.addAttribute("liveStatusLabel", liveStatusLabels.get(listing.marketplaceState().liveStatus()));
@@ -567,7 +567,7 @@ public class ConsoleWorkspaceListingController {
         } catch (WorkspaceException e) {
             throw new ResponseStatusException(switch (e.code()) {
                 case "forbidden" -> HttpStatus.FORBIDDEN;
-                case "listing.unknown" -> HttpStatus.NOT_FOUND;
+                case WorkspaceException.UNKNOWN_LISTING -> HttpStatus.NOT_FOUND;
                 default -> HttpStatus.UNPROCESSABLE_ENTITY;
             });
         }
