@@ -29,6 +29,7 @@ class DuplicateDecouplingTest {
                         }
                     }).map(path -> root.relativize(path).toString()).sorted().toList();
         }
-        assertThat(referring).containsExactly("app/duplicates/DuplicatesScreen.java", "workspace/WorkspaceDataCommands.java");
+        assertThat(referring).containsExactly("app/duplicates/DuplicatesScreen.java", "app/duplicates/WorkbenchDuplicates.java",
+                "workspace/WorkspaceDataCommands.java");
     }
 }

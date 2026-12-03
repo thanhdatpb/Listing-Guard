@@ -113,6 +113,11 @@ public class ListingAuditor {
         /** The requirements of the account's template (ADR-071), read once for the run; null with the requirements off or for a template that has none. */
         final RequirementModels.Snapshot requirements;
 
+        /** The Nice classes of the project that a listing without a product type is read with (ADR-082 §1.2), as this run read them. */
+        public Set<Integer> defaultNiceClasses() {
+            return context.defaultNiceClasses();
+        }
+
         Env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Set<String> scopeFields, Context context,
             Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile, RequirementModels.Snapshot requirements) {
             this.profile = profile;
@@ -396,6 +401,47 @@ public class ListingAuditor {
         return new Draft(kept, trademarkRan, reason, state, texts);
     }
 
+    /** The field a finding of the text read from pictures is in (ADR-082 §2): it is no field of the listing, so no stored audit has a finding there. */
+    public static final String IMAGE_OCR_FIELD = "image_ocr";
+
+    /**
+     * The trademark findings of the text read from the pictures of a listing (ADR-082 §2), by the path of the test of unsaved text: the catalog, the watchlist of the
+     * client and of the project and the allowlist, nothing stored, no quota, no model. The text is scanned as it is: **no noise reduction** (no project default, no
+     * product type), so a finding keeps the level of its rule, and only HIGH and MEDIUM are kept, as in {@link #evaluate}. Empty when no check can run (no plan, no
+     * catalog) or the text is blank. The text is never logged.
+     */
+    public List<NewFinding> evaluateOcr(Env env, String ocrText) {
+        if (ocrText == null || ocrText.isBlank() || !trademarks.available(env.clientId, env.context.projectId())) {
+            return List.of();
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        fields.put("description", ocrText);
+        List<NewFinding> found = new ArrayList<>();
+        try {
+            TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), new CheckRequest(env.marketplace.name(), fields));
+            String catalogVersion = result.catalogVersion();
+            for (TrademarkFinding finding : result.findings()) {
+                Evidence evidence = finding.evidence();
+                WatchlistMatch watchlist = evidence.watchlist();
+                UUID entry = null;
+                if (watchlist != null) {
+                    try {
+                        entry = UUID.fromString(watchlist.entryId());
+                    } catch (IllegalArgumentException e) {
+                        entry = null;
+                    }
+                }
+                String url = evidence.sourceLinks().isEmpty() ? null : evidence.sourceLinks().get(0).url();
+                acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), IMAGE_OCR_FIELD, evidence.start(), evidence.end(),
+                        evidence.matchedMark(), watchlist != null ? watchlist.mark() : evidence.matchedMark(), watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()),
+                        entry, url, finding.message(), finding.suggestion(), false), catalogVersion, Map.of(IMAGE_OCR_FIELD, ocrText.strip()), found);
+            }
+        } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
+            return List.of();
+        }
+        return found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+    }
+
     /**
      * The findings of one listing rule that come with a fix the rule engine has verified against the whole ruleset (ADR-014), under this run's content scope: what
      * a bulk "apply the rule's suggestion" applies (ADR-073 §6). Nothing is stored or counted.
@@ -403,6 +449,12 @@ public class ListingAuditor {
     public List<Finding> verifiedFixes(Env env, Listing listing, String ruleId) {
         RuleRun run = checks.evaluate(env.clientId, new CheckRequest(env.marketplace.name(), listing.fields()), CheckScope.content(env.scopeFields));
         return run.findings().stream().filter(f -> f.ruleId().equals(ruleId) && f.fix() != null && f.field() != null).toList();
+    }
+
+    /** Every finding of the listing rules that comes with a fix the rule engine verified (ADR-014), one rule run: what the Workbench offers as "apply the suggestion" (ADR-081 §2.8). */
+    public List<Finding> verifiedFixes(Env env, Listing listing) {
+        RuleRun run = checks.evaluate(env.clientId, new CheckRequest(env.marketplace.name(), listing.fields()), CheckScope.content(env.scopeFields));
+        return run.findings().stream().filter(f -> f.fix() != null && f.field() != null).toList();
     }
 
     /** The result of {@link #evaluate}: the findings (worst first), whether the trademark part ran in full and why not, the state it would give, and the text of each field. */

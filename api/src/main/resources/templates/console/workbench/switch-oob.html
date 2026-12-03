@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- What htmx gets back in the Workbench (ADR-081 §2.4): every part names where it goes (out of band). No text is written here (ADR-028). -->
+
+<!-- Another listing, or the listing after a save or a refused save. -->
+<th:block th:fragment="panes">
+    <th:block th:with="oob=true">
+        <th:block th:replace="~{console/workbench/editor-pane :: top}"></th:block>
+        <th:block th:replace="~{console/workbench/editor-pane :: editor}"></th:block>
+        <th:block th:replace="~{console/workbench/audit-panel :: panel}"></th:block>
+    </th:block>
+</th:block>
+
+<!-- The check of the text that is typed: the findings, the lines under the inputs and the places to mark. -->
+<th:block th:fragment="live">
+    <th:block th:with="findingsOob=true,marksOob=true">
+        <th:block th:replace="~{console/workbench/audit-panel :: findings}"></th:block>
+        <th:block th:each="fid : ${fieldIds}"><th:block th:replace="~{console/components/review :: fieldFindings(${fid}, ${audit.fieldFindings().get(fid)}, true)}"></th:block></th:block>
+        <th:block th:replace="~{console/workbench/editor-pane :: marks}"></th:block>
+    </th:block>
+</th:block>
+
+<!-- Too many checks: one line says how long to wait. -->
+<th:block th:fragment="limited">
+    <p class="wb-status" id="wb-status" role="status" hx-swap-oob="true" th:text="${status}"></p>
+</th:block>
+</body>
+</html>

@@ -1243,3 +1243,37 @@ nào thêm hay xem ảnh**: bản này có kho (`ListingAssets`), bảng `worksp
 - **Ảnh không nằm trong `pg_dump`.** `deploy/oracle/backup.sh` gói thư mục thành `listing-guard-<giờ>.assets.tar` cạnh dump khi cờ đang `true`; `restore.sh` đổ lại khi thấy
   file đó cạnh dump (thư mục bị làm rỗng trước). Tắt cờ thì lượt sao lưu không gói ảnh cũ nữa. Hai script **chưa được chạy trên server thật**.
 - Kho đối tượng (R2) làm sau (ADR-081, quyết định 4).
+
+## 28. Workbench ba cột (ADR-081 §2)
+
+Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần workspace, console, rà nền và trang listing hợp nhất). Bật thì có màn
+`/console/workbench/{id}`: danh sách SKU bên trái, ô soạn ở giữa, cổng và phát hiện bên phải. Dữ liệu lấy từ `WorkbenchScreen` (`api/app/workbench`).
+
+Trên màn: đổi SKU không tải lại trang (đang có chữ chưa lưu thì hỏi); dừng gõ 600 ms thì kiểm chữ đang gõ và tô đoạn khớp sau ô; "Kiểm thử"; Lưu (Ctrl/Cmd+S);
+người khác lưu trước thì 409 kèm bảng khác biệt, chữ đã gõ giữ nguyên; điền gợi ý đã kiểm vào ô (không tự lưu).
+
+**Chưa có:** liên kết từ danh sách listing và Việc cần làm tới màn này (mở bằng địa chỉ); đọc chữ trên ảnh ở màn này; báo nhầm; golden; test Playwright và axe;
+đo p95; biến cờ trong các file Compose.
+
+- `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
+  xuất", lớp Nice, chữ đọc từ ảnh. Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch. Không ghi gì, không tự rà. Không thấy listing thì 404.
+- `sidebar`: parent hay child của bộ Amazon thì là các dòng của bộ; ngoài ra là listing cùng tài khoản theo bộ lọc của danh sách. Tối đa `sidebar-window` (25) trước
+  và sau, listing đang mở luôn có.
+- `live`: chạy bộ kiểm trên chữ chưa lưu, **không ghi gì**; tối đa `check-per-minute` (60) lượt mỗi người mỗi phút, cách nhau ít nhất `min-gap` (1 giây).
+- `save`: lưu qua `ListingEditor` (khóa tài khoản, phiên bản, lịch sử).
+- `read`: đọc chữ trên một ảnh khi bật OCR (ADR-082 §2), tối đa `ocr-per-minute` (5) ảnh mỗi người mỗi phút, mỗi lúc một ảnh. Chữ trong ảnh chỉ là gợi ý, không vào
+  cổng hay cảnh báo.
+- Số câu SQL đo qua HTTP (test): trang 10 (ngân sách 21), `panes` 9 (15), `sidebar` 6 (6), `live-check` 12 (**mục tiêu ADR là 10, chưa đạt**: đường kiểm dùng chung
+  đọc watchlist ba lần).
+
+## 29. Trùng nội bộ (ADR-082 §3)
+
+Cờ `listing-guard.workspace.duplicates.enabled` (mặc định `false`; cần workspace). Cột và chỉ mục: migration **V80** (`content_embedding vector(384)`, HNSW
+cosine). So **trong một client, cùng marketplace, theo quyền project**; listing giống ở nơi người xem không thấy chỉ thành một câu "có listing giống ở project khác".
+
+- Có AI sidecar (`listing-guard.ai.sidecar.base-url`): worker nền lập vector; so theo nội dung từ ngưỡng `threshold` (0,78, **chưa được đo**, phụ thuộc model).
+- Không có sidecar: chỉ tìm tiêu đề gần nguyên văn (pg_trgm ≥ 0,80), trạng thái ghi "chưa bật".
+- **Không nói "không có trùng" khi chưa so đủ.** Chỉ là thông tin: không chặn cổng, không cảnh báo.
+- Xem ở tab "Trùng nội bộ" của Workbench (§28; tải khi mở, test giữ ≤ 8 câu SQL) và `GET /app-api/listings/{id}/duplicates`.
+- Quản trị: `workspace duplicates status|rebuild [--client=<id|tên>]`.
+- Số đo thời gian truy vấn: [ocr-and-embedding-measurement.md](ocr-and-embedding-measurement.md). p95 của tab qua HTTP **chưa đo**.
