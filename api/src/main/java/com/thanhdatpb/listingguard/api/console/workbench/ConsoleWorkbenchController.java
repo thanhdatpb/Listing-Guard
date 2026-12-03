@@ -11,10 +11,13 @@ import com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceEditorC
 import com.thanhdatpb.listingguard.api.console.workspace.WorkbenchEditorParts;
 import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.page.DraftCheckLimiter;
 import com.thanhdatpb.listingguard.api.workspace.page.DraftChecker;
 import com.thanhdatpb.listingguard.api.workspace.workbench.WorkbenchEnabled;
+import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -31,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -58,8 +64,11 @@ public class ConsoleWorkbenchController {
     private final ConsoleMessages messages;
 
     private final WorkbenchDuplicates duplicates;
+    private final int assetLimit;
 
-    public ConsoleWorkbenchController(WorkbenchScreen screen, WorkbenchEditorParts parts, ConsoleMessages messages, WorkbenchDuplicates duplicates) {
+    public ConsoleWorkbenchController(WorkbenchScreen screen, WorkbenchEditorParts parts, ConsoleMessages messages, WorkbenchDuplicates duplicates,
+                                      @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.assets.max-per-listing:20}") int assetLimit) {
+        this.assetLimit = assetLimit;
         this.duplicates = duplicates;
         this.screen = screen;
         this.parts = parts;
@@ -185,6 +194,105 @@ public class ConsoleWorkbenchController {
         return PAGE;
     }
 
+    /**
+     * Reading the text of a picture (ADR-082 §2): a new file is kept first, then read; or a stored one is read. Only the pictures and their findings are
+     * answered, so the typed text of the page stays.
+     */
+    @PostMapping("/{id}/ocr")
+    public String ocr(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam(name = "asset", required = false) UUID asset,
+                      @RequestParam(name = "file", required = false) MultipartFile file, @RequestParam(name = "kind", defaultValue = "DESIGN") String kind,
+                      Model model, @RequestHeader(name = "HX-Request", required = false) String htmx, HttpServletResponse response) {
+        noStore(response);
+        response.setHeader(LISTING_HEADER, id.toString());
+        String problem = null;
+        WorkbenchScreen.Pictures pictures = null;
+        try {
+            UUID chosen = asset;
+            if (file != null && !file.isEmpty()) {
+                // the size is asked before the bytes are read into memory
+                if (file.getSize() > UploadedImage.MAX_BYTES) {
+                    response.setStatus(HttpStatus.CONTENT_TOO_LARGE.value());
+                    problem = messages.get("workspace.asset.error.too-large", Long.toString(UploadedImage.MAX_BYTES / (1024 * 1024)));
+                    chosen = null;
+                } else {
+                    chosen = screen.addPicture(user, id, kind(kind), file.getBytes());
+                }
+            } else if (chosen == null) {
+                response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+                problem = messages.get("workspace.asset.error.empty");
+            }
+            if (problem == null) {
+                pictures = screen.read(user, id, chosen);
+            }
+        } catch (IOException e) {
+            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            problem = messages.get("workspace.asset.error.empty");
+        } catch (ListingAssets.AssetException e) {
+            problem = refusal(e, response);
+        } catch (WorkbenchScreen.OcrBusy e) {
+            // a new picture is kept all the same: it is in the list below and can be read in a moment
+            response.setStatus((e.ownLimit() ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.SERVICE_UNAVAILABLE).value());
+            response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfterSeconds()));
+            problem = messages.get("wb.pic.busy", e.retryAfterSeconds());
+        }
+        if (!htmx(htmx)) {
+            return "redirect:/console/workbench/" + id;
+        }
+        picturesModel(model, pictures == null ? screen.pictures(user, id) : pictures);
+        model.addAttribute("pictureProblem", problem);
+        return "console/workbench/switch-oob :: pictures";
+    }
+
+    /** The bytes of a picture of the listing, for the page's own image tags. */
+    @GetMapping("/{id}/picture/{assetId}")
+    public ResponseEntity<byte[]> picture(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @PathVariable UUID assetId) {
+        ListingAssets.Content content = screen.picture(user, id, assetId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(content.mime()))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .body(content.bytes());
+    }
+
+    private static ListingAssets.Kind kind(String kind) {
+        try {
+            return ListingAssets.Kind.valueOf(kind.strip().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private String refusal(ListingAssets.AssetException e, HttpServletResponse response) {
+        String key = switch (e.reason()) {
+            case NOT_FOUND -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            case FORBIDDEN -> throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            case NOT_A_PICTURE -> {
+                response.setStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value());
+                yield "unsupported";
+            }
+            case TOO_MANY -> {
+                response.setStatus(HttpStatus.CONFLICT.value());
+                yield "limit-reached";
+            }
+            case BUSY -> {
+                response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+                response.setHeader(HttpHeaders.RETRY_AFTER, "5");
+                yield "busy";
+            }
+        };
+        return messages.get("workspace.asset.error." + key, Long.toString(UploadedImage.MAX_BYTES / (1024 * 1024)),
+                Long.toString(UploadedImage.MAX_PIXELS / 1_000_000), Integer.toString(assetLimit));
+    }
+
+    private static void picturesModel(Model model, WorkbenchScreen.Pictures pictures) {
+        model.addAttribute("ocr", pictures.ocr());
+        model.addAttribute("pictureListing", pictures.listingId());
+        model.addAttribute("canChangePictures", pictures.canChange());
+        model.addAttribute("reading", pictures.reading());
+    }
+
     private static List<Difference> differences(WorkbenchScreen.Panes stored, Map<String, String> typed) {
         List<Difference> rows = new ArrayList<>();
         for (FieldView field : WorkbenchEditorParts.fields(stored.editor().groups())) {
@@ -208,6 +316,7 @@ public class ConsoleWorkbenchController {
         model.addAttribute("audit", audit);
         model.addAttribute("duplicatesOn", duplicates.available());
         model.addAttribute("marks", editor.marks());
+        picturesModel(model, new WorkbenchScreen.Pictures(top.id(), can.readPictures(), audit.ocr(), null));
         model.addAttribute("fieldIds", WorkbenchEditorParts.fields(editor.groups()).stream().map(FieldView::id).toList());
     }
 

@@ -7,7 +7,7 @@
     <th:block th:replace="~{console/layout :: head}"></th:block>
     <!--/* No listing text stays in the browser (ADR-081 §2.4): htmx keeps no snapshot, and "back" loads the page again. */-->
     <meta name="htmx-config"
-          content='{"includeIndicatorStyles":false,"historyCacheSize":0,"refreshOnHistoryMiss":true,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[4]..","swap":true,"error":false},{"code":"...","swap":false,"error":true}]}'>
+          content='{"includeIndicatorStyles":false,"historyCacheSize":0,"refreshOnHistoryMiss":true,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[4]..","swap":true,"error":false},{"code":"503","swap":true,"error":false},{"code":"...","swap":false,"error":true}]}'>
     <link rel="stylesheet" th:href="@{/console/css/pages/workbench.css(v=${assetVersion})}">
     <script th:src="@{/console/vendor/htmx.min.js(v=${assetVersion})}" defer></script>
     <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
