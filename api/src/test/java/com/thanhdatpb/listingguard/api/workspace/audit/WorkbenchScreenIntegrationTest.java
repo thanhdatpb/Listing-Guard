@@ -151,6 +151,9 @@ class WorkbenchScreenIntegrationTest extends AuditIntegrationBase {
         assertThat(middle.moreAfter()).isTrue();
         assertThat(middle.rows().get(0).title()).hasSize(81).endsWith("…");
 
+        // both have asked once, so that what is read once for a person is not counted for one of the two only
+        screen.sidebar(lonely, alone.id(), Map.of());
+
         QueryCounter.Counted<?> few = QueryCounter.count(() -> screen.sidebar(lonely, alone.id(), Map.of()));
         QueryCounter.Counted<?> lots = QueryCounter.count(() -> screen.sidebar(busy, all.get(30).id(), Map.of()));
         assertThat(lots.count()).as(lots.describe()).isEqualTo(few.count()).isLessThanOrEqualTo(6);
