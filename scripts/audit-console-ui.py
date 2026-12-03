@@ -179,6 +179,9 @@ def main():
             for name, (source, pattern) in LINKED_PAGES.items():
                 found = discover(page, source, pattern)
                 if found:
+                    if name == "listing" and found.startswith("/console/workbench/"):
+                        pages["workbench"] = found
+                        found = found.replace("/console/workbench/", "/console/workspace/listings/")
                     pages[name] = found
                     for extra, suffix in DERIVED_PAGES.get(name, {}).items():
                         pages[extra] = found + suffix
