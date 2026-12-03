@@ -530,6 +530,67 @@ public class WorkspaceListings {
     public record Neighbors(Neighbor previous, Neighbor next) {
     }
 
+    /** A listing of a {@link Window}; {@code auditState} is the state of its last audit as stored, null for a listing never audited. */
+    public record WindowRow(UUID id, String sku, String title, boolean child, String auditState) {
+    }
+
+    /** The listings around one, in the order of the list: {@code before} and {@code after} in that order, and whether there are more on either side. */
+    public record Window(List<WindowRow> before, WindowRow current, List<WindowRow> after, boolean moreBefore, boolean moreAfter) {
+    }
+
+    /**
+     * The listings around {@code current} in the order of {@link #list} (ADR-081 §2.2), found by the key of the order as {@link #neighbors} finds the two
+     * next ones: at most {@code size} on each side, in one statement. With {@code familyRoot} only the rows of that set of the account are read (the parent
+     * of the set and its children). {@code current} is there even when it does not match the filter.
+     */
+    public Window window(UUID clientId, ListingFilter filter, String check, Listing current, SellerAccount account, String familyRoot, int size) {
+        Filtered filtered = filtered(clientId, filter, check);
+        String key = "(a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku)";
+        String ascending = "a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku";
+        String descending = "a.marketplace DESC, lower(a.name) DESC, a.id DESC, COALESCE(l.parent_sku, l.sku) DESC, (l.parent_sku IS NOT NULL) DESC, l.sku DESC";
+        String columns = " l.id, l.sku, l.title, (l.parent_sku IS NOT NULL) AS child, (SELECT au.state FROM workspace_listing_audit au WHERE au.listing_id = l.id AND au.client_id = l.client_id) AS audit_state";
+        String family = familyRoot == null ? "" : " AND COALESCE(l.parent_sku, l.sku) = ?";
+        String at = " AND " + key + " %s (?, lower(?), ?::uuid, ?, ?::boolean, ?)";
+        String before = "(SELECT 'P' AS dir, row_number() OVER (ORDER BY " + descending + ") AS n," + columns + filtered.from() + family
+                + String.format(at, "<") + " ORDER BY " + descending + " LIMIT ?)";
+        String after = "(SELECT 'N' AS dir, row_number() OVER (ORDER BY " + ascending + ") AS n," + columns + filtered.from() + family
+                + String.format(at, ">") + " ORDER BY " + ascending + " LIMIT ?)";
+        String sql = "SELECT * FROM (" + before + " UNION ALL " + after + " UNION ALL (SELECT 'C' AS dir, 1 AS n," + columns
+                + " FROM workspace_listing l WHERE l.client_id = ? AND l.id = ?)) w ORDER BY dir, n";
+        List<Object> args = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            args.addAll(filtered.args());
+            if (familyRoot != null) {
+                args.add(familyRoot);
+            }
+            args.add(account.marketplace().name());
+            args.add(account.name());
+            args.add(account.id());
+            args.add(current.parentSku() != null ? current.parentSku() : current.sku());
+            args.add(current.parentSku() != null);
+            args.add(current.sku());
+            // one more than shown, to know whether there are more
+            args.add(size + 1);
+        }
+        args.add(clientId);
+        args.add(current.id());
+        List<WindowRow> earlier = new ArrayList<>();
+        List<WindowRow> later = new ArrayList<>();
+        WindowRow[] here = new WindowRow[1];
+        jdbc.query(sql, rs -> {
+            WindowRow row = new WindowRow(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"), rs.getBoolean("child"),
+                    rs.getString("audit_state"));
+            switch (rs.getString("dir")) {
+                case "P" -> earlier.add(row);
+                case "N" -> later.add(row);
+                default -> here[0] = row;
+            }
+        }, args.toArray());
+        List<WindowRow> shown = new ArrayList<>(earlier.subList(0, Math.min(size, earlier.size())));
+        java.util.Collections.reverse(shown);
+        return new Window(shown, here[0], List.copyOf(later.subList(0, Math.min(size, later.size()))), earlier.size() > size, later.size() > size);
+    }
+
     /**
      * The listings next to {@code current} in the list a person opened (ADR-068 §6): the same filter and the same order as {@link #list}, found by the key of
      * the order (marketplace, account, family, parent first, SKU) and not by counting rows, so a link stays right while the list changes. One statement for
@@ -560,76 +621,6 @@ public class WorkspaceListings {
             ends["P".equals(rs.getString("dir")) ? 0 : 1] = neighbor;
         }, args.toArray());
         return new Neighbors(ends[0], ends[1]);
-    }
-
-    /** One row of the left column of the Workbench (ADR-081 §2.2): enough to name a listing and show how risky its last audit found it. */
-    public record WindowRow(UUID id, String sku, String parentSku, ListingRole role, String title, ListingStatus status, String auditState, boolean current) {
-    }
-
-    /**
-     * The listings around {@code current} in the order and under the filter of {@link #list} (ADR-081 §2.2): up to {@code before} before it, itself, up to {@code after} after
-     * it, each with the state of its latest audit. One statement, found by the key of the order like {@link #neighbors}, so a window stays right while the list changes.
-     * {@code current} is always in the answer, even when it does not match the filter (a search that does not name it).
-     */
-    public List<WindowRow> window(UUID clientId, ListingFilter filter, Listing current, SellerAccount account, int before, int after) {
-        Filtered filtered = filtered(clientId, filter, null);
-        String key = "(a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku)";
-        String ascending = "a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku";
-        String descending = "a.marketplace DESC, lower(a.name) DESC, a.id DESC, COALESCE(l.parent_sku, l.sku) DESC, (l.parent_sku IS NOT NULL) DESC, l.sku DESC";
-        String columns = "l.id, l.sku, l.parent_sku, l.role, l.title, l.status, (SELECT au.state FROM workspace_listing_audit au WHERE au.listing_id = l.id "
-                + "AND au.client_id = l.client_id) AS audit_state";
-        String at = " AND " + key + " %s (?, lower(?), ?::uuid, ?, ?::boolean, ?)";
-        // the rows of a branch come in the order of rn, which no UNION promises to keep
-        String sql = "(SELECT 0 AS part, " + columns + ", row_number() OVER (ORDER BY " + descending + ") AS rn" + filtered.from() + String.format(at, "<")
-                + " ORDER BY " + descending + " LIMIT ?) UNION ALL "
-                + "(SELECT 1 AS part, " + columns + ", 1::bigint AS rn FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
-                + "WHERE l.client_id = ? AND l.id = ? AND l.deleted_at IS NULL) UNION ALL "
-                + "(SELECT 2 AS part, " + columns + ", row_number() OVER (ORDER BY " + ascending + ") AS rn" + filtered.from() + String.format(at, ">")
-                + " ORDER BY " + ascending + " LIMIT ?)";
-        List<Object> args = new ArrayList<>();
-        args.addAll(filtered.args());
-        addKey(args, current, account);
-        args.add(Math.max(0, before));
-        args.add(clientId);
-        args.add(current.id());
-        args.addAll(filtered.args());
-        addKey(args, current, account);
-        args.add(Math.max(0, after));
-        record Ranked(long rank, WindowRow row) {
-        }
-        List<Ranked> previous = new ArrayList<>();
-        List<Ranked> following = new ArrayList<>();
-        WindowRow[] own = new WindowRow[1];
-        jdbc.query(sql, rs -> {
-            int part = rs.getInt("part");
-            long rank = rs.getLong("rn");
-            WindowRow row = new WindowRow(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("parent_sku"), ListingRole.valueOf(rs.getString("role")),
-                    rs.getString("title"), ListingStatus.valueOf(rs.getString("status")), rs.getString("audit_state"), part == 1);
-            if (part == 0) {
-                previous.add(new Ranked(rank, row));
-            } else if (part == 1) {
-                own[0] = row;
-            } else {
-                following.add(new Ranked(rank, row));
-            }
-        }, args.toArray());
-        List<WindowRow> rows = new ArrayList<>();
-        // the ones before were read from the nearest outwards: the list shows them the other way round
-        previous.stream().sorted(java.util.Comparator.comparingLong(Ranked::rank).reversed()).forEach(r -> rows.add(r.row()));
-        if (own[0] != null) {
-            rows.add(own[0]);
-        }
-        following.stream().sorted(java.util.Comparator.comparingLong(Ranked::rank)).forEach(r -> rows.add(r.row()));
-        return rows;
-    }
-
-    private static void addKey(List<Object> args, Listing current, SellerAccount account) {
-        args.add(account.marketplace().name());
-        args.add(account.name());
-        args.add(account.id());
-        args.add(current.parentSku() != null ? current.parentSku() : current.sku());
-        args.add(current.parentSku() != null);
-        args.add(current.sku());
     }
 
     /** The children of a parent SKU in an account, by SKU. */

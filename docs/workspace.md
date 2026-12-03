@@ -1243,3 +1243,18 @@ nào thêm hay xem ảnh**: bản này có kho (`ListingAssets`), bảng `worksp
 - **Ảnh không nằm trong `pg_dump`.** `deploy/oracle/backup.sh` gói thư mục thành `listing-guard-<giờ>.assets.tar` cạnh dump khi cờ đang `true`; `restore.sh` đổ lại khi thấy
   file đó cạnh dump (thư mục bị làm rỗng trước). Tắt cờ thì lượt sao lưu không gói ảnh cũ nữa. Hai script **chưa được chạy trên server thật**.
 - Kho đối tượng (R2) làm sau (ADR-081, quyết định 4).
+
+## 28. Workbench: lớp phía server (ADR-081 §2)
+
+Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần workspace, console, rà nền và trang listing hợp nhất). **Bản này chưa có màn
+`/console/workbench`**: chỉ có `WorkbenchScreen` và các view model trong `api/app/workbench`, để màn hình (và `/app-api` sau này) dùng.
+
+- `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
+  xuất", lớp Nice, chữ đọc từ ảnh. Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch. Không ghi gì, không tự rà. Không thấy listing thì 404.
+- `sidebar`: parent hay child của bộ Amazon thì là các dòng của bộ; ngoài ra là listing cùng tài khoản theo bộ lọc của danh sách. Tối đa `sidebar-window` (25) trước
+  và sau, listing đang mở luôn có.
+- `live`: chạy bộ kiểm trên chữ chưa lưu, **không ghi gì**; tối đa `check-per-minute` (60) lượt mỗi người mỗi phút, cách nhau ít nhất `min-gap` (1 giây).
+- `save`: lưu qua `ListingEditor` (khóa tài khoản, phiên bản, lịch sử).
+- `read`: đọc chữ trên một ảnh khi bật OCR (ADR-082 §2), tối đa `ocr-per-minute` (5) ảnh mỗi người mỗi phút, mỗi lúc một ảnh. Chữ trong ảnh chỉ là gợi ý, không vào
+  cổng hay cảnh báo.
+- Số câu SQL ở tầng service (test): `sidebar` ≤ 6 và không tăng theo số dòng. Ngân sách ≤ 21 câu của cả trang ADR-081 sẽ đo khi có trang.

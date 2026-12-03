@@ -26,7 +26,6 @@ import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
-import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.WindowRow;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.ListingFilter;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
@@ -92,6 +91,9 @@ public class WorkbenchScreen {
 
     /** Lines the engine is less sure of than this are kept, and shown as such in the answer that has them. */
     public static final double LOW_CONFIDENCE = 0.6;
+
+    /** The characters of a title shown in the left column. */
+    private static final int TITLE_CHARS = 80;
 
     /** The longest text a person may have in an input: more is refused as the editor does. */
     public static final String SIG_PATTERN = "[A-Za-z0-9_-]{0,64}";
@@ -263,19 +265,62 @@ public class WorkbenchScreen {
         return sidebar(subject(user, id), params);
     }
 
+    /**
+     * The listings around the open one: the rows of its set for a parent or child of an Amazon set, otherwise the listings of its account under what the
+     * person filtered the list by. The account, marketplace and projects of that filter are not taken over: the column never leaves the open listing's
+     * account, which the viewer sees.
+     */
     private SidebarView sidebar(Subject s, Map<String, String> params) {
-        boolean auditOn = auditViews.getIfAvailable() != null;
-        WorkspaceAuditViews audit = auditViews.getIfAvailable();
+        Listing listing = s.listing();
+        ListingFilter from = filterOf(s.actor(), params);
+        String root = familyRoot(listing, s.account());
+        ListingFilter filter = root != null ? new ListingFilter(listing.accountId(), null, null, null, false, "")
+                : new ListingFilter(listing.accountId(), null, from.status(), from.owner(), from.noOwner(), from.query());
+        String check = root != null || auditViews.getIfAvailable() == null ? null : checkOf(params);
+        WorkspaceListings.Window window = listings.window(s.actor().clientId(), filter, check, listing, s.account(), root, properties.sidebarWindow());
         List<SidebarView.Row> rows = new ArrayList<>();
-        for (WindowRow row : listings.window(s.actor().clientId(), filterOf(s.actor(), params), s.listing(), s.account(), properties.sidebarWindow(), properties.sidebarWindow())) {
-            Coded state = null;
-            if (auditOn && row.auditState() != null) {
-                var view = audit.state(com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.State.valueOf(row.auditState()));
-                state = new Coded(view.code(), view.label());
-            }
-            rows.add(new SidebarView.Row(row.id(), row.sku(), row.title(), row.role() == ListingRole.CHILD, state, row.current()));
+        window.before().forEach(row -> rows.add(row(row, false)));
+        rows.add(row(window.current(), true));
+        window.after().forEach(row -> rows.add(row(row, false)));
+        String scope = root != null ? "family" : "list";
+        return new SidebarView(new Coded(scope, messages.get("workbench.scope." + scope)), List.copyOf(rows), window.moreBefore(), window.moreAfter(),
+                listQuery(params));
+    }
+
+    private static String checkOf(Map<String, String> params) {
+        String check = params.get("check");
+        return check == null || check.isBlank() ? null : check.strip().toUpperCase(Locale.ROOT);
+    }
+
+    /** The SKU of the parent of the listing's set; null for a listing that is in no set. */
+    private static String familyRoot(Listing listing, SellerAccount account) {
+        if (account.marketplace() != Marketplace.AMAZON) {
+            return null;
         }
-        return new SidebarView(List.copyOf(rows), listQuery(params));
+        if (listing.parentSku() != null) {
+            return listing.parentSku();
+        }
+        return listing.role() == ListingRole.PARENT ? listing.sku() : null;
+    }
+
+    private SidebarView.Row row(WorkspaceListings.WindowRow row, boolean current) {
+        return new SidebarView.Row(row.id(), row.sku(), shortened(row.title()), row.child(), risk(row.auditState()), current);
+    }
+
+    static String shortened(String title) {
+        if (title == null || title.codePointCount(0, title.length()) <= TITLE_CHARS) {
+            return title;
+        }
+        return title.substring(0, title.offsetByCodePoints(0, TITLE_CHARS)) + "…";
+    }
+
+    /** The state of the last audit as stored; never audited is said, never shown as clean. */
+    private Coded risk(String stored) {
+        if (stored == null) {
+            return new Coded("none", messages.get("workspace.check.none"));
+        }
+        String code = stored.toLowerCase(Locale.ROOT);
+        return new Coded(code, messages.get("workspace.audit.state." + code));
     }
 
     private Panes panes(Subject s, Map<String, String> params, Map<String, String> typed, Reading reading) {
@@ -554,7 +599,7 @@ public class WorkbenchScreen {
             for (NewFinding finding : auditor.evaluateOcr(env, text.toString())) {
                 String level = finding.level().name().toLowerCase(Locale.ROOT);
                 hits.add(new Hit(new Coded(level, messages.get("reaudit.level." + finding.level().code())), WorkspaceHighlights.severity(finding.level().code()),
-                        finding.mark(), finding.message(), new Coded("image_ocr", messages.get("wb.source.image_ocr"))));
+                        finding.mark(), finding.message(), new Coded("image_ocr", messages.get("wb.source.picture"))));
             }
         }
         return new Ocr(coded, s.canEdit() && state == SidecarState.READY, List.copyOf(pictures), List.copyOf(hits));
