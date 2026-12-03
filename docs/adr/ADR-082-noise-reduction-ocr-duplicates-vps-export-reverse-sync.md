@@ -1,11 +1,11 @@
 # ADR-082 — Giảm nhiễu, OCR, chống trùng nội bộ, xuất VPS và đồng bộ ngược
 
-- Trạng thái: **Proposed (nháp, chờ duyệt).** Viết lại ngày 2026-12-03 theo quyết định của anh Đạt: bám "Kế hoạch v3". Chưa có mã.
+- Trạng thái: **Đã duyệt (2026-12-03).** Viết lại ngày 2026-12-03 theo quyết định của anh Đạt: bám "Kế hoạch v3". Các câu mở của bản nháp được trả lời ở mục "Đã quyết (2026-12-03)". Chưa có mã.
 - Liên quan: [ADR-008](ADR-008-image-compliance-checker.md) (ảnh), [ADR-009](ADR-009-trademark-risk-scanner.md) (scanner, `generic_words`, `product_classes`), [ADR-025](ADR-025-listing-input-adapters.md) (input adapter),
   [ADR-031](ADR-031-client-trademark-watchlist.md) (watchlist), [ADR-032](ADR-032-value-backtest-and-labeled-evaluation.md) (đo), [ADR-035](ADR-035-periodic-reaudit.md) (rà định kỳ),
   [ADR-043](ADR-043-trademark-context-calibration.md) và [ADR-046](ADR-046-catalog-distinctiveness-signals.md) (hiệu chỉnh mức), [ADR-059](ADR-059-listing-workspace.md) (kho listing), [ADR-063](ADR-063-workspace-export-by-account-template.md) (xuất),
   [ADR-066](ADR-066-projects-brands-and-project-roles.md) (quyền), [ADR-069](ADR-069-amazon-product-families.md) (bộ), [ADR-077](ADR-077-project-trademark-alerts.md) (cảnh báo).
-  ADR-081 (Split-Pane Workbench, `ai-sidecar`, kho ảnh) là nháp song song, ở PR riêng.
+  ADR-081 (Split-Pane Workbench, `ai-sidecar`, kho ảnh) được viết song song và duyệt cùng ngày.
 - Phạm vi: **chỉ thiết kế.** Không đổi hình dạng `/api/v1`, SDK, MCP, OpenAPI công khai. Giảm nhiễu đổi ruleset trademark (sau cờ).
 - Số: **082**, trống trên `origin/main` (`aca865b1`) và các nhánh `origin/*` (quét 2026-12-03). Migration dự kiến sau V75 của ADR-081: **V76** (từ thông dụng), **V77** (embedding), **V78** (đồng bộ ngược); kiểm lại khi viết mã.
 
@@ -32,10 +32,10 @@
 
 ### 1.1. Dữ liệu
 
-- Bảng **`common_english_words`** (V76): `list_version`, `word`; dữ liệu tham chiếu chung, không thuộc client, **chỉ thêm** (một phiên bản đã nạp không sửa). **5.000–10.000 từ** từ một **nguồn có giấy phép** (Chưa quyết 1).
+- Bảng **`common_english_words`** (V76): `list_version`, `word`; dữ liệu tham chiếu chung, không thuộc client, **chỉ thêm** (một phiên bản đã nạp không sửa). **5.000–10.000 từ** từ **SCOWL**, ghim revision và SHA-256 (Đã quyết 1).
   Nạp bằng job một lần từ file cục bộ, chuẩn hoá bằng cùng normalizer; ghi tên nguồn, revision, URL, giấy phép, SHA-256 và ghi công theo giấy phép.
 - **Ruleset trademark phiên bản mới** `trademark-risk-2026-12b` (chép từ bản đang phục vụ `2026-11b`; file cũ không sửa): thêm mục hạ từ thông dụng, nêu `list_version` và SHA-256 của danh sách, `protected_words`
-  (từ không bao giờ hạ), mọi mục có `source: unverified`. Phiên bản danh sách nằm trong fingerprint, nên đổi danh sách là đổi `analysisVersion`.
+  (từ không bao giờ hạ; Đã quyết 4) và bảng ánh xạ product type của template sang nhóm Nice (Đã quyết 3), mọi mục có `source: unverified`. Phiên bản danh sách nằm trong fingerprint, nên đổi danh sách là đổi `analysisVersion`.
 
 ### 1.2. Điều kiện hạ xuống INFO
 
@@ -47,7 +47,10 @@ Một phát hiện **catalog** được hạ khi **đủ tất cả**:
 4. từ **không** đứng ở trường `brand` hoặc `shop_name`, và không xuất hiện trong brand hay tên shop của listing;
 5. **không khớp watchlist**.
 
-Thiếu bất kỳ điều kiện hay dữ liệu nào (không biết nhóm hàng, nhãn không có nhóm Nice, danh sách không nạp được) thì **giữ mức**.
+"Từ thông dụng" (điều kiện 2) và "ngoài nhóm Nice của nhóm hàng" (điều kiện 3) phải **cùng đúng**; một trong hai không đủ (Đã quyết 2). Nhóm hàng được xác định bằng bảng ánh xạ product type của template sang
+nhóm Nice trong ruleset mới, cộng giá trị mặc định theo project do LEAD đặt (Đã quyết 3).
+
+Thiếu bất kỳ điều kiện hay dữ liệu nào (không xác định được nhóm hàng, nhãn không có nhóm Nice, danh sách không nạp được) thì **giữ mức**.
 
 - Trong scanner, mức hạ là `LOW` với lý do `common_word` đã có, kèm mức gốc trong bằng chứng; **hợp đồng `/api/v1` không đổi hình dạng**.
 - Trong kho listing, đúng các phát hiện này được **giữ lại ở mức INFO** (không bị bỏ như các `LOW` khác): hiện trong panel, không tô trong ô, không chặn cổng, không mở cảnh báo.
@@ -83,7 +86,7 @@ gửi e-mail và không tính vào thời gian xử lý (ADR-077, ADR-074).
   **nguồn hiển thị `IMAGE_OCR`**. Scanner và `FindingSource` không đổi.
 - **Chữ trên ảnh không được giảm nhiễu:** panel dùng mức gốc ghi trong bằng chứng (chữ in trên sản phẩm là cách dùng giống thương hiệu nhất).
 - Panel hiện nhóm "Chữ trên ảnh" cùng chữ đã đọc để seller đối chiếu, ghi "đọc từ ảnh, có thể sai". Kết quả được tính lại từ `ocr_text` đã lưu khi mở và khi live-check; nó vào báo cáo an toàn (mục 4) và đoạn văn chống
-  trùng (mục 3). Chưa vào lượt rà nền, cổng và cảnh báo (Chưa quyết 5).
+  trùng (mục 3). Bản đầu chưa đưa vào lượt rà nền, cổng và cảnh báo (Đã quyết 5).
 - Sidecar tắt: "Chưa bật". Không đọc được: "Không đọc được chữ, không có nghĩa là ảnh không có chữ". **Không bao giờ hiện như sạch.** Logo và nhãn hình không được nhận ra.
 - 5 lượt mỗi phút mỗi người, một lượt mỗi tiến trình (bận thì 503 với `Retry-After`). Không log byte ảnh, tên file, chữ đọc được.
 - **Đo (tuần 1):** 30 ảnh hư cấu tự tạo, 5 nhóm (chữ thẳng; viết tay; chữ cong; chữ loang, viền; nền nhiều chi tiết), chữ là nhãn hư cấu của catalog DEMO: tỉ lệ nhãn được tìm ra theo nhóm, phát hiện thừa, thời gian
@@ -107,11 +110,11 @@ gửi e-mail và không tính vào thời gian xử lý (ADR-077, ADR-074).
 
 - **Top 5 listing giống trên 78%** (cosine similarity > 0,78), **cùng marketplace, trong client, theo quyền project** (`ProjectAccess`). Không tính chính nó và thành viên cùng bộ; một bộ chiếm một dòng.
 - Gần nguyên văn bằng pg_trgm trên tiêu đề (`similarity` ≥ 0,80, chỉ mục V62) được trộn lên đầu, chạy được cả khi chưa có vector.
-- Listing giống ở nơi người xem không thấy: chỉ một câu "Có listing giống ở project khác", không SKU, tên project, số lượng hay điểm (Chưa quyết 6).
+- Listing giống ở nơi người xem không thấy: chỉ một câu "Có listing giống ở project khác", chỉ cho nội dung đã lưu, chỉ trả lời có hay không; không SKU, tên project, số lượng hay điểm (Đã quyết 6).
 - Lọc cùng HNSW: dùng quét lặp `hnsw.iterative_scan` (pgvector ≥ 0.8.0, kiểm lúc khởi động); test nhiều client đối chiếu với quét chính xác.
 - Tab "Trùng nội bộ" của Workbench (`GET /console/workbench/{id}/duplicates`, tải khi mở; ≤ 8 câu SQL, p95 < 500 ms). Trạng thái "Chưa bật" (sidecar tắt), "Chưa đủ" (kèm "đã lập n/m"), "Đã so". **Không nói "không có
   trùng" khi chỉ mục chưa đủ.** Chỉ là thông tin: không chặn cổng, không cảnh báo.
-- Ngưỡng 78% và 0,80 là `unverified` và **phụ thuộc model**; đo trước khi cho seller dùng (Chưa quyết 7).
+- Ngưỡng 78% và 0,80 là `unverified` và **phụ thuộc model**; 78% là mặc định trong cấu hình; đo trên ≥ 200 cặp hư cấu có nhãn trước khi cho seller dùng (Đã quyết 7).
 
 ## 4. Xuất VPS: zip theo Store
 
@@ -145,29 +148,33 @@ gửi e-mail và không tính vào thời gian xử lý (ADR-077, ADR-074).
 | `live_status` | `DRAFT`, `EXPORTED`, `LIVE`, `SUPPRESSED`; rỗng nghĩa là chưa biết |
 | `live_status_at` | lúc trạng thái được ghi (cột phụ, thêm so với kế hoạch) |
 
-`EXPORTED` do hệ thống ghi khi xuất; `LIVE`, `SUPPRESSED`, `DRAFT` chỉ từ báo cáo của sàn. `status` (luồng việc: Nháp, duyệt, xuất) **không đổi** (Chưa quyết 9).
+`EXPORTED` do hệ thống ghi khi xuất; `LIVE`, `SUPPRESSED`, `DRAFT` chỉ từ báo cáo của sàn. `live_status` tách khỏi `status`: `status` (luồng việc: Nháp, duyệt, xuất) **không đổi**, báo cáo không tự đổi nó, lệch nhau thì hiện cho người dùng (Đã quyết 9).
 
 ### 5.2. Nạp báo cáo vào Periodic Re-audit
 
 - Trang rà định kỳ nhận **file báo cáo listing của sàn** (CSV/TSV người dùng tự tải về). **Chỉ đọc:** không gọi sàn, không ghi gì lên sàn.
-- Chỉ nhận file mà một **input adapter** nhận ra từ dòng tiêu đề (ADR-035). Adapter hiện có (`etsy-listings-export`, `amazon-flat-file`) **không khai cột mã sàn hay trạng thái**; cần adapter mới viết từ **file mẫu
-  thật**. Không bao giờ ánh xạ một cột chưa thấy trong file (Chưa quyết 8).
+- Chỉ nhận file mà một **input adapter** nhận ra từ dòng tiêu đề (ADR-035). Adapter hiện có (`etsy-listings-export`, `amazon-flat-file`) **không khai cột mã sàn hay trạng thái**; cần adapter mới viết từ **báo cáo
+  thật**; chưa có báo cáo thật thì chưa viết adapter nạp báo cáo (Đã quyết 8). Không bao giờ ánh xạ một cột chưa thấy trong file.
 - Khớp theo (tài khoản đã chọn, SKU). Có **bước xem trước rồi xác nhận**. SKU không khớp được liệt kê, không tạo mới; SKU lặp trong file không được áp; **listing vắng mặt trong báo cáo không đổi** (vắng không phải bị chặn).
 - Chỉ ghi bốn cột trên, không ghi nội dung; không tăng `version`; một dòng lịch sử loại `SYNC` (migration nới `CHECK`). Quyền `IMPORT` trên tài khoản.
 - Trần đồng bộ: 10.000 dòng, 20 MB. Phần chạy kiểm của rà định kỳ giữ trần hiện có (200 dòng, 1 MiB) và vẫn **không lưu chữ của file**.
 
 ## 6. Lộ trình ba tuần
 
-| Tuần | Việc | Công ước tính (ngày công, ±40%) |
+Một người duy trì cùng agent làm **tuần tự** theo thứ tự ưu tiên của bản cắt gọn (Đã quyết 10). Tên tuần chỉ thứ tự ưu tiên; R2 và adapter nạp báo cáo sàn làm sau.
+
+| Tuần | Việc | Công ước tính của phạm vi đầy đủ (ngày công, ±40%) |
 | --- | --- | --- |
-| **1** | `ai-sidecar` (ADR-081); từ điển từ thông dụng và ruleset mới; watchlist chặn cứng; **round-trip 3–5 template mẫu** (`workspace roundtrip`); cổng `OcrReader` và đo 30 ảnh | sidecar 6–9; giảm nhiễu 7–10; watchlist 1; round-trip 2–4; OCR 2–3 → **18–27** |
-| **2** | Split-Pane Workbench (ADR-081), kho ảnh, chữ trên ảnh trong panel | Workbench và kho ảnh 29–40; panel OCR 1–2 → **30–42** |
-| **3** | chống trùng pgvector; xuất zip; đồng bộ ngược | 6–9; 5–8; 6–9 → **17–26** |
+| **1** | `ai-sidecar` (ADR-081); giảm nhiễu (từ điển từ thông dụng và ruleset mới); watchlist chặn cứng; **round-trip 3–5 template mẫu** (`workspace roundtrip`); cổng `OcrReader` và đo OCR trên 30 ảnh | sidecar 6–9; giảm nhiễu 7–10; watchlist 1; round-trip 2–4; OCR 2–3 → **18–27** |
+| **2** | Workbench lõi (ADR-081); kho ảnh cục bộ; chữ trên ảnh (OCR) trong panel | Workbench và kho ảnh (gồm R2) 29–40; panel OCR 1–2 → **30–42** |
+| **3** | chống trùng pgvector; xuất zip; cột đồng bộ ngược | 6–9; 5–8; đồng bộ ngược (gồm adapter) 6–9 → **17–26** |
+| **Làm sau** | R2; adapter nạp báo cáo sàn | chưa ước tính riêng |
 | **Tổng** | | **65–95** (ADR-081: 35–49; ADR-082: 30–46) |
 
-**Ba tuần là 15 ngày làm việc.** Khối lượng này cần khoảng 4–7 người làm song song nếu chia được hoàn hảo, thực tế khó vì tuần 2 và 3 phụ thuộc tuần 1; một người cần khoảng 13–19 tuần (Chưa quyết 10).
+Các con số công là của phạm vi đầy đủ, **chưa tách lại** cho bản cắt gọn, và tính cho một người không có agent. Ba tuần là 15 ngày làm việc, còn phạm vi đầy đủ cần khoảng 13–19 tuần cho một người. Agent rút ngắn được
+bao nhiêu **chưa đo**, nên không cam kết mốc ba tuần.
 
-Phụ thuộc ngoài mã: template thật cho round-trip (tuần 1), khoá R2 (tuần 2, không chặn vì có thư mục cục bộ), file báo cáo listing thật (tuần 3). File thật không commit.
+Phụ thuộc ngoài mã: template và báo cáo sàn dùng **file mẫu hư cấu** cho tới khi sếp duyệt dự án (Đã quyết 8); bucket và token R2 (làm sau, không chặn vì có thư mục cục bộ). File thật không commit.
 
 ## Rủi ro
 
@@ -180,21 +187,24 @@ Phụ thuộc ngoài mã: template thật cho round-trip (tuần 1), khoá R2 (t
 7. **Báo cáo của sàn đổi cột** làm adapter không nhận; từ chối file thay vì đoán.
 8. **Lịch ba tuần** không khớp khối lượng.
 
+## Đã quyết (2026-12-03)
+
+1. **Nguồn danh sách từ:** SCOWL (giấy phép kiểu MIT, tương thích BSD), ghim revision và SHA-256. Chọn mức kích thước cho ra 5.000–10.000 từ (đếm khi nạp, **chưa kiểm**).
+2. **"Từ thông dụng" và "Nice Class":** chỉ hạ xuống INFO khi đủ **cả hai**: từ thông dụng, và ngoài nhóm Nice của nhóm hàng (mục 1.2). Các điều kiện khác của mục 1.2 vẫn áp.
+3. **Nhóm hàng của listing:** bảng ánh xạ product type của template sang nhóm Nice trong ruleset mới, cộng giá trị mặc định theo project do LEAD đặt. Không xác định được thì giữ mức. Lý do cần bảng: giá trị
+   `product_type`/category của template không trùng khoá trong `product_classes`.
+4. **`protected_words`:** người duy trì soạn bản đầu từ danh sách phát hiện bị hạ ở bước đo; LEAD đề nghị bổ sung; mỗi thay đổi là một phiên bản ruleset mới.
+5. **Chữ trên ảnh:** bản đầu chưa vào cổng và cảnh báo.
+6. **Câu "có listing giống ở project khác":** chỉ cho nội dung đã lưu, chỉ trả lời có hay không, không nêu project.
+7. **Ngưỡng 78%:** là mặc định trong cấu hình; đo trên ≥ 200 cặp hư cấu có nhãn trước khi cho seller dùng.
+8. **Template và báo cáo sàn:** dùng file mẫu hư cấu cho tới khi sếp duyệt dự án. File thật không commit. Chưa có báo cáo thật thì chưa viết adapter nạp báo cáo.
+9. **`live_status` và `status`:** tách như mục 5.1; báo cáo không tự đổi trạng thái luồng việc; lệch nhau thì hiện cho người dùng.
+10. **Nhân lực và thứ tự:** một người duy trì cùng agent, làm tuần tự theo thứ tự ưu tiên của bản cắt gọn (mục 6). Tuần 1: sidecar, giảm nhiễu, watchlist, round-trip, đo OCR. Tuần 2: Workbench lõi, kho ảnh cục bộ,
+    OCR trên panel. Tuần 3: chống trùng, xuất zip, cột đồng bộ ngược. R2 và adapter nạp báo cáo sàn làm sau.
+
 ## Chưa quyết
 
-1. **Nguồn danh sách từ.** SCOWL (giấy phép kiểu MIT, tương thích BSD) hoặc dữ liệu tần suất của wordfreq (CC BY-SA 4.0, phải ghi công và chia sẻ tương tự). **Đề xuất:** SCOWL, chọn mức kích thước cho ra 5.000–10.000 từ
-   (đếm khi nạp, **chưa kiểm**), ghim revision và SHA-256.
-2. **"Từ thông dụng + Nice Class" kết hợp thế nào.** **Đề xuất:** phải đủ **cả hai** (mục 1.2). Cách "chỉ cần một" giảm ồn nhiều hơn nhưng hạ cả nhãn cùng nhóm hàng.
-3. **Biết nhóm hàng của listing bằng gì.** Giá trị `product_type`/category của template không trùng khoá trong `product_classes`. **Đề xuất:** bảng ánh xạ trong ruleset mới, cộng giá trị mặc định theo project do LEAD đặt;
-   không xác định được thì giữ mức. Chưa có ánh xạ thì giảm nhiễu hầu như không có tác dụng.
-4. **Ai giữ `protected_words`.** **Đề xuất:** người duy trì soạn bản đầu từ danh sách phát hiện bị hạ ở bước đo, LEAD đề nghị bổ sung, mỗi thay đổi là phiên bản ruleset mới.
-5. **Chữ trên ảnh có vào cổng và cảnh báo không.** **Đề xuất:** chưa ở bản đầu; quyết sau khi có số đo 30 ảnh và một thời gian dùng thật.
-6. **Câu "có listing giống ở project khác"** cho người xem biết một điều về project họ không thấy. **Đề xuất:** chỉ cho nội dung đã lưu, chỉ có hoặc không, không nêu project.
-7. **Ngưỡng 78%.** **Đề xuất:** giữ làm mặc định trong cấu hình; đo trên ít nhất 200 cặp hư cấu có nhãn, theo model, trước khi cho seller dùng; chỉnh nếu precision dưới 0,8.
-8. **File mẫu thật:** 3–5 template cho round-trip và báo cáo listing Amazon, Etsy. **Đề xuất:** người duy trì đưa template trước tuần 1, báo cáo trước tuần 3; chưa có báo cáo thì chưa viết adapter.
-9. **`live_status` và `status`.** **Đề xuất:** tách như mục 5.1; báo cáo không tự đổi trạng thái luồng việc; lệch nhau thì hiện cho người dùng.
-10. **Ba tuần và nhân lực.** **Đề xuất:** chốt số người trước; nếu có 3–5 người, mốc ba tuần là bản cắt gọn (sidecar, giảm nhiễu, watchlist, round-trip; Workbench lõi; chống trùng và zip), còn R2, đồng bộ ngược và phần
-    còn lại làm sau.
+Không còn câu mở nào từ bản nháp.
 
 ## Ngoài phạm vi lần này
 
@@ -203,5 +213,6 @@ Kết nối hoặc đẩy file tới VPS hay sàn; API của sàn; tự đổi n
 ## Chưa làm / chưa xác minh
 
 - Chưa có mã. Chưa đo: tỉ lệ báo nhầm trước và sau, số từ theo mức SCOWL, độ chính xác và thời gian OCR, ngưỡng giống, dung lượng chỉ mục, thời gian tạo zip.
-- Chưa có file báo cáo listing thật và template thật.
-- Giấy phép SCOWL và wordfreq đọc từ README của kho ngày 2026-12-03; điều khoản chi tiết cần người duy trì đọc trước khi chọn.
+- Chưa có file báo cáo listing thật và template thật; round-trip trên file mẫu hư cấu **không** chứng minh template thật đi qua được.
+- Chưa thiết kế: chỗ lưu giá trị nhóm hàng mặc định theo project (Đã quyết 3), số migration của nó và việc rà lại kho khi LEAD đổi giá trị; chốt khi viết mã.
+- Giấy phép SCOWL đọc từ README của kho ngày 2026-12-03; điều khoản chi tiết cần người duy trì đọc trước khi nạp.

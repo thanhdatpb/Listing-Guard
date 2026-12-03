@@ -1,12 +1,12 @@
 # ADR-081 — Split-Pane Workbench và kiến trúc lai Java + Python AI Sidecar
 
-- Trạng thái: **Proposed (nháp, chờ duyệt).** Viết lại ngày 2026-12-03 theo quyết định của anh Đạt: bám "Kế hoạch v3". Chưa có mã.
+- Trạng thái: **Đã duyệt (2026-12-03).** Viết lại ngày 2026-12-03 theo quyết định của anh Đạt: bám "Kế hoạch v3". Các câu mở của bản nháp được trả lời ở mục "Đã quyết (2026-12-03)". Chưa có mã.
 - Liên quan: [ADR-008](ADR-008-image-compliance-checker.md) (ảnh), [ADR-012](ADR-012-api-embedding-provider.md) (`EmbeddingProvider`), [ADR-014](ADR-014-listing-workspace.md) (gợi ý sửa),
   [ADR-028](ADR-028-console-localization.md) (hai ngôn ngữ), [ADR-040](ADR-040-console-visual-identity-and-design-system.md) (token), [ADR-059](ADR-059-listing-workspace.md) (kho listing),
   [ADR-065](ADR-065-console-ui-foundation-and-performance-budget.md) (component, ngân sách), [ADR-066](ADR-066-projects-brands-and-project-roles.md) (`ProjectAccess`),
   [ADR-068](ADR-068-unified-workspace-listing-page-and-shared-editing-parts.md) (trang listing hợp nhất, `DraftChecker`), [ADR-069](ADR-069-amazon-product-families.md) (bộ), [ADR-072](ADR-072-listing-review-workflow.md),
   [ADR-077](ADR-077-project-trademark-alerts.md) (báo nhầm), [ADR-080](ADR-080-role-based-console-and-app-api-ready-frontend.md) (view model, `/app-api`).
-  ADR-082 (giảm nhiễu, OCR, chống trùng, xuất VPS, đồng bộ ngược) là nháp song song, ở PR riêng.
+  ADR-082 (giảm nhiễu, OCR, chống trùng, xuất VPS, đồng bộ ngược) được viết song song và duyệt cùng ngày.
 - Phạm vi: **chỉ thiết kế.** Kiến trúc lai, kho ảnh, màn Split-Pane Workbench. Không đổi `/api/v1`, SDK, MCP, OpenAPI công khai, luật quyền.
 - Số: **081**, trống trên `origin/main` (`aca865b1`) và các nhánh `origin/*` (quét 2026-12-03). Migration dự kiến **V75** (kho ảnh); V73 dành cho PR1b/ADR-078, V74 cho ADR-079; kiểm lại khi viết mã.
 
@@ -61,7 +61,7 @@ không tự dò từ khoá; không quy tắc nghiệp vụ trong JavaScript (ADR
 - Trong `docker-compose.yml`: dịch vụ `ai-sidecar` thuộc **profile `ai`**. `docker compose up` thường **không** khởi động nó, nên demo không phải tải model. Bật bằng `docker compose --profile ai up -d`.
 - **Chỉ mạng nội bộ compose:** `expose`, không `ports`. Muốn chạy API ngoài container khi phát triển thì dùng file override riêng của máy đó, mở ở `127.0.0.1`.
 - Model và phiên bản gói được **ghim** (revision của model, không `latest`). Lúc chạy sidecar không gọi ra ngoài (chế độ offline của thư viện model).
-- `mem_limit` có mặc định (đề xuất 3 GB, **chưa đo**). Compose sản xuất, `deploy/env.prod.example`, bảng cấu hình trong `deploy-readiness.md` và job CI (test Python, `docker build`) được thêm cùng PR.
+- Model đã ghim được đóng vào image; đích image ≤ 4 GB và `mem_limit` mặc định 3 GB (**chưa đo**); vượt thì chuyển sang volume tải bằng job (Đã quyết 2). Kiến trúc đích là amd64 (Đã quyết 3). Compose sản xuất, `deploy/env.prod.example`, bảng cấu hình trong `deploy-readiness.md` và job CI (test Python, `docker build`) được thêm cùng PR.
 
 ### 1.3. Phía Java
 
@@ -75,7 +75,7 @@ không tự dò từ khoá; không quy tắc nghiệp vụ trong JavaScript (ADR
 ### 1.4. Kho ảnh mockup và design
 
 - Cổng `AssetStore`, hai cách cài: **thư mục cục bộ** (mặc định khi chưa có khoá) và **Cloudflare R2 qua S3 API** khi có đủ endpoint, bucket, access key, secret. Khoá chỉ đến từ biến môi trường, không vào log,
-  lỗi, database hay `toString`.
+  lỗi, database hay `toString`. Thư mục cục bộ làm trước; bản R2 làm sau khi người duy trì có bucket và token (Đã quyết 4).
 - Bucket **riêng tư**, không URL công khai: ảnh được phát qua ứng dụng sau khi kiểm quyền (`no-store`). Tên đối tượng là `<client_id>/<listing_id>/<asset_id>`, không chứa SKU hay tên file.
 - Bảng mới **`workspace_listing_asset`** (V75, chỉ thêm): `id`, `client_id`, `listing_id` (khoá ngoại ghép với `workspace_listing`), `kind` (MOCKUP, DESIGN), `storage` (LOCAL, S3), `object_key`, `sha256`,
   `mime`, `bytes`, `width`, `height`, `position`, `ocr_status`, `ocr_engine`, `ocr_text`, `created_by`, `created_at`, `deleted_at`. Có trong `WorkspaceDataCommands.TABLES`; `workspace purge` xoá cả đối tượng.
@@ -144,7 +144,7 @@ Màn nhỏ: dưới 1100px cột trái thành ngăn kéo; dưới 800px cột ph
 
 - Gửi khi **dừng gõ 600 ms** (`keyup`), thêm `paste`, `cut`, `change` để không sót thao tác bằng chuột. Không gửi khi nội dung không đổi hoặc bộ gõ đang ghép chữ (gõ tiếng Việt).
 - **Dùng lại `DraftChecker`/`ListingAuditor.evaluate`:** cùng mức hiệu lực, watchlist, allowlist, phạm vi nội dung; không ghi check, audit, lịch sử, sự kiện, quota; không LLM judge.
-- **Dùng lại `DraftCheckLimiter`** (con số ở Chưa quyết 5). Một yêu cầu chạy một lúc, yêu cầu mới chờ và chỉ giữ cái cuối (`hx-sync="…:queue last"`). Gặp 429: dừng lượt tự động tới hết `Retry-After`, một dòng trạng
+- **Dùng lại `DraftCheckLimiter`** với `workbench.check-per-minute` = 60, khoảng cách tối thiểu 1 giây (Đã quyết 5). Một yêu cầu chạy một lúc, yêu cầu mới chờ và chỉ giữ cái cuối (`hx-sync="…:queue last"`). Gặp 429: dừng lượt tự động tới hết `Retry-After`, một dòng trạng
   thái, không mất chữ.
 - Trả `audit-panel`, các dòng dưới ô và danh sách đoạn tô. Kết quả ghi "chưa lưu".
 
@@ -180,7 +180,7 @@ Chỉ áp cho `/console/workbench/**`. Số đã đo được ghi "đo"; còn l�
 | p95 `GET /{id}` · `panes` · `sidebar` (100.000 listing) | trang listing < 400 ms | < 600 · < 400 · < 200 ms |
 | p95 `ocr` một ảnh | | < 8 s (CPU) |
 
-Nếu dùng bản CSP của Alpine (23,2 KB, đo cùng cách) thì trần JavaScript là 60 KB. Không N+1. Mỗi dòng SQL có test đếm; byte JavaScript có test. Đo `live-check` trên 100.000 listing, catalog tổng hợp 50.000 nhãn
+Bản Alpine được chọn là bản chuẩn (Đã quyết 6). Nếu về sau đổi sang bản CSP (23,2 KB, đo cùng cách) thì trần JavaScript là 60 KB. Không N+1. Mỗi dòng SQL có test đếm; byte JavaScript có test. Đo `live-check` trên 100.000 listing, catalog tổng hợp 50.000 nhãn
 và catalog thật nếu máy có, 1 và 15 người gõ đồng thời; ghi vào `deploy-readiness.md`. Kiểm cả bộ 66 dòng không thuộc mục tiêu 400 ms: chỉ chạy khi bấm nút và được đo riêng.
 
 ## Test
@@ -214,7 +214,7 @@ Lộ trình ba tuần và đối chiếu nhân lực nằm ở ADR-082.
 
 1. **Hai ngôn ngữ, hai chuỗi build:** thêm Python, gói nặng, bản vá; CI dài hơn. Sidecar giữ rất mỏng và tắt được.
 2. **Tài nguyên:** PaddleOCR và SentenceTransformers cùng PostgreSQL trên máy 8 GB có thể hết bộ nhớ. Chưa đo.
-3. **ARM64:** máy trong `deploy-readiness.md` là Oracle A1; xem Chưa quyết 3.
+3. **ARM64:** máy trong `deploy-readiness.md` là Oracle A1; sidecar làm cho amd64 trước và chưa được kiểm trên arm64 (Đã quyết 3).
 4. **Alpine:** biểu thức trong HTML là bề mặt chèn mã; bản chuẩn cần `unsafe-eval` nếu về sau đặt CSP (console hôm nay không gửi header CSP).
 5. **Lệch lớp nền và ô nhập** làm tô sai chỗ; mới nghĩ tới Chromium.
 6. **Mất chữ khi đổi SKU** là lỗi nặng nhất của màn.
@@ -222,19 +222,24 @@ Lộ trình ba tuần và đối chiếu nhân lực nằm ở ADR-082.
 8. **Hai màn cùng sửa một listing:** cả hai ghi qua `ListingEditor.save` có khoá `version`.
 9. **Ảnh trên R2** là dữ liệu client ở bên thứ ba.
 
+## Đã quyết (2026-12-03)
+
+1. **Model embedding 384 chiều:** `sentence-transformers/all-MiniLM-L6-v2` (Apache 2.0, 90,9 MB, cắt sau 256 word piece), ghim revision. Tuần 1 đo cùng `BAAI/bge-small-en-v1.5` (MIT, 133 MB, 512 token) trên bộ cặp
+   của ADR-082; đổi sang `bge-small-en-v1.5` nếu bge hơn rõ.
+2. **Image và RAM của sidecar:** model đã ghim được đóng vào image (chạy lại được, không cần mạng lúc chạy). Đích: image ≤ 4 GB, `mem_limit` 3 GB. Vượt thì chuyển sang volume tải bằng một job như `ollama-pull`.
+   Kích thước và RAM **chưa đo**.
+3. **Máy đích:** làm amd64 (VPS dự kiến là amd64). arm64 thử khi rảnh, không chặn việc nào. `deploy-readiness.md` mô tả Oracle A1 (ARM64, 12 GB); PyPI có wheel `aarch64` cho PaddlePaddle 3.2.x, nhưng PaddleOCR
+   chạy trên ARM64 **chưa được kiểm**.
+4. **Kho ảnh:** thư mục cục bộ làm trước. R2 làm sau khi người duy trì có bucket và token: bucket riêng tư, token chỉ có quyền trên bucket đó, đặt qua biến môi trường. Client S3: AWS SDK for Java 2.x, module `s3`
+   (dependency mới), tắt chunked encoding theo hướng dẫn R2 của Cloudflare, thử trên bucket thật trước khi bật.
+5. **Trần live-check:** `workbench.check-per-minute` = 60 trên cùng bộ đếm `DraftCheckLimiter`, khoảng cách tối thiểu 1 giây (trần 20 lượt mỗi phút hiện có buộc cách nhau 3 giây, trái với nhịp 600 ms).
+   Chỉnh sau khi đo tải.
+6. **Bản Alpine:** bản chuẩn (19,4 KB), component đăng ký bằng `Alpine.data`, không biểu thức phức tạp trong HTML, để đổi sang bản CSP rẻ khi đặt header CSP.
+7. **Thành viên của bộ Amazon trong Workbench** (hôm nay chỉ ở trang bộ, ADR-069): mở được để soạn và kiểm nội dung từng SKU; trạng thái, người phụ trách, duyệt, xuất, thêm hoặc ngừng child vẫn ở trang bộ.
+
 ## Chưa quyết
 
-1. **Model embedding 384 chiều.** Ứng viên: `sentence-transformers/all-MiniLM-L6-v2` (Apache 2.0, 90,9 MB, cắt sau 256 word piece), `BAAI/bge-small-en-v1.5` (MIT, 133 MB, 512 token),
-   `intfloat/multilingual-e5-small` (MIT, 471 MB). **Đề xuất:** `all-MiniLM-L6-v2`, ghim revision; trong tuần 1 đo cùng `bge-small-en-v1.5` trên bộ cặp của ADR-082 và đổi trước khi có dữ liệu thật nếu bộ sau hơn rõ.
-2. **Kích thước image và RAM của sidecar; model đóng trong image hay tải vào volume.** Chưa đo. **Đề xuất:** đóng model đã ghim vào image (chạy lại được, không cần mạng lúc chạy); đo ở tuần 1; đích image ≤ 4 GB,
-   `mem_limit` 3 GB; vượt thì chuyển sang volume tải bằng một job như `ollama-pull`.
-3. **Máy đích và ARM64.** Kế hoạch nói VPS 8 GB; `deploy-readiness.md` mô tả Oracle A1 (ARM64, 12 GB). PyPI có wheel `aarch64` cho PaddlePaddle 3.2.x; PaddleOCR chạy trên ARM64 **chưa được kiểm**.
-   **Đề xuất:** làm amd64 trước, thử arm64 ngay tuần 1; không chạy được thì bật sidecar chỉ trên máy amd64.
-4. **Khoá và bucket R2.** Chưa có. **Đề xuất:** chạy bằng thư mục cục bộ; người duy trì tạo bucket riêng tư và token chỉ có quyền trên bucket đó, đặt qua biến môi trường. Client S3: AWS SDK for Java 2.x, module `s3`
-   (dependency mới), tắt chunked encoding theo hướng dẫn R2 của Cloudflare, thử trên bucket thật trước khi bật.
-5. **Trần live-check.** 20 lượt mỗi phút buộc cách nhau 3 giây, trái với nhịp 600 ms. **Đề xuất:** `workbench.check-per-minute` = 60 trên cùng bộ đếm, khoảng cách tối thiểu 1 giây; chỉnh sau khi đo tải.
-6. **Bản Alpine.** **Đề xuất:** bản chuẩn (19,4 KB), component đăng ký bằng `Alpine.data`, không biểu thức phức tạp trong HTML, để đổi sang bản CSP rẻ khi đặt header CSP.
-7. **Thành viên của bộ Amazon trong Workbench** (hôm nay chỉ ở trang bộ, ADR-069). **Đề xuất:** mở được để soạn và kiểm nội dung từng SKU; trạng thái, người phụ trách, duyệt, xuất, thêm hoặc ngừng child vẫn ở trang bộ.
+Không còn câu mở nào từ bản nháp.
 
 ## Ngoài phạm vi lần này
 
