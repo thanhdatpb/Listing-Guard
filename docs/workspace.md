@@ -1227,3 +1227,60 @@ demo catalog add-mark --mark=Vellumquist --status=registered|pending [--status-d
 
 Lệnh tạo một version catalog DEMO mới và trỏ workspace demo vào đó; API đang chạy tự rà lại sau tối đa một chu kỳ so ngữ cảnh. Lệnh từ chối mọi client
 không được đánh dấu demo và mọi catalog không phải DEMO; nó không đụng nhật ký activation. Các bước: [docs/demo.md](demo.md).
+
+## 27. Ảnh của listing: mockup và design (ADR-081 §1.4)
+
+Mỗi listing có thể giữ ảnh mockup và ảnh design. Bản này là **kho thư mục cục bộ** và ba việc: tải lên, xem, xoá. Chưa có giao diện Workbench, chưa đọc chữ trên ảnh (cột `ocr_*` của bảng `workspace_listing_asset` còn trống), và chưa có bản S3/R2.
+
+### 27.1 Bật
+
+Tắt mặc định. Tắt nghĩa là không có bean nào, mọi đường `/console/workspace/listings/{id}/assets/**` trả **404**, bảng V75 rỗng, các trang khác **từng byte như cũ**. Cần workspace và Console đã bật.
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LISTING_GUARD_WORKSPACE_ASSETS_ENABLED` | `false` | Bật kho ảnh. |
+| `LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR` | rỗng | Thư mục chứa ảnh. **Bắt buộc khi bật**: để trống thì ứng dụng không khởi động. Phải ghi được bởi tiến trình API (container chạy uid 10001) và nằm trên volume sống lâu như dữ liệu. |
+| `LISTING_GUARD_WORKSPACE_ASSETS_MAX_BYTES` | `10MB` | Cỡ file tối đa. Phải không lớn hơn `LISTING_GUARD_MULTIPART_MAX_FILE_SIZE`, nếu không ứng dụng không khởi động. |
+| `LISTING_GUARD_WORKSPACE_ASSETS_MAX_PIXELS` | `25000000` | Số pixel tối đa (rộng x cao), đọc từ header trước khi giải mã. |
+| `LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING` | `20` | Số ảnh tối đa của một listing. |
+| `LISTING_GUARD_WORKSPACE_ASSETS_DECODE_CONCURRENCY` | `2` | Số ảnh được kiểm cùng lúc; ảnh thứ ba chờ tối đa 2 giây rồi bị từ chối với 503. |
+
+Ví dụ trên Compose sản xuất: thêm `- ./data/assets:/data/assets` vào `volumes` của dịch vụ `api` (thư mục `./data/assets` ghi được bởi uid 10001), rồi đặt trong `.env`:
+
+```text
+LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true
+LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR=/data/assets
+```
+
+**Thư mục này không nằm trong `pg_dump`.** Sao lưu cùng lúc với database và khôi phục cả hai cùng nhau ([deploy-readiness](deploy-readiness.md#kho-ảnh-của-listing-adr-081-14)). Script `deploy/oracle/backup.sh` và `restore.sh` **chưa** gồm thư mục này.
+
+### 27.2 Các trang
+
+Từ địa chỉ `/console/workspace/listings/{id}/assets` (chưa có liên kết từ trang listing, để trang listing giữ nguyên số câu SQL):
+
+| Đường | Việc | Ai |
+| --- | --- | --- |
+| `GET …/assets` | Danh sách ảnh của listing, form tải lên, nút xoá. | Ai xem được listing. |
+| `GET …/assets/{ảnh}/file` | Chính file ảnh, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox`. Ảnh được phát qua ứng dụng, không có URL công khai. | Ai xem được listing. |
+| `POST …/assets` (multipart: `file`, `kind` = `MOCKUP` hoặc `DESIGN`) | Tải một ảnh lên. | Ai sửa được listing (như sửa nội dung: `WorkspaceAccess`, nên project quyết định khi bật). Có CSRF. |
+| `POST …/assets/{ảnh}/delete` | Xoá ảnh: đánh dấu `deleted_at`, xoá `ocr_text`, xoá file. | Như tải lên. Có CSRF. |
+
+Listing của client khác, của project người dùng không xem được, và ảnh của listing khác đều trả **404**. Người xem được nhưng không sửa được listing nhận **403** khi tải lên hoặc xoá.
+
+### 27.3 Một file được nhận thế nào
+
+- Loại ảnh lấy từ **nội dung**, không từ đuôi file hay `Content-Type` trình duyệt gửi. Nhận PNG, JPEG, WebP; GIF, BMP, SVG, PDF, HTML... bị từ chối (415).
+- PNG và JPEG được ImageIO (cùng runtime với `image-checker`, không dùng cache đĩa) đọc header, số pixel được kiểm **trước** khi giải mã, rồi giải mã một lần (thu nhỏ khi đọc) để chắc đó là ảnh thật. File chỉ mang đầu của ảnh, file cắt dở, JPEG thiếu dấu kết thúc đều bị từ chối (422).
+- **WebP không được giải mã.** JDK không có bộ đọc WebP; hệ thống đọc hết container RIFF (mọi chunk, các cỡ, kích thước ảnh trong header, từ chối ảnh động và byte thừa) nhưng không giải mã điểm ảnh. WebP chỉ cấu trúc hợp lệ, điểm ảnh hỏng vẫn qua được.
+- Quá `MAX_BYTES` là 413, quá `MAX_PIXELS` là 422, quá `MAX_PER_LISTING` là 409.
+- Byte được kiểm là byte được lưu: không mã hoá lại, không xoá metadata (EXIF còn nguyên).
+- **Tên file người dùng gửi không bao giờ được đọc, lưu hay ghi log.** Tên đối tượng do server tạo: `<client_id>/<listing_id>/<asset_id>` (ba UUID, đúng ADR-081 §1.4; `sha256` của nội dung nằm ở cột `sha256`, không ở tên file). Ghi file qua thư mục tạm riêng `<local-dir>/.tmp` rồi chuyển vào chỗ, nên người đọc không thấy file ghi dở.
+- Log chỉ có id và số byte.
+
+### 27.4 Sao lưu, xuất, xoá
+
+`workspace purge` xoá bảng `workspace_listing_asset` **và các file ảnh** của client (job `admin` cần cùng biến `ASSETS_ENABLED` và `LOCAL_DIR`; nếu không, lệnh in cảnh báo và thư mục `<local-dir>/<client_id>` phải xoá tay). `workspace export` chưa ghi ảnh.
+
+### 27.5 Chưa làm
+
+Giao diện Workbench và khối ảnh trong trang listing; đọc chữ trên ảnh (ADR-081 §1.3, ADR-082); bản Cloudflare R2/S3 (cần bucket, token và AWS SDK); script sao lưu và khôi phục gồm thư mục ảnh; xuất ảnh trong `workspace export`; dọn file mồ côi (file không còn dòng, ví dụ khi xoá object lỗi giữa chừng). Chưa đo thời gian kiểm ảnh 25 megapixel trên VPS.

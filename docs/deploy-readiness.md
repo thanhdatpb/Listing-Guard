@@ -169,6 +169,7 @@ variable is missing (`:?`). Defaults below are the ones in `docker-compose.prod.
 | Features | `LISTING_GUARD_PLANS_ENABLED` false, `LISTING_GUARD_FIXES_ENABLED` false |
 | Listing workspace (ADR-059, `docs/workspace.md`; off) | `LISTING_GUARD_WORKSPACE_ENABLED` false (needs the Console), `LISTING_GUARD_WORKSPACE_MEMBER_EDIT_SCOPE` own (or all), `LISTING_GUARD_WORKSPACE_MAX_TEMPLATE_BYTES` 10MB, `LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES` 20MB, `LISTING_GUARD_WORKSPACE_IMPORT_MAX_ROWS` 10000, `LISTING_GUARD_WORKSPACE_HISTORY_KEEP` 20, and the upload limits `LISTING_GUARD_MULTIPART_MAX_FILE_SIZE` (10MB) and `LISTING_GUARD_MULTIPART_MAX_REQUEST_SIZE` (60MB), which must be raised (25MB and 60MB) before the workspace is switched on: the API refuses to start while an import may exceed them |
 | Workspace background audit and e-mail alerts (ADR-061; off) | `LISTING_GUARD_WORKSPACE_AUDIT_ENABLED` false (needs the workspace and the Console), `_CONCURRENCY` 2, `_SCHEDULE_CRON` empty, `_KEEP_RUNS` 30, `LISTING_GUARD_WORKSPACE_ALERTS_EMAIL_ENABLED` false (needs SMTP settings), `_DAILY_CAP` 3 |
+| Listing images (ADR-081 §1.4; off) | `LISTING_GUARD_WORKSPACE_ASSETS_ENABLED` false (needs the workspace and the Console), `LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR` empty (required when on; a folder on a volume that is backed up with the database), `_MAX_BYTES` 10MB (not above `LISTING_GUARD_MULTIPART_MAX_FILE_SIZE`), `_MAX_PIXELS` 25000000, `_MAX_PER_LISTING` 20, `_DECODE_CONCURRENCY` 2 |
 | App frame (ADR-080; off) | `LISTING_GUARD_APP_NAV_ENABLED` false: the menu by role, the product name and `/app-api/me`; needs the Console, the workspace, the projects and `LISTING_GUARD_CONSOLE_MODE=workspace` |
 | Seller pilot | `LISTING_GUARD_CONSOLE_PILOT` false, `LISTING_GUARD_CONSOLE_BULK_DEFAULT_SCOPE` empty (`content` in pilot, `full` otherwise), `LISTING_GUARD_CONSOLE_DEFAULT_LOCALE` en, `LISTING_GUARD_CONSOLE_POLICY_CHANGES_ENABLED` true, `LISTING_GUARD_CONSOLE_POD_ENABLED` true, `LISTING_GUARD_IMAGE_ENABLED` false. The [pilot sample](../deploy/env.pilot.example) pins image 0.11.0 and ruleset `trademark-risk-2026-12`, enables the pilot and restricts the experiment flags. |
 | Experimental packs | `LISTING_GUARD_REVIEW_CASES_ENABLED`, `LISTING_GUARD_VERIFIED_CASES_ENABLED`, `LISTING_GUARD_ANALYZER_ENABLED` and `LISTING_GUARD_IMAGE_ENABLED` all false. The pilot sample also turns off Console Policy Changes and POD. |
@@ -592,7 +593,8 @@ variables raised to at least the import limit (the start-up check names the vari
 
 - **Backup.** The workspace lives in PostgreSQL (`workspace_*`, migration V57), so the existing backup and restore scripts already include it, the original
   Excel template files (`bytea`) and any uploaded file that is waiting between the steps of an import (kept at most one hour, deleted when the import is written or
-  cancelled, and when the next file is uploaded after it has expired). There is no other store to back up. A client's data can be exported and removed with the
+  cancelled, and when the next file is uploaded after it has expired). There is no other store to back up, **unless the image store is on** (ADR-081 §1.4, section
+  "Kho ảnh của listing" below): its folder is outside PostgreSQL. A client's data can be exported and removed with the
   `workspace export` and `workspace purge` admin commands (they work with the flag off).
 - **Size, estimated from the structure, not measured.** A listing keeps each non-blank cell once under its column key plus the standard fields, so a flat file of
   about 300 columns with about 60 filled cells is in the order of 5 to 10 KB of JSON per listing; 10,000 listings are therefore in the order of 50 to 100 MB. Each
@@ -1009,3 +1011,18 @@ Bật trên server: thêm `LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8
 `docker compose --profile prod --profile ai up -d --build ai-sidecar api`. Tắt: bỏ biến và dừng dịch vụ; không có dữ liệu để xoá
 (sidecar không lưu gì). Sidecar tắt, chết, chậm hay trả sai thì tính năng dùng nó báo "Chưa bật" hoặc "Chưa sẵn sàng"; chưa có
 trang nào dùng nó trong bản này.
+
+## Kho ảnh của listing (ADR-081 §1.4)
+
+Mockup và design của listing, trong một thư mục cục bộ. Tắt mặc định (`LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false`): không bean, mọi đường `/console/workspace/listings/{id}/assets/**` trả 404, bảng `workspace_listing_asset` (V75) rỗng. Cấu hình và cách dùng: [docs/workspace.md, mục 27](workspace.md#27-ảnh-của-listing-mockup-và-design-adr-081-14).
+
+**Sao lưu: thư mục ảnh phải được sao lưu cùng database. `pg_dump` không chứa ảnh.** Khi cờ bật:
+
+- Đặt `LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR` trên một volume sống lâu như dữ liệu (đĩa của container mất khi dựng lại), ghi được bởi uid 10001 (xem [deployment.md](deployment.md)). Đừng đặt trong thư mục nằm trong image hay trong cây mã nguồn.
+- Một bản sao lưu đủ gồm **hai phần lấy cùng lúc**: file `pg_dump` và thư mục ảnh (ví dụ `tar -C <thư mục chứa> -czf assets-<thời điểm>.tgz <thư mục ảnh>`). Khôi phục cả hai cùng nhau: khôi phục database mà không có ảnh thì trang ảnh báo 404 cho từng ảnh thiếu (dòng vẫn còn); khôi phục ảnh mà không có database thì ảnh thành file mồ côi không ai xem.
+- `deploy/oracle/backup.sh` và `restore.sh` **chưa gồm** thư mục này (chưa sửa). **Trước khi bật cờ ở môi trường thật, người vận hành phải thêm bước sao lưu và khôi phục thư mục ảnh vào quy trình của mình** (ADR-081 §1.4 đặt đây là điều kiện).
+- Thư mục chứa dữ liệu của client dưới dạng `<client_id>/<listing_id>/<asset_id>` (không tên file, không SKU) và `.tmp/` (file đang ghi, tự dọn khi khởi động). Quyền thư mục `.tmp` đặt `700`.
+- Xoá dữ liệu của một client: `workspace purge` xoá cả file ảnh khi job `admin` có cùng hai biến; nếu không, lệnh cảnh báo và phải xoá tay `<thư mục>/<client_id>`.
+- Dung lượng: tối đa `MAX_PER_LISTING` x `MAX_BYTES` mỗi listing (20 x 10 MB = 200 MB trong trường hợp xấu nhất). **Chưa đo** dung lượng thực tế.
+- Giới hạn nhận ảnh (kích thước, pixel, số ảnh, số ảnh kiểm cùng lúc): bộ nhớ khi kiểm một ảnh là ảnh thu nhỏ khoảng 1 megapixel cộng chính các byte của file, nên một lần kiểm không cần RAM cỡ ảnh 25 megapixel. Thử một lần trên máy phát triển: PNG xám trơn 5000×5000 (25 megapixel, 24 KB) được kiểm trong 59 ms với `-Xmx96m`. Ảnh xám trơn nén rất tốt nên đây **không** phải thời gian của ảnh thật; ảnh thật và VPS đích **chưa đo**.
+- Khi dùng bản R2/S3 sau này, ảnh của client rời máy chủ sang bên thứ ba; bản đó chưa có.
