@@ -157,7 +157,7 @@ class ConsoleWorkbenchPicturesIntegrationTest extends AuditIntegrationBase {
         assertThat(added.getStatus()).isEqualTo(200);
         assertThat(added.getContentAsString(StandardCharsets.UTF_8)).contains("OCR not enabled", "Not read").doesNotContain("wb-hit", "Read the text<");
         verify(reader, never()).read(any());
-        assertThat(jdbc.queryForObject("SELECT ocr_status FROM workspace_listing_asset WHERE listing_id = ?", String.class, shop.listing().id())).isEqualTo("NONE");
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM workspace_listing_asset WHERE listing_id = ?", String.class, shop.listing().id())).isNull();
     }
 
     @Test

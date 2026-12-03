@@ -165,6 +165,22 @@ public class ListingAssets {
     /** The bytes of a picture of a listing the person sees; empty when the listing has no such picture or its object is gone. */
     public Optional<Content> read(Actor actor, UUID listingId, UUID assetId) {
         visible(actor, listingId);
+        return content(actor, listingId, assetId);
+    }
+
+    /**
+     * {@link #read(Actor, UUID, UUID)} for a caller that has just read the listing through {@link WorkspaceAccess#listing}, which asked who may see it; the
+     * listing is not read again.
+     */
+    public Optional<Content> read(Actor actor, Listing listing, UUID assetId) {
+        return readable(actor, listing) ? content(actor, listing.id(), assetId) : Optional.empty();
+    }
+
+    private static boolean readable(Actor actor, Listing listing) {
+        return listing.clientId().equals(actor.clientId()) && listing.deletedAt() == null;
+    }
+
+    private Optional<Content> content(Actor actor, UUID listingId, UUID assetId) {
         return jdbc.query("SELECT mime FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND id = ? AND deleted_at IS NULL",
                         (rs, n) -> rs.getString("mime"), actor.clientId(), listingId, assetId).stream().findFirst()
                 .flatMap(mime -> store.read(new AssetStore.Key(actor.clientId(), listingId, assetId)).map(bytes -> new Content(mime, bytes)));
@@ -194,6 +210,26 @@ public class ListingAssets {
      */
     public void keepReading(Actor actor, UUID listingId, UUID assetId, String status, String engine, String text) {
         editable(actor, listingId);
+        write(actor, listingId, assetId, status, engine, text);
+    }
+
+    /**
+     * {@link #keepReading(Actor, UUID, UUID, String, String, String)} for a caller that has just read the listing through {@link WorkspaceAccess#listing}; the
+     * listing is not read again, who may edit it is asked all the same.
+     *
+     * @throws AssetException as the other
+     */
+    public void keepReading(Actor actor, Listing listing, UUID assetId, String status, String engine, String text) {
+        if (!readable(actor, listing)) {
+            throw new AssetException(AssetException.Reason.NOT_FOUND);
+        }
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+            throw new AssetException(AssetException.Reason.FORBIDDEN);
+        }
+        write(actor, listing.id(), assetId, status, engine, text);
+    }
+
+    private void write(Actor actor, UUID listingId, UUID assetId, String status, String engine, String text) {
         String kept = text == null ? null : text.length() > OCR_TEXT_MAX ? text.substring(0, OCR_TEXT_MAX) : text;
         int changed = jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? AND listing_id = ? AND id = ? "
                 + "AND deleted_at IS NULL", status, engine == null ? null : engine.length() > 255 ? engine.substring(0, 255) : engine, kept, actor.clientId(),

@@ -647,7 +647,7 @@ public class WorkbenchScreen {
         }
         Reading shown = null;
         if (ocrReader.state() == SidecarState.READY) {
-            Optional<ListingAssets.Content> content = store.read(s.actor(), id, assetId);
+            Optional<ListingAssets.Content> content = store.read(s.actor(), s.listing(), assetId);
             if (content.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
@@ -674,7 +674,7 @@ public class WorkbenchScreen {
                 }
                 boolean cut = result.truncated() || text.length() > ListingAssets.OCR_TEXT_MAX;
                 String status = !read ? "FAILED" : cut ? "INCOMPLETE" : result.status() == OcrReading.Status.EMPTY ? "EMPTY" : "DONE";
-                store.keepReading(s.actor(), id, assetId, status, result.model() == null || result.model().isBlank() ? null : result.model(), read ? text.toString() : null);
+                store.keepReading(s.actor(), s.listing(), assetId, status, result.model() == null || result.model().isBlank() ? null : result.model(), read ? text.toString() : null);
                 shown = new Reading(assetId, List.copyOf(shownLines), List.copyOf(uncertain));
             } finally {
                 reading.release();
