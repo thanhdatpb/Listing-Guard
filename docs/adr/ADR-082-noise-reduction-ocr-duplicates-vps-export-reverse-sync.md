@@ -25,6 +25,7 @@
 | ADR-008: nhận chữ trong ảnh hoãn | đọc chữ qua `ai-sidecar` cho kho listing |
 | ADR-059 và quy ước: rà định kỳ không đọc, không ghi bảng `workspace_*` | được ghi **bốn cột trạng thái sàn**, không ghi nội dung |
 | Kho chỉ có trạng thái luồng việc | thêm trạng thái do sàn báo, tách riêng |
+| ADR-009: hạ một bậc ngoài nhóm Nice chỉ khi request nêu `product_type`; lượt rà của kho không nêu; áp ở mọi trường | kho dùng Nice Class đã xác định của listing (mục 1.2), kể cả lấy từ mặc định của project; trường `brand`, `shop_name` được miễn hạ bậc |
 
 ## Quyết định
 
@@ -35,47 +36,102 @@
 - Bảng **`common_english_words`** (V76): `list_version`, `word`; dữ liệu tham chiếu chung, không thuộc client, **chỉ thêm** (một phiên bản đã nạp không sửa). **5.000–10.000 từ** từ **SCOWL**, ghim revision và SHA-256 (Đã quyết 1).
   Nạp bằng job một lần từ file cục bộ, chuẩn hoá bằng cùng normalizer; ghi tên nguồn, revision, URL, giấy phép, SHA-256 và ghi công theo giấy phép.
 - **Ruleset trademark phiên bản mới** `trademark-risk-2026-12b` (chép từ bản đang phục vụ `2026-11b`; file cũ không sửa): thêm mục hạ từ thông dụng, nêu `list_version` và SHA-256 của danh sách, `protected_words`
-  (từ không bao giờ hạ; Đã quyết 4) và bảng ánh xạ product type của template sang nhóm Nice (Đã quyết 3), mọi mục có `source: unverified`. Phiên bản danh sách nằm trong fingerprint, nên đổi danh sách là đổi `analysisVersion`.
+  (từ không bao giờ hạ; Đã quyết 4) và bảng ánh xạ product type của template sang Nice Class (Đã quyết 3), mọi mục có `source: unverified`. Phiên bản danh sách nằm trong fingerprint, nên đổi danh sách là đổi `analysisVersion`.
 
 ### 1.2. Điều kiện hạ xuống INFO
 
-Một phát hiện **catalog** được hạ khi **đủ tất cả**:
+"Nhóm hàng" của một listing là một tập **Nice Class** (số 1–45), không phải mã product type.
+
+Một phát hiện **catalog** được hạ xuống INFO khi **đủ tất cả**:
 
 1. khớp **chính xác một từ** (không phải cụm nhiều từ, không phải khớp mờ);
 2. từ đó có trong `common_english_words` và **không** có trong `protected_words`;
-3. biết nhóm hàng của listing, nhãn có nhóm Nice, và **không nhóm nào** của nhãn nằm trong nhóm Nice của nhóm hàng đó (`product_classes`);
+3. xác định được Nice Class của listing, nhãn có Nice Class, và **không class nào** của nhãn nằm trong Nice Class của listing;
 4. từ **không** đứng ở trường `brand` hoặc `shop_name`, và không xuất hiện trong brand hay tên shop của listing;
 5. **không khớp watchlist**.
 
-"Từ thông dụng" (điều kiện 2) và "ngoài nhóm Nice của nhóm hàng" (điều kiện 3) phải **cùng đúng**; một trong hai không đủ (Đã quyết 2). Nhóm hàng được xác định bằng bảng ánh xạ product type của template sang
-nhóm Nice trong ruleset mới, cộng giá trị mặc định theo project do LEAD đặt (Đã quyết 3).
+"Từ thông dụng" (điều kiện 2) và "ngoài Nice Class của listing" (điều kiện 3) phải **cùng đúng**; một trong hai không đủ để xuống INFO (Đã quyết 2).
 
-Thiếu bất kỳ điều kiện hay dữ liệu nào (không xác định được nhóm hàng, nhãn không có nhóm Nice, danh sách không nạp được) thì **giữ mức**.
+Thiếu bất kỳ điều kiện hay dữ liệu nào (không xác định được Nice Class của listing, nhãn không có Nice Class, danh sách không nạp được) thì không hạ theo mục này.
 
 - Trong scanner, mức hạ là `LOW` với lý do `common_word` đã có, kèm mức gốc trong bằng chứng; **hợp đồng `/api/v1` không đổi hình dạng**.
-- Trong kho listing, đúng các phát hiện này được **giữ lại ở mức INFO** (không bị bỏ như các `LOW` khác): hiện trong panel, không tô trong ô, không chặn cổng, không mở cảnh báo.
+- Trong kho listing, các phát hiện này được **giữ lại ở mức INFO** (không bị bỏ như các `LOW` khác): hiện trong panel, không tô trong ô, không chặn cổng, không mở cảnh báo.
 - **Watchlist giữ chặn cứng `HIGH`:** khi cờ bật, cấu hình watchlist có `minimum_risk` thấp hơn `HIGH` bị từ chối lúc khởi động; allowlist và hồ sơ rule của project vẫn không bỏ qua hay hạ mục watchlist.
+
+#### Hạ một bậc ngoài Nice Class (ADR-009)
+
+Nice Class của listing, lấy từ product type hay từ mặc định của project, được dùng cho **cả** điều kiện 3 **và** việc hạ một bậc `outside_product_classes` của ADR-009, như khi request nêu product type: nhãn có Nice Class mà
+không class nào nằm trong Nice Class của listing thì hạ một bậc (`HIGH` xuống `MEDIUM`, `MEDIUM` xuống `LOW`). Việc này áp cả cho cụm nhiều từ và khớp mờ. Khi cả hai lý do cùng đúng, phát hiện lấy mức thấp hơn.
+
+- **Không hạ ở trường `brand`, `shop_name`.** Hôm nay ADR-009 vẫn hạ một bậc ở hai trường này (ngoại lệ trường mới chỉ có ở `common_word`), nên `2026-12b` thêm ngoại lệ đó cho `outside_product_classes`. Nó áp cho mọi lượt
+  quét dùng `2026-12b`, kể cả request `/api/v1` có `product_type`: khi cờ bật, phát hiện ở hai trường này không còn bị hạ.
+- **Không hạ khớp watchlist** (như hôm nay: đường khớp watchlist không đi qua các bước hạ mức).
+- Trong kho listing, phát hiện bị hạ từ `MEDIUM` xuống `LOW` chỉ vì lý do này cũng được giữ ở mức INFO, không biến mất (Chưa quyết 1).
+- Scanner nhận trực tiếp tập Nice Class, vì mặc định của project không phải một khoá product type. Câu giải thích trong bằng chứng của `2026-12b` nêu Nice Class lấy từ đâu. Request và response `/api/v1` không đổi hình dạng.
+
+#### Xác định Nice Class của listing
+
+Thứ tự:
+
+1. **Product type của listing** (Amazon: cột `product_type` của template; Etsy: cột `category`) **có trong bảng ánh xạ** của `2026-12b`, theo marketplace: dùng Nice Class mà bảng ghi.
+2. Listing không khai product type, **hoặc** giá trị chưa có trong bảng ánh xạ: dùng **Nice Class mặc định của project** (Đã quyết 3).
+3. Không có cả hai: **không xác định**, giữ mức.
+
+Listing có product type đã ánh xạ không bị mặc định của project ghi đè. Tài khoản không thuộc project nào thì không có mặc định.
+
+Panel ghi rõ nguồn cạnh Nice Class: "theo product type" hoặc "theo mặc định của project"; không xác định được thì ghi như vậy. Nguồn được tính bằng cùng một hàm với lượt quét, không cần cột mới.
+
+**Lưu mặc định:** bảng có sẵn `workspace_project_setting` (V63), **không thêm bảng, cột hay migration**.
+
+- Khoá `trademark.default-nice-classes` (gạch nối như các khoá hiện có), `value_type` = `STRING`. Giá trị là danh sách số Nice Class cách nhau bằng dấu phẩy, ví dụ `25` hoặc `16,21`; **rỗng = chưa đặt**.
+- Kiểm khi lưu: mỗi phần tử là số nguyên 1–45, không trùng; sai thì từ chối cả giá trị. Lưu dạng chuẩn hoá (bỏ khoảng trắng, xếp tăng dần).
+- **Quyền:** OWNER và LEAD của project sửa, hỏi `ProjectAccess` bằng thao tác có sẵn `MANAGE_RULE_PROFILE`, qua đường lưu riêng. Khoá này **không** nằm trong `ProjectSettings.all()`: đường lưu setting chung đòi
+  `MANAGE_PROJECT`, mà LEAD không có. Ma trận quyền không đổi. ADMIN không sửa được nếu không đồng thời là LEAD của project. Project đã tắt thì chỉ đọc.
+- **Lịch sử:** `updated_at`, `updated_by` của giá trị hiện tại, và mỗi lần đổi ghi **một dòng nhật ký của ứng dụng**: khoá, project, giá trị cũ → giá trị mới, id tài khoản người sửa, thời điểm. Lịch sử đầy đủ để sau.
+
+**Fingerprint và rà lại:**
+
+- Nice Class **đã xác định** của listing (xếp tăng dần) là một thành phần fingerprint của trademark check; không xác định được thì không có thành phần này. Mặc định của project không nằm trong chữ của listing, nên thiếu
+  thành phần này thì lượt rà lại nhận đúng kết quả cũ đã lưu.
+- Mặc định khác rỗng của project vào ngữ cảnh rà (`AuditContexts`), tức vào `key` và `analysisVersion` của các tài khoản thuộc project đó. Khi LEAD đặt, đổi hoặc bỏ giá trị, `AuditTriggers` thấy ngữ cảnh khác và xếp
+  **một lượt** rà lại (lý do `RULESET` sẵn có, không thêm loại). Project khác không đổi. Rỗng thì ngữ cảnh y như khi không có setting.
+- Listing có product type đã ánh xạ cũng nằm trong lượt rà đó (ngữ cảnh là của cả tài khoản) nhưng Nice Class và mức của nó **không đổi**.
+- Lượt rà và kiểm chữ chưa lưu (live-check của ADR-081) dùng cùng cách xác định. Đọc setting thêm tối đa một câu SQL khi cờ bật và tài khoản thuộc project; tính vào ngân sách của ADR-081.
 
 ### 1.3. Cờ
 
-`listing-guard.trademark.noise-reduction.enabled` (mặc định `false`). Tắt: ruleset đang cấu hình, kết quả, `analysisVersion` như cũ, bảng V76 không được đọc. Bật: phục vụ `2026-12b`; thiếu danh sách đúng SHA-256 thì
+`listing-guard.trademark.noise-reduction.enabled` (mặc định `false`). Tắt: ruleset đang cấu hình, kết quả, `analysisVersion` như cũ, bảng V76 và setting `trademark.default-nice-classes` không được đọc, ô nhập Nice Class mặc định không hiện. Bật: phục vụ `2026-12b`; thiếu danh sách đúng SHA-256 thì
 **từ chối khởi động** (không chạy nửa vời). Bật hoặc tắt đổi `analysisVersion` nên kho được rà lại một lượt. Cảnh báo đang mở mà phát hiện thành INFO được đóng bởi hệ thống với ghi chú `noise_reduction`, không
 gửi e-mail và không tính vào thời gian xử lý (ADR-077, ADR-074).
 
 ### 1.4. Rủi ro của quyết định này
 
-- **Nhãn lớn vốn là từ thông dụng** sẽ nằm trong danh sách. Điều kiện 3 vẫn giữ mức khi nhãn cùng nhóm hàng, nhưng dùng một nhãn nổi tiếng **ngoài** nhóm đăng ký vẫn có thể bị khiếu nại; sau khi hạ, seller không còn
+- **Nhãn lớn vốn là từ thông dụng** sẽ nằm trong danh sách. Điều kiện 3 vẫn giữ mức khi nhãn cùng Nice Class với listing, nhưng dùng một nhãn nổi tiếng **ngoài** nhóm đăng ký vẫn có thể bị khiếu nại; sau khi hạ, seller không còn
   bị chặn và không nhận cảnh báo. Giảm bằng `protected_words`, watchlist, và đo trước khi bật. Rủi ro **không** mất hẳn.
 - Nhóm Nice trong ruleset là cách đọc của người duy trì, `unverified`.
+- **Hạ một bậc áp rộng hơn từ thông dụng:** cả cụm nhiều từ và khớp mờ của nhãn ngoài Nice Class đều bị hạ. LEAD đặt mặc định sai hoặc thiếu class thì mức của mọi listing lấy mặc định trong project bị hạ sai; đặt
+  mặc định cũng áp cho listing có product type chưa được ánh xạ, dù product type đó thuộc loại hàng khác.
 - Từ dùng như thương hiệu trong tiêu đề mà brand không được khai sẽ bị hạ (đã ghi ở ADR-043).
 - Số cảnh báo giảm **không** chứng minh báo nhầm giảm.
 
 ### 1.5. Đo trước và sau (điều kiện bật)
 
-- Cùng catalog, cùng tập listing, chạy `2026-11b` rồi `2026-12b` (`backtest`, `eval-listing`, ADR-032): số `HIGH`/`MEDIUM`/`INFO`, số listing còn bị chặn, số listing đổi mức.
-- Bộ có nhãn tổng hợp (nhãn hư cấu): các ca dùng như thương hiệu, nhãn cùng nhóm hàng, trường brand, watchlist, khớp mờ, cụm nhiều từ, thiếu nhóm hàng. **Không ca dùng thương hiệu nào được hạ.**
+- Cùng catalog, cùng tập listing, chạy `2026-11b` rồi `2026-12b` (`backtest`, `eval-listing`, ADR-032): số `HIGH`/`MEDIUM`/`INFO`, số listing còn bị chặn, số listing đổi mức; tách phần do từ thông dụng và phần do hạ một bậc, tách Nice Class từ product type và từ mặc định của project.
+- Bộ có nhãn tổng hợp (nhãn hư cấu): các ca dùng như thương hiệu, nhãn cùng Nice Class, trường brand, watchlist, khớp mờ, cụm nhiều từ, thiếu Nice Class, Nice Class lấy từ mặc định của project. **Không phát hiện nào ở trường brand, shop_name hay khớp watchlist bị hạ; không ca dùng thương hiệu nào xuống INFO.**
 - Trên catalog thật (máy của người duy trì, không commit nhãn hay file): danh sách phát hiện bị hạ để xem tay, ít nhất 100 mẫu hoặc tất cả nếu ít hơn.
 - Chỉ bật khi người duy trì duyệt báo cáo. Không viết số nào chưa chạy thật.
+
+### 1.6. Test của Nice Class
+
+- LEAD đổi mặc định thì các listing của project được rà lại đúng một lượt; listing lấy mặc định đổi mức theo giá trị mới (không nhận lại kết quả cache cũ); xoá giá trị thì mức trở lại. Project khác không có lượt rà nào.
+- Listing có product type đã ánh xạ **không bị mặc định ghi đè**: Nice Class, nguồn và mức giữ nguyên khi mặc định đổi.
+- Thứ tự: product type đã ánh xạ; product type chưa ánh xạ và listing không khai product type đều lấy mặc định; không có cả hai thì giữ mức. Nguồn trên panel đúng trong từng trường hợp.
+- Nhãn ngoài Nice Class hạ một bậc, với Nice Class từ cả hai nguồn; nhãn có ít nhất một class trùng, hoặc không có Nice Class, giữ mức. Phát hiện `MEDIUM` hạ xuống `LOW` vẫn thấy trong kho ở mức INFO.
+- Không hạ ở trường `brand`, `shop_name`; không hạ khớp watchlist.
+- Kiểm giá trị: `25` và `21,16` được nhận và chuẩn hoá; `0`, `46`, số trùng, chữ, phần tử rỗng bị từ chối; chuỗi rỗng là chưa đặt.
+- Quyền: OWNER và LEAD sửa được; ADMIN không phải LEAD, REVIEWER, SELLER bị từ chối; người ngoài project nhận 404; đường setting chung không nhận khoá này.
+- Mỗi lần đổi ghi một dòng nhật ký có giá trị cũ, giá trị mới và người sửa.
+- Cờ tắt: ngữ cảnh rà, fingerprint và `analysisVersion` như cũ dù đã có dòng setting.
 
 ## 2. OCR: chữ trên ảnh thiết kế
 
@@ -190,9 +246,13 @@ Phụ thuộc ngoài mã: template và báo cáo sàn dùng **file mẫu hư c�
 ## Đã quyết (2026-12-03)
 
 1. **Nguồn danh sách từ:** SCOWL (giấy phép kiểu MIT, tương thích BSD), ghim revision và SHA-256. Chọn mức kích thước cho ra 5.000–10.000 từ (đếm khi nạp, **chưa kiểm**).
-2. **"Từ thông dụng" và "Nice Class":** chỉ hạ xuống INFO khi đủ **cả hai**: từ thông dụng, và ngoài nhóm Nice của nhóm hàng (mục 1.2). Các điều kiện khác của mục 1.2 vẫn áp.
-3. **Nhóm hàng của listing:** bảng ánh xạ product type của template sang nhóm Nice trong ruleset mới, cộng giá trị mặc định theo project do LEAD đặt. Không xác định được thì giữ mức. Lý do cần bảng: giá trị
-   `product_type`/category của template không trùng khoá trong `product_classes`.
+2. **"Từ thông dụng" và "Nice Class":** chỉ hạ xuống INFO khi đủ **cả hai**: từ thông dụng, và ngoài Nice Class của listing (mục 1.2). Các điều kiện khác của mục 1.2 vẫn áp.
+3. **Nice Class của listing** ("nhóm hàng" là Nice Class 1–45, không phải mã product type):
+   - Thứ tự: product type của listing có trong bảng ánh xạ của `2026-12b`; không có hoặc chưa ánh xạ thì Nice Class mặc định của project; không có cả hai thì không xác định, giữ mức. Panel ghi nguồn.
+   - Nice Class từ cả hai nguồn dùng cho điều kiện 3 **và** việc hạ một bậc ngoài nhóm Nice của ADR-009; không hạ ở trường `brand`, `shop_name`, không hạ khớp watchlist.
+   - Mặc định lưu trong bảng có sẵn `workspace_project_setting` (V63), khoá `trademark.default-nice-classes`, kiểu `STRING`, danh sách số 1–45 không trùng, rỗng là chưa đặt; không tạo bảng hay cột mới.
+   - LEAD và OWNER sửa, qua `MANAGE_RULE_PROFILE` với đường lưu riêng. Mỗi lần đổi ghi một dòng nhật ký giá trị cũ → mới, người sửa, thời điểm; lịch sử đầy đủ để sau.
+   - Nice Class đã xác định vào fingerprint của trademark check và mặc định của project vào ngữ cảnh rà, để đổi setting thì kết quả được rà lại thật.
 4. **`protected_words`:** người duy trì soạn bản đầu từ danh sách phát hiện bị hạ ở bước đo; LEAD đề nghị bổ sung; mỗi thay đổi là một phiên bản ruleset mới.
 5. **Chữ trên ảnh:** bản đầu chưa vào cổng và cảnh báo.
 6. **Câu "có listing giống ở project khác":** chỉ cho nội dung đã lưu, chỉ trả lời có hay không, không nêu project.
@@ -204,7 +264,9 @@ Phụ thuộc ngoài mã: template và báo cáo sàn dùng **file mẫu hư c�
 
 ## Chưa quyết
 
-Không còn câu mở nào từ bản nháp.
+Các câu của bản nháp và hai câu về Nice Class đã quyết hết. Còn một câu nảy ra từ việc hạ một bậc; thân bài đang viết theo đề xuất.
+
+1. **Phát hiện bị hạ từ `MEDIUM` xuống `LOW` chỉ vì ngoài Nice Class.** Kho listing chỉ giữ `HIGH` và `MEDIUM`, nên nếu không làm gì thêm thì phát hiện đó biến mất. **Đề xuất:** giữ ở mức INFO như phát hiện từ thông dụng.
 
 ## Ngoài phạm vi lần này
 
@@ -214,5 +276,8 @@ Kết nối hoặc đẩy file tới VPS hay sàn; API của sàn; tự đổi n
 
 - Chưa có mã. Chưa đo: tỉ lệ báo nhầm trước và sau, số từ theo mức SCOWL, độ chính xác và thời gian OCR, ngưỡng giống, dung lượng chỉ mục, thời gian tạo zip.
 - Chưa có file báo cáo listing thật và template thật; round-trip trên file mẫu hư cấu **không** chứng minh template thật đi qua được.
-- Chưa thiết kế: chỗ lưu giá trị nhóm hàng mặc định theo project (Đã quyết 3), số migration của nó và việc rà lại kho khi LEAD đổi giá trị; chốt khi viết mã.
+- Nice Class của listing (mục 1.2): đã thiết kế, chưa có mã, test ở mục 1.6 chưa viết. Chưa soạn bảng ánh xạ product type sang Nice Class.
+- Chưa thiết kế: trang đặt Nice Class mặc định; cảnh báo và e-mail xử lý ra sao khi đổi giá trị làm một phát hiện từ INFO trở lại mức cũ (hoặc ngược lại).
+- Chưa đo: thời gian và quota của lượt rà lại một project lớn; số phát hiện bị hạ một bậc trên catalog thật.
+- Nhật ký đổi setting chỉ là log ứng dụng: không xem được trên console và giữ theo thời hạn của log. Lịch sử đầy đủ để sau.
 - Giấy phép SCOWL đọc từ README của kho ngày 2026-12-03; điều khoản chi tiết cần người duy trì đọc trước khi nạp.
