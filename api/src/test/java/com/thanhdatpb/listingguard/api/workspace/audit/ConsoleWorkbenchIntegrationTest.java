@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /** ADR-081 §2.5: the page of the Workbench and the fragments it asks for, over HTTP. The listings and the watched mark are invented. */
 @TestPropertySource(properties = {"listing-guard.workspace.workbench.enabled=true", "listing-guard.workspace.listing-page.enabled=true",
-        "listing-guard.workspace.workbench.min-gap=30s"})
+        "listing-guard.workspace.workbench.min-gap=30s", "listing-guard.workspace.duplicates.enabled=true"})
 @Import(CountingDataSourceConfig.class)
 class ConsoleWorkbenchIntegrationTest extends AuditIntegrationBase {
 
@@ -154,6 +154,33 @@ class ConsoleWorkbenchIntegrationTest extends AuditIntegrationBase {
         MockHttpServletResponse plain = send(post(path).with(signedIn(admin)).with(csrf()).param("version", String.valueOf(version(b.two())))
                 .param(title.name(), "A third cup"));
         assertThat(plain.getRedirectedUrl()).isEqualTo("/console/workbench/" + b.two().id());
+    }
+
+    /** ADR-082 §3.3: the second tab, asked for when it is opened. With no AI sidecar only near copies of titles are found, and "no duplicate" is never said. */
+    @Test
+    void theTabOfNearDuplicatesIsAskedForWhenItIsOpened() throws Exception {
+        Team team = team();
+        SellerAccount shop = etsyShop(team, "Twins");
+        var template = etsyTemplate(team, shop);
+        Listing one = insert(team, shop, template, "TW-01", fields("A plain ceramic cup for green tea", "One."), team.adminAccount().getId());
+        insert(team, shop, template, "TW-02", fields("A plain ceramic cup for green teas", "Two."), team.adminAccount().getId());
+        Listing alone = insert(team, shop, template, "TW-03", fields("Wooden sign with a lighthouse", "Three."), team.adminAccount().getId());
+        ConsoleUser admin = team.admin();
+        String path = "/console/workbench/" + one.id() + "/duplicates";
+        send(get(path).header("HX-Request", "true").with(signedIn(admin)));
+
+        QueryCounter.Counted<MockHttpServletResponse> tab = QueryCounter.count(() -> send(get(path).header("HX-Request", "true").with(signedIn(admin))));
+
+        assertThat(send(get("/console/workbench/" + one.id()).with(signedIn(admin))).getContentAsString()).contains("id=\"wb-dup-open\"", "id=\"wb-duplicates\"")
+                .doesNotContain("TW-02</code></a>");
+        assertThat(tab.result().getStatus()).isEqualTo(200);
+        assertThat(tab.result().getHeader("X-Workbench-Listing")).isEqualTo(one.id().toString());
+        assertThat(tab.result().getContentAsString()).contains("data-state=\"not_enabled\"", "TW-02").doesNotContain("TW-03", "??wb.", "<html");
+        assertThat(tab.count()).as(tab.describe()).isLessThanOrEqualTo(8);
+        assertThat(send(get("/console/workbench/" + alone.id() + "/duplicates").header("HX-Request", "true").with(signedIn(admin))).getContentAsString())
+                .doesNotContain("TW-0", "No listing you can see");
+        assertThat(send(get(path).header("HX-Request", "true").with(signedIn(team().admin()))).getStatus()).isEqualTo(404);
+        assertThat(send(get(path).with(signedIn(admin))).getRedirectedUrl()).isEqualTo("/console/workbench/" + one.id());
     }
 
     /** ADR-081 §3: the statements of each address. */

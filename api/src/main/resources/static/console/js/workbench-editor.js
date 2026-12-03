@@ -8,6 +8,19 @@ function workbench() {
   return {
     dirty: false,
     drawer: false,
+    tab: 'findings', // the tab of the right column
+    get onFindings() {
+      return this.tab === 'findings';
+    },
+    get onDuplicates() {
+      return this.tab === 'duplicates';
+    },
+    showFindings() {
+      this.tab = 'findings';
+    },
+    showDuplicates() {
+      this.tab = 'duplicates';
+    },
     toggle() {
       this.drawer = !this.drawer;
     },
@@ -293,7 +306,9 @@ function start(state, root) {
       window.location.assign(path.endsWith('/panes') ? path.slice(0, -'/panes'.length) : window.location.href);
       return;
     }
-    if (path.endsWith('/live-check')) {
+    if (path.endsWith('/duplicates') && about !== form()?.dataset.listing) {
+      event.detail.shouldSwap = false;
+    } else if (path.endsWith('/live-check')) {
       if (about !== form()?.dataset.listing) {
         event.detail.shouldSwap = false;
       } else if (xhr.status === 429) {
@@ -319,6 +334,12 @@ function start(state, root) {
       } else if (path.endsWith('/panes') || path.endsWith('/save')) {
         opened();
         current(about);
+        // the right column is new: an open tab of near duplicates asks again, of the listing that is open now
+        const tab = document.getElementById('wb-dup-open');
+        if (state.tab === 'duplicates' && tab) {
+          // (the default of htmx puts the answer inside the target)
+          window.htmx.ajax('GET', tab.getAttribute('hx-get'), { target: '#wb-duplicates' });
+        }
         // a save changes the title and the risk the list shows
         if (path.endsWith('/save') && xhr.status === 200) {
           listAgain();

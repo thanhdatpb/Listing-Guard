@@ -53,6 +53,7 @@ public class WorkspaceDataCommands {
               workspace template requirements --file=<template> [--sheet=<name>] [--field-row=<n>]   (ADR-071: report what the workspace understands of a template file — the definition sheet, the levels, the lists of valid values — and how much; touches no database)
               workspace template requirements --client=<id|name> [--template=<id>] [--refresh]   (ADR-071: the stored requirements of the client's Amazon templates; --refresh reads the file again and keeps the marks made by hand; needs listing-guard.workspace.template-requirements.enabled)
               workspace roundtrip --file=<template> [--sheet=<name>] [--field-row=<n>] [--clone-to=<template 2>] [--simulate-changed=<sku,sku>] [--simulate-stopped=<sku,sku>] [--simulate-no-parent] [--simulate-update=<text>] [--simulate-delete=<text>]   (ADR-063: export the file again into a temporary folder and report every difference; ADR-070: also make the file of an export of only the new or changed rows; touches no database)
+              workspace duplicates status|rebuild [--client=<id|name>]   (ADR-082 §3: how many listings have a vector and how many wait for one; rebuild puts every listing of the client, or of all clients, back on the list so the job makes its vector again; needs no sidecar)
             """;
 
     /** The requirements of the templates (ADR-071); absent while the flag is off. */
@@ -139,12 +140,35 @@ public class WorkspaceDataCommands {
             templateCommand(args, arguments);
             return;
         }
+        if ("duplicates".equals(args.get(1))) {
+            duplicatesCommand(args, arguments);
+            return;
+        }
         Client client = client(option(arguments, "client"));
         switch (args.get(1)) {
             case "export" -> export(client, option(arguments, "out"), arguments.containsOption("include-deleted"));
             case "purge" -> purge(client, option(arguments, "confirm"));
             default -> throw new IllegalArgumentException("Unknown workspace command '" + args.get(1) + "'.\n" + USAGE);
         }
+    }
+
+    /**
+     * {@code workspace duplicates status|rebuild} (ADR-082 §3.2). Counts only; no text and no vector is printed. {@code rebuild} changes two hash columns of the
+     * listings and nothing else; the job of the running application (which needs the AI sidecar) makes the vectors, and the old ones keep answering until it does.
+     * Without {@code --client} it acts on every client.
+     */
+    private void duplicatesCommand(List<String> args, ApplicationArguments arguments) {
+        if (args.size() < 3 || !("status".equals(args.get(2)) || "rebuild".equals(args.get(2)))) {
+            throw new IllegalArgumentException("Usage:\n" + USAGE);
+        }
+        UUID clientId = option(arguments, "client") == null ? null : client(option(arguments, "client")).getId();
+        if ("rebuild".equals(args.get(2))) {
+            int marked = com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateIndex.rebuild(jdbc, clientId);
+            log.info("workspace duplicates rebuild: {} listings to be embedded again ({})", marked, clientId == null ? "all clients" : "client " + clientId);
+            out.println(marked + " listings are to be embedded again. The vectors are made by the job of the running application (it needs the AI sidecar).");
+        }
+        long[] status = com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateIndex.status(jdbc, clientId);
+        out.println(status[0] + " listings have a vector; " + status[1] + " wait for one.");
     }
 
     /** {@code workspace template requirements} (ADR-071 §3): the report of a file on this computer, or the stored requirements of a client's templates. */

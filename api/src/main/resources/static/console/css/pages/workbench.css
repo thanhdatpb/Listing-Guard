@@ -46,6 +46,12 @@
   .wb-sku__title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink-muted); }
   .wb-fix { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; }
   .wb-over { color: var(--danger); font-weight: 600; }
+  .wb-tabs { display: flex; gap: var(--space-2); margin: var(--space-3) 0; }
+  .wb-tab[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+  .wb-duplicates { display: none; }
+  .wb-audit[data-tab="duplicates"] .wb-duplicates { display: block; }
+  .wb-audit[data-tab="duplicates"] .wb-findings { display: none; }
+  .wb-dup { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; }
 
   /* Backdrop Highlight (ADR-081 §2.7): the layer behind an input draws the same text in the same box, invisible but for the marked places. */
   .hl-wrap { position: relative; background: var(--surface-1); border-radius: var(--radius-md); }

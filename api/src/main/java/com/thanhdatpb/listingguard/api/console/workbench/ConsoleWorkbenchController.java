@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.console.workbench;
 
+import com.thanhdatpb.listingguard.api.app.duplicates.WorkbenchDuplicates;
 import com.thanhdatpb.listingguard.api.app.workbench.AuditPanelView;
 import com.thanhdatpb.listingguard.api.app.workbench.SidebarView;
 import com.thanhdatpb.listingguard.api.app.workbench.WorkbenchScreen;
@@ -56,7 +57,10 @@ public class ConsoleWorkbenchController {
     private final WorkbenchEditorParts parts;
     private final ConsoleMessages messages;
 
-    public ConsoleWorkbenchController(WorkbenchScreen screen, WorkbenchEditorParts parts, ConsoleMessages messages) {
+    private final WorkbenchDuplicates duplicates;
+
+    public ConsoleWorkbenchController(WorkbenchScreen screen, WorkbenchEditorParts parts, ConsoleMessages messages, WorkbenchDuplicates duplicates) {
+        this.duplicates = duplicates;
         this.screen = screen;
         this.parts = parts;
         this.messages = messages;
@@ -94,6 +98,19 @@ public class ConsoleWorkbenchController {
         response.setHeader(LISTING_HEADER, id.toString());
         response.setHeader("HX-Push-Url", address);
         return PANES;
+    }
+
+    /** The tab "Trùng nội bộ" (ADR-082 §3.3), asked for when it is opened; without a script it is the page of the listing. */
+    @GetMapping("/{id}/duplicates")
+    public String duplicates(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, Model model,
+                             @RequestHeader(name = "HX-Request", required = false) String htmx, HttpServletResponse response) {
+        noStore(response);
+        if (!htmx(htmx)) {
+            return "redirect:/console/workbench/" + id;
+        }
+        model.addAttribute("tab", duplicates.of(user, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        response.setHeader(LISTING_HEADER, id.toString());
+        return "console/workbench/audit-panel :: duplicates";
     }
 
     /** The left column around one listing, for its search box. */
@@ -184,11 +201,12 @@ public class ConsoleWorkbenchController {
         return rows;
     }
 
-    private static void fill(Model model, WorkbenchView.Top top, WorkbenchView.Can can, WorkbenchView.Editor editor, AuditPanelView audit) {
+    private void fill(Model model, WorkbenchView.Top top, WorkbenchView.Can can, WorkbenchView.Editor editor, AuditPanelView audit) {
         model.addAttribute("top", top);
         model.addAttribute("can", can);
         model.addAttribute("editor", editor);
         model.addAttribute("audit", audit);
+        model.addAttribute("duplicatesOn", duplicates.available());
         model.addAttribute("marks", editor.marks());
         model.addAttribute("fieldIds", WorkbenchEditorParts.fields(editor.groups()).stream().map(FieldView::id).toList());
     }

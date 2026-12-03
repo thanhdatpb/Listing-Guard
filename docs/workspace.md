@@ -1265,3 +1265,15 @@ người khác lưu trước thì 409 kèm bảng khác biệt, chữ đã gõ g
   cổng hay cảnh báo.
 - Số câu SQL đo qua HTTP (test): trang 10 (ngân sách 21), `panes` 9 (15), `sidebar` 6 (6), `live-check` 12 (**mục tiêu ADR là 10, chưa đạt**: đường kiểm dùng chung
   đọc watchlist ba lần).
+
+## 29. Trùng nội bộ (ADR-082 §3)
+
+Cờ `listing-guard.workspace.duplicates.enabled` (mặc định `false`; cần workspace). Cột và chỉ mục: migration **V80** (`content_embedding vector(384)`, HNSW
+cosine). So **trong một client, cùng marketplace, theo quyền project**; listing giống ở nơi người xem không thấy chỉ thành một câu "có listing giống ở project khác".
+
+- Có AI sidecar (`listing-guard.ai.sidecar.base-url`): worker nền lập vector; so theo nội dung từ ngưỡng `threshold` (0,78, **chưa được đo**, phụ thuộc model).
+- Không có sidecar: chỉ tìm tiêu đề gần nguyên văn (pg_trgm ≥ 0,80), trạng thái ghi "chưa bật".
+- **Không nói "không có trùng" khi chưa so đủ.** Chỉ là thông tin: không chặn cổng, không cảnh báo.
+- Xem ở tab "Trùng nội bộ" của Workbench (§28; tải khi mở, test giữ ≤ 8 câu SQL) và `GET /app-api/listings/{id}/duplicates`.
+- Quản trị: `workspace duplicates status|rebuild [--client=<id|tên>]`.
+- Số đo thời gian truy vấn: [ocr-and-embedding-measurement.md](ocr-and-embedding-measurement.md). p95 của tab qua HTTP **chưa đo**.

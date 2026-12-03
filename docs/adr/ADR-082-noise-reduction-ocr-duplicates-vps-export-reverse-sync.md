@@ -150,7 +150,7 @@ gửi e-mail và không tính vào thời gian xử lý (ADR-077, ADR-074).
 
 ## 3. Chống trùng nội bộ
 
-### 3.1. Dữ liệu (V77, chỉ thêm cột trên `workspace_listing`)
+### 3.1. Dữ liệu (V80 khi viết mã, chỉ thêm cột trên `workspace_listing`)
 
 `content_embedding vector(384)`, `embedding_model`, `embedding_input_hash`, `embedding_source_hash`, `embedded_at`; chỉ mục **HNSW `vector_cosine_ops`** (một phần: chưa xoá, đã có vector). Ghi vector **không** tăng
 `version`, không đổi `updated_at`, không tạo lịch sử.

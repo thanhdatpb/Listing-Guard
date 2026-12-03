@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- The right column of the Workbench (ADR-081 §2.2): the gate, then the findings. The findings alone are swapped by the live check: the gate speaks of the
-     saved text and stays. Never served on its own. No text is written here (ADR-028). -->
-<aside class="wb-audit" id="wb-audit" th:fragment="panel" th:attr="hx-swap-oob=${oob} ? 'true',aria-label=#{wb.page.audit.aria}">
+<!-- The right column of the Workbench (ADR-081 §2.2): the gate, then the findings and, with the search for near duplicates on, a second tab that is asked for
+     when it is opened (ADR-082 §3.3). The findings alone are swapped by the live check: the gate speaks of the saved text and stays. Never served on its own.
+     No text is written here (ADR-028). -->
+<aside class="wb-audit" id="wb-audit" x-bind:data-tab="tab" th:fragment="panel" th:attr="hx-swap-oob=${oob} ? 'true',aria-label=#{wb.page.audit.aria}">
     <section class="lg-card" id="wb-gate" aria-labelledby="wb-gate-heading" th:if="${audit.gate() != null}" th:with="gate=${audit.gate()}">
         <h2 id="wb-gate-heading" class="lg-card__title" th:text="#{workspace.page.gate}"></h2>
         <p class="lg-text-muted" th:if="${!gate.active()}" th:text="#{workspace.page.gate.off}"></p>
@@ -14,11 +15,33 @@
             <ul class="lg-plain"><li th:each="b : ${gate.blocks()}" th:text="${b}"></li></ul>
         </th:block>
     </section>
+    <div class="wb-tabs" role="group" th:if="${duplicatesOn}" th:attr="aria-label=#{wb.page.audit.aria}">
+        <button type="button" class="lg-btn lg-btn--small wb-tab" x-on:click="showFindings" x-bind:aria-pressed="onFindings" th:text="#{cmp.findings.title}"></button>
+        <button type="button" class="lg-btn lg-btn--small wb-tab" id="wb-dup-open" x-on:click="showDuplicates" x-bind:aria-pressed="onDuplicates"
+                th:attr="hx-get=@{/console/workbench/{id}/duplicates(id=${top.id()})},hx-target='#wb-duplicates',hx-swap='innerHTML'" th:text="#{wb.page.tab.duplicates}"></button>
+    </div>
     <th:block th:replace="~{console/workbench/audit-panel :: findings}"></th:block>
-    <p class="lg-text-muted lg-small" th:text="${audit.duplicates().label()}"></p>
+    <div class="wb-duplicates" id="wb-duplicates" aria-live="polite" th:if="${duplicatesOn}"></div>
+    <p class="lg-text-muted lg-small" th:unless="${duplicatesOn}" th:text="${audit.duplicates().label()}"></p>
 </aside>
 
-<div id="wb-findings" th:fragment="findings" th:attr="hx-swap-oob=${findingsOob} ? 'true'">
+<!--/* "No duplicate" is said only when everything was compared (ADR-082 §3.3). */-->
+<section class="lg-card" th:fragment="duplicates" th:attr="data-state=${tab.state().code()}">
+    <h2 class="lg-card__title" th:text="#{wb.page.tab.duplicates}"></h2>
+    <p class="lg-text-muted" th:text="${tab.state().label()}"></p>
+    <p class="lg-text-muted lg-small" th:if="${tab.incomplete()}" th:text="#{wb.dup.progress(${#strings.toString(tab.indexed())}, ${#strings.toString(tab.total())})}"></p>
+    <p th:if="${tab.compared() and tab.lines().isEmpty() and !tab.elsewhere()}" th:text="#{wb.dup.none}"></p>
+    <ul class="lg-plain" th:unless="${tab.lines().isEmpty()}">
+        <li class="wb-dup" th:each="line : ${tab.lines()}">
+            <a th:href="@{/console/workbench/{id}(id=${line.listingId()})}"><code class="lg-code" th:text="${line.sku()}"></code></a>
+            <span class="lg-text-muted lg-small" th:text="${line.account() + ' · ' + line.basis().label() + ' · ' + line.percent() + '%'}"></span>
+            <span class="lg-wrap" th:text="${line.title()}"></span>
+        </li>
+    </ul>
+    <p class="lg-banner lg-banner--info" th:if="${tab.elsewhere()}" th:text="#{wb.dup.elsewhere}"></p>
+</section>
+
+<div class="wb-findings" id="wb-findings" th:fragment="findings" th:attr="hx-swap-oob=${findingsOob} ? 'true'">
     <th:block th:if="${audit.panel() != null}"><th:block th:replace="~{console/components/review :: findingsPanel(${audit.panel()}, ${false})}"></th:block></th:block>
     <section class="lg-card" th:if="${audit.panel() == null}">
         <h2 class="lg-card__title" th:text="#{cmp.findings.title}"></h2>
