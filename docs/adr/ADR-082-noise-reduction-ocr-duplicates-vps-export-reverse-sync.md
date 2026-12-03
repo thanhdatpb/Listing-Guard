@@ -66,7 +66,7 @@ không class nào nằm trong Nice Class của listing thì hạ một bậc (`H
 - **Không hạ ở trường `brand`, `shop_name`.** Hôm nay ADR-009 vẫn hạ một bậc ở hai trường này (ngoại lệ trường mới chỉ có ở `common_word`), nên `2026-12b` thêm ngoại lệ đó cho `outside_product_classes`. Nó áp cho mọi lượt
   quét dùng `2026-12b`, kể cả request `/api/v1` có `product_type`: khi cờ bật, phát hiện ở hai trường này không còn bị hạ.
 - **Không hạ khớp watchlist** (như hôm nay: đường khớp watchlist không đi qua các bước hạ mức).
-- Trong kho listing, phát hiện bị hạ từ `MEDIUM` xuống `LOW` chỉ vì lý do này cũng được giữ ở mức INFO, không biến mất (Chưa quyết 1).
+- Trong kho listing, phát hiện bị hạ từ `MEDIUM` xuống `LOW` chỉ vì lý do này cũng được giữ ở mức INFO, không biến mất (Đã quyết 3).
 - Scanner nhận trực tiếp tập Nice Class, vì mặc định của project không phải một khoá product type. Câu giải thích trong bằng chứng của `2026-12b` nêu Nice Class lấy từ đâu. Request và response `/api/v1` không đổi hình dạng.
 
 #### Xác định Nice Class của listing
@@ -253,6 +253,7 @@ Phụ thuộc ngoài mã: template và báo cáo sàn dùng **file mẫu hư c�
    - Mặc định lưu trong bảng có sẵn `workspace_project_setting` (V63), khoá `trademark.default-nice-classes`, kiểu `STRING`, danh sách số 1–45 không trùng, rỗng là chưa đặt; không tạo bảng hay cột mới.
    - LEAD và OWNER sửa, qua `MANAGE_RULE_PROFILE` với đường lưu riêng. Mỗi lần đổi ghi một dòng nhật ký giá trị cũ → mới, người sửa, thời điểm; lịch sử đầy đủ để sau.
    - Nice Class đã xác định vào fingerprint của trademark check và mặc định của project vào ngữ cảnh rà, để đổi setting thì kết quả được rà lại thật.
+   - Trong kho listing, phát hiện bị hạ từ `MEDIUM` xuống `LOW` chỉ vì ngoài Nice Class được giữ ở mức INFO, không biến mất.
 4. **`protected_words`:** người duy trì soạn bản đầu từ danh sách phát hiện bị hạ ở bước đo; LEAD đề nghị bổ sung; mỗi thay đổi là một phiên bản ruleset mới.
 5. **Chữ trên ảnh:** bản đầu chưa vào cổng và cảnh báo.
 6. **Câu "có listing giống ở project khác":** chỉ cho nội dung đã lưu, chỉ trả lời có hay không, không nêu project.
@@ -264,9 +265,7 @@ Phụ thuộc ngoài mã: template và báo cáo sàn dùng **file mẫu hư c�
 
 ## Chưa quyết
 
-Các câu của bản nháp và hai câu về Nice Class đã quyết hết. Còn một câu nảy ra từ việc hạ một bậc; thân bài đang viết theo đề xuất.
-
-1. **Phát hiện bị hạ từ `MEDIUM` xuống `LOW` chỉ vì ngoài Nice Class.** Kho listing chỉ giữ `HIGH` và `MEDIUM`, nên nếu không làm gì thêm thì phát hiện đó biến mất. **Đề xuất:** giữ ở mức INFO như phát hiện từ thông dụng.
+Không còn câu mở nào.
 
 ## Ngoài phạm vi lần này
 
