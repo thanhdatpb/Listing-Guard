@@ -77,6 +77,12 @@ class WorkbenchPageSourceTest {
         assertThat(declared).allSatisfy(name -> assertThat(used).containsPattern("(?<![\\w-])" + Pattern.quote(name) + "(?![\\w-])"));
     }
 
+    /** Without this an absolutely positioned label far down a column makes the whole window scroll and pushes the page out of it (found in a walk). */
+    @Test
+    void theColumnsHoldWhatIsPositionedInThem() {
+        assertThat(read(SHEET)).contains(".wb-side, .wb-main, .wb-audit { position: relative;");
+    }
+
     @Test
     void theScriptIsSmallAndKeepsNothingInTheBrowser() throws IOException {
         String script = read(SCRIPT);
