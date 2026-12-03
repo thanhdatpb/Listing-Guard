@@ -59,3 +59,18 @@ Trên ngưỡng 0,78, cặp khó bị nhận nhầm: MiniLM 17 / 60, bge 59 / 60
 
 "Cùng số, ghi khác chữ": giá ghi dạng `19.50` hay `10.00` được ghi lại thành `19.5`, `10`. **Mẫu hư cấu không chứng minh template thật đi qua được** (ADR-082).
 File `.csv` ghi lại giữ nguyên chữ bắt đầu bằng `=`, `+`, `@` như file gốc: đây là công cụ so sánh trên file của chính người chạy, không phải file để mở trong bảng tính.
+
+## Tìm trùng nội bộ: thời gian truy vấn và độ phủ của chỉ mục (2026-12-03)
+
+Đo bằng `DuplicatePerformanceTest` (`LG_RUN_DUPLICATE_PERF=1`), PostgreSQL 16 cục bộ, **pgvector 0.6.0** (chưa có `hnsw.iterative_scan`, mã dùng `hnsw.ef_search = 1000`).
+**Toàn bộ dữ liệu tự tạo**: 10.000 listing của client được đo cộng 20.000 listing của hai client khác (để bộ lọc client thật sự cắt kết quả của chỉ mục), vector 384 chiều
+sinh theo cụm 10 (cosine khoảng 0,9 trong cụm, khoảng 0 giữa các cụm), không chạy model. Chỉ mục HNSW 59 MB cho 30.000 vector. Một lần đo, một máy: số này không phải cam kết.
+
+| Người xem | p50 | p95 | lớn nhất |
+| --- | --- | --- | --- |
+| OWNER (thấy cả hai project) | 97,0 ms | 185,4 ms | 261,1 ms |
+| SELLER (thấy một project) | 1,9 ms | 150,0 ms | 260,1 ms |
+
+- Một lượt tìm của OWNER gửi **9 câu SQL**; ADR-082 §3.3 đặt trần 8, nên **chưa đạt** (test gated đang đỏ ở điều kiện này).
+- Độ phủ so với quét chính xác (200 listing): **990 / 1000** láng giềng đúng (99,0%); 2 listing thiếu ít nhất một láng giềng. Với pgvector < 0,8 đây là giới hạn của `ef_search`; chưa đo trên 0,8.
+- Chưa đo: 100.000 listing, nhiều người dùng đồng thời, pgvector 0.8, vector của model thật.
