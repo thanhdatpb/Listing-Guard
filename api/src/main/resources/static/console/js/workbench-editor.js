@@ -78,7 +78,7 @@ function start(state, root) {
   // the places the server gave, for the text it gave them for
   function readMarks(texts) {
     marks.clear();
-    for (const item of document.querySelectorAll('#wb-marks [data-input]')) {
+    for (const item of document.getElementById('wb-marks')?.children ?? []) {
       const field = document.getElementById(item.dataset.input);
       if (field) {
         try {
@@ -171,9 +171,9 @@ function start(state, root) {
         row.removeAttribute('aria-current');
       }
     });
-    document.querySelectorAll('.lang a').forEach((link) => {
+    for (const link of document.getElementsByClassName('lang')[0]?.getElementsByTagName('a') ?? []) {
       link.href = link.href.replace(/\/console\/workbench\/[0-9a-f-]{36}(\/panes)?/, `/console/workbench/${id}`);
-    });
+    }
   }
 
   const isField = (target) => target.classList?.contains('hl-textarea');

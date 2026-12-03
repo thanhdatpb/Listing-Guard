@@ -50,8 +50,8 @@ listing-guard:
       directory: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:}
       max-per-listing: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING:20}
       concurrent-uploads: 2
-    # ADR-081 §2: the split-pane workbench. Off; needs the workspace, the Console, the background audit and the unified listing page. This build has what the
-    # workbench asks the server (WorkbenchScreen), no page yet, so the switch is not in the Compose files.
+    # ADR-081 §2: the split-pane workbench, /console/workbench/{id}. Off; needs the workspace, the Console, the background audit and the unified listing
+    # page. No page links to it yet and parts of the ADR are missing (docs/workspace.md §28), so the switch is not in the Compose files.
     workbench:
       enabled: false
     # ADR-066: projects, brands and project roles. Off by default: the workspace and the Console are what they were.
