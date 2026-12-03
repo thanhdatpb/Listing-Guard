@@ -1232,8 +1232,9 @@ không được đánh dấu demo và mọi catalog không phải DEMO; nó khô
 
 ## 27. Ảnh mockup và design của listing (ADR-081 §1.4)
 
-Cờ `listing-guard.workspace.assets.enabled` (mặc định `false`; cần workspace và console) cùng thư mục `listing-guard.workspace.assets.directory`. **Chưa có màn hình
-nào thêm hay xem ảnh**: bản này có kho (`ListingAssets`), bảng `workspace_listing_asset` (V79), dọn và xuất dữ liệu; màn Workbench dùng chúng ở bản sau.
+Cờ `listing-guard.workspace.assets.enabled` (mặc định `false`; cần workspace và console) cùng thư mục `listing-guard.workspace.assets.directory`. Bật thì mỗi
+listing có trang ảnh `/console/workspace/listings/{id}/assets`: xem, thêm, xoá (Workbench §28 có liên kết "Ảnh" tới trang này; trang listing chưa có liên kết).
+Ảnh do ứng dụng trả về, `no-store`, `nosniff`, không có địa chỉ công khai. Bảng `workspace_listing_asset` (V79).
 
 - Nhận JPEG, PNG theo nội dung file, tối đa 10 MB và 25 megapixel (kiểm từ phần đầu file, không giải mã); tối đa 20 ảnh mỗi listing; cùng một ảnh cùng loại không lưu hai lần.
 - Quyền như listing: thấy listing mới thấy ảnh, sửa được mới thêm và xoá. Không thấy là "không có".
