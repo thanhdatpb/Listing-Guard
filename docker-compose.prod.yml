@@ -32,6 +32,21 @@ services:
       retries: 10
       start_period: 10s
 
+  # Optional (ADR-081): OCR and text embeddings, amd64 only (not tested on arm64). No image of it is published: it is built on the host from the checkout.
+  #   docker compose --profile prod --profile ai up -d --build ai-sidecar api
+  # and set LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000 in .env. Internal network only (no authentication): never give it `ports`.
+  ai-sidecar:
+    image: listing-guard-ai-sidecar:${LISTING_GUARD_VERSION:-local}
+    build: ./ai-sidecar
+    profiles: ["ai"]
+    restart: unless-stopped
+    mem_limit: ${AI_SIDECAR_MEM_LIMIT:-3g}
+    logging: *default-logging
+    expose:
+      - "8000"
+    environment:
+      AI_SIDECAR_THREADS: ${AI_SIDECAR_THREADS:-2}
+
   api:
     image: ghcr.io/thanhdatpb/listing-guard:${LISTING_GUARD_VERSION:?Set LISTING_GUARD_VERSION in .env}
     profiles: ["prod"]
@@ -47,6 +62,8 @@ services:
       DB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0}
+      # The AI sidecar (ADR-081); empty: none. With `--profile ai`: http://ai-sidecar:8000
+      LISTING_GUARD_AI_SIDECAR_BASE_URL: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}
       # Embeddings (ADR-012): none by default, so no model and no key are needed. With provider `api` the application
       # refuses to start while the key is empty.
       LISTING_GUARD_EMBEDDING_PROVIDER: ${LISTING_GUARD_EMBEDDING_PROVIDER:-none}

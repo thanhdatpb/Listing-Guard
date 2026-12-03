@@ -30,6 +30,19 @@ services:
       timeout: 5s
       retries: 20
 
+  # Optional (ADR-081): OCR and text embeddings. The `ai` profile keeps a plain `docker compose up` from building or starting it (the image holds the
+  # pinned models and is large). Start it with: docker compose --profile ai up -d --build, and set LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000
+  # in .env. It is reachable on the Compose network only: it has no authentication, so never give it `ports`.
+  ai-sidecar:
+    image: listing-guard-ai-sidecar:dev
+    build: ./ai-sidecar
+    profiles: ["ai"]
+    expose:
+      - "8000"
+    mem_limit: ${AI_SIDECAR_MEM_LIMIT:-3g}
+    environment:
+      AI_SIDECAR_THREADS: ${AI_SIDECAR_THREADS:-2}
+
   api:
     image: listing-guard-api:dev
     build: .
@@ -40,6 +53,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-listingguard}
       DB_USER: ${POSTGRES_USER:-listingguard}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-listingguard}
+      # The AI sidecar (ADR-081); empty: none. With `--profile ai`: http://ai-sidecar:8000
+      LISTING_GUARD_AI_SIDECAR_BASE_URL: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}
       # Embeddings (ADR-012): none by default, so the api starts with no model and no key; the rule checks need
       # nothing else. Policy retrieval is optional: set EMBEDDING_PROVIDER=api (with
       # LISTING_GUARD_EMBEDDING_API_KEY, a secret, in .env) or EMBEDDING_PROVIDER=ollama, see the README.
