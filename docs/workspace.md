@@ -1243,3 +1243,14 @@ nào thêm hay xem ảnh**: bản này có kho (`ListingAssets`), bảng `worksp
 - **Ảnh không nằm trong `pg_dump`.** `deploy/oracle/backup.sh` gói thư mục thành `listing-guard-<giờ>.assets.tar` cạnh dump khi cờ đang `true`; `restore.sh` đổ lại khi thấy
   file đó cạnh dump (thư mục bị làm rỗng trước). Tắt cờ thì lượt sao lưu không gói ảnh cũ nữa. Hai script **chưa được chạy trên server thật**.
 - Kho đối tượng (R2) làm sau (ADR-081, quyết định 4).
+
+## 28. Workbench: lớp dữ liệu (ADR-081 §2.5)
+
+Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần workspace, console và rà nền). **Bản này chưa có màn `/console/workbench`**: chỉ có
+`WorkbenchScreen` và các view model trong `api/app/workbench`, để màn hình (và `/app-api` sau này) dùng.
+
+- `screen`: đầu listing (trạng thái, sàn, tài khoản, thuộc bộ hay không), mọi cột của template theo thứ tự của trình sửa, và kết quả rà **đã lưu**, nặng nhất trước.
+  Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch; listing đã đổi sau lượt rà thì `stale`. Không ghi gì, không tự rà.
+- `sidebar`: parent hay child của bộ Amazon thì là các dòng của bộ; ngoài ra là listing cùng tài khoản theo bộ lọc của danh sách. Tối đa 25 trước, 25 sau, listing đang
+  mở luôn có. Không thấy listing thì không có gì (404).
+- Số câu SQL ở tầng service (test): `sidebar` ≤ 6 và không tăng theo số dòng; `screen` ≤ 12. Ngân sách ≤ 21 câu của cả trang ADR-081 sẽ đo khi có trang.
