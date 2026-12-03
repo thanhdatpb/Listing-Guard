@@ -1,0 +1,177 @@
+"""The HTTP layer with fake engines. Every text and picture here is made up."""
+
+import io
+import logging
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app import limits, models
+from app.engines import OcrLine
+from app.main import create_app
+
+SECRET_TEXT = "moonlit otter club"
+
+
+class FakeOcr:
+    def __init__(self, lines=None, error=None, load_error=None):
+        self.lines = lines if lines is not None else [OcrLine(SECRET_TEXT, 0.97, (1, 2, 30, 12))]
+        self.error = error
+        self.load_error = load_error
+        self.seen = []
+
+    def load(self):
+        if self.load_error:
+            raise self.load_error
+
+    def read(self, image):
+        self.seen.append((image.mode, image.size, image.getpixel((0, 0))))
+        if self.error:
+            raise self.error
+        return self.lines
+
+
+class FakeEmbedder:
+    def __init__(self, error=None):
+        self.error = error
+
+    def load(self):
+        pass
+
+    def embed(self, texts):
+        if self.error:
+            raise self.error
+        return [[float(i)] * models.EMBEDDING_DIMENSIONS for i, _ in enumerate(texts)]
+
+
+def client(ocr=None, embedder=None):
+    return TestClient(create_app(ocr or FakeOcr(), embedder or FakeEmbedder(), load_in_background=False))
+
+
+def picture(fmt="PNG", size=(40, 20), mode="RGB", color=(255, 255, 255)):
+    out = io.BytesIO()
+    Image.new(mode, size, color).save(out, format=fmt)
+    return out.getvalue()
+
+
+def upload(c, data):
+    return c.post("/internal/ocr", files={"image": ("design", data, "application/octet-stream")})
+
+
+def test_health_names_the_pinned_models():
+    with client() as c:
+        body = c.get("/health").json()
+    assert body == {"ocr": {"ready": True, "model": models.OCR_MODEL_ID},
+                    "embed": {"ready": True, "model": models.EMBEDDING.id}}
+
+
+def test_every_model_is_pinned_to_a_commit():
+    for model in models.ALL:
+        assert len(model.revision) == 40 and int(model.revision, 16) >= 0
+
+
+def test_an_engine_that_cannot_load_leaves_the_service_up_and_not_ready():
+    with client(ocr=FakeOcr(load_error=OSError("no weights"))) as c:
+        assert c.get("/health").json()["ocr"]["ready"] is False
+        answer = upload(c, picture())
+    assert answer.status_code == 503
+    assert answer.json() == {"error": "not_ready"}
+    assert answer.headers["Retry-After"]
+
+
+@pytest.mark.parametrize("fmt", ["PNG", "JPEG"])
+def test_ocr_returns_lines_with_their_confidence_and_box(fmt):
+    with client() as c:
+        body = upload(c, picture(fmt)).json()
+    assert body["engine"] == "paddleocr"
+    assert body["model"] == models.OCR_MODEL_ID
+    assert body["lines"] == [{"text": SECRET_TEXT, "confidence": 0.97, "box": [1, 2, 30, 12]}]
+    assert body["truncated"] is False
+
+
+def test_a_transparent_design_is_read_on_white():
+    ocr = FakeOcr()
+    with client(ocr=ocr) as c:
+        upload(c, picture(mode="RGBA", color=(0, 0, 0, 0)))
+    assert ocr.seen == [("RGB", (40, 20), (255, 255, 255))]
+
+
+def test_too_many_lines_are_reported_as_truncated():
+    lines = [OcrLine(f"line {i}", 0.5, (0, 0, 1, 1)) for i in range(limits.MAX_OCR_LINES + 1)]
+    with client(ocr=FakeOcr(lines=lines)) as c:
+        body = upload(c, picture()).json()
+    assert len(body["lines"]) == limits.MAX_OCR_LINES
+    assert body["truncated"] is True
+
+
+@pytest.mark.parametrize("data, status, code", [
+    (b"", 400, "empty_image"),
+    (b"not a picture", 415, "unsupported_image"),
+    (picture("GIF", mode="P", color=0), 415, "unsupported_image"),
+    (b"\x00" * (limits.MAX_IMAGE_BYTES + 1), 413, "too_large"),
+    (b"\x00" * (limits.MAX_IMAGE_REQUEST_BYTES + 1), 413, "too_large"),
+], ids=["empty", "text", "gif", "image-over-limit", "request-over-limit"])
+def test_ocr_refuses_what_it_must(data, status, code):
+    ocr = FakeOcr()
+    with client(ocr=ocr) as c:
+        answer = upload(c, data)
+    assert (answer.status_code, answer.json()["error"]) == (status, code)
+    assert ocr.seen == []
+
+
+def test_ocr_refuses_too_many_pixels_before_decoding():
+    ocr = FakeOcr()
+    with client(ocr=ocr) as c:
+        answer = upload(c, picture(size=(5001, 5000), mode="1", color=1))
+    assert (answer.status_code, answer.json()["error"]) == (413, "too_many_pixels")
+    assert ocr.seen == []
+
+
+def test_embed_returns_one_vector_per_text():
+    with client() as c:
+        body = c.post("/internal/embed", json={"texts": ["a made up title", "another one"]}).json()
+    assert body["model"] == models.EMBEDDING.id
+    assert body["dims"] == 384
+    assert [len(vector) for vector in body["vectors"]] == [384, 384]
+
+
+@pytest.mark.parametrize("payload", [
+    {},
+    {"texts": []},
+    {"texts": [""]},
+    {"texts": ["   "]},
+    {"texts": [1]},
+    {"texts": SECRET_TEXT},
+    {"texts": [SECRET_TEXT] * (limits.MAX_TEXTS + 1)},
+    {"texts": [SECRET_TEXT * 1000]},
+    {"texts": [SECRET_TEXT], "extra": SECRET_TEXT},
+], ids=["no-texts", "empty-list", "empty", "blank", "number", "not-a-list", "too-many", "too-long", "extra"])
+def test_embed_refuses_invalid_input_without_repeating_it(payload):
+    with client() as c:
+        answer = c.post("/internal/embed", json=payload)
+    assert answer.status_code == 422
+    assert SECRET_TEXT not in answer.text
+
+
+def test_a_body_that_is_not_json_is_not_repeated():
+    with client() as c:
+        answer = c.post("/internal/embed", content=SECRET_TEXT, headers={"Content-Type": "application/json"})
+    assert answer.status_code == 422
+    assert SECRET_TEXT not in answer.text
+
+
+def test_a_failing_engine_logs_and_answers_without_the_input(caplog):
+    failure = RuntimeError(f"cannot process {SECRET_TEXT}")
+    caplog.set_level(logging.DEBUG, logger="ai-sidecar")
+    with client(ocr=FakeOcr(error=failure), embedder=FakeEmbedder(error=failure)) as c:
+        answers = [upload(c, picture()), c.post("/internal/embed", json={"texts": [SECRET_TEXT]})]
+    for answer in answers:
+        assert (answer.status_code, answer.json()) == (500, {"error": "engine_failed"})
+    assert "RuntimeError" in caplog.text
+    assert SECRET_TEXT not in caplog.text
+
+
+def test_there_is_no_documentation_route():
+    with client() as c:
+        assert [c.get(path).status_code for path in ("/docs", "/redoc", "/openapi.json")] == [404, 404, 404]

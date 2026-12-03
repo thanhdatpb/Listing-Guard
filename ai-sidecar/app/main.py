@@ -1,0 +1,214 @@
+"""HTTP layer of the sidecar (ADR-081 §1).
+
+Rules of this module: it keeps no state between requests, calls nothing outside, and never writes listing text, image
+bytes, recognised text or vectors to a log or into an error answer.
+"""
+
+import io
+import logging
+import os
+import threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from PIL import Image, ImageOps
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.exceptions import HTTPException
+
+from . import limits, models
+from .engines import Embedder, OcrEngine, PaddleOcrEngine, SentenceEmbedder
+
+log = logging.getLogger("ai-sidecar")
+
+RETRY_AFTER_SECONDS = "5"
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, retry: bool = False):
+        super().__init__(code)
+        self.status = status
+        self.code = code
+        self.retry = retry
+
+
+def _error(status: int, code: str, retry: bool = False) -> JSONResponse:
+    headers = {"Retry-After": RETRY_AFTER_SECONDS} if retry else None
+    return JSONResponse({"error": code}, status_code=status, headers=headers)
+
+
+class Slot:
+    """One engine: loaded once in the background, then used by one request at a time."""
+
+    def __init__(self, name: str, model_id: str, engine):
+        self.name = name
+        self.model_id = model_id
+        self.engine = engine
+        self.ready = False
+        self._busy = threading.Lock()
+
+    def load(self) -> None:
+        try:
+            self.engine.load()
+            self.ready = True
+            log.info("%s is ready", self.name)
+        except Exception as e:  # the service stays up and says "not ready"
+            log.error("%s could not be loaded: %s", self.name, type(e).__name__)
+
+    def run(self, work, wait_seconds: float):
+        if not self.ready:
+            raise ApiError(503, "not_ready", retry=True)
+        if not self._busy.acquire(timeout=wait_seconds):
+            raise ApiError(503, "busy", retry=True)
+        try:
+            return work(self.engine)
+        except Exception as e:
+            # only the type: the message of a library error can quote the input
+            log.error("%s failed: %s", self.name, type(e).__name__)
+            raise ApiError(500, "engine_failed") from None
+        finally:
+            self._busy.release()
+
+
+class BodyLimit:
+    """Refuses a body larger than the route allows, by its Content-Length and again while it is received."""
+
+    def __init__(self, app, limits_by_path: dict[str, int]):
+        self.app = app
+        self.limits_by_path = limits_by_path
+
+    async def __call__(self, scope, receive, send):
+        limit = self.limits_by_path.get(scope.get("path")) if scope["type"] == "http" else None
+        if limit is None:
+            await self.app(scope, receive, send)
+            return
+        declared = dict(scope["headers"]).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
+            await _error(413, "too_large")(scope, receive, send)
+            return
+        # read the whole body here (it is bounded), then hand it on, so that nothing downstream sees an oversize one
+        chunks: list[bytes] = []
+        received = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            received += len(chunk)
+            if received > limit:
+                await _error(413, "too_large")(scope, receive, send)
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        pending = [{"type": "http.request", "body": b"".join(chunks), "more_body": False}]
+
+        async def replay():
+            return pending.pop() if pending else await receive()
+
+        await self.app(scope, replay, send)
+
+
+class EmbedRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    texts: list[str] = Field(min_length=1, max_length=limits.MAX_TEXTS)
+
+
+def decode_image(data: bytes) -> Image.Image:
+    """Checks the format by content and the pixel count from the header before any pixel is decoded."""
+    if not data:
+        raise ApiError(400, "empty_image")
+    if len(data) > limits.MAX_IMAGE_BYTES:
+        raise ApiError(413, "too_large")
+    try:
+        image = Image.open(io.BytesIO(data), formats=limits.IMAGE_FORMATS)
+    except Image.DecompressionBombError:
+        raise ApiError(413, "too_many_pixels") from None
+    except Exception:
+        raise ApiError(415, "unsupported_image") from None
+    if image.width * image.height > limits.MAX_IMAGE_PIXELS:
+        raise ApiError(413, "too_many_pixels")
+    try:
+        upright = ImageOps.exif_transpose(image)
+        if upright.mode in ("RGBA", "LA") or "transparency" in upright.info:
+            # a design with a transparent background: read it as printed on white
+            rgba = upright.convert("RGBA")
+            canvas = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            canvas.alpha_composite(rgba)
+            return canvas.convert("RGB")
+        return upright.convert("RGB")
+    except Exception:
+        raise ApiError(415, "unsupported_image") from None
+
+
+def create_app(ocr: OcrEngine, embedder: Embedder, load_in_background: bool = True,
+               ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0) -> FastAPI:
+    ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr)
+    embed_slot = Slot("embed", models.EMBEDDING.id, embedder)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        def load():
+            embed_slot.load()
+            ocr_slot.load()
+
+        if load_in_background:
+            threading.Thread(target=load, name="model-loader", daemon=True).start()
+        else:
+            load()
+        yield
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(BodyLimit, limits_by_path={
+        "/internal/ocr": limits.MAX_IMAGE_REQUEST_BYTES,
+        "/internal/embed": limits.MAX_EMBED_REQUEST_BYTES,
+    })
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, e: ApiError):
+        return _error(e.status, e.code, e.retry)
+
+    # FastAPI's own validation answer repeats the input: it is replaced
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, e: RequestValidationError):
+        return _error(422, "invalid_request")
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, e: HTTPException):
+        return _error(e.status_code, "invalid_request")
+
+    @app.get("/health")
+    def health():
+        return {slot.name: {"ready": slot.ready, "model": slot.model_id} for slot in (ocr_slot, embed_slot)}
+
+    # plain functions: FastAPI runs them on a worker thread, so /health answers while a model works
+    @app.post("/internal/ocr")
+    def read_text(image: UploadFile = File()):
+        picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
+        lines = ocr_slot.run(lambda engine: engine.read(picture), ocr_wait_seconds)
+        return {
+            "engine": models.OCR_ENGINE,
+            "model": models.OCR_MODEL_ID,
+            "lines": [{"text": line.text, "confidence": line.confidence, "box": list(line.box)}
+                      for line in lines[:limits.MAX_OCR_LINES]],
+            "truncated": len(lines) > limits.MAX_OCR_LINES,
+        }
+
+    @app.post("/internal/embed")
+    def embed(request: EmbedRequest):
+        if any(not text.strip() or len(text) > limits.MAX_TEXT_CHARS for text in request.texts):
+            raise ApiError(422, "invalid_text")
+        vectors = embed_slot.run(lambda engine: engine.embed(request.texts), embed_wait_seconds)
+        return {"model": models.EMBEDDING.id, "dims": models.EMBEDDING_DIMENSIONS, "vectors": vectors}
+
+    return app
+
+
+def production_app() -> FastAPI:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    root = Path(os.environ.get("AI_SIDECAR_MODEL_ROOT", "/models"))
+    threads = max(1, int(os.environ.get("AI_SIDECAR_THREADS", "2")))
+    return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads))

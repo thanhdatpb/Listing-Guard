@@ -1,0 +1,6 @@
+# The tests run the HTTP layer with fake engines: no model and no heavy library.
+fastapi==0.128.8
+python-multipart==0.0.20
+pillow
+httpx
+pytest==8.4.2
