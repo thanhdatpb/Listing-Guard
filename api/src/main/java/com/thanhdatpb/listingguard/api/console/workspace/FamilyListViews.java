@@ -63,6 +63,13 @@ class FamilyListViews {
         this.audit = audit;
     }
 
+    private ListingLinks links;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setListingLinks(ListingLinks links) {
+        this.links = links;
+    }
+
     /** The review (ADR-072); absent while it is off, and then the page is what it was. */
     private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
 
@@ -114,7 +121,7 @@ class FamilyListViews {
             rows.add(new FamilyRow(head.id(), a.rootId(), !family, head.key(), a.title(), head.accountName(), labels.marketplace(head.marketplace()), a.children(),
                     a.orphan(), a.status() == null ? null : a.status().name().toLowerCase(Locale.ROOT), a.status() == null ? null : labels.status(a.status()),
                     a.owner() == null ? null : emails.getOrDefault(a.owner(), ""), a.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, a.updatedAt()), worst,
-                    messages.get("workspace.audit.state." + worst), counts, family ? "/console/workspace/families/" + a.rootId() : "/console/workspace/listings/" + a.rootId(),
+                    messages.get("workspace.audit.state." + worst), counts, family ? "/console/workspace/families/" + a.rootId() : links.open(a.rootId()),
                     family ? "/console/workspace/families/" + a.rootId() + "/rows" : null, a.status() != null && reviewCounts.containsKey(head.id())
                     && ReviewConsole.changesPending(a.status(), reviewCounts.get(head.id()).unapproved())));
         }
