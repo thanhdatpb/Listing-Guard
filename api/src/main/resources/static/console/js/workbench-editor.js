@@ -28,7 +28,8 @@ function start(state, root) {
   let sent = new Map(); // input id -> the text of the last check that was sent
   let leaving = null; // the address of the listing a person asked for while text was unsaved
 
-  let shown = document.querySelector('#wb-top h1')?.textContent.trim() ?? ''; // the SKU in the title of the window
+  const openSku = () => document.getElementById('wb-top')?.getElementsByTagName('h1')[0]?.textContent.trim() ?? '';
+  let shown = openSku(); // the SKU in the title of the window
   const form = () => document.getElementById('wb-form');
   const fields = () => (form() ? [...form().querySelectorAll('.hl-textarea')] : []);
   const snapshot = () => JSON.stringify(fields().map((field) => field.value));
@@ -165,7 +166,7 @@ function start(state, root) {
   }
 
   function current(id) {
-    const sku = document.querySelector('#wb-top h1')?.textContent.trim();
+    const sku = openSku();
     if (sku) {
       document.title = document.title.replace(shown, sku);
       shown = sku;
