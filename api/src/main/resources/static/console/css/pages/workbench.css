@@ -46,6 +46,12 @@
   .wb-sku__title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink-muted); }
   .wb-fix { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; }
   .wb-over { color: var(--danger); font-weight: 600; }
+  .wb-pictures { margin-top: var(--space-3); }
+  .wb-pic { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; }
+  .wb-pic__image { max-width: 96px; max-height: 96px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .wb-pic__wide, .wb-pic__lines { flex-basis: 100%; margin: 0; }
+  .wb-pic__add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+  .wb-hit { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; }
   .wb-tabs { display: flex; gap: var(--space-2); margin: var(--space-3) 0; }
   .wb-tab[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
   .wb-duplicates { display: none; }

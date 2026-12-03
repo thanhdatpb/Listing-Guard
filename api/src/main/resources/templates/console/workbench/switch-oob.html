@@ -21,6 +21,14 @@
     </th:block>
 </th:block>
 
+<!-- A picture was added or read: the pictures and the findings of their text; the inputs stay as they are. -->
+<th:block th:fragment="pictures">
+    <th:block th:with="picturesOob=true">
+        <th:block th:replace="~{console/workbench/editor-pane :: pictures}"></th:block>
+        <th:block th:replace="~{console/workbench/audit-panel :: hits}"></th:block>
+    </th:block>
+</th:block>
+
 <!-- Too many checks: one line says how long to wait. -->
 <th:block th:fragment="limited">
     <p class="wb-status" id="wb-status" role="status" hx-swap-oob="true" th:text="${status}"></p>

@@ -1253,8 +1253,12 @@ Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần w
 Trên màn: đổi SKU không tải lại trang (đang có chữ chưa lưu thì hỏi); dừng gõ 600 ms thì kiểm chữ đang gõ và tô đoạn khớp sau ô; "Kiểm thử"; Lưu (Ctrl/Cmd+S);
 người khác lưu trước thì 409 kèm bảng khác biệt, chữ đã gõ giữ nguyên; điền gợi ý đã kiểm vào ô (không tự lưu).
 
-**Chưa có:** liên kết từ danh sách listing và Việc cần làm tới màn này (mở bằng địa chỉ); đọc chữ trên ảnh ở màn này; báo nhầm; golden; test Playwright và axe;
-đo p95; biến cờ trong các file Compose.
+Khi kho ảnh (§27) bật, dưới các ô soạn có phần ảnh: xem ảnh, tải ảnh mới và đọc chữ, đọc lại ảnh đã có (`POST /console/workbench/{id}/ocr`). Chỉ phần ảnh và
+nhóm "Chữ trên ảnh" được thay, chữ đang gõ giữ nguyên. Sidecar tắt thì ảnh vẫn được lưu, màn ghi "chưa bật". Test giữ ≤ 15 câu SQL cho một lượt đọc (sidecar giả).
+**Chưa thử với sidecar thật.**
+
+**Chưa có:** liên kết từ danh sách listing và Việc cần làm tới màn này (mở bằng địa chỉ); báo nhầm; golden; test Playwright và axe; đo p95; biến cờ
+`workbench` trong các file Compose.
 
 - `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
   xuất", lớp Nice, chữ đọc từ ảnh. Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch. Không ghi gì, không tự rà. Không thấy listing thì 404.

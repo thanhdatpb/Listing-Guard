@@ -66,9 +66,49 @@
         </fieldset>
     </form>
 
+    <th:block th:replace="~{console/workbench/editor-pane :: pictures}"></th:block>
+
     <div id="wb-checker" hidden th:if="${can.check()}" th:attr="hx-post=@{/console/workbench/live-check},hx-include='#wb-form',hx-trigger='wb-check from:body',hx-swap='none',hx-sync='this:queue last'"></div>
     <th:block th:replace="~{console/workbench/editor-pane :: marks}"></th:block>
 </section>
+
+<!--/* The pictures of the listing and the text read from them (ADR-082 §2). The text is what a machine read on a seller's design: th:text, and never "clean". */-->
+<div id="wb-pictures-box" th:fragment="pictures" th:attr="hx-swap-oob=${picturesOob} ? 'true'">
+    <section class="lg-card wb-pictures" th:if="${ocr.state().code() != 'unavailable'}" aria-labelledby="wb-pictures-heading">
+        <h2 id="wb-pictures-heading" class="lg-card__title" th:text="#{wb.page.pictures}"></h2>
+        <p class="lg-banner lg-banner--error" role="alert" th:if="${pictureProblem != null}" th:text="${pictureProblem}"></p>
+        <p class="lg-text-muted lg-small" th:text="${ocr.state().label()}"></p>
+        <p class="lg-text-muted lg-small" th:text="#{wb.pic.may.be.wrong}"></p>
+        <ul class="lg-plain">
+            <li class="wb-pic" th:each="picture : ${ocr.pictures()}">
+                <a th:href="${picture.href()}" target="_blank" rel="noopener"><img class="wb-pic__image" th:src="${picture.href()}" th:alt="#{workspace.asset.alt(${picture.position() + 1})}" loading="lazy"></a>
+                <span class="lg-text-muted lg-small" th:text="${picture.kind().label() + ' · ' + picture.status().label()}"></span>
+                <form method="post" th:if="${ocr.can()}" th:action="@{/console/workbench/{id}/ocr(id=${pictureListing})}" th:attr="hx-post=@{/console/workbench/{id}/ocr(id=${pictureListing})},hx-swap='none'">
+                    <input type="hidden" name="asset" th:value="${picture.id()}">
+                    <button type="submit" class="lg-btn lg-btn--small" th:text="#{wb.pic.read}"></button>
+                </form>
+                <p class="lg-banner lg-banner--warning wb-pic__wide" th:if="${picture.status().code() == 'failed' or picture.status().code() == 'incomplete'}" th:text="#{wb.pic.failed}"></p>
+                <ul class="lg-plain wb-pic__lines" th:if="${!picture.lines().isEmpty()}">
+                    <li th:each="line, at : ${picture.lines()}">
+                        <span class="lg-wrap" th:text="${line}"></span>
+                        <span class="lg-chip lg-chip--flag" th:if="${reading != null and reading.assetId() == picture.id() and reading.uncertain().contains(at.index)}" th:text="#{wb.pic.uncertain}"></span>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+        <form class="wb-pic__add" method="post" enctype="multipart/form-data" th:if="${canChangePictures}" th:action="@{/console/workbench/{id}/ocr(id=${pictureListing})}"
+              th:attr="hx-post=@{/console/workbench/{id}/ocr(id=${pictureListing})},hx-encoding='multipart/form-data',hx-swap='none'">
+            <label class="lg-sr-only" for="wb-pic-file" th:text="#{workspace.asset.upload.file}"></label>
+            <input class="lg-input" type="file" id="wb-pic-file" name="file" accept="image/png,image/jpeg" required>
+            <label class="lg-sr-only" for="wb-pic-kind" th:text="#{workspace.asset.upload.kind}"></label>
+            <select class="lg-select" id="wb-pic-kind" name="kind">
+                <option value="DESIGN" th:text="#{workspace.asset.kind.DESIGN}"></option>
+                <option value="MOCKUP" th:text="#{workspace.asset.kind.MOCKUP}"></option>
+            </select>
+            <button type="submit" class="lg-btn lg-btn--small" id="wb-pic-add" th:text="#{wb.pic.add.read}"></button>
+        </form>
+    </section>
+</div>
 
 <!--/* The places to mark, by input: numbers and a fixed word only (WorkbenchScreen). */-->
 <div id="wb-marks" hidden th:fragment="marks" th:attr="hx-swap-oob=${marksOob} ? 'true'">

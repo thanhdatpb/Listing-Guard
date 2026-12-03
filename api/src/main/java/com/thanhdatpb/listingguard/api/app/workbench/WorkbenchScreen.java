@@ -102,11 +102,18 @@ public class WorkbenchScreen {
     }
 
     /** Everything the page of one listing prints. */
-    public record Opened(Top top, Can can, SidebarView sidebar, Editor editor, AuditPanelView audit, Reading reading) {
+    public record Opened(Top top, Can can, SidebarView sidebar, Editor editor, AuditPanelView audit) {
     }
 
-    /** The middle and the right column of one listing (a switch of SKU, a save, a reading of a picture). */
-    public record Panes(Top top, Can can, Editor editor, AuditPanelView audit, Reading reading) {
+    /** The middle and the right column of one listing (a switch of SKU, a save). */
+    public record Panes(Top top, Can can, Editor editor, AuditPanelView audit) {
+    }
+
+    /**
+     * The pictures of one listing and the findings of their text, which is all that a new picture or a reading changes: the inputs are not read again, so what
+     * the person typed stays. {@code reading} is the reading that has just been made, null when none was.
+     */
+    public record Pictures(UUID listingId, boolean canChange, AuditPanelView.Ocr ocr, Reading reading) {
     }
 
     /** The answer to a live check: the panel of the typed text and the places to mark in the inputs, by input id. */
@@ -254,13 +261,13 @@ public class WorkbenchScreen {
     /** The page of one listing: the left column, the inputs and the findings. */
     public Opened open(ConsoleUser user, UUID id, Map<String, String> params) {
         Subject s = subject(user, id);
-        Panes panes = panes(s, params, Map.of(), null);
-        return new Opened(panes.top(), panes.can(), sidebar(s, params), panes.editor(), panes.audit(), null);
+        Panes panes = panes(s, params, Map.of());
+        return new Opened(panes.top(), panes.can(), sidebar(s, params), panes.editor(), panes.audit());
     }
 
     /** What a switch of SKU needs (ADR-081 §2.8): the inputs and the findings of another listing, not the left column. */
     public Panes panes(ConsoleUser user, UUID id, Map<String, String> params) {
-        return panes(subject(user, id), params, Map.of(), null);
+        return panes(subject(user, id), params, Map.of());
     }
 
     /** The left column around one listing. */
@@ -326,7 +333,7 @@ public class WorkbenchScreen {
         return new Coded(code, messages.get("workspace.audit.state." + code));
     }
 
-    private Panes panes(Subject s, Map<String, String> params, Map<String, String> typed, Reading reading) {
+    private Panes panes(Subject s, Map<String, String> params, Map<String, String> typed) {
         Listing listing = s.listing();
         WorkbenchEditorParts.Editor built = parts.editor(s.template(), listing, s.account(), typed, s.canEdit());
         AuditStore.AuditAndFindings read = read(s);
@@ -339,7 +346,7 @@ public class WorkbenchScreen {
                 "/console/workspace" + listQuery(params).replace("&nav=1", "").replace("?nav=1", ""), listQuery(params));
         boolean checks = s.canEdit() && draftChecker.getIfAvailable() != null && auditViews.getIfAvailable() != null;
         Can can = new Can(s.canEdit(), checks, s.canEdit() && assets.getIfAvailable() != null, auditViews.getIfAvailable() != null);
-        return new Panes(top, can, new Editor(listing, built.groups(), built.limitsKnown(), marks, marks.size()), audit, reading);
+        return new Panes(top, can, new Editor(listing, built.groups(), built.limitsKnown(), marks, marks.size()), audit);
     }
 
     // ------------------------------------------------------------------ the findings of the saved text
@@ -440,7 +447,7 @@ public class WorkbenchScreen {
 
     /** The two columns after a save, a conflict or a reading, with the typed text kept in the inputs when {@code typed} is not empty. */
     public Panes panesAfter(ConsoleUser user, UUID id, Map<String, String> params, Map<String, String> typed) {
-        return panes(subject(user, id), params, typed, null);
+        return panes(subject(user, id), params, typed);
     }
 
     // ------------------------------------------------------------------ the marks
@@ -599,13 +606,37 @@ public class WorkbenchScreen {
     }
 
     /**
-     * Reads the text on one stored picture (ADR-082 §2) and keeps it, then answers with the two columns of the listing. A person may have {@code ocrPerMinute} readings a
-     * minute and the process one at a time; the sidecar off is "not enabled" and writes nothing.
+     * Keeps a new picture with the listing, through {@link ListingAssets#add} (its permissions and limits).
+     *
+     * @throws ListingAssets.AssetException the picture is refused, or the person may not add one
+     * @throws ResponseStatusException      404 for a listing the person may not see, or with the pictures off
+     */
+    public UUID addPicture(ConsoleUser user, UUID id, ListingAssets.Kind kind, byte[] bytes) {
+        Subject s = subject(user, id);
+        ListingAssets store = assets.getIfAvailable();
+        if (store == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return store.add(s.actor(), id, kind, bytes).id();
+    }
+
+    /** The pictures of a listing and the findings of their text, without reading any picture. */
+    public Pictures pictures(ConsoleUser user, UUID id) {
+        return pictures(subject(user, id), null);
+    }
+
+    private Pictures pictures(Subject s, Reading reading) {
+        return new Pictures(s.listing().id(), s.canEdit() && assets.getIfAvailable() != null, ocr(s, environment(s, new DraftChecker.Envs())), reading);
+    }
+
+    /**
+     * Reads the text on one stored picture (ADR-082 §2) and keeps it, then answers with the pictures of the listing. A person may have {@code ocrPerMinute}
+     * readings a minute and the process one at a time; the sidecar off is "not enabled" and writes nothing.
      *
      * @throws OcrBusy the person's count is used, or a reading is running
      * @throws ResponseStatusException 404 for a picture the person may not see, 403 for one they may not change
      */
-    public Panes read(ConsoleUser user, UUID id, UUID assetId, Map<String, String> params) {
+    public Pictures read(ConsoleUser user, UUID id, UUID assetId) {
         Subject s = subject(user, id);
         ListingAssets store = assets.getIfAvailable();
         if (store == null) {
@@ -649,7 +680,7 @@ public class WorkbenchScreen {
                 reading.release();
             }
         }
-        return panes(subject(user, id), params, Map.of(), shown);
+        return pictures(s, shown);
     }
 
     /** One more reading of this person in the minute, or {@link OcrBusy}. */

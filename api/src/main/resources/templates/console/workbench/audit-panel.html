@@ -21,9 +21,25 @@
                 th:attr="hx-get=@{/console/workbench/{id}/duplicates(id=${top.id()})},hx-target='#wb-duplicates',hx-swap='innerHTML'" th:text="#{wb.page.tab.duplicates}"></button>
     </div>
     <th:block th:replace="~{console/workbench/audit-panel :: findings}"></th:block>
+    <th:block th:replace="~{console/workbench/audit-panel :: hits}"></th:block>
     <div class="wb-duplicates" id="wb-duplicates" aria-live="polite" th:if="${duplicatesOn}"></div>
     <p class="lg-text-muted lg-small" th:unless="${duplicatesOn}" th:text="${audit.duplicates().label()}"></p>
 </aside>
+
+<!--/* What the trademark scan finds in the text read from the pictures (ADR-082 §2): a hint, in no gate and no alert. Nothing found is not said as clean. */-->
+<div class="wb-findings" id="wb-ocr" th:fragment="hits" th:attr="hx-swap-oob=${picturesOob} ? 'true'">
+    <section class="lg-card" th:if="${!ocr.findings().isEmpty()}">
+        <h2 class="lg-card__title" th:text="#{wb.pic.hits}"></h2>
+        <p class="lg-text-muted lg-small" th:text="#{wb.pic.may.be.wrong}"></p>
+        <ul class="lg-plain">
+            <li class="wb-hit" th:each="hit : ${ocr.findings()}">
+                <span class="lg-chip lg-chip--audit" th:classappend="${hit.severity() == 'severe'} ? 'lg-chip--audit-error' : 'lg-chip--audit-warning'"><svg class="lg-icon" width="16" height="16" aria-hidden="true" focusable="false"><use th:href="${hit.severity() == 'severe' ? '#lg-i-risk-severe' : '#lg-i-warn'}"/></svg><span th:text="${hit.level().label()}"></span></span>
+                <span class="lg-text-muted lg-small" th:text="${hit.source().label()}"></span>
+                <span class="lg-wrap" th:text="${hit.message()}"></span>
+            </li>
+        </ul>
+    </section>
+</div>
 
 <!--/* "No duplicate" is said only when everything was compared (ADR-082 §3.3). */-->
 <section class="lg-card" th:fragment="duplicates" th:attr="data-state=${tab.state().code()}">
