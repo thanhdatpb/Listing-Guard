@@ -60,6 +60,7 @@ public class BrandAssets {
             digest.update("console/app.css".getBytes(StandardCharsets.UTF_8));
             digest.update(ConsoleStyleBundle.read());
             digest.update(("htmx " + com.thanhdatpb.listingguard.api.console.ConsoleVendorResources.HTMX_VERSION).getBytes(StandardCharsets.UTF_8));
+            digest.update(("alpinejs " + com.thanhdatpb.listingguard.api.console.workbench.WorkbenchVendorResources.ALPINE_VERSION).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest()).substring(0, VERSION_LENGTH);
         } catch (IOException e) {
             throw new UncheckedIOException("The brand assets could not be listed", e);

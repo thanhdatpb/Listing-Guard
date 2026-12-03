@@ -65,6 +65,27 @@ class DraftCheckLimiterTest {
         limiter.take(UUID.randomUUID());
     }
 
+    /** ADR-081, Đã quyết 5: the live check of the Workbench has its own ceiling and a least gap, over the same count. */
+    @Test
+    void aCeilingOfTheCallerAndALeastGapUseTheSameCount() {
+        Moving clock = new Moving();
+        DraftCheckLimiter limiter = new DraftCheckLimiter(properties(1), clock);
+        UUID person = UUID.randomUUID();
+        limiter.take(person, 3, 1000);
+        clock.pass(Duration.ofMillis(400));
+        assertThatThrownBy(() -> limiter.take(person, 3, 1000)).isInstanceOfSatisfying(DraftCheckLimiter.Limited.class,
+                e -> assertThat(e.retryAfterSeconds()).isEqualTo(1));
+        // a check refused for the gap is not counted: two more fit under the ceiling of three
+        clock.pass(Duration.ofMillis(600));
+        limiter.take(person, 3, 1000);
+        clock.pass(Duration.ofSeconds(1));
+        limiter.take(person, 3, 1000);
+        clock.pass(Duration.ofSeconds(1));
+        assertThatThrownBy(() -> limiter.take(person, 3, 1000)).isInstanceOf(DraftCheckLimiter.Limited.class);
+        // and the button "Test", with its lower ceiling, sees the same window as full
+        assertThatThrownBy(() -> limiter.take(person)).isInstanceOf(DraftCheckLimiter.Limited.class);
+    }
+
     @Test
     void theConfigurationIsCheckedWhenItIsRead() {
         assertThatThrownBy(() -> new ListingPageProperties(true, 0, "x")).isInstanceOf(IllegalStateException.class);

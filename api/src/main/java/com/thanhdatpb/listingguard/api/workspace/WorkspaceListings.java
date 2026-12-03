@@ -531,7 +531,7 @@ public class WorkspaceListings {
     }
 
     /** A listing of a {@link Window}; {@code auditState} is the state of its last audit as stored, null for a listing never audited. */
-    public record WindowRow(UUID id, String sku, String title, String auditState) {
+    public record WindowRow(UUID id, String sku, String title, boolean child, String auditState) {
     }
 
     /** The listings around one, in the order of the list: {@code before} and {@code after} in that order, and whether there are more on either side. */
@@ -548,7 +548,7 @@ public class WorkspaceListings {
         String key = "(a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku)";
         String ascending = "a.marketplace, lower(a.name), a.id, COALESCE(l.parent_sku, l.sku), (l.parent_sku IS NOT NULL), l.sku";
         String descending = "a.marketplace DESC, lower(a.name) DESC, a.id DESC, COALESCE(l.parent_sku, l.sku) DESC, (l.parent_sku IS NOT NULL) DESC, l.sku DESC";
-        String columns = " l.id, l.sku, l.title, (SELECT au.state FROM workspace_listing_audit au WHERE au.listing_id = l.id AND au.client_id = l.client_id) AS audit_state";
+        String columns = " l.id, l.sku, l.title, (l.parent_sku IS NOT NULL) AS child, (SELECT au.state FROM workspace_listing_audit au WHERE au.listing_id = l.id AND au.client_id = l.client_id) AS audit_state";
         String family = familyRoot == null ? "" : " AND COALESCE(l.parent_sku, l.sku) = ?";
         String at = " AND " + key + " %s (?, lower(?), ?::uuid, ?, ?::boolean, ?)";
         String before = "(SELECT 'P' AS dir, row_number() OVER (ORDER BY " + descending + ") AS n," + columns + filtered.from() + family
@@ -578,7 +578,8 @@ public class WorkspaceListings {
         List<WindowRow> later = new ArrayList<>();
         WindowRow[] here = new WindowRow[1];
         jdbc.query(sql, rs -> {
-            WindowRow row = new WindowRow(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"), rs.getString("audit_state"));
+            WindowRow row = new WindowRow(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"), rs.getBoolean("child"),
+                    rs.getString("audit_state"));
             switch (rs.getString("dir")) {
                 case "P" -> earlier.add(row);
                 case "N" -> later.add(row);

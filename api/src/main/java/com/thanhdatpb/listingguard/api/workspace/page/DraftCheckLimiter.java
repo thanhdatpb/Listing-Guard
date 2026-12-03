@@ -30,7 +30,7 @@ public class DraftCheckLimiter {
         }
     }
 
-    private record Window(long openedAt, int used) {
+    private record Window(long openedAt, int used, long lastAt) {
     }
 
     private static final long WINDOW_MILLIS = 60_000;
@@ -46,15 +46,35 @@ public class DraftCheckLimiter {
 
     /** Counts one test of the account, or throws {@link Limited}. */
     public void take(UUID accountId) {
+        take(accountId, perMinute, 0);
+    }
+
+    /**
+     * Counts one test of the account against another ceiling and with a least gap since the last one that was counted (the live check of the Workbench asks 60 a
+     * minute, at least a second apart: ADR-081 Đã quyết 5). It is the same window and the same count as {@link #take(UUID)}: a person uses one page at a time. A test that
+     * comes too soon, or finds the window full, is not counted.
+     *
+     * @throws Limited too many tests, or this one came sooner than {@code minGapMillis} after the last
+     */
+    public void take(UUID accountId, int ceiling, long minGapMillis) {
         long now = clock.millis();
         Window[] result = new Window[1];
+        long[] wait = new long[1];
         windows.compute(accountId, (id, window) -> {
-            Window next = window == null || now - window.openedAt() >= WINDOW_MILLIS ? new Window(now, 1) : new Window(window.openedAt(), window.used() + 1);
+            boolean open = window != null && now - window.openedAt() < WINDOW_MILLIS;
+            if (open && minGapMillis > 0 && now - window.lastAt() < minGapMillis) {
+                wait[0] = minGapMillis - (now - window.lastAt());
+                return window;
+            }
+            Window next = open ? new Window(window.openedAt(), window.used() + 1, now) : new Window(now, 1, now);
             result[0] = next;
             // a window that is full keeps its count: the rejected test is not counted
-            return next.used() > perMinute ? window : next;
+            return next.used() > ceiling ? window : next;
         });
-        if (result[0].used() > perMinute) {
+        if (wait[0] > 0) {
+            throw new Limited(Math.max(1, (wait[0] + 999) / 1000));
+        }
+        if (result[0].used() > ceiling) {
             throw new Limited(Math.max(1, (WINDOW_MILLIS - (now - result[0].openedAt()) + 999) / 1000));
         }
         if (windows.size() > 10_000) {

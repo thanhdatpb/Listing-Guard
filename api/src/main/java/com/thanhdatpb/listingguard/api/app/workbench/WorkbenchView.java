@@ -1,42 +1,38 @@
 package com.thanhdatpb.listingguard.api.app.workbench;
 
 import com.thanhdatpb.listingguard.api.app.Coded;
-import java.time.Instant;
+import com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceEditorController.GroupView;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * What the middle and the right column of the workbench show of one listing (ADR-081 §2.2, §2.5; ADR-080: a record any frontend can print). It holds the
- * listing's own text, so it is answered only to somebody who sees the listing and is never logged.
+ * What the Workbench prints for one listing (ADR-081 §2, ADR-080 §1.1): the top bar, the inputs with the places to mark in them, and what the person may do. The left
+ * column is a {@link SidebarView}, the right column an {@link AuditPanelView}. Records only, so a JSON output can come later.
  */
-public record WorkbenchView(Header listing, List<Block> columns, AuditPanelView audit, Can can) {
+public final class WorkbenchView {
 
-    public record Header(UUID id, String sku, String title, long version, Coded status, Coded marketplace, UUID accountId, String accountName,
-                         boolean inFamily) {
+    private WorkbenchView() {
     }
 
-    /** One column of the listing's template, in the editor's order. {@code target} is the standard field, null for a column of the seller's own. */
-    public record Block(String key, String header, String target, String kind, String value, boolean readOnly, boolean multiline) {
-        /** Without the value. */
-        @Override
-        public String toString() {
-            return "Block[key=" + key + "]";
-        }
-    }
-
-    /** What the viewer may do; a frontend shows or hides, the server decides again at each action. */
-    public record Can(boolean edit) {
+    /** What the person may do with this listing. */
+    public record Can(boolean edit, boolean check, boolean readPictures, boolean giveVerdict) {
     }
 
     /**
-     * The stored result of the last audit. {@code state} is {@code none} for a listing never audited; {@code stale} says the listing changed since, so the
-     * findings speak of an older text. A listing that was never audited is never shown as clean.
+     * The top bar and the identity of the open listing. {@code version} is the version the inputs were read at, sent back with a save and a check;
+     * {@code listQuery} is the query of the list the person came from ({@code ?account=…&nav=1} or empty), kept on every link.
      */
-    public record AuditPanelView(Coded state, boolean stale, boolean trademarkRan, Instant auditedAt, List<FindingView> findings) {
+    public record Top(UUID id, String sku, String title, String account, String marketplace, Coded status, Coded auditState, long version, String backHref,
+                      String listQuery) {
     }
 
-    /** A finding as stored, the heaviest first. */
-    public record FindingView(long id, String pack, String ruleId, Coded level, String source, String field, String mark, String message,
-                              String suggestion, boolean isNew) {
+    /** One input: its id, and the marks the server proved right for the text in it, as {@code [[start,end,tone],…]} (numbers and a fixed word only). */
+    public record Marks(String inputId, String json) {
+    }
+
+    /** The middle column. {@code groups} are the inputs of the listing's standard fields; {@code marks} are by input id. */
+    public record Editor(Listing listing, List<GroupView> groups, boolean limitsKnown, Map<String, String> marks, int markedFindings) {
     }
 }
