@@ -186,6 +186,14 @@ public class ConsoleWorkspaceListingController {
         return hooks != null && account.marketplace() == Marketplace.AMAZON && !hooks.memberOf(listing);
     }
 
+    /** Where "previous" and "next" lead: with the Workbench on, there (ADR-081 §2.1). */
+    private ListingLinks links;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setListingLinks(ListingLinks links) {
+        this.links = links;
+    }
+
     /** The review (ADR-072); absent while it is off, and then the page is what it was. */
     private org.springframework.beans.factory.ObjectProvider<ReviewConsole> reviewProvider;
 
@@ -418,8 +426,8 @@ public class ConsoleWorkspaceListingController {
         return check == null || check.isBlank() ? null : check.strip().toUpperCase(java.util.Locale.ROOT);
     }
 
-    private static NavLink link(WorkspaceListings.Neighbor neighbor, String query) {
-        return neighbor == null ? null : new NavLink("/console/workspace/listings/" + neighbor.id() + query, neighbor.sku(), neighbor.title());
+    private NavLink link(WorkspaceListings.Neighbor neighbor, String query) {
+        return neighbor == null ? null : new NavLink(links.open(neighbor.id()) + query, neighbor.sku(), neighbor.title());
     }
 
     private String projectName(Actor actor, SellerAccount account) {

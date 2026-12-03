@@ -47,7 +47,10 @@ public class ConsoleSearchController {
     private final ConsoleMessages messages;
     private final ConsoleMode mode;
 
-    public ConsoleSearchController(WorkspaceAccess access, WorkspaceListings listings, ConsoleMessages messages, ConsoleMode mode) {
+    private final ListingLinks links;
+
+    public ConsoleSearchController(WorkspaceAccess access, WorkspaceListings listings, ConsoleMessages messages, ConsoleMode mode, ListingLinks links) {
+        this.links = links;
         this.access = access;
         this.listings = listings;
         this.messages = messages;
@@ -81,7 +84,7 @@ public class ConsoleSearchController {
         } else if (row.role() == ListingRole.CHILD && row.parentSku() != null) {
             note = messages.get("palette.hit.child", note, row.parentSku());
         }
-        return new Hit("/console/workspace/listings/" + row.id(), row.sku(), row.title(), note);
+        return new Hit(links.open(row.id()), row.sku(), row.title(), note);
     }
 
     private static ResponseStatusException notFound() {

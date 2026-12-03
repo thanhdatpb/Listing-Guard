@@ -183,6 +183,22 @@ class ConsoleWorkbenchIntegrationTest extends AuditIntegrationBase {
         assertThat(send(get(path).with(signedIn(admin))).getRedirectedUrl()).isEqualTo("/console/workbench/" + one.id());
     }
 
+    /** ADR-081 §2.1: with the Workbench on, the list and "previous"/"next" lead to it; the page of the listing stays and is linked from it. */
+    @Test
+    void theLinksOfTheListLeadToTheWorkbench() throws Exception {
+        Bench b = bench();
+        ConsoleUser admin = b.team().admin();
+
+        String list = send(get("/console/workspace").with(signedIn(admin))).getContentAsString();
+        String detail = send(get("/console/workspace/listings/" + b.one().id() + "?nav=1").with(signedIn(admin))).getContentAsString();
+        String workbench = send(get("/console/workbench/" + b.one().id()).with(signedIn(admin))).getContentAsString();
+
+        assertThat(list).contains("href=\"/console/workbench/" + b.one().id(), "href=\"/console/workbench/" + b.two().id())
+                .doesNotContain("href=\"/console/workspace/listings/" + b.one().id());
+        assertThat(detail).contains("href=\"/console/workbench/" + b.two().id() + "?nav=1\"");
+        assertThat(workbench).contains("href=\"/console/workspace/listings/" + b.one().id() + "\"");
+    }
+
     /** ADR-081 §3: the statements of each address. */
     @Test
     void theStatementsStayInTheBudget() throws Exception {

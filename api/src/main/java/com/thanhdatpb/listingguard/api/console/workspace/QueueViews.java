@@ -42,7 +42,10 @@ public class QueueViews {
 
     private final ConsoleMessages messages;
 
-    public QueueViews(ConsoleMessages messages) {
+    private final ListingLinks links;
+
+    public QueueViews(ConsoleMessages messages, ListingLinks links) {
+        this.links = links;
         this.messages = messages;
     }
 
@@ -269,9 +272,9 @@ public class QueueViews {
                 : messages.get("evidence.rate", decimal(100.0 * counts[1] / counts[0]), counts[1], counts[0], evidence.feedbackDays());
         List<VerdictLine> recent = evidence.recent().stream().map(v -> new VerdictLine(messages.getOrDefault("evidence.verdict." + v.verdict().toLowerCase(Locale.ROOT),
                 v.verdict()), v.by() == null ? "—" : emails.getOrDefault(v.by(), "—"), date(v.at()), v.note(), v.sku(),
-                "/console/workspace/listings/" + v.listingId())).toList();
+                links.open(v.listingId()))).toList();
         return new EvidenceView(messages.get("evidence.title", ruleName(rule)), evidence.sku(),
-                evidence.listingId() == null ? null : "/console/workspace/listings/" + evidence.listingId(), sentence, facts, trademark, watch, template, rate, recent);
+                evidence.listingId() == null ? null : links.open(evidence.listingId()), sentence, facts, trademark, watch, template, rate, recent);
     }
 
     // ------------------------------------------------------------------ the impact (component impactPreview)

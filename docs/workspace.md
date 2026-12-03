@@ -1257,7 +1257,10 @@ Khi kho ảnh (§27) bật, dưới các ô soạn có phần ảnh: xem ảnh, 
 nhóm "Chữ trên ảnh" được thay, chữ đang gõ giữ nguyên. Sidecar tắt thì ảnh vẫn được lưu, màn ghi "chưa bật". Test giữ ≤ 15 câu SQL cho một lượt đọc (sidecar giả).
 **Chưa thử với sidecar thật.**
 
-**Chưa có:** liên kết từ danh sách listing và Việc cần làm tới màn này (mở bằng địa chỉ); báo nhầm; golden; test Playwright và axe; đo p95; biến cờ
+Bật cờ thì liên kết listing ở danh sách (kể cả dòng đơn của danh sách theo bộ), Việc cần làm (bằng chứng), tìm nhanh và Trước/Tiếp trỏ tới màn này
+(`ListingLinks`). Trang listing cũ vẫn còn, đầu Workbench có "Trang chi tiết". Liên kết của luồng duyệt (ADR-072), thay đổi của bộ và e-mail vẫn tới trang cũ.
+
+**Chưa có:** báo nhầm; golden; test Playwright và axe; đo p95; biến cờ
 `workbench` trong các file Compose.
 
 - `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
