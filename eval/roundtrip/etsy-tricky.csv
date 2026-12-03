@@ -1,0 +1,4 @@
+TITLE,DESCRIPTION,PRICE,CURRENCY_CODE,QUANTITY,TAGS,MATERIALS,IMAGE1,SKU,MY OWN COLUMN
+Cốc gốm cú đêm 🦉,Mô tả tiếng Việt có dấu.,150000,VND,3,"cú,cốc",gốm,https://example.invalid/otter-1.jpg,000000000012,=1+1
+"  Padded title  ",Trailing zero price.,10.00,USD,0,,,,12345678901234567890,+84 000 000
+Empty cells in the middle,,,,,,,,E-3,@mention

@@ -94,7 +94,8 @@ final class WorkspaceRoundtrip {
         Loaded loaded = load(Path.of(file), sheet, row, targets, limits);
         out.println("File " + Path.of(file).getFileName() + ": " + loaded.format() + ", sheet '" + loaded.sheet() + "', field names in row "
                 + loaded.fieldRow() + ", data from row " + loaded.firstDataRow() + ", " + loaded.template().columns().size() + " columns.");
-        out.println("(Not verified with a real Amazon file: the mapping below is the guess of standard-targets.yaml.)");
+        out.println("(Not verified with a real " + (loaded.format() == SheetFormat.CSV ? "Etsy" : "Amazon")
+                + " file: the mapping below is the guess of standard-targets.yaml.)");
         Path folder = Files.createTempDirectory("lg-roundtrip-");
         List<Map<String, String>> rows = dataRows(loaded);
         out.println(rows.size() + " data rows read.");
@@ -111,13 +112,21 @@ final class WorkspaceRoundtrip {
             var report = SheetValidations.read(loaded.bytes(), loaded.sheet(), loaded.firstDataRow(), limits);
             out.println("List validations: " + report.listRules() + " list rules read on " + report.allowed().size() + " columns, " + report.unresolved()
                     + " not resolved, " + report.extensionRules() + " in the extension part (not read), " + report.otherRules() + " of other kinds.");
-        } else {
+        } else if (loaded.format() != SheetFormat.CSV) {
             out.println("The template has no workbook (a text file): only the text file is made.");
         }
-        SheetWriter.TextFile text = SheetWriter.delimited(loaded.template().headerRows(), loaded.template().columns().size(), cells, TextEncoding.UTF_8);
-        Files.write(folder.resolve("roundtrip.txt"), text.bytes());
-        out.println("Wrote " + folder.resolve("roundtrip.txt") + " (" + text.replacedCells() + " cells had a tab or a line break replaced by a space).");
-        compare(out, "text file", loaded, SheetReader.read(text.bytes(), "data", limits), true);
+        if (loaded.format() == SheetFormat.CSV) {
+            // a comma-separated file (an Etsy listing sheet) comes back as one: quoted cells keep their commas, quotes and line breaks
+            byte[] written = csv(loaded.template().headerRows(), loaded.template().columns().size(), cells);
+            Files.write(folder.resolve("roundtrip.csv"), written);
+            out.println("Wrote " + folder.resolve("roundtrip.csv"));
+            compare(out, "CSV file", loaded, SheetReader.read(written, "data", limits), false);
+        } else {
+            SheetWriter.TextFile text = SheetWriter.delimited(loaded.template().headerRows(), loaded.template().columns().size(), cells, TextEncoding.UTF_8);
+            Files.write(folder.resolve("roundtrip.txt"), text.bytes());
+            out.println("Wrote " + folder.resolve("roundtrip.txt") + " (" + text.replacedCells() + " cells had a tab or a line break replaced by a space).");
+            compare(out, "text file", loaded, SheetReader.read(text.bytes(), "data", limits), true);
+        }
         if (simulate != null) {
             out.println();
             simulate(out, loaded, rows, simulate, targets, limits, folder);
@@ -142,9 +151,11 @@ final class WorkspaceRoundtrip {
                     .orElseThrow().name();
         }
         SheetGrid grid = SheetReader.read(bytes, sheet, limits);
+        boolean etsy = info.format() == SheetFormat.CSV;
         HeaderGuess guess = HeaderGuess.of(grid);
-        int fieldRow = fieldRowOption != null ? fieldRowOption : guess.fieldRow();
-        int first = fieldRowOption != null ? fieldRow + 1 : guess.firstDataRow();
+        // a CSV listing sheet has one row of names, on top
+        int fieldRow = fieldRowOption != null ? fieldRowOption : etsy ? 1 : guess.fieldRow();
+        int first = fieldRowOption != null || etsy ? fieldRow + 1 : guess.firstDataRow();
         if (fieldRow < 1 || first <= fieldRow) {
             throw new IllegalArgumentException("No row of field names was found: pass --field-row=<n>.");
         }
@@ -154,7 +165,7 @@ final class WorkspaceRoundtrip {
         Map<String, String> mapping = new LinkedHashMap<>();
         Set<String> single = new LinkedHashSet<>();
         for (TemplateColumn column : columns) {
-            var guessed = targets.guess(Marketplace.AMAZON, column.header());
+            var guessed = targets.guess(etsy ? Marketplace.ETSY : Marketplace.AMAZON, column.header());
             if (guessed.isPresent() && (guessed.get().multiple() || single.add(guessed.get().key()))) {
                 mapping.put(column.key(), guessed.get().key());
             }
@@ -163,9 +174,29 @@ final class WorkspaceRoundtrip {
         for (int r = 1; r < first; r++) {
             headerRows.add(grid.row(r));
         }
-        Template template = new Template(null, null, null, TemplateKind.AMAZON_BULK, 1, info.format().name(), path.getFileName().toString(), null, sheet,
+        Template template = new Template(null, null, null, etsy ? TemplateKind.ETSY_FIELDS : TemplateKind.AMAZON_BULK, 1, info.format().name(), path.getFileName().toString(), null, sheet,
                 fieldRow, first, headerRows, columns, new Mapping(mapping, Map.of(), Map.of()), WorkspaceTemplates.headerHash(columns), true, null);
         return new Loaded(bytes, info.format(), sheet, grid, fieldRow, first, template);
+    }
+
+    /** UTF-8, one record a line (CRLF); a cell with a comma, a quote, a line break or outer space is quoted, its quotes doubled (RFC 4180). */
+    private static byte[] csv(List<List<String>> headerRows, int width, List<List<SheetCell>> rows) {
+        StringBuilder text = new StringBuilder();
+        headerRows.forEach(row -> record(text, row, width));
+        rows.forEach(row -> record(text, row.stream().map(cell -> cell == null || cell.isBlank() ? "" : cell.text()).toList(), width));
+        return text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static void record(StringBuilder text, List<String> cells, int width) {
+        for (int i = 0; i < width; i++) {
+            String cell = i < cells.size() && cells.get(i) != null ? cells.get(i) : "";
+            boolean quote = cell.indexOf(',') >= 0 || cell.indexOf('"') >= 0 || cell.indexOf('\n') >= 0 || cell.indexOf('\r') >= 0 || !cell.equals(cell.strip());
+            if (i > 0) {
+                text.append(',');
+            }
+            text.append(quote ? "\"" + cell.replace("\"", "\"\"") + "\"" : cell);
+        }
+        text.append("\r\n");
     }
 
     /** The data rows as the import reads them: a blank cell is not kept, a blank row is skipped. */
