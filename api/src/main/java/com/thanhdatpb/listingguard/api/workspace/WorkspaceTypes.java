@@ -53,6 +53,10 @@ public final class WorkspaceTypes {
         }
     }
 
+    public enum LiveStatus {
+        DRAFT, EXPORTED, LIVE, SUPPRESSED
+    }
+
     public enum ListingSource {
         IMPORT, CLONE, NEW
     }

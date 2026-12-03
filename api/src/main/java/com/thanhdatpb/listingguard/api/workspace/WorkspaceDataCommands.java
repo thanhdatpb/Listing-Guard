@@ -266,10 +266,10 @@ public class WorkspaceDataCommands {
             emails.put(rs.getObject("id", UUID.class), rs.getString("email"));
         }, clientId);
         record Tpl(UUID id, String account, String kind, int version, String sourceFormat, String sha, List<List<String>> headerRows,
-                   List<String> headers, List<String> keys, int firstDataRow, boolean hasFile) {
+                   List<String> headers, List<String> keys, String itemIdColumn, int firstDataRow, boolean hasFile) {
         }
         List<Tpl> templates = jdbc.query("SELECT t.id, a.name AS account, t.kind, t.version, t.source_format, t.file_sha256, "
-                + "t.header_rows::text AS header_rows, t.columns::text AS columns, t.first_data_row, (t.file_bytes IS NOT NULL) AS has_file "
+                + "t.header_rows::text AS header_rows, t.columns::text AS columns, t.mapping::text AS mapping, t.first_data_row, (t.file_bytes IS NOT NULL) AS has_file "
                 + "FROM workspace_template t JOIN workspace_account a ON a.id = t.account_id AND a.client_id = t.client_id "
                 + "WHERE t.client_id = ? ORDER BY a.name, t.kind, t.version", (rs, n) -> {
             var columns = parse(rs.getString("columns"));
@@ -285,8 +285,10 @@ public class WorkspaceDataCommands {
                 row.forEach(cell -> cells.add(cell.asText()));
                 headerRows.add(cells);
             });
+            var targets = parse(rs.getString("mapping")).path("targets");
+            String itemIdColumn = keys.stream().filter(key -> "marketplace_item_id".equals(targets.path(key).asText())).findFirst().orElse(null);
             return new Tpl(rs.getObject("id", UUID.class), rs.getString("account"), rs.getString("kind"), rs.getInt("version"),
-                    rs.getString("source_format"), rs.getString("file_sha256"), headerRows, headers, keys, rs.getInt("first_data_row"),
+                    rs.getString("source_format"), rs.getString("file_sha256"), headerRows, headers, keys, itemIdColumn, rs.getInt("first_data_row"),
                     rs.getBoolean("has_file"));
         }, clientId);
 
@@ -327,7 +329,7 @@ public class WorkspaceDataCommands {
             if ("AMAZON_CUSTOM".equals(t.kind())) {
                 customizationRows += rowsOfCustomization(clientId, t.id(), t.keys(), tsv);
             } else {
-                listingRows += rowsOfListings(clientId, t.id(), t.keys(), emails, includeDeleted, tsv);
+                listingRows += rowsOfListings(clientId, t.id(), t.keys(), t.itemIdColumn(), emails, includeDeleted, tsv);
             }
             Files.writeString(directory.resolve(base + ".tsv"), tsv, StandardCharsets.UTF_8);
         }
@@ -704,12 +706,12 @@ public class WorkspaceDataCommands {
         return cells.subList(0, end);
     }
 
-    private long rowsOfListings(UUID clientId, UUID templateId, List<String> keys, Map<UUID, String> emails, boolean includeDeleted,
-                                StringBuilder tsv) {
+    private long rowsOfListings(UUID clientId, UUID templateId, List<String> keys, String itemIdColumn, Map<UUID, String> emails,
+                                boolean includeDeleted, StringBuilder tsv) {
         long[] count = {0};
         jdbc.query("SELECT l.id, l.sku, l.parent_sku, l.role, l.data::text AS data, l.fields::text AS fields, l.owner_account_id, l.status, "
                 + "l.source, l.cloned_from, l.version, l.created_at, l.updated_at, l.deleted_at, l.exported_at, l.exported_hash, l.added_at, l.discontinued_at, a.state AS audit_state, a.trademark_reason AS audit_reason, "
-                + "a.audited_at AS audit_at, a.catalog_version AS audit_catalog, a.watchlist_version AS audit_watchlist, "
+                + "l.marketplace_item_id, l.store_account_name, l.live_status, l.live_status_at, a.audited_at AS audit_at, a.catalog_version AS audit_catalog, a.watchlist_version AS audit_watchlist, "
                 + "(SELECT COALESCE(json_agg(json_build_object('rule', f.rule_id, 'level', f.level, 'source', f.source, 'field', f.field, "
                 + "'start', f.span_start, 'end', f.span_end, 'mark', f.mark, 'serial', f.serial, 'new', f.is_new) ORDER BY f.position)::text, '[]') "
                 + "FROM workspace_listing_finding f WHERE f.listing_id = l.id AND f.client_id = l.client_id) AS audit_findings, "
@@ -724,10 +726,17 @@ public class WorkspaceDataCommands {
                 + (includeDeleted ? "" : "AND l.deleted_at IS NULL ") + "ORDER BY l.sku, l.id", rs -> {
             var data = parse(rs.getString("data"));
             List<String> row = new ArrayList<>();
+            String itemId = rs.getString("marketplace_item_id");
             for (String key : keys) {
-                row.add(data.path(key).asText(""));
+                row.add(key.equals(itemIdColumn) ? java.util.Objects.toString(itemId, "") : data.path(key).asText(""));
             }
             ObjectNode json = mapper.createObjectNode();
+            for (String column : List.of("marketplace_item_id", "store_account_name", "live_status", "live_status_at")) {
+                String value = rs.getString(column);
+                if (value != null) {
+                    json.put(column, value);
+                }
+            }
             json.put("id", rs.getString("id")).put("sku", rs.getString("sku")).put("parent_sku", rs.getString("parent_sku"))
                     .put("role", rs.getString("role")).put("status", rs.getString("status")).put("source", rs.getString("source"))
                     .put("cloned_from", rs.getString("cloned_from")).put("version", rs.getLong("version"));

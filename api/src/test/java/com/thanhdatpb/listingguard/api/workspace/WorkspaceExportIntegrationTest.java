@@ -796,7 +796,7 @@ class WorkspaceExportIntegrationTest {
             assertThat(Files.readString(dir.resolve("out").resolve("manifest.json"))).contains("\"export_log_rows\" : 1");
             // the listing's own export carries the time and the reason of its trademark part (none here: the audit is off)
             String tsv = Files.readString(dir.resolve("out").resolve("Shop_Purge__AMAZON_BULK__v1.tsv"), StandardCharsets.UTF_8);
-            assertThat(tsv).contains("\"\"exported_at\"\":");
+            assertThat(tsv).contains("\"\"exported_at\"\":", "\"\"live_status\"\":\"\"EXPORTED\"\"");
         } finally {
             try (var walk = Files.walk(dir)) {
                 walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
@@ -827,4 +827,31 @@ class WorkspaceExportIntegrationTest {
             }
         }
     }
+    @Test
+    void mappedAsinRoundTripsAsTextAndUsesTheCurrentMarketplaceId() {
+        Team team = team();
+        SellerAccount account = amazon(team, "ASIN shop", ExportFormat.TXT);
+        byte[] input = "sku,title,ASIN\nA-1,Plain mug,0012345678\nA-2,Other mug,\n".getBytes(StandardCharsets.UTF_8);
+        run(team.admin(), account, TemplateKind.AMAZON_BULK, input, null, 1, team.member().accountId());
+        Listing imported = listing(team, account, "A-1");
+        assertThat(imported.marketplaceState().itemId()).isEqualTo("0012345678");
+        assertThat(listing(team, account, "A-2").marketplaceState().itemId()).isNull();
+        editor.saveMarketplaceState(team.member(), imported.id(), imported.version(), "0098765432", "", null);
+        statusService.markReady(team.admin(), allIds(team, account), false, null);
+
+        var result = export(team.member(), request(account, allIds(team, account), null));
+        assertThat(result.exported()).isEqualTo(2);
+        SheetGrid exported = SheetReader.read(result.bytes(), null, properties.limits(false));
+        assertThat(exported.row(1)).containsExactly("sku", "title", "ASIN");
+        assertThat(bySku(exported, 2).get("A-1")).containsExactly("A-1", "Plain mug", "0098765432");
+        assertThat(padded(bySku(exported, 2).get("A-2"), 3)).containsExactly("A-2", "Other mug", "");
+        var state = listing(team, account, "A-1").marketplaceState();
+        assertThat(state.liveStatus()).isEqualTo(WorkspaceTypes.LiveStatus.EXPORTED);
+        assertThat(state.liveStatusAt()).isNotNull();
+
+        SellerAccount destination = amazon(team, "ASIN destination", ExportFormat.TXT);
+        run(team.admin(), destination, TemplateKind.AMAZON_BULK, result.bytes(), null, 1, team.member().accountId());
+        assertThat(listing(team, destination, "A-1").marketplaceState().itemId()).isEqualTo("0098765432");
+    }
+
 }

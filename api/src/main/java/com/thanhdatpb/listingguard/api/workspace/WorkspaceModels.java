@@ -75,11 +75,29 @@ public final class WorkspaceModels {
         }
     }
 
+    /** Marketplace information kept separately from the listing's workflow state and content. */
+    public record MarketplaceState(String itemId, String storeName, WorkspaceTypes.LiveStatus liveStatus, Instant liveStatusAt) {
+
+        public static final MarketplaceState EMPTY = new MarketplaceState(null, null, null, null);
+
+        public boolean differsFrom(ListingStatus status) {
+            return liveStatus != null && !liveStatus.name().equals(status.name());
+        }
+    }
+
     /** A listing of the workspace. {@code data} holds every column by key, in the template's order; {@code fields} the standard fields. */
     public record Listing(UUID id, UUID clientId, UUID accountId, UUID templateId, String sku, String parentSku, ListingRole role,
                           String title, Map<String, String> data, JsonNode fields, String contentHash, UUID ownerAccountId,
                           ListingStatus status, ListingSource source, UUID clonedFrom, long version, Instant createdAt,
-                          Instant updatedAt, Instant deletedAt) {
+                          Instant updatedAt, Instant deletedAt, MarketplaceState marketplaceState) {
+
+        public Listing(UUID id, UUID clientId, UUID accountId, UUID templateId, String sku, String parentSku, ListingRole role,
+                       String title, Map<String, String> data, JsonNode fields, String contentHash, UUID ownerAccountId,
+                       ListingStatus status, ListingSource source, UUID clonedFrom, long version, Instant createdAt,
+                       Instant updatedAt, Instant deletedAt) {
+            this(id, clientId, accountId, templateId, sku, parentSku, role, title, data, fields, contentHash, ownerAccountId,
+                    status, source, clonedFrom, version, createdAt, updatedAt, deletedAt, MarketplaceState.EMPTY);
+        }
 
         public Listing {
             data = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(data));

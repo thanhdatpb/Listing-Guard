@@ -133,4 +133,16 @@ class ConsoleListingPageQueryBudgetTest {
         assertThat(opened.count()).as("the neighbours are one statement%n%s", opened.describe()).isLessThanOrEqualTo(many.count() + 1);
         assertThat(opened.result().getResponse().getContentAsString()).contains("id=\"listing-next\"").contains("id=\"listing-prev\"");
     }
+    @Test
+    void marketplaceMetadataAddsNoStatementsToTheListingPage() throws Exception {
+        World w = world();
+        String path = "/console/workspace/listings/" + w.noisy().id() + "?nav=1&status=DRAFT";
+        var before = page(w.owner(), path);
+        editor.saveMarketplaceState(access.actor(w.owner()).orElseThrow(), w.noisy().id(), w.noisy().version(),
+                "SYNTHETIC-ID", "Sample store", com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus.LIVE);
+        var after = page(w.owner(), path);
+        assertThat(after.count()).as(after.describe()).isEqualTo(before.count()).isLessThanOrEqualTo(ConsoleQueryBudgetBase.BUDGET);
+        assertThat(after.result().getResponse().getContentAsString()).contains("listing-status-mismatch", "SYNTHETIC-ID");
+    }
+
 }

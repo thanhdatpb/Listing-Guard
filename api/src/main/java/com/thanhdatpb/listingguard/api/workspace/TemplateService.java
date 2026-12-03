@@ -83,6 +83,7 @@ public class TemplateService {
             case ETSY_FIELDS -> {
                 List<String> keys = new ArrayList<>(etsy.fields());
                 keys.add("owner");
+                keys.add("marketplace_item_id");
                 yield keys;
             }
         };

@@ -1,6 +1,6 @@
 # ADR-082 — Giảm nhiễu, OCR, chống trùng nội bộ, xuất VPS và đồng bộ ngược
 
-- Trạng thái: **Đã duyệt (2026-12-03).** Viết lại ngày 2026-12-03 theo quyết định của anh Đạt: bám "Kế hoạch v3". Các câu mở của bản nháp được trả lời ở mục "Đã quyết (2026-12-03)". Chưa có mã.
+- Trạng thái: **Đã duyệt (2026-12-03).** Viết lại ngày 2026-12-03 theo quyết định của anh Đạt: bám "Kế hoạch v3". Các câu mở của bản nháp được trả lời ở mục "Đã quyết (2026-12-03)". Mục 5 đã triển khai các cột và thao tác thủ công.
 - Liên quan: [ADR-008](ADR-008-image-compliance-checker.md) (ảnh), [ADR-009](ADR-009-trademark-risk-scanner.md) (scanner, `generic_words`, `product_classes`), [ADR-025](ADR-025-listing-input-adapters.md) (input adapter),
   [ADR-031](ADR-031-client-trademark-watchlist.md) (watchlist), [ADR-032](ADR-032-value-backtest-and-labeled-evaluation.md) (đo), [ADR-035](ADR-035-periodic-reaudit.md) (rà định kỳ),
   [ADR-043](ADR-043-trademark-context-calibration.md) và [ADR-046](ADR-046-catalog-distinctiveness-signals.md) (hiệu chỉnh mức), [ADR-059](ADR-059-listing-workspace.md) (kho listing), [ADR-063](ADR-063-workspace-export-by-account-template.md) (xuất),
@@ -204,7 +204,7 @@ gửi e-mail và không tính vào thời gian xử lý (ADR-077, ADR-074).
 | `live_status` | `DRAFT`, `EXPORTED`, `LIVE`, `SUPPRESSED`; rỗng nghĩa là chưa biết |
 | `live_status_at` | lúc trạng thái được ghi (cột phụ, thêm so với kế hoạch) |
 
-`EXPORTED` do hệ thống ghi khi xuất; `LIVE`, `SUPPRESSED`, `DRAFT` chỉ từ báo cáo của sàn. `live_status` tách khỏi `status`: `status` (luồng việc: Nháp, duyệt, xuất) **không đổi**, báo cáo không tự đổi nó, lệch nhau thì hiện cho người dùng (Đã quyết 9).
+`EXPORTED` do hệ thống ghi khi xuất. Khi chưa có adapter báo cáo, người có quyền sửa listing có thể nhập ba trường bằng tay. Một mã sàn được ánh xạ từ cột tùy chọn của template (ví dụ ASIN) cũng được nhập và xuất. `live_status` tách khỏi `status`: `status` (luồng việc: Nháp, duyệt, xuất) **không đổi**, báo cáo không tự đổi nó, lệch nhau thì hiện cho người dùng (Đã quyết 9).
 
 ### 5.2. Nạp báo cáo vào Periodic Re-audit
 
@@ -273,7 +273,8 @@ Kết nối hoặc đẩy file tới VPS hay sàn; API của sàn; tự đổi n
 
 ## Chưa làm / chưa xác minh
 
-- Chưa có mã. Chưa đo: tỉ lệ báo nhầm trước và sau, số từ theo mức SCOWL, độ chính xác và thời gian OCR, ngưỡng giống, dung lượng chỉ mục, thời gian tạo zip.
+- Chưa triển khai các mục 1–4 của ADR này. Chưa đo: tỉ lệ báo nhầm trước và sau, số từ theo mức SCOWL, độ chính xác và thời gian OCR, ngưỡng giống, dung lượng chỉ mục, thời gian tạo zip.
+- Đã có cổng `MarketplaceReportAdapter` và điểm đăng ký/chọn adapter theo tiêu đề. Còn thiếu adapter từ báo cáo thật, màn hình xem trước/xác nhận và luồng áp kết quả.
 - Chưa có file báo cáo listing thật và template thật; round-trip trên file mẫu hư cấu **không** chứng minh template thật đi qua được.
 - Nice Class của listing (mục 1.2): đã thiết kế, chưa có mã, test ở mục 1.6 chưa viết. Chưa soạn bảng ánh xạ product type sang Nice Class.
 - Chưa thiết kế: trang đặt Nice Class mặc định; cảnh báo và e-mail xử lý ra sao khi đổi giá trị làm một phát hiện từ INFO trở lại mức cũ (hoặc ngược lại).

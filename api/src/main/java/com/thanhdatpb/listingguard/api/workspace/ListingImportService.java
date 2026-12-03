@@ -163,12 +163,12 @@ public class ListingImportService {
     /** One data row that can be written, before the template of the write is known. */
     record Draft(int line, String sku, String parentSku, ListingRole role, String title, Map<String, String> data,
                          ObjectNode fields, UUID owner, boolean ownerExplicit, Existing existing, boolean unchanged, boolean edited,
-                         boolean overwrite) {
+                         boolean overwrite, String marketplaceItemId) {
 
         /** A row nobody changed in the workspace. */
         Draft(int line, String sku, String parentSku, ListingRole role, String title, Map<String, String> data, ObjectNode fields,
               UUID owner, boolean ownerExplicit, Existing existing, boolean unchanged) {
-            this(line, sku, parentSku, role, title, data, fields, owner, ownerExplicit, existing, unchanged, false, false);
+            this(line, sku, parentSku, role, title, data, fields, owner, ownerExplicit, existing, unchanged, false, false, null);
         }
 
         /** Whether the commit writes this row: every row but one changed in the workspace that the person did not choose to overwrite. */
@@ -488,7 +488,7 @@ public class ListingImportService {
                 updated++;
             }
             drafts.add(new Draft(row.line(), built.sku(), built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(),
-                    row.data(), built.fields(), owner, explicit, old, same, inWorkspace != null, overwrite));
+                    row.data(), built.fields(), owner, explicit, old, same, inWorkspace != null, overwrite, built.marketplaceItemId()));
         }
         prep.drafts = drafts;
         prep.plan = new Plan(new Counts(rows.size(), created, updated, unchanged, errors), issues, prep.action, blocking, ignored, 0, 0,
@@ -673,7 +673,8 @@ public class ListingImportService {
             boolean isNew = d.existing() == null;
             Listing state = new Listing(isNew ? UUID.randomUUID() : d.existing().id(), actor.clientId(), p.accountId(), template.id(), d.sku(),
                     d.parentSku(), d.role(), d.title(), d.data(), d.fields(), hash(d.data(), d.role()), d.owner(),
-                    newStatus, ListingSource.IMPORT, null, 0, null, null, null);
+                    newStatus, ListingSource.IMPORT, null, 0, null, null, null,
+                    new WorkspaceModels.MarketplaceState(d.marketplaceItemId(), null, null, null));
             Write write = new Write(state.id(), state, ChangeKind.IMPORT, actor.accountId(), isNew ? 0 : d.existing().version());
             (isNew ? inserts : updates).add(write);
         }

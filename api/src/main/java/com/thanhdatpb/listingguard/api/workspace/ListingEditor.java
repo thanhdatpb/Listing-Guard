@@ -13,11 +13,13 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ChangeKind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingSource;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -143,7 +145,7 @@ public class ListingEditor {
         List<Field> passthrough = new ArrayList<>();
         for (Slot slot : slots(template, data)) {
             Kind kind = slot.target() == null ? null : targets.find(account.marketplace(), slot.target()).map(StandardTargets.Target::kind).orElse(null);
-            if (kind == Kind.OWNER && creating) {
+            if (kind == Kind.MARKETPLACE_ITEM_ID || kind == Kind.OWNER && creating) {
                 continue;
             }
             boolean readOnly = kind == Kind.OWNER || kind == Kind.SKU && !creating;
@@ -256,6 +258,37 @@ public class ListingEditor {
         return write(actor, listing, template, account, data, ChangeKind.EDIT, expectedVersion, familySaveId, announce);
     }
 
+    /** Updates metadata with the same account lock, permissions and version guard as a content edit. */
+    @Transactional
+    public void saveMarketplaceState(Actor actor, UUID listingId, long version, String itemId, String storeName, LiveStatus status) {
+        Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        listings.lockAccount(first.accountId());
+        Listing listing = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+            throw new WorkspaceException("forbidden");
+        }
+        if (listing.version() != version) {
+            throw new VersionConflict(listing);
+        }
+        String item = optionalCell(itemId);
+        String store = optionalCell(storeName);
+        var current = listing.marketplaceState();
+        if (Objects.equals(item, current.itemId()) && Objects.equals(store, current.storeName()) && status == current.liveStatus()) {
+            return;
+        }
+        if (!listings.updateMarketplaceState(listing, item, store, status, actor.accountId())) {
+            throw new VersionConflict(listing);
+        }
+    }
+
+    private static String optionalCell(String value) {
+        String trimmed = value.strip();
+        if (trimmed.codePointCount(0, trimmed.length()) > CELL_MAX) {
+            throw new WorkspaceException("value.too_long");
+        }
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     /**
      * Writes new columns into a listing the caller holds the lock of and has checked the version of: the standard fields, the title, the role
      * and the hash are built from the columns, a listing that was "ready" goes back to a draft (what was ready is not what is there now), the
@@ -365,7 +398,7 @@ public class ListingEditor {
         Map<String, String> data = new LinkedHashMap<>(sample.data());
         for (StandardFields.ColumnUse use : content.uses(template, data)) {
             Kind kind = use.target() == null ? null : targets.find(account.marketplace(), use.target()).map(StandardTargets.Target::kind).orElse(null);
-            if (kind == Kind.OWNER || kind == Kind.ACTION) {
+            if (kind == Kind.OWNER || kind == Kind.ACTION || kind == Kind.MARKETPLACE_ITEM_ID) {
                 data.remove(use.dataKey());
             }
         }
