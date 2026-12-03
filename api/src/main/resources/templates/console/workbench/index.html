@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:replace="~{console/layout :: pageTitle(${top.sku()})}"></title>
+    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <!--/* No listing text stays in the browser (ADR-081 §2.4): htmx keeps no snapshot, and "back" loads the page again. */-->
+    <meta name="htmx-config"
+          content='{"includeIndicatorStyles":false,"historyCacheSize":0,"refreshOnHistoryMiss":true,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[4]..","swap":true,"error":false},{"code":"...","swap":false,"error":true}]}'>
+    <link rel="stylesheet" th:href="@{/console/css/pages/workbench.css(v=${assetVersion})}">
+    <script th:src="@{/console/vendor/htmx.min.js(v=${assetVersion})}" defer></script>
+    <script type="module" th:src="@{/console/js/dialog.js(v=${assetVersion})}"></script>
+    <!--/* the component of the page is registered before Alpine starts: a module and a deferred script run in the order written here */-->
+    <script type="module" th:src="@{/console/js/workbench-editor.js(v=${assetVersion})}"></script>
+    <script th:src="@{/console/vendor/alpine/cdn.min.js(v=${assetVersion})}" defer></script>
+</head>
+<body class="wb-body">
+<!-- The split-pane Workbench (ADR-081 §2): the listings around the open one, the inputs, and what the checks say. Alpine holds only the state of the interface
+     and its attributes hold only names of that state: no text of a listing or of a person is ever in one (a test holds it). Every value goes through th:text,
+     th:value or a data- attribute. Without a script the inputs are a plain form. No text is written here (ADR-028). -->
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<svg class="lg-sr-only" aria-hidden="true" focusable="false">
+    <symbol id="lg-i-ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="lg-i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v1"/></symbol>
+    <symbol id="lg-i-unchecked" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></symbol>
+    <symbol id="lg-i-risk-severe" viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8v5M12 16v1"/></symbol>
+    <symbol id="lg-i-risk-new" viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="lg-i-s-draft" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+    <symbol id="lg-i-s-ready_to_export" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12l3 3 5-6"/></symbol>
+    <symbol id="lg-i-s-exported" viewBox="0 0 24 24"><path d="M5 12v7h14v-7"/><path d="M12 16V4M8 8l4-4 4 4"/></symbol>
+    <symbol id="lg-i-s-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="lg-i-s-in_review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4h3"/></symbol>
+    <symbol id="lg-i-s-changes_requested" viewBox="0 0 24 24"><path d="M5 5h14v11H9l-4 4z"/><path d="M12 8v3M12 13v1"/></symbol>
+    <symbol id="lg-i-s-approved" viewBox="0 0 24 24"><path d="M3 13l5 5 4-4M9 12l3 3 9-9"/></symbol>
+</svg>
+
+<!--/* the words of the shared script of the console (console-interactions.js), which holds back a post of htmx without them */-->
+<p id="console-working" hidden th:text="#{console.working}"></p>
+<p id="console-request-error" hidden th:text="#{console.request.error}"></p>
+
+<div class="wb" x-data="workbench">
+    <header class="wb-bar">
+        <button type="button" class="lg-btn lg-btn--small wb-bar__list" x-on:click="toggle" th:text="#{wb.page.skus}"></button>
+        <th:block th:replace="~{console/workbench/editor-pane :: top}"></th:block>
+        <span class="wb-bar__end">
+            <span th:replace="~{console/layout :: languageSwitch}"></span>
+            <span class="lg-text-muted lg-small wb-bar__who" th:if="${consoleAccount != null}" th:text="${consoleAccount.email}"></span>
+        </span>
+    </header>
+    <p class="wb-status" id="wb-status" role="status"></p>
+    <div class="wb-grid" x-bind:data-drawer="drawer">
+        <th:block th:replace="~{console/workbench/sku-sidebar :: sidebar}"></th:block>
+        <main class="wb-main">
+            <span id="main" tabindex="-1"></span>
+            <th:block th:replace="~{console/workbench/editor-pane :: editor}"></th:block>
+        </main>
+        <th:block th:replace="~{console/workbench/audit-panel :: panel}"></th:block>
+    </div>
+</div>
+
+<th:block th:replace="~{console/components/overlay :: dialogBox('wb-leave', #{wb.page.leave.title}, ~{::leaveBody}, ~{::leaveButtons})}"></th:block>
+<div th:replace="~{console/components/overlay :: toastRegion}"></div>
+
+<th:block th:remove="all">
+    <th:block th:fragment="leaveBody"><p th:text="#{wb.page.leave.text}"></p></th:block>
+    <th:block th:fragment="leaveButtons">
+        <button type="button" class="lg-btn lg-btn--primary" data-dialog-close th:text="#{wb.page.leave.stay}"></button>
+        <button type="button" class="lg-btn" id="wb-discard" th:text="#{wb.page.leave.discard}"></button>
+    </th:block>
+</th:block>
+</body>
+</html>

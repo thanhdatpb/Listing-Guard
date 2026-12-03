@@ -51,7 +51,7 @@ class ConsolePageCssTest {
     @Test
     void thePageSheetsAreTheOnesThatAreStillNeeded() throws IOException {
         assertThat(sheets()).extracting(path -> path.getFileName().toString())
-                .containsExactly("bulk.css", "editor.css", "role-home.css", "workspace-family.css", "workspace-listing.css");
+                .containsExactly("bulk.css", "editor.css", "role-home.css", "workbench.css", "workspace-family.css", "workspace-listing.css");
     }
 
     @Test

@@ -57,6 +57,8 @@ class ConsoleTextInTemplatesTest {
         List<Path> found = new ArrayList<>();
         List<Path> folders = new ArrayList<>(List.of(directory));
         folders.add(directory.resolve(suffix.equals(".html") ? "components" : "js"));
+        // the pages of the split-pane Workbench (ADR-081) have a folder of their own
+        folders.add(directory.resolve("workbench"));
         for (Path folder : folders) {
             if (!Files.isDirectory(folder)) {
                 continue;

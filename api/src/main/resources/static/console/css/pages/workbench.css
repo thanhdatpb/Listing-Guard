@@ -1,0 +1,57 @@
+/* The split-pane Workbench (ADR-081 §2.2, §2.3): the page is the window's height, a bar, and three columns that scroll on their own. Loaded by that page only.
+   Every colour is a token. Below 1100px the left column is a drawer; below 800px the columns follow one another and the page scrolls. */
+@layer components {
+  .wb-body { display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
+  .wb { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .wb-bar { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--border); background: var(--surface-1); }
+  .wb-bar__list { display: none; }
+  .wb-bar__end { display: flex; align-items: center; gap: var(--space-3); margin-left: auto; min-width: 0; white-space: nowrap; }
+  .wb-bar__who { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+  .wb-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; overflow-x: auto; }
+  .wb-top__sku { margin: 0; font-size: 15px; line-height: 20px; }
+  .wb-top__account { overflow: hidden; text-overflow: ellipsis; }
+  .wb-top__dirty { font-weight: 600; }
+  .wb-status { margin: 0; padding: 0 var(--space-3); background: var(--warning-subtle); }
+  .wb-status:empty { display: none; }
+  .wb-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr) 380px; flex: 1; min-height: 0; }
+  .wb-side, .wb-main, .wb-audit { min-height: 0; overflow-y: auto; padding: var(--space-3); }
+  .wb-side { border-right: 1px solid var(--border); background: var(--surface-1); }
+  .wb-audit { border-left: 1px solid var(--border); }
+  @media (max-width: 1099px) {
+    .wb-bar__list { display: inline-flex; }
+    .wb-bar__who { display: none; }
+    .wb-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+    .wb-side { display: none; }
+    .wb-grid[data-drawer="true"] { grid-template-columns: 240px minmax(0, 1fr); }
+    .wb-grid[data-drawer="true"] .wb-side { display: block; }
+    .wb-grid[data-drawer="true"] .wb-audit { display: none; }
+  }
+  @media (max-width: 799px) {
+    .wb-body { height: auto; overflow: auto; }
+    .wb-bar { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+    .wb-top { flex-wrap: wrap; overflow: visible; }
+    .wb-grid, .wb-grid[data-drawer="true"] { display: block; }
+    .wb-grid[data-drawer="true"] .wb-audit { display: block; }
+    .wb-audit { border-left: 0; border-top: 1px solid var(--border); }
+  }
+
+  [x-cloak] { display: none; }
+  .wb-skus { list-style: none; margin: 0; padding: 0; }
+  .wb-search { margin-bottom: var(--space-2); }
+  .wb-side__scope { margin: 0 0 var(--space-2); }
+  .wb-sku { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--ink); text-decoration: none; }
+  .wb-sku:hover { background: var(--hover); }
+  .wb-sku[aria-current="page"] { border-color: var(--border-strong); background: var(--surface-2); }
+  .wb-sku--child { margin-left: var(--space-3); }
+  .wb-sku__title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink-muted); }
+  .wb-fix { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; }
+  .wb-over { color: var(--danger); font-weight: 600; }
+
+  /* Backdrop Highlight (ADR-081 §2.7): the layer behind an input draws the same text in the same box, invisible but for the marked places. */
+  .hl-wrap { position: relative; background: var(--surface-1); border-radius: var(--radius-md); }
+  .hl-backdrop { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; border-style: solid; border-color: transparent; }
+  .hl-wrap .hl-textarea { position: relative; width: 100%; background: transparent; }
+  .mark-high, .mark-warn { color: transparent; text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .mark-high { background: var(--danger-subtle); text-decoration-style: solid; text-decoration-color: var(--danger); }
+  .mark-warn { background: var(--warning-subtle); text-decoration-style: wavy; text-decoration-color: var(--warning); }
+}

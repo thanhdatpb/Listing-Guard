@@ -113,6 +113,11 @@ public class ListingAuditor {
         /** The requirements of the account's template (ADR-071), read once for the run; null with the requirements off or for a template that has none. */
         final RequirementModels.Snapshot requirements;
 
+        /** The Nice classes of the project that a listing without a product type is read with (ADR-082 §1.2), as this run read them. */
+        public Set<Integer> defaultNiceClasses() {
+            return context.defaultNiceClasses();
+        }
+
         Env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Set<String> scopeFields, Context context,
             Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile, RequirementModels.Snapshot requirements) {
             this.profile = profile;

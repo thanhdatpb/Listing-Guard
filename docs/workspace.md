@@ -1244,10 +1244,16 @@ nào thêm hay xem ảnh**: bản này có kho (`ListingAssets`), bảng `worksp
   file đó cạnh dump (thư mục bị làm rỗng trước). Tắt cờ thì lượt sao lưu không gói ảnh cũ nữa. Hai script **chưa được chạy trên server thật**.
 - Kho đối tượng (R2) làm sau (ADR-081, quyết định 4).
 
-## 28. Workbench: lớp phía server (ADR-081 §2)
+## 28. Workbench ba cột (ADR-081 §2)
 
-Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần workspace, console, rà nền và trang listing hợp nhất). **Bản này chưa có màn
-`/console/workbench`**: chỉ có `WorkbenchScreen` và các view model trong `api/app/workbench`, để màn hình (và `/app-api` sau này) dùng.
+Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần workspace, console, rà nền và trang listing hợp nhất). Bật thì có màn
+`/console/workbench/{id}`: danh sách SKU bên trái, ô soạn ở giữa, cổng và phát hiện bên phải. Dữ liệu lấy từ `WorkbenchScreen` (`api/app/workbench`).
+
+Trên màn: đổi SKU không tải lại trang (đang có chữ chưa lưu thì hỏi); dừng gõ 600 ms thì kiểm chữ đang gõ và tô đoạn khớp sau ô; "Kiểm thử"; Lưu (Ctrl/Cmd+S);
+người khác lưu trước thì 409 kèm bảng khác biệt, chữ đã gõ giữ nguyên; điền gợi ý đã kiểm vào ô (không tự lưu).
+
+**Chưa có:** liên kết từ danh sách listing và Việc cần làm tới màn này (mở bằng địa chỉ); đọc chữ trên ảnh ở màn này; báo nhầm; golden; test Playwright và axe;
+đo p95; biến cờ trong các file Compose.
 
 - `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
   xuất", lớp Nice, chữ đọc từ ảnh. Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch. Không ghi gì, không tự rà. Không thấy listing thì 404.
@@ -1257,4 +1263,5 @@ Cờ `listing-guard.workspace.workbench.enabled` (mặc định `false`; cần w
 - `save`: lưu qua `ListingEditor` (khóa tài khoản, phiên bản, lịch sử).
 - `read`: đọc chữ trên một ảnh khi bật OCR (ADR-082 §2), tối đa `ocr-per-minute` (5) ảnh mỗi người mỗi phút, mỗi lúc một ảnh. Chữ trong ảnh chỉ là gợi ý, không vào
   cổng hay cảnh báo.
-- Số câu SQL ở tầng service (test): `sidebar` ≤ 6 và không tăng theo số dòng. Ngân sách ≤ 21 câu của cả trang ADR-081 sẽ đo khi có trang.
+- Số câu SQL đo qua HTTP (test): trang 10 (ngân sách 21), `panes` 9 (15), `sidebar` 6 (6), `live-check` 12 (**mục tiêu ADR là 10, chưa đạt**: đường kiểm dùng chung
+  đọc watchlist ba lần).

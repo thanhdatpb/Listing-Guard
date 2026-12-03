@@ -36,7 +36,6 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
-import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
@@ -145,7 +144,6 @@ public class WorkbenchScreen {
     private final ObjectProvider<AuditStore> auditStore;
     private final ObjectProvider<DraftChecker> draftChecker;
     private final ObjectProvider<ListingAuditor> auditor;
-    private final ObjectProvider<AuditContexts> contexts;
     private final ObjectProvider<WorkspaceFindingFeedback> feedback;
     private final ObjectProvider<TrademarkCheckService> trademarks;
     private final ObjectProvider<ListingAssets> assets;
@@ -160,7 +158,7 @@ public class WorkbenchScreen {
 
     public WorkbenchScreen(WorkspaceAccess access, WorkspaceTemplates templates, WorkspaceListings listings, WorkbenchEditorParts parts,
                            ListingStatusService statusService, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<AuditStore> auditStore,
-                           ObjectProvider<DraftChecker> draftChecker, ObjectProvider<ListingAuditor> auditor, ObjectProvider<AuditContexts> contexts,
+                           ObjectProvider<DraftChecker> draftChecker, ObjectProvider<ListingAuditor> auditor,
                            ObjectProvider<WorkspaceFindingFeedback> feedback, ObjectProvider<TrademarkCheckService> trademarks, ObjectProvider<ListingAssets> assets, DraftCheckLimiter limiter,
                            OcrReader ocrReader, ListingEditor editor, ConsoleMessages messages, WorkbenchProperties properties, Clock clock) {
         this.access = access;
@@ -172,7 +170,6 @@ public class WorkbenchScreen {
         this.auditStore = auditStore;
         this.draftChecker = draftChecker;
         this.auditor = auditor;
-        this.contexts = contexts;
         this.feedback = feedback;
         this.trademarks = trademarks;
         this.assets = assets;
@@ -191,11 +188,17 @@ public class WorkbenchScreen {
     }
 
     private Subject subject(ConsoleUser user, UUID id) {
+        Subject s = seen(user, id);
+        Template template = templates.find(s.actor().clientId(), s.listing().templateId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new Subject(s.actor(), s.listing(), s.account(), template, s.canEdit());
+    }
+
+    /** {@link #subject} without the template, which the left column does not read. */
+    private Subject seen(ConsoleUser user, UUID id) {
         Actor actor = access.actor(user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         Listing listing = access.listing(actor, id).filter(l -> l.deletedAt() == null).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         SellerAccount account = access.account(actor, listing.accountId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        Template template = templates.find(actor.clientId(), listing.templateId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return new Subject(actor, listing, account, template, access.canEdit(actor, listing.accountId(), listing.ownerAccountId()));
+        return new Subject(actor, listing, account, null, access.canEdit(actor, listing.accountId(), listing.ownerAccountId()));
     }
 
     private static UUID uuid(String text) {
@@ -262,7 +265,7 @@ public class WorkbenchScreen {
 
     /** The left column around one listing. */
     public SidebarView sidebar(ConsoleUser user, UUID id, Map<String, String> params) {
-        return sidebar(subject(user, id), params);
+        return sidebar(seen(user, id), params);
     }
 
     /**
@@ -326,8 +329,10 @@ public class WorkbenchScreen {
     private Panes panes(Subject s, Map<String, String> params, Map<String, String> typed, Reading reading) {
         Listing listing = s.listing();
         WorkbenchEditorParts.Editor built = parts.editor(s.template(), listing, s.account(), typed, s.canEdit());
-        AuditPanelView audit = stored(s, built.groups());
-        Map<String, String> marks = audit.panel() == null || audit.panel().stale() ? Map.of() : marksOf(storedFindings(s), FieldTexts.of(listing.fields()), built.groups(), s.template());
+        AuditStore.AuditAndFindings read = read(s);
+        AuditPanelView audit = stored(s, built.groups(), read);
+        Map<String, String> marks = audit.panel() == null || audit.panel().stale() ? Map.of()
+                : marksOf(read.findings(), FieldTexts.of(listing.fields()), built.groups(), s.template());
         Coded auditState = audit.state() == null ? null : new Coded(audit.state().code(), audit.state().label());
         Top top = new Top(listing.id(), listing.sku(), listing.title(), s.account().name(), parts.marketplace(s.account().marketplace()),
                 new Coded(listing.status().name().toLowerCase(Locale.ROOT), parts.status(listing.status())), auditState, listing.version(),
@@ -344,15 +349,9 @@ public class WorkbenchScreen {
         return store == null ? null : store.auditAndFindings(s.actor().clientId(), s.listing().id()).orElse(null);
     }
 
-    private List<StoredFinding> storedFindings(Subject s) {
-        AuditStore.AuditAndFindings read = read(s);
-        return read == null ? List.of() : read.findings();
-    }
-
-    private AuditPanelView stored(Subject s, List<GroupView> groups) {
+    private AuditPanelView stored(Subject s, List<GroupView> groups, AuditStore.AuditAndFindings read) {
         WorkspaceAuditViews audit = auditViews.getIfAvailable();
         Listing listing = s.listing();
-        AuditStore.AuditAndFindings read = read(s);
         StoredAudit stored = read == null ? null : read.audit();
         List<StoredFinding> found = read == null ? List.of() : read.findings();
         RuleProfiles.View profile = audit == null ? null : audit.profileOf(s.actor().clientId(), s.account());
@@ -366,8 +365,9 @@ public class WorkbenchScreen {
         }
         GateView gate = new GateView(statusService.gateActive(), !statusService.auditActive(), verdict.mayGo(), verdict.opened() != null && !verdict.blocks().isEmpty(),
                 verdict.blocks().stream().map(parts::block).toList(), verdict.opened() == null ? null : verdict.opened().reason(), verdict.state());
-        Map<Integer, Fix> fixes = panel == null || panel.stale() || !s.canEdit() ? Map.of() : fixes(s, listing, panel, groups, FieldTexts.of(listing.fields()));
-        return new AuditPanelView(panel, false, audit == null ? null : stored == null ? audit.none() : audit.state(stored.state()), gate, nice(s), ocr(s), duplicates(),
+        ListingAuditor.Env env = environment(s, new DraftChecker.Envs());
+        Map<Integer, Fix> fixes = panel == null || panel.stale() || !s.canEdit() ? Map.of() : fixes(listing, panel, groups, FieldTexts.of(listing.fields()), env);
+        return new AuditPanelView(panel, false, audit == null ? null : stored == null ? audit.none() : audit.state(stored.state()), gate, nice(s, env), ocr(s, env), duplicates(),
                 WorkbenchEditorParts.fieldFindings(panel), fixes, verdicts(s, panel, stored, found), s.actor().accountId());
     }
 
@@ -401,6 +401,7 @@ public class WorkbenchScreen {
         limiter.take(s.actor().accountId(), properties.checkPerMinute(), properties.minGap().toMillis());
         DraftChecker.Envs envs = new DraftChecker.Envs();
         DraftChecker.Item item = checker.evaluate(s.actor().clientId(), List.of(new DraftChecker.Prepared(s.listing(), s.account(), s.template(), typed)), envs).get(0);
+        ListingAuditor.Env env = environment(s, envs);
         WorkbenchEditorParts.Editor built = parts.editor(s.template(), s.listing(), s.account(), typed, true);
         RuleProfiles.View profile = audit.profileOf(s.actor().clientId(), s.account());
         FindingsPanel panel = null;
@@ -414,10 +415,10 @@ public class WorkbenchScreen {
             panel = audit.panel(s.listing(), s.account(), null, found, WorkbenchEditorParts.bindings(built.groups(), s.template()), profile, true, false,
                     ConsoleDates.dateTime(messages, clock.instant()), audit.state(item.state()), item.trademarkRan());
             marks = marksOf(found, item.texts(), built.groups(), s.template());
-            fixes = fixes(s, item.listing(), panel, built.groups(), item.texts(), checker.env(s.actor().clientId(), s.account(), s.template(), envs));
+            fixes = fixes(item.listing(), panel, built.groups(), item.texts(), env);
         }
-        AuditPanelView view = new AuditPanelView(panel, true, panel == null ? null : audit.state(item.state()), null, nice(s), ocr(s, checker.env(s.actor().clientId(),
-                s.account(), s.template(), envs)), duplicates(), WorkbenchEditorParts.fieldFindings(panel), fixes, Map.of(), s.actor().accountId());
+        AuditPanelView view = new AuditPanelView(panel, true, panel == null ? null : audit.state(item.state()), null, nice(s, env), ocr(s, env), duplicates(),
+                WorkbenchEditorParts.fieldFindings(panel), fixes, Map.of(), s.actor().accountId());
         return new Live(view, marks, sig == null ? "" : sig, s.listing().id());
     }
 
@@ -468,13 +469,10 @@ public class WorkbenchScreen {
 
     // ------------------------------------------------------------------ "apply the suggestion"
 
-    private Map<Integer, Fix> fixes(Subject s, Listing listing, FindingsPanel panel, List<GroupView> groups, Map<String, String> texts) {
-        ListingAuditor auditor = this.auditor.getIfAvailable();
+    /** The environment the checks of this listing run in, or null with the checks off. */
+    private ListingAuditor.Env environment(Subject s, DraftChecker.Envs envs) {
         DraftChecker checker = draftChecker.getIfAvailable();
-        if (auditor == null || checker == null) {
-            return Map.of();
-        }
-        return fixes(s, listing, panel, groups, texts, checker.env(s.actor().clientId(), s.account(), s.template(), new DraftChecker.Envs()));
+        return auditor.getIfAvailable() == null || checker == null ? null : checker.env(s.actor().clientId(), s.account(), s.template(), envs);
     }
 
     /**
@@ -482,9 +480,9 @@ public class WorkbenchScreen {
      * into an input, by the number of the finding in the panel. Only where the text of the input is the text the finding was found in, so that the new text is the text
      * the suggestion was made for. Nothing is saved: the person presses "Save".
      */
-    private Map<Integer, Fix> fixes(Subject s, Listing listing, FindingsPanel panel, List<GroupView> groups, Map<String, String> texts, ListingAuditor.Env env) {
+    private Map<Integer, Fix> fixes(Listing listing, FindingsPanel panel, List<GroupView> groups, Map<String, String> texts, ListingAuditor.Env env) {
         ListingAuditor auditor = this.auditor.getIfAvailable();
-        if (auditor == null || panel == null || panel.groups().stream().noneMatch(FindingsPanel.Group::bound)) {
+        if (auditor == null || env == null || !canFix(panel)) {
             return Map.of();
         }
         Map<String, Finding> byKey = new HashMap<>();
@@ -526,6 +524,10 @@ public class WorkbenchScreen {
         return fixes;
     }
 
+    private static boolean canFix(FindingsPanel panel) {
+        return panel != null && panel.groups().stream().anyMatch(FindingsPanel.Group::bound);
+    }
+
     private static String baseOf(String path) {
         int bracket = path.indexOf('[');
         return bracket < 0 ? path : path.substring(0, bracket);
@@ -542,14 +544,12 @@ public class WorkbenchScreen {
     // ------------------------------------------------------------------ the Nice classes
 
     /** The Nice classes the trademark scan lowers by, and whether the product type or the project's default gave them (ADR-082 §1.2); null when none. */
-    private Nice nice(Subject s) {
+    private Nice nice(Subject s, ListingAuditor.Env env) {
         TrademarkCheckService trademarks = this.trademarks.getIfAvailable();
-        AuditContexts contexts = this.contexts.getIfAvailable();
-        if (trademarks == null || contexts == null || !trademarks.reducesNoise()) {
+        if (trademarks == null || env == null || !trademarks.reducesNoise()) {
             return null;
         }
-        var context = contexts.of(s.actor().clientId(), s.account().marketplace().name(), s.account().projectId());
-        return trademarks.listingClassesOf(new CheckRequest(s.account().marketplace().name(), s.listing().fields()), context.defaultNiceClasses())
+        return trademarks.listingClassesOf(new CheckRequest(s.account().marketplace().name(), s.listing().fields()), env.defaultNiceClasses())
                 .map(classes -> new Nice(classes.classes(), new Coded(classes.source().name().toLowerCase(Locale.ROOT),
                         messages.get("wb.nice.source." + classes.source().name().toLowerCase(Locale.ROOT)))))
                 .orElse(null);
@@ -560,13 +560,6 @@ public class WorkbenchScreen {
     }
 
     // ------------------------------------------------------------------ the pictures and the text on them
-
-    private Ocr ocr(Subject s) {
-        ListingAuditor auditor = this.auditor.getIfAvailable();
-        DraftChecker checker = draftChecker.getIfAvailable();
-        ListingAuditor.Env env = auditor == null || checker == null ? null : checker.env(s.actor().clientId(), s.account(), s.template(), new DraftChecker.Envs());
-        return ocr(s, env);
-    }
 
     /**
      * The pictures of the listing with the text read from them, and the findings of that text (ADR-082 §2): the text is scanned again from what is stored, with no

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The open listing in the Workbench (ADR-081 §2.2): its part of the top bar, and the middle column with the inputs. Both are swapped when the person opens
+     another listing. Each input has behind it a layer the script draws the marked words on, from the places the server proved (ADR-081 §2.7). Never served on
+     its own. No text is written here (ADR-028). -->
+<div class="wb-top" id="wb-top" th:fragment="top" th:attr="hx-swap-oob=${oob} ? 'true'">
+    <a class="lg-btn lg-btn--small" th:href="@{${top.backHref()}}" th:text="#{workspace.detail.back}"></a>
+    <h1 class="wb-top__sku"><code class="lg-code" th:text="${top.sku()}"></code></h1>
+    <span class="lg-text-muted lg-small wb-top__account" th:text="${top.account() + ' · ' + top.marketplace()}"></span>
+    <span th:replace="~{console/workspace-fragments :: status(${top.status().code()}, ${top.status().label()})}"></span>
+    <th:block th:if="${top.auditState() != null}"><span th:replace="~{console/workspace-fragments :: auditState(${top.auditState().code()}, ${top.auditState().label()})}"></span></th:block>
+    <span class="wb-top__dirty" x-show="dirty" x-cloak th:text="#{wb.page.unsaved}"></span>
+    <button type="submit" form="wb-form" class="lg-btn lg-btn--primary lg-btn--small" id="wb-save" th:if="${can.edit()}" th:text="#{workspace.edit.save}"></button>
+    <button type="button" class="lg-btn lg-btn--small" id="wb-test" data-check th:if="${can.check()}" th:text="#{workspace.page.check}"></button>
+    <a class="lg-btn lg-btn--link" th:href="@{/console/workspace/listings/{id}(id=${top.id()})} + ${top.listQuery()}" th:text="#{wb.page.detail}"></a>
+</div>
+
+<section id="wb-editor" th:fragment="editor" th:attr="hx-swap-oob=${oob} ? 'true',aria-label=#{wb.page.editor.aria}">
+    <p class="lg-banner lg-banner--info" role="status" th:if="${notice != null}" th:text="${notice}"></p>
+    <p class="lg-banner lg-banner--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <section class="lg-banner lg-banner--warning" id="wb-conflict" role="alert" th:if="${conflict != null}">
+        <div class="lg-banner__body">
+            <p class="lg-banner__title" th:text="#{workspace.edit.conflict.title}"></p>
+            <p th:text="#{workspace.page.conflict.text}"></p>
+            <div class="lg-table-wrap" th:unless="${conflict.isEmpty()}">
+                <table class="lg-table lg-table--dense">
+                    <caption class="lg-sr-only" th:text="#{workspace.edit.conflict.title}"></caption>
+                    <thead><tr><th scope="col" th:text="#{workspace.detail.field}"></th><th scope="col" th:text="#{wb.page.conflict.theirs}"></th><th scope="col" th:text="#{workspace.edit.conflict.yours}"></th></tr></thead>
+                    <tbody><tr th:each="row : ${conflict}"><th scope="row" class="lg-wrap"><code class="lg-code" th:text="${row.header()}"></code></th><td class="lg-wrap" th:text="${row.theirs()}"></td><td class="lg-wrap" th:text="${row.yours()}"></td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    <p class="lg-banner lg-banner--info" th:if="${!can.edit()}" th:text="#{workspace.page.readonly}"></p>
+    <p class="lg-banner lg-banner--info" th:if="${!editor.limitsKnown()}" th:text="#{workspace.edit.limits.unknown}"></p>
+    <div class="lg-empty" th:if="${editor.groups().isEmpty()}">
+        <h2 class="lg-empty__title" th:text="#{workspace.edit.empty.title}"></h2>
+        <p class="lg-empty__text" th:text="#{workspace.edit.empty.text}"></p>
+    </div>
+
+    <form id="wb-form" method="post" autocomplete="off" th:unless="${editor.groups().isEmpty()}" th:action="@{/console/workbench/{id}/save(id=${top.id()})} + ${top.listQuery()}"
+          th:attr="hx-post=@{/console/workbench/{id}/save(id=${top.id()})} + ${top.listQuery()},hx-swap='none',data-listing=${top.id()},data-kept=${kept},data-i18n-chars=#{js.counter.chars},data-i18n-chars-nolimit=#{js.counter.chars.nolimit},data-i18n-bytes=#{js.counter.bytes},data-i18n-bytes-nolimit=#{js.counter.bytes.nolimit},data-i18n-over=#{js.counter.over}">
+        <input type="hidden" name="version" th:value="${top.version()}">
+        <input type="hidden" name="listing" th:value="${top.id()}">
+        <input type="hidden" th:each="fid : ${fieldIds}" th:name="${'fid.' + fid}" value="1">
+        <fieldset class="lg-edit-group" th:each="g : ${editor.groups()}" th:attr="data-target=${g.target}">
+            <legend th:text="${g.label}"></legend>
+            <p class="lg-edit-group__hint" th:if="${g.hint != null}" th:text="${g.hint}"></p>
+            <div class="lg-edit-group__fields">
+                <div class="lg-field" th:each="f : ${g.fields}">
+                    <label class="lg-field__label" th:for="${f.id}"><span class="lg-edit-source" th:text="#{workspace.edit.column}"></span> <code class="lg-code" th:text="${f.header}"></code><span class="lg-fam-req" th:if="${f.required}" th:attr="title=${f.requiredTip}"><span aria-hidden="true">*</span><span class="lg-sr-only" th:text="#{workspace.tpl.required.word}"></span></span></label>
+                    <div class="hl-wrap">
+                        <div class="hl-backdrop" aria-hidden="true"></div>
+                        <textarea class="lg-textarea hl-textarea" rows="4" th:if="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:readonly="${f.readOnly}"
+                                  th:attr="aria-describedby=${'ff-' + f.id}" th:text="${f.body}"></textarea>
+                        <input class="lg-input hl-textarea" type="text" th:unless="${f.multiline}" th:id="${f.id}" th:name="${f.name}" th:value="${f.value}" th:readonly="${f.readOnly}"
+                               th:attr="aria-describedby=${'ff-' + f.id},list=${f.listId}">
+                    </div>
+                    <datalist th:if="${f.listId != null}" th:id="${f.listId}"><option th:each="v : ${f.listValues}" th:value="${v}"></option></datalist>
+                    <p class="lg-field__hint" th:if="${f.counterMode != ''}" th:attr="data-counter-for=${f.id},data-mode=${f.counterMode},data-limit=${f.limit}" th:text="${f.limitText}"></p>
+                    <th:block th:replace="~{console/components/review :: fieldFindings(${f.id}, ${audit.fieldFindings().get(f.id)}, false)}"></th:block>
+                </div>
+            </div>
+        </fieldset>
+    </form>
+
+    <div id="wb-checker" hidden th:if="${can.check()}" th:attr="hx-post=@{/console/workbench/live-check},hx-include='#wb-form',hx-trigger='wb-check from:body',hx-swap='none',hx-sync='this:queue last'"></div>
+    <th:block th:replace="~{console/workbench/editor-pane :: marks}"></th:block>
+</section>
+
+<!--/* The places to mark, by input: numbers and a fixed word only (WorkbenchScreen). */-->
+<div id="wb-marks" hidden th:fragment="marks" th:attr="hx-swap-oob=${marksOob} ? 'true'">
+    <span th:each="m : ${marks}" th:attr="data-input=${m.key},data-marks=${m.value}"></span>
+</div>
+</body>
+</html>
