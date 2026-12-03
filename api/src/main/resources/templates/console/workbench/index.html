@@ -35,6 +35,10 @@
     <symbol id="lg-i-s-approved" viewBox="0 0 24 24"><path d="M3 13l5 5 4-4M9 12l3 3 9-9"/></symbol>
 </svg>
 
+<!--/* the words of the shared script of the console (console-interactions.js), which holds back a post of htmx without them */-->
+<p id="console-working" hidden th:text="#{console.working}"></p>
+<p id="console-request-error" hidden th:text="#{console.request.error}"></p>
+
 <div class="wb" x-data="workbench">
     <header class="wb-bar">
         <button type="button" class="lg-btn lg-btn--small wb-bar__list" x-on:click="toggle" th:text="#{wb.page.skus}"></button>

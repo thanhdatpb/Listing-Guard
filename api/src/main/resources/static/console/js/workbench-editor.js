@@ -28,6 +28,7 @@ function start(state, root) {
   let sent = new Map(); // input id -> the text of the last check that was sent
   let leaving = null; // the address of the listing a person asked for while text was unsaved
 
+  let shown = document.querySelector('#wb-top h1')?.textContent.trim() ?? ''; // the SKU in the title of the window
   const form = () => document.getElementById('wb-form');
   const fields = () => (form() ? [...form().querySelectorAll('.hl-textarea')] : []);
   const snapshot = () => JSON.stringify(fields().map((field) => field.value));
@@ -164,6 +165,11 @@ function start(state, root) {
   }
 
   function current(id) {
+    const sku = document.querySelector('#wb-top h1')?.textContent.trim();
+    if (sku) {
+      document.title = document.title.replace(shown, sku);
+      shown = sku;
+    }
     root.querySelectorAll('.wb-sku').forEach((row) => {
       if (row.dataset.listing === id) {
         row.setAttribute('aria-current', 'page');
@@ -176,6 +182,17 @@ function start(state, root) {
     }
   }
 
+  // the left column around the open listing, under what is typed in its search box
+  function listAgain() {
+    const box = document.getElementById('wb-q');
+    if (!box || !form()) {
+      return;
+    }
+    const query = new URLSearchParams(new FormData(box.form));
+    query.set('listing', form().dataset.listing);
+    window.htmx.ajax('GET', `${box.dataset.sidebar}?${query}`, { target: '#wb-skus', swap: 'outerHTML' });
+  }
+
   const isField = (target) => target.classList?.contains('hl-textarea');
 
   root.addEventListener('input', (event) => {
@@ -183,11 +200,7 @@ function start(state, root) {
       changed(event.target);
     } else if (event.target.id === 'wb-q') {
       clearTimeout(search);
-      search = setTimeout(() => {
-        const query = new URLSearchParams(new FormData(event.target.form));
-        query.set('listing', form()?.dataset.listing || window.location.pathname.split('/').pop());
-        window.htmx.ajax('GET', `${event.target.dataset.sidebar}?${query}`, { target: '#wb-skus', swap: 'outerHTML' });
-      }, 300);
+      search = setTimeout(listAgain, 300);
     }
   });
   for (const name of ['keyup', 'paste', 'cut', 'change']) {
@@ -305,6 +318,10 @@ function start(state, root) {
       } else if (path.endsWith('/panes') || path.endsWith('/save')) {
         opened();
         current(about);
+        // a save changes the title and the risk the list shows
+        if (path.endsWith('/save') && xhr.status === 200) {
+          listAgain();
+        }
       }
     });
   });

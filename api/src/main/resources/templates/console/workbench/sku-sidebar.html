@@ -15,7 +15,7 @@
 
 <div id="wb-skus" th:fragment="skus">
     <p class="lg-text-muted lg-small" th:if="${sidebar.moreBefore()}" th:text="#{wb.page.more.before}"></p>
-    <ul class="lg-plain">
+    <ul class="lg-plain wb-skus">
         <li th:each="row : ${sidebar.rows()}">
             <a class="wb-sku" data-switch th:classappend="${row.child()} ? 'wb-sku--child'" th:href="@{/console/workbench/{id}(id=${row.id()})} + ${sidebar.query()}"
                th:attr="data-listing=${row.id()},aria-current=${row.current()} ? 'page'">

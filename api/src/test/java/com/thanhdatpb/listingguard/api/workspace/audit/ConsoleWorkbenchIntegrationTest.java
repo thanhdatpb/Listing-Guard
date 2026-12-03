@@ -72,7 +72,7 @@ class ConsoleWorkbenchIntegrationTest extends AuditIntegrationBase {
         assertThat(page.getStatus()).isEqualTo(200);
         assertThat(page.getHeader("Cache-Control")).isEqualTo("no-store");
         assertThat(page.getContentAsString()).contains("id=\"wb-sidebar\"", "id=\"wb-form\"", "id=\"wb-audit\"", "id=\"wb-marks\"", "data-input=",
-                "WB-01", "WB-02", "/console/vendor/alpine/cdn.min.js", "id=\"wb-save\"").doesNotContain("??wb.", "hx-swap-oob");
+                "WB-01", "WB-02", "/console/vendor/alpine/cdn.min.js", "id=\"wb-save\"", "id=\"console-working\"").doesNotContain("??wb.", "hx-swap-oob");
         assertThat(send(get("/console/vendor/alpine/cdn.min.js").with(signedIn(b.team().admin()))).getStatus()).isEqualTo(200);
     }
 

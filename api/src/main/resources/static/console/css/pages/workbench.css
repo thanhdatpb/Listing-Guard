@@ -4,8 +4,8 @@
   .wb-body { display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
   .wb { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .wb-bar { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--border); background: var(--surface-1); }
-  .wb-bar__list { display: none; }
-  .wb-bar__end { display: flex; align-items: center; gap: var(--space-3); margin-left: auto; }
+  .wb-bar__end { display: flex; align-items: center; gap: var(--space-3); margin-left: auto; min-width: 0; white-space: nowrap; }
+  .wb-bar__who { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
   .wb-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; overflow-x: auto; }
   .wb-top__sku { margin: 0; font-size: 15px; line-height: 20px; }
   .wb-top__account { overflow: hidden; text-overflow: ellipsis; }
@@ -17,7 +17,6 @@
   .wb-side { border-right: 1px solid var(--border); background: var(--surface-1); }
   .wb-audit { border-left: 1px solid var(--border); }
   @media (max-width: 1099px) {
-    .wb-bar__list { display: inline-flex; }
     .wb-bar__who { display: none; }
     .wb-grid { grid-template-columns: minmax(0, 1fr) 340px; }
     .wb-side { display: none; }
@@ -27,7 +26,8 @@
   }
   @media (max-width: 799px) {
     .wb-body { height: auto; overflow: auto; }
-    .wb-bar { flex-wrap: wrap; }
+    .wb-bar { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+    .wb-top { flex-wrap: wrap; overflow: visible; }
     .wb-grid, .wb-grid[data-drawer="true"] { display: block; }
     .wb-grid[data-drawer="true"] .wb-audit { display: block; }
     .wb-audit { border-left: 0; border-top: 1px solid var(--border); }
@@ -36,6 +36,10 @@
 
 @layer components {
   [x-cloak] { display: none; }
+  /* in this layer, after the button it hides: a rule of the layout layer would lose to the button's own display */
+  .wb-bar__list { display: none; }
+  @media (max-width: 1099px) { .wb-bar__list { display: inline-flex; } }
+  .wb-skus { list-style: none; margin: 0; padding: 0; }
   .wb-search { margin-bottom: var(--space-2); }
   .wb-side__scope { margin: 0 0 var(--space-2); }
   .wb-sku { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--ink); text-decoration: none; }
