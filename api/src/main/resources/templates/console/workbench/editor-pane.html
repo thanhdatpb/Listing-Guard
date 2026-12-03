@@ -14,6 +14,7 @@
     <button type="submit" form="wb-form" class="lg-btn lg-btn--primary lg-btn--small" id="wb-save" th:if="${can.edit()}" th:text="#{workspace.edit.save}"></button>
     <button type="button" class="lg-btn lg-btn--small" id="wb-test" data-check th:if="${can.check()}" th:text="#{workspace.page.check}"></button>
     <a class="lg-btn lg-btn--link" th:href="@{/console/workspace/listings/{id}(id=${top.id()})} + ${top.listQuery()}" th:text="#{wb.page.detail}"></a>
+    <a class="lg-btn lg-btn--link" id="wb-pictures" th:if="${audit.ocr().state().code() != 'unavailable'}" th:href="@{/console/workspace/listings/{id}/assets(id=${top.id()})}" th:text="#{wb.page.pictures}"></a>
 </div>
 
 <section id="wb-editor" th:fragment="editor" th:attr="hx-swap-oob=${oob} ? 'true',aria-label=#{wb.page.editor.aria}">
