@@ -99,6 +99,11 @@ services:
       LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES:-20MB}
       LISTING_GUARD_WORKSPACE_IMPORT_MAX_ROWS: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_ROWS:-10000}
       LISTING_GUARD_WORKSPACE_HISTORY_KEEP: ${LISTING_GUARD_WORKSPACE_HISTORY_KEEP:-20}
+      # The images of a listing (ADR-081 §1.4): off by default. With it on, LOCAL_DIR must be a folder on a volume that lives as long as the data (the container's own
+      # disk is lost at a rebuild) and that uid 10001 can write, e.g. add `- ./data/assets:/data/assets` to this service's volumes and set LOCAL_DIR=/data/assets.
+      # The folder is not in pg_dump: back it up with the database (docs/deploy-readiness.md).
+      LISTING_GUARD_WORKSPACE_ASSETS_ENABLED: ${LISTING_GUARD_WORKSPACE_ASSETS_ENABLED:-false}
+      LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR: ${LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR:-}
       # Who may import: empty is ADMIN in the workspace console mode and ADMIN,MEMBER in the classic one (ADR-064).
       LISTING_GUARD_WORKSPACE_IMPORT_ROLES: ${LISTING_GUARD_WORKSPACE_IMPORT_ROLES:-}
       LISTING_GUARD_WORKSPACE_BLOCK_ON_ERROR: ${LISTING_GUARD_WORKSPACE_BLOCK_ON_ERROR:-true}

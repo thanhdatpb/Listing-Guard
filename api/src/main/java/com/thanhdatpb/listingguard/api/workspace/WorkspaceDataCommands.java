@@ -70,6 +70,14 @@ public class WorkspaceDataCommands {
         }
     }
 
+    /** The image store (ADR-081 §1.4); absent while {@code listing-guard.workspace.assets.enabled} is false. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.asset.AssetStore> assetStore;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAssetStore(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.asset.AssetStore> store) {
+        this.assetStore = store;
+    }
+
     /** The workspace tables in delete order (children first). */
     public static final List<String> TABLES = List.of(
             // ADR-077 (V72): what was sent and the false positives before the alerts, the alerts before their groups, all before the listings and the projects
@@ -82,7 +90,9 @@ public class WorkspaceDataCommands {
             // ADR-073 (V70): the rows of the bulk fixes before the runs, both before the listings and the projects (the history and the saves are set null)
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
-            "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
+            "workspace_family_save", "workspace_family_pref", "workspace_listing_history",
+            // ADR-081 (V75): the images of a listing, before the listing; `purge` also deletes their objects from the store
+            "workspace_listing_asset", "workspace_customization", "workspace_listing",
             "workspace_export_log",
             // ADR-071 (V68): the requirements of a template point at the template, the events and the rows before the set
             "workspace_template_requirement_event", "workspace_template_requirement", "workspace_template_requirement_set",
@@ -233,13 +243,44 @@ public class WorkspaceDataCommands {
             throw new IllegalArgumentException("The confirmation code does not fit the current data (it changes with every count). "
                     + "Run the command without --confirm to see the counts and the new code.");
         }
+        List<String> objects = new ArrayList<>();
         transaction.executeWithoutResult(status -> {
+            objects.addAll(jdbc.queryForList("SELECT object_key FROM workspace_listing_asset WHERE client_id = ? AND storage = 'LOCAL'", String.class,
+                    client.getId()));
             for (String table : TABLES) {
                 jdbc.update("DELETE FROM " + table + " WHERE client_id = ?", client.getId());
             }
         });
         log.info("Workspace data of client {} purged: {}", client.getId(), counts);
         out.println("Deleted " + total + " rows of client " + client.getId() + ".");
+        purgeObjects(client, objects);
+    }
+
+    /** The images of the client's rows (ADR-081 §1.4): the rows are gone, so the objects go too, after the commit. A key that is not there is not an error. */
+    private void purgeObjects(Client client, List<String> keys) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        com.thanhdatpb.listingguard.api.workspace.asset.AssetStore store = assetStore == null ? null : assetStore.getIfAvailable();
+        if (store == null) {
+            out.println("WARNING: " + keys.size() + " image files of client " + client.getId() + " were NOT deleted: the image store is off here "
+                    + "(listing-guard.workspace.assets.enabled is false) and the rows that named them are gone: delete the folder <local-dir>/"
+                    + client.getId() + " by hand, or run the command with the image store on next time.");
+            return;
+        }
+        int deleted = 0;
+        int failed = 0;
+        for (String key : keys) {
+            try {
+                if (store.delete(key)) {
+                    deleted++;
+                }
+            } catch (IOException | RuntimeException e) {
+                failed++;
+            }
+        }
+        log.info("Image files of client {} deleted: {} of {} (failed: {}).", client.getId(), deleted, keys.size(), failed);
+        out.println("Deleted " + deleted + " image files of client " + client.getId() + (failed == 0 ? "." : "; " + failed + " could not be deleted, check the folder."));
     }
 
     // ------------------------------------------------------------------ export

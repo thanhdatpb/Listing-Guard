@@ -30,6 +30,16 @@ listing-guard:
     import-max-bytes: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES:20MB}
     import-max-rows: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_ROWS:10000}
     history-keep: ${LISTING_GUARD_WORKSPACE_HISTORY_KEEP:20}
+    # ADR-081 §1.4: the mockup and design images of a listing, in a local folder. Off by default: no bean, no path (404), the table of V75 stays empty. With it on,
+    # local-dir must name a folder the application can write; it is NOT in pg_dump, so back it up with the database (docs/deploy-readiness.md). max-bytes must stay
+    # below spring.servlet.multipart.max-file-size (the application refuses to start otherwise).
+    assets:
+      enabled: ${LISTING_GUARD_WORKSPACE_ASSETS_ENABLED:false}
+      local-dir: ${LISTING_GUARD_WORKSPACE_ASSETS_LOCAL_DIR:}
+      max-bytes: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_BYTES:10MB}
+      max-pixels: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PIXELS:25000000}
+      max-per-listing: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING:20}
+      decode-concurrency: ${LISTING_GUARD_WORKSPACE_ASSETS_DECODE_CONCURRENCY:2}
     # ADR-062, adjusted by ADR-063: a listing the background audit calls an error (an ERROR of the rules or a HIGH trademark risk), has not checked, or whose
     # trademark part did not run for a cause that may pass (a catalog being loaded, a failed rule) cannot go from draft to "ready to export" nor be exported
     # until an ADMIN opens the block with a reason. A client with no trademark set-up is not held back and its listings are said to be unchecked for trademark.
