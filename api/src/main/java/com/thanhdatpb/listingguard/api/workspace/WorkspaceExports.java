@@ -446,7 +446,7 @@ public class WorkspaceExports {
                 boolean[] numeric = numericColumns(template);
                 List<List<SheetCell>> rows = new ArrayList<>();
                 for (Listing l : ordered) {
-                    rows.add(cells(template, plan.customData.containsKey(l.id()) ? plan.customData.get(l.id()) : l.data(), numeric));
+                    rows.add(cells(template, exportData(plan, template, l), numeric));
                 }
                 replacedCells = SheetWriter.replacedCells(template.headerRows(), rows);
             }
@@ -516,7 +516,7 @@ public class WorkspaceExports {
             Map<String, Integer> wrong = new LinkedHashMap<>();
             int listingsWrong = 0;
             for (Listing l : ordered) {
-                Map<String, String> data = plan.customData.containsKey(l.id()) ? plan.customData.get(l.id()) : l.data();
+                Map<String, String> data = exportData(plan, template, l);
                 String value = data.get(column.key());
                 if (value != null && !SheetValidations.invalid(allowed, List.of(value)).isEmpty()) {
                     listingsWrong++;
@@ -532,6 +532,27 @@ public class WorkspaceExports {
     }
 
     // ------------------------------------------------------------------ the rows
+
+    private static Map<String, String> exportData(Plan plan, Template template, Listing listing) {
+        Map<String, String> custom = plan.customData.get(listing.id());
+        if (custom != null) {
+            return custom;
+        }
+        for (TemplateColumn column : template.columns()) {
+            String key = column.key();
+            if ("marketplace_item_id".equals(template.mapping().targets().get(key))) {
+                Map<String, String> data = new LinkedHashMap<>(listing.data());
+                String itemId = listing.marketplaceState().itemId();
+                if (itemId == null) {
+                    data.remove(key);
+                } else {
+                    data.put(key, itemId);
+                }
+                return data;
+            }
+        }
+        return listing.data();
+    }
 
     /** The cells of one listing in the order of the template's columns. */
     static List<SheetCell> cells(Template template, Map<String, String> data, boolean[] numeric) {
@@ -629,7 +650,7 @@ public class WorkspaceExports {
             boolean[] numeric = numericColumns(template);
             List<List<SheetCell>> rows = new ArrayList<>(going.size());
             for (Listing l : going) {
-                rows.add(cells(template, plan.customData.containsKey(l.id()) ? plan.customData.get(l.id()) : l.data(), numeric));
+                rows.add(cells(template, exportData(plan, template, l), numeric));
             }
             OutputFormat format;
             String encodingCode = null;
@@ -778,7 +799,7 @@ public class WorkspaceExports {
             return new PostOutcome(PostResult.BLOCKED, verdict.blocks());
         }
         listings.lockAccount(l.accountId());
-        if (review != null ? !listings.exportApproved(actor.clientId(), id, true, l.version(), actor.accountId())
+        if (review != null ? !listings.exportApproved(actor.clientId(), id, true, l.version(), actor.accountId(), false)
                 : !listings.release(actor.clientId(), id, ListingStatus.LIVE, l.version(), actor.accountId())) {
             return new PostOutcome(PostResult.CONFLICT, Set.of());
         }

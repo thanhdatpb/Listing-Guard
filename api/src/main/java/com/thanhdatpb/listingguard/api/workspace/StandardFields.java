@@ -25,7 +25,7 @@ final class StandardFields {
     }
 
     /** What a row says: the standard fields and the few values that name or relate the row. */
-    record Built(String sku, String parentSku, ListingRole explicitRole, String ownerEmail, ObjectNode fields) {
+    record Built(String sku, String parentSku, ListingRole explicitRole, String ownerEmail, String marketplaceItemId, ObjectNode fields) {
 
         String title() {
             return fields.hasNonNull("title") ? fields.get("title").asText() : null;
@@ -50,6 +50,7 @@ final class StandardFields {
         String sku = "";
         String parentSku = "";
         String owner = "";
+        String marketplaceItemId = null;
         ListingRole role = null;
         for (ColumnUse column : columns) {
             if (column.target() == null || column.target().isEmpty()) {
@@ -62,6 +63,7 @@ final class StandardFields {
             }
             switch (target.kind()) {
                 case SKU -> sku = value;
+                case MARKETPLACE_ITEM_ID -> marketplaceItemId = value;
                 case PARENT_SKU -> parentSku = value;
                 case OWNER -> owner = value.toLowerCase(Locale.ROOT);
                 case PARENT_CHILD -> {
@@ -115,6 +117,6 @@ final class StandardFields {
         if (!attributes.isEmpty()) {
             fields.set("attributes", attributes);
         }
-        return new Built(sku, parentSku, role, owner, fields);
+        return new Built(sku, parentSku, role, owner, marketplaceItemId, fields);
     }
 }

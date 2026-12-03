@@ -19,6 +19,9 @@ targets:
   - key: sku
     kind: SKU
     names: [sku, sellersku, itemsku, masku, mahang, masanpham, id]
+  - key: marketplace_item_id
+    kind: MARKETPLACE_ITEM_ID
+    names: [asin, marketplaceitemid, listingid]
   - key: parent_sku
     kind: PARENT_SKU
     names: [parentsku, skucha, macha, parent]

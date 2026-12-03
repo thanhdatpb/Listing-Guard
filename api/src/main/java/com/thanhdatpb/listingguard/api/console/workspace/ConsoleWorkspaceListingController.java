@@ -26,6 +26,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
@@ -351,6 +352,12 @@ public class ConsoleWorkspaceListingController {
         model.addAttribute("groups", groups);
         model.addAttribute("passthrough", passthrough);
         model.addAttribute("canEdit", canEdit);
+        Map<LiveStatus, String> liveStatusLabels = new java.util.EnumMap<>(LiveStatus.class);
+        for (LiveStatus value : LiveStatus.values()) {
+            liveStatusLabels.put(value, messages.get("workspace.live_status." + value.name().toLowerCase(java.util.Locale.ROOT)));
+        }
+        model.addAttribute("liveStatusLabels", liveStatusLabels);
+        model.addAttribute("liveStatusLabel", liveStatusLabels.get(listing.marketplaceState().liveStatus()));
         model.addAttribute("canClone", access.can(actor, Operation.IMPORT, listing.accountId(), null));
         model.addAttribute("admin", access.canOpenGate(actor, listing.accountId()));
         model.addAttribute("error", error != null ? error : model.getAttribute("error"));
@@ -528,6 +535,44 @@ public class ConsoleWorkspaceListingController {
             fill(model, actor, listing, account, typed, new WorkspaceLabels(messages).error(e.code()), null, null, params);
             return "console/workspace-listing";
         }
+    }
+
+    @PostMapping("/listings/{id}/marketplace-state")
+    public String saveMarketplaceState(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id,
+                                       @RequestParam Map<String, String> params, RedirectAttributes redirect, HttpServletResponse response) {
+        noStore(response);
+        Actor actor = actor(user);
+        Listing listing = access.listing(actor, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        SellerAccount account = access.account(actor, listing.accountId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!shows(listing, account)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (!params.keySet().containsAll(Set.of("marketplaceItemId", "storeAccountName", "liveStatus"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        String value = params.get("liveStatus");
+        LiveStatus liveStatus;
+        try {
+            liveStatus = value.isEmpty() ? null : LiveStatus.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        try {
+            editor.saveMarketplaceState(actor, id, version(params), params.get("marketplaceItemId"), params.get("storeAccountName"), liveStatus);
+        } catch (ListingEditor.VersionConflict e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        } catch (WorkspaceException e) {
+            throw new ResponseStatusException(switch (e.code()) {
+                case "forbidden" -> HttpStatus.FORBIDDEN;
+                case "listing.unknown" -> HttpStatus.NOT_FOUND;
+                default -> HttpStatus.UNPROCESSABLE_ENTITY;
+            });
+        }
+        redirect.addFlashAttribute("notice", messages.get("workspace.marketplace.saved"));
+        return "redirect:/console/workspace/listings/" + id + listQuery(params);
     }
 
     private static long version(Map<String, String> params) {

@@ -2,6 +2,8 @@ package com.thanhdatpb.listingguard.api.workspace;
 
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.ListingFilter;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.MarketplaceState;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.ListingSummary;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Page;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
@@ -38,7 +40,8 @@ public class WorkspaceListings {
     public static final int PAGE_SIZE = 50;
 
     private static final String COLUMNS = "id, client_id, account_id, template_id, sku, parent_sku, role, title, data::text AS data, "
-            + "fields::text AS fields, content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at, deleted_at";
+            + "fields::text AS fields, content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at, deleted_at, "
+            + "marketplace_item_id, store_account_name, live_status, live_status_at";
 
     /** What an import needs to know of a listing that exists. */
     public record Existing(UUID id, UUID templateId, String contentHash, UUID ownerAccountId, long version, String role) {
@@ -67,7 +70,13 @@ public class WorkspaceListings {
                 rs.getObject("owner_account_id", UUID.class), ListingStatus.valueOf(rs.getString("status")),
                 ListingSource.valueOf(rs.getString("source")), rs.getObject("cloned_from", UUID.class), rs.getLong("version"),
                 instant(rs.getObject("created_at", OffsetDateTime.class)), instant(rs.getObject("updated_at", OffsetDateTime.class)),
-                instant(rs.getObject("deleted_at", OffsetDateTime.class)));
+                instant(rs.getObject("deleted_at", OffsetDateTime.class)),
+                new MarketplaceState(rs.getString("marketplace_item_id"), rs.getString("store_account_name"),
+                        liveStatus(rs.getString("live_status")), instant(rs.getObject("live_status_at", OffsetDateTime.class))));
+    }
+
+    private static LiveStatus liveStatus(String value) {
+        return value == null ? null : LiveStatus.valueOf(value);
     }
 
     private static Instant instant(OffsetDateTime time) {
@@ -149,8 +158,8 @@ public class WorkspaceListings {
         }
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.batchUpdate("INSERT INTO workspace_listing (id, client_id, account_id, template_id, sku, parent_sku, role, title, data, fields, "
-                + "content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, 0, ?, ?)", writes, 500, (ps, w) -> {
+                + "content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at, marketplace_item_id) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, 0, ?, ?, ?)", writes, 500, (ps, w) -> {
             Listing l = w.state();
             int i = 1;
             ps.setObject(i++, w.id());
@@ -169,7 +178,8 @@ public class WorkspaceListings {
             ps.setString(i++, l.source().name());
             ps.setObject(i++, l.clonedFrom());
             ps.setTimestamp(i++, now);
-            ps.setTimestamp(i, now);
+            ps.setTimestamp(i++, now);
+            ps.setString(i, l.marketplaceState().itemId());
         });
         writeHistory(clientId, writes, w -> 0L);
     }
@@ -184,7 +194,7 @@ public class WorkspaceListings {
         }
         Timestamp now = Timestamp.from(clock.instant());
         int[][] counts = jdbc.batchUpdate("UPDATE workspace_listing SET template_id = ?, parent_sku = ?, role = ?, title = ?, data = ?::jsonb, "
-                + "fields = ?::jsonb, content_hash = ?, owner_account_id = ?, version = version + 1, updated_at = ? "
+                + "fields = ?::jsonb, content_hash = ?, owner_account_id = ?, marketplace_item_id = COALESCE(?, marketplace_item_id), version = version + 1, updated_at = ? "
                 + "WHERE id = ? AND client_id = ? AND version = ? AND deleted_at IS NULL", writes, 500, (ps, w) -> {
             Listing l = w.state();
             int i = 1;
@@ -196,6 +206,7 @@ public class WorkspaceListings {
             ps.setString(i++, json.write(l.fields()));
             ps.setString(i++, l.contentHash());
             ps.setObject(i++, l.ownerAccountId());
+            ps.setString(i++, l.marketplaceState().itemId());
             ps.setTimestamp(i++, now);
             ps.setObject(i++, w.id());
             ps.setObject(i++, clientId);
@@ -750,8 +761,10 @@ public class WorkspaceListings {
     public boolean release(UUID clientId, UUID listingId, ListingStatus to, long expectedVersion, UUID changedBy) {
         Timestamp now = Timestamp.from(clock.instant());
         int changed = jdbc.update("UPDATE workspace_listing SET status = ?, exported_at = ?, exported_hash = content_hash, version = version + 1, "
-                + "updated_at = ? WHERE id = ? "
-                + "AND client_id = ? AND version = ? AND status = 'READY_TO_EXPORT' AND deleted_at IS NULL", to.name(), now, now, listingId,
+                + "updated_at = ?, live_status = CASE WHEN ? THEN 'EXPORTED' ELSE live_status END, "
+                + "live_status_at = CASE WHEN ? THEN ? ELSE live_status_at END WHERE id = ? "
+                + "AND client_id = ? AND version = ? AND status = 'READY_TO_EXPORT' AND deleted_at IS NULL",
+                to.name(), now, now, to == ListingStatus.EXPORTED, to == ListingStatus.EXPORTED, now, listingId,
                 clientId, expectedVersion);
         if (changed == 1) {
             snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
@@ -1070,8 +1083,9 @@ public class WorkspaceListings {
     public boolean exportRow(UUID clientId, UUID listingId, ListingStatus to, long expectedVersion, UUID changedBy) {
         Timestamp now = Timestamp.from(clock.instant());
         int changed = jdbc.update("UPDATE workspace_listing SET status = CASE WHEN status = 'READY_TO_EXPORT' THEN ? ELSE status END, exported_at = ?, "
-                + "exported_hash = content_hash, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
-                + "AND status IN ('READY_TO_EXPORT', 'EXPORTED', 'LIVE') AND deleted_at IS NULL", to.name(), now, now, listingId, clientId, expectedVersion);
+                + "exported_hash = content_hash, version = version + 1, updated_at = ?, live_status = 'EXPORTED', live_status_at = ? "
+                + "WHERE id = ? AND client_id = ? AND version = ? AND status IN ('READY_TO_EXPORT', 'EXPORTED', 'LIVE') AND deleted_at IS NULL",
+                to.name(), now, now, now, listingId, clientId, expectedVersion);
         if (changed == 1) {
             snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
         }
@@ -1084,12 +1098,32 @@ public class WorkspaceListings {
      * approve. Guarded by the version; records an EXPORT entry. False when it is not approved or changed meanwhile.
      */
     public boolean exportApproved(UUID clientId, UUID listingId, boolean approvedOnly, long expectedVersion, UUID changedBy) {
+        return exportApproved(clientId, listingId, approvedOnly, expectedVersion, changedBy, true);
+    }
+
+    boolean exportApproved(UUID clientId, UUID listingId, boolean approvedOnly, long expectedVersion, UUID changedBy, boolean fileExport) {
         Timestamp now = Timestamp.from(clock.instant());
-        int changed = jdbc.update("UPDATE workspace_listing SET exported_at = ?, exported_hash = content_hash, version = version + 1, updated_at = ? WHERE id = ? "
-                + "AND client_id = ? AND version = ? AND deleted_at IS NULL" + (approvedOnly ? " AND approved_hash = content_hash" : ""), now, now, listingId, clientId,
-                expectedVersion);
+        int changed = jdbc.update("UPDATE workspace_listing SET exported_at = ?, exported_hash = content_hash, version = version + 1, updated_at = ?, "
+                + "live_status = CASE WHEN ? THEN 'EXPORTED' ELSE live_status END, live_status_at = CASE WHEN ? THEN ? ELSE live_status_at END "
+                + "WHERE id = ? AND client_id = ? AND version = ? AND deleted_at IS NULL" + (approvedOnly ? " AND approved_hash = content_hash" : ""),
+                now, now, fileExport, fileExport, now, listingId, clientId, expectedVersion);
         if (changed == 1) {
             snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
+        }
+        return changed == 1;
+    }
+
+    /** Saves manually entered marketplace metadata while the caller holds the account lock. */
+    boolean updateMarketplaceState(Listing listing, String itemId, String storeName, LiveStatus status, UUID changedBy) {
+        Timestamp now = Timestamp.from(clock.instant());
+        String value = status == null ? null : status.name();
+        int changed = jdbc.update("UPDATE workspace_listing SET marketplace_item_id = ?, store_account_name = ?, "
+                + "live_status_at = CASE WHEN ?::text IS NULL THEN NULL WHEN live_status IS DISTINCT FROM ? THEN ? ELSE live_status_at END, "
+                + "live_status = ?, version = version + 1, updated_at = ? "
+                + "WHERE id = ? AND client_id = ? AND account_id = ? AND version = ? AND deleted_at IS NULL",
+                itemId, storeName, value, value, now, value, now, listing.id(), listing.clientId(), listing.accountId(), listing.version());
+        if (changed == 1) {
+            snapshot(listing.clientId(), listing.id(), ChangeKind.EDIT, changedBy);
         }
         return changed == 1;
     }

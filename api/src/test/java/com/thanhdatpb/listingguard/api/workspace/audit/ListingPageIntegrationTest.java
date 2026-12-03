@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -166,4 +167,57 @@ class ListingPageIntegrationTest extends ListingPageBase {
         assertThat(neighbours).contains("id=\"listing-next\"");
         assertThat(status(w.seller(), "/console/workspace/listings/" + a.id() + "?project=" + w.beta().id() + "&nav=1")).as("a project the person does not see").isEqualTo(404);
     }
+    @Test
+    void marketplaceMetadataHasTheListingEditPermissionsAndDoesNotChangeWorkflowStatus() throws Exception {
+        World w = world();
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "MUG-SYNC", "Mug", "Plain.", "gift");
+        String path = "/console/workspace/listings/" + listing.id();
+        assertThat(page(w.seller(), path)).contains("listing-marketplace-form").doesNotContain("listing-status-mismatch");
+
+        assertThat(saveMarketplace(w.otherSeller(), path, "0", "LIVE")).isEqualTo(403);
+        assertThat(saveMarketplace(w.outsider(), path, "0", "LIVE")).isEqualTo(404);
+        assertThat(saveMarketplace(world().owner(), path, "0", "LIVE")).isEqualTo(404);
+        assertThat(saveMarketplace(w.seller(), path, "0", "INVALID")).isEqualTo(400);
+        assertThat(saveMarketplace(w.seller(), path, "0", "SUPPRESSED")).isEqualTo(302);
+        assertThat(saveMarketplace(w.seller(), path, "0", "LIVE")).isEqualTo(409);
+
+        Map<String, Object> state = jdbc.queryForMap("""
+                SELECT marketplace_item_id, store_account_name, live_status, live_status_at, status, content_hash, version
+                FROM workspace_listing WHERE client_id = ? AND id = ?
+                """, w.client(), listing.id());
+        assertThat(state).containsEntry("marketplace_item_id", "012345").containsEntry("store_account_name", "Sample store")
+                .containsEntry("live_status", "SUPPRESSED").containsEntry("status", "DRAFT")
+                .containsEntry("content_hash", listing.contentHash()).containsEntry("version", 1L);
+        assertThat(state.get("live_status_at")).isNotNull();
+        assertThat(page(w.seller(), path + "?lang=en")).contains("listing-status-mismatch", "Draft", "Suppressed", "Sample store");
+        assertThat(page(w.reviewer(), path + "?lang=vi")).contains("listing-status-mismatch", "Bị ẩn").doesNotContain("listing-marketplace-form");
+
+        assertThat(saveMarketplace(w.seller(), path, "1", "DRAFT")).isEqualTo(302);
+        assertThat(page(w.seller(), path)).doesNotContain("listing-status-mismatch");
+        assertThat(saveMarketplace(w.seller(), path, "2", "")).isEqualTo(302);
+        assertThat(jdbc.queryForMap("SELECT live_status, live_status_at FROM workspace_listing WHERE client_id = ? AND id = ?",
+                w.client(), listing.id())).containsEntry("live_status", null).containsEntry("live_status_at", null);
+    }
+
+    @Test
+    void v78AllowsUnknownMarketplaceStateAndEnforcesTheLiveStatusEnum() {
+        World w = world();
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "MUG-V78", "Mug", "Plain.", "gift");
+        assertThat(jdbc.queryForMap("""
+                SELECT marketplace_item_id, store_account_name, live_status, live_status_at, status
+                FROM workspace_listing WHERE client_id = ? AND id = ?
+                """, w.client(), listing.id())).containsEntry("marketplace_item_id", null).containsEntry("store_account_name", null)
+                .containsEntry("live_status", null).containsEntry("live_status_at", null).containsEntry("status", "DRAFT");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                "UPDATE workspace_listing SET live_status = 'READY_TO_EXPORT' WHERE client_id = ? AND id = ?", w.client(), listing.id()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_workspace_listing_live_status");
+    }
+
+    private int saveMarketplace(ConsoleAccount who, String path, String version, String status) throws Exception {
+        return mvc.perform(post(path + "/marketplace-state").with(signedIn(userOf(who))).with(csrf())
+                .param("version", version).param("marketplaceItemId", " 012345 ").param("storeAccountName", " Sample store ")
+                .param("liveStatus", status)).andReturn().getResponse().getStatus();
+    }
+
 }

@@ -26,6 +26,7 @@ public final class StandardTargets {
     public enum Kind {
         /** names the row; not a listing field */
         SKU,
+        MARKETPLACE_ITEM_ID,
         PARENT_SKU,
         /** {@code parent} / {@code child} */
         PARENT_CHILD,
