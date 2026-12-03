@@ -472,6 +472,20 @@ public class AlertStore {
                 DISMISSAL, clientId, alertId).stream().findFirst();
     }
 
+    /** The requests of these alerts that wait for an answer, by the id of the alert: one statement. */
+    public Map<UUID, Dismissal> waitingDismissals(UUID clientId, Collection<UUID> alertIds) {
+        if (alertIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Dismissal> waiting = new HashMap<>();
+        jdbc.query("SELECT * FROM workspace_alert_dismissal WHERE client_id = ? AND alert_id = ANY (?) AND confirmed_at IS NULL AND rejected_at IS NULL",
+                (PreparedStatementSetter) ps -> {
+                    ps.setObject(1, clientId);
+                    uuids(ps, 2, alertIds);
+                }, DISMISSAL).forEach(request -> waiting.put(request.alertId(), request));
+        return waiting;
+    }
+
     /** @return false when a request already waits */
     public boolean askDismissal(Dismissal d) {
         return jdbc.update("INSERT INTO workspace_alert_dismissal (id, client_id, project_id, alert_id, mark_norm, phrase_norm, level, reason, requested_by, "

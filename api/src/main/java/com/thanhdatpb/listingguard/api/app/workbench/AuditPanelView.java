@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.app.workbench;
 import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceListingController.GateView;
 import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
+import com.thanhdatpb.listingguard.api.feedback.FeedbackTarget;
 import com.thanhdatpb.listingguard.api.feedback.FindingFeedbackService;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews.StateView;
 import java.util.List;
@@ -27,7 +28,16 @@ import java.util.UUID;
  */
 public record AuditPanelView(FindingsPanel panel, boolean draft, StateView state, GateView gate, Nice nice, Ocr ocr, Coded duplicates,
                              Map<String, List<FindingsPanel.Entry>> fieldFindings, Map<Integer, Fix> fixes,
-                             Map<String, FindingFeedbackService.Mine> verdicts, UUID reader) {
+                             Map<String, FindingFeedbackService.Mine> verdicts, UUID reader, Map<String, Report> reports) {
+
+    /**
+     * "False positive" on one stored finding (ADR-081 §2.8). {@code state} is none (no open alert speaks of it: a report is only the reader's verdict), open (an
+     * alert does: a report needs a reason and asks a lead), waiting (asked, not answered) or dismissed (confirmed). {@code reported}: the reader already called it
+     * a false positive. {@code asked}: the reason of the request that waits. {@code decides}: whether the reader may answer it (a lead of the project or the
+     * owner, never the one who asked).
+     */
+    public record Report(FeedbackTarget target, boolean reported, Coded state, UUID alertId, String asked, boolean decides) {
+    }
 
     /** The Nice classes a trademark finding was lowered by, as the scan used them. {@code source} is PRODUCT_TYPE or PROJECT_DEFAULT. */
     public record Nice(List<Integer> classes, Coded source) {

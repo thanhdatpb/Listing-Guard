@@ -155,6 +155,7 @@ public class WorkbenchScreen {
     private final ObjectProvider<TrademarkCheckService> trademarks;
     private final ObjectProvider<ListingAssets> assets;
     private final DraftCheckLimiter limiter;
+    private final WorkbenchReports reports;
     private final OcrReader ocrReader;
     private final ListingEditor editor;
     private final ConsoleMessages messages;
@@ -167,7 +168,8 @@ public class WorkbenchScreen {
                            ListingStatusService statusService, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<AuditStore> auditStore,
                            ObjectProvider<DraftChecker> draftChecker, ObjectProvider<ListingAuditor> auditor,
                            ObjectProvider<WorkspaceFindingFeedback> feedback, ObjectProvider<TrademarkCheckService> trademarks, ObjectProvider<ListingAssets> assets, DraftCheckLimiter limiter,
-                           OcrReader ocrReader, ListingEditor editor, ConsoleMessages messages, WorkbenchProperties properties, Clock clock) {
+                           OcrReader ocrReader, ListingEditor editor, ConsoleMessages messages, WorkbenchProperties properties, Clock clock, WorkbenchReports reports) {
+        this.reports = reports;
         this.access = access;
         this.templates = templates;
         this.listings = listings;
@@ -374,8 +376,10 @@ public class WorkbenchScreen {
                 verdict.blocks().stream().map(parts::block).toList(), verdict.opened() == null ? null : verdict.opened().reason(), verdict.state());
         ListingAuditor.Env env = environment(s, new DraftChecker.Envs());
         Map<Integer, Fix> fixes = panel == null || panel.stale() || !s.canEdit() ? Map.of() : fixes(listing, panel, groups, FieldTexts.of(listing.fields()), env);
+        Map<String, FindingFeedbackService.Mine> mine = verdicts(s, panel, stored, found);
         return new AuditPanelView(panel, false, audit == null ? null : stored == null ? audit.none() : audit.state(stored.state()), gate, nice(s, env), ocr(s, env), duplicates(),
-                WorkbenchEditorParts.fieldFindings(panel), fixes, verdicts(s, panel, stored, found), s.actor().accountId());
+                WorkbenchEditorParts.fieldFindings(panel), fixes, mine, s.actor().accountId(),
+                reports.of(s.actor(), listing.id(), panel, stored == null ? null : stored.inputHash(), found, mine));
     }
 
     /** The reader's own verdicts on the findings of a stored, current result (ADR-068 §4b); none for a stale result. */
@@ -425,7 +429,7 @@ public class WorkbenchScreen {
             fixes = fixes(item.listing(), panel, built.groups(), item.texts(), env);
         }
         AuditPanelView view = new AuditPanelView(panel, true, panel == null ? null : audit.state(item.state()), null, nice(s, env), ocr(s, env), duplicates(),
-                WorkbenchEditorParts.fieldFindings(panel), fixes, Map.of(), s.actor().accountId());
+                WorkbenchEditorParts.fieldFindings(panel), fixes, Map.of(), s.actor().accountId(), Map.of());
         return new Live(view, marks, sig == null ? "" : sig, s.listing().id());
     }
 

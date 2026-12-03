@@ -306,7 +306,7 @@ function start(state, root) {
       window.location.assign(path.endsWith('/panes') ? path.slice(0, -'/panes'.length) : window.location.href);
       return;
     }
-    if ((path.endsWith('/duplicates') || path.endsWith('/ocr')) && about !== form()?.dataset.listing) {
+    if ((path.endsWith('/duplicates') || path.endsWith('/ocr') || path.includes('/feedback/')) && about !== form()?.dataset.listing) {
       event.detail.shouldSwap = false;
     } else if (path.endsWith('/live-check')) {
       if (about !== form()?.dataset.listing) {

@@ -247,6 +247,19 @@ public class AlertRecorder {
         return alert.subjectKind() == SubjectKind.CATALOG ? listing.trademarkRan() : listing.watchlistRan();
     }
 
+    /**
+     * The alert a finding of this source speaks for, as {@link #keyOf(Alert)} writes it; empty for a finding that raises none. A reader of the findings of one
+     * listing finds its alert with this, so that nothing else decides what a finding and an alert have in common.
+     */
+    public Optional<String> keyOf(Source source, UUID watchlistEntry, String mark) {
+        Candidate candidate = candidate(new Found(null, null, source, null, null, null, mark, null, null, watchlistEntry, false));
+        return candidate == null ? Optional.empty() : Optional.of(candidate.kind() + "|" + candidate.subject());
+    }
+
+    public static String keyOf(Alert alert) {
+        return alert.subjectKind() + "|" + alert.subject();
+    }
+
     private Candidate candidate(Found found) {
         if (found.source() == Source.WATCHLIST && found.watchlistEntry() != null && found.mark() != null) {
             return new Candidate(SubjectKind.WATCHLIST, found.watchlistEntry().toString(), cut(normalizer.normalizeMark(found.mark()), 400), found,

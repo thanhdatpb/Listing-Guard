@@ -74,6 +74,16 @@ public class WorkspaceFindingFeedback {
         }
         StoredFinding finding = audits.findings(actor.clientId(), listing.id()).stream()
                 .filter(f -> f.position() == target.position() && f.pack().equals(target.pack())).findFirst().orElseThrow(FindingNotFoundException::new);
+        return recordRead(actor, listing, account, audit, finding, verdict, note);
+    }
+
+    /**
+     * {@link #record} for a caller that has already read, as {@code actor}, the listing and its account through {@link WorkspaceAccess}, its latest audit and the
+     * finding of that audit: the same row, without reading them again.
+     *
+     * @throws InvalidFeedbackException the note is over the limit
+     */
+    public Stored recordRead(Actor actor, Listing listing, SellerAccount account, StoredAudit audit, StoredFinding finding, FeedbackVerdict verdict, String note) {
         String cleaned = FindingFeedbackService.cleanNote(note);
         // the rules of the clone comparison are not a marketplace's: the profile keys them under "ANY" (ADR-067), and so does this table
         String marketplace = "clone-leftover".equals(finding.pack()) ? "ANY" : account.marketplace().name();
