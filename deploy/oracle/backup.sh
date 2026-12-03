@@ -71,6 +71,22 @@ docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod exec -
 mv -- "$temporary_file" "$backup_file"
 trap - EXIT
 printf 'Created database backup: %s\n' "$backup_file"
+created=("$backup_file")
+
+# The pictures of stored listings (ADR-081) are files, not rows: while they are on, they are packed next to the dump. The dump is made first, so a
+# picture added in between is only an extra file.
+if [[ $(read_env LISTING_GUARD_WORKSPACE_ASSETS_ENABLED) == true ]]; then
+  assets_file=${backup_file%.dump}.assets.tar
+  temporary_file=$(mktemp "$BACKUP_DIR/.listing-guard-$timestamp.XXXXXX")
+  trap 'rm -f "$temporary_file"' EXIT
+  chmod 0600 "$temporary_file"
+  docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod run --rm --no-deps -T --entrypoint sh api \
+    -c 'tar -C "${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-/data/assets}" --exclude=./.tmp -cf - .' > "$temporary_file"
+  mv -- "$temporary_file" "$assets_file"
+  trap - EXIT
+  printf 'Created picture backup: %s\n' "$assets_file"
+  created+=("$assets_file")
+fi
 
 bucket=$(read_env BACKUP_S3_BUCKET)
 if [[ -n $bucket ]]; then
@@ -96,13 +112,15 @@ if [[ -n $bucket ]]; then
   prefix=${prefix#/}
   prefix=${prefix%/}
   prefix=${prefix:+$prefix/}$tier
-  destination="s3://$bucket/$prefix/$(basename -- "$backup_file")"
-  aws_args=(s3 cp "$backup_file" "$destination" --only-show-errors --region "$region")
-  if [[ -n $endpoint ]]; then
-    aws_args+=(--endpoint-url "$endpoint")
-  fi
-  AWS_ACCESS_KEY_ID=$access_key AWS_SECRET_ACCESS_KEY=$secret_key AWS_SESSION_TOKEN=$session_token \
-    AWS_DEFAULT_REGION=$region aws "${aws_args[@]}"
+  for file in "${created[@]}"; do
+    destination="s3://$bucket/$prefix/$(basename -- "$file")"
+    aws_args=(s3 cp "$file" "$destination" --only-show-errors --region "$region")
+    if [[ -n $endpoint ]]; then
+      aws_args+=(--endpoint-url "$endpoint")
+    fi
+    AWS_ACCESS_KEY_ID=$access_key AWS_SECRET_ACCESS_KEY=$secret_key AWS_SESSION_TOKEN=$session_token \
+      AWS_DEFAULT_REGION=$region aws "${aws_args[@]}"
+  done
   printf 'Uploaded backup to configured object storage.\n'
 fi
 
@@ -112,5 +130,6 @@ if (( ${#backups[@]} > retention )); then
   mapfile -t newest < <(printf '%s\n' "${backups[@]}" | sort -r)
   for old_backup in "${newest[@]:retention}"; do
     rm -- "$old_backup"
+    rm -f -- "${old_backup%.dump}.assets.tar"
   done
 fi

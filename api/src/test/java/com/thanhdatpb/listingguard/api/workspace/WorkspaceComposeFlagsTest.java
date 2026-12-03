@@ -34,8 +34,8 @@ class WorkspaceComposeFlagsTest {
     void theExampleSettingsNameEveryWorkspaceSwitchAndTheDemoAndThePilotTurnThePartsOn() throws IOException {
         for (String flag : flags()) {
             assertThat(read("deploy/env.prod.example")).as(flag).contains(flag + "=");
-            // the e-mails need SMTP: neither example turns them on
-            if (!flag.endsWith("_EMAIL_ENABLED")) {
+            // the e-mails need SMTP, and the pictures (ADR-081) a folder and its backup: neither example turns them on
+            if (!flag.endsWith("_EMAIL_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_ASSETS_ENABLED")) {
                 for (String file : List.of("deploy/env.demo-local.example", "deploy/env.pilot.example")) {
                     assertThat(read(file).lines()).as("%s turns on %s", file, flag).contains(flag + "=true");
                 }

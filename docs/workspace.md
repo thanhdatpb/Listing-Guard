@@ -1229,3 +1229,17 @@ demo catalog add-mark --mark=Vellumquist --status=registered|pending [--status-d
 
 Lệnh tạo một version catalog DEMO mới và trỏ workspace demo vào đó; API đang chạy tự rà lại sau tối đa một chu kỳ so ngữ cảnh. Lệnh từ chối mọi client
 không được đánh dấu demo và mọi catalog không phải DEMO; nó không đụng nhật ký activation. Các bước: [docs/demo.md](demo.md).
+
+## 27. Ảnh mockup và design của listing (ADR-081 §1.4)
+
+Cờ `listing-guard.workspace.assets.enabled` (mặc định `false`; cần workspace và console) cùng thư mục `listing-guard.workspace.assets.directory`. **Chưa có màn hình
+nào thêm hay xem ảnh**: bản này có kho (`ListingAssets`), bảng `workspace_listing_asset` (V79), dọn và xuất dữ liệu; màn Workbench dùng chúng ở bản sau.
+
+- Nhận JPEG, PNG theo nội dung file, tối đa 10 MB và 25 megapixel (kiểm từ phần đầu file, không giải mã); tối đa 20 ảnh mỗi listing; cùng một ảnh cùng loại không lưu hai lần.
+- Quyền như listing: thấy listing mới thấy ảnh, sửa được mới thêm và xoá. Không thấy là "không có".
+- File nằm ở `<thư mục>/<client>/<listing>/<ảnh>`: không SKU, không tên file người dùng. Ảnh được giữ nguyên từng byte, **gồm cả metadata EXIF** của file gốc.
+- Xoá ảnh: file bị xoá, dòng được đánh dấu đã xoá, chữ đã đọc bị bỏ. `workspace purge` xoá cả file; `workspace export` ghi `assets/` và `assets.json`. Client còn ảnh mà
+  job `admin` không có thư mục thì purge và export **từ chối**, không xoá gì.
+- **Ảnh không nằm trong `pg_dump`.** `deploy/oracle/backup.sh` gói thư mục thành `listing-guard-<giờ>.assets.tar` cạnh dump khi cờ đang `true`; `restore.sh` đổ lại khi thấy
+  file đó cạnh dump (thư mục bị làm rỗng trước). Tắt cờ thì lượt sao lưu không gói ảnh cũ nữa. Hai script **chưa được chạy trên server thật**.
+- Kho đối tượng (R2) làm sau (ADR-081, quyết định 4).

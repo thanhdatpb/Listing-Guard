@@ -25,6 +25,22 @@ public final class WorkspaceDataCommandsAccess {
         return new WorkspaceDataCommands(jdbc, clients, mapper, transaction, new PrintStream(new ByteArrayOutputStream())).export(client, folder.toString(), false);
     }
 
+    /** The export by a job that can reach the folder of the pictures (ADR-081). */
+    public static Path export(JdbcTemplate jdbc, ClientRepository clients, ObjectMapper mapper, TransactionTemplate transaction, Client client, Path folder,
+                              com.thanhdatpb.listingguard.api.workspace.assets.AssetStore assets) {
+        WorkspaceDataCommands data = new WorkspaceDataCommands(jdbc, clients, mapper, transaction, new PrintStream(new ByteArrayOutputStream()));
+        data.setAssetStore(assets);
+        return data.export(client, folder.toString(), false);
+    }
+
+    /** The purge by a job that can reach the folder of the pictures (ADR-081). */
+    public static void purge(JdbcTemplate jdbc, ClientRepository clients, ObjectMapper mapper, TransactionTemplate transaction, Client client,
+                             com.thanhdatpb.listingguard.api.workspace.assets.AssetStore assets) {
+        WorkspaceDataCommands data = new WorkspaceDataCommands(jdbc, clients, mapper, transaction, new PrintStream(new ByteArrayOutputStream()));
+        data.setAssetStore(assets);
+        data.purge(client, WorkspaceDataCommands.confirmationCode(client.getId(), data.counts(client.getId())));
+    }
+
     /** The purge of a client, with the confirmation code the command asks for. */
     public static void purge(JdbcTemplate jdbc, ClientRepository clients, ObjectMapper mapper, TransactionTemplate transaction, Client client) {
         WorkspaceDataCommands data = new WorkspaceDataCommands(jdbc, clients, mapper, transaction, new PrintStream(new ByteArrayOutputStream()));
