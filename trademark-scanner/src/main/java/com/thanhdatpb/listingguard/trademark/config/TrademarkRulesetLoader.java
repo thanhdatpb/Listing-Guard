@@ -102,6 +102,8 @@ public final class TrademarkRulesetLoader {
                 parseGenericWords(root.optionalSection("generic_words"), normalizer);
         TrademarkRuleset.SourceLinks sourceLinks = parseSourceLinks(root.optionalSection("source_links"));
 
+        NoiseReduction noise = parseNoiseReduction(root.optionalSection("noise_reduction"), normalizer);
+
         Section calibration = root.optionalSection("catalog_calibration");
         TrademarkRuleset.CatalogCalibration caps = null;
         if (calibration != null) {
@@ -124,7 +126,67 @@ public final class TrademarkRulesetLoader {
 
         return new TrademarkRuleset(packId, version, checkedAt, sha256(text), disclaimer, normalization, matching,
                 lexicon, order, exact, phrase, fuzzy, geo, colorContains, pureColor, productClasses, genericWords,
-                sourceLinks, caps);
+                sourceLinks, caps, noise);
+    }
+
+    private static NoiseReduction parseNoiseReduction(Section section, TextNormalizer normalizer) {
+        if (section == null) {
+            return NoiseReduction.NONE;
+        }
+        parseSource(section.section("source"));
+        String listVersion = section.text("list_version");
+        if (!listVersion.matches("[a-z0-9][a-z0-9._-]{0,63}")) {
+            throw new TrademarkRulesetException(section.path() + ".list_version must match [a-z0-9][a-z0-9._-]{0,63}");
+        }
+        String sha = section.text("list_sha256");
+        if (!sha.matches("[0-9a-f]{64}")) {
+            throw new TrademarkRulesetException(section.path() + ".list_sha256 must be 64 lower-case hex digits");
+        }
+        Set<String> protectedWords = new LinkedHashSet<>();
+        for (String entry : section.strings("protected_words", false)) {
+            List<String> tokens = normalizer.tokenTexts(entry);
+            if (tokens.size() != 1) {
+                throw new TrademarkRulesetException(section.path() + ".protected_words entry '" + entry + "' must be a single word");
+            }
+            if (!protectedWords.add(tokens.get(0))) {
+                throw new TrademarkRulesetException(section.path() + ".protected_words lists '" + entry + "' twice (after normalization)");
+            }
+        }
+        List<String> exempt = section.strings("exempt_fields", true);
+        for (String field : exempt) {
+            if (!TrademarkRuleset.SCANNABLE_FIELDS.contains(field)) {
+                throw new TrademarkRulesetException(section.path() + ".exempt_fields has unknown field '" + field + "'");
+            }
+        }
+        // ADR-082: a finding in these two fields is never lowered, whatever else the section says
+        if (!exempt.containsAll(List.of("brand", "shop_name"))) {
+            throw new TrademarkRulesetException(section.path() + ".exempt_fields must hold brand and shop_name");
+        }
+        Map<String, Map<String, List<Integer>>> byMarketplace = new LinkedHashMap<>();
+        Section table = section.section("template_product_types");
+        for (String marketplace : table.keys()) {
+            if (!marketplace.equals("amazon") && !marketplace.equals("etsy")) {
+                throw new TrademarkRulesetException(table.path() + " has unknown marketplace '" + marketplace + "' (amazon or etsy)");
+            }
+            Map<String, List<Integer>> types = new LinkedHashMap<>();
+            table.integerLists(marketplace, 1, 45).forEach((type, classes) -> {
+                if (types.put(NoiseReduction.upper(type), classes.stream().distinct().sorted().toList()) != null) {
+                    throw new TrademarkRulesetException(table.path() + "." + marketplace + " lists product type '" + type + "' twice");
+                }
+            });
+            byMarketplace.put(NoiseReduction.upper(marketplace), types);
+        }
+        table.finish();
+        Set<String> notePlaceholders = Set.of("mark", "mark_classes", "product_classes", "class_source", "from", "to");
+        String wordNote = template(section, "common_word_note", notePlaceholders);
+        String classNote = template(section, "out_of_class_note", notePlaceholders);
+        Section sources = section.section("class_sources");
+        String fromType = sources.text("product_type");
+        String fromDefault = sources.text("project_default");
+        sources.finish();
+        section.finish();
+        return new NoiseReduction(listVersion, sha, protectedWords, exempt, byMarketplace, wordNote, classNote, fromType,
+                fromDefault, Set.of());
     }
 
     private static TrademarkRuleset.CatalogCalibration.Cap parseCap(Section section, RiskLevel expected) {
