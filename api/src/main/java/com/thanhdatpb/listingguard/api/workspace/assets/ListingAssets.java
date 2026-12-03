@@ -57,6 +57,9 @@ public class ListingAssets {
 
     private static final Logger log = LoggerFactory.getLogger(ListingAssets.class);
 
+    /** The longest text the column keeps (V79). */
+    public static final int OCR_TEXT_MAX = 10_000;
+
     private static final String COLUMNS = "id, listing_id, kind, mime, bytes, width, height, position, sha256, created_at";
 
     private static final RowMapper<Asset> ASSET = (rs, n) -> new Asset(rs.getObject("id", UUID.class), rs.getObject("listing_id", UUID.class),
@@ -165,6 +168,40 @@ public class ListingAssets {
         return jdbc.query("SELECT mime FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND id = ? AND deleted_at IS NULL",
                         (rs, n) -> rs.getString("mime"), actor.clientId(), listingId, assetId).stream().findFirst()
                 .flatMap(mime -> store.read(new AssetStore.Key(actor.clientId(), listingId, assetId)).map(bytes -> new Content(mime, bytes)));
+    }
+
+    /** What the sidecar read on a picture (ADR-082 §2); {@code status} is DONE, EMPTY, INCOMPLETE or FAILED, null when the picture was never read. */
+    public record Reading(UUID assetId, Kind kind, int position, String status, String engine, String text) {
+    }
+
+    /**
+     * The pictures of a listing with the text read from each, in the order they were added, for the Workbench (ADR-081 §2.2): one statement. The caller has read the
+     * listing through {@link WorkspaceAccess#listing}, which asked who may see it; a listing of another client has no picture here.
+     */
+    public List<Reading> readings(Actor actor, Listing listing) {
+        if (!listing.clientId().equals(actor.clientId()) || listing.deletedAt() != null) {
+            return List.of();
+        }
+        return jdbc.query("SELECT id, kind, position, ocr_status, ocr_engine, ocr_text FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? "
+                + "AND deleted_at IS NULL ORDER BY position, created_at", (rs, n) -> new Reading(rs.getObject("id", UUID.class), Kind.valueOf(rs.getString("kind")),
+                rs.getInt("position"), rs.getString("ocr_status"), rs.getString("ocr_engine"), rs.getString("ocr_text")), actor.clientId(), listing.id());
+    }
+
+    /**
+     * Keeps what was read on a picture; the text is at most {@link #OCR_TEXT_MAX} characters (the column's) and is never logged.
+     *
+     * @throws AssetException the listing is not seen, is not editable by the person, or has no such picture
+     */
+    public void keepReading(Actor actor, UUID listingId, UUID assetId, String status, String engine, String text) {
+        editable(actor, listingId);
+        String kept = text == null ? null : text.length() > OCR_TEXT_MAX ? text.substring(0, OCR_TEXT_MAX) : text;
+        int changed = jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? AND listing_id = ? AND id = ? "
+                + "AND deleted_at IS NULL", status, engine == null ? null : engine.length() > 255 ? engine.substring(0, 255) : engine, kept, actor.clientId(),
+                listingId, assetId);
+        if (changed == 0) {
+            throw new AssetException(AssetException.Reason.NOT_FOUND);
+        }
+        log.info("Reading {} kept for asset {} of listing {} by account {}", status, assetId, listingId, actor.accountId());
     }
 
     /** Removes a picture: its object is deleted, its row stays marked as deleted, without the text read from it. */

@@ -151,6 +151,16 @@ public class TrademarkCheckService {
         return scanOnly(clientId, projectId, request, projectDefault);
     }
 
+    /**
+     * The Nice classes of a stored listing and where they came from (ADR-082 §1.2), by the one function the scan itself uses, so the source the panel names is the source the
+     * scan lowered by. Empty while the ruleset does not lower findings, or when neither the product type nor the project's default says what the product is.
+     */
+    public Optional<ListingClasses> listingClassesOf(CheckRequest request, Set<Integer> projectDefault) {
+        Normalizer normalizer = normalizers.get(request.marketplace());
+        Listing listing = normalizer.normalize(request.listing());
+        return listingClasses(normalizer.marketplace().toUpperCase(Locale.ROOT), listing, projectDefault);
+    }
+
     /** Whether the served ruleset lowers findings by ADR-082, so that the workspace keeps what it lowered to LOW. */
     public boolean reducesNoise() {
         return rulesets.ruleset().noise().declared();

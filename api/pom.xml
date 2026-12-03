@@ -19,6 +19,9 @@
         <!-- The console's one third-party script (ADR-034), served from the WebJar by ConsoleVendorResources, whose
              HTMX_VERSION must equal this (ConsoleVendorResourcesTest). -->
         <htmx.version>2.0.4</htmx.version>
+        <!-- The Workbench's second third-party script (ADR-081 §2.3, Đã quyết 6): the standard build of Alpine.js, from its WebJar, only while the Workbench is on.
+             WorkbenchVendorResources.ALPINE_VERSION must equal this (WorkbenchVendorResourcesTest). -->
+        <alpinejs.version>3.17.5</alpinejs.version>
     </properties>
 
     <dependencies>
@@ -92,6 +95,11 @@
             <groupId>org.webjars.npm</groupId>
             <artifactId>htmx.org</artifactId>
             <version>${htmx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>alpinejs</artifactId>
+            <version>${alpinejs.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.dataformat</groupId>
