@@ -53,6 +53,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @TestPropertySource(properties = {
         "listing-guard.workspace.projects.enabled=true",
         "listing-guard.workspace.alerts.mode=project",
+        "listing-guard.workspace.rule-profiles.enabled=true",
         "listing-guard.console.time-zone=Asia/Ho_Chi_Minh",
         "listing-guard.trademark.noise-reduction.enabled=true"
 })
@@ -88,6 +89,8 @@ class NoiseReductionAuditIntegrationTest extends ProjectAlertsBase {
 
     @Autowired
     ProjectService projects;
+    @Autowired
+    com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileService profiles;
     @Autowired
     TransactionTemplate transactions;
     @Autowired
@@ -152,6 +155,22 @@ class NoiseReductionAuditIntegrationTest extends ProjectAlertsBase {
         audit();
 
         assertThat(findingsOf(mug)).filteredOn(f -> f.get("mark") != null).isNotEmpty()
+                .allSatisfy(f -> assertThat(f).containsEntry("level", "high"));
+    }
+
+    @Test
+    void neitherTheAllowlistNorTheRuleProfileLowersAWatchedMark() {
+        World w = world();
+        setClasses(w, w.leadA(), "21");
+        serveCatalog(List.of("Garden"), List.of());
+        watch(w.team(), "Garden");
+        profiles.addAllowed(actorOf(w.leadA()), w.alpha().id(), "Garden", "synthetic: allowed in the catalog");
+        assertThatThrownBy(() -> profiles.setLevel(actorOf(w.leadA()), w.alpha().id(), "trademark-risk:ANY:watchlist_match", "INFO", "synthetic"))
+                .isInstanceOf(ProjectException.class).hasMessageContaining("rules.");
+        Listing mug = inAlpha(w, "A-1", "Soft garden mug for you", "LIVE");
+        audit();
+
+        assertThat(findingsOf(mug)).filteredOn(f -> "WATCHLIST".equals(f.get("source"))).isNotEmpty()
                 .allSatisfy(f -> assertThat(f).containsEntry("level", "high"));
     }
 

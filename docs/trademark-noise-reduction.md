@@ -13,6 +13,9 @@ Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-
 4. từ không đứng ở `brand`, `shop_name`, và không xuất hiện trong brand hay tên shop của listing;
 5. nhãn không nằm trong watchlist.
 
+**Watchlist là chặn cứng:** khi cờ bật, phát hiện watchlist luôn `HIGH`. File cài đặt watchlist (`listing-guard.trademark.watchlist.settings`) có `minimum_risk`
+thấp hơn `HIGH` thì api **từ chối khởi động**; allowlist và hồ sơ rule của project không bỏ qua hay hạ mục watchlist.
+
 Ngoài ra, nhãn ngoài Nice Class của listing hạ một bậc (ADR-009), kể cả cụm nhiều từ và khớp mờ; không áp ở `brand`, `shop_name`, không áp cho khớp watchlist. Phát hiện
 vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong panel, không tô, không chặn cổng, không mở cảnh báo. Cảnh báo đang mở mà phát hiện thành INFO được hệ thống
 đóng (`noise_reduction`), không gửi e-mail, không tính là đã xử lý trên bảng số liệu; nếu phát hiện trở lại HIGH/MEDIUM thì cảnh báo mở lại.
