@@ -1,3 +1,8 @@
+# Python (ai-sidecar, ADR-081)
+__pycache__/
+.pytest_cache/
+ai-sidecar/.venv/
+
 # Maven
 target/
 pom.xml.tag

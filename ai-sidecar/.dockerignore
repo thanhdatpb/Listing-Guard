@@ -1,0 +1,8 @@
+tests
+conftest.py
+requirements-test.*
+requirements.in
+README.md
+measure.py
+**/__pycache__
+.pytest_cache

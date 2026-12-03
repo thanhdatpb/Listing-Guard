@@ -51,6 +51,58 @@ jobs:
       - name: Java client SDK release jars
         run: ./mvnw -B -pl client -Prelease package -DskipTests
 
+  # The AI sidecar (ADR-081) is Python: its tests use fake engines and download no model.
+  ai-sidecar-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ai-sidecar
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the test dependencies
+        run: pip install --require-hashes -r requirements-test.lock
+
+      - name: Test
+        run: python -m pytest -q
+
+  # The sidecar image, models included (it downloads the pinned revisions). Built, not pushed; then started without any network.
+  ai-sidecar-image:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the AI sidecar image (linux/amd64, not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: ai-sidecar
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: listing-guard-ai-sidecar:ci
+
+      - name: Both models load without a network
+        run: |
+          docker run -d --name sidecar --network none listing-guard-ai-sidecar:ci
+          for attempt in $(seq 60); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' sidecar)
+            [ "$status" = healthy ] && exit 0
+            sleep 5
+          done
+          docker logs sidecar
+          exit 1
+
   # `./mvnw verify` never builds the Docker image, so a module the api needs but the Dockerfile does not copy (as happened with
   # listing-input-adapters) was found only when a release tag was pushed. Build the image the release workflow builds, for
   # linux/amd64 only (the arm64 build needs QEMU and stays in the release workflow), and push nothing. It runs on every pull

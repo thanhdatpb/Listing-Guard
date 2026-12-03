@@ -4,6 +4,15 @@ listing-guard:
   app:
     nav:
       enabled: ${LISTING_GUARD_APP_NAV_ENABLED:false}
+  # ADR-081: the AI sidecar (ai-sidecar/, Compose profile "ai"): OCR and 384-dimension embeddings on the internal network. An empty address (default) means
+  # there is none: no client and no embedding provider is built. Set it to http://ai-sidecar:8000 together with the profile. A sidecar that is down, slow or
+  # wrong makes the feature say it is not ready; no request is retried. The policy corpus keeps its own provider (listing-guard.embedding).
+  ai:
+    sidecar:
+      base-url: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:}
+      connect-timeout: 2s
+      embed-timeout: 10s
+      ocr-timeout: 30s
   demo:
     enabled: ${LISTING_GUARD_DEMO_ENABLED:false}
     client-name: ${LISTING_GUARD_DEMO_CLIENT_NAME:demo}

@@ -17,6 +17,7 @@ for service boundaries and [the release notes](docs/releases/v0.11.0.md) for dep
 | `api` | Spring Boot API, Thymeleaf/htmx Console, tenant-scoped persistence, quotas, jobs and migrations. |
 | `client`, `mcp-server` | Java SDK and read-only MCP tools. |
 | `contract-tools`, `hf-convert` | Contract comparison and an isolated catalog conversion job. |
+| `ai-sidecar/` | Optional Python service (OCR, embeddings; ADR-081), not a Maven module: Compose profile `ai`, internal network only, off unless `listing-guard.ai.sidecar.base-url` is set. No business rule, database or client in it. See [its README](ai-sidecar/README.md). |
 
 ## Stack
 

@@ -9,6 +9,8 @@
 *.md
 docs
 eval
+# the AI sidecar is its own image (ADR-081), built from its own folder
+ai-sidecar
 # runtime data of a deployment checkout: never part of the image, and a catalog or a dump can be gigabytes of build context
 backups
 logs

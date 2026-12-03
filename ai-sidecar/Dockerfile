@@ -1,0 +1,43 @@
+# The Listing Guard AI sidecar (ADR-081 §1): OCR and text embeddings. amd64; arm64 is not tested.
+# Everything the service needs is in the image; at run time it calls nothing outside.
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+
+# what OpenCV and Paddle load at run time
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /srv
+
+# every package is pinned with its hashes; the extra index serves the CPU build of torch
+COPY requirements.lock ./
+RUN pip install --no-cache-dir --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock
+
+# the pinned model revisions, in a layer that changes only when app/models.py does
+COPY app/__init__.py app/models.py ./app/
+COPY download_models.py ./
+RUN HF_HOME=/tmp/hf python download_models.py /models \
+    && rm -rf /tmp/hf /models/*/.cache download_models.py
+
+COPY app ./app
+
+RUN useradd --uid 10001 --create-home sidecar
+USER 10001
+
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    AI_SIDECAR_MODEL_ROOT=/models \
+    AI_SIDECAR_THREADS=2
+
+EXPOSE 8000
+
+# healthy only when both models are loaded
+HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=3 \
+    CMD ["python", "-c", "import json,sys,urllib.request as u; h=json.load(u.urlopen('http://127.0.0.1:8000/health', timeout=4)); sys.exit(0 if h['ocr']['ready'] and h['embed']['ready'] else 1)"]
+
+# one process: each model is held once; no access log
+CMD ["uvicorn", "app.main:production_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

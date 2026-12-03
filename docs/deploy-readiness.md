@@ -174,6 +174,7 @@ variable is missing (`:?`). Defaults below are the ones in `docker-compose.prod.
 | Experimental packs | `LISTING_GUARD_REVIEW_CASES_ENABLED`, `LISTING_GUARD_VERIFIED_CASES_ENABLED`, `LISTING_GUARD_ANALYZER_ENABLED` and `LISTING_GUARD_IMAGE_ENABLED` all false. The pilot sample also turns off Console Policy Changes and POD. |
 | HF converter (job options) | `--distinctiveness=distinctiveness-2026-12`, `--wordlist` unset, `--owner-columns` uses the shipped schema. The job resolves no remote sources by default. See the [catalog activation runbook](catalog-activation-runbook.md). |
 | Embeddings | `LISTING_GUARD_EMBEDDING_PROVIDER` none, `LISTING_GUARD_EMBEDDING_API_KEY` (secret; with provider `api` the API does not start while it is empty) |
+| AI sidecar (ADR-081; off) | `LISTING_GUARD_AI_SIDECAR_BASE_URL` empty (with the `ai` profile: `http://ai-sidecar:8000`), `AI_SIDECAR_MEM_LIMIT` 3g, `AI_SIDECAR_THREADS` 2. amd64 only. The image is built on the host and is not published (measured in the section "AI sidecar" at the end) |
 | LLM judge and rewrite (ADR-036, 037, `docs/llm.md`; off) | `LISTING_GUARD_LLM_ENABLED` false, `LISTING_GUARD_LLM_JUDGE_ENABLED` false, `LISTING_GUARD_LLM_JUDGE_PROMPT_VERSION` `trademark-judge-2026-11` (ADR-051; `trademark-judge-2026-12` adds an evidence pack, not measured with a real model), `LISTING_GUARD_LLM_REWRITE_ENABLED` false, `LISTING_GUARD_LLM_REWRITE_MAX_PER_HOUR` 20, `LISTING_GUARD_LLM_REWRITE_MAX_ROUNDS` 1 (1 to 3; ADR-050, more provider requests per press above 1), `LISTING_GUARD_LLM_GROQ_KEY`, `LISTING_GUARD_LLM_CLOUDFLARE_KEY`, `LISTING_GUARD_LLM_CLOUDFLARE_ACCOUNT_ID`, `LISTING_GUARD_LLM_GEMINI_KEY` (secrets, all empty); `LISTING_GUARD_LLM_<GROQ\|CLOUDFLARE\|GEMINI>_LISTING_TEXT_ALLOWED` false (a provider receives no listing text until set). With it on and no key the API does not start |
 | Policy monitor | `POLICY_MONITOR_STALE_DAYS` 90, `POLICY_MONITOR_KEEP_REPORTS` 12 |
 | Shared network | `LISTING_GUARD_SHARED_NETWORK`, only with `docker-compose.prod.shared-network.yml` |
@@ -979,3 +980,32 @@ Nhánh được đo hai lần. `main` (`d3a21ba6`) được đo một lần, tr�
 | hai chữ có trong nhiều tiêu đề (`Synthetic Amber`) | 45 | 51 |
 | hai ký tự (không dùng được chỉ mục trigram) | 173 | 179 |
 | không có kết quả | 8–9 | 9–10 |
+
+## AI sidecar (ADR-081): đo ngày 2026-12-03
+
+Dịch vụ tuỳ chọn của [ai-sidecar/](../ai-sidecar/README.md), profile `ai`, mặc định tắt. Đo trên máy phát triển amd64 (Windows 11,
+Docker Desktop, 12 CPU, VM 9,7 GiB), container giới hạn 3 GB, `AI_SIDECAR_THREADS=2`, chạy với `--network none`. Dữ liệu đo là
+ảnh và chữ tự tạo ([measure.py](../ai-sidecar/measure.py)). **Không phải số của VPS đích**, và không nói gì về độ chính xác OCR.
+
+| Chỉ tiêu | Số đo | Đích ADR-081 |
+| --- | --- | --- |
+| Image (`docker images`, kích thước trên đĩa; nội dung nén 923 MB) | 3,96 GB: gói Python 2,57 GB, model 105 MB, gói hệ điều hành 219 MB, nền Python | ≤ 4 GB (còn rất ít chỗ) |
+| Từ lúc chạy tới khi cả hai model sẵn sàng | 17 s | |
+| RAM sau khi nạp model | 523 MiB (đỉnh cgroup) | |
+| RAM đỉnh sau 10 lượt OCR 1200×1200 và các lượt embed | 945 MiB | |
+| RAM đỉnh sau thêm ảnh 3000×3000, 5000×5000 (25 megapixel) và 64 chữ dài 8.000 ký tự | 1,78 GiB; không lần nào bị OOM | `mem_limit` 3 GB |
+| OCR ảnh 1200×1200, 5 dòng chữ (10 lượt) | trung vị 3,3–4,4 s; lượt đầu 4,5–6,4 s | hạn 30 s |
+| OCR ảnh 3000×3000 · 5000×5000 | 2,2 s · 2,3 s (một lượt mỗi cỡ) | hạn 30 s |
+| Embed 1 · 16 · 64 chữ ngắn (10 lượt, trung vị) | 19–25 ms · 62–71 ms · 252–258 ms | hạn 10 s |
+| Embed 64 chữ 8.000 ký tự | 2,8–3,6 s | hạn 10 s |
+
+Dò dòng chữ chạy trên bản thu nhỏ có cạnh dài tối đa 2048 px (chữ được đọc từ ảnh gốc). Không giới hạn thì ảnh 5000×5000 dùng hết
+3 GB và mất 16 s. Chỉ một ảnh được đọc một lúc.
+
+Chưa đo: arm64; máy 8 GB chạy cùng API và PostgreSQL; nhiều người gọi cùng lúc; thời gian build image trên VPS (trên máy này pip tải
+khoảng hai phút, xuất lớp khoảng ba phút rưỡi, với kho image nằm trên ổ ngoài hệ thống).
+
+Bật trên server: thêm `LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000` vào `.env`, rồi
+`docker compose --profile prod --profile ai up -d --build ai-sidecar api`. Tắt: bỏ biến và dừng dịch vụ; không có dữ liệu để xoá
+(sidecar không lưu gì). Sidecar tắt, chết, chậm hay trả sai thì tính năng dùng nó báo "Chưa bật" hoặc "Chưa sẵn sàng"; chưa có
+trang nào dùng nó trong bản này.

@@ -1,0 +1,70 @@
+# AI sidecar
+
+A small, stateless Python service that does two computations for Listing Guard ([ADR-081](../docs/adr/ADR-081-split-pane-workbench-and-hybrid-ai-sidecar.md) §1):
+reading the text of a picture and turning texts into vectors. It has no database, knows nothing about clients, and has **no authentication**:
+it is reachable on the Compose network only. All business decisions stay in the Java application.
+
+| Route | In | Out |
+| --- | --- | --- |
+| `POST /internal/ocr` | multipart, one part `image` (JPEG or PNG) | `{engine, model, lines[{text, confidence, box}], truncated}` |
+| `POST /internal/embed` | `{"texts": [...]}` | `{model, dims: 384, vectors[]}` |
+| `GET /health` | | `{ocr: {ready, model}, embed: {ready, model}}` |
+
+## Limits
+
+| Input | Limit | Over it |
+| --- | --- | --- |
+| picture | 10 MB; 25 megapixels, checked from the header before decoding; JPEG or PNG by content | 413, 415 |
+| texts | 1 to 64 per request, each 1 to 8,000 characters | 422, 413 |
+| lines of one picture | 500 | the answer says `truncated` |
+
+One picture is read at a time; a second request meanwhile gets `503` with `Retry-After`. An embed request waits up to 8 s for its turn.
+While a model is loading, or if it could not be loaded, its route answers `503` and `/health` says `ready: false`. No answer and no log
+line repeats a text, a picture or a vector.
+
+The embedding model reads at most 256 word pieces of a text; the rest is cut off without an error.
+
+## Models
+
+Pinned to a Hugging Face commit in [app/models.py](app/models.py), downloaded while the image is built, read from the image at run time.
+
+| Use | Model | Licence |
+| --- | --- | --- |
+| embeddings (384 dimensions) | `sentence-transformers/all-MiniLM-L6-v2` | Apache 2.0 |
+| text detection | `PaddlePaddle/PP-OCRv5_mobile_det` | Apache 2.0 |
+| text recognition (English, Latin letters and digits) | `PaddlePaddle/en_PP-OCRv5_mobile_rec` | Apache 2.0 |
+
+The recognition model is the English one: Vietnamese diacritics are not read reliably. The licences are what the model pages state
+(read 2026-12-03).
+
+## Run
+
+```bash
+docker compose --profile ai up -d --build          # with LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000 in .env
+docker compose exec -T ai-sidecar python - < ai-sidecar/measure.py   # times the calls with made-up input
+```
+
+To run the API outside Docker against it, publish the port in an override file of your own machine, on `127.0.0.1` only.
+amd64 is the target; arm64 is not tested.
+
+## Test
+
+The tests use fake engines, so they need neither the models nor PaddlePaddle or torch:
+
+```bash
+cd ai-sidecar
+python -m venv .venv && . .venv/bin/activate     # Python 3.12
+pip install --require-hashes -r requirements-test.lock
+python -m pytest -q
+```
+
+## Changing a dependency
+
+Edit `requirements.in` (or `requirements-test.in`) and lock again with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv pip compile requirements.in --python-version 3.12 --python-platform x86_64-manylinux_2_28 --torch-backend cpu --generate-hashes --emit-index-annotation -o requirements.lock
+uv pip compile requirements-test.in --python-version 3.12 --python-platform x86_64-manylinux_2_28 -c requirements.lock --generate-hashes -o requirements-test.lock
+```
+
+A new model revision changes the vectors: change `app/models.py` and `SidecarEmbeddingProvider.MODEL` together (a test compares them).
