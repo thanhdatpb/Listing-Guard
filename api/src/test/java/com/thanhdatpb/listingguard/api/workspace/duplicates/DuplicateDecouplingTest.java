@@ -20,14 +20,14 @@ class DuplicateDecouplingTest {
         Path root = Path.of("src", "main", "java", "com", "thanhdatpb", "listingguard", "api");
         List<String> referring;
         try (Stream<Path> files = Files.walk(root)) {
-            referring = files.filter(path -> path.toString().endsWith(".java")).filter(path -> !path.toString().contains("/workspace/duplicates/"))
+            referring = files.filter(path -> path.toString().endsWith(".java")).filter(path -> !path.toString().replace('\\', '/').contains("/workspace/duplicates/"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("workspace.duplicates");
                         } catch (IOException e) {
                             throw new IllegalStateException(e);
                         }
-                    }).map(path -> root.relativize(path).toString()).sorted().toList();
+                    }).map(path -> root.relativize(path).toString().replace('\\', '/')).sorted().toList();
         }
         assertThat(referring).containsExactly("app/duplicates/DuplicatesScreen.java", "app/duplicates/WorkbenchDuplicates.java",
                 "workspace/WorkspaceDataCommands.java");

@@ -337,7 +337,8 @@ function start(state, root) {
         // the right column is new: an open tab of near duplicates asks again, of the listing that is open now
         const tab = document.getElementById('wb-dup-open');
         if (state.tab === 'duplicates' && tab) {
-          window.htmx.ajax('GET', tab.getAttribute('hx-get'), { target: '#wb-duplicates', swap: 'innerHTML' });
+          // (the default of htmx puts the answer inside the target)
+          window.htmx.ajax('GET', tab.getAttribute('hx-get'), { target: '#wb-duplicates' });
         }
         // a save changes the title and the risk the list shows
         if (path.endsWith('/save') && xhr.status === 200) {
