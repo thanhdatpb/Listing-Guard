@@ -326,8 +326,10 @@ public class WorkbenchScreen {
     private Panes panes(Subject s, Map<String, String> params, Map<String, String> typed, Reading reading) {
         Listing listing = s.listing();
         WorkbenchEditorParts.Editor built = parts.editor(s.template(), listing, s.account(), typed, s.canEdit());
-        AuditPanelView audit = stored(s, built.groups());
-        Map<String, String> marks = audit.panel() == null || audit.panel().stale() ? Map.of() : marksOf(storedFindings(s), FieldTexts.of(listing.fields()), built.groups(), s.template());
+        AuditStore.AuditAndFindings read = read(s);
+        AuditPanelView audit = stored(s, built.groups(), read);
+        Map<String, String> marks = audit.panel() == null || audit.panel().stale() ? Map.of()
+                : marksOf(read.findings(), FieldTexts.of(listing.fields()), built.groups(), s.template());
         Coded auditState = audit.state() == null ? null : new Coded(audit.state().code(), audit.state().label());
         Top top = new Top(listing.id(), listing.sku(), listing.title(), s.account().name(), parts.marketplace(s.account().marketplace()),
                 new Coded(listing.status().name().toLowerCase(Locale.ROOT), parts.status(listing.status())), auditState, listing.version(),
@@ -344,15 +346,9 @@ public class WorkbenchScreen {
         return store == null ? null : store.auditAndFindings(s.actor().clientId(), s.listing().id()).orElse(null);
     }
 
-    private List<StoredFinding> storedFindings(Subject s) {
-        AuditStore.AuditAndFindings read = read(s);
-        return read == null ? List.of() : read.findings();
-    }
-
-    private AuditPanelView stored(Subject s, List<GroupView> groups) {
+    private AuditPanelView stored(Subject s, List<GroupView> groups, AuditStore.AuditAndFindings read) {
         WorkspaceAuditViews audit = auditViews.getIfAvailable();
         Listing listing = s.listing();
-        AuditStore.AuditAndFindings read = read(s);
         StoredAudit stored = read == null ? null : read.audit();
         List<StoredFinding> found = read == null ? List.of() : read.findings();
         RuleProfiles.View profile = audit == null ? null : audit.profileOf(s.actor().clientId(), s.account());

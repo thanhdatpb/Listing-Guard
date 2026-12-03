@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The left column of the Workbench (ADR-081 §2.2): a quick search and the listings around the open one, each with the state of its last audit in a shape and
+     words. Never served on its own. No text is written here (ADR-028). -->
+<nav class="wb-side" id="wb-sidebar" th:fragment="sidebar" th:attr="aria-label=#{wb.page.sidebar.aria}">
+    <form class="wb-search" method="get" role="search" th:action="@{/console/workbench/{id}(id=${sidebarListing})}">
+        <input type="hidden" th:each="k : ${keep}" th:name="${k.key}" th:value="${k.value}">
+        <label class="lg-sr-only" for="wb-q" th:text="#{wb.page.search}"></label>
+        <input class="lg-input" type="search" id="wb-q" name="q" autocomplete="off" th:value="${search}" th:attr="placeholder=#{wb.page.search},data-sidebar=@{/console/workbench/sidebar}">
+    </form>
+    <p class="lg-text-muted lg-small wb-side__scope" th:text="${sidebar.scope().label()}"></p>
+    <th:block th:replace="~{console/workbench/sku-sidebar :: skus}"></th:block>
+</nav>
+
+<div id="wb-skus" th:fragment="skus">
+    <p class="lg-text-muted lg-small" th:if="${sidebar.moreBefore()}" th:text="#{wb.page.more.before}"></p>
+    <ul class="lg-plain">
+        <li th:each="row : ${sidebar.rows()}">
+            <a class="wb-sku" data-switch th:classappend="${row.child()} ? 'wb-sku--child'" th:href="@{/console/workbench/{id}(id=${row.id()})} + ${sidebar.query()}"
+               th:attr="data-listing=${row.id()},aria-current=${row.current()} ? 'page'">
+                <code class="lg-code" th:text="${row.sku()}"></code>
+                <span th:replace="~{console/workspace-fragments :: auditState(${row.risk().code()}, ${row.risk().label()})}"></span>
+                <span class="wb-sku__title" th:text="${row.title()}"></span>
+            </a>
+        </li>
+    </ul>
+    <p class="lg-text-muted lg-small" th:if="${sidebar.moreAfter()}" th:text="#{wb.page.more.after}"></p>
+</div>
+</body>
+</html>
