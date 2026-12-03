@@ -72,6 +72,7 @@ Do not use `-DforkCount=0` in this repository: it can change the test working-di
 - [Feature status, history and roadmap](docs/agent/status.md) is the detailed record formerly under Context and Planned work.
 - [Operational commands](docs/agent/operations.md) covers policy corpus, catalogs, Compose tasks and job invocations.
 - [Listing workspace](docs/workspace.md) stores listings per seller account, with templates and imports (off by default, ADR-059): the one place that stores listing text.
+- [Trademark noise reduction](docs/trademark-noise-reduction.md) lowers common-word findings to INFO by the listing's Nice classes (off by default, ADR-082).
 - [Phrase screening](docs/phrase-screening.md) checks short seller phrases via API, SDK or MCP (off by default, ADR-055).
 - [Running the tests](docs/testing.md) covers the local PostgreSQL without Docker, the tests that still need Docker and the browser tests.
 - [Detailed engineering conventions](docs/agent/conventions.md) preserves pack, schema, UI, API, evaluation and release rules.

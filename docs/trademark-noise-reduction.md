@@ -1,0 +1,79 @@
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1)
+
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12b`: một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+**ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
+
+## Khi nào hạ xuống INFO
+
+Đủ **cả năm** (thiếu điều kiện hay dữ liệu nào thì giữ mức):
+
+1. khớp chính xác một từ (không phải cụm, không phải khớp mờ);
+2. từ có trong danh sách và không có trong `protected_words` của ruleset;
+3. biết Nice Class của listing, nhãn có Nice Class, không class nào chung;
+4. từ không đứng ở `brand`, `shop_name`, và không xuất hiện trong brand hay tên shop của listing;
+5. nhãn không nằm trong watchlist.
+
+Ngoài ra, nhãn ngoài Nice Class của listing hạ một bậc (ADR-009), kể cả cụm nhiều từ và khớp mờ; không áp ở `brand`, `shop_name`, không áp cho khớp watchlist. Phát hiện
+vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong panel, không tô, không chặn cổng, không mở cảnh báo. Cảnh báo đang mở mà phát hiện thành INFO được hệ thống
+đóng (`noise_reduction`), không gửi e-mail, không tính là đã xử lý trên bảng số liệu; nếu phát hiện trở lại HIGH/MEDIUM thì cảnh báo mở lại.
+
+## Nice Class của listing
+
+1. Product type của template có trong bảng `noise_reduction.template_product_types` của ruleset (hiện chỉ có Amazon, 20 giá trị, **chưa kiểm** với template thật).
+2. Không thì **Nhóm Nice mặc định** của project (`/console/projects/{id}/nice-classes`; OWNER và LEAD sửa; mỗi lần đổi ghi một dòng log; đổi thì các tài khoản của project được rà lại một lượt).
+3. Không có cả hai: không xác định.
+
+## Danh sách từ
+
+SCOWL 2020.12.07 (giấy phép kiểu MIT; **người duy trì cần đọc file `.COPYRIGHT` trước khi nạp**), `english-words` và `american-words` mức 10 và 20, chỉ chữ a–z, **từ 5 chữ trở lên**:
+**9.665 từ**, SHA-256 `8068221a1b81addff49b33597e7a88d7b948c43a5e5a11a2079ea7191be01a6a`. File phát hành SHA-256
+`5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc`.
+
+Mức 10 + 20 với từ từ 3 chữ cho 10.867 từ, vượt khoảng 5.000–10.000 của ADR; ngưỡng 5 chữ giữ trong khoảng và nghiêng về phía **ít hạ hơn**. Hệ quả: nhiều từ quen
+dùng trên POD không có trong danh sách (ví dụ `sunset`, `meadow`, `lantern`, mọi từ 3–4 chữ như `love`, `mom`). Đổi cách chọn là một phiên bản ruleset mới.
+
+`protected_words` là **bản nháp đầu** (17 từ vừa là từ thường vừa là thương hiệu lớn); người duy trì soát lại theo danh sách phát hiện bị hạ khi đo trên catalog thật.
+
+## Bật và tắt
+
+```bash
+# 1. trên máy có mạng: tải bản phát hành, dựng danh sách (không tải gì khi chạy script)
+curl -LO https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz
+python3 -I scripts/build-common-words.py scowl-2020.12.07.tar.gz catalogs/raw/common-words
+# 2. nạp khi cờ đang tắt
+docker compose run --rm -v "$PWD/catalogs/raw/common-words:/words:ro" admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt
+# 3. đặt LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true trong .env, khởi động lại api
+```
+
+Bật mà bảng `common_english_words` (V73) thiếu đúng danh sách thì api **từ chối khởi động**. Tắt: bỏ biến, khởi động lại; kho được rà lại một lượt và mức trở lại như
+trước. Chỉ dịch vụ `api` nhận cờ; `batch-check` và `health-report` vẫn chạy ruleset đang cấu hình.
+
+## Số đo ngày 2026-12-03 (dữ liệu hư cấu và demo)
+
+Chạy `NoiseReductionMeasureTest` với danh sách thật (`-Dlg.common.words=<file>`; báo cáo ở `trademark-scanner/target/noise-measure.md`). So `2026-11b` (kho hôm nay:
+không nêu product type) với `2026-12b`. Mức của listing là phát hiện nặng nhất.
+
+| Tập | Listing | Trước: HIGH / MEDIUM / INFO / không | Sau: HIGH / MEDIUM / INFO / không | Đổi mức |
+| --- | --- | --- | --- | --- |
+| Bộ nhãn, dùng như thương hiệu | 10 | 10 / 0 / 0 / 0 | 8 / 2 / 0 / 0 | 2 |
+| Bộ nhãn, hạ theo thiết kế | 2 | 1 / 1 / 0 / 0 | 0 / 0 / 2 / 0 | 2 |
+| Bộ nhãn, dùng như từ thường | 7 | 7 / 0 / 0 / 0 | 1 / 0 / 6 / 0 | 6 |
+| Demo (150 listing, catalog DEMO), không có Nice Class | 150 | 20 / 10 / 0 / 120 | 20 / 10 / 0 / 120 | 0 |
+| Demo, product type **giả định** theo tên sản phẩm (Amazon) | 150 | 20 / 10 / 0 / 120 | 15 / 15 / 0 / 120 | 5 |
+| Demo, thêm mặc định project 25 | 150 | 20 / 10 / 0 / 120 | 15 / 15 / 0 / 120 | 5 |
+
+- **Không ca dùng như thương hiệu nào xuống INFO.** Hai ca xuống MEDIUM (nhãn tự đặt và cụm nhiều từ ở title, ngoài Nice Class) là hạ một bậc của ADR-009.
+  Ca không xác định được Nice Class, nhãn cùng Nice Class, trường brand, shop_name và watchlist giữ HIGH.
+- **Hai ca xuống INFO theo thiết kế, cần người duy trì biết:** (a) từ thông dụng dùng như thương hiệu ở title mà **brand không được khai** (rủi ro ADR-082 §1.4);
+  (b) khớp **mờ** của một nhãn ngoài Nice Class (MEDIUM hạ một bậc rồi giữ ở INFO).
+- Demo: catalog DEMO là từ tự đặt nên **phần do từ thông dụng bằng 0**; 5 listing đổi mức đều do hạ một bậc. Số này không nói gì về tỉ lệ báo nhầm.
+
+## Việc phải làm trước khi bật cho seller
+
+Đo trên catalog thật ở máy người duy trì (không commit nhãn hay file), xem tay ít nhất 100 phát hiện bị hạ, soát `protected_words`, kiểm bảng product type với template
+thật. **Chưa làm.** Số cảnh báo giảm không chứng minh báo nhầm giảm.
+
+## Chưa có
+
+Panel chưa hiện Nice Class và nguồn cho listing không có phát hiện nào bị hạ (nguồn chỉ nằm trong câu giải thích của phát hiện bị hạ). Lịch sử đổi nhóm mặc định chỉ là
+log ứng dụng. Bảng product type chưa có Etsy.
