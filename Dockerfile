@@ -43,6 +43,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home app
+# where a volume for the pictures of stored listings is mounted (ADR-081); a new volume takes this owner
+RUN mkdir -p /data/assets && chown app /data/assets
 WORKDIR /app
 COPY --from=build /workspace/api/target/listing-guard-api.jar app.jar
 USER app

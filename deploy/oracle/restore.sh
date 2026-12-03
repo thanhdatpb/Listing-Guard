@@ -51,7 +51,11 @@ for compose_file in "${compose_file_list[@]}"; do
   compose_args+=(-f "$compose_file")
 done
 
+ASSETS_FILE=${DUMP_FILE%.dump}.assets.tar
 if [[ $CONFIRM != --yes ]]; then
+  if [[ -f $ASSETS_FILE ]]; then
+    printf 'The pictures of stored listings are replaced too, with %s.\n' "$ASSETS_FILE" >&2
+  fi
   printf 'This replaces the configured Listing Guard database with %s. Continue? [y/N] ' "$DUMP_FILE" >&2
   read -r answer
   [[ $answer == y || $answer == Y || $answer == yes || $answer == YES ]] || {
@@ -66,5 +70,17 @@ docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod stop a
 docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod exec -T postgres \
   sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --exit-on-error' \
   < "$DUMP_FILE"
+# The pictures that go with this dump (ADR-081): the folder is emptied and filled from the archive. Without an archive it is left as it is.
+if [[ -f $ASSETS_FILE ]]; then
+  docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod run --rm --no-deps -T --entrypoint sh api \
+    -c 'folder=${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-/data/assets}
+        case $folder in /|"") echo "Refusing to empty the folder: $folder" >&2; exit 1 ;; esac
+        tar -tf - >/dev/null' < "$ASSETS_FILE"
+  docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod run --rm --no-deps -T --entrypoint sh api \
+    -c 'folder=${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-/data/assets}
+        case $folder in /|"") exit 1 ;; esac
+        mkdir -p "$folder" && find "$folder" -mindepth 1 -delete && tar -C "$folder" -xf -' < "$ASSETS_FILE"
+  printf 'Restored the pictures of stored listings.\n'
+fi
 docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod up -d api
 printf 'Restore completed and the API was started.\n'

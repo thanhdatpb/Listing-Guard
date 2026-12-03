@@ -80,6 +80,10 @@ services:
       # The listing workspace (ADR-059, docs/workspace.md): the one place that stores listing text. Off by default. An import larger than the
       # multipart limit stops the start-up, so raise the two multipart variables together with the import limits.
       LISTING_GUARD_WORKSPACE_ENABLED: ${LISTING_GUARD_WORKSPACE_ENABLED:-false}
+      # The pictures of stored listings (ADR-081); off. On: true and the folder /data/assets, which the volume of this service keeps.
+      LISTING_GUARD_WORKSPACE_ASSETS_ENABLED: ${LISTING_GUARD_WORKSPACE_ASSETS_ENABLED:-false}
+      LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-}
+      LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING:-20}
       LISTING_GUARD_WORKSPACE_MEMBER_EDIT_SCOPE: ${LISTING_GUARD_WORKSPACE_MEMBER_EDIT_SCOPE:-own}
       LISTING_GUARD_WORKSPACE_MAX_TEMPLATE_BYTES: ${LISTING_GUARD_WORKSPACE_MAX_TEMPLATE_BYTES:-10MB}
       LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES:-20MB}
@@ -184,6 +188,8 @@ services:
       LISTING_GUARD_SWAGGER_UI: ${LISTING_GUARD_SWAGGER_UI:-false}
     ports:
       - "${API_BIND_HOST:-0.0.0.0}:${API_PORT:-8080}:8080"
+    volumes:
+      - assets:/data/assets
 
   # ---- one-shot jobs (docker compose --profile tools ...) ----
 
@@ -217,6 +223,8 @@ services:
       # Needed by the account and project jobs: the role OWNER and the project commands exist only with the workspace and the projects on (ADR-066).
       LISTING_GUARD_WORKSPACE_ENABLED: ${LISTING_GUARD_WORKSPACE_ENABLED:-false}
       LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED: ${LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED:-false}
+      # to purge and export the pictures of a client (ADR-081)
+      LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-}
       # With the workspace on, a job refuses to start on a multipart limit below the import limit, as the api does.
       LISTING_GUARD_MULTIPART_MAX_FILE_SIZE: ${LISTING_GUARD_MULTIPART_MAX_FILE_SIZE:-10MB}
       LISTING_GUARD_MULTIPART_MAX_REQUEST_SIZE: ${LISTING_GUARD_MULTIPART_MAX_REQUEST_SIZE:-60MB}
@@ -231,6 +239,7 @@ services:
       LISTING_GUARD_TRADEMARK_RULESET: ${LISTING_GUARD_TRADEMARK_RULESET:-classpath:rulesets/trademark-risk-2026-11b.yaml}
     volumes:
       - ./catalogs/demo:/catalogs/demo:ro
+      - assets:/data/assets
 
   # Ingests policies/manifest.yaml and policies/raw/** into the database: docker compose run --rm ingest
   # Needs an embedding provider (EMBEDDING_PROVIDER=api or ollama); with the default `none` it fails at once and says so.
@@ -570,3 +579,4 @@ services:
 volumes:
   pgdata:
   ollama:
+  assets:
