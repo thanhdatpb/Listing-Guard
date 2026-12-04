@@ -4,7 +4,7 @@
 It signs in with the development magic link (read from the application log), so it needs the `dev` profile, and it refuses any address that is not this machine.
 For every page it can reach it: takes a picture at each width and in each theme, measures whether the page scrolls sideways (and which elements make it), counts the
 primary buttons, looks for a missing or repeated h1, a table without a caption and a header cell without a scope, and runs axe-core when --axe names a copy of it
-(not in the repository: install it outside). It changes nothing: besides GET requests it sends only the two POSTs of the sign-in.
+(not in the repository: install it outside). The default page sweep only signs in and reads pages. --journeys writes to a synthetic fixture.
 
     python scripts/audit-console-ui.py --log <api.log> --out <folder outside the repository> \
         --role owner=perf-admin@example.test --role seller=perf-owner-3@example.test [--axe <axe.min.js>] [--no-shots]
@@ -15,6 +15,7 @@ critical axe violation, scrolls sideways or answers with a server error.
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -22,6 +23,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ui-journeys"))
+from baseline import execute, validate
+from quality import axe_violations, capture, comparisons, measure_viewport
 
 HEIGHTS = {1440: 900, 1280: 820, 1024: 768, 390: 844}
 LINK = re.compile(r"Development sign-in link\D*?(https?://\S+)")
@@ -66,7 +71,7 @@ STATIC_PAGES = {
 # name -> (the page that links to it, a pattern of the link)
 LINKED_PAGES = {
     "family": ("/console/workspace?q=PERF-BIG", r"/console/workspace/families/[0-9a-f-]{36}$"),
-    "listing": ("/console/workspace?marketplace=ETSY", r"/console/workspace/listings/[0-9a-f-]{36}$"),
+    "listing": ("/console/workspace?marketplace=ETSY", r"/console/(?:workspace/listings|workbench)/[0-9a-f-]{36}$"),
     "project": ("/console/projects", r"/console/projects/[0-9a-f-]{36}$"),
     "template-requirements": ("/console/workspace/accounts", r"/console/workspace/templates/[0-9a-f-]{36}/requirements$"),
     "review-set": ("/console/workspace/review", r"/console/workspace/review/[0-9a-f-]{36}$"),
@@ -96,6 +101,10 @@ MEASURE = r"""() => {
   const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   return {
     wide, culprits,
+    scrollers: [...document.querySelectorAll('main *')].filter(el => visible(el)
+      && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1
+      && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX))
+      .map(el => ({target: el.id ? '#' + el.id : el.className, px: el.scrollWidth - el.clientWidth})),
     h1: [...document.querySelectorAll('h1')].filter(visible).length,
     title: document.title,
     primary: [...document.querySelectorAll('main .lg-btn--primary')].filter(visible).map((el) => el.textContent.trim()),
@@ -107,7 +116,7 @@ MEASURE = r"""() => {
 }"""
 
 
-def sign_in(browser, base, log, email, state_file):
+def sign_in(browser, base, log, email, state_file=None):
     context = browser.new_context(base_url=base, locale="vi-VN")
     page = context.new_page()
     seen = len(log.read_text(encoding="utf-8", errors="replace"))
@@ -127,8 +136,9 @@ def sign_in(browser, base, log, email, state_file):
     page.goto(parts.path + "?" + parts.query)
     page.locator("main form button[type=submit], form button[type=submit]").first.click()
     page.wait_for_load_state("load")
-    context.storage_state(path=str(state_file))
+    storage = context.storage_state(path=str(state_file) if state_file else None)
     context.close()
+    return storage
 
 
 def discover(page, source, pattern):
@@ -145,16 +155,34 @@ def discover(page, source, pattern):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://127.0.0.1:8099")
-    parser.add_argument("--log", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--role", action="append", required=True, metavar="NAME=EMAIL")
+    parser.add_argument("--log", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--role", action="append", metavar="NAME=EMAIL")
     parser.add_argument("--axe", type=Path)
-    parser.add_argument("--widths", default="1440,1024,390")
+    parser.add_argument("--widths", default="1440,1280,1024,390")
     parser.add_argument("--themes", default="light,dark")
     parser.add_argument("--only", help="comma-separated page names")
     parser.add_argument("--no-shots", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--journeys", action="store_true", help="run the four synthetic role scenarios")
+    mode.add_argument("--quick", action="store_true", help="axe and overflow on five Console pages")
+    mode.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"))
+    parser.add_argument("--surfaces", default="console,app")
+    parser.add_argument("--workbook", type=Path)
+    parser.add_argument("--app-contract", type=Path, help="React route and selector overrides (JSON)")
+    parser.add_argument("--keyboard-url")
+    parser.add_argument("--keyboard-log", type=Path)
+    parser.add_argument("--flag", action="append", default=[], metavar="NAME=VALUE")
+    parser.add_argument("--baseline", action="store_true", help="write dated baseline artifacts to docs/")
+    parser.add_argument("--timeout", type=int, default=10)
     args = parser.parse_args()
-    if urlsplit(args.url).hostname not in {"127.0.0.1", "::1", "localhost"}:
+    if args.compare:
+        reports = [json.loads(path.read_text(encoding="utf-8")) for path in args.compare]
+        print("\n".join(comparisons(*reports)))
+        return 0
+    validate(parser, args)
+    if any(urlsplit(url).hostname not in {"127.0.0.1", "::1", "localhost"}
+           for url in (args.url, args.keyboard_url) if url):
         raise SystemExit("only an application on this machine")
     widths = [int(w) for w in args.widths.split(",")]
     themes = args.themes.split(",")
@@ -164,7 +192,9 @@ def main():
     results = []
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(executable_path=os.environ.get("LG_CHROMIUM_PATH"))
+        if args.journeys or args.quick:
+            return execute(browser, args, sign_in, MEASURE, HEIGHTS, STATIC_PAGES, axe, widths, themes)
         for spec in args.role:
             role, email = spec.split("=", 1)
             state = args.out / f"state-{role}.json"
@@ -200,9 +230,8 @@ def main():
                     entry["finalPath"] = urlsplit(page.url).path
                     page.wait_for_timeout(250)
                     for width in widths:
-                        page.set_viewport_size({"width": width, "height": HEIGHTS.get(width, 900)})
-                        page.wait_for_timeout(80)
-                        measured = page.evaluate(MEASURE)
+                        viewport = {"width": width, "height": HEIGHTS.get(width, 900)}
+                        measured = measure_viewport(page, viewport, MEASURE)
                         if theme == themes[0]:
                             if measured["wide"] > 1:
                                 entry["overflow"][str(width)] = {"px": measured["wide"], "culprits": measured["culprits"]}
@@ -211,18 +240,16 @@ def main():
                                     entry[key] = measured[key]
                                 (folder / f"{name}.txt").write_text(measured["text"], encoding="utf-8")
                         if not args.no_shots:
-                            page.screenshot(path=str(folder / f"{name}-{width}-{theme}.png"), full_page=True, animations="disabled", scale="css")
+                            capture(page, folder / f"{name}-{width}-{theme}.png")
                     if axe and entry["status"] < 500:
                         for width in (widths[0], widths[-1]):
                             page.set_viewport_size({"width": width, "height": HEIGHTS.get(width, 900)})
                             # the page marks a table that scrolls as reachable by keyboard when the window changes: give it the moment a person would
                             page.wait_for_timeout(300)
-                            if not page.evaluate("() => !!window.axe"):
-                                page.evaluate(axe)
-                            found = page.evaluate("""() => axe.run(document, {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']})
-                                .then(r => r.violations.map(v => ({id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 4).map(n => n.target.join(' ')), count: v.nodes.length})))""")
-                            for violation in found:
-                                violation.update(theme=theme, width=width)
+                            for violation in axe_violations(page, axe, best_practice=True):
+                                nodes = violation["nodes"]
+                                violation.update(theme=theme, width=width, count=len(nodes),
+                                                 nodes=[" ".join(target) for target in nodes[:4]])
                                 entry["axe"].append(violation)
                     if errors:
                         entry.setdefault("consoleErrors", []).extend(sorted(set(errors)))

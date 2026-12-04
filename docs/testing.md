@@ -385,3 +385,82 @@ machine are in [deploy-readiness](deploy-readiness.md#windows--docker-desktop-s�
   `DONE`, the rows are there), not only that a method was called.
 - No test calls the network.
 - Do not run Maven with `-DforkCount=0` (it changes the working directory that `rag-analyzer`'s relative paths rely on).
+
+## Mốc chất lượng giao diện UX-0
+
+Dùng JAR của revision cần đo, Java 21, Python Playwright, Pillow, openpyxl và axe-core.
+Fixture dùng dữ liệu tổng hợp và tài khoản `@example.test`. Chạy trên các DB mới.
+Lượt chuột và lượt bàn phím có hai bản sao độc lập vì hành trình ghi dữ liệu thật vào fixture.
+
+```bash
+scratch=/tmp/lg-scratch/ux0
+mkdir -p "$scratch"
+./mvnw -B -pl api -am -DskipTests package
+python3 -m playwright install chromium  # Hoặc đặt LG_CHROMIUM_PATH tới Chromium sẵn có.
+npm install --prefix "$scratch" axe-core@4.11.1
+python3 scripts/ui-journeys/workbook.py "$scratch/amazon-synth.xlsm"
+```
+
+Lặp bước sau cho cổng 8099 và 8100, mỗi lần trong một shell riêng. Lấy đường dẫn log tương ứng là
+`$scratch/mouse.log` và `$scratch/keyboard.log`.
+
+```bash
+port=8099
+log="$scratch/mouse.log"
+eval "$(scripts/test-db-local.sh)"
+# Lần đầu, chạy đến khi /health trả UP để Flyway và rulesets sẵn sàng.
+LG_UX_AUDIT_AUTO_START=false scripts/ui-journeys/serve.sh "$port" > "$log" 2>&1
+# Dừng tiến trình trên. Trong cùng shell, giữ nguyên DB rồi nạp và khởi động lại.
+scripts/ui-journeys/seed.sh
+scripts/ui-journeys/serve.sh "$port" > "$log" 2>&1
+```
+
+Chạy từ đầu repo. Thứ tự vai trò dưới đây mở bằng chứng rủi ro trước khi SELLER sửa bộ,
+và đánh giá lượt REVIEWER trên một bộ chờ duyệt riêng. Các bước duyệt bàn giao của SELLER
+được ghi riêng trong JSON. Giữ cùng fixture, cờ, phiên bản Chromium và cấu hình máy khi so trước/sau.
+
+```bash
+python3 scripts/audit-console-ui.py --journeys \
+  --url http://127.0.0.1:8099 --log "$scratch/mouse.log" \
+  --keyboard-url http://127.0.0.1:8100 --keyboard-log "$scratch/keyboard.log" \
+  --workbook "$scratch/amazon-synth.xlsm" --axe "$scratch/node_modules/axe-core/axe.min.js" \
+  --role owner=perf-admin@example.test --role reviewer=perf-owner-2@example.test \
+  --role seller=perf-owner-1@example.test --role lead=perf-owner-3@example.test \
+  --flag workspace=on --flag projects=on --flag queue=on --flag dashboards=on \
+  --flag app.nav=on --flag workbench=on --flag audit.auto-start=on \
+  --flag ai-sidecar=off --flag OCR=off --flag embedding=off \
+  --out "$scratch/$(date +%F)"
+```
+
+`--baseline` ghi MD, JSON và ảnh nén vào `docs/`. Báo cáo HTML và ảnh đủ kích thước ở thư mục
+`--out`. Mã thoát 1 cho lỗi chặn hoặc cuộn ngang toàn trang. Ảnh chụp ở bốn chiều rộng, hai chế độ màu.
+Axe dùng các tag WCAG 2.0 và 2.1 cấp A/AA. Các nhận diện về nội dung và nút chính là heuristic.
+Mỗi phát hiện được gộp theo giao diện, vai trò, màn, mã, chi tiết và vị trí khi có. Ảnh nén ưu tiên các biểu hiện khác nhau để tiện đối chiếu.
+
+- Số trang là số lần điều hướng ở khung chính, gồm lần mở đầu và chuyển trạng thái có đổi địa chỉ.
+  JSON giữ thêm các màn được kiểm trong cùng document. Mỗi lần Tab được phát thật, kể cả khi phải
+  đi qua các vùng phụ. Báo cáo đánh dấu các hành trình sửa hàng loạt cần hơn 100 Tab. Điền chữ ở chế độ chuột mô phỏng nhập liệu bằng con trỏ. Chọn file dùng
+  hộp thoại trình duyệt và đếm lần mở hộp thoại, thao tác với danh sách file của hệ điều hành nằm ngoài số đo.
+- Thời gian hành trình gồm chờ ứng dụng và thao tác bàn giao, trừ thời gian chụp và chạy axe.
+  Số đo hiệu năng giữ dữ liệu ngay khi tới màn và lấy thêm một mẫu tải lại GET bằng context Chromium mới khi được.
+  Kích thước JS/CSS là `encodedBodySize` byte theo dữ liệu Resource Timing. Thời gian tới khi bấm được
+  là lúc thấy điều khiển trong viewport nhận hit-test và đang bật. LCP phụ thuộc thời điểm lấy mẫu.
+  Fast 3G dùng 150 ms, 1,6 Mbps xuống và 0,75 Mbps lên ở viewport 390 px.
+- Dùng `--surfaces console` hoặc `--surfaces app` để chạy riêng từng giao diện với DB mới.
+  Khi màn React xuất hiện, `--app-contract <path.json>` nhận `routes` theo các tên `queue`, `board`,
+  `review`, `import_page`, `notifications`, `family_prefix` và `bulk_action`, cùng `selectors` ánh xạ locator
+  classic sang locator React. Hành trình và bộ đo vẫn đi qua cùng entry point.
+  Baseline classic ghi trạng thái `chưa có` khi `/app` trả 401 hoặc 404.
+
+```bash
+python3 scripts/audit-console-ui.py --compare docs/ui-baseline/2026-12-04.json "$scratch/new/report.json"
+```
+
+Chạy tay bản gọn trong cùng môi trường. Lệnh kiểm đúng năm trang, hai chiều rộng và chế độ sáng,
+chỉ đo axe và cuộn ngang. Hai lượt thử trên app đã khởi động mất 13,4 và 21,4 giây. Chưa đo phần cài trình duyệt và dựng dữ liệu trên CI.
+
+```bash
+python3 scripts/audit-console-ui.py --quick --log "$scratch/mouse.log" \
+  --role owner=perf-admin@example.test --axe "$scratch/node_modules/axe-core/axe.min.js" \
+  --out "$scratch/quick"
+```
