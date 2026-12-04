@@ -1260,10 +1260,16 @@ nhóm "Chữ trên ảnh" được thay, chữ đang gõ giữ nguyên. Sidecar 
 Bật cờ thì liên kết listing ở danh sách (kể cả dòng đơn của danh sách theo bộ), Việc cần làm (bằng chứng), tìm nhanh và Trước/Tiếp trỏ tới màn này
 (`ListingLinks`). Trang listing cũ vẫn còn, đầu Workbench có "Trang chi tiết". Liên kết của luồng duyệt (ADR-072), thay đổi của bộ và e-mail vẫn tới trang cũ.
 
+**Báo nhầm** (ADR-081 §2.8, ADR-077 §6): dưới mỗi phát hiện **đã lưu, đúng nội dung hiện tại** có "Báo nhầm". Kết quả kiểm chữ chưa lưu không có nút này; lưu
+hoặc mở lại listing để thấy. Ai thấy listing cũng gửi được, và luôn thành góp ý "Báo nhầm" của người đó (ADR-068 §5). Khi `alerts.mode=project` và nhãn của phát
+hiện đang có cảnh báo mở trên listing: cần lý do (tối đa 280 ký tự), thành yêu cầu chờ lead của project hoặc owner xác nhận hay từ chối; người gửi không tự trả
+lời, kể cả khi là lead. Cảnh báo và cổng "sẵn sàng xuất" giữ nguyên trong lúc chờ; xác nhận chỉ đóng cảnh báo, không đổi kết quả rà hay cổng. Không có cảnh báo
+mở thì chỉ ghi góp ý. Chưa có màn liệt kê các yêu cầu đang chờ: lead thấy khi mở listing.
+
 Trên Compose: biến `LISTING_GUARD_WORKSPACE_WORKBENCH_ENABLED` (mặc định `false`). File mẫu demo bật; file mẫu pilot và production để tắt vì còn thiếu các
 phần dưới đây. Tắt lại: đặt `false` rồi khởi động lại API, không đổi dữ liệu.
 
-**Chưa có:** báo nhầm (dùng "Trang chi tiết" để gửi); golden; test Playwright và axe; đo p95.
+**Chưa có:** golden; test Playwright và axe; đo p95.
 
 - `open` / `panes`: thanh đầu, các ô nhập theo trường chuẩn (cùng bộ dựng với trình sửa), chỗ cần tô trong từng ô, kết quả rà **đã lưu**, lý do chưa được "sẵn sàng
   xuất", lớp Nice, chữ đọc từ ảnh. Chưa rà thì ghi "chưa kiểm", không bao giờ là sạch. Không ghi gì, không tự rà. Không thấy listing thì 404.
@@ -1274,7 +1280,8 @@ phần dưới đây. Tắt lại: đặt `false` rồi khởi động lại API
 - `read`: đọc chữ trên một ảnh khi bật OCR (ADR-082 §2), tối đa `ocr-per-minute` (5) ảnh mỗi người mỗi phút, mỗi lúc một ảnh. Chữ trong ảnh chỉ là gợi ý, không vào
   cổng hay cảnh báo.
 - Số câu SQL đo qua HTTP (test): trang 10 (ngân sách 21), `panes` 9 (15), `sidebar` 6 (6), `live-check` 12 (**mục tiêu ADR là 10, chưa đạt**: đường kiểm dùng chung
-  đọc watchlist ba lần).
+  đọc watchlist ba lần). Có cảnh báo theo project, người xem là lead: trang 15, `panes` 14; gửi báo nhầm thành yêu cầu 13 (**mục tiêu ADR là 10, chưa đạt**: 3 câu
+  của mọi yêu cầu, 4 đọc listing và phát hiện, 2 đọc cảnh báo, 1 ghi góp ý, 3 của `AlertActions.ask`).
 
 ## 29. Trùng nội bộ (ADR-082 §3)
 

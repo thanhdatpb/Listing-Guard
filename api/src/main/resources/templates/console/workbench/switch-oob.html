@@ -29,6 +29,13 @@
     </th:block>
 </th:block>
 
+<!-- A false positive was reported or answered: one line says what happened, and the controls of the findings that speak of the same alert are swapped; the
+     rest of the page, and typed text, stay. -->
+<th:block th:fragment="reported">
+    <p class="wb-status" id="wb-status" role="status" hx-swap-oob="true" th:text="${status}"></p>
+    <th:block th:each="control : ${controls}"><th:block th:replace="~{console/workbench/audit-panel :: report(${control}, true)}"></th:block></th:block>
+</th:block>
+
 <!-- Too many checks: one line says how long to wait. -->
 <th:block th:fragment="limited">
     <p class="wb-status" id="wb-status" role="status" hx-swap-oob="true" th:text="${status}"></p>

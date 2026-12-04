@@ -57,8 +57,41 @@
     <p class="lg-banner lg-banner--info" th:if="${tab.elsewhere()}" th:text="#{wb.dup.elsewhere}"></p>
 </section>
 
+<!--/* "False positive" under a stored finding (ADR-081 §2.8): the report, what became of it, and, for a lead who did not ask, the answer to it. The longest
+       reason is the longest note of a verdict. */-->
+<div class="wb-report" th:fragment="report(control, swap)" th:with="key=${control.target().key()},state=${control.state().code()}"
+     th:id="'wb-report-' + ${control.target().key()}" th:attr="hx-swap-oob=${swap} ? 'true',data-state=${control.state().code()}">
+    <p class="lg-banner lg-banner--info" th:if="${state == 'waiting' or state == 'dismissed'}" th:text="${control.state().label()}"></p>
+    <p class="lg-text-muted lg-small lg-wrap" th:if="${control.asked() != null}" th:text="#{wb.report.asked(${control.asked()})}"></p>
+    <div class="wb-report__answer" th:if="${control.decides()}">
+        <form method="post" th:action="@{/console/workbench/feedback/false-positive/{alert}/confirm(alert=${control.alertId()})}"
+              th:attr="hx-post=@{/console/workbench/feedback/false-positive/{alert}/confirm(alert=${control.alertId()})},hx-swap='none'">
+            <input type="hidden" name="listing" th:value="${control.target().checkId()}">
+            <button type="submit" class="lg-btn lg-btn--small" th:text="#{wb.report.confirm}"></button>
+        </form>
+        <form method="post" th:action="@{/console/workbench/feedback/false-positive/{alert}/reject(alert=${control.alertId()})}"
+              th:attr="hx-post=@{/console/workbench/feedback/false-positive/{alert}/reject(alert=${control.alertId()})},hx-swap='none'">
+            <input type="hidden" name="listing" th:value="${control.target().checkId()}">
+            <button type="submit" class="lg-btn lg-btn--small" th:text="#{wb.report.reject}"></button>
+        </form>
+    </div>
+    <p class="lg-text-muted lg-small" th:if="${control.reported()}" th:text="#{wb.report.mine}"></p>
+    <details class="lg-disclosure" th:if="${state == 'none' or state == 'open'}">
+        <summary th:text="#{wb.report.open}"></summary>
+        <form method="post" th:action="@{/console/workbench/feedback/false-positive}" th:attr="hx-post=@{/console/workbench/feedback/false-positive},hx-swap='none'">
+            <input type="hidden" name="listing" th:value="${control.target().checkId()}">
+            <input type="hidden" name="pack" th:value="${control.target().pack()}">
+            <input type="hidden" name="position" th:value="${control.target().position()}">
+            <input type="hidden" name="audit" th:value="${control.target().audit()}">
+            <label class="lg-field__label" th:for="'wb-reason-' + ${key}" th:text="${state == 'open'} ? #{wb.report.reason.required} : #{wb.report.reason}"></label>
+            <textarea class="lg-textarea" name="reason" rows="2" maxlength="280" th:id="'wb-reason-' + ${key}" th:required="${state == 'open'}"></textarea>
+            <button type="submit" class="lg-btn lg-btn--small" th:text="#{wb.report.send}"></button>
+        </form>
+    </details>
+</div>
+
 <div class="wb-findings" id="wb-findings" th:fragment="findings" th:attr="hx-swap-oob=${findingsOob} ? 'true'">
-    <th:block th:if="${audit.panel() != null}"><th:block th:replace="~{console/components/review :: findingsPanel(${audit.panel()}, ${false})}"></th:block></th:block>
+    <th:block th:if="${audit.panel() != null}" th:with="wbReports=${audit.reports()}"><th:block th:replace="~{console/components/review :: findingsPanel(${audit.panel()}, ${false})}"></th:block></th:block>
     <section class="lg-card" th:if="${audit.panel() == null}">
         <h2 class="lg-card__title" th:text="#{cmp.findings.title}"></h2>
         <p class="lg-banner lg-banner--info" th:text="${audit.draft()} ? #{wb.page.check.invalid} : #{workspace.audit.pending}"></p>
