@@ -17,7 +17,7 @@ test('the role menu, project and fallback link come from nav', async () => {
   const frame: Frame = {
     csrfToken: 'masked',
     nav: {
-      home: '/app/listings', locale: 'vi', project: 'all', roleLabel: 'Người bán',
+      home: '/app/listings', locale: 'vi', project: 'all', roleLabel: 'Người bán', clientDisplayName: 'HappyC',
       screens: { LISTINGS: true },
       viewer: { email: 'seller@example.test', accountId: 'sample', clientRole: { code: 'MEMBER', label: 'Thành viên' }, projects: [] },
       groups: [{ item: { code: 'LISTINGS', label: 'Listing' }, counts: [2],
@@ -41,6 +41,7 @@ test('the role menu, project and fallback link come from nav', async () => {
   // light or dark follows the system: the only choices are the project and, in the personal menu, the language
   expect([...container.querySelectorAll('select')].map(select => select.closest('label')?.textContent?.startsWith('Ngôn ngữ') ? 'language' : select.getAttribute('aria-label')))
     .toEqual(['Project', 'language']);
+  expect(screen.getByRole('option', { name: 'HappyC · Toàn bộ project' })).toBeTruthy();
   expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
 });
 

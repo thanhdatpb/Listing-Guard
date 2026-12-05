@@ -33,6 +33,7 @@ public final class AdminCommands {
             Usage:
               client create <name>
               client list
+              client display-name <name> <display name>
               client activate <name>
               client deactivate <name>
               key create <client> [--label=<text>]
@@ -90,6 +91,14 @@ public final class AdminCommands {
                 out.println("Client '" + client.getName() + "' created. Create its first key with: key create " + client.getName());
             }
             case "client list" -> listClients();
+            case "client display-name" -> {
+                String name = argument(args, 2, "a client name");
+                if (args.size() != 4) {
+                    throw usage("Pass the display name as one argument (quote a name with spaces).");
+                }
+                provisioning.setDisplayName(name, argument(args, 3, "a display name"));
+                out.println("Display name updated for client '" + name + "'.");
+            }
             case "client activate" -> {
                 Client client = provisioning.setActive(argument(args, 2, "a client name"), true);
                 out.println("Client '" + client.getName() + "' is active.");

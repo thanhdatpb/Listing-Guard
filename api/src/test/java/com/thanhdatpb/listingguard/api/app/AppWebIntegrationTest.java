@@ -37,6 +37,26 @@ class AppWebIntegrationTest extends AppApiTestBase {
     ClientProvisioning provisioning;
 
     @Test
+    void clientDisplayNameUsesTheSlugByDefaultAndFollowsTheAdminRename() throws Exception {
+        var output = new java.io.ByteArrayOutputStream();
+        var commands = new com.thanhdatpb.listingguard.api.client.AdminCommands(provisioning, new java.io.PrintStream(output));
+        assertThat(jdbc.queryForObject("SELECT display_name FROM client WHERE name = 'legacy'", String.class)).isEqualTo("legacy");
+        assertThat(jdbc.queryForObject("SELECT display_name FROM client WHERE id = ?", String.class, CLIENT))
+                .isEqualTo("appapicontract");
+        try {
+            commands.execute(new org.springframework.boot.DefaultApplicationArguments("client", "display-name", "appapicontract", "HappyC"));
+            assertThat(jdbc.queryForObject("SELECT id FROM client WHERE name = 'appapicontract'", java.util.UUID.class)).isEqualTo(CLIENT);
+            mvc.perform(get("/app-api/nav").with(signedIn(user("seller"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.nav.clientDisplayName").value("HappyC"));
+            mvc.perform(get("/console/workspace").with(signedIn(user("seller"))))
+                    .andExpect(status().isOk()).andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .contains(">HappyC</span>"));
+        } finally {
+            jdbc.update("UPDATE client SET display_name = name WHERE id = ?", CLIENT);
+        }
+    }
+
+    @Test
     void consoleAndAppApiDenialsAreLoggedOnceWithTheRequestId() throws Exception {
         var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
                 "com.thanhdatpb.listingguard.api.security.ConsoleDenialLogFilter");

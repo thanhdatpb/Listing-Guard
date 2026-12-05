@@ -54,7 +54,7 @@ public class ConsoleAccountAdvice {
         if (authentication == null || !(authentication.getPrincipal() instanceof ConsoleUser user)) {
             return null;
         }
-        String client = clients.findById(user.clientId()).map(Client::getName)
+        String client = clients.findById(user.clientId()).map(Client::getDisplayName)
                 .filter(name -> !GENERATED_NAME.matcher(name).matches()).orElse("");
         return new AccountView(initial(user.email()), user.email(), client);
     }

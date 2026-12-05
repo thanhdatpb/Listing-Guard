@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +15,10 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
     Optional<Client> findByName(String name);
 
     List<Client> findAllByOrderByNameAsc();
+
+    @Modifying
+    @Query("update Client c set c.displayName = :displayName where c.name = :name")
+    int updateDisplayName(@Param("name") String name, @Param("displayName") String displayName);
 
     /**
      * The client with its row locked until the transaction ends, so that the keys of one client are counted and added one

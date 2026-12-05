@@ -173,6 +173,9 @@
           },
           "locale" : {
             "type" : "string"
+          },
+          "clientDisplayName" : {
+            "type" : "string"
           }
         }
       },
