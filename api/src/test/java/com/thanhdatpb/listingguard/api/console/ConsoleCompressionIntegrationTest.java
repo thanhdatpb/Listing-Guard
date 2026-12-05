@@ -21,9 +21,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * The server compresses the text of the console (ADR-065): a real server on a random port, a real client that asks for gzip and does not unpack it, so the header and the bytes are the
- * ones a browser would get. A page, the base sheet and a script are compressed and give back the same text; a small answer and a JSON answer are not touched. Cloudflare compresses at the
- * edge too; this holds the server's own setting.
+ * The server compresses the text of the console (ADR-065) and, since ADR-083, JSON: a real server on a random port, a real client that asks for gzip and does not unpack it, so the header
+ * and the bytes are the ones a browser would get. A page, the base sheets and a JSON answer are compressed and give back the same text; a client that does not ask gets the plain bytes.
+ * Cloudflare compresses at the edge too; this holds the server's own setting.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "listing-guard.console.enabled=true",
@@ -90,10 +90,14 @@ class ConsoleCompressionIntegrationTest {
         assertThat(get(path, "gzip").headers().firstValue("Cache-Control").orElseThrow()).contains("immutable");
     }
 
+    /** The 1 KB minimum holds only for an answer whose length is known; a JSON answer is written without one, so even a small one is packed. */
     @Test
-    void aSmallAnswerIsLeftAsItIs() throws Exception {
-        HttpResponse<byte[]> health = get("/health", "gzip");
-        assertThat(health.body().length).isLessThan(1024);
-        assertThat(health.headers().firstValue("Content-Encoding")).isEmpty();
+    void aJsonAnswerIsCompressedOnlyWhenAskedForAndGivesBackTheSameText() throws Exception {
+        HttpResponse<byte[]> plain = get("/health", null);
+        HttpResponse<byte[]> packed = get("/health", "gzip");
+        assertThat(plain.statusCode()).isEqualTo(200);
+        assertThat(plain.headers().firstValue("Content-Encoding")).isEmpty();
+        assertThat(packed.headers().firstValue("Content-Encoding")).hasValue("gzip");
+        assertThat(unzip(packed.body())).isEqualTo(new String(plain.body(), StandardCharsets.UTF_8));
     }
 }
