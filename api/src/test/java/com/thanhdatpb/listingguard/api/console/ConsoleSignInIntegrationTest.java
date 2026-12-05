@@ -94,8 +94,8 @@ class ConsoleSignInIntegrationTest {
             assertThat(pause.find()).isTrue();
             assertThat(pause.group(1)).as("attempt " + attempt).isEqualTo("60");
             assertThat(pause.group(2)).as("hidden until the script counts it").contains("hidden");
-            assertThat(button(page)).doesNotContain("disabled");
-            assertThat(page).contains("at most 5 times in 15 minutes").contains("1:00");
+            assertThat(button(page)).doesNotContain("disabled").contains("aria-describedby=\"resend-note\"");
+            assertThat(page).contains("at most 5 times in 15 minutes").contains("1:00").contains("id=\"resend-note\"");
         }
         for (int attempt = 5; attempt <= 6; attempt++) {
             String page = html(ask(email));

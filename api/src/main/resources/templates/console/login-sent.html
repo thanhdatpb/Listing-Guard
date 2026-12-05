@@ -26,10 +26,10 @@
             <a class="lg-btn lg-btn--primary" th:if="${gmail}" href="https://mail.google.com/" rel="noopener noreferrer" th:text="#{login.sent.gmail}"></a>
             <form method="post" th:action="@{/login}">
                 <input type="hidden" name="email" th:value="${email}">
-                <button type="submit" class="lg-btn lg-btn--block" th:classappend="${gmail ? '' : 'lg-btn--primary'}" data-resend th:disabled="${link.limitReached}" th:text="#{login.sent.resend}"></button>
+                <button type="submit" class="lg-btn lg-btn--block" th:classappend="${gmail ? '' : 'lg-btn--primary'}" data-resend aria-describedby="resend-note" th:disabled="${link.limitReached}" th:text="#{login.sent.resend}"></button>
             </form>
         </div>
-        <p class="lg-auth__note">
+        <p class="lg-auth__note" id="resend-note">
             <span th:attr="data-resend-seconds=${link.resendAfterSeconds}" th:hidden="${!link.limitReached}"><span th:text="#{login.sent.wait}"></span> <span data-resend-clock th:text="${clock}"></span> · </span><span th:text="#{login.sent.limit(${limit}, ${windowMinutes})}"></span>
         </p>
         <p class="lg-auth__other"><a th:href="@{/login}" th:text="#{login.sent.other}"></a></p>
