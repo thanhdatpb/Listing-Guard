@@ -6,11 +6,13 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 STATIC = Path(__file__).resolve().parents[1] / "api" / "src" / "main" / "resources" / "static"
+# /brand/app.css is the files of console/css joined in this order (ConsoleStyleBundle)
+SHEETS = ("layers", "base", "layout", "components", "library", "utilities")
 FIXTURE = """<!doctype html><html lang="en"><head>
 <meta name="theme-color" content="light" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="dark" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/brand/tokens.css">
-<link rel="stylesheet" href="/console/app.css">
+<link rel="stylesheet" href="/brand/app.css">
 <script defer src="/brand/console-interactions.js"></script></head><body>
 <p id="console-working" hidden>Working…</p>
 <p id="console-request-error" hidden>Check your connection and try again.</p>
@@ -35,7 +37,11 @@ def main():
                 else:
                     route.fulfill(content_type="text/html; charset=utf-8", body=FIXTURE)
                 return
-            assets = {"/brand/tokens.css", "/console/app.css", "/brand/console-interactions.js"}
+            if path == "/brand/app.css":
+                sheets = (STATIC / "console" / "css" / f"{name}.css" for name in SHEETS)
+                route.fulfill(content_type="text/css", body=chr(10).join(sheet.read_text(encoding="utf-8") for sheet in sheets))
+                return
+            assets = {"/brand/tokens.css", "/brand/console-interactions.js"}
             if path in assets:
                 route.fulfill(path=str(STATIC / path.lstrip("/")))
             else:
