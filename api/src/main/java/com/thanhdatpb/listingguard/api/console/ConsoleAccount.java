@@ -22,6 +22,9 @@ public class ConsoleAccount {
     @Column(nullable = false, unique = true, length = 254)
     private String email;
 
+    @Column(name = "display_name", length = 120)
+    private String displayName;
+
     @Column(name = "client_id", nullable = false)
     private UUID clientId;
 
@@ -60,6 +63,10 @@ public class ConsoleAccount {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getDisplayName() {
+        return displayName;
     }
 
     public UUID getClientId() {

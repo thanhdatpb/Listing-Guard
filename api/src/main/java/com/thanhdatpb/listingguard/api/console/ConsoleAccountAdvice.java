@@ -1,6 +1,5 @@
 package com.thanhdatpb.listingguard.api.console;
 
-import com.thanhdatpb.listingguard.api.client.Client;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
 import java.util.Locale;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,8 +9,8 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 /**
- * The account block at the foot of the console's sidebar (ADR-040): who is signed in and for which client. It is the signed-in
- * account's own e-mail and client name, shown to that account only; a sign-in page has no account, so the block is absent there.
+ * The account block at the foot of the console's sidebar (ADR-040): who is signed in and for which client. It shows the signed-in
+ * account name (or email) and client name. A sign-in page has no account, so the block is absent there.
  * One read of the client's row per page, by primary key. A client name that the sign-in made up (an identifier) is left out, so
  * the e-mail alone names the account.
  */
@@ -20,7 +19,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class ConsoleAccountAdvice {
 
     /** {@code initial} is one upper-case letter for the avatar; {@code client} is empty when the row cannot be read. */
-    public record AccountView(String initial, String email, String client) {
+    public record AccountView(String initial, String name, String client, String email) {
     }
 
     /** The name a magic-link account gets for its client ({@code MagicLinkService}): an identifier, not something to show. */
@@ -54,15 +53,19 @@ public class ConsoleAccountAdvice {
         if (authentication == null || !(authentication.getPrincipal() instanceof ConsoleUser user)) {
             return null;
         }
-        String client = clients.findById(user.clientId()).map(Client::getDisplayName)
-                .filter(name -> !GENERATED_NAME.matcher(name).matches()).orElse("");
-        return new AccountView(initial(user.email()), user.email(), client);
+        var names = clients.consoleNames(user.clientId(), user.email());
+        String client = names.filter(row -> !GENERATED_NAME.matcher(row.getSlug()).matches() || !row.getSlug().equals(row.getClientName()))
+                .map(ClientRepository.ConsoleNames::getClientName).orElse("");
+        String name = names.map(ClientRepository.ConsoleNames::getAccountName)
+                .filter(displayName -> !displayName.isBlank()).orElse(user.email());
+        return new AccountView(initial(name), name, client, user.email());
     }
 
-    static String initial(String email) {
-        if (email == null || email.isBlank()) {
+    static String initial(String name) {
+        if (name == null || name.isBlank()) {
             return "?";
         }
-        return email.strip().substring(0, email.strip().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
+        String stripped = name.strip();
+        return stripped.substring(0, stripped.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
     }
 }

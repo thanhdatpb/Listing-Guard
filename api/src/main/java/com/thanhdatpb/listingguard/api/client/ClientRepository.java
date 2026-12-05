@@ -12,6 +12,19 @@ import org.springframework.data.repository.query.Param;
 
 public interface ClientRepository extends JpaRepository<Client, UUID> {
 
+    interface ConsoleNames {
+        String getSlug();
+        String getClientName();
+        String getAccountName();
+    }
+
+    @Query("""
+            select c.name as slug, c.displayName as clientName, a.displayName as accountName
+            from Client c left join ConsoleAccount a on a.clientId = c.id and a.email = :email
+            where c.id = :clientId
+            """)
+    Optional<ConsoleNames> consoleNames(UUID clientId, String email);
+
     Optional<Client> findByName(String name);
 
     List<Client> findAllByOrderByNameAsc();

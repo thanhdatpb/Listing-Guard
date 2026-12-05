@@ -254,7 +254,7 @@ public final class AdminCommands {
                 + result.count(ConsoleAccountImporter.Action.ROLE_UPDATED) + " role updated, "
                 + result.count(ConsoleAccountImporter.Action.UNCHANGED) + " unchanged. No e-mail was sent.");
         if (result.displayNamesSeen()) {
-            out.println("display_name was read and not stored: an account has no such field.");
+            out.println("display_name was read and not stored by account import.");
         }
         out.println("For LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS (add these, then recreate the api service):");
         out.println(String.join(",", result.emails()));

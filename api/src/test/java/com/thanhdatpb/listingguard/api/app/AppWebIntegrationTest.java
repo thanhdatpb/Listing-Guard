@@ -37,6 +37,25 @@ class AppWebIntegrationTest extends AppApiTestBase {
     ClientProvisioning provisioning;
 
     @Test
+    void consoleFooterNamesTheAccountBeforeTheClient() throws Exception {
+        assertFooter(user("seller").email());
+        jdbc.update("UPDATE account SET display_name = ? WHERE id = ?", "Nguyễn An", account("seller"));
+        try {
+            assertFooter("Nguyễn An");
+        } finally {
+            jdbc.update("UPDATE account SET display_name = NULL WHERE id = ?", account("seller"));
+        }
+    }
+
+    private void assertFooter(String name) throws Exception {
+        var result = mvc.perform(get("/console/workspace").with(signedIn(user("seller"))))
+                .andExpect(status().isOk()).andReturn();
+        var footer = org.jsoup.Jsoup.parse(result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .select(".app-account__who > span");
+        assertThat(footer.eachText()).containsExactly(name, "appapicontract");
+    }
+
+    @Test
     void clientDisplayNameUsesTheSlugByDefaultAndFollowsTheAdminRename() throws Exception {
         var output = new java.io.ByteArrayOutputStream();
         var commands = new com.thanhdatpb.listingguard.api.client.AdminCommands(provisioning, new java.io.PrintStream(output));
