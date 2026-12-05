@@ -42,13 +42,22 @@ function Skeleton({ label }: { label: string }) {
   );
 }
 
-function Status({ kind, t, retry }: { kind: 'failed' | 'forbidden' | 'missing'; t: Translate; retry?: () => void }) {
+// Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
+const statusKeys = {
+  failed: { title: 'app.web.failed', detail: 'app.web.failed.detail' },
+  forbidden: { title: 'app.web.forbidden', detail: 'app.web.forbidden.detail' },
+  missing: { title: 'app.web.missing', detail: 'app.web.missing.detail' },
+} as const;
+
+const themeKeys = { system: 'app.web.system', light: 'app.web.light', dark: 'app.web.dark' } as const;
+
+function Status({ kind, t, retry }: { kind: keyof typeof statusKeys; t: Translate; retry?: () => void }) {
   const Icon = kind === 'forbidden' ? LockKeyhole : kind === 'missing' ? CircleHelp : CircleAlert;
   return (
     <section className="state">
       <Icon aria-hidden="true" />
-      <h1>{t(`app.web.${kind}`)}</h1>
-      <p>{t(`app.web.${kind}.detail`)}</p>
+      <h1>{t(statusKeys[kind].title)}</h1>
+      <p>{t(statusKeys[kind].detail)}</p>
       {retry
         ? <button className="primary" data-primary="true" type="button" onClick={retry}>{t('app.web.retry')}</button>
         : kind === 'forbidden'
@@ -168,10 +177,10 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             <label>{t('app.web.theme')}
               <select value={theme} onChange={event => {
                 const value = event.target.value;
-                setUndo({ previous: theme, message: t(`app.web.${value}`) });
+                setUndo({ previous: theme, message: t(themeKeys[value as keyof typeof themeKeys]) });
                 changeTheme(value);
               }}>
-                {['system', 'light', 'dark'].map(value => <option value={value} key={value}>{t(`app.web.${value}`)}</option>)}
+                {Object.entries(themeKeys).map(([value, key]) => <option value={value} key={value}>{t(key)}</option>)}
               </select>
             </label>
             <label>{t('app.web.language')}

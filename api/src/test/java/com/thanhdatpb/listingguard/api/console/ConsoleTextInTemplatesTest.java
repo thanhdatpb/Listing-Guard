@@ -35,6 +35,8 @@ class ConsoleTextInTemplatesTest {
     private static final Path AUDIT_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/audit");
     private static final Path ALERTS_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/alerts");
     private static final Path REVIEW_MAIL_JAVA = Path.of("src/main/java/com/thanhdatpb/listingguard/api/workspace/review/ReviewMail.java");
+    /** The React screens of ADR-083 ask for the same bundles through {@code /app-api/messages}. */
+    private static final Path WEB_SOURCES = Path.of("../web/src");
 
     /**
      * Text that may stand in a template because it is not a sentence of ours: the identifiers the API itself uses, and a header and
@@ -180,8 +182,8 @@ class ConsoleTextInTemplatesTest {
     }
 
     /**
-     * The messages a page can ask for exist, and every message is asked for by something: a template ({@code #{key}}) or the
-     * console's Java (a string that is a key). A key of a family built in code ({@code "editor.trademark.group." + risk}) counts
+     * The messages a page can ask for exist, and every message is asked for by something: a template ({@code #{key}}), the
+     * console's Java or a React source (a string that is a key). A key of a family built in code ({@code "editor.trademark.group." + risk}) counts
      * as used through its prefix.
      */
     @Test
@@ -213,11 +215,27 @@ class ConsoleTextInTemplatesTest {
             }
         }
 
+        Pattern inWeb = Pattern.compile("['\"](app(?:\\.[a-z0-9_]+)+)['\"]");
+        try (Stream<Path> paths = Files.walk(WEB_SOURCES)) {
+            for (Path source : paths.filter(ConsoleTextInTemplatesTest::isWebSource).toList()) {
+                Matcher matcher = inWeb.matcher(read(source));
+                while (matcher.find()) {
+                    used.add(matcher.group(1));
+                }
+            }
+        }
+
         assertThat(used).as("keys that a page or a console class asks for and no file has").isSubsetOf(keys);
         Set<String> unused = new TreeSet<>(keys);
         unused.removeAll(used);
         unused.removeIf(key -> families.stream().anyMatch(key::startsWith));
         assertThat(unused).as("keys that nothing asks for (delete them, or use them)").isEmpty();
+    }
+
+    /** TypeScript that ships: tests ask for keys that do not exist on purpose, and the declaration files are generated. */
+    private static boolean isWebSource(Path path) {
+        String name = path.getFileName().toString();
+        return name.matches(".*\\.tsx?") && !name.contains(".test.") && !name.endsWith(".d.ts");
     }
 
     private static String templatesText() {
