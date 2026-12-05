@@ -25,7 +25,7 @@ type IndexTableProps = {
 export function IndexTable(props: IndexTableProps) {
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
   const { rows, page, text } = props;
-  return <section aria-label={props.label} className="grid min-w-0 gap-3">
+  return <section aria-label={props.label} className="grid min-w-0 grid-cols-1 gap-3">
     <Tabs label={props.label} selected={props.status} onSelect={props.onStatus}
       items={props.statuses.map(status => ({ ...status, content: <>
         {props.filters}

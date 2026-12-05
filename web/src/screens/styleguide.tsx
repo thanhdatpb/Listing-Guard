@@ -42,7 +42,7 @@ export default function StyleGuide({ t }: { t: Translate }) {
   const sku = `DEMO-0${page + 1}`;
   const row = { id: sku, title: `Studio ${page === 0 ? 'Cobalt' : 'Sand'}`, subtitle: sku, attention, action: open, image: '/brand/logo/symbol.svg' };
 
-  return <article className="mx-auto grid w-full min-w-0 max-w-6xl gap-4">
+  return <article className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 gap-4">
     <h1 className="text-2xl font-semibold">{t('app.ui.styleguide')}</h1>
     <Sample name="AlertStrip"><AlertStrip title={t('app.ui.demo.alert')} detail={t('app.ui.demo.alertdetail')} action={open} /></Sample>
     <Sample name="IndexTable">

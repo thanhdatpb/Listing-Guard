@@ -111,7 +111,7 @@ export function VariantGrid({ label, columns, rows, overrideLabel, onEdits }: {
                 if (element) buttons.current.set(id, element);
                 else buttons.current.delete(id);
               }} className="min-h-10 w-full whitespace-pre-wrap p-2 text-left"
-              aria-label={[cellLabel, cell.value, cell.override && overrideLabel].filter(Boolean).join(' · ')}
+              aria-label={`${cellLabel} · ${cell.value}${cell.override ? ` ${overrideLabel}` : ''}`}
               onPress={() => setEditing({ id, value: cell.value })}
               onKeyDown={event => {
                 const offsets: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
@@ -121,7 +121,7 @@ export function VariantGrid({ label, columns, rows, overrideLabel, onEdits }: {
                   focus(y + offset[0], x + offset[1]);
                 }
               }}>
-                <Highlighted cell={cell} />{cell.override && <span className="ml-2 rounded bg-brand-subtle px-1 text-brand-text">{overrideLabel}</span>}
+                <Highlighted cell={cell} />{cell.override && <> <span className="rounded bg-brand-subtle px-1 text-brand-text">{overrideLabel}</span></>}
               </Button>}
           </td>;
         })}
