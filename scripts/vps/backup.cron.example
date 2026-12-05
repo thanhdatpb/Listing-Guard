@@ -1,0 +1,14 @@
+# Cron của user deploy trên VPS (docs/deploy-vps.md, mục Backup). Cài: crontab scripts/vps/backup.cron.example
+# (thay mọi crontab cũ của deploy; muốn giữ dòng cũ thì `crontab -e` và dán thêm). Xem lại: crontab -l
+#
+# Giờ theo múi giờ của máy (bootstrap.sh đặt Asia/Ho_Chi_Minh): 02:00 giờ Việt Nam.
+# backup.sh chạy pg_dump trong container postgres, ghi backups/listing-guard-<UTC>.dump (chmod 600) và giữ
+# BACKUP_RETENTION_COUNT bản mới nhất (.env). Backup của scripts/vps/lg-update.sh nằm riêng ở update/, không tính vào đây.
+# Đổi /home/deploy/listing-guard nếu repo nằm chỗ khác. Thư mục logs/ được tạo ở lần chạy đầu.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+0 2 * * * cd /home/deploy/listing-guard && mkdir -p logs && ./deploy/oracle/backup.sh >> logs/backup.log 2>&1
+
+# Tuỳ chọn: dọn layer image không còn tag mỗi Chủ nhật (image có tag, dùng để rollback, vẫn giữ).
+# 30 4 * * 0 docker image prune --force >> /home/deploy/listing-guard/logs/docker-prune.log 2>&1
