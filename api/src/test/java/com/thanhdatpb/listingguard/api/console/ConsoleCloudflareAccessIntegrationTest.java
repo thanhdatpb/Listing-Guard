@@ -60,6 +60,28 @@ class ConsoleCloudflareAccessIntegrationTest {
     }
 
     @Test
+    void theAccessOnlyCardHasOneButtonAndNoEmailForm() throws Exception {
+        String html = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("href=\"/console/\">Sign in with company Google</a>")
+                .doesNotContain("name=\"email\"").doesNotContain("lg-auth__divider");
+    }
+
+    @Test
+    void theRefusedPageNamesTheIdentityAndOffersTheWayOut() throws Exception {
+        when(verifier.verifyEmail("outsider-jwt")).thenReturn("outsider@outside.test");
+        var session = new org.springframework.mock.web.MockHttpSession();
+        mvc.perform(get("/console/").session(session).header("Cf-Access-Jwt-Assertion", "outsider-jwt"))
+                .andExpect(status().is3xxRedirection());
+
+        String html = mvc.perform(get("/login").param("access", "denied").session(session)).andExpect(status().isForbidden())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("This email has no access yet").contains("outsider@outside.test")
+                .contains("You signed in with company Google").contains("action=\"/logout\"");
+    }
+
+    @Test
     void theAccessSignInPageIsInTheLanguageOfThePage() throws Exception {
         String english = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String vietnamese = mvc.perform(get("/login").cookie(new jakarta.servlet.http.Cookie(ConsoleLocaleResolver.COOKIE, "vi")))
