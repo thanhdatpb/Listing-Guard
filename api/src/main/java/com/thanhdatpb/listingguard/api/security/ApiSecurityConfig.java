@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessAuthenticationFilter;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService;
 import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
+import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.SignInReturn;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkProperties;
 import com.thanhdatpb.listingguard.api.image.ImageProperties;
@@ -38,6 +39,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -140,7 +142,7 @@ public class ApiSecurityConfig {
     @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
     public SecurityFilterChain consoleSecurityFilterChain(HttpSecurity http, ConsoleProperties console,
                                                             CloudflareAccessLoginService accessLogin, ObjectMapper mapper,
-                                                            ObjectProvider<AppWebNav> web) throws Exception {
+                                                            ObjectProvider<AppWebNav> web, ConsoleAccountRoles roles) throws Exception {
         AccessDeniedHandler pages = new AccessDeniedHandlerImpl();
         boolean appWeb = web.getIfAvailable() != null;
         // /app-api (ADR-080) is the console's own JSON: the same session and CSRF rules as the pages, answered with problems instead of redirects
@@ -166,6 +168,9 @@ public class ApiSecurityConfig {
                             }
                         })
                         .accessDeniedHandler((request, response, denied) -> {
+                            if (denied instanceof CsrfException) {
+                                request.setAttribute(ConsoleDenialLogFilter.REASON, "csrf");
+                            }
                             if (!isAppApi(request)) {
                                 pages.handle(request, response, denied);
                             } else if (SecurityContextHolder.getContext().getAuthentication() == null) {
@@ -184,6 +189,7 @@ public class ApiSecurityConfig {
                         .deleteCookies("LISTINGGUARDSESSION"))
                 .headers(headers -> headers.referrerPolicy(referrer -> referrer
                         .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
+        http.addFilterAfter(new ConsoleDenialLogFilter(roles), SecurityContextHolderFilter.class);
         if (console.cloudflareAccessEnabled()) {
             http.addFilterBefore(new CloudflareAccessAuthenticationFilter(accessLogin, console, appWeb),
                     AnonymousAuthenticationFilter.class);
@@ -193,8 +199,9 @@ public class ApiSecurityConfig {
 
     @Bean
     @Order(2)
-    public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
-        http.securityMatcher("/**")
+    public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ConsoleAccountRoles roles) throws Exception {
+        http.addFilterAfter(new ConsoleDenialLogFilter(roles), SecurityContextHolderFilter.class)
+                .securityMatcher("/**")
                 .csrf(csrf -> csrf.ignoringRequestMatchers(ApiSecurityConfig::authenticatedByApiKey))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // /app-api belongs to the console chain above. Were that chain gone (the console off) or its matcher changed, nothing of

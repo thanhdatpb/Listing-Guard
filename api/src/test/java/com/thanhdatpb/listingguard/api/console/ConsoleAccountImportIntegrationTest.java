@@ -215,23 +215,27 @@ class ConsoleAccountImportIntegrationTest {
 
     @Test
     void theAccountsTemplateOfTheDocsIsAFileTheImportAccepts() throws IOException {
-        String text = Files.readString(Path.of("..", "docs", "samples", "accounts-template.csv"), StandardCharsets.UTF_8);
+        String domain = "@" + suffix() + ".pilot.example.test";
+        String text = Files.readString(Path.of("..", "docs", "samples", "accounts-template.csv"), StandardCharsets.UTF_8)
+                .replace("@pilot.example.test", domain);
 
         Result result = importer.importTable(text, true, true);
 
-        assertThat(result.ok()).isTrue();
+        assertThat(result.ok()).as("%s", result.problems()).isTrue();
         assertThat(result.rows()).extracting(ConsoleAccountImporter.Row::role)
                 .containsExactly(ConsoleRole.ADMIN, ConsoleRole.MEMBER, ConsoleRole.MEMBER);
         assertThat(result.rows()).extracting(ConsoleAccountImporter.Row::client).containsOnly("project-global");
-        assertThat(result.emails()).containsExactly("lead@pilot.example.test", "seller1@pilot.example.test", "seller2@pilot.example.test");
+        assertThat(result.emails()).containsExactly("lead" + domain, "seller1" + domain, "seller2" + domain);
     }
 
     @Test
-    void theDisplayNameIsNotStoredBecauseAnAccountHasNoSuchField() {
-        List<String> columns = jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_name = 'account'",
-                String.class);
+    void accountImportLeavesTheDisplayNameUnset() {
+        String client = client();
+        String id = suffix();
 
-        assertThat(columns).containsExactlyInAnyOrder("id", "email", "client_id", "created_at", "role");
+        assertThat(importer.importTable(file(client, id), false, true).ok()).isTrue();
+
+        assertThat(accounts.findByEmail("lead-" + id + "@pilot.example.test").orElseThrow().getDisplayName()).isNull();
     }
 
     @Test

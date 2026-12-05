@@ -91,6 +91,21 @@ public class ClientProvisioning {
         return created;
     }
 
+    public void setDisplayName(String name, String input) {
+        requireValidName(name);
+        String displayName = input.strip();
+        if (displayName.isEmpty() || displayName.codePointCount(0, displayName.length()) > 120
+                || displayName.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("The display name needs 1 to 120 characters and no control characters.");
+        }
+        transactions.executeWithoutResult(status -> {
+            if (clients.updateDisplayName(name, displayName) != 1) {
+                throw new IllegalArgumentException("No client named '" + name + "'.");
+            }
+        });
+        audit("client.display-name", name, null);
+    }
+
     /** @throws IllegalArgumentException if there is no such client */
     public Client setActive(String name, boolean active) {
         Client changed = transactions.execute(status -> {

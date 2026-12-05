@@ -6,14 +6,32 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ClientRepository extends JpaRepository<Client, UUID> {
 
+    interface ConsoleNames {
+        String getSlug();
+        String getClientName();
+        String getAccountName();
+    }
+
+    @Query("""
+            select c.name as slug, c.displayName as clientName, a.displayName as accountName
+            from Client c left join ConsoleAccount a on a.clientId = c.id and a.email = :email
+            where c.id = :clientId
+            """)
+    Optional<ConsoleNames> consoleNames(UUID clientId, String email);
+
     Optional<Client> findByName(String name);
 
     List<Client> findAllByOrderByNameAsc();
+
+    @Modifying
+    @Query("update Client c set c.displayName = :displayName where c.name = :name")
+    int updateDisplayName(@Param("name") String name, @Param("displayName") String displayName);
 
     /**
      * The client with its row locked until the transaction ends, so that the keys of one client are counted and added one

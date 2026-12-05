@@ -33,6 +33,7 @@ public final class AdminCommands {
             Usage:
               client create <name>
               client list
+              client display-name <name> <display name>
               client activate <name>
               client deactivate <name>
               key create <client> [--label=<text>]
@@ -90,6 +91,14 @@ public final class AdminCommands {
                 out.println("Client '" + client.getName() + "' created. Create its first key with: key create " + client.getName());
             }
             case "client list" -> listClients();
+            case "client display-name" -> {
+                String name = argument(args, 2, "a client name");
+                if (args.size() != 4) {
+                    throw usage("Pass the display name as one argument (quote a name with spaces).");
+                }
+                provisioning.setDisplayName(name, argument(args, 3, "a display name"));
+                out.println("Display name updated for client '" + name + "'.");
+            }
             case "client activate" -> {
                 Client client = provisioning.setActive(argument(args, 2, "a client name"), true);
                 out.println("Client '" + client.getName() + "' is active.");
@@ -105,7 +114,7 @@ public final class AdminCommands {
                 out.println("Key " + key.getKeyId() + " is revoked; it stops working within the cache time.");
             }
             case "plan set" -> setPlan(argument(args, 2, "a client name"), argument(args, 3, "a plan"));
-            case "catalog list", "catalog activate", "catalog rollback" -> {
+            case "catalog list", "catalog activate", "catalog rollback", "catalog common-words" -> {
                 if (catalog == null) {
                     throw usage("The catalog commands are not available here.");
                 }
@@ -245,7 +254,7 @@ public final class AdminCommands {
                 + result.count(ConsoleAccountImporter.Action.ROLE_UPDATED) + " role updated, "
                 + result.count(ConsoleAccountImporter.Action.UNCHANGED) + " unchanged. No e-mail was sent.");
         if (result.displayNamesSeen()) {
-            out.println("display_name was read and not stored: an account has no such field.");
+            out.println("display_name was read and not stored by account import.");
         }
         out.println("For LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS (add these, then recreate the api service):");
         out.println(String.join(",", result.emails()));

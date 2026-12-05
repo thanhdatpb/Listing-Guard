@@ -37,6 +37,14 @@ the MCP server.
 - **Tell the team before the upgrade:** the words and the layout of the sign-in page change, and Access-only installations whose
   application uses One-time PIN should set the provider to `email`, or the button names Google.
 
+## VPS findings from 2026-12-05
+
+- The workspace Console takes owners to the project board or the project list when the board is unavailable.
+- Console and internal app API denials log the request ID at WARN for 403 and INFO for 404.
+- `admin catalog common-words` dispatches to the SHA-256 checked loader and reports when the list already exists.
+- Flyway V81 adds client display names, with the slug as the default. Use `admin client display-name <slug> "<name>"` to update the label in the Console footer and the app project picker.
+- Flyway V82 adds optional account display names. The Console footer shows the account name or email above the client name.
+
 ## React shell for the role-based app (ADR-083, FE-0)
 
 - `/app` provides the new shell and waiting pages with links to the equivalent Console pages.

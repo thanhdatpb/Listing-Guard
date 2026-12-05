@@ -83,12 +83,12 @@ export default function StyleGuide({ t }: { t: Translate }) {
       <AccountCard name="Demo Two" marketplace="Etsy" brand="Studio Sand" template="Demo · 02" included={false} action={open} t={t} />
     </div></Sample>
     <Sample name="Toast">{showToast
-      ? <Toast message={t('app.ui.demo.saved')} undo={{ label: t('app.web.undo'), run: () => setShowToast(false) }}
+      ? <Toast message={t('app.ui.demo.saved')} undo={{ label: t('app.ui.undo'), run: () => setShowToast(false) }}
         dismiss={{ label: close, run: () => setShowToast(false) }} />
       : <div><ActionButton action={{ label: open.label, run: () => setShowToast(true) }} /></div>}
     </Sample>
     {notice && <div className="fixed inset-x-4 bottom-4 z-30 ml-auto max-w-md">
-      <Toast message={notice} undo={{ label: t('app.web.undo'), run: () => setNotice(undefined) }} dismiss={{ label: close, run: () => setNotice(undefined) }} />
+      <Toast message={notice} undo={{ label: t('app.ui.undo'), run: () => setNotice(undefined) }} dismiss={{ label: close, run: () => setNotice(undefined) }} />
     </div>}
     <details className="rounded-lg border border-border bg-surface-1 p-4" onToggle={event => setShowInteractive(event.currentTarget.open)}>
       <summary>{t('app.ui.demo.interactive')}</summary>

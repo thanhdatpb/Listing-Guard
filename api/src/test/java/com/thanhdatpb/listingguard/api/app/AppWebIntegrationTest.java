@@ -37,6 +37,72 @@ class AppWebIntegrationTest extends AppApiTestBase {
     ClientProvisioning provisioning;
 
     @Test
+    void consoleFooterNamesTheAccountBeforeTheClient() throws Exception {
+        assertFooter(user("seller").email());
+        jdbc.update("UPDATE account SET display_name = ? WHERE id = ?", "Nguyễn An", account("seller"));
+        try {
+            assertFooter("Nguyễn An");
+        } finally {
+            jdbc.update("UPDATE account SET display_name = NULL WHERE id = ?", account("seller"));
+        }
+    }
+
+    private void assertFooter(String name) throws Exception {
+        var result = mvc.perform(get("/console/workspace").with(signedIn(user("seller"))))
+                .andExpect(status().isOk()).andReturn();
+        var footer = org.jsoup.Jsoup.parse(result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .select(".app-account__who > span");
+        assertThat(footer.eachText()).containsExactly(name, "appapicontract");
+    }
+
+    @Test
+    void clientDisplayNameUsesTheSlugByDefaultAndFollowsTheAdminRename() throws Exception {
+        var output = new java.io.ByteArrayOutputStream();
+        var commands = new com.thanhdatpb.listingguard.api.client.AdminCommands(provisioning, new java.io.PrintStream(output));
+        assertThat(jdbc.queryForObject("SELECT display_name FROM client WHERE name = 'legacy'", String.class)).isEqualTo("legacy");
+        assertThat(jdbc.queryForObject("SELECT display_name FROM client WHERE id = ?", String.class, CLIENT))
+                .isEqualTo("appapicontract");
+        try {
+            commands.execute(new org.springframework.boot.DefaultApplicationArguments("client", "display-name", "appapicontract", "HappyC"));
+            assertThat(jdbc.queryForObject("SELECT id FROM client WHERE name = 'appapicontract'", java.util.UUID.class)).isEqualTo(CLIENT);
+            mvc.perform(get("/app-api/nav").with(signedIn(user("seller"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.nav.clientDisplayName").value("HappyC"));
+            mvc.perform(get("/console/workspace").with(signedIn(user("seller"))))
+                    .andExpect(status().isOk()).andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .contains(">HappyC</span>"));
+        } finally {
+            jdbc.update("UPDATE client SET display_name = name WHERE id = ?", CLIENT);
+        }
+    }
+
+    @Test
+    void consoleAndAppApiDenialsAreLoggedOnceWithTheRequestId() throws Exception {
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
+                "com.thanhdatpb.listingguard.api.security.ConsoleDenialLogFilter");
+        var events = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            mvc.perform(get("/console/projects").queryParam("private", "query-secret")
+                            .header("X-Request-Id", "console-denial-test").with(signedIn(user("seller"))))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/app-api/missing-user@example.test").header("X-Request-Id", "app-denial-test")
+                            .with(signedIn(user("seller")))).andExpect(status().isNotFound());
+            assertThat(events.list).hasSize(2);
+            assertThat(events.list.get(0).getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(events.list.get(0).getFormattedMessage())
+                    .contains("console-denial-test", "GET", "/console/projects", account("seller").toString(), "MEMBER", "forbidden")
+                    .doesNotContain("query-secret", user("seller").email());
+            assertThat(events.list.get(1).getLevel()).isEqualTo(ch.qos.logback.classic.Level.INFO);
+            assertThat(events.list.get(1).getFormattedMessage()).contains("app-denial-test", "/app-api", "not-found")
+                    .doesNotContain("missing-user@example.test", user("seller").email());
+        } finally {
+            logger.detachAppender(events);
+            events.stop();
+        }
+    }
+
+    @Test
     @org.junit.jupiter.api.condition.DisabledIfSystemProperty(named = "skip.web", matches = "true")
     void deepLinksForwardAndFilesHaveTheirOwnCachePolicy() throws Exception {
         mvc.perform(get("/app/listings")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
