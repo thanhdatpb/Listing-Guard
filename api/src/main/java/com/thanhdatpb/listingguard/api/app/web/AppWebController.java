@@ -1,5 +1,8 @@
 package com.thanhdatpb.listingguard.api.app.web;
 
+import com.thanhdatpb.listingguard.api.app.ScreenAccess;
+import com.thanhdatpb.listingguard.api.app.ViewerResolver;
+import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.servlet.support.RequestContextUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,18 +36,31 @@ class AppWebController {
 
     private final Environment environment;
 
-    AppWebController(ObjectProvider<AppWebNav> nav, Environment environment) {
+    private final ObjectProvider<ViewerResolver> viewers;
+
+    AppWebController(ObjectProvider<AppWebNav> nav, Environment environment, ObjectProvider<ViewerResolver> viewers) {
         this.nav = nav;
         this.environment = environment;
+        this.viewers = viewers;
     }
 
     @GetMapping({"/app", "/app/{*path}"})
-    String page(HttpServletRequest request, HttpServletResponse response, @PathVariable(required = false) String path) {
+    String page(HttpServletRequest request, HttpServletResponse response, @PathVariable(required = false) String path,
+                @AuthenticationPrincipal ConsoleUser user) {
         if (nav.getIfAvailable() == null) {
             return "redirect:/console";
         }
         if (path != null && (path.startsWith("/assets/") || path.substring(path.lastIndexOf('/') + 1).contains("."))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if ("/_styleguide".equals(path)) {
+            if (user == null) {
+                return "redirect:/login?next=/app/_styleguide";
+            }
+            if (viewers.getObject().of(user, RequestContextUtils.getLocale(request))
+                    .filter(ScreenAccess::appStyleGuide).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            }
         }
         var route = AppWebRoutes.forPath(path);
         if (route != null && !route.enabled(environment)) {

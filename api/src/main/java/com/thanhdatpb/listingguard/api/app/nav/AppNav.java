@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.nav;
 
 import com.thanhdatpb.listingguard.api.app.Coded;
+import com.thanhdatpb.listingguard.api.app.ScreenId;
 import java.util.List;
 
 /**
@@ -8,6 +9,38 @@ import java.util.List;
  * address of an entry is one {@code ScreenAccess} answers OPEN for.
  */
 public record AppNav(String home, List<Group> groups) {
+
+    /** Labels for v3 destinations whose purpose differs from the current Console navigation. */
+    public enum V3Label {
+        IMPORT("app.nav.import"),
+        TRADEMARK("app.nav.trademark"),
+        KEYWORD_CHECK("app.nav.keywordcheck"),
+        MARKETPLACE_UPDATE("app.nav.marketplaceupdate"),
+        COMPANY_REPORTS("app.nav.companyreports");
+
+        private final String messageKey;
+
+        V3Label(String messageKey) {
+            this.messageKey = messageKey;
+        }
+
+        public String messageKey() {
+            return messageKey;
+        }
+    }
+
+    /** Role identifiers reserved for Preview. Only active grants in Viewer take part in menu assembly. */
+    public enum ReservedRole {
+        PRODUCT_DESIGN, MARVEL;
+
+        public List<ScreenId> screens() {
+            return List.of();
+        }
+
+        public AppNav menu() {
+            return new AppNav(null, List.of());
+        }
+    }
 
     /** A main entry. {@code item.code} is a {@link NavGroup}; {@code href} is the address of its first page; {@code tabs} are its pages, the first included. */
     public record Group(Coded item, String href, List<Badge> badges, List<Tab> tabs) {

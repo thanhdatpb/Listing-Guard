@@ -1,0 +1,1784 @@
+{
+  "schemaVersion": 1,
+  "revision": "ed8101c1837eae95d799e170d9d14430fde7a98e",
+  "flags": {
+    "LISTING_GUARD_APP_WEB_ENABLED": "true"
+  },
+  "seconds": 42.38069312300013,
+  "journeys": [
+    {
+      "role": "seller",
+      "surface": "app",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 1,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/listings"
+        },
+        {
+          "page": "project",
+          "path": "/app/listings"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/listings",
+        "/app/listings"
+      ],
+      "seconds": 1.3716868689994044,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "seller",
+      "surface": "app",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 0,
+      "tabs": 3,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/listings"
+        },
+        {
+          "page": "project",
+          "path": "/app/listings"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/listings",
+        "/app/listings"
+      ],
+      "seconds": 1.361145948999365,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "reviewer",
+      "surface": "app",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 1,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/review"
+        },
+        {
+          "page": "project",
+          "path": "/app/review"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/review",
+        "/app/review"
+      ],
+      "seconds": 1.3337285319998955,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "reviewer",
+      "surface": "app",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 0,
+      "tabs": 3,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/review"
+        },
+        {
+          "page": "project",
+          "path": "/app/review"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/review",
+        "/app/review"
+      ],
+      "seconds": 0.8665850990000763,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "lead",
+      "surface": "app",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 1,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/review"
+        },
+        {
+          "page": "project",
+          "path": "/app/review"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/review",
+        "/app/review"
+      ],
+      "seconds": 0.7951628380001239,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "lead",
+      "surface": "app",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 0,
+      "tabs": 3,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/review"
+        },
+        {
+          "page": "project",
+          "path": "/app/review"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/review",
+        "/app/review"
+      ],
+      "seconds": 0.8255575580001278,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "owner",
+      "surface": "app",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 1,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/overview"
+        },
+        {
+          "page": "project",
+          "path": "/app/overview"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/overview",
+        "/app/overview"
+      ],
+      "seconds": 0.6644966520002527,
+      "consoleErrors": [],
+      "httpErrors": []
+    },
+    {
+      "role": "owner",
+      "surface": "app",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": 200,
+      "clicks": 0,
+      "tabs": 3,
+      "visits": [
+        {
+          "page": "shell",
+          "path": "/app/overview"
+        },
+        {
+          "page": "project",
+          "path": "/app/overview"
+        }
+      ],
+      "navigations": [
+        "/app",
+        "/app",
+        "/app/overview",
+        "/app/overview"
+      ],
+      "seconds": 0.7437690470001144,
+      "consoleErrors": [],
+      "httpErrors": []
+    }
+  ],
+  "issues": [],
+  "pages": [
+    {
+      "surface": "app",
+      "role": "seller",
+      "input": "mouse",
+      "page": "shell",
+      "path": "/app/listings",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 800,
+        "actionableMs": 793.3000000000466,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 624,
+        "actionableMs": 616.5999999998603,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "seller",
+      "input": "mouse",
+      "page": "project",
+      "path": "/app/listings",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 800,
+        "actionableMs": 793.3000000000466,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 588,
+        "actionableMs": 576.7999999998137,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "seller",
+      "input": "keyboard",
+      "page": "shell",
+      "path": "/app/listings",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 800,
+        "actionableMs": 792.6000000000931,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 620,
+        "actionableMs": 609.3000000000466,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "seller",
+      "input": "keyboard",
+      "page": "project",
+      "path": "/app/listings",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 800,
+        "actionableMs": 792.6000000000931,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 580,
+        "actionableMs": 572.3999999999069,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "reviewer",
+      "input": "mouse",
+      "page": "shell",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 772,
+        "actionableMs": 763.8000000000466,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 564,
+        "actionableMs": 554.1000000000931,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "reviewer",
+      "input": "mouse",
+      "page": "project",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 772,
+        "actionableMs": 763.8000000000466,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 540,
+        "actionableMs": 532.2999999998137,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "reviewer",
+      "input": "keyboard",
+      "page": "shell",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 736,
+        "actionableMs": 733,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 560,
+        "actionableMs": 551.2000000001863,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "reviewer",
+      "input": "keyboard",
+      "page": "project",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 736,
+        "actionableMs": 733,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 600,
+        "actionableMs": 592.7999999998137,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "lead",
+      "input": "mouse",
+      "page": "shell",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 384,
+        "actionableMs": 702.8000000002794,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 564,
+        "actionableMs": 555.1000000000931,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "lead",
+      "input": "mouse",
+      "page": "project",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 708,
+        "actionableMs": 702.8000000002794,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 664,
+        "actionableMs": 657.7999999998137,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "lead",
+      "input": "keyboard",
+      "page": "shell",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 704,
+        "actionableMs": 696.7999999998137,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 568,
+        "actionableMs": 557.5,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "lead",
+      "input": "keyboard",
+      "page": "project",
+      "path": "/app/review",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 704,
+        "actionableMs": 696.7999999998137,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 548,
+        "actionableMs": 542,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "owner",
+      "input": "mouse",
+      "page": "shell",
+      "path": "/app/overview",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 560,
+        "actionableMs": 555.5,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 528,
+        "actionableMs": 518.7999999998137,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "owner",
+      "input": "mouse",
+      "page": "project",
+      "path": "/app/overview",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 560,
+        "actionableMs": 555.5,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 532,
+        "actionableMs": 523.6000000000931,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "owner",
+      "input": "keyboard",
+      "page": "shell",
+      "path": "/app/overview",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 288,
+        "actionableMs": 616.3000000002794,
+        "requests": 14,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 532,
+        "actionableMs": 524.2999999998137,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    },
+    {
+      "surface": "app",
+      "role": "owner",
+      "input": "keyboard",
+      "page": "project",
+      "path": "/app/overview",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "axe": []
+        }
+      ],
+      "perf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 624,
+        "actionableMs": 616.3000000002794,
+        "requests": 15,
+        "width": 1440,
+        "network": "normal",
+        "source": "journey"
+      },
+      "coldPerf": {
+        "jsBytes": 99978,
+        "cssBytes": 5277,
+        "lcpMs": 592,
+        "actionableMs": 585.1999999997206,
+        "requests": 14,
+        "status": 200,
+        "width": 1440,
+        "network": "normal"
+      }
+    }
+  ],
+  "styleGuide": [
+    {
+      "width": 1440,
+      "theme": "light",
+      "lcpMs": 736,
+      "overflowPx": 0,
+      "axe": []
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "lcpMs": 664,
+      "overflowPx": 0,
+      "axe": []
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "lcpMs": 600,
+      "overflowPx": 0,
+      "axe": []
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "lcpMs": 708,
+      "overflowPx": 0,
+      "axe": []
+    }
+  ],
+  "locallyMeasuredBeforeRevision": "1968508d46766660e14eb23528ea6b2aa322a0ba",
+  "measurementEnvironment": {
+    "database": "PostgreSQL 17.12 + pgvector",
+    "browser": "Chromium hệ thống"
+  }
+}

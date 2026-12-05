@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.web;
 
 import com.thanhdatpb.listingguard.api.app.Coded;
+import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.api.MeScreen;
 import com.thanhdatpb.listingguard.api.app.api.MeView;
@@ -71,6 +72,7 @@ public class AppWebNav {
                 .findFirst().orElseGet(() -> roleLabel(viewer, view));
         var flags = Arrays.stream(AppWebRoutes.values()).collect(Collectors.toMap(AppWebRoutes::code, route -> route.enabled(environment)));
         flags.put("PREVIEW_STUDIO", false);
+        flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
         return new Nav(home, groups, view.viewer(), roleLabel, project, flags, view.locale());
     }
 

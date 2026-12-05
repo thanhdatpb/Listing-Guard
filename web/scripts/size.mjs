@@ -31,10 +31,15 @@ const listingRoutes = Object.keys(manifest).filter(key => /\/screens\/listings\/
 const initial = new Set([...shell, ...listingRoutes.flatMap(key => [...closure(key)])]);
 budget('Khung + Listing JS', total(initial, '.js'), 120_000);
 budget('Khung + Listing CSS', total(initial, '.css'), 25_000);
+const styleGuide = Object.keys(manifest).find(key => manifest[key].src === 'src/screens/styleguide.tsx'
+  || manifest[key].name === 'styleguide');
+const styleGuideAssets = styleGuide ? closure(styleGuide) : new Set();
 for (const [key, chunk] of Object.entries(manifest)) {
   if (!chunk.isDynamicEntry || listingRoutes.includes(key)) continue;
   const route = closure(key);
-  const extra = new Set([...route].filter(asset => !shell.has(asset)));
+  // The interactive examples load from a disclosure on the style guide, after its route is present.
+  const prior = key.endsWith('/styleguide-interactive.tsx') ? new Set([...shell, ...styleGuideAssets]) : shell;
+  const extra = new Set([...route].filter(asset => !prior.has(asset)));
   if (key.includes('/listing-edit/')) {
     const all = new Set([...shell, ...route]);
     budget(key, total(all, '.js') + total(all, '.css'), 200_000);
