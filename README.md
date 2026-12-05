@@ -265,6 +265,7 @@ See the [detailed status and project guide](docs/overview.md) for implemented be
 - [Integration guide](docs/integration-guide.md)
 - [Deployment](docs/deployment.md)
 - [Oracle A1 deployment](docs/deploy-oracle.md)
+- [VPS deployment (Ubuntu 24.04 amd64, Vietnamese)](docs/deploy-vps.md)
 - [Deploy readiness](docs/deploy-readiness.md)
 - [Architecture decisions](docs/adr/)
 - [Release notes](docs/releases/v0.11.0.md)
