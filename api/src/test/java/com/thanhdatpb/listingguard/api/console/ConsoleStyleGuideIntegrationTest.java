@@ -80,6 +80,7 @@ class ConsoleStyleGuideIntegrationTest {
             for (String section : ConsoleStyleGuideController.sections()) {
                 assertThat(html).as(section).contains("id=\"" + section + "\"");
             }
+            assertThat(html).doesNotContain("console-theme").doesNotContain("theme.js");
             assertThat(html).doesNotContain("style=\"").doesNotContain("th:text=").doesNotContain("th:href=").doesNotContain("[[#").doesNotContain("??");
         }
         assertThat(english).contains("Status").doesNotContain("Trạng thái");

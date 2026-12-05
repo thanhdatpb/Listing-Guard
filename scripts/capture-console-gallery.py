@@ -136,7 +136,7 @@ def main():
             page = public.new_page()
             open_page(page, f"{origin}/login?lang=vi", demo=False)
             for theme, label in (("light", "Sáng"), ("dark", "Tối")):
-                page.locator("#console-theme").select_option(theme)
+                page.emulate_media(color_scheme=theme)
                 capture(page, f"login-{theme}.png", entries, f"Đăng nhập · {label}")
         with local_context(args.storage_state) as admin:
             page = admin.new_page()
@@ -144,10 +144,9 @@ def main():
                 log_in(page, origin, args.email, env_file)
             for theme, label in (("light", "Sáng"), ("dark", "Tối")):
                 open_page(page, f"{origin}/console/?lang=vi")
-                page.locator("#console-theme").select_option(theme)
+                page.emulate_media(color_scheme=theme)
                 for slug, title, path in PAGES:
                     open_page(page, f"{origin}{path}?lang=vi")
-                    expect(page.locator("html")).to_have_attribute("data-console-theme", theme)
                     capture(page, f"{slug}-{theme}.png", entries, f"{title} · {label}")
                     if slug == "history":
                         detail = page.locator('a[href^="/console/history/listing-rules/"]').first
@@ -167,7 +166,7 @@ def main():
                 open_page(page, f"{origin}/console/?lang=vi")
                 expect(page.locator("#work-actions")).to_be_visible()
                 for theme, label in (("light", "Sáng"), ("dark", "Tối")):
-                    page.locator("#console-theme").select_option(theme)
+                    page.emulate_media(color_scheme=theme)
                     capture(page, f"member-{theme}.png", entries, f"Việc của tôi · {label}")
         browser.close()
     write_index(entries)

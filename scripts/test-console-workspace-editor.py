@@ -47,8 +47,7 @@ def save_screen(page, folder, name, theme):
 def editor(page, listing, folder, theme):
     """Columns are grouped by standard field, counters follow the ruleset, a save shows the new check, a stale save is refused."""
     open_page(page, f"{WORKSPACE}/listings/{listing}/edit", "workspace-edit")
-    page.locator("#console-theme").select_option(theme)
-    expect(page.locator("html")).to_have_attribute("data-console-theme", theme)
+    page.emulate_media(color_scheme=theme)
     bullets = page.locator("fieldset[data-target=bullet_points] textarea, fieldset[data-target=bullet_points] input[type=text]")
     expect(bullets).to_have_count(2)
     expect(page.locator("fieldset[data-target=title]")).to_contain_text("item_name")
@@ -92,9 +91,8 @@ def editor(page, listing, folder, theme):
 def clone_and_compare(page, listing, folder, theme):
     """Clone from the detail page with a suffix; the clone says which columns are still the original's and warns of the same title."""
     open_page(page, f"{WORKSPACE}/listings/{listing}", "workspace-detail")
-    # the theme chosen in the loop above is remembered by the Console: go back to the light one for the rest
-    page.locator("#console-theme").select_option("light")
-    expect(page.locator("html")).to_have_attribute("data-console-theme", "light")
+    # the scheme emulated in the loop above stays on the page: go back to the light one for the rest
+    page.emulate_media(color_scheme="light")
     page.locator("#detail-clone").click()
     expect(page.locator("main#workspace-clone")).to_be_visible()
     page.locator("#clone-suffix").fill("-CLONE")

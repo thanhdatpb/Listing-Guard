@@ -24,8 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * The lockup of the console in a real browser (UX-16 of PREVIEW-2): exactly one lockup image is drawn on the sign-in page, on the page of a sign-in link and in the
- * sidebar of a signed-in page, loaded and in the file of the theme in force, with a light and with a dark system and for each choice of the theme picker (System,
- * Light, Dark); on paper the sign-in pages show the cobalt file. The server starts on a random port with both ways of signing in (the sign-in page shows its e-mail
+ * sidebar of a signed-in page, loaded and in the file of the scheme of the system, light and dark, on the page ground of that scheme and with no theme picker; on paper the sign-in pages show the cobalt file. The server starts on a random port with both ways of signing in (the sign-in page shows its e-mail
  * form) and {@code scripts/capture-workspace-screens.py} runs in its "logo" form (Playwright). Off unless {@code LG_RUN_WORKSPACE_BROWSER=1};
  * {@code LG_CHROMIUM_PATH} names an installed Chromium, {@code LG_WORKSPACE_PYTHON} the Python command.
  */
@@ -61,7 +60,7 @@ class ConsoleLogoBrowserIntegrationTest {
     ObjectMapper mapper;
 
     @Test
-    void oneLockupIsDrawnInTheFileOfTheThemeInForceOnTheSignInPagesAndInTheSidebar() throws Exception {
+    void oneLockupIsDrawnInTheFileOfTheSystemSchemeOnTheSignInPagesAndInTheSidebar() throws Exception {
         Client client = clients.createClient("lb" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
         String email = "logo-" + UUID.randomUUID() + "@example.test";
         accounts.saveAndFlush(new ConsoleAccount(email, client.getId(), ConsoleRole.ADMIN));
