@@ -6,6 +6,13 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Light or dark follows the system (THEME-1)
+
+The theme picker is gone from the Console sidebar, the manager's report, the sign-in pages and the personal menu of `/app`. Light or
+dark follows `prefers-color-scheme` of the device or browser only; both palettes are unchanged and paper is still light. A choice an
+earlier version stored in the browser has no effect. `/brand/theme.js` no longer exists. No migration, setting or `/api/v1` change.
+Why: little used, and one more choice beside the one the device already has ([ADR-060 appendix](../adr/ADR-060-console-consistency-pass-and-theme-switch.md)).
+
 ## Sign-in pages (UX-7)
 
 The Console's sign-in pages are redone. How a person is let in does not change: the e-mail link (15 minutes, one use, 5 per address in
@@ -278,8 +285,8 @@ See the [workspace guide](../workspace.md).
 
 ## Console consistency and theme
 
-ADR-060 standardizes pilot Console navigation icons, scrollable table headers, loading and save feedback. The Console
-offers light, dark and system themes; printed reports use the light palette. Added a local DEMO screenshot gallery script.
+ADR-060 standardizes pilot Console navigation icons, scrollable table headers, loading and save feedback. Printed
+reports use the light palette. Added a local DEMO screenshot gallery script.
 
 ## Workspace background audit, highlights and e-mail alerts
 

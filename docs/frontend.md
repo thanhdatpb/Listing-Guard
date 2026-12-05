@@ -8,7 +8,7 @@ FE-0 có khung và các trang chờ. Đăng nhập, quản trị, Thử nghiệm
 | `web/src/App.tsx` | Khung chung, menu, project, trạng thái và vùng thông báo |
 | `web/src/screens/` | Component theo màn, tải lười theo route |
 | `web/src/api/` | Client JSON cùng origin và kiểu sinh từ Spring |
-| `web/src/styles/` | CSS, token sáng/tối và Tailwind theme |
+| `web/src/styles/` | CSS, token sáng/tối (theo `prefers-color-scheme` của máy, không có nút chọn) và Tailwind theme |
 | `web/e2e/` | Playwright với fixture tổng hợp |
 
 ## Chạy trên máy phát triển
