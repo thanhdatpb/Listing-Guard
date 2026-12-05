@@ -105,7 +105,7 @@ public final class AdminCommands {
                 out.println("Key " + key.getKeyId() + " is revoked; it stops working within the cache time.");
             }
             case "plan set" -> setPlan(argument(args, 2, "a client name"), argument(args, 3, "a plan"));
-            case "catalog list", "catalog activate", "catalog rollback" -> {
+            case "catalog list", "catalog activate", "catalog rollback", "catalog common-words" -> {
                 if (catalog == null) {
                     throw usage("The catalog commands are not available here.");
                 }

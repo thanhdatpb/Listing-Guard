@@ -76,6 +76,14 @@ class CatalogAdminCommandsIntegrationTest {
     }
 
     @Test
+    void commonWordsReachesTheRulesetHashCheck() throws IOException {
+        Path file = Files.writeString(dir.resolve("words.txt"), "garden\n");
+        assertThatThrownBy(() -> run("catalog", "common-words", file.toString()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("SHA-256")
+                .hasMessageNotContaining("Unknown command");
+    }
+
+    @Test
     void listActivateAndRollBack() throws IOException {
         CatalogHeader first = importCatalog();
         CatalogHeader second = importCatalog();

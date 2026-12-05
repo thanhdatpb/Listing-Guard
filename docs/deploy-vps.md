@@ -290,31 +290,18 @@ python3 -I scripts/build-common-words.py ~/lg-words/scowl-2020.12.07.tar.gz cata
 sha256sum catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
 ```
 
-Lệnh tài liệu ghi là `admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt`, nhưng hiện **báo `Unknown command`**
-([Lỗi đã biết](#13-lỗi-đã-biết)). Cách làm tạm, sau khi backup (`./deploy/oracle/backup.sh`), nạp đúng như `CommonWordList.load`
-(một giao dịch, chỉ khi bảng còn trống):
+Nạp danh sách bằng lệnh quản trị. Lệnh đối chiếu SHA-256 với ruleset và chỉ ghi khi bảng còn trống.
+Chạy lại với cùng danh sách sẽ báo đã nạp.
 
 ```bash
-F=catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
-{ cat <<'SQL'
-\set ON_ERROR_STOP on
-BEGIN;
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM common_english_words) THEN RAISE EXCEPTION 'common_english_words is not empty'; END IF; END $$;
-CREATE TEMP TABLE w (word varchar) ON COMMIT DROP;
-COPY w (word) FROM STDIN;
-SQL
-  cat "$F"; printf '\\.\n'
-  cat <<'SQL'
-INSERT INTO common_english_words (list_version, word) SELECT 'scowl-2020.12.07-s20-min5', word FROM w;
-SELECT count(*) FROM common_english_words;   -- phải là 9665
-COMMIT;
-SQL
-} | docker compose --profile prod exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose --profile prod --profile admin run --rm \
+  -v "$PWD/catalogs/raw/common-words:/words:ro" \
+  admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt
 ```
 
 **Bật ADR-082:** thêm `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true` vào `.env`, `docker compose --profile prod up -d --no-deps api`.
 API kiểm SHA của danh sách lúc khởi động (sai thì không lên, xem log); lên được thì trademark check dùng ruleset `trademark-risk-2026-12b`.
-Gỡ: đặt cờ `false`, tạo lại API, rồi `DELETE FROM common_english_words WHERE list_version='scowl-2020.12.07-s20-min5';`.
+Gỡ: đặt cờ `false` rồi tạo lại API.
 
 Tác dụng đo được trên 20 listing (catalog HF):
 
