@@ -172,6 +172,15 @@ public class ProjectAccess {
                 && (actor.role() == ConsoleRole.OWNER || actor.role() == ConsoleRole.ADMIN || grants.memberships.containsKey(projectId));
     }
 
+    /**
+     * Whether a person who has just signed in is asked where to start (UX-7): a MEMBER of two projects or more who never chose one. An OWNER or an
+     * ADMIN sees every project and starts on all of them.
+     */
+    public boolean choosesFirst(Actor actor) {
+        return actor.role() == ConsoleRole.MEMBER && visibleProjects(actor).size() > 1
+                && !store.hasChoice(actor.clientId(), actor.accountId());
+    }
+
     /** The person's role in the project: an OWNER is a lead everywhere; otherwise the membership, or empty. */
     public Optional<ProjectRole> roleIn(Actor actor, UUID projectId) {
         if (actor.role() == ConsoleRole.OWNER) {

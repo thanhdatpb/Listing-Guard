@@ -4,33 +4,35 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{login.title}"></title>
-    <th:block th:replace="~{console/layout :: head}"></th:block>
+    <th:block th:replace="~{console/components/auth :: head}"></th:block>
 </head>
 <body>
 <div th:replace="~{console/layout :: demoBanner}"></div>
-<!-- The sign-in card (ADR-040, docs/design/screens/0-login): the lockup, the title, one main action, a note. The form, its route, its CSRF
-     field and the three modes (e-mail link, Cloudflare Access, both) are the ones this page always had. -->
+<!-- The sign-in card (UX-7, docs/design/sketches/v3/01-dang-nhap.png). Only the ways that are on: the Cloudflare Access button, the e-mail
+     link, or both with the button first. -->
 <main class="lg-auth">
+    <span th:replace="~{console/layout :: logo('lg-auth__logo')}"></span>
     <div class="lg-card lg-card--raised lg-auth__card">
-        <picture th:replace="~{console/layout :: logo('lg-auth__logo')}"></picture>
         <h1 class="lg-auth__title" th:text="#{login.heading}"></h1>
-        <p class="lg-auth__lead" th:if="${accessLogin}" th:text="#{login.access.intro}"></p>
-        <p class="lg-auth__lead" th:unless="${accessLogin}" th:text="#{login.intro}"></p>
+        <p class="lg-auth__lead" th:text="#{login.intro}"></p>
         <p class="lg-auth__message" th:if="${message}" th:text="${message}" role="status"></p>
         <p class="lg-auth__error" th:if="${error}" th:text="${error}" role="alert"></p>
-        <p th:if="${accessAvailable}"><a class="lg-btn lg-btn--primary lg-btn--block" href="/console/" th:href="${appNext != null ? appNext : '/console/'}" th:text="#{login.access.continue}"></a></p>
-        <form th:unless="${accessLogin}" method="post" th:action="@{/login}" th:object="${emailForm}">
+        <a class="lg-btn lg-btn--primary lg-btn--block" th:if="${accessEnabled}" th:href="${accessHref}" th:text="${accessLabel}"></a>
+        <p class="lg-auth__divider" th:if="${accessEnabled and magicEnabled}"><span th:text="#{login.or}"></span></p>
+        <form th:if="${magicEnabled}" method="post" th:action="@{/login}" th:object="${emailForm}">
             <div class="lg-field">
                 <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>
-                <input class="lg-input" id="email" type="email" th:field="*{email}" autocomplete="email" maxlength="254" required>
+                <input class="lg-input" id="email" type="email" th:field="*{email}" autocomplete="email" maxlength="254" required
+                       th:placeholder="#{login.email.placeholder}" th:autofocus="${!accessEnabled or emailError != null}"
+                       th:attr="aria-invalid=${emailError != null ? 'true' : null},aria-describedby=${emailError != null ? 'email-error' : null}">
+                <p class="lg-field__error" id="email-error" th:if="${emailError}" th:text="${emailError}" role="alert"></p>
             </div>
-            <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{login.submit}"></button>
+            <button type="submit" class="lg-btn lg-btn--block" th:classappend="${accessEnabled ? '' : 'lg-btn--primary'}" th:text="#{login.submit}"></button>
         </form>
-        <div class="lg-auth__foot">
-            <div th:replace="~{console/layout :: themeSwitch}"></div>
-            <div th:replace="~{console/layout :: languageSwitch}"></div>
-        </div>
+        <p class="lg-auth__help" th:text="#{login.help}"></p>
+        <div th:replace="~{console/components/auth :: foot}"></div>
     </div>
+    <p th:replace="~{console/components/auth :: below}"></p>
 </main>
 </body>
 </html>

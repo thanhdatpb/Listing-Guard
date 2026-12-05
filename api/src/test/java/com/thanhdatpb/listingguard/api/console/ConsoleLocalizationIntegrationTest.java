@@ -101,7 +101,7 @@ class ConsoleLocalizationIntegrationTest {
         String login = html(get("/login"));
 
         assertRendered(login, "en", "login");
-        assertThat(login).contains("Sign in to Listing Guard").doesNotContain("Đăng nhập");
+        assertThat(login).contains("<h1 class=\"lg-auth__title\">Sign in</h1>").doesNotContain("Đăng nhập");
     }
 
     @Test
@@ -138,7 +138,7 @@ class ConsoleLocalizationIntegrationTest {
         String page = result.getResponse().getContentAsString();
 
         assertRendered(page, "vi", "login");
-        assertThat(page).contains("Đăng nhập Listing Guard").doesNotContain("Sign in to Listing Guard");
+        assertThat(page).contains("<h1 class=\"lg-auth__title\">Đăng nhập</h1>").doesNotContain("Work email");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).hasSize(1).first().asString()
                 .startsWith("lg_lang=vi;").contains("HttpOnly").contains("SameSite=Lax");
     }
@@ -147,23 +147,23 @@ class ConsoleLocalizationIntegrationTest {
     void theCookieKeepsTheLanguageOnTheNextPagesAndAPlainRequestSetsNoCookie() throws Exception {
         MvcResult result = perform(in(get("/login"), "vi"), 200);
 
-        assertThat(result.getResponse().getContentAsString()).contains("Đăng nhập Listing Guard");
+        assertThat(result.getResponse().getContentAsString()).contains("Email công ty");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(cookie -> cookie.startsWith("lg_lang"));
-        assertThat(html(in(get("/login").param("lang", "en"), "vi"))).contains("Sign in to Listing Guard");
+        assertThat(html(in(get("/login").param("lang", "en"), "vi"))).contains("Work email");
     }
 
     @Test
     void aLanguageThatIsNotOfferedChangesNothingAndSetsNoCookie() throws Exception {
         MvcResult result = perform(in(get("/login").param("lang", "fr"), "vi"), 200);
 
-        assertThat(result.getResponse().getContentAsString()).contains("Đăng nhập Listing Guard");
+        assertThat(result.getResponse().getContentAsString()).contains("Email công ty");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(cookie -> cookie.startsWith("lg_lang"));
-        assertThat(html(get("/login").param("lang", "fr"))).contains("Sign in to Listing Guard");
+        assertThat(html(get("/login").param("lang", "fr"))).contains("Work email");
     }
 
     @Test
     void theBrowsersAcceptLanguageDoesNotChangeAConsolePage() throws Exception {
-        assertThat(html(get("/login").header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))).contains("Sign in to Listing Guard");
+        assertThat(html(get("/login").header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))).contains("Work email");
     }
 
     @Test
@@ -348,8 +348,9 @@ class ConsoleLocalizationIntegrationTest {
 
         String page = html(in(post("/login").with(csrf()).param("email", email), "vi"));
 
-        assertThat(page).contains("Nếu có thể tạo hoặc đăng nhập tài khoản cho " + email + ", một liên kết đăng nhập sẽ được gửi tới địa chỉ này.")
-                .contains("value=\"" + email + "\"");
+        assertThat(page.replaceAll("<[^>]+>", "").replaceAll("\\s+", " "))
+                .contains("Nếu " + email + " đã được thêm vào Listing Guard, link đăng nhập sẽ tới trong vài phút.");
+        assertThat(page).contains("value=\"" + email + "\"");
         ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(mail.capture());
         assertThat(mail.getValue().getSubject()).isEqualTo("Liên kết đăng nhập Listing Guard của bạn");

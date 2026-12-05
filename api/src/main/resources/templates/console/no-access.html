@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{login.refused.title}"></title>
+    <th:block th:replace="~{console/components/auth :: head}"></th:block>
+</head>
+<body>
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<!-- An identity that Cloudflare Access verified and the console refuses (UX-7): which address it is, a way to hand it on, and the way out of both
+     sessions (POST /logout goes on to /cdn-cgi/access/logout while Access is on). -->
+<main class="lg-auth">
+    <span th:replace="~{console/layout :: logo('lg-auth__logo')}"></span>
+    <div class="lg-card lg-card--raised lg-auth__card">
+        <span th:replace="~{console/components/auth :: icon('neutral', 'lock')}"></span>
+        <h1 class="lg-auth__title" th:text="#{login.refused.heading}"></h1>
+        <p class="lg-auth__email" th:text="${refusedEmail}"></p>
+        <p class="lg-auth__lead" th:text="${refusedLead}"></p>
+        <div class="lg-auth__actions">
+            <button type="button" class="lg-btn" hidden th:attr="data-copy=${refusedEmail}" th:text="#{login.refused.copy}"></button>
+            <form method="post" th:action="@{/logout}">
+                <button type="submit" class="lg-btn" th:text="#{login.refused.signout}"></button>
+            </form>
+        </div>
+        <p class="lg-auth__note" role="status" th:attr="data-copied=#{login.refused.copied}"></p>
+        <div th:replace="~{console/components/auth :: foot}"></div>
+    </div>
+    <p th:replace="~{console/components/auth :: below}"></p>
+</main>
+</body>
+</html>

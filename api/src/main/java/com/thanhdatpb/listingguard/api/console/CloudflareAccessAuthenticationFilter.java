@@ -42,14 +42,22 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
             String assertion = request.getHeader("Cf-Access-Jwt-Assertion");
             var user = login.authenticate(assertion);
             if (user.isPresent()) {
-                request.getSession(true);
+                var session = request.getSession(true);
                 request.changeSessionId();
+                SignInSession.signedIn(session);
+                SignInReturn.take(session);
+                if (path.equals(consolePath + "/") && "GET".equals(request.getMethod()) && request.getParameter("view") == null) {
+                    SignInSession.arrived(session);
+                }
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.get(), null,
                         List.of(new SimpleGrantedAuthority("ROLE_CONSOLE"))));
                 SecurityContextHolder.setContext(context);
                 repository.saveContext(context, request, response);
             } else if (consolePage || !properties.magicLinkEnabled() || assertion != null && !assertion.isBlank()) {
+                // for the page that answers: who was refused, when Access named somebody, and where they were going
+                SignInSession.refused(request, login.verifiedEmail(assertion).orElse(null));
+                SignInReturn.requested(request).ifPresent(next -> SignInReturn.remember(request, next));
                 response.sendRedirect("/login?access=denied");
                 return;
             }

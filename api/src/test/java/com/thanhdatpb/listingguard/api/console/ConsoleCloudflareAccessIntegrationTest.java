@@ -70,11 +70,11 @@ class ConsoleCloudflareAccessIntegrationTest {
                         .cookie(new jakarta.servlet.http.Cookie(ConsoleLocaleResolver.COOKIE, "vi")))
                 .andExpect(status().isForbidden()).andReturn().getResponse().getContentAsString();
 
-        assertThat(english).contains("Continue with Cloudflare Access").contains("Sign in through your organization")
-                .doesNotContain("??");
-        assertThat(vietnamese).contains("Tiếp tục với Cloudflare Access").contains("Hãy đăng nhập qua ứng dụng Cloudflare Access")
-                .doesNotContain("Continue with").doesNotContain("??");
-        assertThat(deniedEnglish).contains("Your Cloudflare Access identity is not allowed to use this console.");
-        assertThat(deniedVietnamese).contains("Danh tính Cloudflare Access của bạn không được phép dùng console này.");
+        assertThat(english).contains("Sign in with company Google").contains("Use the work email").doesNotContain("??");
+        assertThat(vietnamese).contains("Đăng nhập bằng Google công ty").contains("Dùng email công ty đã được Lead hoặc quản trị thêm vào project.")
+                .doesNotContain("Sign in with").doesNotContain("??");
+        // refused with nobody named: the card, which says so
+        assertThat(deniedEnglish).contains("Cloudflare Access did not say who you are.").contains("Sign in with company Google");
+        assertThat(deniedVietnamese).contains("Cloudflare Access chưa cho biết bạn là ai.");
     }
 }

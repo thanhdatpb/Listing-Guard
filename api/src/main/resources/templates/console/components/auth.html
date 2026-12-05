@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The component library: the pages on the way in (UX-7). Such a page is main.lg-auth: the lockup, one card, and the line under it. They are plain
+     server pages that work without a script. No text is written here (ADR-028): every sentence is a key of messages.properties and
+     messages_vi.properties. -->
+
+<!-- The head of a page on the way in: the icons and sheets of the console, and only the two scripts it can use (the theme, and signin.js), under
+     5 KB together. -->
+<th:block th:fragment="head">
+    <link rel="icon" th:href="@{/brand/favicon.ico(v=${assetVersion})}" sizes="48x48">
+    <link rel="icon" type="image/svg+xml" th:href="@{/brand/logo/symbol.svg(v=${assetVersion})}" sizes="any">
+    <link rel="apple-touch-icon" th:href="@{/brand/icons/icon-180.png(v=${assetVersion})}">
+    <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+    <script th:src="@{/brand/theme.js(v=${assetVersion})}"></script>
+    <script defer th:src="@{/brand/signin.js(v=${assetVersion})}"></script>
+    <link rel="stylesheet" th:href="@{/brand/tokens.css(v=${assetVersion})}">
+    <link rel="stylesheet" th:href="@{/brand/app.css(v=${assetVersion})}">
+</th:block>
+
+<!-- The picture over a heading. kind: info, warning or neutral. name: mail, clock, lock or briefcase. It says nothing the heading does not. -->
+<span th:fragment="icon(kind, name)" class="lg-auth__icon" th:classappend="${'lg-auth__icon--' + kind}" aria-hidden="true">
+    <svg class="lg-icon" viewBox="0 0 24 24" width="22" height="22" focusable="false">
+        <th:block th:if="${name == 'mail'}"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></th:block>
+        <th:block th:if="${name == 'clock'}"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></th:block>
+        <th:block th:if="${name == 'lock'}"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></th:block>
+        <th:block th:if="${name == 'briefcase'}"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3"/></th:block>
+    </svg>
+</span>
+
+<!-- The foot of the card: how the page looks (shown by theme.js, which is what applies it) and the language it speaks (links, no script). -->
+<div th:fragment="foot" class="lg-auth__foot">
+    <div class="lg-auth__pref" data-console-theme-controls hidden>
+        <label for="console-theme" th:text="#{login.theme}"></label>
+        <select class="lg-select" id="console-theme" data-console-theme-switch>
+            <option value="system" th:text="#{login.theme.system}"></option>
+            <option value="light" th:text="#{theme.light}"></option>
+            <option value="dark" th:text="#{theme.dark}"></option>
+        </select>
+    </div>
+    <div class="lg-auth__pref">
+        <span th:text="#{login.language}"></span>
+        <div th:replace="~{console/layout :: languageSwitch}"></div>
+    </div>
+</div>
+
+<!-- The line under the card: whose workspace this is (workspaceName, or null) and the version of the server (serverVersion). SignInFrame gives both. -->
+<p th:fragment="below" class="lg-auth__below">
+    <th:block th:if="${workspaceName != null}"><span th:text="#{login.footer.workspace(${workspaceName})}"></span> · </th:block><span th:text="#{login.footer.version(${serverVersion})}"></span>
+</p>
+</body>
+</html>
