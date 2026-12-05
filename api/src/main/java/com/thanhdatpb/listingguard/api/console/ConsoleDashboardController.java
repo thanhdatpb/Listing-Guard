@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.console;
 import com.thanhdatpb.listingguard.api.capabilities.CapabilitiesService;
 import com.thanhdatpb.listingguard.api.console.reaudit.ReauditService;
 import com.thanhdatpb.listingguard.api.plan.PlanService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
@@ -103,10 +104,33 @@ public class ConsoleDashboardController {
         this.pilot = pilot;
     }
 
+    /** The projects of a person (ADR-066); absent while they are off. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess> projects;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setProjects(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess> projects) {
+        this.projects = projects;
+    }
+
+    /** Whether a person who has just signed in is to say first which project they start in (UX-7). */
+    private boolean choosesProject(ConsoleUser user) {
+        var access = projects == null ? null : projects.getIfAvailable();
+        if (access == null || mode == null || !mode.workspace() || workspaceAccess == null) {
+            return false;
+        }
+        var people = workspaceAccess.getIfAvailable();
+        return people != null && people.actor(user).map(access::choosesFirst).orElse(false);
+    }
+
     @GetMapping({"/console", "/console/"})
     public String dashboard(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "days", required = false) String days,
-                            @RequestParam(name = "view", required = false) String view, Model model, HttpServletResponse response) {
+                            @RequestParam(name = "view", required = false) String view, Model model, HttpServletRequest request,
+                            HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        // asked once, and only on the way in: every later visit finds nothing to take
+        if (view == null && SignInSession.takeArrival(request.getSession(false)) && choosesProject(user)) {
+            return "redirect:/console/start";
+        }
         String start = startsAt(user, view);
         if (start != null) {
             return "redirect:" + start;

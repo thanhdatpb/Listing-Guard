@@ -152,6 +152,18 @@
         </div>
         <pre class="lg-code" th:text="${usage['chart']}"></pre>
     </section>
+
+    <section class="lg-card lg-section" id="sg-auth" aria-labelledby="sg-auth-h">
+        <h2 class="lg-card__title" id="sg-auth-h" th:text="#{login.sg.title}"></h2>
+        <p class="lg-text-muted" th:text="#{login.sg.text}"></p>
+        <div class="lg-actions">
+            <span th:replace="~{console/components/auth :: icon('info', 'mail')}"></span>
+            <span th:replace="~{console/components/auth :: icon('warning', 'clock')}"></span>
+            <span th:replace="~{console/components/auth :: icon('neutral', 'lock')}"></span>
+            <span th:replace="~{console/components/auth :: icon('info', 'briefcase')}"></span>
+        </div>
+        <pre class="lg-code" th:text="${usage['auth']}"></pre>
+    </section>
 </main>
 
 <dialog th:replace="~{console/components/overlay :: dialogBox('sg-dialog', #{sg.dialog.title}, ~{::dialogBody}, ~{::dialogFoot})}"></dialog>

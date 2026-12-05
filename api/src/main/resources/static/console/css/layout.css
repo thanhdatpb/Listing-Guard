@@ -174,20 +174,41 @@
   @media (max-width: 960px) {
     .lg-split, .lg-split--even, .lg-split--wide { grid-template-columns: 1fr; }
   }
-  /* ---------- sign-in and confirmation pages ---------- */
-  /* The page is a column so that the demo banner, when there is one, takes its height and the card is centered in what is left. */
+  /* ---------- the pages on the way in: sign-in, confirmation, refusal (UX-7) ---------- */
+  /* The page is a column so that the demo banner, when there is one, takes its height and the lockup, the card and the line under it are centered
+     in what is left. */
   body:has(> .lg-auth) { display: flex; flex-direction: column; min-height: 100vh; }
-  .lg-auth { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; padding: var(--space-6); }
-  .lg-auth__logo { display: block; margin-bottom: 28px; }
-  .lg-auth__logo img { height: 30px; width: auto; }
+  .lg-auth { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-6) var(--space-4); }
+  .lg-auth__logo { display: block; margin-bottom: var(--space-6); }
+  .lg-auth__logo img { height: 32px; width: auto; }
+  .lg-auth__icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: var(--space-4); border-radius: var(--radius-md); background: var(--brand-subtle); color: var(--brand-text); }
+  .lg-auth__icon--warning { background: var(--warning-subtle); color: var(--warning); }
+  .lg-auth__icon--neutral { background: var(--surface-2); color: var(--ink-soft); }
   .lg-auth__title { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
   .lg-auth__lead { margin: 6px 0 var(--space-6); color: var(--ink-muted); font-size: 14px; line-height: 22px; }
-  .lg-auth__note { margin-top: var(--space-4); color: var(--ink-muted); font-size: 13px; line-height: 20px; }
+  .lg-auth__answer { margin: 6px 0 var(--space-4); font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
+  .lg-auth__email { margin: var(--space-3) 0 0; font-weight: 600; overflow-wrap: anywhere; }
+  .lg-auth__list { margin: 0 0 var(--space-6); padding-left: var(--space-4); color: var(--ink-muted); font-size: 13px; line-height: 22px; }
   .lg-auth__message { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--brand-subtle); color: var(--brand-text); font-size: 14px; line-height: 22px; }
   .lg-auth__error { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--danger-subtle); color: var(--danger); font-size: 14px; line-height: 22px; font-weight: 600; }
-  .lg-auth__foot { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line-soft); display: flex; justify-content: flex-end; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-auth__divider { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; }
+  .lg-auth__divider::before, .lg-auth__divider::after { content: ""; flex: 1 1 var(--space-4); height: 1px; background: var(--line-soft); }
+  /* Two ways on, side by side; the second goes under the first when there is no room. */
+  .lg-auth__pair { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .lg-auth__pair > * { flex: 1 1 9rem; margin: 0; }
+  .lg-auth__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+  .lg-auth__actions form { margin: 0; }
+  .lg-auth__note { margin: var(--space-3) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 20px; }
+  .lg-auth__note:empty { margin: 0; }
+  .lg-auth__other { margin: var(--space-4) 0 0; font-size: 14px; line-height: 22px; }
+  .lg-auth__help { margin: var(--space-6) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 20px; }
+  .lg-auth__foot { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-auth__pref { display: flex; align-items: center; gap: var(--space-2); }
+  /* without a script the choice of a theme does nothing, so it is not shown */
+  .lg-auth__pref[hidden] { display: none; }
   .lg-auth__foot .lang { display: flex; gap: var(--space-1); }
   .lg-auth__foot .lang a[aria-current="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .lg-auth__below { margin: var(--space-4) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }
   /* Under a table: how much is shown, and the way to the next page. */
   .lg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }
   .lg-pager p { margin: 0; }

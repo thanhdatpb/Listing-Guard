@@ -207,6 +207,9 @@ services:
       LISTING_GUARD_CONSOLE_DEFAULT_LOCALE: ${LISTING_GUARD_CONSOLE_DEFAULT_LOCALE:-en}
       # The zone the console prints a time in (ADR-076): a time zone id such as Asia/Ho_Chi_Minh. Stored times stay UTC.
       LISTING_GUARD_CONSOLE_TIME_ZONE: ${LISTING_GUARD_CONSOLE_TIME_ZONE:-UTC}
+      # The words of the Access sign-in button (google or email) and the e-mail domains read in Gmail, besides gmail.com (UX-7).
+      LISTING_GUARD_CONSOLE_ACCESS_PROVIDER: ${LISTING_GUARD_CONSOLE_ACCESS_PROVIDER:-google}
+      LISTING_GUARD_CONSOLE_GMAIL_DOMAINS: ${LISTING_GUARD_CONSOLE_GMAIL_DOMAINS:-}
       # Console sign-in (ADR-027): MAGIC_LINK (default), CLOUDFLARE_ACCESS or BOTH, and the Cloudflare Access settings. They must
       # be listed here: a variable of .env that this file does not name never reaches the container. The defaults equal the
       # application's, so a deployment that sets none of them is unchanged.

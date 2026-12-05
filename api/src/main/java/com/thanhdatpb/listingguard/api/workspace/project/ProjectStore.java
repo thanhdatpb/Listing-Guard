@@ -246,6 +246,12 @@ public class ProjectStore {
                 rs -> rs.next() ? Optional.ofNullable(rs.getObject(1, UUID.class)) : Optional.<UUID>empty(), clientId, accountId);
     }
 
+    /** Whether the person ever chose in the picker; choosing all projects counts. */
+    public boolean hasChoice(UUID clientId, UUID accountId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_project_pref WHERE client_id = ? AND account_id = ?", Integer.class,
+                clientId, accountId) > 0;
+    }
+
     public void choose(UUID clientId, UUID accountId, UUID projectId) {
         jdbc.update("INSERT INTO workspace_project_pref (client_id, account_id, project_id, updated_at) VALUES (?, ?, ?, ?) "
                 + "ON CONFLICT (account_id) DO UPDATE SET project_id = EXCLUDED.project_id, updated_at = EXCLUDED.updated_at", clientId, accountId,

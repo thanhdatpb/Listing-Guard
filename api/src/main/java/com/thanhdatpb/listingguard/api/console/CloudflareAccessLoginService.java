@@ -53,6 +53,12 @@ public class CloudflareAccessLoginService {
         }));
     }
 
+    /** The address a valid assertion carries, whether or not it may use the console: only to name it on the page that refuses it. */
+    public Optional<String> verifiedEmail(String assertion) {
+        if (assertion == null || assertion.isBlank()) return Optional.empty();
+        return Optional.ofNullable(verifier.verifyEmail(assertion));
+    }
+
     public boolean isAllowed(String email) {
         String normalized = email.strip().toLowerCase(Locale.ROOT);
         if (properties.allowedEmails().contains(normalized)) return true;

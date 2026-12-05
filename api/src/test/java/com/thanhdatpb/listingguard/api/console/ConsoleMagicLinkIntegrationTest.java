@@ -78,7 +78,7 @@ class ConsoleMagicLinkIntegrationTest {
     void configuredConsoleDoesNotChangeApiKeyAuthentication() throws Exception {
         mvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sign in to Listing Guard")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<h1 class=\"lg-auth__title\">Sign in</h1>")));
 
         mvc.perform(get("/api/v1/checks/" + UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
@@ -133,14 +133,12 @@ class ConsoleMagicLinkIntegrationTest {
                 // the client the sign-in made up is an identifier, not a name: the page never shows it
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.matchesRegex("(?s).*web-[0-9a-f]{24}.*"))));
 
-        mvc.perform(post("/login").with(csrf()).param("email", email))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.")));
+        assertThat(words(mvc.perform(post("/login").with(csrf()).param("email", email))
+                .andExpect(status().isOk()).andReturn())).contains(sent(email));
 
         mvc.perform(post("/login/verify").session(authenticatedSession).with(csrf()).param("token", token))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("expired or has already been used")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("This link has expired or been used")));
         mvc.perform(post("/logout").session(authenticatedSession).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location", "/login?logout"));
@@ -154,15 +152,15 @@ class ConsoleMagicLinkIntegrationTest {
     void loginFormUsesTheSameConfirmationAndEnforcesFiveRequestsPerEmail() throws Exception {
         String email = "limited-" + UUID.randomUUID() + "@example.test";
         for (int attempt = 0; attempt < 6; attempt++) {
-            mvc.perform(post("/login").with(csrf())
+            MvcResult answer = mvc.perform(post("/login").with(csrf())
                             .with(request -> {
                                 request.setRemoteAddr("198.51.100.78");
                                 return request;
                             })
                             .param("email", email))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                            "If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.")));
+                    .andReturn();
+            assertThat(words(answer)).contains(attempt < 5 ? sent(email) : "No further link was sent to " + email + " because the limit is reached.");
         }
         verify(mailSender, times(5)).send(any(SimpleMailMessage.class));
     }
@@ -228,7 +226,7 @@ class ConsoleMagicLinkIntegrationTest {
     @Test
     void existingAndNewEmailReceiveTheSameNeutralConfirmation() throws Exception {
         String email = "enumeration-" + UUID.randomUUID() + "@example.test";
-        MvcResult newAddress = mvc.perform(post("/login").with(csrf()).param("email", email))
+        MvcResult first = mvc.perform(post("/login").with(csrf()).param("email", email))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -236,14 +234,34 @@ class ConsoleMagicLinkIntegrationTest {
         verify(mailSender).send(mailCaptor.capture());
         ConsoleUser user = magicLinks.consume(tokenFromMail(mailCaptor.getValue())).orElseThrow();
         assertThat(user.email()).isEqualTo(email);
+        assertThat(words(first)).contains(sent(email));
 
-        MvcResult existingAddress = mvc.perform(post("/login").with(csrf()).param("email", email))
-                .andExpect(status().isOk())
-                .andReturn();
-        String neutralMessage =
-                "If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.";
-        assertThat(newAddress.getResponse().getContentAsString()).contains(neutralMessage);
-        assertThat(existingAddress.getResponse().getContentAsString()).contains(neutralMessage);
+        // one address now has an account and the other has none: the two pages differ in the address and nothing else
+        String unknown = "enumeration-" + UUID.randomUUID() + "@example.test";
+        // the same count of earlier requests for both, so that only the account differs
+        jdbc.update("DELETE FROM console_login_rate_limit");
+        String withoutAccount = neutral(mvc.perform(post("/login").with(csrf()).param("email", unknown))
+                .andExpect(status().isOk()).andReturn(), unknown);
+        jdbc.update("DELETE FROM console_login_rate_limit");
+        String withAccount = neutral(mvc.perform(post("/login").with(csrf()).param("email", email))
+                .andExpect(status().isOk()).andReturn(), email);
+        assertThat(withAccount).isEqualTo(withoutAccount).contains("If</span> <strong>someone</strong>");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email = ?", Integer.class, unknown)).isZero();
+    }
+
+    private static String sent(String email) {
+        return "If " + email + " has been added to Listing Guard, a sign-in link will arrive in a few minutes.";
+    }
+
+    /** What a reader of the page reads: no tags, single spaces. */
+    private static String words(MvcResult answer) throws Exception {
+        return answer.getResponse().getContentAsString(StandardCharsets.UTF_8).replaceAll("<[^>]+>", "").replaceAll("\\s+", " ");
+    }
+
+    /** The page without the address and the token of its form. */
+    private static String neutral(MvcResult answer, String email) throws Exception {
+        return answer.getResponse().getContentAsString(StandardCharsets.UTF_8).replace(email, "someone")
+                .replaceAll("name=\"_csrf\" value=\"[^\"]*\"", "name=\"_csrf\"");
     }
 
     @Test
@@ -256,8 +274,8 @@ class ConsoleMagicLinkIntegrationTest {
                 .andReturn();
 
         String html = answer.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("value=\"" + email + "\"")
-                .contains("If an account can be created or signed in for " + email + ", a sign-in link will be sent to that address.");
+        assertThat(html).contains("value=\"" + email + "\"");
+        assertThat(words(answer)).contains(sent(email));
         assertThat(answer.getResponse().getHeader("Cache-Control")).contains("no-store");
         verify(mailSender).send(any(SimpleMailMessage.class));
     }

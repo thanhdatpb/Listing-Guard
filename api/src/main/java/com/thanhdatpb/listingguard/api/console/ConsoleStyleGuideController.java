@@ -97,11 +97,12 @@ public class ConsoleStyleGuideController {
         usage.put("impact", "impactPreview('id', ${impact}); evidenceDrawer once on a page, opened with data-dialog-open=\"evidence-drawer\" + hx-get; evidencePanel(${evidence}), null when stale   // console/components/impact");
         usage.put("board", "figureList('id', ${figures}); projectCard(${card}) inside <article th:replace>; figureTable(${table})   // console/components/board, records of BoardViews");
         usage.put("chart", "line(chart, id, title), columns(chart, id, title) with ChartModel.line(categories, inputs) / ChartModel.columns(...)   // console/components/chart");
+        usage.put("auth", "th:replace=\"~{console/components/auth :: icon('info', 'mail')}\"   // info, warning, neutral; a page on the way in is main.lg-auth with auth :: head, foot and below");
         return usage;
     }
 
     /** The page in a form the tests can read. */
     static List<String> sections() {
-        return List.of("sg-header", "sg-chips", "sg-kpi", "sg-tabs", "sg-empty", "sg-list", "sg-overlay", "sg-review", "sg-charts", "sg-board");
+        return List.of("sg-header", "sg-chips", "sg-kpi", "sg-tabs", "sg-empty", "sg-list", "sg-overlay", "sg-review", "sg-charts", "sg-board", "sg-auth");
     }
 }

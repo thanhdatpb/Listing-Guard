@@ -245,6 +245,6 @@ class AppNavIntegrationTest extends DashboardBase {
     @Test
     void theSignInPageNamesTheProduct() throws Exception {
         String login = mvc.perform(get("/login?lang=vi")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(login).contains("<title>Đăng nhập - Listing Guard</title>", "Giao diện Listing Guard").doesNotContain("Giao diện Console", "??");
+        assertThat(login).contains("<title>Đăng nhập - Listing Guard</title>", "alt=\"Listing Guard\"").doesNotContain("Giao diện Console", "??");
     }
 }

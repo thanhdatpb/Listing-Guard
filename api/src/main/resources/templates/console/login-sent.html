@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{login.sent.title}"></title>
+    <th:block th:replace="~{console/components/auth :: head}"></th:block>
+</head>
+<body>
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<!-- "Check your inbox" (UX-7), the answer of POST /login at the same address. It reads the same whether or not the address has an account: what
+     differs comes from the rate limits alone (link). The pause before the next send is the server's; signin.js only counts it down. -->
+<main class="lg-auth">
+    <span th:replace="~{console/layout :: logo('lg-auth__logo')}"></span>
+    <div class="lg-card lg-card--raised lg-auth__card">
+        <span th:replace="~{console/components/auth :: icon('info', 'mail')}"></span>
+        <h1 class="lg-auth__title" th:text="#{login.sent.heading}"></h1>
+        <p class="lg-auth__answer" role="status" th:if="${link.sent}"><span th:text="#{login.sent.before}"></span> <strong th:text="${email}"></strong> <span th:text="#{login.sent.after}"></span></p>
+        <p class="lg-auth__answer" role="status" th:unless="${link.sent}"><span th:text="#{login.sent.stopped.before}"></span> <strong th:text="${email}"></strong> <span th:text="#{login.sent.stopped.after}"></span></p>
+        <ul class="lg-auth__list">
+            <li th:text="#{login.sent.once}"></li>
+            <li th:text="#{login.sent.spam}"></li>
+            <li th:text="#{login.sent.device}"></li>
+        </ul>
+        <div class="lg-auth__pair">
+            <a class="lg-btn lg-btn--primary" th:if="${gmail}" href="https://mail.google.com/" rel="noopener noreferrer" th:text="#{login.sent.gmail}"></a>
+            <form method="post" th:action="@{/login}">
+                <input type="hidden" name="email" th:value="${email}">
+                <button type="submit" class="lg-btn lg-btn--block" th:classappend="${gmail ? '' : 'lg-btn--primary'}" data-resend aria-describedby="resend-note" th:disabled="${link.limitReached}" th:text="#{login.sent.resend}"></button>
+            </form>
+        </div>
+        <p class="lg-auth__note" id="resend-note">
+            <span th:attr="data-resend-seconds=${link.resendAfterSeconds}" th:hidden="${!link.limitReached}"><span th:text="#{login.sent.wait}"></span> <span data-resend-clock th:text="${clock}"></span> · </span><span th:text="#{login.sent.limit(${limit}, ${windowMinutes})}"></span>
+        </p>
+        <p class="lg-auth__other"><a th:href="@{/login}" th:text="#{login.sent.other}"></a></p>
+        <div th:replace="~{console/components/auth :: foot}"></div>
+    </div>
+    <p th:replace="~{console/components/auth :: below}"></p>
+</main>
+</body>
+</html>

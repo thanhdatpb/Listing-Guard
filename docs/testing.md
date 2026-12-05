@@ -456,6 +456,19 @@ Mỗi phát hiện được gộp theo giao diện, vai trò, màn, mã, chi ti�
 python3 scripts/audit-console-ui.py --compare docs/ui-baseline/2026-12-04.json "$scratch/new/report.json"
 ```
 
+Hành trình đăng nhập (UX-7) chạy riêng bằng `--signin`, trên hai bản fixture mới như trên, với một vai `visitor`
+không dùng trong bốn hành trình kia (mỗi email chỉ được 5 link trong 15 phút). Bốn kịch bản: đăng nhập từ một trang
+đang xem và quay lại đúng trang đó, mở lại link đã dùng, đăng nhập khi tắt JavaScript, đăng nhập lần đầu. Lệnh đọc
+link trong log của profile `dev`, đo cả số byte JS của trang đăng nhập.
+
+```bash
+python3 scripts/audit-console-ui.py --signin \
+  --url http://127.0.0.1:8099 --log "$scratch/mouse.log" \
+  --keyboard-url http://127.0.0.1:8100 --keyboard-log "$scratch/keyboard.log" \
+  --axe "$scratch/node_modules/axe-core/axe.min.js" --role visitor=perf-owner-7@example.test --widths 1440,390 \
+  --flag workspace=on --flag projects=on --flag queue=on --flag auth-mode=MAGIC_LINK --out "$scratch/signin"
+```
+
 Chạy tay bản gọn trong cùng môi trường. Lệnh kiểm đúng năm trang, hai chiều rộng và chế độ sáng,
 chỉ đo axe và cuộn ngang. Hai lượt thử trên app đã khởi động mất 13,4 và 21,4 giây. Chưa đo phần cài trình duyệt và dựng dữ liệu trên CI.
 

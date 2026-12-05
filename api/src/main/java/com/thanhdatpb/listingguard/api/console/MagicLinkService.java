@@ -28,6 +28,8 @@ public class MagicLinkService {
 
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(15);
     private static final Duration TOKEN_RETENTION = Duration.ofDays(1);
+    /** The pause the sign-in page asks for between two links; the limits of the window are what is enforced. */
+    private static final Duration RESEND_PAUSE = Duration.ofSeconds(60);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcTemplate jdbc;
@@ -49,28 +51,47 @@ public class MagicLinkService {
         this.clock = clock;
     }
 
-    public void requestSignIn(String submittedEmail, String remoteAddress) {
+    /**
+     * What the page may say about a request for a link. It comes from the rate limits alone, never from the accounts, so it reads the same
+     * whether or not the address has one.
+     *
+     * @param sent               whether a link was issued; false once a limit of the window is used up
+     * @param resendAfterSeconds how long the page asks the person to wait before asking again
+     * @param limitReached       whether nothing more is issued before the window ends
+     */
+    public record LinkRequest(boolean sent, long resendAfterSeconds, boolean limitReached) {
+    }
+
+    private record Issued(String token, LinkRequest answer) {
+    }
+
+    public LinkRequest requestSignIn(String submittedEmail, String remoteAddress) {
         String email = normalizeEmail(submittedEmail);
-        String token = transactions.execute(status -> {
+        Issued issued = transactions.execute(status -> {
             Instant now = clock.instant();
             Instant windowStart = windowStart(now, properties.rateWindow());
+            long windowLeft = Math.max(1, Duration.between(now, windowStart.plus(properties.rateWindow())).toSeconds());
             jdbc.update("DELETE FROM login_token WHERE created_at < ?", Timestamp.from(now.minus(TOKEN_RETENTION)));
             jdbc.update("DELETE FROM console_login_rate_limit WHERE window_start < ?",
                     Timestamp.from(windowStart.minus(properties.rateWindow().multipliedBy(2))));
-            if (!incrementRateLimit("EMAIL", sha256Hex(email), windowStart, properties.emailLimit())
-                    || !incrementRateLimit("IP", sha256Hex(remoteAddress), windowStart, properties.ipLimit())) {
+            Integer byEmail = incrementRateLimit("EMAIL", sha256Hex(email), windowStart, properties.emailLimit());
+            Integer byAddress = byEmail == null ? null
+                    : incrementRateLimit("IP", sha256Hex(remoteAddress), windowStart, properties.ipLimit());
+            if (byAddress == null) {
                 status.setRollbackOnly();
-                return null;
+                return new Issued(null, new LinkRequest(false, windowLeft, true));
             }
 
-            String issuedToken = newToken();
+            String token = newToken();
             jdbc.update("INSERT INTO login_token (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)",
-                    sha256Hex(issuedToken), email, Timestamp.from(now), Timestamp.from(now.plus(TOKEN_LIFETIME)));
-            return issuedToken;
+                    sha256Hex(token), email, Timestamp.from(now), Timestamp.from(now.plus(TOKEN_LIFETIME)));
+            boolean last = byEmail >= properties.emailLimit() || byAddress >= properties.ipLimit();
+            return new Issued(token, new LinkRequest(true, last ? windowLeft : RESEND_PAUSE.toSeconds(), last));
         });
-        if (token != null) {
-            delivery.send(email, buildLink(token));
+        if (issued.token() != null) {
+            delivery.send(email, buildLink(issued.token()));
         }
+        return issued.answer();
     }
 
     public boolean isValid(String token) {
@@ -116,14 +137,16 @@ public class MagicLinkService {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    private boolean incrementRateLimit(String scope, String keyHash, Instant windowStart, int limit) {
-        return jdbc.update("""
+    /** The attempts of the window after this one, or null when the limit was already used up. */
+    private Integer incrementRateLimit(String scope, String keyHash, Instant windowStart, int limit) {
+        return jdbc.query("""
                 INSERT INTO console_login_rate_limit (scope, key_hash, window_start, attempts)
                 VALUES (?, ?, ?, 1)
                 ON CONFLICT (scope, key_hash, window_start) DO UPDATE
                 SET attempts = console_login_rate_limit.attempts + 1
                 WHERE console_login_rate_limit.attempts < ?
-                """, scope, keyHash, Timestamp.from(windowStart), limit) == 1;
+                RETURNING attempts
+                """, rs -> rs.next() ? rs.getInt(1) : null, scope, keyHash, Timestamp.from(windowStart), limit);
     }
 
     private String buildLink(String token) {

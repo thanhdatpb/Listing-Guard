@@ -111,7 +111,7 @@ class ConsoleDesignSystemIntegrationTest {
                 .contains("/brand/favicon.ico?v=").contains("rel=\"apple-touch-icon\"").contains("name=\"theme-color\"")
                 .contains("class=\"lg-card lg-card--raised lg-auth__card\"").contains("<picture>")
                 .contains("lockup-horizontal-reverse.svg").contains("prefers-color-scheme: dark")
-                .contains("alt=\"Listing Guard\"").contains("<h1 class=\"lg-auth__title\">Sign in to Listing Guard</h1>")
+                .contains("alt=\"Listing Guard\"").contains("<h1 class=\"lg-auth__title\">Sign in</h1>")
                 .contains("action=\"/login\"").contains("type=\"email\"").contains("name=\"_csrf\"")
                 .doesNotContain("app-side").doesNotContain("style=\"");
     }
@@ -136,8 +136,8 @@ class ConsoleDesignSystemIntegrationTest {
     void theConfirmationPageUsesTheSameCard() throws Exception {
         String html = body(mvc.perform(get("/login/verify").param("token", "not-a-token")).andExpect(status().isOk()).andReturn());
 
-        assertThat(html).contains("/brand/app.css?v=" + assets.version()).contains("lg-auth__card").contains("role=\"alert\"")
-                .doesNotContain("app-side");
+        assertThat(html).contains("/brand/app.css?v=" + assets.version()).contains("lg-auth__card")
+                .contains("This link has expired or been used").doesNotContain("app-side").doesNotContain("style=\"");
     }
 
     @Test

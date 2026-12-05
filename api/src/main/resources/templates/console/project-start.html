@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{login.project.title}"></title>
+    <th:block th:replace="~{console/components/auth :: head}"></th:block>
+</head>
+<body>
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<!-- Where to start (UX-7), asked once of a person in several projects who never chose one. The choice is the one of the project picker. -->
+<main class="lg-auth">
+    <span th:replace="~{console/layout :: logo('lg-auth__logo')}"></span>
+    <div class="lg-card lg-card--raised lg-auth__card">
+        <span th:replace="~{console/components/auth :: icon('info', 'briefcase')}"></span>
+        <h1 class="lg-auth__title" th:text="#{login.project.heading(${#lists.size(projects)})}"></h1>
+        <p class="lg-auth__lead" th:text="#{login.project.lead}"></p>
+        <form class="lg-auth__actions" method="post" th:action="@{/console/start}">
+            <button type="submit" class="lg-btn" th:each="project, it : ${projects}" th:classappend="${it.first ? 'lg-btn--primary' : ''}" name="project" th:value="${project.id}" th:text="${project.name}"></button>
+        </form>
+        <div th:replace="~{console/components/auth :: foot}"></div>
+    </div>
+    <p th:replace="~{console/components/auth :: below}"></p>
+</main>
+</body>
+</html>

@@ -166,6 +166,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--journeys", action="store_true", help="run the four synthetic role scenarios")
     mode.add_argument("--quick", action="store_true", help="axe and overflow on five Console pages")
+    mode.add_argument("--signin", action="store_true", help="run the sign-in journeys of UX-7")
     mode.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"))
     parser.add_argument("--surfaces", default="console,app")
     parser.add_argument("--workbook", type=Path)
@@ -194,7 +195,7 @@ def main():
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("LG_CHROMIUM_PATH"))
-        if args.journeys or args.quick:
+        if args.journeys or args.quick or args.signin:
             return execute(browser, args, sign_in, MEASURE, HEIGHTS, STATIC_PAGES, axe, widths, themes)
         for spec in args.role:
             role, email = spec.split("=", 1)

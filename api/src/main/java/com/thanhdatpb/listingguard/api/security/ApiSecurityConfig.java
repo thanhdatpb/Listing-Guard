@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessAuthenticationFilter;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService;
 import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
+import com.thanhdatpb.listingguard.api.console.SignInReturn;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkProperties;
 import com.thanhdatpb.listingguard.api.image.ImageProperties;
 import com.thanhdatpb.listingguard.api.phrase.PhraseScreeningProperties;
@@ -160,7 +161,8 @@ public class ApiSecurityConfig {
                             if (isAppApi(request)) {
                                 notSignedIn(request, response, mapper);
                             } else {
-                                response.sendRedirect("/login");
+                                // a browser that asked for a page is brought back to it after signing in (ADR-080 decision 11)
+                                response.sendRedirect(SignInReturn.signInAddress(request));
                             }
                         })
                         .accessDeniedHandler((request, response, denied) -> {

@@ -307,6 +307,11 @@ listing-guard:
     access-allowed-emails: ${LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS:}
     access-auto-create: ${LISTING_GUARD_CONSOLE_ACCESS_AUTO_CREATE:false}
     access-default-client-name: ${LISTING_GUARD_CONSOLE_ACCESS_DEFAULT_CLIENT_NAME:}
+    # The words of the Cloudflare Access sign-in (UX-7): google ("company Google") or email (for an Access application that asks by e-mail, such
+    # as a one-time PIN). Another value stops the start. It changes only what the page says.
+    access-provider: ${LISTING_GUARD_CONSOLE_ACCESS_PROVIDER:google}
+    # E-mail domains, besides gmail.com, whose mail is read in Gmail: the "check your inbox" page offers to open it. Comma-separated.
+    gmail-domains: ${LISTING_GUARD_CONSOLE_GMAIL_DOMAINS:}
   rate-limit:
     enabled: true
     requests-per-minute: 60

@@ -6,6 +6,30 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Sign-in pages (UX-7)
+
+The Console's sign-in pages are redone. How a person is let in does not change: the e-mail link (15 minutes, one use, 5 per address in
+15 minutes), CSRF, the cookies, Cloudflare Access and `LISTING_GUARD_CONSOLE_AUTH_MODE`. No migration, no change to `/api/v1`, the SDK or
+the MCP server.
+
+- The card offers only the ways that are on: the e-mail link, the company sign-in through Cloudflare Access, or both. It works without
+  JavaScript; the one script of the page counts down before another link and copies an address.
+- After a link is asked for: where to look, "send again" after 60 seconds (once the 5 links are used, after the end of the 15 minutes),
+  and "Open Gmail" for Gmail addresses.
+- A used or expired link offers a new one, with the address filled in when it was typed in the same browser.
+- An identity that Cloudflare Access lets through and the Console refuses now reads which address it is, can copy it, and can sign out of
+  both sessions. The answer is still 403.
+- After signing in a person returns to the page they asked for, when it is a page under `/console` or `/app`; otherwise the first page of
+  their role as before.
+- A member of more than one project who never chose one is asked which to open, once, after signing in.
+- New, optional: `LISTING_GUARD_CONSOLE_ACCESS_PROVIDER` (`google`, the default, or `email` for an Access application that signs in by
+  One-time PIN; it changes only the words) and `LISTING_GUARD_CONSOLE_GMAIL_DOMAINS` (domains, besides `gmail.com`, whose mail is read in
+  Gmail). Any other value of the first stops the start-up. Both compose files pass the two on.
+- The sign-in page shows the server version and, when there is exactly one client with accounts and its name was given by a person, that
+  name. Anyone who can open `/login` reads them.
+- **Tell the team before the upgrade:** the words and the layout of the sign-in page change, and Access-only installations whose
+  application uses One-time PIN should set the provider to `email`, or the button names Google.
+
 ## React shell for the role-based app (ADR-083, FE-0)
 
 - `/app` provides the new shell and waiting pages with links to the equivalent Console pages.
