@@ -18,22 +18,19 @@
     <link rel="apple-touch-icon" th:href="@{/brand/icons/icon-180.png(v=${assetVersion})}">
     <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
-    <script th:src="@{/brand/theme.js(v=${assetVersion})}"></script>
     <script defer th:src="@{/brand/console-interactions.js(v=${assetVersion})}"></script>
     <link rel="stylesheet" th:href="@{/brand/tokens.css(v=${assetVersion})}">
     <link rel="stylesheet" th:href="@{/brand/app.css(v=${assetVersion})}">
 </th:block>
 
-<!-- The lockup (symbol and wordmark): the cobalt file, or the reverse file when the system is dark; with a theme chosen in the console, the file of
-     that theme. app.css draws one of the three images. cssClass sizes the lockup from this wrapper: on an img it would also show the image of the
-     other theme (UX-16). -->
+<!-- The lockup (symbol and wordmark): the cobalt file, or the reverse file when the system is dark; the third image is the cobalt file for paper.
+     app.css draws one of them. cssClass sizes the lockup from this wrapper: on an img it would also show the image for paper (UX-16). -->
 <span th:fragment="logo(cssClass)" class="lg-lockup" th:classappend="${cssClass}">
     <picture>
         <source media="(prefers-color-scheme: dark)" th:srcset="@{/brand/logo/lockup-horizontal-reverse.svg(v=${assetVersion})}">
         <img th:src="@{/brand/logo/lockup-horizontal.svg(v=${assetVersion})}" th:alt="#{brand.name}">
     </picture>
     <img class="lg-lockup__light" th:src="@{/brand/logo/lockup-horizontal.svg(v=${assetVersion})}" th:alt="#{brand.name}">
-    <img class="lg-lockup__dark" th:src="@{/brand/logo/lockup-horizontal-reverse.svg(v=${assetVersion})}" th:alt="#{brand.name}">
 </span>
 
 <!-- The notice of a demonstration catalog, one text for the banner and for the trademark panel of the editor. -->

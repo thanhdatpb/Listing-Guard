@@ -5,15 +5,13 @@
      server pages that work without a script. No text is written here (ADR-028): every sentence is a key of messages.properties and
      messages_vi.properties. -->
 
-<!-- The head of a page on the way in: the icons and sheets of the console, and only the two scripts it can use (the theme, and signin.js), under
-     5 KB together. -->
+<!-- The head of a page on the way in: the icons and sheets of the console, and only the one script it can use (signin.js), under 5 KB. -->
 <th:block th:fragment="head">
     <link rel="icon" th:href="@{/brand/favicon.ico(v=${assetVersion})}" sizes="48x48">
     <link rel="icon" type="image/svg+xml" th:href="@{/brand/logo/symbol.svg(v=${assetVersion})}" sizes="any">
     <link rel="apple-touch-icon" th:href="@{/brand/icons/icon-180.png(v=${assetVersion})}">
     <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
-    <script th:src="@{/brand/theme.js(v=${assetVersion})}"></script>
     <script defer th:src="@{/brand/signin.js(v=${assetVersion})}"></script>
     <link rel="stylesheet" th:href="@{/brand/tokens.css(v=${assetVersion})}">
     <link rel="stylesheet" th:href="@{/brand/app.css(v=${assetVersion})}">

@@ -10,8 +10,6 @@ for (const { file, css = [] } of Object.values(manifest)) {
     if (/\.(js|css)$/.test(asset)) sizes.set(asset, gzipSync(read(asset), { level: 9 }).length);
   }
 }
-const brandTheme = 'brand/theme.js';
-sizes.set(brandTheme, gzipSync(readFileSync(new URL('../../api/src/main/resources/static/brand/theme.js', import.meta.url)), { level: 9 }).length);
 console.table([...sizes].map(([chunk, gzipBytes]) => ({ chunk, gzipBytes })));
 
 function closure(key, seen = new Set(), assets = new Set()) {
@@ -24,7 +22,6 @@ function closure(key, seen = new Set(), assets = new Set()) {
 }
 
 const shell = closure('index.html');
-shell.add(brandTheme);
 const total = (files, ext) => [...files].filter(file => file.endsWith(ext)).reduce((sum, file) => sum + sizes.get(file), 0);
 const budget = (name, bytes, limit) => {
   console.log(`${name}: ${bytes} / ${limit} B gzip`);
