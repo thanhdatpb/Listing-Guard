@@ -124,6 +124,8 @@ Giao diện 2026-12; nhãn có thể đổi. Chi tiết và lý do của từng 
    **AUD tag** và **team domain** (`https://<team>.cloudflareaccess.com`) vào `.env`, cùng `ALLOWED_EMAILS` trùng với policy.
    Sau đó `docker compose --profile prod up -d --no-deps api`.
    - Khi có giao diện mới dưới `/app/*`, thêm **một app riêng** với path `/app/*` và policy giống hệt.
+   - **Không đặt `/login` sau Access:** đó là nơi một danh tính bị từ chối đọc email đang dùng và đăng xuất. Với
+     `LISTING_GUARD_CONSOLE_AUTH_MODE=BOTH`, đó còn là trang nhận link qua email.
 5. **Bypass cho health:** app thứ hai, path `health`, policy **Bypass**, Include **Everyone**, để uptime monitor gọi `/health`.
 6. **Không tạo Access app cho `/api/v1/*`** và không phủ Access lên cả hostname: MCP server và backend chỉ gửi `X-API-Key`
    (ADR-019). API tự trả 401 khi thiếu key.
@@ -372,7 +374,7 @@ Tác dụng đo được trên 20 listing (catalog HF):
 | API không lên, log có `The release version of this build is not usable as X-Listing-Guard-Version` | Tag image không có dạng `X.Y.Z[-hậu tố]`. Build lại với tag đúng (lg-update.sh tự đặt). |
 | `service "trademark-import" depends on undefined service "postgres"` | Thêm `--profile prod` vào lệnh có `--profile tools`/`--profile admin`. |
 | URL báo 1033/502 | `docker compose --profile prod logs cloudflared`; route của tunnel phải là `http://api:8080`. |
-| `/console/` báo 403 sau khi qua Access | Email chưa có trong `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` hoặc chưa có tài khoản console; AUD/team domain sai. |
+| `/console/` báo 403 hoặc trang "Email này chưa có quyền" sau khi qua Access | Email chưa có trong `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` hoặc chưa có tài khoản console; AUD/team domain sai. |
 | Mọi trang `/console` trả 404 | Tài khoản thuộc client demo nhưng `LISTING_GUARD_DEMO_ENABLED=false` ([mục 8](#8-dữ-liệu-demo-hoặc-dữ-liệu-rỗng)). |
 | `lg-update.sh` báo repo có thay đổi | Có file đã track bị sửa (thường là `catalogs/manifest.yaml`). Đưa thay đổi ra ngoài repo ([mục 9](#9-catalog-trademark)), rồi `git checkout -- <file>`. |
 | Trademark check trả 503 | `TRADEMARK_CATALOG_VERSION` trống hoặc sai tên version ([mục 9](#9-catalog-trademark)). |
