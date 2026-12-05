@@ -176,6 +176,8 @@ class ConsoleSignInIntegrationTest {
             assertThat(count(page, "lg-auth__logo")).isEqualTo(1);
             assertThat(count(page, "<picture")).isEqualTo(1);
             assertThat(page).doesNotContain("style=\"").doesNotContain("onclick").doesNotContain("??");
+            // light or dark follows the system: the card offers the language, no theme
+            assertThat(page).doesNotContain("<select").doesNotContain("console-theme").doesNotContain("theme.js");
             long bytes = 0;
             Matcher script = SCRIPT.matcher(page);
             while (script.find()) {

@@ -1,4 +1,4 @@
-"""Verify theme selection and print with real assets on an offline Chromium fixture."""
+"""Verify that light and dark follow the system, and print, with real assets on an offline Chromium fixture; and the loading of a native form."""
 import os
 from pathlib import Path
 from urllib.parse import urlparse
@@ -6,16 +6,15 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 STATIC = Path(__file__).resolve().parents[1] / "api" / "src" / "main" / "resources" / "static"
+# /brand/app.css is the files of console/css joined in this order (ConsoleStyleBundle)
+SHEETS = ("layers", "base", "layout", "components", "library", "utilities")
 FIXTURE = """<!doctype html><html lang="en"><head>
 <meta name="theme-color" content="light" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="dark" media="(prefers-color-scheme: dark)">
-<script src="/brand/theme.js"></script><link rel="stylesheet" href="/brand/tokens.css">
-<link rel="stylesheet" href="/console/app.css">
+<link rel="stylesheet" href="/brand/tokens.css">
+<link rel="stylesheet" href="/brand/app.css">
 <script defer src="/brand/console-interactions.js"></script></head><body>
-<div data-console-theme-controls hidden><label for="console-theme">Appearance</label>
-<select id="console-theme" data-console-theme-switch>
-<option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-</select></div><p id="console-working" hidden>Working…</p>
+<p id="console-working" hidden>Working…</p>
 <p id="console-request-error" hidden>Check your connection and try again.</p>
 <form id="fixture-form" data-console-submit action="/" method="post" target="transport">
 <input name="payload" value="sample">
@@ -38,7 +37,11 @@ def main():
                 else:
                     route.fulfill(content_type="text/html; charset=utf-8", body=FIXTURE)
                 return
-            assets = {"/brand/theme.js", "/brand/tokens.css", "/console/app.css", "/brand/console-interactions.js"}
+            if path == "/brand/app.css":
+                sheets = (STATIC / "console" / "css" / f"{name}.css" for name in SHEETS)
+                route.fulfill(content_type="text/css", body=chr(10).join(sheet.read_text(encoding="utf-8") for sheet in sheets))
+                return
+            assets = {"/brand/tokens.css", "/brand/console-interactions.js"}
             if path in assets:
                 route.fulfill(path=str(STATIC / path.lstrip("/")))
             else:
@@ -47,33 +50,18 @@ def main():
         context.route("**/*", respond)
         page = context.new_page()
         page.goto("http://fixture.test/")
-        root = page.locator("html")
-        switch = page.locator("#console-theme")
         background = lambda: page.locator("body").evaluate("(body) => getComputedStyle(body).backgroundColor")
-        expect(switch).to_have_value("system")
-        system_dark = background()
-        switch.select_option("light")
-        expect(root).to_have_attribute("data-console-theme", "light")
-        explicit_light = background()
-        assert explicit_light != system_dark
+        # --surface-0 of each scheme; a choice stored by an earlier version has no effect
+        assert background() == "rgb(17, 18, 20)", background()
+        page.evaluate("localStorage.setItem('listing-guard.console.theme', 'light')")
         page.reload()
-        expect(switch).to_have_value("light")
-        expect(root).to_have_attribute("data-console-theme", "light")
-        assert background() == explicit_light
+        assert background() == "rgb(17, 18, 20)", background()
         page.emulate_media(color_scheme="light")
-        switch.select_option("dark")
-        assert background() == system_dark
-        expect(root).to_have_attribute("data-console-theme", "dark")
+        assert background() == "rgb(247, 247, 245)", background()
         page.emulate_media(media="print", color_scheme="dark")
-        assert background() == explicit_light
+        assert background() == "rgb(247, 247, 245)", background()
         page.emulate_media(media="screen", color_scheme="dark")
-        switch.select_option("system")
-        assert root.get_attribute("data-console-theme") is None
-        assert background() == system_dark
-        assert page.evaluate("localStorage.getItem('listing-guard.console.theme')") == "system"
-        page.evaluate("localStorage.setItem('listing-guard.console.theme', 'invalid')")
-        page.reload()
-        expect(switch).to_have_value("system")
+        assert background() == "rgb(17, 18, 20)", background()
 
         page.get_by_role("button", name="Save").click()
         expect(page.locator("form")).to_have_attribute("aria-busy", "true")
@@ -106,7 +94,7 @@ def main():
         expect(page.get_by_role("alert")).to_have_text("Check your connection and try again.")
         expect(page.get_by_role("button", name="Save")).to_be_enabled()
         browser.close()
-    print("Theme, print palette, and native form loading verified.")
+    print("System scheme, print palette, and native form loading verified.")
 
 
 if __name__ == "__main__":

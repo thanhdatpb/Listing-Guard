@@ -47,7 +47,7 @@ MEMBER, in both themes, and checks which entries and which paths the mode shows:
 ConsoleWorkspaceModeTest).
 
 With "logo": true in the manifest (ConsoleLogoBrowserIntegrationTest, UX-16 of PREVIEW-2) it counts the lockup images a person sees (offsetParent not null) on the sign-in page, on the
-page of a sign-in link and in the sidebar of the home page, with a light and with a dark system and for each choice of the theme picker (System, Light, Dark): exactly one, loaded, in
+page of a sign-in link and in the sidebar of the home page, with a light and with a dark system: exactly one, loaded, in
 the file of the theme in force; on paper the two sign-in pages show the cobalt file. It takes no picture.
 
 Environment: LG_WORKSPACE_URL and LG_WORKSPACE_TEST_ASSERTION (set by the test, a local server only; LG_WORKSPACE_MEMBER_ASSERTION is the MEMBER's for the menu run),
@@ -136,8 +136,8 @@ def optimize_png(path):
 
 
 def set_theme(page, theme):
-    page.locator("#console-theme").select_option(theme)
-    expect(page.locator("html")).to_have_attribute("data-console-theme", theme)
+    """The Console follows the system, so the scheme of the system is what a run changes. It stays on the page across navigations, not on another page."""
+    page.emulate_media(color_scheme=theme)
 
 
 def run_import(page, account, workbook, theme, sku_col=0):
@@ -163,7 +163,6 @@ def import_screens(page, manifest, folder, theme):
     save_screen(page, folder, "workspace-import-sheet", theme)
     page.locator("#sheet-next").click()
     checked_page(page, "workspace-mapping")
-    expect(page.locator("html")).to_have_attribute("data-console-theme", theme)
     expect(page.locator("#mapping-table")).to_contain_text("item_name")
     expect(page.locator("#mapping-table")).to_contain_text("fabric_note")
     save_screen(page, folder, "workspace-mapping", theme)
@@ -764,39 +763,40 @@ def menu_screens(page, manifest, role, folder, theme):
             raise RuntimeError(f"{path} answered {status} in the {mode} console")
 
 
+# --surface-0 of each scheme (docs/design/tokens.json)
+PAGE_GROUND = {"light": "rgb(247, 247, 245)", "dark": "rgb(17, 18, 20)"}
 # the lockup images a person sees: offsetParent is null for an image that is not drawn, or that sits in a part that is not
 LOCKUPS_SHOWN = """() => [...document.querySelectorAll('.lg-lockup img')].filter((img) => img.offsetParent !== null)
     .map((img) => ({file: (img.currentSrc || img.src).split('?')[0].split('/').pop(), loaded: img.complete && img.naturalWidth > 0}))"""
 
 
 def logo_checks(page, scheme, signed_in, problems):
-    """UX-16 of PREVIEW-2: one lockup image on the page, loaded, in the file of the theme in force, for each choice of the theme picker; on paper the cobalt file.
+    """UX-16 of PREVIEW-2: one lockup image on the page, loaded, in the file of the system's scheme, on a page ground of that scheme, with no picker of a theme anywhere;
+    on paper the cobalt file.
 
     "scheme" is the theme of the system (prefers-color-scheme of the context). Signed out: the sign-in page and the page of a sign-in link (no token); signed in:
     the home page with its sidebar (the sidebar is not printed, so paper is checked on the first two only). A problem is added to "problems", so one run lists
-    every case. Nothing is saved but the choice of the theme, in the browser."""
+    every case."""
     pages = (("/console?lang=en", ".app-side"),) if signed_in else (("/login?lang=en", "main.lg-auth"), ("/login/verify?lang=en", "main.lg-auth"))
     for path, part in pages:
         response = page.goto(path, wait_until="load")
         if response is None or not response.ok:
             raise RuntimeError(f"Page failed: {path}")
         expect(page.locator(part).first).to_be_visible()
-        for choice in ("system", "light", "dark"):
-            page.locator("#console-theme").select_option(choice)
-            chosen = page.evaluate("() => document.documentElement.getAttribute('data-console-theme')")
-            if chosen != (None if choice == "system" else choice):
-                raise RuntimeError(f"{path}: the theme picker set {chosen!r} for {choice}")
-            dark = choice == "dark" or (choice == "system" and scheme == "dark")
-            expected = "lockup-horizontal-reverse.svg" if dark else "lockup-horizontal.svg"
-            shown = page.evaluate(LOCKUPS_SHOWN)
-            if len(shown) != 1 or shown[0] != {"file": expected, "loaded": True}:
-                problems.append(f"{path}, system {scheme}, theme {choice}: expected one {expected}, saw {shown}")
-            if not signed_in:
-                page.emulate_media(media="print")
-                printed = page.evaluate(LOCKUPS_SHOWN)
-                page.emulate_media(media="screen")
-                if len(printed) != 1 or printed[0] != {"file": "lockup-horizontal.svg", "loaded": True}:
-                    problems.append(f"{path} on paper, system {scheme}, theme {choice}: expected one lockup-horizontal.svg, saw {printed}")
+        expect(page.locator("#console-theme, [data-console-theme-switch]")).to_have_count(0)
+        ground = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+        if ground != PAGE_GROUND[scheme]:
+            problems.append(f"{path}, system {scheme}: expected the ground {PAGE_GROUND[scheme]}, saw {ground}")
+        expected = "lockup-horizontal-reverse.svg" if scheme == "dark" else "lockup-horizontal.svg"
+        shown = page.evaluate(LOCKUPS_SHOWN)
+        if len(shown) != 1 or shown[0] != {"file": expected, "loaded": True}:
+            problems.append(f"{path}, system {scheme}: expected one {expected}, saw {shown}")
+        if not signed_in:
+            page.emulate_media(media="print")
+            printed = page.evaluate(LOCKUPS_SHOWN)
+            page.emulate_media(media="screen")
+            if len(printed) != 1 or printed[0] != {"file": "lockup-horizontal.svg", "loaded": True}:
+                problems.append(f"{path} on paper, system {scheme}: expected one lockup-horizontal.svg, saw {printed}")
 
 
 def components_screens(page, folder, theme, language, interact):
@@ -1488,10 +1488,10 @@ def queue_screens(owner, seller, manifest, folder):
     def take_open(page, name):
         """A dialog or a drawer that is open, in both themes."""
         for theme in ("light", "dark"):
-            set_theme_open(page, theme)
+            set_theme(page, theme)
             save_screen(page, folder, f"workspace-queue-{name}", theme, max_height=1000, width=1440)
             axe_check(page, f"queue {name} {theme}")
-        set_theme_open(page, "light")
+        set_theme(page, "light")
 
     # nothing to do in the second project
     go(owner, f"{queue_path}?project={manifest['beta']}", "main#workspace-queue")
@@ -1698,7 +1698,7 @@ def board_screens(owner, seller, manifest, folder):
     expect(owner.locator("#board-request-failed")).to_be_visible()
     expect(owner.locator("#board-stuck")).to_be_visible()
     for theme in ("light", "dark"):
-        set_theme_open(owner, theme)
+        set_theme(owner, theme)
         save_screen(owner, folder, "workspace-dashboard-failed", theme, max_height=900, width=1440)
         axe_check(owner, f"dashboard failed {theme}")
     owner.unroute_all()
@@ -1743,12 +1743,6 @@ def board_screens(owner, seller, manifest, folder):
     response = seller.goto(boards + "?lang=vi", wait_until="load")
     if response is None or response.status != 404:
         raise RuntimeError(f"A seller got {None if response is None else response.status} for the dashboard")
-
-
-def set_theme_open(page, theme):
-    """The theme of a page with a dialog open: the picker of the theme is behind the dialog, so the attribute it sets is set."""
-    page.evaluate("theme => document.documentElement.setAttribute('data-console-theme', theme)", theme)
-    expect(page.locator("html")).to_have_attribute("data-console-theme", theme)
 
 
 def main():

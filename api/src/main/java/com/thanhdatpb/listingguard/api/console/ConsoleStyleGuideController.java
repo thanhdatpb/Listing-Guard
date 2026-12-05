@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * {@code /console/_components}: the style guide of the console (ADR-065), every part of the component library with sample data, in the language and the theme of the reader.
+ * {@code /console/_components}: the style guide of the console (ADR-065), every part of the component library with sample data, in the language of the reader and the colour scheme of their system.
  * Off unless {@code listing-guard.console.style-guide.enabled} is {@code true}, and then for an {@code ADMIN} account only: the operator who sets the flag decides that the page
  * exists, and the console decides who of the signed-in people may open it. With the flag off the path is a 404 for everyone (an ADMIN too), so a deployment that never sets it has
  * no such page. It reads no data of a client and writes nothing: the rows are invented ({@link StyleGuideSamples}).

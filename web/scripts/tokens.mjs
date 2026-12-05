@@ -26,9 +26,8 @@ const css = [
     ...themed.map(({ name, value }) => declaration(name, value.light)),
     ...common.map(({ name, value }) => declaration(name, value)),
   ]),
-  block('[data-console-theme="dark"]', darkTokens),
   `@media (prefers-color-scheme: dark) {
-${block(':root:not([data-console-theme="light"])', darkTokens)}
+${block(':root', darkTokens)}
 }`,
   block('@theme inline', colors.map(({ name }) => declaration(`color-${name}`, `var(--${name})`))),
 ].join('\n\n') + '\n';
@@ -37,7 +36,7 @@ const output = new URL('../src/styles/tokens.css', import.meta.url);
 if (process.argv.includes('--check')) {
   if (readFileSync(output, 'utf8') !== css) throw new Error('Chạy npm run gen:tokens rồi commit tokens.css.');
   const light = brand.match(/:root\s*\{([^}]+)\}/)?.[1];
-  const dark = brand.match(/\[data-console-theme=["']?dark["']?\]\s*\{([^}]+)\}/)?.[1];
+  const dark = brand.match(/@media screen and \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]+)\}/)?.[1];
   for (const { name, value } of common) {
     if (!light?.includes(declaration(name, value).trim())) {
       throw new Error(`Token lệch static/brand/tokens.css: ${name}`);

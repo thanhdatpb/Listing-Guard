@@ -30,19 +30,12 @@
     border-right: 1px solid var(--border);
   }
   .app-side__brand { display: block; margin: var(--space-1) var(--space-2) var(--space-6); }
-  /* The lockup (layout.html "logo"): one of its three images is drawn, the system's (picture) or that of the theme chosen in the console. The
-     class that sizes it is on the wrapper and sizes the image inside without a display of its own, and the rules that hide an image outweigh any
-     "wrapper img" rule, wherever it is written: a page cannot draw the image of the other theme as well (UX-16). Paper: utilities.css. */
+  /* The lockup (layout.html "logo"): the picture is drawn, in the file for the system's scheme; the second image is for paper (utilities.css). The class
+     that sizes it is on the wrapper and sizes the image inside without a display of its own, and the rule that hides an image outweighs any
+     "wrapper img" rule, wherever it is written: a page cannot draw both (UX-16). */
   .lg-lockup img { display: block; }
-  .lg-lockup > .lg-lockup__light, .lg-lockup > .lg-lockup__dark { display: none; }
-  @media screen {
-    :root[data-console-theme] .lg-lockup > picture { display: none; }
-    :root[data-console-theme="light"] .lg-lockup > .lg-lockup__light,
-      :root[data-console-theme="dark"] .lg-lockup > .lg-lockup__dark { display: block; }
-  }
+  .lg-lockup > .lg-lockup__light { display: none; }
   .app-side__logo img { height: 28px; width: auto; }
-  .app-theme { margin: 0 var(--space-2) var(--space-3); }
-  .app-theme .lg-select { min-width: 0; width: 100%; }
   .app-nav__label--icon { display: flex; align-items: center; gap: var(--space-2); }
   .app-side__toggle, .app-side__menu { display: none; }
   .app-side__panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
@@ -145,7 +138,6 @@
       cursor: pointer;
 
     }
-    .app-theme { margin: 0 var(--space-2); }
     .app-side__menu:hover { background: var(--hover); }
     .app-side__toggle:focus-visible + .app-side__menu { outline: 2px solid var(--brand); outline-offset: 2px; }
     .app-side__toggle:checked + .app-side__menu { background: var(--brand-subtle); color: var(--brand-text); }
@@ -204,8 +196,6 @@
   .lg-auth__help { margin: var(--space-6) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 20px; }
   .lg-auth__foot { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
   .lg-auth__pref { display: flex; align-items: center; gap: var(--space-2); }
-  /* without a script the choice of a theme does nothing, so it is not shown */
-  .lg-auth__pref[hidden] { display: none; }
   .lg-auth__foot .lang { display: flex; gap: var(--space-1); }
   .lg-auth__foot .lang a[aria-current="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
   .lg-auth__below { margin: var(--space-4) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }

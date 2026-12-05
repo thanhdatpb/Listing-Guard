@@ -71,11 +71,10 @@ class BrandTokensInSyncTest {
     }
 
     @Test
-    void theExplicitDarkPaletteMatchesTheSystemDarkPaletteAndDesign() throws IOException {
+    void bothPalettesMatchTheDesignAndDarkFollowsOnlyTheSystem() throws IOException {
         String css = BrandTokens.read(BrandTokens.BRAND.resolve("tokens.css"));
-        String system = declarations(css, ":root:not([data-console-theme=\"light\"])");
-        String explicit = declarations(css, ":root[data-console-theme=\"dark\"]");
-        assertThat(system.strip()).isEqualTo(explicit.strip());
+        assertThat(css).doesNotContain("data-console-theme");
+        String system = declarations(css.substring(css.indexOf("@media screen and (prefers-color-scheme: dark)")), ":root {");
         var design = new com.fasterxml.jackson.databind.ObjectMapper()
                 .readTree(BrandTokens.DESIGN.resolve("tokens.json").toFile());
         for (var definition : design.path("color").path("tokens")) {

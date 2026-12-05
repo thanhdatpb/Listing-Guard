@@ -144,7 +144,7 @@ class RoleHomeIntegrationTest {
 
     @Test
     void rendersEveryPilotPageInBothLanguagesAndProvidesIconsForEachMenuLink() throws Exception {
-        var client = clients.createClient("console-theme-gallery").getId();
+        var client = clients.createClient("pilot-gallery").getId();
         var admin = user(client, "theme-manager", "ADMIN");
         var member = user(client, "theme-member", "MEMBER");
         var paths = List.of("/console/", "/console/check", "/console/bulk", "/console/check/edit",
@@ -155,18 +155,17 @@ class RoleHomeIntegrationTest {
             for (String path : paths) {
                 String page = mvc.perform(get(path).with(signedIn(admin)).param("lang", lang))
                         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-                assertThat(page).as(path + " " + lang).contains("lang=\"" + lang + "\"", "/brand/theme.js", "/brand/tokens.css");
-                assertThat(page.indexOf("/brand/theme.js")).isLessThan(page.indexOf("/brand/tokens.css"));
+                assertThat(page).as(path + " " + lang).contains("lang=\"" + lang + "\"", "/brand/tokens.css")
+                        .doesNotContain("theme.js", "console-theme");
                 var menu = links.matcher(page);
                 if (!path.equals("/console/stats/pilot")) {
-                    assertThat(page).contains("id=\"console-theme\"");
                     assertThat(menu.find()).isTrue();
                     do {
                         assertThat(menu.group()).contains("<use href=\"#lg-i-");
                     } while (menu.find());
                 }
             }
-            assertThat(home(member, lang, "30")).contains("id=\"console-theme\"", "id=\"work-actions\"");
+            assertThat(home(member, lang, "30")).contains("id=\"work-actions\"").doesNotContain("console-theme");
         }
     }
 

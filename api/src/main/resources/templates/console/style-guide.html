@@ -14,7 +14,7 @@
     <script type="module" th:src="@{/console/js/auto-submit.js(v=${assetVersion})}"></script>
 </head>
 <body>
-<!-- The style guide of the Console (ADR-065): every part of the component library (templates/console/components/) with sample data, in the language and the theme of the
+<!-- The style guide of the Console (ADR-065): every part of the component library (templates/console/components/) with sample data, in the language and (light or dark) the system scheme of the
      reader. It exists only while listing-guard.console.style-guide.enabled is true, and then only for an ADMIN. The words are messages (sg.*, cmp.*); the sample
      rows are invented. Nothing here reads a client's data and nothing is stored. -->
 <div th:replace="~{console/layout :: demoBanner}"></div>

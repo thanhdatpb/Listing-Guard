@@ -12,7 +12,7 @@
    Rules, held by tests (ConsoleAppCssTest, ConsolePageCssTest, ConsoleCssLayersTest, ConsoleContrastTest):
    - Every color, space, radius and shadow is a variable of /brand/tokens.css. No file writes a color code of its own (no hex, no
      rgb(), no hsl()); a shade the tokens lack is derived below from tokens with color-mix().
-   - The tokens follow the system unless the Console theme control selects a scheme. Printing uses the light tokens.
+   - The tokens follow the system (prefers-color-scheme). Printing uses the light tokens.
    - No gradient, no emoji, no one-sided colored border on a card, no red except for a problem (red is --danger, --accent only marks).
    - A component is a class with the "lg-" prefix (BEM: lg-card, lg-card__head, lg-btn--primary), so it cannot meet the class names of
      the pages that were written before it. The shell of the page has the "app-" prefix.

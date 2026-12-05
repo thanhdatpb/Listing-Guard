@@ -26,8 +26,7 @@ test('the role menu, project and fallback link come from nav', async () => {
   };
   const words = {
     'app.web.skip': 'Đến nội dung', 'app.web.personal': 'Menu cá nhân', 'app.web.navigation': 'Điều hướng chính',
-    'app.web.project': 'Project', 'app.web.all': 'Toàn bộ project', 'app.web.theme': 'Giao diện',
-    'app.web.light': 'Sáng', 'app.web.dark': 'Tối', 'app.web.system': 'Theo hệ thống', 'app.web.language': 'Ngôn ngữ',
+    'app.web.project': 'Project', 'app.web.all': 'Toàn bộ project', 'app.web.language': 'Ngôn ngữ',
     'app.web.logout': 'Đăng xuất', 'app.web.loading': 'Đang tải', 'app.web.wait': 'Màn này đang được chuẩn bị.',
     'app.web.back': 'Về bản cũ', 'app.web.search': 'Tìm nhanh', 'app.web.search.label': 'Tìm nhanh', 'app.web.close': 'Đóng',
   };
@@ -39,6 +38,9 @@ test('the role menu, project and fallback link come from nav', async () => {
   expect((await screen.findByRole('link', { name: 'Về bản cũ' })).getAttribute('href')).toBe('/console/workspace');
   expect(screen.getByRole('navigation').textContent).toContain('Listing2');
   expect(screen.getByRole('combobox', { name: 'Project' })).toBeTruthy();
+  // light or dark follows the system: the only choices are the project and, in the personal menu, the language
+  expect([...container.querySelectorAll('select')].map(select => select.closest('label')?.textContent?.startsWith('Ngôn ngữ') ? 'language' : select.getAttribute('aria-label')))
+    .toEqual(['Project', 'language']);
   expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
 });
 

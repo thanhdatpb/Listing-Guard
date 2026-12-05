@@ -16,7 +16,7 @@
   .lg-mono { font-family: var(--font-mono); font-size: 13px; line-height: 20px; }
   .lg-num { text-align: right; font-variant-numeric: tabular-nums; }
   @media print {
-    .app-side, .app-skip, .app-theme, .lg-working, .lg-lockup > picture, .lg-lockup__dark { display: none; }
+    .app-side, .app-skip, .lg-working, .lg-lockup > picture { display: none; }
     .lg-lockup__light { display: block; }
     body .lg-table-wrap { overflow: visible; max-block-size: none; }
     .lg-table thead th { position: static; }

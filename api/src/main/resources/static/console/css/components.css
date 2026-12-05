@@ -427,7 +427,6 @@
   .lg-auth__card { width: 100%; max-width: 420px; margin: 0; padding: 36px var(--space-8); }
   /* On the way in a person has one thing to press: it is taller than a button of a work page. */
   .lg-auth__card .lg-btn { min-height: 44px; }
-  .lg-auth__pref .lg-select { width: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; line-height: 18px; }
   @media (max-width: 480px) { .lg-auth__card { padding: var(--space-6); } }
   /* ---------- manage pages: the filter row, the pager, table helpers (ADR-042) ---------- */
   /* A row of filters over a table. A control is as small as a chip; every one has a name for a screen reader (aria-label). */

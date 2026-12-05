@@ -132,7 +132,7 @@ JSON không đọc `WorkspaceAccess`, `ProjectAccess`, `Environment` hay securit
 
 ## Ảnh màn hình hiện tại
 
-Gallery chụp giao diện thật của client DEMO ở 1440 px, gồm ảnh sáng, tối và bản in báo cáo quản lý. Script từ chối
+Gallery chụp giao diện thật của client DEMO ở 1440 px, gồm ảnh sáng, tối (giả lập `prefers-color-scheme`; Console không có nút chọn giao diện) và bản in báo cáo quản lý. Script từ chối
 trang Console thiếu băng DEMO, che email ở sidebar và chỉ tải tài nguyên từ origin localhost. Kết quả nằm trong
 `screens/current/`. Mở `screens/current/index.html` để trình chiếu.
 

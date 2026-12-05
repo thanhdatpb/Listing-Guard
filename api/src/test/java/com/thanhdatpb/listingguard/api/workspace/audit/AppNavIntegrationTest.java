@@ -193,8 +193,8 @@ class AppNavIntegrationTest extends DashboardBase {
         assertThat(entries(menuOf(htmlOf(w.reviewer(), "/console/workspace?lang=vi")))).containsExactly("Duyệt", "Listing");
         assertThat(entries(menuOf(htmlOf(w.owner(), "/console/workspace?lang=en")))).containsExactly("Project status", "Settings");
         assertThat(entries(menuOf(htmlOf(w.team().adminAccount(), "/console/workspace?lang=vi")))).containsExactly("Quản trị");
-        assertThat(seller).containsPattern("<title>[^<]+ - Listing Guard</title>").contains("Giao diện Listing Guard")
-                .doesNotContain("app-nav__more", "??", "Giao diện Console");
+        assertThat(seller).containsPattern("<title>[^<]+ - Listing Guard</title>")
+                .doesNotContain("app-nav__more", "??", "console-theme");
         assertThat(Pattern.compile("<a [^>]*>(?:(?!</a>).)*<a ", Pattern.DOTALL).matcher(seller).find()).as("no link inside a link").isFalse();
         assertThat(seller).contains("data-queue-badge=\"/console/workspace/queue/badge\"", "/console/js/queue.js");
     }
@@ -245,6 +245,6 @@ class AppNavIntegrationTest extends DashboardBase {
     @Test
     void theSignInPageNamesTheProduct() throws Exception {
         String login = mvc.perform(get("/login?lang=vi")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(login).contains("<title>Đăng nhập - Listing Guard</title>", "alt=\"Listing Guard\"").doesNotContain("Giao diện Console", "??");
+        assertThat(login).contains("<title>Đăng nhập - Listing Guard</title>", "alt=\"Listing Guard\"").doesNotContain("console-theme", "??");
     }
 }

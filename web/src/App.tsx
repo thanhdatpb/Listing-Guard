@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleHelp, LockKeyhole } from 'lucide-react';
-import { Component, lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { ApiError, request, translator } from './api/client';
@@ -8,20 +8,6 @@ import type { Frame, Messages, Translate } from './api/client';
 import { Search } from './Search';
 
 const Waiting = lazy(() => import('./screens/waiting'));
-const themeKey = 'listing-guard.console.theme';
-
-function themePreference() {
-  try { return localStorage.getItem(themeKey) ?? 'system'; }
-  catch { return 'system'; }
-}
-
-function setTheme(value: string) {
-  if (value === 'system') delete document.documentElement.dataset.consoleTheme;
-  else document.documentElement.dataset.consoleTheme = value;
-  try { localStorage.setItem(themeKey, value); }
-  catch { /* The in-memory selection still applies to this page. */ }
-}
-
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {
   state = { error: false };
 
@@ -48,8 +34,6 @@ const statusKeys = {
   forbidden: { title: 'app.web.forbidden', detail: 'app.web.forbidden.detail' },
   missing: { title: 'app.web.missing', detail: 'app.web.missing.detail' },
 } as const;
-
-const themeKeys = { system: 'app.web.system', light: 'app.web.light', dark: 'app.web.dark' } as const;
 
 function Status({ kind, t, retry }: { kind: keyof typeof statusKeys; t: Translate; retry?: () => void }) {
   const Icon = kind === 'forbidden' ? LockKeyhole : kind === 'missing' ? CircleHelp : CircleAlert;
@@ -121,16 +105,12 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const groups = nav.groups ?? [];
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
-  const [theme, changeTheme] = useState(themePreference);
-  const [undo, setUndo] = useState<{ previous: string; message: string }>();
   const localPath = '/app' + pathname;
   const screen = groups.flatMap(group => group.tabs ?? [])
     .find(tab => tab.href?.split('?')[0] === localPath);
   const email = nav.viewer?.email ?? '';
   const personalName = email.split('@')[0];
   const projects = nav.viewer?.projects ?? [];
-
-  useEffect(() => { setTheme(theme); }, [theme]);
 
   return (
     <>
@@ -174,15 +154,6 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
           <summary aria-label={t('app.web.personal')}>{personalName.slice(0, 1).toLocaleUpperCase(nav.locale)}</summary>
           <div className="personal-panel">
             <strong>{email}</strong><span>{nav.roleLabel}</span>
-            <label>{t('app.web.theme')}
-              <select value={theme} onChange={event => {
-                const value = event.target.value;
-                setUndo({ previous: theme, message: t(themeKeys[value as keyof typeof themeKeys]) });
-                changeTheme(value);
-              }}>
-                {Object.entries(themeKeys).map(([value, key]) => <option value={value} key={value}>{t(key)}</option>)}
-              </select>
-            </label>
             <label>{t('app.web.language')}
               <select value={nav.locale} onChange={event => {
                 const next = new URL(window.location.href);
@@ -209,12 +180,6 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <div className="toast-host" aria-live="polite">
-        {undo && <div className="toast"><span>{t('app.web.theme')} · {undo.message}</span>
-          <button type="button" onClick={() => { changeTheme(undo.previous); setUndo(undefined); }}>{t('app.web.undo')}</button>
-          <button type="button" aria-label={t('app.web.close')} onClick={() => setUndo(undefined)}>×</button>
-        </div>}
-      </div>
     </>
   );
 }

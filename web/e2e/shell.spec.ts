@@ -45,6 +45,21 @@ for (const { role, email, heading, group } of roles) {
   });
 }
 
+for (const [colorScheme, ground] of [['light', 'rgb(247, 247, 245)'], ['dark', 'rgb(17, 18, 20)']] as const) {
+  test(`the app follows a ${colorScheme} system and offers no theme picker`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await signIn(page, 'perf-owner-1@example.test');
+    await page.goto('/app/listings?lang=vi');
+    await page.getByLabel('Menu cá nhân').click();
+    await expect(page.getByRole('combobox', { name: 'Ngôn ngữ' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Giao diện' })).toHaveCount(0);
+    await expect(page.locator('html')).toHaveCSS('background-color', ground);
+    await page.goto('/console?lang=vi');
+    await expect(page.locator('[data-console-theme-switch]')).toHaveCount(0);
+    await expect(page.locator('body')).toHaveCSS('background-color', ground);
+  });
+}
+
 test('switch project, find a missing page and recover a session', async ({ page, context }) => {
   await signIn(page, 'perf-owner-1@example.test');
   await page.goto('/app/listings?lang=vi');

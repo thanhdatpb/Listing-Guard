@@ -18,6 +18,17 @@ thu thập dữ liệu để giữ tên và giá trị của nút gửi. Sửa l
 Thông báo lưu dùng `role=status`, hiển thị tại chỗ và giữ đến lần điều hướng tiếp theo. Quyền, luồng xử lý,
 cách tính kết quả và dữ liệu lưu giữ không thay đổi.
 
+## Phụ lục (THEME-1, 2026-12-05): bỏ nút chọn giao diện
+
+Phần lựa chọn Sáng, Tối, Theo hệ thống ở trên không còn hiệu lực. Giao diện sáng hay tối chỉ theo cài đặt của máy hoặc
+trình duyệt (`prefers-color-scheme`), trở lại quy tắc của ADR-040, ở Console, các trang đăng nhập và `/app`.
+
+Lý do: nút ít được dùng, là thêm một lựa chọn không cần thiết trong khi máy của người dùng đã có cài đặt này.
+
+Đã bỏ `static/brand/theme.js`, các selector `data-console-theme`, ảnh logo cho giao diện chọn tay và các khoá chữ của nút.
+Hai bộ màu giữ nguyên, bản in vẫn luôn sáng. Giá trị `listing-guard.console.theme` còn trong localStorage không còn tác
+dụng và không cần dọn. Bảng dưới đây là bản ghi của đợt rà soát lúc đó.
+
 ## Rà soát template pilot
 
 Các ô ghi nhận đối chiếu source và component. “Không áp dụng” mô tả thao tác hoặc trạng thái không có ở trang.
