@@ -53,7 +53,7 @@ for (const [colorScheme, ground] of [['light', 'rgb(247, 247, 245)'], ['dark', '
     await page.getByLabel('Menu cá nhân').click();
     await expect(page.getByRole('combobox', { name: 'Ngôn ngữ' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Giao diện' })).toHaveCount(0);
-    await expect(page.locator('body')).toHaveCSS('background-color', ground);
+    await expect(page.locator('html')).toHaveCSS('background-color', ground);
     await page.goto('/console?lang=vi');
     await expect(page.locator('[data-console-theme-switch]')).toHaveCount(0);
     await expect(page.locator('body')).toHaveCSS('background-color', ground);
