@@ -7,12 +7,13 @@ khác biệt so với Oracle được ghi rõ.
 
 | Đã chạy thật | Chưa thử |
 |---|---|
-| Ubuntu 24.04 amd64, 8 GB; build image tại máy; catalog Hugging Face; seed demo; Access One-time PIN; lg-update.sh `main`, `rollback`, tự quay lui | arm64 bằng `scripts/vps/bootstrap.sh`; máy 4 GB và 16 GB (giá trị RAM trong `.env.vps.example` là ước lượng); `lg-update.sh branch`/`tag`; restore thật khi rollback qua migration |
+| Ubuntu 24.04 amd64, 8 GB; build image tại máy; catalog Hugging Face; danh sách từ thông thường và ADR-082; seed demo; chuyển từ demo sang client thật; Access One-time PIN; lg-update.sh `main`, `rollback`, tự quay lui | arm64 bằng `scripts/vps/bootstrap.sh`; máy 4 GB và 16 GB (giá trị RAM trong `.env.vps.example` là ước lượng); `lg-update.sh branch`/`tag`; restore thật khi rollback qua migration |
 
 Mục lục: [1. Máy](#1-máy-cần-mua) · [2. Bootstrap](#2-bootstrap) · [3. Clone](#3-clone-repo) · [4. .env](#4-tạo-env) ·
 [5. Image và khởi động](#5-image-và-khởi-động) · [6. Cloudflare](#6-cloudflare) · [7. Kiểm tra](#7-kiểm-tra) ·
 [8. Dữ liệu](#8-dữ-liệu-demo-hoặc-dữ-liệu-rỗng) · [9. Catalog trademark](#9-catalog-trademark) ·
-[10. Backup, cập nhật](#10-backup-restore-và-cập-nhật) · [11. Chuyển máy](#11-chuyển-sang-máy-khác) · [12. Sự cố](#12-sự-cố-thường-gặp)
+[10. Backup, cập nhật](#10-backup-restore-và-cập-nhật) · [11. Chuyển máy](#11-chuyển-sang-máy-khác) · [12. Sự cố](#12-sự-cố-thường-gặp) ·
+[13. Lỗi đã biết](#13-lỗi-đã-biết)
 
 ## 1. Máy cần mua
 
@@ -172,10 +173,71 @@ docker compose --profile prod --profile admin run --rm -v /tmp/projects.csv:/dat
 
 **Dải "DỮ LIỆU DEMO":** hiện ở mọi trang khi `LISTING_GUARD_DEMO_ENABLED=true` và client của người đăng nhập là client demo.
 Không có cờ chỉ tắt dải. **Đặt cờ `false` khi tài khoản đang thuộc client demo thì mọi trang `/console` trả 404 cho họ.**
-Muốn bỏ dải, chạy với dữ liệu thật: tạo client mới, cấp tài khoản vào client đó, `demo reset`, rồi tắt cờ.
+Muốn bỏ dải, chạy với dữ liệu thật: làm theo [8a](#8a-chuyển-từ-demo-sang-client-thật).
 
 **Dữ liệu rỗng** (dùng thật): để `LISTING_GUARD_DEMO_ENABLED=false`, rồi tạo client và tài khoản bằng `account import ... --create-clients`
 ([deploy-oracle.md mục 11](deploy-oracle.md#11-chạy-pilot-cho-seller-project-global)).
+
+### 8a. Chuyển từ demo sang client thật
+
+Làm theo thứ tự, mỗi bước kiểm xong mới sang bước sau:
+
+1. **Backup:** `./deploy/oracle/backup.sh` và `cp -p .env ~/env-backups/.env.bak-$(date +%Y%m%d%H%M)`.
+2. **Client và project:**
+
+   ```bash
+   docker compose --profile prod --profile admin run --rm admin client create acme   # tên: chữ thường, số, _ và - (tối đa 32 ký tự)
+   docker compose --profile prod --profile admin run --rm admin plan set acme SELLER
+   printf 'project,project_code\nPilot,PT\n' > /tmp/projects.csv
+   docker compose --profile prod --profile admin run --rm -v /tmp/projects.csv:/data/projects.csv:ro admin project import /data/projects.csv --client=acme
+   ```
+
+   Không có lệnh đổi tên client. Muốn đổi tên một client đã có thì dùng SQL, vẫn phải theo ràng buộc `^[a-z0-9][a-z0-9_-]{0,31}$`
+   (`UPDATE client SET name='acme' WHERE name='pilot-test';`). Không đặt được tên có chữ hoa như `Acme`.
+3. **Chuyển người từ client demo:** công cụ repo **không chuyển** tài khoản giữa các client (`account import` báo
+   "this e-mail already belongs to another client"). Email là duy nhất trên toàn hệ thống, nên phải xoá ở client demo rồi tạo lại:
+
+   ```sql
+   -- trong psql (docker compose --profile prod exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB")
+   BEGIN;
+   DELETE FROM account a USING client c WHERE c.id = a.client_id AND c.name = 'demo'
+     AND a.email IN ('admin@example.com', 'seller1@example.com');
+   COMMIT;
+   ```
+
+   Khoá ngoại tới `account` đều là `CASCADE` hoặc `SET NULL`: tuỳ chọn, thông báo và quyền project của họ ở client demo bị xoá theo;
+   listing demo họ phụ trách thành "không có người phụ trách".
+4. **Tạo lại tài khoản trong client mới** và gán vai trò project ([8b](#8b-thêm-hoặc-xoá-tài-khoản)).
+5. **Tắt demo:** `LISTING_GUARD_DEMO_ENABLED=false` trong `.env`, rồi `docker compose --profile prod up -d --no-deps api`.
+   Dải "DỮ LIỆU DEMO" biến mất; tài khoản còn lại trong client demo nhận 404 trên `/console`.
+
+### 8b. Thêm hoặc xoá tài khoản
+
+Một người vào được console khi có đủ **ba thứ**: email trong policy Allow của Access app `/console/*` trên Cloudflare, email trong
+`LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` (`.env`), và một tài khoản console trong DB. Thiếu một thứ là không vào được.
+
+**Thêm:**
+
+```bash
+# 1. .env: nối email vào cuối LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS (cách nhau dấu phẩy, không khoảng trắng)
+# 2. tài khoản cấp client: ADMIN (tạo tài khoản bán, template, nhập lần đầu) hoặc MEMBER
+printf 'email,role,client\nlead@example.com,ADMIN,acme\nseller1@example.com,MEMBER,acme\n' > /tmp/accounts.csv
+docker compose --profile prod --profile admin run --rm -v /tmp/accounts.csv:/data/accounts.csv:ro admin account import /data/accounts.csv --dry-run
+#    bỏ --dry-run để ghi
+# 3. vai trò trong project: LEAD, SELLER hoặc REVIEWER
+printf 'project,email,role\nPilot,lead@example.com,LEAD\nPilot,seller1@example.com,SELLER\n' > /tmp/projects.csv
+docker compose --profile prod --profile admin run --rm -v /tmp/projects.csv:/data/projects.csv:ro admin project import /data/projects.csv --client=acme
+# 4. tạo lại API để đọc danh sách email mới
+docker compose --profile prod up -d --no-deps api
+```
+
+Rồi thêm email vào policy Allow trên Cloudflare. Kiểm: `admin account list acme`. Gán **ADMIN**, không gán OWNER (xem [Lỗi đã biết](#13-lỗi-đã-biết)).
+Gmail bỏ qua phần `+...`: `<tên>+pilot@gmail.com` là một tài khoản riêng trong Listing Guard nhưng mã PIN của Access về hộp thư `<tên>@gmail.com`.
+
+**Xoá:** gỡ email khỏi `.env` và policy Access, xoá tài khoản (`DELETE FROM account WHERE email = 'seller1@example.com';`, khoá ngoại như
+ở 8a), rồi tạo lại API. Chỉ đổi vai trò: `admin account role <email> ADMIN|MEMBER`, có hiệu lực ở trang kế tiếp.
+
+Xoá các file CSV tạm (`/tmp/accounts.csv`, `/tmp/projects.csv`) sau khi chạy: chúng chứa email.
 
 Lệnh admin có thể **không tự thoát** sau khi in kết quả (ví dụ `Demo command completed.`). Thấy dòng kết quả thì `Ctrl+C`,
 hoặc `docker ps --filter name=admin-run` rồi `docker stop <tên>`.
@@ -210,6 +272,54 @@ docker compose --profile prod --profile tools run --rm \
 - **Gần như mọi listing ra `HIGH`:** 20/20 khi đo, kể cả listing chỉ có từ thông thường như MUG, COSMIC hay số "16".
   Đừng cho nhân viên dùng thật trước khi có chính sách từ thông thường; xem [trademark-noise-reduction.md](trademark-noise-reduction.md).
 - **Thời gian đo trên 8 GB:** trung bình 0,68 giây mỗi listing, p95 0,92 giây.
+
+### 9a. Danh sách từ thông thường và ADR-082
+
+Giảm nhiễu ([trademark-noise-reduction.md](trademark-noise-reduction.md)) cần bảng `common_english_words` đúng danh sách mà ruleset
+ghim (SCOWL 2020.12.07, 9.665 từ, SHA-256 `8068221a…01a6a`). Đọc file `.COPYRIGHT` của SCOWL trước khi nạp: giấy phép dễ dãi, nhưng phân
+phối lại phải kèm thông báo bản quyền.
+
+```bash
+mkdir -p ~/lg-words && cd ~/lg-words
+curl -LO https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz
+sha256sum scowl-2020.12.07.tar.gz          # so với SHA-256 ghi trong trademark-noise-reduction.md
+cd ~/listing-guard
+python3 -I scripts/build-common-words.py ~/lg-words/scowl-2020.12.07.tar.gz catalogs/raw/common-words
+sha256sum catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
+```
+
+Lệnh tài liệu ghi là `admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt`, nhưng hiện **báo `Unknown command`**
+([Lỗi đã biết](#13-lỗi-đã-biết)). Cách làm tạm, sau khi backup (`./deploy/oracle/backup.sh`), nạp đúng như `CommonWordList.load`
+(một giao dịch, chỉ khi bảng còn trống):
+
+```bash
+F=catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
+{ cat <<'SQL'
+\set ON_ERROR_STOP on
+BEGIN;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM common_english_words) THEN RAISE EXCEPTION 'common_english_words is not empty'; END IF; END $$;
+CREATE TEMP TABLE w (word varchar) ON COMMIT DROP;
+COPY w (word) FROM STDIN;
+SQL
+  cat "$F"; printf '\\.\n'
+  cat <<'SQL'
+INSERT INTO common_english_words (list_version, word) SELECT 'scowl-2020.12.07-s20-min5', word FROM w;
+SELECT count(*) FROM common_english_words;   -- phải là 9665
+COMMIT;
+SQL
+} | docker compose --profile prod exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+**Bật ADR-082:** thêm `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true` vào `.env`, `docker compose --profile prod up -d --no-deps api`.
+API kiểm SHA của danh sách lúc khởi động (sai thì không lên, xem log); lên được thì trademark check dùng ruleset `trademark-risk-2026-12b`.
+Gỡ: đặt cờ `false`, tạo lại API, rồi `DELETE FROM common_english_words WHERE list_version='scowl-2020.12.07-s20-min5';`.
+
+Tác dụng đo được trên 20 listing (catalog HF):
+
+- Hạ xuống INFO theo Nice class **chỉ áp dụng cho listing trong kho** (workspace). Trên `/api/v1` không đổi gì nếu request không có `product_type`.
+- Có `product_type` ở cấp request: chỉ thêm việc hạ từ thông thường MEDIUM → LOW (33 phát hiện); số HIGH và số listing đỏ không đổi.
+  Phần giảm lớn của HIGH (176 → 91) đến từ chính `product_type` (ADR-009), không cần cờ.
+- Vẫn đỏ: thương hiệu thật, từ dưới 5 chữ cái (không có trong danh sách), nhãn cùng Nice class với sản phẩm.
 
 ## 10. Backup, restore và cập nhật
 
@@ -266,3 +376,42 @@ docker compose --profile prod --profile tools run --rm \
 | Mọi trang `/console` trả 404 | Tài khoản thuộc client demo nhưng `LISTING_GUARD_DEMO_ENABLED=false` ([mục 8](#8-dữ-liệu-demo-hoặc-dữ-liệu-rỗng)). |
 | `lg-update.sh` báo repo có thay đổi | Có file đã track bị sửa (thường là `catalogs/manifest.yaml`). Đưa thay đổi ra ngoài repo ([mục 9](#9-catalog-trademark)), rồi `git checkout -- <file>`. |
 | Trademark check trả 503 | `TRADEMARK_CATALOG_VERSION` trống hoặc sai tên version ([mục 9](#9-catalog-trademark)). |
+| Console báo "Không mở được trang này" kèm mã yêu cầu, log API không có gì | Là 403 hoặc 404, không được ghi log ([mục 13](#13-lỗi-đã-biết)). Kiểm vai trò (`admin account list <client>`): không dùng OWNER. Cần biết nguyên nhân thì bật log debug tạm ([12a](#12a-log-debug-tạm)). |
+
+### 12a. Log debug tạm
+
+Để thấy URL và ngoại lệ của một lỗi 403/404, tạo override **ngoài repo** rồi tạo lại API với nó:
+
+```bash
+cat > ~/lg-debug-override.yml <<'EOF'
+services:
+  api:
+    environment:
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_SERVLET_MVC_METHOD_ANNOTATION_EXCEPTIONHANDLEREXCEPTIONRESOLVER: DEBUG
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_SERVLET_DISPATCHERSERVLET: DEBUG
+      LOGGING_LEVEL_COM_THANHDATPB_LISTINGGUARD_API_CONSOLE: DEBUG
+EOF
+A=""; for f in $(grep '^COMPOSE_FILE=' .env | cut -d= -f2 | tr ':' ' '); do A="$A -f $f"; done
+docker compose $A -f ~/lg-debug-override.yml --profile prod up -d --no-deps api
+docker compose --profile prod logs -f api        # cho người dùng thử lại trang lỗi
+```
+
+**Gỡ ngay khi xong** (log debug ghi URL của từng request, lâu dài không nên giữ):
+
+```bash
+rm ~/lg-debug-override.yml
+docker compose --profile prod up -d --no-deps api
+docker inspect listing-guard-api-1 --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -c LOGGING_LEVEL   # phải là 0
+```
+
+`lg-update.sh` luôn dùng cấu hình chuẩn, nên một lần cập nhật cũng gỡ override.
+
+## 13. Lỗi đã biết
+
+Lỗi của repo tại `main` lúc viết; chưa sửa trong code.
+
+| Lỗi | Hậu quả | Cách làm tạm / đề xuất sửa |
+|---|---|---|
+| Tài khoản vai trò **OWNER** bị chặn ở trang đầu | Đăng nhập qua Access được, nhưng `/console/` hiện "Không mở được trang này" (403/404). OWNER không đi trang chủ như ADMIN mà được chuyển sang trang theo vai trò; nguyên nhân chính xác chưa xác nhận. OWNER cũng không tạo được tài khoản bán hay template (`WorkspaceAccess.canManage` chỉ cho ADMIN). | Dùng ADMIN: `admin account role <email> ADMIN`. Đề xuất: tìm trang trả 403/404 cho OWNER bằng log debug ([12a](#12a-log-debug-tạm)) và thêm test cho trang đầu của OWNER. |
+| Lỗi **403/404 không được ghi log** | `ApiExceptionHandler` trả trang lỗi kèm mã yêu cầu nhưng không ghi dòng nào; tìm mã yêu cầu trong log không thấy. | Bật log debug tạm ([12a](#12a-log-debug-tạm)). Đề xuất: ghi một dòng `WARN`/`INFO` có mã yêu cầu, phương thức, đường dẫn và trạng thái (không ghi nội dung listing) cho mọi 4xx của `/console`. |
+| **`admin catalog common-words` chưa được nối** | Báo `Unknown command` dù Usage và `CatalogAdminCommands` có lệnh này: `AdminCommands.java` chỉ chuyển tiếp `catalog list`, `catalog activate`, `catalog rollback`. | Nạp bằng SQL ([9a](#9a-danh-sách-từ-thông-thường-và-adr-082)). Đề xuất: thêm `"catalog common-words"` vào nhánh `case` đó, kèm test. |
