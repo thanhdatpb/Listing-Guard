@@ -1,0 +1,919 @@
+{
+  "schemaVersion": 1,
+  "revision": "23df185210ec3a99f7676a36fbae6312e0815f91",
+  "flags": {
+    "workspace": "on",
+    "projects": "on",
+    "queue": "on",
+    "auth-mode": "MAGIC_LINK"
+  },
+  "seconds": 14.031953500001691,
+  "journeys": [
+    {
+      "role": "return",
+      "surface": "signin",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 4,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "login",
+          "path": "/login"
+        },
+        {
+          "page": "sent",
+          "path": "/login"
+        },
+        {
+          "page": "verify",
+          "path": "/login/verify"
+        },
+        {
+          "page": "arrived",
+          "path": "/console/workspace/export"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/console/workspace/queue",
+        "/console/workspace/export"
+      ],
+      "seconds": 1.8502620999934152,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "loginJsBytes": 1714,
+      "landed": "/console/workspace/queue"
+    },
+    {
+      "role": "return",
+      "surface": "signin",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 0,
+      "tabs": 11,
+      "visits": [
+        {
+          "page": "login",
+          "path": "/login"
+        },
+        {
+          "page": "sent",
+          "path": "/login"
+        },
+        {
+          "page": "verify",
+          "path": "/login/verify"
+        },
+        {
+          "page": "arrived",
+          "path": "/console/workspace/export"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/console/workspace/queue",
+        "/console/workspace/export"
+      ],
+      "seconds": 1.4421030000012252,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "loginJsBytes": 1714,
+      "landed": "/console/workspace/queue"
+    },
+    {
+      "role": "used-link",
+      "surface": "signin",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 2,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "link-used",
+          "path": "/login/verify"
+        },
+        {
+          "page": "resent",
+          "path": "/login"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/login",
+        "/login"
+      ],
+      "seconds": 0.21463329999824055,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "deadEnd": true,
+      "prefilled": false
+    },
+    {
+      "role": "used-link",
+      "surface": "signin",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 0,
+      "tabs": 1,
+      "visits": [
+        {
+          "page": "link-used",
+          "path": "/login/verify"
+        },
+        {
+          "page": "resent",
+          "path": "/login"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/login",
+        "/login"
+      ],
+      "seconds": 0.1689369000014267,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "deadEnd": true,
+      "prefilled": false
+    },
+    {
+      "role": "nojs",
+      "surface": "signin",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 4,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "login",
+          "path": "/login"
+        },
+        {
+          "page": "sent",
+          "path": "/login"
+        },
+        {
+          "page": "verify",
+          "path": "/login/verify"
+        },
+        {
+          "page": "arrived",
+          "path": "/console/workspace/export"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/console/workspace/queue",
+        "/console/workspace/export"
+      ],
+      "seconds": 0.5880241999911959,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "loginJsBytes": 0,
+      "landed": "/console/workspace/queue"
+    },
+    {
+      "role": "first",
+      "surface": "signin",
+      "input": "mouse",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 3,
+      "tabs": 0,
+      "visits": [
+        {
+          "page": "landed",
+          "path": "/console/workspace/queue"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/console/workspace/queue"
+      ],
+      "seconds": 0.4519962999984273,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "landed": "/console/workspace/queue"
+    },
+    {
+      "role": "first",
+      "surface": "signin",
+      "input": "keyboard",
+      "status": "hoàn tất",
+      "reason": "",
+      "entryHttp": null,
+      "clicks": 0,
+      "tabs": 2,
+      "visits": [
+        {
+          "page": "landed",
+          "path": "/console/workspace/queue"
+        }
+      ],
+      "navigations": [
+        "/login",
+        "/login",
+        "/login/verify",
+        "/console/workspace/queue"
+      ],
+      "seconds": 0.420183399997768,
+      "consoleErrors": [],
+      "httpErrors": [],
+      "landed": "/console/workspace/queue"
+    }
+  ],
+  "issues": [
+    {
+      "surface": "signin",
+      "role": "used-link",
+      "page": "link-used",
+      "code": "no-primary",
+      "level": "làm chậm",
+      "detail": "0",
+      "target": null,
+      "occurrences": 8,
+      "image": "shots/signin/used-link/mouse/009-link-used-1440-light.png"
+    },
+    {
+      "surface": "signin",
+      "role": "used-link",
+      "page": "link-used",
+      "code": "dead-end",
+      "level": "làm chậm",
+      "detail": "Trang link đã dùng không có lối đi tiếp",
+      "target": null,
+      "occurrences": 2,
+      "image": "shots/signin/used-link/mouse/009-link-used-1440-light.png"
+    }
+  ],
+  "pages": [
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "mouse",
+      "page": "login",
+      "path": "/login",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/001-login-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/001-login-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/001-login-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/001-login-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "mouse",
+      "page": "sent",
+      "path": "/login",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/002-sent-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/002-sent-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/002-sent-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/002-sent-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "mouse",
+      "page": "verify",
+      "path": "/login/verify",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/003-verify-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/003-verify-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/003-verify-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/003-verify-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "mouse",
+      "page": "arrived",
+      "path": "/console/workspace/export",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/004-arrived-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/004-arrived-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/004-arrived-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/mouse/004-arrived-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "keyboard",
+      "page": "login",
+      "path": "/login",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/005-login-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/005-login-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/005-login-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/005-login-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "keyboard",
+      "page": "sent",
+      "path": "/login",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/006-sent-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/006-sent-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/006-sent-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/006-sent-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "keyboard",
+      "page": "verify",
+      "path": "/login/verify",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/007-verify-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/007-verify-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/007-verify-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/007-verify-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "return",
+      "input": "keyboard",
+      "page": "arrived",
+      "path": "/console/workspace/export",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/008-arrived-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/008-arrived-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/008-arrived-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/return/keyboard/008-arrived-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "used-link",
+      "input": "mouse",
+      "page": "link-used",
+      "path": "/login/verify",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/009-link-used-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/009-link-used-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/009-link-used-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/009-link-used-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "used-link",
+      "input": "mouse",
+      "page": "resent",
+      "path": "/login",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/010-resent-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/010-resent-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/010-resent-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/mouse/010-resent-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "used-link",
+      "input": "keyboard",
+      "page": "link-used",
+      "path": "/login/verify",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/011-link-used-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/011-link-used-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/011-link-used-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/011-link-used-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "used-link",
+      "input": "keyboard",
+      "page": "resent",
+      "path": "/login",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/012-resent-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/012-resent-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/012-resent-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/used-link/keyboard/012-resent-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "first",
+      "input": "mouse",
+      "page": "landed",
+      "path": "/console/workspace/queue",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/mouse/013-landed-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/mouse/013-landed-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/mouse/013-landed-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/mouse/013-landed-390-dark.png",
+          "axe": []
+        }
+      ]
+    },
+    {
+      "surface": "signin",
+      "role": "first",
+      "input": "keyboard",
+      "page": "landed",
+      "path": "/console/workspace/queue",
+      "status": null,
+      "variants": [
+        {
+          "width": 1440,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/keyboard/014-landed-1440-light.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/keyboard/014-landed-390-light.png",
+          "axe": []
+        },
+        {
+          "width": 1440,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/keyboard/014-landed-1440-dark.png",
+          "axe": []
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "overflowPx": 0,
+          "culprits": [],
+          "containedScroll": [],
+          "image": "shots/signin/first/keyboard/014-landed-390-dark.png",
+          "axe": []
+        }
+      ]
+    }
+  ]
+}
