@@ -117,7 +117,8 @@ class AppWebIntegrationTest extends AppApiTestBase {
         var spec = body(response);
         assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages");
-        String generated = json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n";
+        // the pretty printer ends its lines as the system does; the committed file is compared with "\n"
+        String generated = (json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n").replace("\r\n", "\n");
         Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");
         if (Boolean.getBoolean("app.openapi.update")) {
             Files.writeString(checkedIn, generated);
