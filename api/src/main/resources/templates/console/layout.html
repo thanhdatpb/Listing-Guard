@@ -113,7 +113,6 @@
     <a class="app-side__brand" th:href="@{/console}">
         <picture th:replace="~{console/layout :: logo('app-side__logo')}"></picture>
     </a>
-    <div class="app-theme" th:replace="~{console/layout :: themeSwitch}"></div>
     <p id="console-working" hidden th:text="#{console.working}"></p>
     <p id="console-request-error" hidden th:text="#{console.request.error}"></p><th:block th:if="${workspaceMode == true}"><th:block th:replace="~{console/components/nav :: palette}"></th:block></th:block>
     <input type="checkbox" id="app-menu" class="app-side__toggle">
@@ -215,13 +214,5 @@
         </div>
     </div>
 </header>
-<div th:fragment="themeSwitch" class="app-theme" data-console-theme-controls hidden>
-    <label class="lg-sr-only" for="console-theme" th:text="${appShell == true} ? #{app.theme.label} : #{theme.label}"></label>
-    <select class="lg-select" id="console-theme" data-console-theme-switch>
-        <option value="system" th:text="#{theme.system}"></option>
-        <option value="light" th:text="#{theme.light}"></option>
-        <option value="dark" th:text="#{theme.dark}"></option>
-    </select>
-</div>
 </body>
 </html>

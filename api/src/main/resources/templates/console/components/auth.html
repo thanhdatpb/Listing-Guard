@@ -29,16 +29,8 @@
     </svg>
 </span>
 
-<!-- The foot of the card: how the page looks (shown by theme.js, which is what applies it) and the language it speaks (links, no script). -->
+<!-- The foot of the card: the language the page speaks (links, no script). Light or dark follows the system. -->
 <div th:fragment="foot" class="lg-auth__foot">
-    <div class="lg-auth__pref" data-console-theme-controls hidden>
-        <label for="console-theme" th:text="#{login.theme}"></label>
-        <select class="lg-select" id="console-theme" data-console-theme-switch>
-            <option value="system" th:text="#{login.theme.system}"></option>
-            <option value="light" th:text="#{theme.light}"></option>
-            <option value="dark" th:text="#{theme.dark}"></option>
-        </select>
-    </div>
     <div class="lg-auth__pref">
         <span th:text="#{login.language}"></span>
         <div th:replace="~{console/layout :: languageSwitch}"></div>

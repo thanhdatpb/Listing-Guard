@@ -103,9 +103,6 @@ kbd { font: 12px var(--font-mono); padding: 2px 4px; background: var(--surface-1
 .skeleton { display: grid; gap: var(--space-4); }
 .skeleton div { border-radius: var(--radius-md); background: var(--border); height: 115px; }
 .skeleton div:first-child { height: 32px; width: min(200px, 70%); }
-.toast-host { position: fixed; inset: auto 16px 16px; display: grid; justify-content: end; pointer-events: none; }
-.toast { pointer-events: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-card); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; }
-.toast button { min-height: 32px; padding: 4px; color: var(--brand-text); }
 
 @media (max-width: 1100px) {
   .top { flex-wrap: wrap; padding-top: 8px; gap: 8px 12px; }
