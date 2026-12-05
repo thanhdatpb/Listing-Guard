@@ -65,7 +65,7 @@ class ConsoleDefaultVietnameseIntegrationTest {
         String dashboard = body(mvc.perform(get("/console").with(signedIn(user))).andExpect(status().isOk()).andReturn());
         String editor = body(mvc.perform(get("/console/check").with(signedIn(user))).andExpect(status().isOk()).andReturn());
 
-        assertThat(login).contains("<html lang=\"vi\"").contains("Đăng nhập Listing Guard");
+        assertThat(login).contains("<html lang=\"vi\"").contains("<title>Đăng nhập - Listing Guard</title>").contains("Gửi link đăng nhập");
         assertThat(dashboard).contains("<html lang=\"vi\"").contains("Trang chủ").contains("Khóa API").doesNotContain("Sign out");
         assertThat(editor).contains("Kiểm tra listing").contains("Mô phỏng").doesNotContain("Simulation");
     }
@@ -76,8 +76,8 @@ class ConsoleDefaultVietnameseIntegrationTest {
         String next = body(mvc.perform(get("/login").cookie(new Cookie(ConsoleLocaleResolver.COOKIE, "en")))
                 .andExpect(status().isOk()).andReturn());
 
-        assertThat(body(chosen)).contains("<html lang=\"en\"").contains("Sign in to Listing Guard");
+        assertThat(body(chosen)).contains("<html lang=\"en\"").contains("Send sign-in link");
         assertThat(chosen.getResponse().getHeader(HttpHeaders.SET_COOKIE)).startsWith("lg_lang=en;");
-        assertThat(next).contains("Sign in to Listing Guard");
+        assertThat(next).contains("<html lang=\"en\"").contains("Send sign-in link");
     }
 }
