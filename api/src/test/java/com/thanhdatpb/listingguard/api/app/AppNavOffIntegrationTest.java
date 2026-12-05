@@ -71,8 +71,8 @@ class AppNavOffIntegrationTest {
         assertThat(context.getBeanNamesForAnnotation(AppNavEnabled.class)).isEmpty();
         assertThat(context.getBeansOfType(ScreenAccess.class)).isEmpty();
         String html = ask(admin(), "/console/workspace?lang=en").getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("<title>Listing workspace</title>", "app-nav__more", "Console appearance")
-                .doesNotContain("app-nav--role", "app-nav__tabs", "Listing Guard appearance");
+        assertThat(html).contains("<title>Listing workspace</title>", "app-nav__more")
+                .doesNotContain("app-nav--role", "app-nav__tabs", "console-theme");
     }
 
     @Test
