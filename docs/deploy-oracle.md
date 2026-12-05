@@ -10,6 +10,9 @@ Use the fixed tag in `.env` and pull `ghcr.io/thanhdatpb/listing-guard:0.11.0`. 
 changing the deployment. The first smoke test of this release on Oracle A1 is still pending.
 See [release notes](releases/v0.11.0.md), [deploy readiness](deploy-readiness.md) and [general deployment](deployment.md).
 
+For an amd64 VPS (Linode or similar, Ubuntu 24.04, `~/listing-guard`, Access-only console), use the Vietnamese walkthrough
+[deploy-vps.md](deploy-vps.md) and its scripts in `scripts/vps/`; it links back here for the shared details.
+
 ## 1. Prepare accounts, DNS and access
 
 1. Create the Oracle Cloud account. **Decision (ADR-019, 2026-11-13): a personal account of the maintainer**, not a
