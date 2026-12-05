@@ -61,6 +61,20 @@ class AppWebIntegrationTest extends AppApiTestBase {
     }
 
     @Test
+    void styleGuideRequiresAdminAndDoesNotAddANavEntry() throws Exception {
+        mvc.perform(get("/app/_styleguide")).andExpect(redirectedUrl("/login?next=/app/_styleguide"));
+        mvc.perform(get("/app/_styleguide").with(signedIn(user("seller")))).andExpect(status().isForbidden());
+        mvc.perform(get("/app/_styleguide").with(signedIn(user("admin"))))
+                .andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
+        mvc.perform(get("/app-api/nav").with(signedIn(user("admin"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nav.screens.STYLE_GUIDE").value(true))
+                .andExpect(jsonPath("$.nav.groups[*].tabs[*].href",
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("/app/_styleguide"))));
+        mvc.perform(get("/app-api/nav").with(signedIn(user("seller"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nav.screens.STYLE_GUIDE").value(false));
+    }
+
+    @Test
     void classicOffersTheParallelRoute() throws Exception {
         mvc.perform(get("/console/workspace").with(signedIn(user("seller")))).andExpect(status().isOk())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).contains("href=\"/app/listings\""));

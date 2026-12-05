@@ -7,6 +7,7 @@ import { ApiError, request, translator } from './api/client';
 import type { Frame, Messages, Translate } from './api/client';
 import { Search } from './Search';
 
+const StyleGuide = lazy(() => import('./screens/styleguide'));
 const Waiting = lazy(() => import('./screens/waiting'));
 const themeKey = 'listing-guard.console.theme';
 
@@ -205,7 +206,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               ? <Navigate replace to={nav.home.slice('/app'.length)} />
               : <ClassicLanding href={nav.home ?? '/console'} />)}
             {screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
-            {pathname !== '/' && !screen && <Status kind="missing" t={t} />}
+            {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
+            {pathname !== '/' && pathname !== '/_styleguide' && !screen && <Status kind="missing" t={t} />}
           </Suspense>
         </ErrorBoundary>
       </main>

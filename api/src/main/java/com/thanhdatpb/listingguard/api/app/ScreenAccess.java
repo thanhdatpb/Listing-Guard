@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.app;
 
+import com.thanhdatpb.listingguard.api.app.nav.AppNav;
 import com.thanhdatpb.listingguard.api.console.ConsoleMode;
 import com.thanhdatpb.listingguard.api.console.ConsolePilot;
 import com.thanhdatpb.listingguard.api.console.VariationsNavAdvice;
@@ -54,6 +55,14 @@ public class ScreenAccess {
         this.dashboards = dashboards;
         this.ruleProfiles = ruleProfiles;
         this.audit = audit;
+    }
+
+    public static boolean appStyleGuide(Viewer viewer) {
+        return viewer.admin();
+    }
+
+    public Decision check(AppNav.ReservedRole role, ScreenId screen) {
+        return role.screens().contains(screen) ? Decision.OPEN : Decision.HIDDEN;
     }
 
     public boolean open(Viewer viewer, ScreenId screen) {
