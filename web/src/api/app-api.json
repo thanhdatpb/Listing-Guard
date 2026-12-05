@@ -1,0 +1,333 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Listing Guard App API",
+    "version" : "internal"
+  },
+  "security" : [ ],
+  "paths" : {
+    "/app-api/nav" : {
+      "get" : {
+        "tags" : [ "app-web-api-controller" ],
+        "operationId" : "nav",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Frame"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/messages" : {
+      "get" : {
+        "tags" : [ "app-web-api-controller" ],
+        "operationId" : "messages",
+        "parameters" : [ {
+          "name" : "ns",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Messages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/me" : {
+      "get" : {
+        "tags" : [ "app-api-me-controller" ],
+        "operationId" : "me",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseMe"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Coded" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Frame" : {
+        "type" : "object",
+        "properties" : {
+          "nav" : {
+            "$ref" : "#/components/schemas/Nav"
+          },
+          "csrfToken" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Group" : {
+        "type" : "object",
+        "properties" : {
+          "item" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "tabs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            }
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "Link" : {
+        "type" : "object",
+        "properties" : {
+          "item" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "classicHref" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Nav" : {
+        "type" : "object",
+        "properties" : {
+          "home" : {
+            "type" : "string"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Group"
+            }
+          },
+          "viewer" : {
+            "$ref" : "#/components/schemas/Person"
+          },
+          "roleLabel" : {
+            "type" : "string"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "screens" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "boolean"
+            }
+          },
+          "locale" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Person" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "clientRole" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "projects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Project"
+            }
+          }
+        }
+      },
+      "Project" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "role" : {
+            "$ref" : "#/components/schemas/Coded"
+          }
+        }
+      },
+      "Messages" : {
+        "type" : "object",
+        "properties" : {
+          "locale" : {
+            "type" : "string"
+          },
+          "messages" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "AppNav" : {
+        "type" : "object",
+        "properties" : {
+          "home" : {
+            "type" : "string"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Group"
+            }
+          }
+        }
+      },
+      "AppResponseMe" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/Me"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Csrf" : {
+        "type" : "object",
+        "properties" : {
+          "headerName" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Features" : {
+        "type" : "object",
+        "properties" : {
+          "workQueue" : {
+            "type" : "boolean"
+          },
+          "listingReview" : {
+            "type" : "boolean"
+          },
+          "dashboards" : {
+            "type" : "boolean"
+          },
+          "demoCatalog" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Me" : {
+        "type" : "object",
+        "properties" : {
+          "viewer" : {
+            "$ref" : "#/components/schemas/Person"
+          },
+          "nav" : {
+            "$ref" : "#/components/schemas/AppNav"
+          },
+          "features" : {
+            "$ref" : "#/components/schemas/Features"
+          },
+          "csrf" : {
+            "$ref" : "#/components/schemas/Csrf"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Meta" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "zoneLabel" : {
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "type" : "string"
+          }
+        }
+      }
+    }
+  }
+}

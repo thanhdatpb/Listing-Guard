@@ -96,7 +96,7 @@ class ComparisonTest(unittest.TestCase):
         blocker = {"surface": "console", "role": "owner", "page": "blocked", "code": "journey-blocked",
                    "level": "chặn", "detail": "mouse: Thiếu màn cảnh báo", "target": None, "occurrences": 1}
         app_error = dict(blocker, surface="app", page="entry-error", code="axe:document-title")
-        rows = [{"surface": "app", "role": "owner", "status": "chưa có"}]
+        rows = [{"surface": "app", "role": "owner", "input": "keyboard", "tabs": 0, "status": "chưa có"}]
         issues = prioritize([blocker, dict(blocker, detail="keyboard: Thiếu màn cảnh báo"), app_error], rows)
         self.assertEqual([(issue["detail"], issue["occurrences"]) for issue in issues],
                          [("Thiếu màn cảnh báo", 2)])

@@ -22,6 +22,7 @@
         <module>listing-input-adapters</module>
         <module>workspace-sheets</module>
         <module>client</module>
+        <module>web</module>
         <module>api</module>
         <module>mcp-server</module>
         <module>contract-tools</module>

@@ -1,4 +1,5 @@
 """Drive the same role scenarios with physical browser input on each surface."""
+import re
 from time import monotonic
 from urllib.parse import urlsplit
 
@@ -263,14 +264,31 @@ def run(page, surface, role, mode, workbook, inspect, approve=None, contract=Non
     }) if response.status >= 400 else None)
     started = monotonic()
     status, reason = "hoàn tất", ""
+    entry_status = None
     try:
         response = page.goto(f"/{surface}?lang=vi", wait_until="load")
+        entry_status = response.status if response else None
         if not response or response.status >= 400 or not urlsplit(page.url).path.startswith(f"/{surface}"):
             if page.locator("body").count():
                 driver.checkpoint("entry-error", "body")
             missing = surface == "app" and not contract and response and response.status in (401, 404)
             status = "chưa có" if missing else "bị chặn"
             reason = f"HTTP {response.status if response else '?'} · {urlsplit(page.url).path}"
+        elif surface == "app" and contract.get("shellOnly"):
+            driver.checkpoint("shell", "main .state a")
+            project = page.get_by_role("combobox", name="Project", exact=True)
+            expect(project).to_be_visible()
+            if project.locator("option").count() > 1:
+                if driver.keyboard:
+                    driver.focus(project)
+                    project.press("ArrowDown")
+                    project.press("Enter")
+                else:
+                    project.click()
+                    driver.clicks += 1
+                    project.select_option(index=1)
+                expect(page).to_have_url(re.compile(r"[?&]project="))
+                driver.checkpoint("project", "main .state a")
         else:
             driver.checkpoint("entry")
             adapter = Console() if surface == "console" else App(contract.get("routes"))
@@ -281,6 +299,7 @@ def run(page, surface, role, mode, workbook, inspect, approve=None, contract=Non
         driver.checkpoint("blocked", "body")
     return {
         "role": role, "surface": surface, "input": mode, "status": status, "reason": reason,
+        "entryHttp": entry_status,
         "clicks": driver.clicks, "tabs": driver.tabs, "visits": driver.visits,
         "navigations": navigations,
         "seconds": max(0, monotonic() - started - driver.audit_seconds),

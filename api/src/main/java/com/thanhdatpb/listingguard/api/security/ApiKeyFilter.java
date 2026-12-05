@@ -50,7 +50,7 @@ public final class ApiKeyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        if (path.equals("/health")) {
+        if (path.equals("/health") || path.equals("/app") || path.startsWith("/app/")) {
             return true;
         }
         // the visual identity of the console (ADR-040): files of the product that the sign-in page loads, read by anyone

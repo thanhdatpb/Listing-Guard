@@ -6,6 +6,14 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## React shell for the role-based app (ADR-083, FE-0)
+
+- `/app` provides the new shell and waiting pages with links to the equivalent Console pages.
+  Opt in with `LISTING_GUARD_APP_WEB_ENABLED=true`. See [the frontend guide](../frontend.md)
+  for per-screen switches and Cloudflare Access paths.
+- The internal `/app-api/nav` and `/app-api/messages` share the Console session. The build
+  checks the internal OpenAPI artifact, generated types and gzip budgets. No database migration.
+
 ## App frame: the menu by role, "Listing Guard" and `/app-api/me` (ADR-080, UI-1)
 
 - New, **off by default**: `LISTING_GUARD_APP_NAV_ENABLED` (`listing-guard.app.nav.enabled`). It needs the Console, the workspace, the projects and `LISTING_GUARD_CONSOLE_MODE=workspace`; without them it

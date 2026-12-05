@@ -123,6 +123,8 @@ def execute(browser, args, sign_in, measure, heights, pages, axe, widths, themes
     journeys = []
     surfaces = args.surfaces.split(",")
     app_contract = json.loads(args.app_contract.read_text(encoding="utf-8")) if args.app_contract else {}
+    if args.app_shell:
+        app_contract["shellOnly"] = True
     sessions = {"mouse": {}, "keyboard": {}}
     for mode, url, log in (("mouse", args.url, args.log), ("keyboard", args.keyboard_url, args.keyboard_log)):
         if not url:

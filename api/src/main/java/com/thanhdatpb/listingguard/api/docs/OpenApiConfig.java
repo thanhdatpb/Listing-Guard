@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.filters.OpenApiMethodFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,6 +21,12 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     public static final String API_KEY_SCHEME = "ApiKeyAuth";
+
+    /** Default document only. The internal app-api group has its own path filter. */
+    @Bean
+    public OpenApiMethodFilter excludeAppApiFromPublicContract() {
+        return method -> !method.getDeclaringClass().getPackageName().startsWith("com.thanhdatpb.listingguard.api.app.");
+    }
 
     /** Spring's own problem schema, and the members of it that the published contract declares nullable. */
     static final String PROBLEM_DETAIL = "ProblemDetail";

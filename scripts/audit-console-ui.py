@@ -169,6 +169,7 @@ def main():
     mode.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"))
     parser.add_argument("--surfaces", default="console,app")
     parser.add_argument("--workbook", type=Path)
+    parser.add_argument("--app-shell", action="store_true", help="measure the FE-0 app shell and its classic links")
     parser.add_argument("--app-contract", type=Path, help="React route and selector overrides (JSON)")
     parser.add_argument("--keyboard-url")
     parser.add_argument("--keyboard-log", type=Path)

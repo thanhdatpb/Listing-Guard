@@ -44,7 +44,7 @@ From a full run of `./mvnw -B -pl api -am verify` against a local PostgreSQL wit
 everything passes except the tests below, which **were not changed**. Run them in CI or on a machine with Docker.
 
 - **Tests that start their own container** (`new PostgreSQLContainer(...)` in the test, not `TestcontainersConfig`): `Migration*Test`
-  (`Clients`, `HealthReportIndexes`, `ImageCheck`, `PackIdentity`, `PackIdentityContract`, `PersonalizationScreening`, `Plans`,
+  (`Clients`, `HealthReportIndexes`, `ImageCheck`, `ListingEmbedding`, `PackIdentity`, `PackIdentityContract`, `PersonalizationScreening`, `Plans`,
   `ReviewCases`, `TrademarkCatalog`, `VariationCheck`), `AdminCommandsIntegrationTest`, `ApiKeysStartupTest`,
   `RulesetStartupConflictTest`, `NoEmbeddingProviderJobsTest`, `EvaluationJobsProfileTest`, `HealthReportJobProfileTest`,
   `BatchCheckJobProfileTest`, `TrademarkImportJobTest`, `TsdrStatusJobProfileTest`, `UsptoSyncJobProfileTest` and

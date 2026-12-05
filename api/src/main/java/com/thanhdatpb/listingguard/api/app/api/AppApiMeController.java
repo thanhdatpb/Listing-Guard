@@ -8,7 +8,7 @@ import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
-import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
@@ -33,7 +33,6 @@ import org.springframework.web.servlet.support.RequestContextUtils;
  * {@code GET /app-api/me} (ADR-080 §1.2): the internal JSON of the app frame, for the console's own frontend. It runs on the session of the console and under its
  * CSRF rules, is in no published contract (hidden from OpenAPI, no SDK, no promise to anybody outside) and answers problems as the API does.
  */
-@Hidden
 @RestController
 @RequestMapping("/app-api")
 @AppNavEnabled
@@ -60,7 +59,7 @@ class AppApiMeController {
 
     @GetMapping(path = "/me", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<Me>> me(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "project", required = false) String project,
-                                       CsrfToken csrf, HttpServletRequest request) {
+                                       @Parameter(hidden = true) CsrfToken csrf, HttpServletRequest request) {
         Locale locale = RequestContextUtils.getLocale(request);
         MeView view = viewers.of(user, locale).map(viewer -> screen.of(viewer, NavQuery.of(project)))
                 .orElseThrow(() -> new ErrorResponseException(HttpStatus.FORBIDDEN,

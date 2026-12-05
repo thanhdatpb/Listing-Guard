@@ -1,0 +1,130 @@
+package com.thanhdatpb.listingguard.api.app;
+
+import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
+import com.thanhdatpb.listingguard.api.perf.CountingDataSourceConfig;
+import com.thanhdatpb.listingguard.api.perf.QueryCounter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.web.context.request.RequestContextHolder;
+
+@Import({com.thanhdatpb.listingguard.api.TestcontainersConfig.class, CountingDataSourceConfig.class})
+@TestPropertySource(properties = {
+        "listing-guard.app.web.enabled=true",
+        "listing-guard.app.web.export-openapi=true",
+        "listing-guard.app.import.enabled=false",
+        "listing-guard.workspace.listing-review.enabled=true"
+})
+class AppWebIntegrationTest extends AppApiTestBase {
+
+    @Autowired
+    ClientProvisioning provisioning;
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledIfSystemProperty(named = "skip.web", matches = "true")
+    void deepLinksForwardAndFilesHaveTheirOwnCachePolicy() throws Exception {
+        mvc.perform(get("/app/listings")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
+        mvc.perform(get("/app/unknown/deep/path")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
+        mvc.perform(get("/app/unknown.js")).andExpect(status().isNotFound());
+        mvc.perform(get("/app/import")).andExpect(redirectedUrl("/console/workspace/import"));
+
+        var index = mvc.perform(get("/app/index.html")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-cache"))
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("script-src 'self'"),
+                        org.hamcrest.Matchers.containsString("style-src 'self'"),
+                        org.hamcrest.Matchers.containsString("frame-ancestors 'none'"))))
+                .andReturn().getResponse().getContentAsString();
+        var hashes = Pattern.compile("src=\"(/app/assets/[^\"]+\\.js)\"").matcher(index);
+        assertThat(hashes.find()).isTrue();
+        mvc.perform(get(hashes.group(1))).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("javascript")))
+                .andExpect(header().string("Cache-Control",
+                org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("max-age=31536000"),
+                        org.hamcrest.Matchers.containsString("immutable"))));
+    }
+
+    @Test
+    void classicOffersTheParallelRoute() throws Exception {
+        mvc.perform(get("/console/workspace").with(signedIn(user("seller")))).andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).contains("href=\"/app/listings\""));
+    }
+
+    @Test
+    void rolesAndProjectAreResolvedOnTheServer() throws Exception {
+        for (var entry : Map.of("seller", "LISTINGS", "lead", "REVIEW", "owner", "PROJECT_STATUS").entrySet()) {
+            RequestContextHolder.resetRequestAttributes();
+            var frame = QueryCounter.count(() -> mvc.perform(get("/app-api/nav").param("project", ALPHA.toString())
+                            .with(signedIn(user(entry.getKey()))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.nav.groups[*].item.code", org.hamcrest.Matchers.hasItem(entry.getValue())))
+                    .andExpect(jsonPath("$.nav.project").value(ALPHA.toString()))
+                    .andExpect(jsonPath("$.nav.screens.IMPORT").value(false)).andReturn());
+            assertThat(frame.count()).as(entry.getKey() + "\n" + frame.describe()).isBetween(1, 15);
+            assertThat(frame.result().getResponse().getContentAsByteArray()).hasSizeLessThan(150_000);
+        }
+        mvc.perform(get("/app-api/nav")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void writesRequireTheMaskedTokenInTheHeader() throws Exception {
+        var session = new MockHttpSession();
+        var nav = mvc.perform(get("/app-api/nav").session(session).with(signedIn(user("seller"))))
+                .andExpect(status().isOk()).andReturn();
+        String token = body(nav).path("csrfToken").asText();
+        assertThat(token).isNotBlank();
+        mvc.perform(post("/app-api/nav").session(session).with(signedIn(user("seller")))).andExpect(status().isForbidden());
+        mvc.perform(post("/app-api/nav").session(session).with(signedIn(user("seller"))).param("_csrf", token)).andExpect(status().isForbidden());
+        mvc.perform(post("/app-api/nav").session(session).with(signedIn(user("seller"))).header("X-XSRF-TOKEN", token))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void messagesRevalidateAndVaryByLocale() throws Exception {
+        var vi = mvc.perform(get("/app-api/messages").param("ns", "app").param("lang", "vi").with(signedIn(user("seller"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.messages['app.web.personal']").value("Menu cá nhân"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-cache"))).andReturn();
+        String etag = vi.getResponse().getHeader("ETag");
+        assertThat(etag).matches("\"[a-f0-9]{64}\"");
+        mvc.perform(get("/app-api/messages?ns=app&lang=vi").header("If-None-Match", etag).with(signedIn(user("seller"))))
+                .andExpect(status().isNotModified());
+        mvc.perform(get("/app-api/messages?ns=app&lang=en").header("If-None-Match", etag).with(signedIn(user("seller"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.messages['app.web.personal']").value("Personal menu"));
+        mvc.perform(get("/app-api/messages?ns=console").with(signedIn(user("seller")))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void internalContractMatchesCommittedSchema() throws Exception {
+        String key = provisioning.createKey("appapicontract", "app-schema").secret();
+        var response = mvc.perform(get("/v3/api-docs/app-api").header("X-API-Key", key))
+                .andExpect(status().isOk()).andReturn();
+        var spec = body(response);
+        assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
+                .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages");
+        String generated = json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n";
+        Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");
+        if (Boolean.getBoolean("app.openapi.update")) {
+            Files.writeString(checkedIn, generated);
+        }
+        assertThat(Files.readString(checkedIn).replace("\r\n", "\n"))
+                .as("Run with -Dapp.openapi.update=true, then npm run gen:api in web").isEqualTo(generated);
+        var publicSpec = mvc.perform(get("/v3/api-docs").header("X-API-Key", key)).andExpect(status().isOk()).andReturn();
+        assertThat(body(publicSpec).path("paths").propertyStream().map(Map.Entry::getKey)).noneMatch(path -> path.startsWith("/app-api"));
+    }
+}
