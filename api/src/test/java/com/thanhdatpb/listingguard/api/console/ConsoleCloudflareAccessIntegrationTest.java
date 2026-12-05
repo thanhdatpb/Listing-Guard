@@ -3,10 +3,10 @@ package com.thanhdatpb.listingguard.api.console;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,6 +19,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
         "listing-guard.console.enabled=true",
+        "listing-guard.console.mode=workspace",
+        "listing-guard.workspace.enabled=true",
+        "listing-guard.workspace.projects.enabled=true",
+        "spring.servlet.multipart.max-file-size=25MB",
+        "spring.servlet.multipart.max-request-size=60MB",
+        "listing-guard.workspace.dashboards.enabled=true",
         "listing-guard.console.base-url=https://console.example.test",
         "listing-guard.console.auth-mode=cloudflare-access",
         "listing-guard.console.access-team-domain=https://example.cloudflareaccess.com",
@@ -34,6 +40,27 @@ class ConsoleCloudflareAccessIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean CloudflareAccessJwtVerifier verifier;
+
+    @Test
+    void ownerStartsOnProjectOverviewWhenTheBoardIsUnavailable() throws Exception {
+        jdbc.update("INSERT INTO client (name) VALUES (?)", "owner-landing");
+        jdbc.update("""
+                INSERT INTO account (email, role, client_id)
+                SELECT ?, 'OWNER', id FROM client WHERE name = ?
+                """, "owner-landing@example.test", "owner-landing");
+        jdbc.update("""
+                INSERT INTO workspace_project (client_id, name, code, enabled, created_at, updated_at)
+                SELECT id, 'Owner overview sample', 'LANDING', TRUE, now(), now() FROM client WHERE name = ?
+                """, "owner-landing");
+        when(verifier.verifyEmail("owner-jwt")).thenReturn("owner-landing@example.test");
+
+        var landing = mvc.perform(get("/console/").header("Cf-Access-Jwt-Assertion", "owner-jwt"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(landing.getResponse().getRedirectedUrl()).isEqualTo("/console/projects");
+        mvc.perform(get("/console/projects").header("Cf-Access-Jwt-Assertion", "owner-jwt"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Owner overview sample")));
+    }
 
     @Test
     void verifiedAllowlistedIdentityCreatesAnAccountOnTheConfiguredDefaultClient() throws Exception {
@@ -53,10 +80,10 @@ class ConsoleCloudflareAccessIntegrationTest {
                 .andExpect(status().is3xxRedirection());
         mvc.perform(get("/login").param("access", "denied")).andExpect(status().isForbidden());
 
-        mvc.perform(get("/console/").header("Cf-Access-Authenticated-User-Email", "staff@example.test"))
+        mvc.perform(get("/console/").header("Cf-Access-Authenticated-User-Email", "unverified@example.test"))
                 .andExpect(status().is3xxRedirection());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email IN (?,?)", Integer.class,
-                "outsider@outside.test", "staff@example.test")).isZero();
+                "outsider@outside.test", "unverified@example.test")).isZero();
     }
 
     @Test
