@@ -73,7 +73,7 @@
      The icons are one set of strokes, drawn once in the sprite below and used with <use>; they are decorative, the words are the links.
      The label comes first in the markup and the icon first on screen (CSS order), so the text sits directly inside the link. -->
 <header class="app-side" th:fragment="nav(active)">
-    <a class="app-skip" href="#main" th:text="#{nav.skip}"></a>
+    <a class="app-skip" href="#main" th:text="#{nav.skip}"></a><th:block th:if="${appWebLink != null}"><aside class="lg-banner"><a th:href="${appWebLink}" th:text="#{app.web.try}"></a></aside></th:block>
     <svg class="lg-sr-only" aria-hidden="true" focusable="false">
         <symbol id="lg-i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
         <symbol id="lg-i-check" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>

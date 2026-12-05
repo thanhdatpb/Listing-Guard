@@ -421,3 +421,11 @@ contract tools and release workflow continue to discover exactly one active base
   workspace finding is `workspace_finding_verdict`, addressed by listing, `input_hash`, pack, rule and position (`FeedbackTarget.audit` is not null), checked against the stored finding, and a 404 for a client or project the person does not see. The page is held to 15 statements
   (`ConsoleListingPageQueryBudgetTest`): read the audit and its findings with `AuditStore.auditAndFindings`, the profile with `RuleProfiles.viewForDisplay` and the gate with `ListingStatusService.verdictOf`, never again for the same page. A class of the findings panel is `lg-fpanel*`/`lg-fentry*`
   (`lg-finding*` belongs to the older cards of the check result pages).
+
+
+## Frontend module (ADR-083)
+
+`web` builds before `api` in the Maven reactor. `./mvnw -B verify` runs the web checks with managed Node.
+Use `-Pweb-system-node` in Cloud and `-Dskip.web=true` for a Java-only local check.
+Keep business state and permissions in Java, and regenerate the internal contract after changes.
+See [the frontend guide](../frontend.md) for commands and rollout.

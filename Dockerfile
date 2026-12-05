@@ -14,6 +14,8 @@ COPY image-checker image-checker
 COPY listing-input-adapters listing-input-adapters
 COPY workspace-sheets workspace-sheets
 COPY client client
+COPY docs/design/tokens.json docs/design/tokens.json
+COPY web web
 COPY api api
 COPY mcp-server mcp-server
 COPY contract-tools contract-tools

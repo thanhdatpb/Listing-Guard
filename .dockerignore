@@ -4,10 +4,13 @@
 .vscode
 .claude
 **/target
+**/node_modules
 .env
 .env.pilot
 *.md
 docs
+!docs/design/
+!docs/design/tokens.json
 eval
 # the AI sidecar is its own image (ADR-081), built from its own folder
 ai-sidecar

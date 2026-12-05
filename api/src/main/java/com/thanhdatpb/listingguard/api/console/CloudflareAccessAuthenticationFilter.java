@@ -16,11 +16,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFilter {
     private final CloudflareAccessLoginService login;
     private final ConsoleProperties properties;
+    private final boolean appWeb;
     private final HttpSessionSecurityContextRepository repository = new HttpSessionSecurityContextRepository();
 
-    public CloudflareAccessAuthenticationFilter(CloudflareAccessLoginService login, ConsoleProperties properties) {
+    public CloudflareAccessAuthenticationFilter(CloudflareAccessLoginService login, ConsoleProperties properties, boolean appWeb) {
         this.login = login;
         this.properties = properties;
+        this.appWeb = appWeb;
     }
 
     @Override
@@ -31,10 +33,14 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
             response.sendRedirect(consolePath + "/");
             return;
         }
-        if (properties.cloudflareAccessEnabled() && (request.getRequestURI().equals(consolePath)
-                || request.getRequestURI().startsWith(consolePath + "/"))
+        String path = request.getRequestURI();
+        String appPath = request.getContextPath() + "/app";
+        boolean consolePage = path.startsWith(consolePath + "/");
+        boolean appPage = appWeb && (path.equals(appPath) || path.startsWith(appPath + "/") && !path.startsWith(appPath + "/assets/"));
+        if (properties.cloudflareAccessEnabled() && (consolePage || appPage)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
-            var user = login.authenticate(request.getHeader("Cf-Access-Jwt-Assertion"));
+            String assertion = request.getHeader("Cf-Access-Jwt-Assertion");
+            var user = login.authenticate(assertion);
             if (user.isPresent()) {
                 request.getSession(true);
                 request.changeSessionId();
@@ -43,7 +49,7 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
                         List.of(new SimpleGrantedAuthority("ROLE_CONSOLE"))));
                 SecurityContextHolder.setContext(context);
                 repository.saveContext(context, request, response);
-            } else {
+            } else if (consolePage || !properties.magicLinkEnabled() || assertion != null && !assertion.isBlank()) {
                 response.sendRedirect("/login?access=denied");
                 return;
             }

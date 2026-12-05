@@ -1,8 +1,11 @@
 package com.thanhdatpb.listingguard.api.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.app.web.AppWebNav;
 import com.thanhdatpb.listingguard.api.client.ApiKeyRepository;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
+import com.thanhdatpb.listingguard.api.console.CloudflareAccessAuthenticationFilter;
+import com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService;
 import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkProperties;
 import com.thanhdatpb.listingguard.api.image.ImageProperties;
@@ -16,24 +19,26 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.annotation.Order;
 import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
@@ -133,15 +138,22 @@ public class ApiSecurityConfig {
     @Order(1)
     @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
     public SecurityFilterChain consoleSecurityFilterChain(HttpSecurity http, ConsoleProperties console,
-                                                            com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService accessLogin,
-                                                            ObjectMapper mapper) throws Exception {
+                                                            CloudflareAccessLoginService accessLogin, ObjectMapper mapper,
+                                                            ObjectProvider<AppWebNav> web) throws Exception {
         AccessDeniedHandler pages = new AccessDeniedHandlerImpl();
+        boolean appWeb = web.getIfAvailable() != null;
         // /app-api (ADR-080) is the console's own JSON: the same session and CSRF rules as the pages, answered with problems instead of redirects
-        http.securityMatcher("/login", "/login/**", "/console", "/console/**", "/logout", "/app-api", "/app-api/**")
+        http.securityMatcher("/login", "/login/**", "/console", "/console/**", "/logout", "/app", "/app/**", "/app-api", "/app-api/**")
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/login", "/login/**").permitAll()
+                        .requestMatchers("/login", "/login/**", "/app", "/app/**").permitAll()
                         .anyRequest().authenticated())
-                .csrf(Customizer.withDefaults())
+                .csrf(csrf -> {
+                    if (appWeb) {
+                        var repository = new HttpSessionCsrfTokenRepository();
+                        repository.setHeaderName("X-XSRF-TOKEN");
+                        csrf.csrfTokenRepository(repository).csrfTokenRequestHandler(new AppWebCsrfHandler());
+                    }
+                })
                 .sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId()))
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, authException) -> {
@@ -171,8 +183,8 @@ public class ApiSecurityConfig {
                 .headers(headers -> headers.referrerPolicy(referrer -> referrer
                         .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         if (console.cloudflareAccessEnabled()) {
-            http.addFilterBefore(new com.thanhdatpb.listingguard.api.console.CloudflareAccessAuthenticationFilter(accessLogin, console),
-                    org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class);
+            http.addFilterBefore(new CloudflareAccessAuthenticationFilter(accessLogin, console, appWeb),
+                    AnonymousAuthenticationFilter.class);
         }
         return http.build();
     }

@@ -76,6 +76,12 @@ class AppNavOffIntegrationTest {
     }
 
     @Test
+    void theWebSwitchDefaultsOff() throws Exception {
+        assertThat(ask(admin(), "/app/listings").getResponse().getRedirectedUrl()).isEqualTo("/console");
+        assertThat(ask(admin(), "/app-api/nav").getResponse().getStatus()).isEqualTo(404);
+    }
+
+    @Test
     void theAppApiAnswersNobody() throws Exception {
         assertThat(mvc.perform(get("/app-api/me")).andReturn().getResponse().getStatus()).isEqualTo(401);
         MvcResult signedIn = ask(admin(), "/app-api/me");

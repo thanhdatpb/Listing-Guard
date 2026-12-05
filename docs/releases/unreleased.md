@@ -6,6 +6,14 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## React shell for the role-based app (ADR-083, FE-0)
+
+- `/app` provides the new shell and waiting pages with links to the equivalent Console pages.
+  Opt in with `LISTING_GUARD_APP_WEB_ENABLED=true`. See [the frontend guide](../frontend.md)
+  for per-screen switches and Cloudflare Access paths.
+- The internal `/app-api/nav` and `/app-api/messages` share the Console session. The build
+  checks the internal OpenAPI artifact, generated types and gzip budgets. No database migration.
+
 ## App frame: the menu by role, "Listing Guard" and `/app-api/me` (ADR-080, UI-1)
 
 - New, **off by default**: `LISTING_GUARD_APP_NAV_ENABLED` (`listing-guard.app.nav.enabled`). It needs the Console, the workspace, the projects and `LISTING_GUARD_CONSOLE_MODE=workspace`; without them it
@@ -388,7 +396,7 @@ start-up log warns once. An unknown value stops the start. See the [workspace gu
 - **CSS in layers** (`tokens, base, layout, components, utilities`) in `static/console/css/`, still served as one file, `/brand/app.css`. The computed style of every element of 17 pages in both themes is unchanged.
 - **Scripts as small ES modules** in `static/console/js/` (`clipboard` replaces `copy.js`, `selection`, `shortcuts`, `dialog`, `unsaved-changes`, `auto-submit`).
 - **Cache and compression.** Console scripts and sheets asked for with the `?v=` of the build are cached for a year (`immutable`), without it they revalidate; the server compresses text (HTML, CSS, JS, SVG) from 1 KB
-  (`LISTING_GUARD_COMPRESSION_ENABLED=false` turns it off; JSON and CSV are not touched). On the measuring machine this costs about 30 ms at the first byte of the 84 KB list page and takes the wire size from 84 KB to 8 KB.
+  (`LISTING_GUARD_COMPRESSION_ENABLED=false` turns it off; CSV is not touched; since ADR-083 JSON and problem JSON are compressed too). On the measuring machine this costs about 30 ms at the first byte of the 84 KB list page and takes the wire size from 84 KB to 8 KB.
 - **V62**: `pg_trgm` GIN indexes on `workspace_listing.sku` and `title` (live rows) for the search box of the list (p95 227 ms to 63 ms on 100,000 listings), and a partial index of the new risks for the menu number of the workspace mode.
 - **Performance budget** and its measurement (`scripts/seed-perf-data.sh`, `scripts/measure-console-pages.sh`, the statement counter of `api/src/test/.../perf/`); numbers in [deploy-readiness](../deploy-readiness.md#console-hiệu-năng-adr-065).
 - **Setting that changes nothing by default:** `LISTING_GUARD_CONSOLE_HOME_CACHE_TTL` (default `0s`): shares the home page data of a client between the pages it opens within that time (the pilot may set `30s`).

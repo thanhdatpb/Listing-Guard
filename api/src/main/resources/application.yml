@@ -4,6 +4,20 @@ listing-guard:
   app:
     nav:
       enabled: ${LISTING_GUARD_APP_NAV_ENABLED:false}
+    web:
+      enabled: ${LISTING_GUARD_APP_WEB_ENABLED:false}
+    listings:
+      enabled: ${LISTING_GUARD_APP_LISTINGS_ENABLED:true}
+    import:
+      enabled: ${LISTING_GUARD_APP_IMPORT_ENABLED:true}
+    export:
+      enabled: ${LISTING_GUARD_APP_EXPORT_ENABLED:true}
+    review:
+      enabled: ${LISTING_GUARD_APP_REVIEW_ENABLED:true}
+    overview:
+      enabled: ${LISTING_GUARD_APP_OVERVIEW_ENABLED:true}
+    projects:
+      enabled: ${LISTING_GUARD_APP_PROJECTS_ENABLED:true}
   # ADR-081: the AI sidecar (ai-sidecar/, Compose profile "ai"): OCR and 384-dimension embeddings on the internal network. An empty address (default) means
   # there is none: no client and no embedding provider is built. Set it to http://ai-sidecar:8000 together with the profile. A sidecar that is down, slow or
   # wrong makes the feature say it is not ready; no request is retried. The policy corpus keeps its own provider (listing-guard.embedding).
@@ -593,13 +607,13 @@ spring:
 
 server:
   # ADR-065: the text the console sends (pages, style sheets, scripts, SVG) is compressed by the server when the browser asks for it and the answer is
-  # at least 1 KB. JSON, CSV and files are not listed: the /api/v1 answers and the downloads are left as they were. Cloudflare compresses at the edge
+  # at least 1 KB. JSON and problem responses are also compressed. Cloudflare compresses at the edge
   # too (and in front of the tunnel it takes the compressed answer as it is); this setting is for the browsers that reach the server some other way
   # and for the hop between the tunnel and the server. Set LISTING_GUARD_COMPRESSION_ENABLED=false to turn it off.
   compression:
     enabled: ${LISTING_GUARD_COMPRESSION_ENABLED:true}
     min-response-size: 1KB
-    mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml,text/plain
+    mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml,text/plain,application/json,application/problem+json
   tomcat:
     accesslog:
       # Use the path-only token, never the request line (`%r` includes query parameters such as magic-link tokens).

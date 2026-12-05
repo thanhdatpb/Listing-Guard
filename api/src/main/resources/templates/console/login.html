@@ -18,7 +18,7 @@
         <p class="lg-auth__lead" th:unless="${accessLogin}" th:text="#{login.intro}"></p>
         <p class="lg-auth__message" th:if="${message}" th:text="${message}" role="status"></p>
         <p class="lg-auth__error" th:if="${error}" th:text="${error}" role="alert"></p>
-        <p th:if="${accessAvailable}"><a class="lg-btn lg-btn--primary lg-btn--block" href="/console/" th:text="#{login.access.continue}"></a></p>
+        <p th:if="${accessAvailable}"><a class="lg-btn lg-btn--primary lg-btn--block" href="/console/" th:href="${appNext != null ? appNext : '/console/'}" th:text="#{login.access.continue}"></a></p>
         <form th:unless="${accessLogin}" method="post" th:action="@{/login}" th:object="${emailForm}">
             <div class="lg-field">
                 <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>

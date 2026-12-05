@@ -1,0 +1,82 @@
+# Frontend theo vai trò
+
+[ADR-083](adr/ADR-083-react-frontend-for-role-based-app.md) áp dụng cho bản 3 ở `/app`.
+FE-0 có khung và các trang chờ. Đăng nhập, quản trị, Thử nghiệm và giao diện cũ vẫn dùng Console Thymeleaf.
+
+| Vị trí | Nội dung |
+| --- | --- |
+| `web/src/App.tsx` | Khung chung, menu, project, trạng thái và vùng thông báo |
+| `web/src/screens/` | Component theo màn, tải lười theo route |
+| `web/src/api/` | Client JSON cùng origin và kiểu sinh từ Spring |
+| `web/src/styles/` | CSS, token sáng/tối và Tailwind theme |
+| `web/e2e/` | Playwright với fixture tổng hợp |
+
+## Chạy trên máy phát triển
+
+Chạy API Spring ở cổng 8080 với hồ sơ `dev`, PostgreSQL 16 + pgvector, Console workspace,
+projects, app nav và app web đã bật. Trên máy dev HTTP, dùng `LISTING_GUARD_CONSOLE_COOKIE_SECURE=false`.
+Giữ cùng tên host (ví dụ `localhost`) khi mở Vite và link đăng nhập trong log dev.
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+Mở địa chỉ Vite ở đường `/app/`, đăng nhập tại `/login` trên cùng địa chỉ đó. Vite chuyển
+`/app-api`, `/login`, `/logout`, `/console` và `/brand` về Spring. Cookie phiên dùng chung.
+Spring giữ CSRF trong session và trả bản token đã che qua `/app-api/nav` hoặc `/app-api/me`.
+Client gửi bản token đó bằng `X-XSRF-TOKEN` cho POST, PUT, PATCH và DELETE. Dùng repository theo phiên
+để dùng chung vòng đời đăng nhập/đăng xuất, không cần thêm cookie đọc được bằng JavaScript.
+
+`./mvnw -B verify` mặc định dùng Node 24 LTS do frontend-maven-plugin cài. Code Cloud có thể
+dùng `./mvnw -B -Pweb-system-node verify` với Node từ 22.12 (đáp ứng Vite 7). Cả hai chạy
+`npm ci`, kiểm kiểu, lint, Vitest, Vite build, đo ngân sách, kiểm token và kiểm kiểu API sinh tự động.
+Java có thể dùng `-Dskip.web=true` khi chỉ sửa backend. CI chạy đầy đủ. Build mặc định đặt Node
+ở `web/target/node`, npm cache ở `web/target/npm-cache`; có thể đặt hai thư mục ngoài repo, ví dụ trên Windows:
+
+```powershell
+.\mvnw.cmd -B "-Dweb.node.directory=D:/lg-build/node" "-Dweb.npm.cache=D:/lg-build/npm-cache" verify
+```
+
+Trong Cloud, giữ bước setup `cd web && npm ci` sau khi có lockfile để tải phụ thuộc trước phiên thao tác.
+Docker build đóng gói tài nguyên frontend trong JAR của module `web`. Ảnh chạy dùng JRE.
+
+## Thêm một màn
+
+1. Tạo service và view model record trong Java. Kiểm quyền và tính toàn bộ trạng thái trước khi trả dữ liệu.
+2. Trả view model tại `/app-api` và kiểm hợp đồng JSON. Nhóm springdoc nội bộ chỉ bật khi xuất hợp đồng.
+3. Chạy `./mvnw -B -pl api -am -Dskip.web=true -Dapp.openapi.update=true -Dtest=AppWebIntegrationTest#internalContractMatchesCommittedSchema -Dsurefire.failIfNoSpecifiedTests=false test`,
+   rồi `cd web && npm run gen:api`. Commit cả JSON và TypeScript.
+4. Đặt màn dưới `web/src/screens/<màn>/index.tsx`. Đăng ký route tải lười, cờ riêng ở Spring và đường quay lại Console.
+   Dùng Query để lấy view model trong một lần và dùng khóa chữ từ `/app-api/messages?ns=app`.
+5. Kiểm Java, Vitest, bàn phím, axe và kích thước. Mọi nghiệp vụ ở Java. TypeScript hiển thị dữ liệu
+   và gửi thao tác. Ngân sách gzip là 120 KB JS và 25 KB CSS cho khung + Listing, 60 KB thêm
+   cho mỗi route khác, 200 KB tổng cho sửa listing. JSON < 150 KB và ≤ 15 câu SQL mỗi request.
+
+Sửa token gốc trong `docs/design/tokens.json`, cập nhật CSS thương hiệu theo hướng dẫn Design System
+và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
+
+## Kiểm khói
+
+Dùng `scripts/ui-journeys/serve.sh` và `scripts/ui-journeys/seed.sh` với DB tổng hợp riêng, đặt
+`LISTING_GUARD_APP_WEB_ENABLED=true` trước khi chạy serve. Từ `web/` chạy `npm run e2e` với
+`LG_WEB_E2E_LOG` trỏ tới log dev. Đặt `LG_WEB_E2E_URL` nếu đổi cổng 8099 và `LG_CHROMIUM_PATH`
+nếu dùng Chromium của hệ thống. Để đo bằng UX-0, chạy hành trình app với `--app-shell` và hai fixture
+chuột/bàn phím như trong [UI audit](ui-audit.md).
+
+## Bật trên VPS demo
+
+Trong `.env`, đặt `LISTING_GUARD_APP_WEB_ENABLED=true` và `LISTING_GUARD_APP_NAV_ENABLED=true`. Giữ
+Console mode `workspace`, workspace và projects đang bật. Các route chờ `LISTINGS`, `IMPORT`, `EXPORT`,
+`REVIEW`, `OVERVIEW`, `PROJECTS` mặc định mở khi cờ chung bật. Đặt
+`LISTING_GUARD_APP_<MÀN>_ENABLED=false` để đi thẳng về màn tương ứng ở Console.
+
+Trong Cloudflare Access, đưa cả `/app` và `/app/*` vào policy Console trên cùng hostname, bao gồm asset phía dưới.
+Áp dụng chính sách tương ứng cho `/app-api/*` để các GET phía giao diện nhận phiên cùng origin.
+Giữ cơ chế đăng nhập VPS ở `CLOUDFLARE_ACCESS`.
+
+Sau khi tạo lại container API, dùng `curl -fsS http://127.0.0.1:8080/health` trên VPS
+(đổi cổng theo `API_PORT`). Mở `/app` qua Cloudflare bằng phiên demo, kiểm menu theo vai,
+đổi project và bấm **Về bản cũ**. Trong Network, kiểm `/app` trả 200, `/app-api/nav` trả
+JSON 200 và asset có hash trả `Cache-Control: public, max-age=31536000, immutable`.

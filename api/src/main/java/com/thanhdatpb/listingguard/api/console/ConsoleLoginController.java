@@ -42,6 +42,7 @@ public class ConsoleLoginController {
 
     /** The app frame of ADR-080: with it on, the sign-in page names the product where it said "console". */
     private boolean appShell;
+    private static final String APP_NEXT = ConsoleLoginController.class.getName() + ".next";
 
     @org.springframework.beans.factory.annotation.Autowired
     void setAppShell(org.springframework.beans.factory.ObjectProvider<AppNavAdvice> frame) {
@@ -50,7 +51,13 @@ public class ConsoleLoginController {
 
     @GetMapping("/login")
     public String login(Model model, @RequestParam(required = false) String logout,
-                        @RequestParam(required = false) String access, HttpServletResponse response) {
+                        @RequestParam(required = false) String access, @RequestParam(required = false) String next,
+                        HttpServletRequest request, HttpServletResponse response) {
+        // Keep the return address in the browser's session, never in the emailed token.
+        if (safeAppPath(next)) {
+            request.getSession(true).setAttribute(APP_NEXT, next);
+            model.addAttribute("appNext", next);
+        }
         boolean denied = "denied".equals(access);
         if (denied) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -98,7 +105,7 @@ public class ConsoleLoginController {
 
     @PostMapping("/login/verify")
     public String verify(@RequestParam(required = false) String token, HttpServletRequest request,
-                         HttpServletResponse response, Model model) {
+                         HttpServletResponse response, Model model) throws java.io.IOException {
         MagicLinkService service = magicLinks.getIfAvailable();
         Optional<ConsoleUser> user = service == null ? Optional.empty() : service.consume(token);
         if (user.isEmpty()) {
@@ -112,6 +119,21 @@ public class ConsoleLoginController {
                 List.of(new SimpleGrantedAuthority("ROLE_CONSOLE"))));
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+        Object next = request.getSession().getAttribute(APP_NEXT);
+        request.getSession().removeAttribute(APP_NEXT);
+        if (next instanceof String path && safeAppPath(path)) {
+            response.sendRedirect(request.getContextPath() + path);
+            return null;
+        }
         return "redirect:/console";
+    }
+
+    private static boolean safeAppPath(String path) {
+        if (path == null || path.length() > 2048 || path.chars().anyMatch(c -> c < 32 || c == 127 || c == '\\')) {
+            return false;
+        }
+        // Constrain the path separately from the query, including encoded slashes and dot segments.
+        String target = path.split("[?#]", 2)[0];
+        return target.matches("/app(?:/[A-Za-z0-9_-]+)*/?");
     }
 }

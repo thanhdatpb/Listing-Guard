@@ -99,7 +99,7 @@ public final class ConsoleLocaleResolver implements LocaleResolver {
         if (context != null && !context.isEmpty() && path.startsWith(context)) {
             path = path.substring(context.length());
         }
-        return path.equals("/console") || path.startsWith("/console/") || path.equals("/login") || path.startsWith("/login/")
+        return path.equals("/app") || path.startsWith("/app/") || path.equals("/console") || path.startsWith("/console/") || path.equals("/login") || path.startsWith("/login/")
                 || path.equals("/app-api") || path.startsWith("/app-api/");
     }
 }

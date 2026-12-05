@@ -90,7 +90,7 @@ vai trò ADMIN quyết định ai trong console được mở. Trang không đ�
   `static/brand/`, `static/console/` và bản gộp CSS, cùng phiên bản htmx. Mọi trang mới ghi `?v=${assetVersion}`; trang classic đóng băng (`editor.html` và đoạn htmx dùng chung) giữ địa chỉ cũ nên chỉ hỏi lại.
   Đã thêm `?v=` vào `edit-mode`, `rewrite`, `pod-readiness`, `api-keys`, `policy-changes`, `phrase-screening`, `bulk` và `workspace-edit`; fragment `layout :: htmxCached` là bản htmx có `?v=`.
   HTML của trang không bao giờ lưu (`no-store`), như trước.
-- **Nén.** `server.compression` bật cho `text/html`, `text/css`, `text/javascript`, `application/javascript`, `image/svg+xml`, `text/plain`, từ 1 KB. **Không nén JSON và CSV** (API và file tải giữ nguyên).
+- **Nén.** `server.compression` bật cho `text/html`, `text/css`, `text/javascript`, `application/javascript`, `image/svg+xml`, `text/plain`, từ 1 KB. Từ [ADR-083](ADR-083-react-frontend-for-role-based-app.md), máy chủ nén thêm JSON và problem JSON. CSV tiếp tục đi theo đường tải file.
   Cloudflare cũng nén ở cạnh biên và (với Tunnel) lấy bản đã nén của origin như đang có; cài đặt này cho trình duyệt đi đường khác và cho đoạn từ tunnel tới server. BREACH: Spring Security che token CSRF
   mỗi lần (XOR), và Cloudflare đã nén cùng các trang đó, nên bật ở origin không thêm rủi ro. Tắt bằng `LISTING_GUARD_COMPRESSION_ENABLED=false`.
 

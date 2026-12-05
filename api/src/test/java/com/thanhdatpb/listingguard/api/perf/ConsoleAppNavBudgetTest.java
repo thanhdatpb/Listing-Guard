@@ -134,7 +134,7 @@ class ConsoleAppNavBudgetTest {
     }
 
     private void before() throws Exception {
-        doReturn(null).when(frame).appMenu(any());
+        doReturn(null).when(frame).appMenu(any(), any());
         doReturn(false).when(frame).appShell();
     }
 

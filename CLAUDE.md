@@ -17,6 +17,7 @@ for service boundaries and [the release notes](docs/releases/v0.11.0.md) for dep
 | `api` | Spring Boot API, Thymeleaf/htmx Console, tenant-scoped persistence, quotas, jobs and migrations. |
 | `client`, `mcp-server` | Java SDK and read-only MCP tools. |
 | `contract-tools`, `hf-convert` | Contract comparison and an isolated catalog conversion job. |
+| `web/` | React/TypeScript shell for `/app` (ADR-083), bundled into the API JAR. See [frontend commands and flags](docs/frontend.md). |
 | `ai-sidecar/` | Optional Python service (OCR, embeddings; ADR-081), not a Maven module: Compose profile `ai`, internal network only, off unless `listing-guard.ai.sidecar.base-url` is set. No business rule, database or client in it. See [its README](ai-sidecar/README.md). |
 
 ## Stack
@@ -36,7 +37,9 @@ without it.
 ## Commands
 
 ```bash
-./mvnw -B verify                 # build + all tests (needs Docker for Testcontainers)
+./mvnw -B verify                 # build + tests, including web (needs Docker for Testcontainers)
+./mvnw -B -Pweb-system-node verify # use system Node >=22.12 (Cloud)
+./mvnw -B -Dskip.web=true verify  # Java-only local check
 ./mvnw -B -pl core,rule-engine,rag-analyzer,trademark-scanner,variation-checks,personalization-screening,image-checker,workspace-sheets,client,mcp-server,contract-tools,hf-convert verify   # fast: no Docker needed
 ./mvnw -B -pl hf-convert -am package # -> hf-convert/target/listing-guard-hf-convert.jar (ADR-030; DuckDB only here)
 ./mvnw -B -pl contract-tools verify # API compatibility check against the latest release (ADR-022); report in contract-tools/target/contract/
