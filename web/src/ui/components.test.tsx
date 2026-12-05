@@ -193,8 +193,8 @@ test('TemplateField shows variable labels and counts the longest title', async (
   const input = screen.getByRole('combobox', { name: 'Template' });
   input.focus();
   fireEvent.change(input, { target: { value: 'Studio {' } });
-  fireEvent.keyDown(input, { key: 'ArrowDown' });
   await screen.findByRole('option', { name: 'Color' });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect((input as HTMLInputElement).value).toBe('Studio {Color}');
   await accessible(container);

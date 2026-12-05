@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Button, Input, Label, ListBox, ListBoxItem, Popover, ComboBox } from 'react-aria-components';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { Button, Input, Label, ListBox, ListBoxItem, Popover, ComboBox, ComboBoxStateContext } from 'react-aria-components';
 
 export function TemplateField({ label, value, onChange, columns, samples, countLabel }: {
   label: string; value: string; onChange: (value: string) => void; columns: string[];
@@ -38,9 +38,7 @@ export function TemplateField({ label, value, onChange, columns, samples, countL
         <Label>{label}</Label>
         <Input ref={input} className="w-full rounded-md border border-border bg-surface-1 p-2" />
         <Button aria-label={label} className="sr-only" />
-        <Popover className="rounded-md border border-border bg-surface-1 p-1 text-ink">
-          <ListBox<{ id: string; name: string }>>{item => <ListBoxItem id={item.id} className="rounded px-3 py-2 data-[focused]:bg-brand-subtle">{item.name}</ListBoxItem>}</ListBox>
-        </Popover>
+        <VariableOptions query={candidates.length === 0 ? undefined : value} />
       </div>
     </ComboBox>
     <div aria-hidden="true" className="flex flex-wrap gap-1 whitespace-pre-wrap">
@@ -49,4 +47,20 @@ export function TemplateField({ label, value, onChange, columns, samples, countL
     </div>
     <output aria-live="polite">{countLabel(longest)}</output>
   </div>;
+}
+
+function VariableOptions({ query }: { query?: string }) {
+  const state = useContext(ComboBoxStateContext);
+  const openedFor = useRef<string>(undefined);
+  useEffect(() => {
+    if (query === undefined) {
+      openedFor.current = undefined;
+    } else if (state && openedFor.current !== query) {
+      openedFor.current = query;
+      if (!state.isOpen) state.open(null, 'manual');
+    }
+  }, [query, state]);
+  return <Popover className="rounded-md border border-border bg-surface-1 p-1 text-ink">
+    <ListBox<{ id: string; name: string }>>{item => <ListBoxItem id={item.id} className="rounded px-3 py-2 data-[focused]:bg-brand-subtle">{item.name}</ListBoxItem>}</ListBox>
+  </Popover>;
 }
