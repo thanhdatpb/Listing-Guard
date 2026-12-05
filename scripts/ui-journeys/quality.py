@@ -35,6 +35,11 @@ SCENARIOS = {
     "reviewer": "Mở bộ chờ duyệt, góp ý một ô và duyệt",
     "lead": "Xem tình hình project, sửa hàng loạt và hoàn tác",
     "owner": "Xem rủi ro bốn project và mở cảnh báo",
+    # the sign-in journeys of UX-7 (signin.py)
+    "return": "Mở một trang cần đăng nhập, đăng nhập bằng link qua email và về đúng trang đó",
+    "used-link": "Mở lại một link đã dùng và xin link mới",
+    "first": "Đăng nhập từ trang đăng nhập khi chưa có project dùng gần nhất, tới trang làm việc",
+    "nojs": "Hành trình đầu khi trình duyệt tắt JavaScript",
 }
 INPUT_NAMES = {"mouse": "Chuột", "keyboard": "Bàn phím"}
 
@@ -50,6 +55,7 @@ ISSUE_NAMES = {
     "vi-copy": "Chữ tiếng Anh hoặc khóa dịch còn sót",
     "overflow": "Cuộn ngang toàn trang",
     "many-tabs": "Hành trình cần nhiều lần Tab",
+    "dead-end": "Trang không có lối đi tiếp",
     "axe:document-title": "Thiếu tiêu đề tài liệu",
     "axe:html-has-lang": "Thiếu thuộc tính ngôn ngữ",
     "axe:color-contrast": "Độ tương phản chữ thấp",
@@ -193,7 +199,8 @@ def baseline_markdown(report):
                      f"{len(row['consoleErrors'])} | {len(row['httpErrors'])} |")
     if report["journeys"]:
         lines.extend(["", "## Hành trình", ""])
-        lines.extend(f"- **{role.upper()}**. {description}." for role, description in SCENARIOS.items())
+        ran = {row["role"] for row in report["journeys"]}
+        lines.extend(f"- **{role.upper()}**. {description}." for role, description in SCENARIOS.items() if role in ran)
     for level in ("chặn", "làm chậm", "thẩm mỹ"):
         lines.extend(["", f"## {level.capitalize()}", ""])
         issues = [issue for issue in report["issues"] if issue["level"] == level]

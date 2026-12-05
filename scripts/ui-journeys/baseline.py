@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Error
 
+import signin
 from journeys import App, Blocked, Console, Driver, ROLES, run
 from quality import (
     HEURISTICS, PERF_INIT, PERF_READ, PRIMARY,
@@ -126,7 +127,11 @@ def execute(browser, args, sign_in, measure, heights, pages, axe, widths, themes
     if args.app_shell:
         app_contract["shellOnly"] = True
     sessions = {"mouse": {}, "keyboard": {}}
-    for mode, url, log in (("mouse", args.url, args.log), ("keyboard", args.keyboard_url, args.keyboard_log)):
+    inputs = (("mouse", args.url, args.log), ("keyboard", args.keyboard_url, args.keyboard_log))
+    if args.signin:
+        journeys, surfaces = sign_in_journeys(browser, args, audit, accounts, inputs), []
+        accounts = {}
+    for mode, url, log in inputs:
         if not url:
             continue
         for role, email in accounts.items():
@@ -234,6 +239,24 @@ def execute(browser, args, sign_in, measure, heights, pages, axe, widths, themes
     return int(any(issue["level"] == "chặn" or issue["code"] == "overflow" for issue in issues))
 
 
+def sign_in_journeys(browser, args, audit, accounts, inputs):
+    """UX-7: the way in, by mouse and by keyboard, each on its own fixture. The first account of --role signs in."""
+    email = next(iter(accounts.values()))
+    rows = []
+    for scenario in signin.ORDER:
+        for mode, url, log in inputs:
+            if not url or (scenario == "nojs" and mode == "keyboard"):
+                continue
+            options = {"base_url": url, "locale": "vi-VN", "bypass_csp": True, "service_workers": "block"}
+            row = signin.run(browser, options, scenario, mode, log, email, audit)
+            rows.append(row)
+            if row["status"] == "bị chặn":
+                entry = audit.pages[-1]
+                audit.add(entry, entry["variants"][0], "journey-blocked", "chặn", f"{mode}: {row['reason']}")
+            print("signin", scenario, mode, row["status"], row["reason"], flush=True)
+    return rows
+
+
 def prioritize(issues, journeys, pages=()):
     issues = list(issues)
     for row in journeys:
@@ -283,7 +306,7 @@ def validate(parser, args):
         roles.append(role)
     if len(roles) != len(set(roles)):
         parser.error("duplicate roles")
-    if not (args.journeys or args.quick):
+    if not (args.journeys or args.quick or args.signin):
         if args.baseline:
             parser.error("--baseline requires --journeys")
         return
@@ -291,6 +314,9 @@ def validate(parser, args):
         parser.error("--flag must use NAME=VALUE")
     if not args.axe:
         parser.error("--axe is required")
+    if args.signin:
+        if len(roles) != 1 or not args.keyboard_url or not args.keyboard_log or args.keyboard_url == args.url:
+            parser.error("--signin needs one account and --keyboard-url and --keyboard-log for an independent fixture")
     if args.quick:
         if len(roles) != 1:
             parser.error("--quick needs one account with access to all five pages")
