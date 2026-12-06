@@ -111,7 +111,7 @@ public class KeywordCheckScreen {
 
     /** The flag of the screen ({@code listing-guard.app.quick-check.enabled}): with it off the page is the one of the console, and so is the answer here. */
     public boolean enabled() {
-        return environment.getProperty("listing-guard.app.quick-check.enabled", Boolean.class, true);
+        return environment.getProperty("listing-guard.app.quick-check.enabled", Boolean.class, false);
     }
 
     public Context context(Viewer viewer) {
@@ -206,7 +206,7 @@ public class KeywordCheckScreen {
         }
         LocalDate date = jdbc.query("SELECT source_date FROM trademark_catalog_version WHERE version = ?", (rs, n) -> rs.getObject(1, LocalDate.class), version)
                 .stream().findFirst().orElse(null);
-        return date == null ? null : messages.date(date);
+        return date == null ? null : messages.date(date.atStartOfDay(messages.zone()).toInstant());
     }
 
     // ------------------------------------------------------------------ the groups

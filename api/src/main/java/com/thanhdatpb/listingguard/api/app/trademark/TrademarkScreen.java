@@ -38,6 +38,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -69,8 +70,8 @@ public class TrademarkScreen {
     static final String HANDLED = "HANDLED";
     static final String REPORTED = "REPORTED";
     static final List<String> TABS = List.of(NOW, WATCH, HANDLED, REPORTED);
-    static final int MAX_MARKS = 50;
-    static final int MAX_ROWS = 50;
+    static final int MAX_MARKS = 20;
+    static final int MAX_ROWS = 10;
     static final int MAX_REPORT = 200;
     /** A mark granted this lately is "vừa được cấp". */
     static final int RECENT_DAYS = 30;
@@ -107,7 +108,7 @@ public class TrademarkScreen {
 
     /** The flag of the screen: with it off the page is the one of the console, and so is the answer here. */
     public boolean enabled() {
-        return environment.getProperty("listing-guard.app.trademark.enabled", Boolean.class, true);
+        return environment.getProperty("listing-guard.app.trademark.enabled", Boolean.class, false);
     }
 
     /** What a reader may see: the projects of a lead or a seller in the scope they chose. Anybody else is shown nothing. */
@@ -231,7 +232,7 @@ public class TrademarkScreen {
         boolean ready = catalog.ready() || catalog.demoStatus(viewer.clientId()).isPresent();
         LocalDate date = store.newestCatalogDate();
         long liveListings = store.liveListings(viewer.clientId(), loaded.roles.keySet());
-        String dataDate = date == null ? null : messages.date(date);
+        String dataDate = date == null ? null : day(date);
         Header header = new Header(subline(locale, dataDate, liveListings), dataDate, liveListings, audits.emailEnabled(viewer.clientId(), viewer.accountId()));
         Empty empty = !marks.isEmpty() ? null : !ready
                 ? new Empty("NO_CATALOG", messages.get(locale, "app.trademark.nocatalog"), messages.get(locale, "app.trademark.nocatalog.detail"),
@@ -295,6 +296,11 @@ public class TrademarkScreen {
         return line.markLabel() == null || line.markLabel().isBlank() ? line.subject() : line.markLabel();
     }
 
+    /** A day of the catalog written as the console writes dates: the console formats stored times, so the day is taken at the start of its day in the console zone. */
+    private String day(LocalDate day) {
+        return messages.date(day.atStartOfDay(messages.zone()).toInstant());
+    }
+
     private String detail(Locale locale, String kind, Entry entry, LocalDate granted, String serial) {
         List<String> parts = new ArrayList<>();
         if (kind.equals("WATCHLIST")) {
@@ -304,7 +310,7 @@ public class TrademarkScreen {
                 parts.add(messages.get(locale, "app.trademark.detail.class", entry.classes().stream().map(String::valueOf).collect(Collectors.joining(", "))));
             }
             if (granted != null) {
-                parts.add(messages.get(locale, "app.trademark.detail.granted", messages.date(granted)));
+                parts.add(messages.get(locale, "app.trademark.detail.granted", day(granted)));
             }
             if (serial != null) {
                 parts.add(messages.get(locale, "app.trademark.detail.serial", serial));
@@ -427,7 +433,14 @@ public class TrademarkScreen {
         }
         int asked = 0;
         int refused = 0;
+        // only an alert the reader may see is the reader's to report: a seller's own listings, a lead's whole project
+        Set<UUID> visible = new HashSet<>();
+        load(viewer, null, clock.instant()).tabs.values().forEach(groups -> groups.values().forEach(lines -> lines.forEach(line -> visible.add(line.id()))));
         for (UUID id : ids.stream().distinct().toList()) {
+            if (!visible.contains(id)) {
+                refused++;
+                continue;
+            }
             try {
                 actions.ask(viewer.actor(), id, reason);
                 asked++;
