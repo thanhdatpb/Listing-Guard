@@ -214,7 +214,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
       <div><h1>{t('app.listings.title')}</h1><p className="m-0 text-ink-muted">{data.header.subline}</p></div>
       {!first && <div className="flex flex-wrap gap-2">
         {data.links.importFile && <a className={button} href={data.links.importFile}>{t('app.listings.import')}</a>}
-        {data.links.create && <a className="rounded-md bg-brand px-3 py-2 text-on-brand" data-primary="true" href={data.links.create}>{t('app.listings.create')}</a>}
+        {data.links.create && <a className="primary" data-primary="true" href={data.links.create}>{t('app.listings.create')}</a>}
       </div>}
     </header>
     {data.strip && <AlertStrip title={data.strip.text} detail="" action={{ label: data.strip.action.label, run: go(data.strip.action.href) }} />}
