@@ -245,6 +245,49 @@ class App(Console):
     notifications = "/app/notifications"
     family_prefix = "/app/families/"
     bulk_action = '[data-journey="bulk-open"], a[href*="/app/work/bulk"]'
+    listings = 'section[aria-label="Listing"]'
+
+    def seller(self, driver, workbook):
+        """UX-1: the seller lands on the list of listings and works from it, with no menu to go through: import, the first set that needs a fix, send."""
+        driver.checkpoint("listings", f"{self.listings} table, {self.listings} h2")
+        driver.click(f'main a[href$="/workspace/import"]')
+        driver.checkpoint("import", '#file')
+        driver.file("#file", workbook)
+        driver.click('form:has(#file) button[type=submit]')
+        driver.checkpoint("import-sheet", "#sheet-next")
+        driver.click("#sheet-next")
+        driver.checkpoint("mapping", "#mapping-next")
+        driver.click("#mapping-next")
+        driver.checkpoint("import-preview", "#commit-button")
+        driver.click("#commit-button")
+        expect(driver.locate("#commit-button")).to_be_hidden()
+        driver.checkpoint("import-result")
+        driver.navigate("/app/listings")
+        driver.checkpoint("listings-after-import", f"{self.listings} table")
+        rows = driver.select(f"{self.listings} tbody tr")
+        # the set the import made, or else the first one that needs a fix: the list is ordered so the first row is the next thing to do
+        target = rows.filter(has_text="PERF-BIG-P").first
+        driver.activate((target if target.count() else rows.first).locator("button"))
+        driver.checkpoint("edit-work")
+        driver.click("#review-send, #family-send")
+        expect(driver.locate("#review-withdraw")).to_be_visible()
+        driver.checkpoint("submitted")
+        if driver.approve:
+            driver.approve(urlsplit(driver.page.url).path)
+            driver.navigate(self.notifications)
+            driver.checkpoint("approval-notification", "#notice-list")
+            driver.click('#notice-list a[href*="/families/"]')
+            driver.checkpoint("approved-family")
+        driver.click("#family-export-open, [data-export-open]")
+        driver.checkpoint("export", "#fexport-form")
+        driver.radio("medium", "TXT")
+        expect(driver.locate("#fexport-go")).to_be_enabled()
+        driver.click("#fexport-go")
+        driver.checkpoint("export-done", "#fexport-download")
+        with driver.page.expect_download() as download:
+            driver.click("#fexport-download")
+        if download.value.failure() or download.value.path().stat().st_size == 0:
+            raise Blocked("Tải file xuất thất bại hoặc file rỗng.")
 
 
 ROLES = ("seller", "reviewer", "lead", "owner")
