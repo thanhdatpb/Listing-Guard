@@ -34,7 +34,8 @@ ${block(':root', darkTokens)}
 
 const output = new URL('../src/styles/tokens.css', import.meta.url);
 if (process.argv.includes('--check')) {
-  if (readFileSync(output, 'utf8') !== css) throw new Error('Chạy npm run gen:tokens rồi commit tokens.css.');
+  // A Windows checkout with autocrlf stores the file with CRLF; the content is what the check compares.
+  if (readFileSync(output, 'utf8').replaceAll('\r\n', '\n') !== css) throw new Error('Chạy npm run gen:tokens rồi commit tokens.css.');
   const light = brand.match(/:root\s*\{([^}]+)\}/)?.[1];
   const dark = brand.match(/@media screen and \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]+)\}/)?.[1];
   for (const { name, value } of common) {

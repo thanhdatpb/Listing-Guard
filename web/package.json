@@ -17,7 +17,7 @@
     "gen:api": "openapi-typescript src/api/app-api.json --properties-required-by-default -o src/api/app-api.d.ts",
     "e2e": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run size && node scripts/tokens.mjs --check && npm run check:api",
-    "check:api": "openapi-typescript src/api/app-api.json --properties-required-by-default -o src/api/app-api.d.ts --check"
+    "check:api": "node scripts/check-api.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
