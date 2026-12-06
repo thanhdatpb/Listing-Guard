@@ -77,6 +77,15 @@ public class FindingFeedbackService {
         return write(clientId, Reviewer.account(accountId), target, verdict, null, finding);
     }
 
+    /** The same, with the reader's own words of why (the note of ADR-034, at most {@link #MAX_NOTE_CHARS} characters). */
+    public StoredVerdict recordPhrase(UUID clientId, UUID accountId, FeedbackTarget target, FeedbackVerdict verdict,
+                                      FeedbackFindings.Resolved finding, String note) {
+        if (!FeedbackTarget.PHRASE_PACK.equals(target.pack()) || verdict == FeedbackVerdict.NOT_USEFUL) {
+            throw new IllegalArgumentException("Invalid phrase feedback");
+        }
+        return write(clientId, Reviewer.account(accountId), target, verdict, cleanNote(note), finding);
+    }
+
     private StoredVerdict write(UUID clientId, Reviewer reviewer, FeedbackTarget target, FeedbackVerdict verdict,
                                 String cleaned, FeedbackFindings.Resolved finding) {
         Instant now = clock.instant();

@@ -6,10 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-record PhraseInputTable(List<String> headers, List<DelimitedText.Row> rows) {
+public record PhraseInputTable(List<String> headers, List<DelimitedText.Row> rows) {
     private static final int MAX_COLUMNS = 100;
 
-    static PhraseInputTable read(String text) {
+    public static PhraseInputTable read(String text) {
         var table = DelimitedText.parse(text, DelimitedText.detectDelimiter(text));
         if (table.rows().size() < 2 || table.rows().getFirst().cells().size() > MAX_COLUMNS) {
             throw new IllegalArgumentException("phrase.error.table");
@@ -19,7 +19,7 @@ record PhraseInputTable(List<String> headers, List<DelimitedText.Row> rows) {
         return new PhraseInputTable(headers, rows);
     }
 
-    int guess(boolean volume) {
+    public int guess(boolean volume) {
         for (int i = 0; i < headers.size(); i++) {
             String label = headers.get(i).toLowerCase(Locale.ROOT).replaceAll("[ _-]+", " ");
             if (volume ? label.contains("volume") : label.contains("keyword") || label.contains("phrase")) {
@@ -33,7 +33,7 @@ record PhraseInputTable(List<String> headers, List<DelimitedText.Row> rows) {
         return header == null || headers.indexOf(header) != headers.lastIndexOf(header) ? -1 : headers.indexOf(header);
     }
 
-    List<PhraseInput> values(int phrase, int volume) {
+    public List<PhraseInput> values(int phrase, int volume) {
         if (phrase < 0 || phrase >= headers.size() || volume >= headers.size() || volume < -1 || phrase == volume) {
             throw new IllegalArgumentException("phrase.error.mapping");
         }
