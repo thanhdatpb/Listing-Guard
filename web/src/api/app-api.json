@@ -6,6 +6,62 @@
   },
   "security" : [ ],
   "paths" : {
+    "/app-api/listings/send" : {
+      "post" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "send",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/assign" : {
+      "post" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "assign",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/nav" : {
       "get" : {
         "tags" : [ "app-web-api-controller" ],
@@ -83,10 +139,251 @@
           }
         }
       }
+    },
+    "/app-api/listings" : {
+      "get" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tab",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "owner",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "issue",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingIndexView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/export" : {
+      "get" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "format",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "tsv"
+          }
+        }, {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tab",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "owner",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "issue",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
     "schemas" : {
+      "SendRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }
+      },
+      "AppResponseListingActionResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingActionResult"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Line" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingActionResult" : {
+        "type" : "object",
+        "properties" : {
+          "done" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Line"
+            }
+          }
+        }
+      },
+      "Meta" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "zoneLabel" : {
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AssignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "owner" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "Coded" : {
         "type" : "object",
         "properties" : {
@@ -175,6 +472,9 @@
             "type" : "string"
           },
           "clientDisplayName" : {
+            "type" : "string"
+          },
+          "displayName" : {
             "type" : "string"
           }
         }
@@ -311,22 +611,296 @@
           }
         }
       },
-      "Meta" : {
+      "Account" : {
         "type" : "object",
         "properties" : {
-          "requestId" : {
+          "id" : {
             "type" : "string"
           },
-          "locale" : {
+          "name" : {
             "type" : "string"
           },
-          "timeZone" : {
+          "marketplace" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Action" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
             "type" : "string"
           },
-          "zoneLabel" : {
+          "label" : {
             "type" : "string"
           },
-          "generatedAt" : {
+          "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseListingIndexView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingIndexView"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Bulk" : {
+        "type" : "object",
+        "properties" : {
+          "send" : {
+            "type" : "boolean"
+          },
+          "assign" : {
+            "type" : "boolean"
+          },
+          "export" : {
+            "type" : "boolean"
+          },
+          "assignees" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          }
+        }
+      },
+      "Empty" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Filters" : {
+        "type" : "object",
+        "properties" : {
+          "q" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "issue" : {
+            "type" : "string"
+          },
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          }
+        }
+      },
+      "Header" : {
+        "type" : "object",
+        "properties" : {
+          "subline" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Issue" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Links" : {
+        "type" : "object",
+        "properties" : {
+          "create" : {
+            "type" : "string"
+          },
+          "importFile" : {
+            "type" : "string"
+          },
+          "export" : {
+            "type" : "string"
+          },
+          "sheet" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingIndexView" : {
+        "type" : "object",
+        "properties" : {
+          "project" : {
+            "type" : "string"
+          },
+          "header" : {
+            "$ref" : "#/components/schemas/Header"
+          },
+          "strip" : {
+            "$ref" : "#/components/schemas/Strip"
+          },
+          "tab" : {
+            "type" : "string"
+          },
+          "tabs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StatusTab"
+            }
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/Filters"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Row"
+            }
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/Page"
+          },
+          "bulk" : {
+            "$ref" : "#/components/schemas/Bulk"
+          },
+          "links" : {
+            "$ref" : "#/components/schemas/Links"
+          },
+          "empty" : {
+            "$ref" : "#/components/schemas/Empty"
+          }
+        }
+      },
+      "Option" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Page" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Row" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "variants" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "account" : {
+            "$ref" : "#/components/schemas/Account"
+          },
+          "issue" : {
+            "$ref" : "#/components/schemas/Issue"
+          },
+          "moreIssues" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "updatedAt" : {
+            "type" : "string"
+          },
+          "updatedLabel" : {
+            "type" : "string"
+          },
+          "action" : {
+            "$ref" : "#/components/schemas/Action"
+          }
+        }
+      },
+      "StatusTab" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "Strip" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "action" : {
+            "$ref" : "#/components/schemas/StripLink"
+          }
+        }
+      },
+      "StripLink" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "href" : {
             "type" : "string"
           }
         }

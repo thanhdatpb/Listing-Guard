@@ -1,0 +1,179 @@
+{
+  "data" : {
+    "project" : "00000000-0000-4000-8000-00000000a000",
+    "header" : {
+      "subline" : "1 tài khoản bạn phụ trách"
+    },
+    "strip" : null,
+    "tab" : "ALL",
+    "tabs" : [ {
+      "code" : "ATTENTION",
+      "label" : "Cần xử lý",
+      "count" : 0
+    }, {
+      "code" : "DRAFT",
+      "label" : "Đang soạn",
+      "count" : 2
+    }, {
+      "code" : "REVIEW",
+      "label" : "Chờ duyệt",
+      "count" : 0
+    }, {
+      "code" : "READY",
+      "label" : "Sẵn sàng xuất",
+      "count" : 1
+    }, {
+      "code" : "LIVE",
+      "label" : "Đang bán",
+      "count" : 0
+    }, {
+      "code" : "ALL",
+      "label" : "Tất cả",
+      "count" : 3
+    } ],
+    "filters" : {
+      "q" : "",
+      "account" : "",
+      "owner" : "me",
+      "issue" : "all",
+      "accounts" : [ {
+        "code" : "",
+        "label" : "Mọi tài khoản"
+      }, {
+        "code" : "00000000-0000-4000-8000-0000000a0001",
+        "label" : "Test Shop One · Synthetic Brand"
+      }, {
+        "code" : "00000000-0000-4000-8000-0000000a0002",
+        "label" : "Test Shop Two · Synthetic Brand"
+      } ],
+      "owners" : [ {
+        "code" : "me",
+        "label" : "Tôi phụ trách"
+      }, {
+        "code" : "all",
+        "label" : "Cả project"
+      }, {
+        "code" : "none",
+        "label" : "Chưa có người phụ trách"
+      } ],
+      "issues" : [ {
+        "code" : "all",
+        "label" : "Mọi vấn đề"
+      }, {
+        "code" : "BLOCKED",
+        "label" : "Bị chặn xuất"
+      }, {
+        "code" : "TRADEMARK",
+        "label" : "Trademark"
+      }, {
+        "code" : "MISSING",
+        "label" : "Thiếu cột bắt buộc"
+      }, {
+        "code" : "ERROR",
+        "label" : "Lỗi khác"
+      }, {
+        "code" : "FEEDBACK",
+        "label" : "Có góp ý"
+      }, {
+        "code" : "WATCH",
+        "label" : "Nên xem"
+      } ]
+    },
+    "rows" : [ {
+      "id" : "00000000-0000-4000-8000-0000000b0001",
+      "sku" : "T-001",
+      "title" : "Mug one",
+      "variants" : 1,
+      "account" : {
+        "id" : "00000000-0000-4000-8000-0000000a0001",
+        "name" : "Test Shop One · Synthetic Brand",
+        "marketplace" : "Amazon"
+      },
+      "issue" : null,
+      "moreIssues" : 0,
+      "status" : {
+        "code" : "DRAFT",
+        "label" : "Đang soạn"
+      },
+      "updatedAt" : "2026-12-05T03:00:00Z",
+      "updatedLabel" : "05/12/2026 10:00 (UTC+7)",
+      "action" : {
+        "code" : "EDIT",
+        "label" : "Sửa",
+        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000b0001"
+      }
+    }, {
+      "id" : "00000000-0000-4000-8000-0000000b0003",
+      "sku" : "T-003",
+      "title" : "Mug three",
+      "variants" : 0,
+      "account" : {
+        "id" : "00000000-0000-4000-8000-0000000a0001",
+        "name" : "Test Shop One · Synthetic Brand",
+        "marketplace" : "Amazon"
+      },
+      "issue" : null,
+      "moreIssues" : 0,
+      "status" : {
+        "code" : "DRAFT",
+        "label" : "Đang soạn"
+      },
+      "updatedAt" : "2026-12-05T03:00:00Z",
+      "updatedLabel" : "05/12/2026 10:00 (UTC+7)",
+      "action" : {
+        "code" : "EDIT",
+        "label" : "Sửa",
+        "href" : "/console/workspace/listings/00000000-0000-4000-8000-0000000b0003"
+      }
+    }, {
+      "id" : "00000000-0000-4000-8000-0000000b0006",
+      "sku" : "T-006",
+      "title" : "Ready one",
+      "variants" : 0,
+      "account" : {
+        "id" : "00000000-0000-4000-8000-0000000a0001",
+        "name" : "Test Shop One · Synthetic Brand",
+        "marketplace" : "Amazon"
+      },
+      "issue" : null,
+      "moreIssues" : 0,
+      "status" : {
+        "code" : "READY",
+        "label" : "Sẵn sàng xuất"
+      },
+      "updatedAt" : "2026-12-05T03:00:00Z",
+      "updatedLabel" : "05/12/2026 10:00 (UTC+7)",
+      "action" : {
+        "code" : "EXPORT",
+        "label" : "Xuất",
+        "href" : "/console/workspace/families/export?member=00000000-0000-4000-8000-0000000b0006"
+      }
+    } ],
+    "page" : {
+      "number" : 1,
+      "size" : 50,
+      "totalItems" : 3,
+      "totalPages" : 1
+    },
+    "bulk" : {
+      "send" : true,
+      "assign" : false,
+      "export" : true,
+      "assignees" : [ ]
+    },
+    "links" : {
+      "create" : "/console/workspace/new",
+      "importFile" : null,
+      "export" : "/console/workspace/families/export",
+      "sheet" : "/app-api/listings/export"
+    },
+    "empty" : null
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "vi",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

@@ -55,7 +55,8 @@ main { padding: var(--space-6) clamp(16px, 2.25vw, 32px); }
 .nav-group > a:hover, .nav-group.active > a { color: var(--ink); }
 .nav-group.active { border-color: var(--brand); }
 .nav-group.active > a { font-weight: 600; }
-.badge { border-radius: var(--radius-full); padding: 0 6px; background: var(--brand-subtle); color: var(--brand-text); font-size: 13px; }
+/* a count is information, not an alarm: neutral, never the brand or the danger color */
+.badge { border-radius: var(--radius-full); padding: 0 6px; background: var(--surface-0); border: 1px solid var(--border); color: var(--ink-muted); font-size: 13px; }
 .nav-more, .personal { position: relative; }
 .nav-more > summary, .personal > summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }

@@ -1,10 +1,13 @@
 import { useRef, type ReactNode } from 'react';
-import { Button, Checkbox } from 'react-aria-components';
 import { ActionButton, type Action } from './action';
 import { Tabs } from './Tabs';
 import { Skeleton } from './Skeleton';
 
-export type IndexRow = { id: string; title: string; subtitle: string; image?: string; attention?: string; action: Action };
+export type IndexRow = {
+  id: string; title: string; subtitle: string; image?: string; attention?: ReactNode; action: Action;
+  /** The cells of the extra columns, by column id. */
+  cells?: Readonly<Record<string, ReactNode>>;
+};
 
 type IndexTableProps = {
   label: string;
@@ -16,11 +19,28 @@ type IndexTableProps = {
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   bulkActions: readonly Action[];
+  /** Columns between the listing and what needs attention. */
+  columns?: readonly { id: string; label: string }[];
+  /** Draw a place for the small image of each row, whether the row has one or not. */
+  thumbs?: boolean;
+  allSelected?: boolean;
+  onToggleAll?: () => void;
+  /** A line under the filters, such as how the rows are ordered. */
+  note?: ReactNode;
   page: { index: number; count: number; onChange: (index: number) => void };
   loading?: boolean;
   empty: ReactNode;
-  text: { select: string; selected: (count: number) => string; attention: string; actions: string; previous: string; next: string; loading: string };
+  text: {
+    select: string; selected: (count: number) => string; attention: string; actions: string; previous: string; next: string; loading: string;
+    selectAll?: string; keys?: string;
+  };
 };
+
+// Native controls: the first screen (shell + Listing) stays under 120 KB gzip (ADR-083).
+function Check({ label, checked, onChange }: { label: string; checked?: boolean; onChange: () => void }) {
+  return <input type="checkbox" aria-label={label} checked={checked ?? false} onChange={onChange}
+    className="size-6 cursor-pointer accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />;
+}
 
 export function IndexTable(props: IndexTableProps) {
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -35,11 +55,14 @@ export function IndexTable(props: IndexTableProps) {
         </div>}
         {props.loading ? <div className="my-3"><Skeleton label={text.loading} /></div>
           : rows.length === 0 ? props.empty : <>
-            <p className="my-2 font-mono text-ink-muted">J ↓ · K ↑ · Enter ↵ · X ✓</p>
+            <p className="my-2 flex flex-wrap gap-x-4 text-ink-muted"><span className="font-mono">{text.keys ?? 'J ↓ · K ↑ · Enter ↵ · X ✓'}</span>{props.note}</p>
             <div className="max-w-full overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[36rem] text-left" aria-label={props.label}>
                 <thead><tr>
-                  <th scope="col" className="p-3">{text.select}</th><th scope="col">{props.label}</th>
+                  <th scope="col" className="p-3">{props.onToggleAll
+                    ? <Check label={text.selectAll ?? text.select} checked={props.allSelected} onChange={props.onToggleAll} /> : text.select}</th>
+                  <th scope="col">{props.label}</th>
+                  {props.columns?.map(column => <th scope="col" key={column.id}>{column.label}</th>)}
                   <th scope="col">{text.attention}</th><th scope="col">{text.actions}</th>
                 </tr></thead>
                 <tbody>{rows.map((row, index) => <tr key={row.id} className="border-t border-border" onKeyDown={event => {
@@ -57,19 +80,19 @@ export function IndexTable(props: IndexTableProps) {
                     row.action.run();
                   }
                 }}>
-                  <td className="p-3"><Checkbox aria-label={`${text.select} ${row.title}`} isSelected={props.selected.has(row.id)}
-                    onChange={() => props.onToggle(row.id)} className="inline-flex size-7 items-center justify-center rounded border border-ink-muted data-[selected]:bg-brand data-[selected]:text-on-brand data-[focus-visible]:outline-2 data-[focus-visible]:outline-brand data-[focus-visible]:outline-offset-2">
-                    <span aria-hidden="true">{props.selected.has(row.id) ? '✓' : ''}</span>
-                  </Checkbox></td>
+                  <td className="p-3"><Check label={`${text.select} ${row.title}`} checked={props.selected.has(row.id)} onChange={() => props.onToggle(row.id)} /></td>
                   <th scope="row" className="py-3 pr-3"><span className="flex items-center gap-2">
-                    {row.image && <img src={row.image} alt="" className="size-10 rounded object-cover" />}
+                    {row.image ? <img src={row.image} alt="" className="size-10 rounded object-cover" />
+                      : props.thumbs && <span aria-hidden="true" className="size-10 shrink-0 rounded bg-surface-0" />}
                     <span>{row.title}<span className="block font-normal text-ink-muted">{row.subtitle}</span></span>
                   </span></th>
-                  <td className="pr-3">{row.attention && <span className="rounded-full bg-warning-subtle px-2 py-1 text-warning">△ {row.attention}</span>}</td>
-                  <td className="pr-3"><Button ref={node => {
+                  {props.columns?.map(column => <td className="pr-3" key={column.id}>{row.cells?.[column.id]}</td>)}
+                  <td className="pr-3">{typeof row.attention === 'string'
+                    ? row.attention && <span className="rounded-full bg-warning-subtle px-2 py-1 text-warning">△ {row.attention}</span> : row.attention}</td>
+                  <td className="pr-3"><button type="button" ref={node => {
                     if (node) rowButtons.current.set(row.id, node);
                     else rowButtons.current.delete(row.id);
-                  }} onPress={row.action.run} aria-keyshortcuts="J K Enter X" aria-label={`${row.action.label} ${row.title}`} className="rounded border border-border p-2">{row.action.label}</Button></td>
+                  }} onClick={row.action.run} aria-keyshortcuts="J K Enter X" aria-label={`${row.action.label} ${row.title}`} className="rounded border border-border p-2">{row.action.label}</button></td>
                 </tr>)}</tbody>
               </table>
             </div>

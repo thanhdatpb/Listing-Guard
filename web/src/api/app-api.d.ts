@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/app-api/listings/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/nav": {
         parameters: {
             query?: never;
@@ -52,10 +84,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SendRequest: {
+            ids: string[];
+        };
+        AppResponseListingActionResult: {
+            data: components["schemas"]["ListingActionResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        Line: {
+            id: string;
+            sku: string;
+            text: string;
+        };
+        ListingActionResult: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            rows: number;
+            lines: components["schemas"]["Line"][];
+        };
+        Meta: {
+            requestId: string;
+            locale: string;
+            timeZone: string;
+            zoneLabel: string;
+            generatedAt: string;
+        };
+        AssignRequest: {
+            ids: string[];
+            /** Format: uuid */
+            owner: string;
+        };
         Coded: {
             code: string;
             label: string;
@@ -85,6 +180,7 @@ export interface components {
             };
             locale: string;
             clientDisplayName: string;
+            displayName: string;
         };
         Person: {
             /** Format: uuid */
@@ -133,12 +229,107 @@ export interface components {
             locale: string;
             timeZone: string;
         };
-        Meta: {
-            requestId: string;
-            locale: string;
-            timeZone: string;
-            zoneLabel: string;
-            generatedAt: string;
+        Account: {
+            id: string;
+            name: string;
+            marketplace: string;
+        };
+        Action: {
+            code: string;
+            label: string;
+            href: string;
+        };
+        AppResponseListingIndexView: {
+            data: components["schemas"]["ListingIndexView"];
+            meta: components["schemas"]["Meta"];
+        };
+        Bulk: {
+            send: boolean;
+            assign: boolean;
+            export: boolean;
+            assignees: components["schemas"]["Option"][];
+        };
+        Empty: {
+            code: string;
+        };
+        Filters: {
+            q: string;
+            account: string;
+            owner: string;
+            issue: string;
+            accounts: components["schemas"]["Option"][];
+            owners: components["schemas"]["Option"][];
+            issues: components["schemas"]["Option"][];
+        };
+        Header: {
+            subline: string;
+        };
+        Issue: {
+            code: string;
+            label: string;
+            severity: string;
+        };
+        Links: {
+            create: string;
+            importFile: string;
+            export: string;
+            sheet: string;
+        };
+        ListingIndexView: {
+            project: string;
+            header: components["schemas"]["Header"];
+            strip: components["schemas"]["Strip"];
+            tab: string;
+            tabs: components["schemas"]["StatusTab"][];
+            filters: components["schemas"]["Filters"];
+            rows: components["schemas"]["Row"][];
+            page: components["schemas"]["Page"];
+            bulk: components["schemas"]["Bulk"];
+            links: components["schemas"]["Links"];
+            empty: components["schemas"]["Empty"];
+        };
+        Option: {
+            code: string;
+            label: string;
+        };
+        Page: {
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        Row: {
+            id: string;
+            sku: string;
+            title: string;
+            /** Format: int32 */
+            variants: number;
+            account: components["schemas"]["Account"];
+            issue: components["schemas"]["Issue"];
+            /** Format: int32 */
+            moreIssues: number;
+            status: components["schemas"]["Coded"];
+            updatedAt: string;
+            updatedLabel: string;
+            action: components["schemas"]["Action"];
+        };
+        StatusTab: {
+            code: string;
+            label: string;
+            /** Format: int64 */
+            count: number;
+        };
+        Strip: {
+            text: string;
+            action: components["schemas"]["StripLink"];
+        };
+        StripLink: {
+            label: string;
+            href: string;
         };
     };
     responses: never;
@@ -149,6 +340,54 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingActionResult"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingActionResult"];
+                };
+            };
+        };
+    };
     nav: {
         parameters: {
             query?: {
@@ -211,6 +450,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseMe"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                project?: string;
+                tab?: string;
+                q?: string;
+                account?: string;
+                owner?: string;
+                issue?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingIndexView"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: {
+                format?: string;
+                project?: string;
+                tab?: string;
+                q?: string;
+                account?: string;
+                owner?: string;
+                issue?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

@@ -9,6 +9,7 @@ import { Search } from './Search';
 
 const StyleGuide = lazy(() => import('./screens/styleguide'));
 const Waiting = lazy(() => import('./screens/waiting'));
+const Listings = lazy(() => import('./screens/listings'));
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {
   state = { error: false };
 
@@ -72,10 +73,11 @@ function Address({ href, children, current }: { href: string; children: ReactNod
 
 export function App() {
   const [params] = useSearchParams();
-  const project = params.get('project') ?? 'all';
+  // without a project in the address the server answers with the one this person chose last
+  const project = params.get('project');
   const frame = useQuery({
-    queryKey: ['nav', project],
-    queryFn: ({ signal }) => request<Frame>('/nav?' + new URLSearchParams({ project }), { signal }),
+    queryKey: ['nav', project ?? 'remembered'],
+    queryFn: ({ signal }) => request<Frame>('/nav' + (project ? '?' + new URLSearchParams({ project }) : ''), { signal }),
     placeholderData: previous => previous,
     retry: false,
   });
@@ -110,7 +112,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const screen = groups.flatMap(group => group.tabs ?? [])
     .find(tab => tab.href?.split('?')[0] === localPath);
   const email = nav.viewer?.email ?? '';
-  const personalName = email.split('@')[0];
+  // the initial is that of the name the person goes by, else of the e-mail
+  const personalName = nav.displayName || email.split('@')[0];
   const projects = nav.viewer?.projects ?? [];
 
   return (
@@ -121,9 +124,10 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
           <img width="28" height="28" src="/brand/logo/symbol.svg" alt="" />Listing Guard
         </Link>
         <select className="project" aria-label={t('app.web.project')} value={nav.project} onChange={event => {
+          // the choice is always in the address, 'all' too, so the server keeps it for the next visit
           const next = new URLSearchParams(params);
-          if (event.target.value === 'all') next.delete('project');
-          else next.set('project', event.target.value);
+          next.set('project', event.target.value);
+          next.delete('page');
           setParams(next);
         }}>
           <option value="all">{[nav.clientDisplayName, t('app.web.all')].filter(Boolean).join(' · ')}</option>
@@ -154,7 +158,9 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
         <details className="personal">
           <summary aria-label={t('app.web.personal')}>{personalName.slice(0, 1).toLocaleUpperCase(nav.locale)}</summary>
           <div className="personal-panel">
-            <strong>{email}</strong><span>{nav.roleLabel}</span>
+            <strong>{nav.displayName || email}</strong>
+            {nav.displayName && <span>{email}</span>}
+            <span>{nav.roleLabel}</span>
             <label>{t('app.web.language')}
               <select value={nav.locale} onChange={event => {
                 const next = new URL(window.location.href);
@@ -176,7 +182,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             {pathname === '/' && (nav.home?.startsWith('/app/')
               ? <Navigate replace to={nav.home.slice('/app'.length)} />
               : <ClassicLanding href={nav.home ?? '/console'} />)}
-            {screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {pathname === '/listings' && screen && <Listings t={t} csrf={frame.csrfToken} />}
+            {pathname !== '/listings' && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && !screen && <Status kind="missing" t={t} />}
           </Suspense>

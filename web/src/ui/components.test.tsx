@@ -47,6 +47,8 @@ function enter(element: HTMLElement) {
   element.focus();
   fireEvent.keyDown(element, { key: 'Enter', code: 'Enter' });
   fireEvent.keyUp(element, { key: 'Enter', code: 'Enter' });
+  // a browser turns Enter on a native button into a click; react-aria's own buttons (data-rac) handle the key themselves
+  if (!element.hasAttribute('data-rac')) fireEvent.click(element);
 }
 
 const examples: [string, ReactElement, string, string?][] = [
