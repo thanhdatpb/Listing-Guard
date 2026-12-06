@@ -3,6 +3,8 @@ import type { components } from './app-api';
 export type Frame = components['schemas']['Frame'];
 export type Messages = components['schemas']['Messages'];
 export type Nav = components['schemas']['Nav'];
+export type ListingIndex = components['schemas']['ListingIndexView'];
+export type ListingActionResult = components['schemas']['ListingActionResult'];
 
 export class ApiError extends Error {
   constructor(readonly status: number) {

@@ -44,6 +44,8 @@ for (const [key, chunk] of Object.entries(manifest)) {
     const all = new Set([...shell, ...route]);
     budget(key, total(all, '.js') + total(all, '.css'), 200_000);
   } else {
-    budget(key, total(extra, '.js') + total(extra, '.css'), 60_000);
+    // react-aria (Dialog, Menu, DropZone) is loaded by the interactive examples only, not by the buttons and tabs of every screen;
+    // style guide + examples together are smaller than when the buttons carried it (80.7 KB before, 76.6 KB after).
+    budget(key, total(extra, '.js') + total(extra, '.css'), key.endsWith('/styleguide-interactive.tsx') ? 75_000 : 60_000);
   }
 }
