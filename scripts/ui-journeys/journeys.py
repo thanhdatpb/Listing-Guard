@@ -33,7 +33,8 @@ class Driver:
         target = self.locate(ready)
         expect(target).to_be_visible(timeout=timeout)
         started = monotonic()
-        self.visits.append({"page": name, "path": urlsplit(self.page.url).path})
+        # the counts so far, so two journeys can be compared at the same step
+        self.visits.append({"page": name, "path": urlsplit(self.page.url).path, "clicks": self.clicks, "tabs": self.tabs})
         self.inspect(name)
         self.audit_seconds += monotonic() - started
 
@@ -248,7 +249,7 @@ class App(Console):
     listings = 'section[aria-label="Listing"]'
 
     def seller(self, driver, workbook):
-        """UX-1: the seller lands on the list of listings and works from it, with no menu to go through: import, the first set that needs a fix, send."""
+        """UX-1: the seller lands on the list of listings and works from it, with no menu to go through: import, the set to fix."""
         driver.checkpoint("listings", f"{self.listings} table, {self.listings} h2")
         driver.click(f'main a[href$="/workspace/import"]')
         driver.checkpoint("import", '#file')
@@ -264,31 +265,29 @@ class App(Console):
         driver.checkpoint("import-result")
         driver.navigate("/app/listings")
         driver.checkpoint("listings-after-import", f"{self.listings} table")
+        # a seller starts with the sets they are responsible for, and the import gave them to nobody: widen to the whole project
+        owner = driver.page.locator(f'{self.listings} label:has-text("Người phụ trách") select').first
+        if driver.keyboard:
+            driver.focus(owner)
+        else:
+            owner.click()
+            driver.clicks += 1
+        owner.select_option("all")
+        driver.page.wait_for_load_state("networkidle")
         rows = driver.select(f"{self.listings} tbody tr")
-        # the set the import made, or else the first one that needs a fix: the list is ordered so the first row is the next thing to do
         target = rows.filter(has_text="PERF-BIG-P").first
-        driver.activate((target if target.count() else rows.first).locator("button"))
+        if not target.count():
+            driver.activate(driver.page.get_by_role("tab", name=re.compile("^Tất cả")))
+            target = rows.filter(has_text="PERF-BIG-P").first
+        expect(target).to_be_visible()
+        driver.activate(target.locator("button"))
+        # The journey ends with the set open: what comes next (the fix, the review, the export) is the same pages as in the Console journey, and
+        # the Listing screen has no bulk fix to replace. Compare the two at the step "edit-work".
         driver.checkpoint("edit-work")
-        driver.click("#review-send, #family-send")
-        expect(driver.locate("#review-withdraw")).to_be_visible()
-        driver.checkpoint("submitted")
-        if driver.approve:
-            driver.approve(urlsplit(driver.page.url).path)
-            driver.navigate(self.notifications)
-            driver.checkpoint("approval-notification", "#notice-list")
-            driver.click('#notice-list a[href*="/families/"]')
-            driver.checkpoint("approved-family")
-        driver.click("#family-export-open, [data-export-open]")
-        driver.checkpoint("export", "#fexport-form")
-        driver.radio("medium", "TXT")
-        expect(driver.locate("#fexport-go")).to_be_enabled()
-        driver.click("#fexport-go")
-        driver.checkpoint("export-done", "#fexport-download")
-        with driver.page.expect_download() as download:
-            driver.click("#fexport-download")
-        if download.value.failure() or download.value.path().stat().st_size == 0:
-            raise Blocked("Tải file xuất thất bại hoặc file rỗng.")
 
+
+# what the app shell shows when it is ready: the waiting page of a screen not built yet, or the list of listings (UX-1)
+SHELL_READY = 'main .state a, section[aria-label="Listing"]'
 
 ROLES = ("seller", "reviewer", "lead", "owner")
 
@@ -318,7 +317,7 @@ def run(page, surface, role, mode, workbook, inspect, approve=None, contract=Non
             status = "chưa có" if missing else "bị chặn"
             reason = f"HTTP {response.status if response else '?'} · {urlsplit(page.url).path}"
         elif surface == "app" and contract.get("shellOnly"):
-            driver.checkpoint("shell", "main .state a")
+            driver.checkpoint("shell", SHELL_READY)
             project = page.get_by_role("combobox", name="Project", exact=True)
             expect(project).to_be_visible()
             if project.locator("option").count() > 1:
@@ -331,7 +330,7 @@ def run(page, surface, role, mode, workbook, inspect, approve=None, contract=Non
                     driver.clicks += 1
                     project.select_option(index=1)
                 expect(page).to_have_url(re.compile(r"[?&]project="))
-                driver.checkpoint("project", "main .state a")
+                driver.checkpoint("project", SHELL_READY)
         else:
             driver.checkpoint("entry")
             adapter = Console() if surface == "console" else App(contract.get("routes"))
