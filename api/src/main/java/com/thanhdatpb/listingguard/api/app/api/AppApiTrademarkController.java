@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
 import com.thanhdatpb.listingguard.api.workspace.alerts.AlertActions.AlertException;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -37,9 +38,11 @@ import org.springframework.web.bind.annotation.RestController;
 @AppNavEnabled
 class AppApiTrademarkController {
 
+    @Schema(name = "TrademarkReportRequest")
     record ReportRequest(List<UUID> ids, String reason) {
     }
 
+    @Schema(name = "TrademarkEmailRequest")
     record EmailRequest(boolean enabled) {
     }
 

@@ -234,8 +234,9 @@ public class TrademarkScreen {
         String dataDate = date == null ? null : messages.date(date);
         Header header = new Header(subline(locale, dataDate, liveListings), dataDate, liveListings, audits.emailEnabled(viewer.clientId(), viewer.accountId()));
         Empty empty = !marks.isEmpty() ? null : !ready
-                ? new Empty("NO_CATALOG", messages.get(locale, "app.trademark.nocatalog"), messages.get(locale, "app.trademark.nocatalog.detail"))
-                : new Empty("TAB", messages.get(locale, "app.trademark.empty." + tab.toLowerCase(Locale.ROOT)), messages.get(locale, "app.trademark.empty.detail"));
+                ? new Empty("NO_CATALOG", messages.get(locale, "app.trademark.nocatalog"), messages.get(locale, "app.trademark.nocatalog.detail"),
+                        viewer.admin() ? new Coded("/console/readiness", messages.get(locale, "app.trademark.nocatalog.action")) : null)
+                : new Empty("TAB", messages.get(locale, "app.trademark.empty." + tab.toLowerCase(Locale.ROOT)), messages.get(locale, "app.trademark.empty.detail"), null);
         return new Data(project == null || project.isBlank() ? "all" : project, tab, header, ready, tabs, marks, Math.max(0, ordered.size() - MAX_MARKS), empty,
                 new Can(lead, true), new Links("/app-api/trademark/export", "/app-api/listings/assign", "/app-api/trademark/report", "/app-api/trademark/email"));
     }
@@ -243,9 +244,9 @@ public class TrademarkScreen {
     private String subline(Locale locale, String dataDate, long live) {
         StringBuilder text = new StringBuilder(messages.get(locale, "app.trademark.sub.base"));
         if (dataDate != null) {
-            text.append(messages.get(locale, "app.trademark.sub.date", dataDate));
+            text.append(" · ").append(messages.get(locale, "app.trademark.sub.date", dataDate));
         }
-        return text.append(messages.get(locale, "app.trademark.sub.live", live)).toString();
+        return text.append(" · ").append(messages.get(locale, "app.trademark.sub.live", live)).toString();
     }
 
     /** On sale first, then the most severe, the most rows, and the name; the closed tabs by the latest. */

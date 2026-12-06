@@ -6,6 +6,62 @@
   },
   "security" : [ ],
   "paths" : {
+    "/app-api/trademark/report" : {
+      "post" : {
+        "tags" : [ "app-api-trademark-controller" ],
+        "operationId" : "report",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrademarkReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrademarkReportResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/trademark/email" : {
+      "post" : {
+        "tags" : [ "app-api-trademark-controller" ],
+        "operationId" : "email",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrademarkEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrademarkEmailRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/send" : {
       "post" : {
         "tags" : [ "app-api-listings-controller" ],
@@ -55,6 +111,169 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseListingActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/keywords" : {
+      "get" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "context",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseKeywordCheckContext"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "run",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KeywordRunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseKeywordCheckResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/keywords/{id}/report" : {
+      "post" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "report_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KeywordReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseKeywordCheckReported"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/trademark" : {
+      "get" : {
+        "tags" : [ "app-api-trademark-controller" ],
+        "operationId" : "view",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tab",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrademarkData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/trademark/export" : {
+      "get" : {
+        "tags" : [ "app-api-trademark-controller" ],
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "format",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "tsv"
+          }
+        }, {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tab",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "mark",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -222,7 +441,7 @@
     "/app-api/listings/export" : {
       "get" : {
         "tags" : [ "app-api-listings-controller" ],
-        "operationId" : "export",
+        "operationId" : "export_1",
         "parameters" : [ {
           "name" : "format",
           "in" : "query",
@@ -288,10 +507,132 @@
           }
         }
       }
+    },
+    "/app-api/check/keywords/{id}/sheet" : {
+      "get" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "sheet",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "format",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "tsv"
+          }
+        }, {
+          "name" : "group",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
     "schemas" : {
+      "TrademarkReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseTrademarkReportResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrademarkReportResult"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Meta" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "zoneLabel" : {
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrademarkReportResult" : {
+        "type" : "object",
+        "properties" : {
+          "asked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "refused" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "TrademarkEmailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseTrademarkEmailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrademarkEmailRequest"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
       "SendRequest" : {
         "type" : "object",
         "properties" : {
@@ -348,26 +689,6 @@
           }
         }
       },
-      "Meta" : {
-        "type" : "object",
-        "properties" : {
-          "requestId" : {
-            "type" : "string"
-          },
-          "locale" : {
-            "type" : "string"
-          },
-          "timeZone" : {
-            "type" : "string"
-          },
-          "zoneLabel" : {
-            "type" : "string"
-          },
-          "generatedAt" : {
-            "type" : "string"
-          }
-        }
-      },
       "AssignRequest" : {
         "type" : "object",
         "properties" : {
@@ -384,6 +705,179 @@
           }
         }
       },
+      "KeywordRunRequest" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseKeywordCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/KeywordCheckResult"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "KeywordCheckGroup" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckLine"
+            }
+          }
+        }
+      },
+      "KeywordCheckLine" : {
+        "type" : "object",
+        "properties" : {
+          "phrase" : {
+            "type" : "string"
+          },
+          "volume" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "match" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          },
+          "finding" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "unchecked" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "KeywordCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "catalogDate" : {
+            "type" : [ "string", "null" ]
+          },
+          "complete" : {
+            "type" : "boolean"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/KeywordCheckSummary"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckGroup"
+            }
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "report" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KeywordCheckSummary" : {
+        "type" : "object",
+        "properties" : {
+          "phrases" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "duplicates" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dropped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fuzzySkipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "KeywordReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseKeywordCheckReported" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/KeywordCheckReported"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "KeywordCheckReported" : {
+        "type" : "object",
+        "properties" : {
+          "saved" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseTrademarkData" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrademarkData"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
       "Coded" : {
         "type" : "object",
         "properties" : {
@@ -392,6 +886,281 @@
           },
           "label" : {
             "type" : "string"
+          }
+        }
+      },
+      "TrademarkCan" : {
+        "type" : "object",
+        "properties" : {
+          "lead" : {
+            "type" : "boolean"
+          },
+          "toggleEmail" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TrademarkData" : {
+        "type" : "object",
+        "properties" : {
+          "project" : {
+            "type" : "string"
+          },
+          "tab" : {
+            "type" : "string"
+          },
+          "header" : {
+            "$ref" : "#/components/schemas/TrademarkHeader"
+          },
+          "catalogReady" : {
+            "type" : "boolean"
+          },
+          "tabs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkTab"
+            }
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkMark"
+            }
+          },
+          "moreMarks" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "$ref" : "#/components/schemas/TrademarkEmpty"
+          },
+          "can" : {
+            "$ref" : "#/components/schemas/TrademarkCan"
+          },
+          "links" : {
+            "$ref" : "#/components/schemas/TrademarkLinks"
+          }
+        }
+      },
+      "TrademarkEmpty" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Coded"
+          }
+        }
+      },
+      "TrademarkFix" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "TrademarkHeader" : {
+        "type" : "object",
+        "properties" : {
+          "subline" : {
+            "type" : "string"
+          },
+          "dataDate" : {
+            "type" : [ "string", "null" ]
+          },
+          "liveListings" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "emailDigest" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TrademarkLinks" : {
+        "type" : "object",
+        "properties" : {
+          "sheet" : {
+            "type" : "string"
+          },
+          "assign" : {
+            "type" : "string"
+          },
+          "report" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrademarkMark" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "projectName" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : [ "string", "null" ]
+          },
+          "usptoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "listings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "live" : {
+            "type" : "boolean"
+          },
+          "list" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkRow"
+            }
+          },
+          "moreRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fix" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/TrademarkFix"
+          },
+          "alertIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "canReport" : {
+            "type" : "boolean"
+          },
+          "assignees" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkOption"
+            }
+          }
+        }
+      },
+      "TrademarkOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrademarkRow" : {
+        "type" : "object",
+        "properties" : {
+          "alertId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "image" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "live" : {
+            "type" : "boolean"
+          },
+          "hint" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : [ "string", "null" ]
+          },
+          "ownerId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "rootId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "asked" : {
+            "type" : "boolean"
+          },
+          "canReport" : {
+            "type" : "boolean"
+          },
+          "closedNote" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "TrademarkTab" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -901,6 +1670,61 @@
             "type" : "string"
           },
           "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseKeywordCheckContext" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/KeywordCheckContext"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "KeywordCheckContext" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          },
+          "maxPhrases" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "productTypes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckOption"
+            }
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "marketplaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckOption"
+            }
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "runLink" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KeywordCheckOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
             "type" : "string"
           }
         }

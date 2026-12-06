@@ -14,6 +14,7 @@ public final class KeywordCheckView {
     private KeywordCheckView() {
     }
 
+    @Schema(name = "KeywordCheckOption")
     public record Option(String code, String label) {
     }
 
@@ -21,6 +22,7 @@ public final class KeywordCheckView {
      * What the form needs. {@code state} is {@code READY}, or why the check cannot run: {@code DISABLED} (the feature is off in this deployment) or
      * {@code NO_CATALOG} (no catalog and no watchlist to check against: every answer would be "unchecked", never "usable").
      */
+    @Schema(name = "KeywordCheckContext")
     public record Context(String state, int maxPhrases, List<Option> productTypes, String productType, List<Option> marketplaces, String marketplace,
                           String runLink) {
 
@@ -32,11 +34,13 @@ public final class KeywordCheckView {
 
     /** One phrase. A usable phrase carries only the words and the volume. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(name = "KeywordCheckLine")
     public record Line(String phrase, @Schema(nullable = true) Long volume, @Schema(nullable = true) String match, @Schema(nullable = true) String reason,
                        @Schema(nullable = true) String url, @Schema(nullable = true) Integer finding, boolean unchecked) {
     }
 
     /** {@code code} is {@code BLOCK} (Không dùng), {@code REVIEW} (Cần xem: also what could not be checked in full) or {@code CLEAR} (Dùng được). */
+    @Schema(name = "KeywordCheckGroup")
     public record Group(String code, String label, int count, List<Line> rows) {
 
         public Group {
@@ -44,10 +48,12 @@ public final class KeywordCheckView {
         }
     }
 
+    @Schema(name = "KeywordCheckSummary")
     public record Summary(int phrases, int duplicates, int dropped, int fuzzySkipped) {
     }
 
     /** {@code id} names the result for 59 minutes, for its sheets and the "Báo nhầm"; nothing else of it is kept. */
+    @Schema(name = "KeywordCheckResult")
     public record Result(UUID id, String marketplace, @Schema(nullable = true) String catalogDate, boolean complete, String disclaimer, Summary summary,
                          List<Group> groups, String sheet, String report) {
 
@@ -57,6 +63,7 @@ public final class KeywordCheckView {
     }
 
     /** What a "Báo nhầm" did. */
+    @Schema(name = "KeywordCheckReported")
     public record Reported(boolean saved) {
     }
 }

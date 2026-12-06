@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException;
 import com.thanhdatpb.listingguard.api.plan.QuotaExceededException;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.api.web.Problems;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -44,9 +45,11 @@ import org.springframework.web.bind.annotation.RestController;
 @AppNavEnabled
 class AppApiCheckController {
 
+    @Schema(name = "KeywordRunRequest")
     record RunRequest(String data, String marketplace, String productType) {
     }
 
+    @Schema(name = "KeywordReportRequest")
     record ReportRequest(int position, String reason) {
     }
 

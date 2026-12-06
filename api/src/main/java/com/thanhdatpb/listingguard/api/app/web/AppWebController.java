@@ -62,6 +62,11 @@ class AppWebController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
         }
+        if ("/keywords".equals(path)) {
+            // the old name of the keyword check: its tab in "Kiểm nhanh" (ADR-086)
+            String query = request.getQueryString();
+            return "redirect:/app/check/keywords" + (query == null ? "" : "?" + query);
+        }
         var route = AppWebRoutes.forPath(path);
         if (route != null && !route.enabled(environment)) {
             var project = NavQuery.of(request.getParameter("project")).project();

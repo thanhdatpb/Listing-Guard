@@ -10,6 +10,8 @@ import { Search } from './Search';
 const StyleGuide = lazy(() => import('./screens/styleguide'));
 const Waiting = lazy(() => import('./screens/waiting'));
 const Listings = lazy(() => import('./screens/listings'));
+const Trademark = lazy(() => import('./screens/trademark'));
+const Check = lazy(() => import('./screens/check'));
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {
   state = { error: false };
 
@@ -109,8 +111,14 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const localPath = '/app' + pathname;
-  const screen = groups.flatMap(group => group.tabs ?? [])
-    .find(tab => tab.href?.split('?')[0] === localPath);
+  // a screen owns its address and the addresses under it (the tabs of "Kiểm nhanh")
+  const onPath = (href?: string) => {
+    const base = href?.split('?')[0];
+    return !!base && (localPath === base || localPath.startsWith(base + '/'));
+  };
+  const screen = groups.flatMap(group => group.tabs ?? []).find(tab => onPath(tab.href));
+  // the addresses that have a screen of their own; every other entry of the menu waits for its screen with a link to the classic page
+  const screens = ['/listings', '/trademark', '/check', '/check/keywords'];
   const email = nav.viewer?.email ?? '';
   // the initial is that of the name the person goes by, else of the e-mail
   const personalName = nav.displayName || email.split('@')[0];
@@ -138,7 +146,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             const tabs = group.tabs ?? [];
             const first = tabs[0];
             if (!first?.href) return null;
-            const current = tabs.some(tab => tab.href?.split('?')[0] === localPath);
+            const current = tabs.some(tab => onPath(tab.href));
             return (
               <div key={group.item?.code} className={current ? 'nav-group active' : 'nav-group'}>
                 <Address href={first.href} current={screen === first}>{group.item?.label}
@@ -183,9 +191,12 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               ? <Navigate replace to={nav.home.slice('/app'.length)} />
               : <ClassicLanding href={nav.home ?? '/console'} />)}
             {pathname === '/listings' && screen && <Listings t={t} csrf={frame.csrfToken} />}
-            {pathname !== '/listings' && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {pathname === '/trademark' && screen && <Trademark t={t} csrf={frame.csrfToken} />}
+            {(pathname === '/check' || pathname === '/check/keywords') && screen && <Check t={t} csrf={frame.csrfToken} />}
+            {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
+            {!screens.includes(pathname) && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
-            {pathname !== '/' && pathname !== '/_styleguide' && !screen && <Status kind="missing" t={t} />}
+            {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && <Status kind="missing" t={t} />}
           </Suspense>
         </ErrorBoundary>
       </main>

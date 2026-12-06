@@ -29,7 +29,11 @@ import org.springframework.web.context.request.RequestContextHolder;
         "listing-guard.app.web.enabled=true",
         "listing-guard.app.web.export-openapi=true",
         "listing-guard.app.import.enabled=false",
-        "listing-guard.workspace.listing-review.enabled=true"
+        "listing-guard.workspace.listing-review.enabled=true",
+        "listing-guard.workspace.alerts.mode=project",
+        "listing-guard.phrase-screening.enabled=true",
+        "listing-guard.app.trademark.enabled=true",
+        "listing-guard.app.quick-check.enabled=true"
 })
 class AppWebIntegrationTest extends AppApiTestBase {
 
@@ -197,7 +201,8 @@ class AppWebIntegrationTest extends AppApiTestBase {
         var spec = body(response);
         assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages", "/app-api/listings", "/app-api/listings/export",
-                        "/app-api/listings/send", "/app-api/listings/assign");
+                        "/app-api/listings/send", "/app-api/listings/assign", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
+                        "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report");
         // the pretty printer ends its lines as the system does; the committed file is compared with "\n"
         String generated = (json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n").replace("\r\n", "\n");
         Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");
