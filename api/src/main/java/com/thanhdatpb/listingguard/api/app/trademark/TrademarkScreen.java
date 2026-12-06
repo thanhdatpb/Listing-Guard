@@ -348,7 +348,7 @@ public class TrademarkScreen {
         String note = switch (line.status()) {
             case FIXED -> messages.get(locale, line.note() != null && line.note().startsWith("mark_ended") ? "app.trademark.closed.ended" : "app.trademark.closed.fixed");
             case ACCEPTED -> messages.get(locale, "app.trademark.closed.accepted");
-            case FALSE_POSITIVE -> messages.get(locale, "app.trademark.closed.false_positive");
+            case FALSE_POSITIVE -> messages.get(locale, "app.trademark.closed.rejected");
             default -> null;
         };
         return new Row(line.id(), line.listingId(), line.sku(), line.title(), place, image, new Coded(status,

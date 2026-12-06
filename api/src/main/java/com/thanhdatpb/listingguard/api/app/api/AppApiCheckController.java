@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -55,16 +55,17 @@ class AppApiCheckController {
 
     private final AppApiSupport support;
     private final ObjectProvider<KeywordCheckScreen> screens;
-    private final Environment environment;
+    private final boolean flag;
 
-    AppApiCheckController(AppApiSupport support, ObjectProvider<KeywordCheckScreen> screens, Environment environment) {
+    AppApiCheckController(AppApiSupport support, ObjectProvider<KeywordCheckScreen> screens,
+            @Value("${listing-guard.app.quick-check.enabled:false}") boolean flag) {
         this.support = support;
         this.screens = screens;
-        this.environment = environment;
+        this.flag = flag;
     }
 
     private boolean flag() {
-        return environment.getProperty("listing-guard.app.quick-check.enabled", Boolean.class, false);
+        return flag;
     }
 
     private KeywordCheckScreen screen() {

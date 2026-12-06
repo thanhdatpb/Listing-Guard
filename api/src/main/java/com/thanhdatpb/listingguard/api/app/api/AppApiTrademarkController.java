@@ -38,6 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 @AppNavEnabled
 class AppApiTrademarkController {
 
+    private static final String EXPORT_FILE = "trademark-marks.csv";
+
     @Schema(name = "TrademarkReportRequest")
     record ReportRequest(List<UUID> ids, String reason) {
     }
@@ -84,7 +86,7 @@ class AppApiTrademarkController {
         ResponseEntity.BodyBuilder response = ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(csv ? "text/csv;charset=UTF-8" : "text/tab-separated-values;charset=UTF-8"));
         if (csv) {
-            response.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("trademark.csv").build().toString());
+            response.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(EXPORT_FILE).build().toString());
         }
         return response.body(body);
     }
