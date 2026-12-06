@@ -54,6 +54,13 @@ Docker build đóng gói tài nguyên frontend trong JAR của module `web`. Ả
    và gửi thao tác. Ngân sách gzip là 120 KB JS và 25 KB CSS cho khung + Listing, 60 KB thêm
    cho mỗi route khác, 200 KB tổng cho sửa listing. JSON < 150 KB và ≤ 15 câu SQL mỗi request.
 
+## Màn Listing
+
+[ADR-085](adr/ADR-085-listing-index-screen.md): `/app/listings`, `GET /app-api/listings` (cùng `/export`, `/send`, `/assign`), cờ riêng
+`LISTING_GUARD_APP_LISTINGS_ENABLED` (mặc định bật cùng cờ chung; `false` đưa người dùng về `/console/workspace`). Khung + Listing đo 106,5 KB JS và
+5,5 KB CSS gzip. Để giữ trong 120 KB, `ActionButton`, `Tabs` và ô chọn của `IndexTable` là phần tử gốc (`<button>`, `role="tab"`, `<input type="checkbox">`);
+React Aria chỉ vào Dialog, Menu, DropZone và VariantGrid. Màn mới không nhập `react-aria-components` trên đường mở đầu của khung hoặc của Listing.
+
 Sửa token gốc trong `docs/design/tokens.json`, cập nhật CSS thương hiệu theo hướng dẫn Design System
 và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
 
