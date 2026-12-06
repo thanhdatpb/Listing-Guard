@@ -84,6 +84,7 @@ export interface components {
                 [key: string]: boolean;
             };
             locale: string;
+            clientDisplayName: string;
         };
         Person: {
             /** Format: uuid */

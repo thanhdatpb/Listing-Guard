@@ -126,7 +126,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
           else next.set('project', event.target.value);
           setParams(next);
         }}>
-          <option value="all">{t('app.web.all')}</option>
+          <option value="all">{[nav.clientDisplayName, t('app.web.all')].filter(Boolean).join(' · ')}</option>
           {projects.filter(project => project.enabled).map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
         </select>
         <nav className="nav" aria-label={t('app.web.navigation')}>

@@ -233,7 +233,7 @@ docker compose --profile prod --profile admin run --rm -v /tmp/projects.csv:/dat
 docker compose --profile prod up -d --no-deps api
 ```
 
-Rồi thêm email vào policy Allow trên Cloudflare. Kiểm: `admin account list acme`. Gán **ADMIN**, không gán OWNER (xem [Lỗi đã biết](#13-lỗi-đã-biết)).
+Rồi thêm email vào policy Allow trên Cloudflare. Kiểm: `admin account list acme`. Dùng **ADMIN** cho tác vụ quản trị và **OWNER** cho người theo dõi tổng quan project (xem [mục 13](#13-lỗi-đã-biết)).
 Gmail bỏ qua phần `+...`: `<tên>+pilot@gmail.com` là một tài khoản riêng trong Listing Guard nhưng mã PIN của Access về hộp thư `<tên>@gmail.com`.
 
 **Xoá:** gỡ email khỏi `.env` và policy Access, xoá tài khoản (`DELETE FROM account WHERE email = 'seller1@example.com';`, khoá ngoại như
@@ -290,31 +290,18 @@ python3 -I scripts/build-common-words.py ~/lg-words/scowl-2020.12.07.tar.gz cata
 sha256sum catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
 ```
 
-Lệnh tài liệu ghi là `admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt`, nhưng hiện **báo `Unknown command`**
-([Lỗi đã biết](#13-lỗi-đã-biết)). Cách làm tạm, sau khi backup (`./deploy/oracle/backup.sh`), nạp đúng như `CommonWordList.load`
-(một giao dịch, chỉ khi bảng còn trống):
+Nạp danh sách bằng lệnh quản trị. Lệnh đối chiếu SHA-256 với ruleset và chỉ ghi khi bảng còn trống.
+Chạy lại với cùng danh sách sẽ báo đã nạp.
 
 ```bash
-F=catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
-{ cat <<'SQL'
-\set ON_ERROR_STOP on
-BEGIN;
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM common_english_words) THEN RAISE EXCEPTION 'common_english_words is not empty'; END IF; END $$;
-CREATE TEMP TABLE w (word varchar) ON COMMIT DROP;
-COPY w (word) FROM STDIN;
-SQL
-  cat "$F"; printf '\\.\n'
-  cat <<'SQL'
-INSERT INTO common_english_words (list_version, word) SELECT 'scowl-2020.12.07-s20-min5', word FROM w;
-SELECT count(*) FROM common_english_words;   -- phải là 9665
-COMMIT;
-SQL
-} | docker compose --profile prod exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose --profile prod --profile admin run --rm \
+  -v "$PWD/catalogs/raw/common-words:/words:ro" \
+  admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt
 ```
 
 **Bật ADR-082:** thêm `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true` vào `.env`, `docker compose --profile prod up -d --no-deps api`.
 API kiểm SHA của danh sách lúc khởi động (sai thì không lên, xem log); lên được thì trademark check dùng ruleset `trademark-risk-2026-12b`.
-Gỡ: đặt cờ `false`, tạo lại API, rồi `DELETE FROM common_english_words WHERE list_version='scowl-2020.12.07-s20-min5';`.
+Gỡ: đặt cờ `false` rồi tạo lại API.
 
 Tác dụng đo được trên 20 listing (catalog HF):
 
@@ -378,7 +365,7 @@ Tác dụng đo được trên 20 listing (catalog HF):
 | Mọi trang `/console` trả 404 | Tài khoản thuộc client demo nhưng `LISTING_GUARD_DEMO_ENABLED=false` ([mục 8](#8-dữ-liệu-demo-hoặc-dữ-liệu-rỗng)). |
 | `lg-update.sh` báo repo có thay đổi | Có file đã track bị sửa (thường là `catalogs/manifest.yaml`). Đưa thay đổi ra ngoài repo ([mục 9](#9-catalog-trademark)), rồi `git checkout -- <file>`. |
 | Trademark check trả 503 | `TRADEMARK_CATALOG_VERSION` trống hoặc sai tên version ([mục 9](#9-catalog-trademark)). |
-| Console báo "Không mở được trang này" kèm mã yêu cầu, log API không có gì | Là 403 hoặc 404, không được ghi log ([mục 13](#13-lỗi-đã-biết)). Kiểm vai trò (`admin account list <client>`): không dùng OWNER. Cần biết nguyên nhân thì bật log debug tạm ([12a](#12a-log-debug-tạm)). |
+| Console báo “Không mở được trang này” | Tìm “Mã yêu cầu” trong log API theo [mục 13](#13-lỗi-đã-biết). |
 
 ### 12a. Log debug tạm
 
@@ -410,10 +397,23 @@ docker inspect listing-guard-api-1 --format '{{range .Config.Env}}{{println .}}{
 
 ## 13. Lỗi đã biết
 
-Lỗi của repo tại `main` lúc viết; chưa sửa trong code.
+Các mục dưới đây ghi lại thay đổi sau lần kiểm tra trên VPS ngày 05/12/2026.
 
-| Lỗi | Hậu quả | Cách làm tạm / đề xuất sửa |
-|---|---|---|
-| Tài khoản vai trò **OWNER** bị chặn ở trang đầu | Đăng nhập qua Access được, nhưng `/console/` hiện "Không mở được trang này" (403/404). OWNER không đi trang chủ như ADMIN mà được chuyển sang trang theo vai trò; nguyên nhân chính xác chưa xác nhận. OWNER cũng không tạo được tài khoản bán hay template (`WorkspaceAccess.canManage` chỉ cho ADMIN). | Dùng ADMIN: `admin account role <email> ADMIN`. Đề xuất: tìm trang trả 403/404 cho OWNER bằng log debug ([12a](#12a-log-debug-tạm)) và thêm test cho trang đầu của OWNER. |
-| Lỗi **403/404 không được ghi log** | `ApiExceptionHandler` trả trang lỗi kèm mã yêu cầu nhưng không ghi dòng nào; tìm mã yêu cầu trong log không thấy. | Bật log debug tạm ([12a](#12a-log-debug-tạm)). Đề xuất: ghi một dòng `WARN`/`INFO` có mã yêu cầu, phương thức, đường dẫn và trạng thái (không ghi nội dung listing) cho mọi 4xx của `/console`. |
-| **`admin catalog common-words` chưa được nối** | Báo `Unknown command` dù Usage và `CatalogAdminCommands` có lệnh này: `AdminCommands.java` chỉ chuyển tiếp `catalog list`, `catalog activate`, `catalog rollback`. | Nạp bằng SQL ([9a](#9a-danh-sách-từ-thông-thường-và-adr-082)). Đề xuất: thêm `"catalog common-words"` vào nhánh `case` đó, kèm test. |
+| Lỗi | Cách xử lý hiện tại |
+|---|---|
+| Trang mở đầu cho OWNER | Trong chế độ workspace, OWNER mở Bảng điều hành khi tính năng này đã bật và client có project. Khi bảng chưa bật hoặc chưa có project, OWNER mở danh sách project. Trang mở đầu chỉ trình bày thông tin tổng quan. |
+| Thiếu log 403/404 | `/console` và `/app-api` ghi WARN cho 403 và INFO cho 404. Tra theo mã yêu cầu. Log ghi phương thức, mẫu đường dẫn, mã tài khoản, vai trò và lý do ngắn. Đường dẫn chưa khớp route hiện dưới dạng `{unmapped}`. |
+| Lệnh nạp từ thông thường báo `Unknown command` | Dùng lệnh chuẩn ở [mục 9a](#9a-danh-sách-từ-thông-thường-và-adr-082). |
+| Tên client chỉ là slug | V81 thêm `client.display_name` và lấy slug làm giá trị ban đầu. Console và ô chọn project của `/app` dùng tên hiển thị. |
+| Chân menu hiện tên client ở dòng đầu | V82 thêm tên tùy chọn cho tài khoản. Dòng đầu dùng tên tài khoản, hoặc email nếu chưa có tên. Dòng phụ dùng tên client. Khi chuyển sang đăng nhập Google qua Cloudflare Access, một thay đổi sau có thể lấy tên tài khoản từ danh tính Access. |
+
+Sau khi cập nhật, đặt tên hiển thị cho client `happyc` và tra log bằng mã trên trang lỗi.
+
+```bash
+~/lg-update.sh main
+curl -fsS http://127.0.0.1:18080/health   # đổi theo API_PORT nếu cần
+docker compose --profile prod --profile admin run --rm admin client display-name happyc "HappyC"
+docker compose --profile prod logs --since 10m api | grep -F 'requestId=<Mã yêu cầu>'
+```
+
+Nếu bật `/app` lần đầu để kiểm ô chọn project, dùng các cờ và đường dẫn Cloudflare Access trong [hướng dẫn frontend](frontend.md#bật-trên-vps-demo). Sau đó đăng nhập với vai OWNER và mở `/console/` để kiểm trang mở đầu.

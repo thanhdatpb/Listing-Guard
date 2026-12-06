@@ -35,6 +35,8 @@ public class CommonWordList {
         this.transactions = transactions;
     }
 
+    public record LoadResult(int words, boolean inserted) { }
+
     /** The stored words of a list version; empty when it was never loaded. */
     public Set<String> stored(String listVersion) {
         return new LinkedHashSet<>(jdbc.queryForList(
@@ -44,10 +46,10 @@ public class CommonWordList {
     /**
      * Stores the list a ruleset names, from a local file of one word a line.
      *
-     * @return the number of words of the list
+     * @return the number of words and whether the list was inserted
      * @throws IllegalArgumentException when the file is not that list, or a word is not in the catalog's match form
      */
-    public int load(Path file, TrademarkRuleset ruleset) {
+    public LoadResult load(Path file, TrademarkRuleset ruleset) {
         NoiseReduction noise = ruleset.noise();
         if (!noise.declared()) {
             throw new IllegalArgumentException("The ruleset " + ruleset.version() + " has no noise_reduction section.");
@@ -69,18 +71,20 @@ public class CommonWordList {
         if (!NoiseReduction.sha256Of(new LinkedHashSet<>(words)).equals(found)) {
             throw new IllegalArgumentException("The list is not sorted, repeats a word or does not end each line with LF.");
         }
-        transactions.executeWithoutResult(status -> {
-            if (stored(noise.listVersion()).isEmpty()) {
-                List<Object[]> rows = new ArrayList<>(words.size());
-                words.forEach(word -> rows.add(new Object[] {noise.listVersion(), word}));
-                jdbc.batchUpdate("INSERT INTO common_english_words (list_version, word) VALUES (?, ?)", rows);
+        return transactions.execute(status -> {
+            jdbc.execute("LOCK TABLE common_english_words IN SHARE ROW EXCLUSIVE MODE");
+            if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM common_english_words)", Boolean.class))) {
+                if (!NoiseReduction.sha256Of(stored(noise.listVersion())).equals(found)) {
+                    throw new IllegalArgumentException("The common_english_words table already contains data and does not match "
+                            + noise.listVersion() + ". No words were changed.");
+                }
+                return new LoadResult(words.size(), false);
             }
+            List<Object[]> rows = new ArrayList<>(words.size());
+            words.forEach(word -> rows.add(new Object[] {noise.listVersion(), word}));
+            jdbc.batchUpdate("INSERT INTO common_english_words (list_version, word) VALUES (?, ?)", rows);
+            return new LoadResult(words.size(), true);
         });
-        if (!NoiseReduction.sha256Of(stored(noise.listVersion())).equals(found)) {
-            throw new IllegalArgumentException("Another list is already stored as " + noise.listVersion()
-                    + ". A stored list is never changed.");
-        }
-        return words.size();
     }
 
     private static byte[] read(Path file) {

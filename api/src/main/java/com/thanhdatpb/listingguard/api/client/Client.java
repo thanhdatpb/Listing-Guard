@@ -11,6 +11,7 @@ import java.util.UUID;
 
 /** A party that calls the API. Its API keys, checks and rate limit belong to it (ADR-007). */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "client")
 public class Client {
 
@@ -20,6 +21,9 @@ public class Client {
 
     @Column(nullable = false)
     private String name;
+
+    @Column(name = "display_name", nullable = false, length = 120)
+    private String displayName;
 
     @Column(nullable = false)
     private boolean active = true;
@@ -36,6 +40,7 @@ public class Client {
 
     public Client(String name) {
         this.name = name;
+        this.displayName = name;
     }
 
     public UUID getId() {
@@ -44,6 +49,10 @@ public class Client {
 
     public String getName() {
         return name;
+    }
+
+    public String getDisplayName() {
+        return displayName;
     }
 
     public boolean isActive() {

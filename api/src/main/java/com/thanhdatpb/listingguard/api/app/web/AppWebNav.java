@@ -8,6 +8,8 @@ import com.thanhdatpb.listingguard.api.app.api.MeView;
 import com.thanhdatpb.listingguard.api.app.nav.AppNav;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
 import com.thanhdatpb.listingguard.api.console.workspace.ReviewConsole;
+import com.thanhdatpb.listingguard.api.client.Client;
+import com.thanhdatpb.listingguard.api.client.ClientRepository;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewStore;
@@ -33,10 +35,11 @@ public class AppWebNav {
     }
 
     public record Nav(String home, List<Group> groups, MeView.Person viewer, String roleLabel, String project,
-                      Map<String, Boolean> screens, String locale) {
+                      Map<String, Boolean> screens, String locale, String clientDisplayName) {
     }
 
     private final MeScreen me;
+    private final ClientRepository clients;
     private final Environment environment;
     private final MessageSource messages;
     private final ObjectProvider<QueueService> queue;
@@ -44,8 +47,9 @@ public class AppWebNav {
     private final ObjectProvider<ReviewStore> reviewStore;
 
     public AppWebNav(MeScreen me, Environment environment, MessageSource messages, ObjectProvider<QueueService> queue,
-                     ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore) {
+                     ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients) {
         this.me = me;
+        this.clients = clients;
         this.environment = environment;
         this.messages = messages;
         this.queue = queue;
@@ -73,7 +77,8 @@ public class AppWebNav {
         var flags = Arrays.stream(AppWebRoutes.values()).collect(Collectors.toMap(AppWebRoutes::code, route -> route.enabled(environment)));
         flags.put("PREVIEW_STUDIO", false);
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
-        return new Nav(home, groups, view.viewer(), roleLabel, project, flags, view.locale());
+        String clientDisplayName = clients.findById(viewer.clientId()).map(Client::getDisplayName).orElse("");
+        return new Nav(home, groups, view.viewer(), roleLabel, project, flags, view.locale(), clientDisplayName);
     }
 
     private String roleLabel(Viewer viewer, MeView view) {

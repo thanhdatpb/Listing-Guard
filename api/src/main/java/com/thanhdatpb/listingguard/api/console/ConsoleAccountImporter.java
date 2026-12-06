@@ -27,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * optionally, {@code display_name}; a header row names them, in any order.
  *
  * <p>It writes only what an account already is: an e-mail, a client and a role. {@code display_name} is read, checked and left out,
- * because an account has no such field and the file is not a reason to add personal data. It sends nothing: no e-mail is mailed and no
+ * because this command provisions access and roles. It sends nothing: no e-mail is mailed and no
  * sign-in link is made. A second run of the same file changes nothing, and a file that changes a role changes that role.
  *
  * <p>All or nothing. Every row is checked first (the file, then the database); when any row has a problem, every problem is listed

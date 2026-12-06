@@ -71,16 +71,19 @@ public class ConsoleDashboardController {
      */
     private String startsAt(ConsoleUser user, String view) {
         var service = queue == null ? null : queue.getIfAvailable();
-        if (service == null || mode == null || !mode.workspace() || view != null) {
+        if (mode == null || !mode.workspace() || view != null) {
             return null;
         }
         var access = workspaceAccess.getIfAvailable();
         var actor = access == null ? null : access.actor(user).orElse(null);
-        if (actor == null || actor.role() == ConsoleRole.ADMIN || "HOME".equals(service.startPage(actor))) {
+        if (actor == null || actor.role() == ConsoleRole.ADMIN || (service != null && "HOME".equals(service.startPage(actor)))) {
             return null;
         }
         var profiles = landing == null ? null : landing.getIfAvailable();
-        if (profiles != null) {
+        if (actor.role() == ConsoleRole.OWNER && profiles != null) {
+            return service != null && boards && profiles.leads(actor) ? "/console/workspace/dashboard" : "/console/projects";
+        }
+        if (profiles != null && service != null) {
             var profile = profiles.of(actor).orElse(null);
             if (profile == RoleNav.Profile.LEAD && boards && profiles.leads(actor)) {
                 return "/console/workspace/dashboard";
@@ -89,7 +92,7 @@ public class ConsoleDashboardController {
                 return "/console/workspace/review";
             }
         }
-        return service.opensHere(actor) ? "/console/workspace/queue" : null;
+        return service != null && service.opensHere(actor) ? "/console/workspace/queue" : null;
     }
 
     public ConsoleDashboardController(PlanService plans, ConsoleHomeService home, ReauditService reaudit,

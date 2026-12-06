@@ -214,8 +214,8 @@ class NoiseReductionAuditIntegrationTest extends ProjectAlertsBase {
         Files.writeString(file, "garden\n");
         assertThatThrownBy(() -> words.load(file, ruleset)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("SHA-256");
         Files.writeString(file, "garden\nmeadow\n");
-        assertThat(words.load(file, ruleset)).isEqualTo(2);
-        assertThat(words.load(file, ruleset)).as("again: nothing changes").isEqualTo(2);
+        assertThat(words.load(file, ruleset)).isEqualTo(new CommonWordList.LoadResult(2, true));
+        assertThat(words.load(file, ruleset)).as("again: nothing changes").isEqualTo(new CommonWordList.LoadResult(2, false));
         assertThat(jdbc.queryForList("SELECT word FROM common_english_words WHERE list_version = 'invented-1' ORDER BY word", String.class))
                 .containsExactly("garden", "meadow");
     }

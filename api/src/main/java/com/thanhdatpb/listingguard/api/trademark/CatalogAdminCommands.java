@@ -47,8 +47,9 @@ public class CatalogAdminCommands {
             throw new IllegalArgumentException("Missing the word list file (scripts/build-common-words.py makes it).");
         }
         var ruleset = TrademarkRulesets.read(resources, noise.ruleset());
-        int words = commonWords.load(java.nio.file.Path.of(args.get(0)), ruleset);
-        out.println("Stored the common word list " + ruleset.noise().listVersion() + " (" + words + " words, SHA-256 "
+        var result = commonWords.load(java.nio.file.Path.of(args.get(0)), ruleset);
+        String action = result.inserted() ? "Stored the common word list " : "The common word list is already loaded: ";
+        out.println(action + ruleset.noise().listVersion() + " (" + result.words() + " words, SHA-256 "
                 + ruleset.noise().listSha256() + "). Set listing-guard.trademark.noise-reduction.enabled=true and restart to use it.");
     }
 
