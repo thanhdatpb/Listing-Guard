@@ -1,0 +1,117 @@
+package com.thanhdatpb.listingguard.api.app.listings;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.listings.ListingActionResult.Line;
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
+import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
+import com.thanhdatpb.listingguard.api.workspace.review.ReviewService;
+import com.thanhdatpb.listingguard.api.workspace.review.ReviewService.SubmitOutcome;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+
+/**
+ * The bulk actions of the list of listings (ADR-085): send sets for review, and give sets to a person. Each is the service that already does it for the
+ * console, so the rules, the history and the permissions are the same; this class only turns the answer into lines in the words of the reader. A set that the
+ * viewer may not see is answered as unknown, whatever the reason.
+ */
+@Service
+@AppNavEnabled
+public class ListingIndexActions {
+
+    private final ObjectProvider<ReviewService> review;
+    private final ObjectProvider<QueueService> queue;
+    private final WorkspaceAccess access;
+    private final ConsoleMessages messages;
+    private final ListingIndexScreen screen;
+
+    public ListingIndexActions(ObjectProvider<ReviewService> review, ObjectProvider<QueueService> queue, WorkspaceAccess access, ConsoleMessages messages,
+                               ListingIndexScreen screen) {
+        this.review = review;
+        this.queue = queue;
+        this.access = access;
+        this.messages = messages;
+        this.screen = screen;
+    }
+
+    /** Sends the sets for review as the console does ({@code ReviewService.send}); a set the gate holds back says what holds it. */
+    public Optional<ListingActionResult> send(Viewer viewer, List<UUID> ids) {
+        ReviewService service = review.getIfAvailable();
+        if (service == null) {
+            return Optional.empty();
+        }
+        List<SubmitOutcome> outcomes = service.send(viewer.actor(), ids, false, null);
+        List<Line> lines = new ArrayList<>();
+        int rows = 0;
+        int done = 0;
+        for (SubmitOutcome outcome : outcomes) {
+            if (outcome.sent()) {
+                done++;
+                rows += outcome.rows();
+                continue;
+            }
+            String why = messages.get("lrv.send.result." + outcome.result().name().toLowerCase(Locale.ROOT));
+            if (!outcome.blockers().isEmpty() && !outcome.blockers().get(0).verdict().blocks().isEmpty()) {
+                var block = outcome.blockers().get(0).verdict().blocks().iterator().next();
+                why += " (" + messages.get("workspace.block." + block.name().toLowerCase(Locale.ROOT)) + ")";
+            }
+            lines.add(new Line(outcome.rootId().toString(), outcome.sku(), why));
+        }
+        screen.forgetCounts();
+        queue.ifAvailable(QueueService::forgetCounts);
+        return Optional.of(new ListingActionResult(done, rows, List.copyOf(lines)));
+    }
+
+    /**
+     * Gives the sets to a person, or to nobody ({@code ownerId} null). A lead's action: it is {@code QueueService.assign} for each project the sets are in, which
+     * asks the permission again and gives each set through the service that writes its history.
+     */
+    public Optional<ListingActionResult> assign(Viewer viewer, List<UUID> ids, UUID ownerId) {
+        QueueService service = queue.getIfAvailable();
+        if (service == null) {
+            return Optional.empty();
+        }
+        Actor actor = viewer.actor();
+        Map<UUID, Listing> found = access.listings(actor, ids);
+        Map<UUID, List<UUID>> byProject = new LinkedHashMap<>();
+        List<Line> lines = new ArrayList<>();
+        for (UUID id : ids) {
+            Listing listing = found.get(id);
+            UUID project = listing == null ? null : access.projects().projectOfAccount(actor, listing.accountId());
+            if (project == null) {
+                lines.add(new Line(id.toString(), "", messages.get("app.listings.refused.listing.unknown")));
+            } else {
+                byProject.computeIfAbsent(project, key -> new ArrayList<>()).add(id);
+            }
+        }
+        int done = 0;
+        int rows = 0;
+        for (Map.Entry<UUID, List<UUID>> entry : byProject.entrySet()) {
+            try {
+                var assigned = service.assign(actor, entry.getKey(), entry.getValue(), ownerId);
+                done += assigned.sets();
+                rows += assigned.rows();
+                assigned.refused().forEach(refusal -> lines.add(new Line(refusal.rootId().toString(), refusal.sku(), refused(refusal.code()))));
+            } catch (WorkspaceException e) {
+                entry.getValue().forEach(id -> lines.add(new Line(id.toString(), found.get(id).sku(), refused(e.code()))));
+            }
+        }
+        screen.forgetCounts();
+        return Optional.of(new ListingActionResult(done, rows, List.copyOf(lines)));
+    }
+
+    private String refused(String code) {
+        return messages.getOrDefault("app.listings.refused." + code, messages.get("app.listings.refused.other"));
+    }
+}

@@ -23,6 +23,8 @@ public class WorkspaceFamilies {
 
     /** The preference that says whether the list has a row for each family or for each listing. */
     public static final String VIEW_KEY = "families.view";
+    /** The filters of the list of listings of the React screen (ADR-085) a person left on: {@code owner=me;account=;issue=all}. */
+    public static final String LISTINGS_FILTERS_KEY = "families.listings.filters";
     /** The beginning of the preference that says which columns a person added to the grid of a template. */
     public static final String COLUMNS_KEY = "families.columns.";
 

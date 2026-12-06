@@ -2,21 +2,28 @@ package com.thanhdatpb.listingguard.api.app.web;
 
 import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.ScreenAccess;
+import com.thanhdatpb.listingguard.api.app.ScreenId;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.api.MeScreen;
 import com.thanhdatpb.listingguard.api.app.api.MeView;
+import com.thanhdatpb.listingguard.api.app.listings.ListingIndexScreen;
 import com.thanhdatpb.listingguard.api.app.nav.AppNav;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
 import com.thanhdatpb.listingguard.api.console.workspace.ReviewConsole;
-import com.thanhdatpb.listingguard.api.client.Client;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewStore;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
@@ -24,6 +31,11 @@ import org.springframework.context.MessageSource;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
+/**
+ * What the shell of {@code /app} draws around a screen (ADR-083): the menu by role of ADR-084, the project picker, the person's name and the flags of the
+ * screens. The menu here is the one of the React shell, in the order of the sketches of the third version; the sidebar of the Thymeleaf pages
+ * ({@code AppNavService}, ADR-080) keeps its own. An entry that has no React screen leads to the page of the console that serves it.
+ */
 @Service
 @AppWebEnabled
 public class AppWebNav {
@@ -34,9 +46,20 @@ public class AppWebNav {
     public record Group(Coded item, List<Link> tabs, List<Long> counts) {
     }
 
+    /** {@code displayName} is the name of the account's person (V82), empty when none was given: the shell then writes the e-mail address's first letter. */
     public record Nav(String home, List<Group> groups, MeView.Person viewer, String roleLabel, String project,
-                      Map<String, Boolean> screens, String locale, String clientDisplayName) {
+                      Map<String, Boolean> screens, String locale, String clientDisplayName, String displayName) {
     }
+
+    /** The entries of the menu, by the name of their group. */
+    private static final String PROJECT_STATUS = "PROJECT_STATUS";
+    private static final String REVIEW = "REVIEW";
+    private static final String LISTINGS = "LISTINGS";
+    private static final String TRADEMARK = "TRADEMARK";
+    private static final String PHRASES = "PHRASES";
+    private static final String EXPORT = "EXPORT";
+    private static final String SETTINGS = "SETTINGS";
+    private static final String REPORT = "REPORT";
 
     private final MeScreen me;
     private final ClientRepository clients;
@@ -45,9 +68,13 @@ public class AppWebNav {
     private final ObjectProvider<QueueService> queue;
     private final ObjectProvider<ReviewConsole> review;
     private final ObjectProvider<ReviewStore> reviewStore;
+    private final ObjectProvider<ListingIndexScreen> listings;
+    private final ScreenAccess screens;
+    private final WorkspaceAccess access;
 
     public AppWebNav(MeScreen me, Environment environment, MessageSource messages, ObjectProvider<QueueService> queue,
-                     ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients) {
+                     ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients,
+                     ObjectProvider<ListingIndexScreen> listings, ScreenAccess screens, WorkspaceAccess access) {
         this.me = me;
         this.clients = clients;
         this.environment = environment;
@@ -55,14 +82,17 @@ public class AppWebNav {
         this.queue = queue;
         this.review = review;
         this.reviewStore = reviewStore;
+        this.listings = listings;
+        this.screens = screens;
+        this.access = access;
     }
 
     public Nav of(Viewer viewer, NavQuery query) {
-        String requested = query.project();
+        String requested = query.project() != null ? query.project() : remembered(viewer);
         String project = viewer.projects().stream().filter(Viewer.Membership::enabled)
                 .map(membership -> membership.id().toString()).filter(id -> id.equals(requested)).findFirst().orElse("all");
         MeView view = me.of(viewer, NavQuery.of(project));
-        List<Group> groups = view.nav().groups().stream().map(group -> group(viewer, group, project)).toList();
+        List<Group> groups = menu(viewer, view, project);
         List<Link> links = groups.stream().flatMap(group -> group.tabs().stream()).toList();
         AppWebRoutes first = viewer.owner() ? AppWebRoutes.OVERVIEW
                 : viewer.has(ProjectRole.LEAD) || viewer.has(ProjectRole.REVIEWER) && !viewer.has(ProjectRole.SELLER)
@@ -72,24 +102,133 @@ public class AppWebNav {
                 .map(Link::href).orElse(view.nav().home());
         String roleLabel = viewer.owner() || viewer.admin() ? view.viewer().clientRole().label()
                 : view.viewer().projects().stream().filter(p -> p.id().toString().equals(project)).map(MeView.Project::role)
-                .filter(Objects::nonNull).map(role -> messages.getMessage("app.web.role." + role.code().toLowerCase(java.util.Locale.ROOT), null, viewer.locale()))
+                .filter(Objects::nonNull).map(role -> messages.getMessage("app.web.role." + role.code().toLowerCase(Locale.ROOT), null, viewer.locale()))
                 .findFirst().orElseGet(() -> roleLabel(viewer, view));
         var flags = Arrays.stream(AppWebRoutes.values()).collect(Collectors.toMap(AppWebRoutes::code, route -> route.enabled(environment)));
         flags.put("PREVIEW_STUDIO", false);
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
-        String clientDisplayName = clients.findById(viewer.clientId()).map(Client::getDisplayName).orElse("");
-        return new Nav(home, groups, view.viewer(), roleLabel, project, flags, view.locale(), clientDisplayName);
+        var names = clients.consoleNames(viewer.clientId(), viewer.email());
+        String clientDisplayName = names.map(ClientRepository.ConsoleNames::getClientName).orElse("");
+        String displayName = names.map(ClientRepository.ConsoleNames::getAccountName).filter(name -> !name.isBlank()).orElse("");
+        return new Nav(home, groups, view.viewer(), roleLabel, project, flags, view.locale(), clientDisplayName, displayName);
+    }
+
+    /** The project the person left last, for a request that names none: the picker keeps it per account (ADR-066). */
+    private String remembered(Viewer viewer) {
+        ProjectAccess rules = access.projects();
+        if (rules == null) {
+            return null;
+        }
+        UUID chosen = rules.scope(viewer.actor(), null).selected();
+        return chosen == null ? null : chosen.toString();
     }
 
     private String roleLabel(Viewer viewer, MeView view) {
         if (!viewer.owner() && !viewer.admin()) {
             for (ProjectRole role : List.of(ProjectRole.LEAD, ProjectRole.SELLER, ProjectRole.REVIEWER)) {
                 if (viewer.has(role)) {
-                    return messages.getMessage("app.web.role." + role.name().toLowerCase(java.util.Locale.ROOT), null, viewer.locale());
+                    return messages.getMessage("app.web.role." + role.name().toLowerCase(Locale.ROOT), null, viewer.locale());
                 }
             }
         }
         return view.viewer().clientRole().label();
+    }
+
+    // ------------------------------------------------------------------ the menu
+
+    /** The entries of the role, in the order of the sketches. A person with several roles has the first that fits: owner, lead, seller, reviewer. */
+    private List<String> order(Viewer viewer) {
+        if (viewer.owner()) {
+            return List.of(PROJECT_STATUS, TRADEMARK, REPORT);
+        }
+        if (viewer.has(ProjectRole.LEAD)) {
+            return List.of(PROJECT_STATUS, REVIEW, LISTINGS, TRADEMARK, SETTINGS);
+        }
+        if (viewer.has(ProjectRole.SELLER)) {
+            // a seller who also reviews somewhere keeps the way to that work
+            return viewer.has(ProjectRole.REVIEWER) ? List.of(LISTINGS, TRADEMARK, PHRASES, EXPORT, REVIEW) : List.of(LISTINGS, TRADEMARK, PHRASES, EXPORT);
+        }
+        if (viewer.has(ProjectRole.REVIEWER)) {
+            return List.of(REVIEW, LISTINGS);
+        }
+        return viewer.admin() ? List.of() : List.of(LISTINGS);
+    }
+
+    private List<Group> menu(Viewer viewer, MeView view, String project) {
+        Map<String, AppNav.Tab> tabs = new LinkedHashMap<>();
+        view.nav().groups().forEach(group -> group.tabs().forEach(tab -> tabs.putIfAbsent(tab.item().code(), tab)));
+        List<Group> menu = new ArrayList<>();
+        for (String entry : order(viewer)) {
+            Group group = entry(viewer, entry, tabs, view, project);
+            if (group != null) {
+                menu.add(group);
+            }
+        }
+        if (viewer.admin()) {
+            view.nav().groups().stream().filter(group -> group.item().code().equals("ADMIN")).findFirst().ifPresent(group -> menu.add(group(viewer, group, project)));
+        }
+        return menu;
+    }
+
+    private static String scoped(String address, String project) {
+        return "all".equals(project) ? address : address + (address.contains("?") ? "&" : "?") + "project=" + project;
+    }
+
+    /** One entry of the menu: a page of the viewer's menu of the console, or a page of the console the entry leads to until it has a screen of its own. */
+    private Group entry(Viewer viewer, String entry, Map<String, AppNav.Tab> tabs, MeView view, String project) {
+        Link link = switch (entry) {
+            case PROJECT_STATUS -> link(viewer, tabs.get(ScreenId.PROJECT_STATUS.name()), project, "app.web.nav.project_status");
+            case REVIEW -> link(viewer, tabs.get(ScreenId.REVIEW_QUEUE.name()), project, "app.web.nav.review");
+            case LISTINGS -> link(viewer, tabs.get(ScreenId.LISTINGS.name()), project, "app.web.nav.listings");
+            case EXPORT -> link(viewer, tabs.get(ScreenId.EXPORT.name()), project, "app.web.nav.export");
+            case SETTINGS -> link(viewer, settings(tabs), project, "app.nav.settings");
+            // the trademark entry is the listings that have a trademark finding to look at, until the screen of the alerts is built (ADR-077)
+            case TRADEMARK -> page(viewer, entry, "app.nav.trademark", scoped("/console/workspace?check=NEW_RISK", project));
+            case PHRASES -> screens.open(viewer, ScreenId.PHRASES) ? page(viewer, entry, "app.nav.keywordcheck", ScreenId.PHRASES.path()) : null;
+            case REPORT -> screens.open(viewer, ScreenId.REPORT) ? page(viewer, entry, "app.nav.companyreports", ScreenId.REPORT.path()) : null;
+            default -> null;
+        };
+        if (link == null) {
+            return null;
+        }
+        return new Group(new Coded(entry, link.item().label()), List.of(link), counts(viewer, entry, view));
+    }
+
+    /** The first page of the settings the viewer may open. */
+    private static AppNav.Tab settings(Map<String, AppNav.Tab> tabs) {
+        for (ScreenId screen : List.of(ScreenId.PROJECTS, ScreenId.PROJECT_MEMBERS, ScreenId.PROJECT_BRANDS, ScreenId.ACCOUNTS, ScreenId.RULE_PROFILE)) {
+            if (tabs.containsKey(screen.name())) {
+                return tabs.get(screen.name());
+            }
+        }
+        return null;
+    }
+
+    private Link page(Viewer viewer, String code, String key, String href) {
+        return new Link(new Coded(code, messages.getMessage(key, null, viewer.locale())), href, href);
+    }
+
+    private Link link(Viewer viewer, AppNav.Tab tab, String project, String key) {
+        if (tab == null) {
+            return null;
+        }
+        AppWebRoutes route = AppWebRoutes.forScreen(tab.item().code());
+        String href = route != null && route.enabled(environment) ? route.path() + ("all".equals(project) ? "" : "?project=" + project) : tab.href();
+        return new Link(new Coded(tab.item().code(), messages.getMessage(key, null, tab.item().label(), viewer.locale())), href, tab.href());
+    }
+
+    private List<Long> counts(Viewer viewer, String entry, MeView view) {
+        List<Long> counts = new ArrayList<>();
+        if (LISTINGS.equals(entry)) {
+            Long open = with(listings, screen -> screen.attentionCount(viewer));
+            if (open != null) {
+                counts.add(open);
+            }
+        } else if (REVIEW.equals(entry)) {
+            view.nav().groups().stream().filter(group -> group.item().code().equals(REVIEW)).flatMap(group -> group.badges().stream())
+                    .map(badge -> count(viewer, badge)).filter(Objects::nonNull).forEach(counts::add);
+        }
+        return counts;
     }
 
     private Group group(Viewer viewer, AppNav.Group group, String project) {
@@ -107,7 +246,7 @@ public class AppWebNav {
     }
 
     private Coded label(Viewer viewer, Coded item) {
-        String key = "app.web.nav." + item.code().toLowerCase(java.util.Locale.ROOT);
+        String key = "app.web.nav." + item.code().toLowerCase(Locale.ROOT);
         return new Coded(item.code(), messages.getMessage(key, null, item.label(), viewer.locale()));
     }
 

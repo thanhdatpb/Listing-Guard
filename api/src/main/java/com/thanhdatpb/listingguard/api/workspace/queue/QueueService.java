@@ -162,6 +162,16 @@ public class QueueService {
                 .filter(hit -> !own || actor.accountId().equals(hit.rootOwnerId())).toList();
     }
 
+    /**
+     * One unit for each set under each cause, as this person may see them: the findings per set and the work of the review (ADR-085, the list of listings
+     * says for each set what needs attention). Three statements, whatever the number of sets.
+     */
+    public List<Unit> setUnits(Actor actor, Collection<UUID> projectIds) {
+        List<Unit> units = new ArrayList<>(store.findingUnits(actor.clientId(), projectIds));
+        units.addAll(workflowUnits(actor, projectIds));
+        return visible(actor, units, false);
+    }
+
     /** The units of every group: those of the findings added up, however many sets there are; those of the review one per set. */
     private List<Unit> units(Actor actor, Collection<UUID> projectIds) {
         UUID clientId = actor.clientId();
