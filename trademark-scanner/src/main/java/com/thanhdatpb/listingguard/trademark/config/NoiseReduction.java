@@ -24,16 +24,17 @@ import java.util.TreeSet;
  * @param templateProductTypes marketplace (upper case) to product type of a template (upper case) to Nice classes
  * @param wordNote             explanation of a finding lowered as a common word
  * @param classNote            explanation of a finding lowered because the mark is outside the listing's Nice classes
+ * @param productTypeWordNote  explanation of a finding lowered because the common word names the listing's own product type (FP-1, ADR-088); empty when the ruleset does not declare the rule, and then the rule never fires
  * @param fromProductType      how a note says the classes came from the listing's product type
  * @param fromProjectDefault   how a note says the classes are the project's default
  * @param words                the loaded list; empty until {@link #withWords}
  */
 public record NoiseReduction(String listVersion, String listSha256, Set<String> protectedWords, List<String> exemptFields,
                              Map<String, Map<String, List<Integer>>> templateProductTypes, String wordNote, String classNote,
-                             String fromProductType, String fromProjectDefault, Set<String> words) {
+                             String productTypeWordNote, String fromProductType, String fromProjectDefault, Set<String> words) {
 
     public static final NoiseReduction NONE =
-            new NoiseReduction(null, null, Set.of(), List.of(), Map.of(), "", "", "", "", Set.of());
+            new NoiseReduction(null, null, Set.of(), List.of(), Map.of(), "", "", "", "", "", Set.of());
 
     public NoiseReduction {
         protectedWords = Set.copyOf(protectedWords);
@@ -97,6 +98,6 @@ public record NoiseReduction(String listVersion, String listSha256, Set<String> 
                     + " words with SHA-256 " + found + "; the ruleset names " + listSha256);
         }
         return new NoiseReduction(listVersion, listSha256, protectedWords, exemptFields, templateProductTypes, wordNote,
-                classNote, fromProductType, fromProjectDefault, loaded);
+                classNote, productTypeWordNote, fromProductType, fromProjectDefault, loaded);
     }
 }

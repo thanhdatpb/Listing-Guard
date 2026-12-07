@@ -180,13 +180,22 @@ public final class TrademarkRulesetLoader {
         Set<String> notePlaceholders = Set.of("mark", "mark_classes", "product_classes", "class_source", "from", "to");
         String wordNote = template(section, "common_word_note", notePlaceholders);
         String classNote = template(section, "out_of_class_note", notePlaceholders);
+        // FP-1 (ADR-088): optional, so a published ruleset without it (2026-12b) keeps its behaviour; a ruleset
+        // that declares it (2026-12c) lowers a common word that names the listing's own product type.
+        String productTypeWordNote = section.optionalText("product_type_word_note");
+        if (productTypeWordNote != null) {
+            Templates.validate(section.path() + ".product_type_word_note", productTypeWordNote, notePlaceholders);
+            productTypeWordNote = productTypeWordNote.trim();
+        } else {
+            productTypeWordNote = "";
+        }
         Section sources = section.section("class_sources");
         String fromType = sources.text("product_type");
         String fromDefault = sources.text("project_default");
         sources.finish();
         section.finish();
-        return new NoiseReduction(listVersion, sha, protectedWords, exempt, byMarketplace, wordNote, classNote, fromType,
-                fromDefault, Set.of());
+        return new NoiseReduction(listVersion, sha, protectedWords, exempt, byMarketplace, wordNote, classNote, productTypeWordNote,
+                fromType, fromDefault, Set.of());
     }
 
     private static TrademarkRuleset.CatalogCalibration.Cap parseCap(Section section, RiskLevel expected) {
