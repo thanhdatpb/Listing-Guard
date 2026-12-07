@@ -1,0 +1,142 @@
+{
+  "data" : {
+    "project" : "all",
+    "tab" : "NOW",
+    "header" : {
+      "subline" : "Chỉ báo nhãn đã được cấp và từ trong watchlist của project · 1 listing đang bán được kiểm lại mỗi tuần",
+      "dataDate" : null,
+      "liveListings" : 1,
+      "emailDigest" : true
+    },
+    "catalogReady" : false,
+    "tabs" : [ {
+      "code" : "NOW",
+      "label" : "Cần sửa ngay",
+      "count" : 2
+    }, {
+      "code" : "WATCH",
+      "label" : "Nên xem",
+      "count" : 0
+    }, {
+      "code" : "HANDLED",
+      "label" : "Đã xử lý",
+      "count" : 0
+    }, {
+      "code" : "REPORTED",
+      "label" : "Báo nhầm",
+      "count" : 0
+    } ],
+    "marks" : [ {
+      "id" : "00000000-0000-4000-8000-00000000a000|CATALOG|demomark",
+      "projectId" : "00000000-0000-4000-8000-00000000a000",
+      "projectName" : "Alpha",
+      "label" : "Demomark",
+      "kind" : "CATALOG",
+      "title" : "Demomark · có trong dữ liệu trademark, ảnh hưởng 2 dòng của 2 listing đang bán",
+      "detail" : "Cấp ngày 15/01/2026",
+      "rows" : 2,
+      "listings" : 2,
+      "live" : true,
+      "list" : [ {
+        "alertId" : "00000000-0000-4000-8000-0000000e0001",
+        "listingId" : "00000000-0000-4000-8000-0000000d0001",
+        "sku" : "T-001",
+        "title" : "Live mug",
+        "place" : "Tiêu đề",
+        "image" : false,
+        "status" : {
+          "code" : "LIVE",
+          "label" : "Đang bán"
+        },
+        "live" : true,
+        "hint" : "Bỏ hoặc đổi \"Demomark\" trong Tiêu đề",
+        "rootId" : "00000000-0000-4000-8000-0000000d0001",
+        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000d0001",
+        "asked" : false,
+        "canReport" : true
+      }, {
+        "alertId" : "00000000-0000-4000-8000-0000000e0002",
+        "listingId" : "00000000-0000-4000-8000-0000000d0002",
+        "sku" : "T-002",
+        "title" : "Draft mug",
+        "place" : "Bullet 1",
+        "image" : false,
+        "status" : {
+          "code" : "DRAFT",
+          "label" : "Nháp"
+        },
+        "live" : false,
+        "hint" : "Bỏ hoặc đổi \"Demomark\" trong Bullet 1",
+        "rootId" : "00000000-0000-4000-8000-0000000d0002",
+        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000d0002",
+        "asked" : false,
+        "canReport" : true
+      } ],
+      "moreRows" : 0,
+      "fix" : {
+        "label" : "Xem trước và sửa 2 dòng",
+        "href" : "/console/workspace/queue/bulk?project=00000000-0000-4000-8000-00000000a000&kind=MARK&key=C%3Ademomark&scope=mine",
+        "rows" : 2
+      },
+      "alertIds" : [ "00000000-0000-4000-8000-0000000e0001", "00000000-0000-4000-8000-0000000e0002" ],
+      "canReport" : true,
+      "assignees" : [ ]
+    }, {
+      "id" : "00000000-0000-4000-8000-00000000a000|CATALOG|othermark",
+      "projectId" : "00000000-0000-4000-8000-00000000a000",
+      "projectName" : "Alpha",
+      "label" : "Othermark",
+      "kind" : "CATALOG",
+      "title" : "Othermark · có trong dữ liệu trademark, ảnh hưởng 1 dòng của 1 listing đang soạn",
+      "detail" : "Cấp ngày 15/01/2026",
+      "rows" : 1,
+      "listings" : 1,
+      "live" : false,
+      "list" : [ {
+        "alertId" : "00000000-0000-4000-8000-0000000e0004",
+        "listingId" : "00000000-0000-4000-8000-0000000d0002",
+        "sku" : "T-002",
+        "title" : "Draft mug",
+        "place" : "Tiêu đề",
+        "image" : false,
+        "status" : {
+          "code" : "DRAFT",
+          "label" : "Nháp"
+        },
+        "live" : false,
+        "hint" : "Bỏ hoặc đổi \"Othermark\" trong Tiêu đề",
+        "rootId" : "00000000-0000-4000-8000-0000000d0002",
+        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000d0002",
+        "asked" : false,
+        "canReport" : true
+      } ],
+      "moreRows" : 0,
+      "fix" : {
+        "label" : "Xem trước và sửa 1 dòng",
+        "href" : "/console/workspace/queue/bulk?project=00000000-0000-4000-8000-00000000a000&kind=MARK&key=C%3Aothermark&scope=mine",
+        "rows" : 1
+      },
+      "alertIds" : [ "00000000-0000-4000-8000-0000000e0004" ],
+      "canReport" : true,
+      "assignees" : [ ]
+    } ],
+    "moreMarks" : 0,
+    "can" : {
+      "lead" : false,
+      "toggleEmail" : true
+    },
+    "links" : {
+      "sheet" : "/app-api/trademark/export",
+      "assign" : "/app-api/listings/assign",
+      "report" : "/app-api/trademark/report",
+      "email" : "/app-api/trademark/email"
+    }
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "vi",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.api.MeScreen;
 import com.thanhdatpb.listingguard.api.app.api.MeView;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexScreen;
+import com.thanhdatpb.listingguard.api.app.trademark.TrademarkScreen;
 import com.thanhdatpb.listingguard.api.app.nav.AppNav;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
 import com.thanhdatpb.listingguard.api.console.workspace.ReviewConsole;
@@ -71,10 +72,13 @@ public class AppWebNav {
     private final ObjectProvider<ListingIndexScreen> listings;
     private final ScreenAccess screens;
     private final WorkspaceAccess access;
+    private final ObjectProvider<TrademarkScreen> trademarks;
 
     public AppWebNav(MeScreen me, Environment environment, MessageSource messages, ObjectProvider<QueueService> queue,
                      ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients,
-                     ObjectProvider<ListingIndexScreen> listings, ScreenAccess screens, WorkspaceAccess access) {
+                     ObjectProvider<ListingIndexScreen> listings, ScreenAccess screens, WorkspaceAccess access,
+                     ObjectProvider<TrademarkScreen> trademarks) {
+        this.trademarks = trademarks;
         this.me = me;
         this.clients = clients;
         this.environment = environment;
@@ -183,8 +187,8 @@ public class AppWebNav {
             case EXPORT -> link(viewer, tabs.get(ScreenId.EXPORT.name()), project, "app.web.nav.export");
             case SETTINGS -> link(viewer, settings(tabs), project, "app.nav.settings");
             // the trademark entry is the listings that have a trademark finding to look at, until the screen of the alerts is built (ADR-077)
-            case TRADEMARK -> page(viewer, entry, "app.nav.trademark", scoped("/console/workspace?check=NEW_RISK", project));
-            case PHRASES -> screens.open(viewer, ScreenId.PHRASES) ? page(viewer, entry, "app.nav.keywordcheck", ScreenId.PHRASES.path()) : null;
+            case TRADEMARK -> trademark(viewer, project);
+            case PHRASES -> screens.open(viewer, ScreenId.PHRASES) ? quickCheck(viewer) : null;
             case REPORT -> screens.open(viewer, ScreenId.REPORT) ? page(viewer, entry, "app.nav.companyreports", ScreenId.REPORT.path()) : null;
             default -> null;
         };
@@ -202,6 +206,24 @@ public class AppWebNav {
             }
         }
         return null;
+    }
+
+    /** The alerts by mark when the screen is built and on; else the listings with a new trademark finding, as before (ADR-086). */
+    private Link trademark(Viewer viewer, String project) {
+        String classic = scoped("/console/workspace?check=NEW_RISK", project);
+        String label = messages.getMessage("app.nav.trademark", null, viewer.locale());
+        TrademarkScreen screen = trademarks.getIfAvailable();
+        boolean own = screen != null && screen.enabled() && AppWebRoutes.TRADEMARK.enabled(environment);
+        String href = own ? AppWebRoutes.TRADEMARK.path() + ("all".equals(project) ? "" : "?project=" + project) : classic;
+        return new Link(new Coded(TRADEMARK, label), href, classic);
+    }
+
+    /** "Kiểm nhanh" (ADR-086) when its screen is on; the phrase screening of the console otherwise, under its old name. */
+    private Link quickCheck(Viewer viewer) {
+        boolean own = AppWebRoutes.CHECK.enabled(environment);
+        String classic = ScreenId.PHRASES.path();
+        String label = messages.getMessage(own ? "app.nav.quickcheck" : "app.nav.keywordcheck", null, viewer.locale());
+        return new Link(new Coded(PHRASES, label), own ? AppWebRoutes.CHECK.path() : classic, classic);
     }
 
     private Link page(Viewer viewer, String code, String key, String href) {
@@ -223,6 +245,11 @@ public class AppWebNav {
             Long open = with(listings, screen -> screen.attentionCount(viewer));
             if (open != null) {
                 counts.add(open);
+            }
+        } else if (TRADEMARK.equals(entry)) {
+            Long now = with(trademarks, screen -> screen.enabled() ? (long) screen.fixNowCount(viewer) : null);
+            if (now != null) {
+                counts.add(now);
             }
         } else if (REVIEW.equals(entry)) {
             view.nav().groups().stream().filter(group -> group.item().code().equals(REVIEW)).flatMap(group -> group.badges().stream())

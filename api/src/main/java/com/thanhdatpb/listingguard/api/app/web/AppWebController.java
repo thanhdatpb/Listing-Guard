@@ -62,10 +62,16 @@ class AppWebController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
         }
+        if ("/keywords".equals(path)) {
+            // the old name of the keyword check: its tab in "Kiểm nhanh" (ADR-086)
+            String query = request.getQueryString();
+            return "redirect:/app/check/keywords" + (query == null ? "" : "?" + query);
+        }
         var route = AppWebRoutes.forPath(path);
         if (route != null && !route.enabled(environment)) {
             var project = NavQuery.of(request.getParameter("project")).project();
-            return "redirect:" + route.screen().path() + (project == null ? "" : "?project=" + project);
+            String classic = route.classicPath();
+            return "redirect:" + classic + (project == null ? "" : (classic.contains("?") ? "&" : "?") + "project=" + project);
         }
         response.setHeader("Cache-Control", "no-cache");
         response.setHeader("Content-Security-Policy", POLICY);

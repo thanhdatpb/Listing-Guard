@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/app-api/trademark/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/trademark/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/send": {
         parameters: {
             query?: never;
@@ -30,6 +62,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/keywords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["context"];
+        put?: never;
+        post: operations["run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/keywords/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/trademark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/trademark/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -107,7 +203,23 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["export"];
+        get: operations["export_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/keywords/{id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sheet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -120,6 +232,34 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TrademarkReportRequest: {
+            ids: string[];
+            reason: string;
+        };
+        AppResponseTrademarkReportResult: {
+            data: components["schemas"]["TrademarkReportResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        Meta: {
+            requestId: string;
+            locale: string;
+            timeZone: string;
+            zoneLabel: string;
+            generatedAt: string;
+        };
+        TrademarkReportResult: {
+            /** Format: int32 */
+            asked: number;
+            /** Format: int32 */
+            refused: number;
+        };
+        TrademarkEmailRequest: {
+            enabled: boolean;
+        };
+        AppResponseTrademarkEmailRequest: {
+            data: components["schemas"]["TrademarkEmailRequest"];
+            meta: components["schemas"]["Meta"];
+        };
         SendRequest: {
             ids: string[];
         };
@@ -139,21 +279,176 @@ export interface components {
             rows: number;
             lines: components["schemas"]["Line"][];
         };
-        Meta: {
-            requestId: string;
-            locale: string;
-            timeZone: string;
-            zoneLabel: string;
-            generatedAt: string;
-        };
         AssignRequest: {
             ids: string[];
             /** Format: uuid */
             owner: string;
         };
+        KeywordRunRequest: {
+            data: string;
+            marketplace: string;
+            productType: string;
+        };
+        AppResponseKeywordCheckResult: {
+            data: components["schemas"]["KeywordCheckResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        KeywordCheckGroup: {
+            code: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+            rows: components["schemas"]["KeywordCheckLine"][];
+        };
+        KeywordCheckLine: {
+            phrase: string;
+            /** Format: int64 */
+            volume: number | null;
+            match: string | null;
+            reason: string | null;
+            url: string | null;
+            /** Format: int32 */
+            finding: number | null;
+            unchecked: boolean;
+        };
+        KeywordCheckResult: {
+            /** Format: uuid */
+            id: string;
+            marketplace: string;
+            catalogDate: string | null;
+            complete: boolean;
+            disclaimer: string;
+            summary: components["schemas"]["KeywordCheckSummary"];
+            groups: components["schemas"]["KeywordCheckGroup"][];
+            sheet: string;
+            report: string;
+        };
+        KeywordCheckSummary: {
+            /** Format: int32 */
+            phrases: number;
+            /** Format: int32 */
+            duplicates: number;
+            /** Format: int32 */
+            dropped: number;
+            /** Format: int32 */
+            fuzzySkipped: number;
+        };
+        KeywordReportRequest: {
+            /** Format: int32 */
+            position: number;
+            reason: string;
+        };
+        AppResponseKeywordCheckReported: {
+            data: components["schemas"]["KeywordCheckReported"];
+            meta: components["schemas"]["Meta"];
+        };
+        KeywordCheckReported: {
+            saved: boolean;
+        };
+        AppResponseTrademarkData: {
+            data: components["schemas"]["TrademarkData"];
+            meta: components["schemas"]["Meta"];
+        };
         Coded: {
             code: string;
             label: string;
+        };
+        TrademarkCan: {
+            lead: boolean;
+            toggleEmail: boolean;
+        };
+        TrademarkData: {
+            project: string;
+            tab: string;
+            header: components["schemas"]["TrademarkHeader"];
+            catalogReady: boolean;
+            tabs: components["schemas"]["TrademarkTab"][];
+            marks: components["schemas"]["TrademarkMark"][];
+            /** Format: int32 */
+            moreMarks: number;
+            empty: components["schemas"]["TrademarkEmpty"];
+            can: components["schemas"]["TrademarkCan"];
+            links: components["schemas"]["TrademarkLinks"];
+        };
+        TrademarkEmpty: {
+            code: string;
+            title: string;
+            detail: string;
+            action: components["schemas"]["Coded"];
+        };
+        TrademarkFix: {
+            label: string;
+            href: string;
+            /** Format: int32 */
+            rows: number;
+        };
+        TrademarkHeader: {
+            subline: string;
+            dataDate: string | null;
+            /** Format: int64 */
+            liveListings: number;
+            emailDigest: boolean;
+        };
+        TrademarkLinks: {
+            sheet: string;
+            assign: string;
+            report: string;
+            email: string;
+        };
+        TrademarkMark: {
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            projectName: string;
+            label: string;
+            kind: string;
+            title: string;
+            detail: string | null;
+            usptoUrl: string | null;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            listings: number;
+            live: boolean;
+            list: components["schemas"]["TrademarkRow"][];
+            /** Format: int32 */
+            moreRows: number;
+            fix: components["schemas"]["TrademarkFix"];
+            alertIds: string[];
+            canReport: boolean;
+            assignees: components["schemas"]["TrademarkOption"][];
+        };
+        TrademarkOption: {
+            code: string;
+            label: string;
+        };
+        TrademarkRow: {
+            /** Format: uuid */
+            alertId: string;
+            /** Format: uuid */
+            listingId: string;
+            sku: string;
+            title: string;
+            place: string;
+            image: boolean;
+            status: components["schemas"]["Coded"];
+            live: boolean;
+            hint: string;
+            owner: string | null;
+            /** Format: uuid */
+            ownerId: string | null;
+            /** Format: uuid */
+            rootId: string;
+            href: string;
+            asked: boolean;
+            canReport: boolean;
+            closedNote: string | null;
+        };
+        TrademarkTab: {
+            code: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
         };
         Frame: {
             nav: components["schemas"]["Nav"];
@@ -331,6 +626,24 @@ export interface components {
             label: string;
             href: string;
         };
+        AppResponseKeywordCheckContext: {
+            data: components["schemas"]["KeywordCheckContext"];
+            meta: components["schemas"]["Meta"];
+        };
+        KeywordCheckContext: {
+            state: string;
+            /** Format: int32 */
+            maxPhrases: number;
+            productTypes: components["schemas"]["KeywordCheckOption"][];
+            productType: string;
+            marketplaces: components["schemas"]["KeywordCheckOption"][];
+            marketplace: string;
+            runLink: string;
+        };
+        KeywordCheckOption: {
+            code: string;
+            label: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -340,6 +653,54 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrademarkReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrademarkReportResult"];
+                };
+            };
+        };
+    };
+    email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrademarkEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrademarkEmailRequest"];
+                };
+            };
+        };
+    };
     send: {
         parameters: {
             query?: never;
@@ -384,6 +745,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingActionResult"];
+                };
+            };
+        };
+    };
+    context: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseKeywordCheckContext"];
+                };
+            };
+        };
+    };
+    run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseKeywordCheckResult"];
+                };
+            };
+        };
+    };
+    report_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseKeywordCheckReported"];
+                };
+            };
+        };
+    };
+    view: {
+        parameters: {
+            query?: {
+                project?: string;
+                tab?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrademarkData"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: {
+                format?: string;
+                project?: string;
+                tab?: string;
+                mark?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -483,7 +962,7 @@ export interface operations {
             };
         };
     };
-    export: {
+    export_1: {
         parameters: {
             query?: {
                 format?: string;
@@ -496,6 +975,31 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    sheet: {
+        parameters: {
+            query?: {
+                format?: string;
+                group?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

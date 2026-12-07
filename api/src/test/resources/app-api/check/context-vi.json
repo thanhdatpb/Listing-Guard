@@ -1,0 +1,57 @@
+{
+  "data" : {
+    "state" : "READY",
+    "maxPhrases" : 2000,
+    "productTypes" : [ {
+      "code" : "",
+      "label" : "Chưa chọn loại sản phẩm"
+    }, {
+      "code" : "apparel",
+      "label" : "Quần áo (nhóm Nice 25)"
+    }, {
+      "code" : "mug",
+      "label" : "Cốc (nhóm Nice 21)"
+    }, {
+      "code" : "poster",
+      "label" : "Poster (nhóm Nice 16)"
+    }, {
+      "code" : "sticker",
+      "label" : "Sticker (nhóm Nice 16)"
+    }, {
+      "code" : "phone_case",
+      "label" : "Ốp điện thoại (nhóm Nice 9)"
+    }, {
+      "code" : "jewelry",
+      "label" : "Trang sức (nhóm Nice 14)"
+    }, {
+      "code" : "bag",
+      "label" : "Túi (nhóm Nice 18)"
+    }, {
+      "code" : "furniture_decor",
+      "label" : "Nội thất và trang trí (nhóm Nice 20)"
+    }, {
+      "code" : "fabric",
+      "label" : "Vải (nhóm Nice 24)"
+    }, {
+      "code" : "toy",
+      "label" : "Đồ chơi (nhóm Nice 28)"
+    } ],
+    "productType" : "apparel",
+    "marketplaces" : [ {
+      "code" : "ETSY",
+      "label" : "Etsy"
+    }, {
+      "code" : "AMAZON",
+      "label" : "Amazon"
+    } ],
+    "marketplace" : "ETSY",
+    "runLink" : "/app-api/check/keywords"
+  },
+  "meta" : {
+    "requestId" : "<masked>",
+    "locale" : "vi",
+    "timeZone" : "Asia/Ho_Chi_Minh",
+    "zoneLabel" : "UTC+7",
+    "generatedAt" : "<masked>"
+  }
+}

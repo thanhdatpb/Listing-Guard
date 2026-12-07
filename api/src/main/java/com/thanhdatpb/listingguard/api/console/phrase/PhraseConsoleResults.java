@@ -28,7 +28,7 @@ public class PhraseConsoleResults {
     static final Duration TTL = Duration.ofMinutes(59);
     static final int MAX_RESULTS = 16;
 
-    record Owner(UUID client, UUID account, String session) {}
+    public record Owner(UUID client, UUID account, String session) {}
     public record Finding(PhraseFindingView view, FeedbackTarget target) {
         public String riskMessage() {
             return "phrase.risk." + view.risk().name();
@@ -44,7 +44,7 @@ public class PhraseConsoleResults {
         }
     }
     public record Result(UUID id, Owner owner, PhraseScreeningResponse response, List<Row> rows, Instant expires) {
-        List<Row> forVerdict(Verdict verdict) {
+        public List<Row> forVerdict(Verdict verdict) {
             return rows.stream().filter(row -> row.view().verdict() == verdict).toList();
         }
     }
@@ -56,7 +56,7 @@ public class PhraseConsoleResults {
         this.clock = clock;
     }
 
-    synchronized Result store(Owner owner, PhraseScreeningResponse response) {
+    public synchronized Result store(Owner owner, PhraseScreeningResponse response) {
         expire();
         entries.values().removeIf(result -> result.owner().equals(owner));
         var id = UUID.randomUUID();
@@ -79,7 +79,7 @@ public class PhraseConsoleResults {
         return result;
     }
 
-    synchronized Optional<Result> find(Owner owner, UUID id) {
+    public synchronized Optional<Result> find(Owner owner, UUID id) {
         expire();
         return Optional.ofNullable(entries.get(id)).filter(result -> result.owner().equals(owner));
     }

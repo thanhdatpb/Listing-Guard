@@ -5,9 +5,17 @@ export type Messages = components['schemas']['Messages'];
 export type Nav = components['schemas']['Nav'];
 export type ListingIndex = components['schemas']['ListingIndexView'];
 export type ListingActionResult = components['schemas']['ListingActionResult'];
+export type TrademarkData = components['schemas']['TrademarkData'];
+export type TrademarkMark = components['schemas']['TrademarkMark'];
+export type TrademarkRow = components['schemas']['TrademarkRow'];
+export type TrademarkReportResult = components['schemas']['TrademarkReportResult'];
+export type KeywordContext = components['schemas']['KeywordCheckContext'];
+export type KeywordResult = components['schemas']['KeywordCheckResult'];
+export type KeywordLine = components['schemas']['KeywordCheckLine'];
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  /** {@code code} is the stable word of the RFC 7807 problem (for example `too-many-phrases`), empty when the answer had none. */
+  constructor(readonly status: number, readonly code = '') {
     super(`HTTP ${status}`);
   }
 }
@@ -26,7 +34,10 @@ export async function request<T>(path: string, options: RequestInit = {}, csrf?:
   }
   const response = await fetch('/app-api' + path, { ...options, credentials: 'same-origin', headers });
   if (response.status === 401) window.location.assign(loginAddress(window.location));
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    const problem = await response.json().then((body: { code?: unknown }) => body, () => ({} as { code?: unknown }));
+    throw new ApiError(response.status, typeof problem.code === 'string' ? problem.code : '');
+  }
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 

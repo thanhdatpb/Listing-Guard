@@ -11,7 +11,7 @@ Bảng này thay bảng tên trong [ADR-080 §3](ADR-080-role-based-console-and-
 | Kho / Tất cả listing | Listing | Listings | `app.nav.listings`, `app.nav.listings.all` |
 | Nhập dữ liệu | Nhập file | Import file | `app.nav.import` |
 | Cảnh báo | Trademark | Trademark | `app.nav.trademark` |
-| Kiểm cụm từ | Kiểm từ khóa | Keyword check | `app.nav.keywordcheck` |
+| Kiểm cụm từ | Kiểm từ khóa, từ ADR-086 là **Kiểm nhanh** | Keyword check, then Quick check | `app.nav.keywordcheck`, `app.nav.quickcheck` |
 | Xuất file | Xuất file | Export | `app.nav.export` |
 | Đồng bộ ngược | Cập nhật từ sàn | Update from marketplace | `app.nav.marketplaceupdate` |
 | Duyệt | Duyệt | Review | `app.nav.review` |
@@ -31,7 +31,7 @@ Thứ tự của SELLER, LEAD và CCO theo [phác thảo bản 3](../design/sket
 
 | Vai trò | Menu bản 3 |
 | --- | --- |
-| SELLER | Listing · Trademark · Kiểm từ khóa · Xuất file |
+| SELLER | Listing · Trademark · Kiểm từ khóa (từ ADR-086: Kiểm nhanh) · Xuất file |
 | LEAD | Tổng quan · Duyệt · Listing · Trademark · Cài đặt |
 | REVIEWER | Duyệt |
 | OWNER (CCO) | Tổng quan · Trademark · Báo cáo |
@@ -51,3 +51,11 @@ IndexTable nhận trang và số đếm từ server. VariantGrid dùng TanStack 
 Java lọc khai báo tab theo cờ và quyền rồi đưa danh sách vào view model. Pilot dùng CONTENT, ASSETS, HISTORY. Registry TypeScript tra id để tải component khi mở. Tab tắt vắng trong payload và loader của nó không chạy.
 
 `PreviewZone` nhận IMAGE, APLUS, VIDEO, TEXT theo tên vùng của [Product Preview Studio](https://github.com/Happy-Creative-LLC/HappyC_Product_Preview_Studio). Ở bản tham chiếu, APLUS là tên vùng được ghi trong mã, còn ô tải ảnh A+ hiện mang `data-zone="IMAGE"`. `AnchorRef` nhận CELL, ASSET hoặc PREVIEW_ZONE. Góp ý hiện có đọc thành CELL. Hai vai dự phòng chỉ có khai báo và menu rỗng. Các điểm mở rộng Preview chưa xuất hiện trong giao diện. Không cần migration.
+
+## Phụ lục · "Kiểm nhanh" (ADR-086)
+
+Mục "Kiểm từ khóa" của SELLER đổi tên thành **Kiểm nhanh** khi màn `/app/check` bật (`listing-guard.app.quick-check.enabled`). Khóa mới `app.nav.quickcheck`; khóa
+`app.nav.keywordcheck` giữ lại cho trang Console cũ và cho khi cờ tắt. Màn có hai tab: **Listing** (`/app/check`, chỗ của QC-1, hiện tại chỉ có liên kết tới
+`/console/bulk`) và **Từ khóa** (`/app/check/keywords`). `/app/keywords` chuyển hướng sang tab Từ khóa. Mục "Trademark" giữ tên; trong màn, bốn tab là Cần sửa ngay,
+Nên xem, Đã xử lý, Báo nhầm. Chi tiết ở [ADR-086](ADR-086-trademark-by-mark-and-quick-check.md).
+

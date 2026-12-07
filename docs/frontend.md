@@ -61,6 +61,14 @@ Docker build đóng gói tài nguyên frontend trong JAR của module `web`. Ả
 5,5 KB CSS gzip. Để giữ trong 120 KB, `ActionButton`, `Tabs` và ô chọn của `IndexTable` là phần tử gốc (`<button>`, `role="tab"`, `<input type="checkbox">`);
 React Aria chỉ vào Dialog, Menu, DropZone và VariantGrid. Màn mới không nhập `react-aria-components` trên đường mở đầu của khung hoặc của Listing.
 
+## Màn Trademark và Kiểm nhanh
+
+[ADR-086](adr/ADR-086-trademark-by-mark-and-quick-check.md): `/app/trademark` (`GET /app-api/trademark`, cùng `/export`, `/report`, `/email`) và `/app/check`
+(tab Từ khóa ở `/app/check/keywords`: `GET` và `POST /app-api/check/keywords`, `/{id}/sheet`, `/{id}/report`). Hai cờ **mặc định tắt**:
+`LISTING_GUARD_APP_TRADEMARK_ENABLED` và `LISTING_GUARD_APP_QUICK_CHECK_ENABLED`; màn Trademark còn cần `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project`, màn Kiểm
+nhanh cần `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true`. Tắt thì các địa chỉ cũ của Console chạy như trước. Mỗi màn là một route lazy (khoảng 6 KB gzip).
+`ApiError` mang `code` của lỗi RFC 7807 để màn nói đúng chuyện gì xảy ra và làm gì tiếp.
+
 Sửa token gốc trong `docs/design/tokens.json`, cập nhật CSS thương hiệu theo hướng dẫn Design System
 và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
 
@@ -87,3 +95,8 @@ Sau khi tạo lại container API, dùng `curl -fsS http://127.0.0.1:8080/health
 (đổi cổng theo `API_PORT`). Mở `/app` qua Cloudflare bằng phiên demo, kiểm menu theo vai,
 đổi project và bấm **Về bản cũ**. Trong Network, kiểm `/app` trả 200, `/app-api/nav` trả
 JSON 200 và asset có hash trả `Cache-Control: public, max-age=31536000, immutable`.
+
+Màn Trademark và Kiểm nhanh (ADR-086) bật bằng `LISTING_GUARD_APP_TRADEMARK_ENABLED=true` và `LISTING_GUARD_APP_QUICK_CHECK_ENABLED=true` (cùng
+`LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true`). Policy Cloudflare Access của `/app/*` và `/app-api/*` đã bao các địa chỉ
+mới (`/app/trademark`, `/app/check`, `/app/check/keywords`, `/app-api/trademark*`, `/app-api/check/*`), nên không cần thêm đường dẫn.
+
