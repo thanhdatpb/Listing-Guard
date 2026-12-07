@@ -6,6 +6,21 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Proprietary license and per-customer deployment (LIC-1, ADR-091)
+
+- **License:** `LICENSE` is now proprietary ("All rights reserved"); releases before this change keep the MIT License for those
+  releases. POMs, `web/package.json`, the Dockerfiles and the image labels say so. `CONTRIBUTING.md` is an internal convention that assigns
+  rights in a contribution to the owner. `THIRD-PARTY-NOTICES.md` lists the licenses of the Maven, npm and Python dependencies, models,
+  fonts and data, with the copyleft items to watch.
+- **Distribution:** no public image or SDK. A `vX.Y.Z` tag builds and scans the image (amd64) and builds the SDK jars as artifacts; pushing to
+  `ghcr.io` or GitHub Packages is a manual run, allowed only on a private repository. A customer installation builds its own image
+  with `scripts/vps/lg-update.sh`.
+- **CI:** `push` only on `main`, `workflow_dispatch`, cancelled superseded runs, `paths-ignore` for docs that no test reads; CodeQL runs only
+  on a public repository or by hand. Every check of `ci.yml` is kept.
+- **Docs:** [HappyC deployment pack](../deploy-happyc.md) and [`.env.happyc.example`](../../.env.happyc.example); the README is rewritten in
+  Vietnamese and the former English README is [docs/product-reference.md](../product-reference.md).
+- No migration, no change to `/api/v1`, rulesets or `analysisVersion`. Test fixtures that named a customer now use a synthetic name.
+
 ## Light or dark follows the system (THEME-1)
 
 The theme picker is gone from the Console sidebar, the manager's report, the sign-in pages and the personal menu of `/app`. Light or

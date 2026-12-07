@@ -49,6 +49,7 @@ RUN useradd --system --uid 10001 --no-create-home app
 RUN mkdir -p /data/assets && chown app /data/assets
 WORKDIR /app
 COPY --from=build /workspace/api/target/listing-guard-api.jar app.jar
+LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary"
 USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

@@ -10,6 +10,14 @@
     <packaging>pom</packaging>
     <name>Listing Guard</name>
     <description>Pre-publish listing checker: deterministic rule engine plus RAG analyzer.</description>
+    <url>https://github.com/thanhdatpb/listing-guard</url>
+
+    <licenses>
+        <license>
+            <name>Proprietary. All rights reserved; see the LICENSE file of the repository</name>
+            <distribution>manual</distribution>
+        </license>
+    </licenses>
 
     <modules>
         <module>core</module>

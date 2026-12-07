@@ -1,13 +1,23 @@
 name: Release client SDK
 
-# Publishes the Java client SDK (listing-guard-client, ADR-023) to GitHub Packages (Maven) when a release tag is pushed, with the
-# version of the tag (v0.8.0 -> 0.8.0), its sources jar and its Javadoc jar. Only that artifact is deployed; the published POM
-# is flattened (no parent). The Docker image has its own workflow (release-image.yml).
+# Builds the Java client SDK (listing-guard-client, ADR-023) with the version of the tag (v0.8.0 -> 0.8.0), its sources jar
+# and its Javadoc jar, and keeps them as a workflow artifact (30 days). The software is proprietary (ADR-091): nothing is
+# published by a tag. The SDK is handed to a customer as a file.
+#
+# Publishing to GitHub Packages (Maven) stays possible, by hand: Run workflow on the tag with "publish" ticked. It refuses to run
+# unless the repository is private, so the package is not public. The published POM is flattened (no parent). The Docker
+# image has its own workflow (release-image.yml).
 
 on:
   push:
     tags:
       - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Deploy to GitHub Packages (private repository only). Run on a tag."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +34,12 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Require a tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then echo "Run this workflow on a tag vX.Y.Z" >&2; exit 1; fi
+
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
@@ -56,8 +72,20 @@ jobs:
           ./mvnw -B -ntp org.codehaus.mojo:versions-maven-plugin:2.18.0:set
           -DnewVersion="$VERSION" -DprocessAllModules=true -DgenerateBackupPoms=false
 
+      - name: Test and build listing-guard-client with sources and Javadoc
+        run: ./mvnw -B -ntp -pl client -Prelease package
+
+      - name: Keep the SDK jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: listing-guard-client-${{ steps.version.outputs.version }}
+          path: client/target/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
       # The Packages address is written in lower case (ADR-023): thanhdatpb/listing-guard, whatever the case of the repository name.
-      - name: Test and publish listing-guard-client with sources and Javadoc
+      - name: Publish listing-guard-client to GitHub Packages (private repository, by hand only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.event.repository.private
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
