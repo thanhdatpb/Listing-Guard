@@ -83,7 +83,8 @@ wait_health() {
 
 run_smoke_check() {   # smoke test sau /health (OPS-1); hỏng thì quay lui như khi /health hỏng
   local script=$REPO/scripts/vps/smoke-check.sh
-  if [[ ! -x $script ]]; then
+  # The script is run with bash below, so it does not need the executable bit.
+  if [[ ! -f $script ]]; then
     say "CẢNH BÁO: không có $script ở commit này, bỏ qua smoke check."
     return 0
   fi

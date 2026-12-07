@@ -162,7 +162,7 @@ OPS-1), một lần trên máy với cổng loopback, và một lần từ ngoà
 ```bash
 ~/lg-update.sh smoke            # chạy scripts/vps/smoke-check.sh trên bản đang chạy
 # hoặc chạy thẳng từ repo:
-cd ~/listing-guard && scripts/vps/smoke-check.sh
+cd ~/listing-guard && bash scripts/vps/smoke-check.sh
 ```
 
 Script kiểm `/health`, `/api/v1/capabilities` (không key → 401, có key → 200), `/app/`
