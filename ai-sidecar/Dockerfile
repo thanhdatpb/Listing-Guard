@@ -22,6 +22,7 @@ RUN HF_HOME=/tmp/hf python download_models.py /models \
 COPY app ./app
 
 RUN useradd --uid 10001 --create-home sidecar
+LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary"
 USER 10001
 
 ENV HF_HUB_OFFLINE=1 \
