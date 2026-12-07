@@ -68,6 +68,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/check/listings/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings/preview-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings/fix-all-certain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["fixAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings/apply-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/keywords": {
         parameters: {
             query?: never;
@@ -93,7 +189,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["report_1"];
+        post: operations["report_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -123,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["export"];
+        get: operations["export_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -203,7 +299,39 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["export_1"];
+        get: operations["export_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["context_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/listings/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sample"];
         put?: never;
         post?: never;
         delete?: never;
@@ -283,6 +411,139 @@ export interface components {
             ids: string[];
             /** Format: uuid */
             owner: string;
+        };
+        QuickCheckListingReportRequest: {
+            /** Format: int32 */
+            position: number;
+            reason: string;
+        };
+        AppResponseQuickCheckListingReported: {
+            data: components["schemas"]["QuickCheckListingReported"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingReported: {
+            saved: boolean;
+        };
+        QuickCheckListingScanRequest: {
+            marketplace: string;
+            productType: string;
+            data: string;
+        };
+        AppResponseQuickCheckListingScan: {
+            data: components["schemas"]["QuickCheckListingScan"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingCounts: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            ready: number;
+            /** Format: int32 */
+            warning: number;
+            /** Format: int32 */
+            blocked: number;
+            /** Format: int32 */
+            unreadable: number;
+        };
+        QuickCheckListingEstimate: {
+            /** Format: int32 */
+            findings: number;
+            /** Format: int32 */
+            minutes: number;
+            formula: string;
+        };
+        QuickCheckListingFinding: {
+            /** Format: int32 */
+            position: number;
+            pack: string;
+            ruleId: string;
+            level: string;
+            field: string;
+            /** Format: int32 */
+            start: number;
+            /** Format: int32 */
+            end: number;
+            message: string;
+            evidence: string;
+            explanation: string;
+            explanationUrl: string;
+        };
+        QuickCheckListingFix: {
+            code: string;
+            source: string;
+            field: string;
+            action: string;
+            before: string;
+            after: string;
+            description: string;
+        };
+        QuickCheckListingRow: {
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            line: number;
+            level: string;
+            findings: components["schemas"]["QuickCheckListingFinding"][];
+            fixes: components["schemas"]["QuickCheckListingFix"][];
+        };
+        QuickCheckListingScan: {
+            /** Format: uuid */
+            id: string;
+            marketplace: string;
+            productType: string;
+            counts: components["schemas"]["QuickCheckListingCounts"];
+            /** Format: int32 */
+            cachedRows: number;
+            estimate: components["schemas"]["QuickCheckListingEstimate"];
+            rows: components["schemas"]["QuickCheckListingRow"][];
+            reportLink: string;
+        };
+        QuickCheckListingFixRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            row: number;
+            fixCode: string;
+        };
+        AppResponseQuickCheckListingPreview: {
+            data: components["schemas"]["QuickCheckListingPreview"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingPreview: {
+            levelBefore: string;
+            levelAfter: string;
+            before: Record<string, never>;
+            after: Record<string, never>;
+            applicable: boolean;
+        };
+        QuickCheckListingFixAllRequest: {
+            marketplace: string;
+            productType: string;
+            data: string;
+        };
+        AppResponseQuickCheckListingFixAll: {
+            data: components["schemas"]["QuickCheckListingFixAll"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingFixAll: {
+            /** Format: int32 */
+            changed: number;
+            rows: components["schemas"]["QuickCheckListingRow"][];
+        };
+        QuickCheckListingExportRequest: {
+            /** Format: uuid */
+            id: string;
+        };
+        AppResponseQuickCheckListingApplied: {
+            data: components["schemas"]["QuickCheckListingApplied"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingApplied: {
+            applied: boolean;
+            levelBefore: string;
+            levelAfter: string;
+            before: Record<string, never>;
+            after: Record<string, never>;
         };
         KeywordRunRequest: {
             data: string;
@@ -626,6 +887,40 @@ export interface components {
             label: string;
             href: string;
         };
+        AppResponseQuickCheckListingContext: {
+            data: components["schemas"]["QuickCheckListingContext"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingContext: {
+            marketplaces: components["schemas"]["QuickCheckListingOption"][];
+            productTypes: components["schemas"]["QuickCheckListingOption"][];
+            marketplace: string;
+            productType: string;
+            /** Format: int32 */
+            maxRows: number;
+            rewriteEnabled: boolean;
+            /** Format: int32 */
+            minutesPerFinding: number;
+            estimateFormula: string;
+            scanLink: string;
+            sampleLink: string;
+        };
+        QuickCheckListingOption: {
+            code: string;
+            label: string;
+        };
+        AppResponseQuickCheckListingSample: {
+            data: components["schemas"]["QuickCheckListingSample"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingSample: {
+            marketplace: string;
+            productType: string;
+            delimiter: string;
+            /** Format: int32 */
+            rows: number;
+            data: string;
+        };
         AppResponseKeywordCheckContext: {
             data: components["schemas"]["KeywordCheckContext"];
             meta: components["schemas"]["Meta"];
@@ -749,6 +1044,155 @@ export interface operations {
             };
         };
     };
+    report_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingReported"];
+                };
+            };
+        };
+    };
+    scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingScanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingScan"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingFixRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingPreview"];
+                };
+            };
+        };
+    };
+    fixAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingFixAllRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingFixAll"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query: {
+                format: string;
+                part: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingExportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingFixRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingApplied"];
+                };
+            };
+        };
+    };
     context: {
         parameters: {
             query?: never;
@@ -793,7 +1237,7 @@ export interface operations {
             };
         };
     };
-    report_1: {
+    report_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -842,7 +1286,7 @@ export interface operations {
             };
         };
     };
-    export: {
+    export_1: {
         parameters: {
             query?: {
                 format?: string;
@@ -962,7 +1406,7 @@ export interface operations {
             };
         };
     };
-    export_1: {
+    export_2: {
         parameters: {
             query?: {
                 format?: string;
@@ -986,6 +1430,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    context_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingContext"];
+                };
+            };
+        };
+    };
+    sample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingSample"];
                 };
             };
         };

@@ -53,6 +53,12 @@ the MCP server.
 - The internal `/app-api/nav` and `/app-api/messages` share the Console session. The build
   checks the internal OpenAPI artifact, generated types and gzip budgets. No database migration.
 
+## Listing Quick Check backend (QC-1a, ADR-087)
+
+- `/app/check` now has server contracts for context, synthetic sample rows, scan, verified fix preview/apply, fix-all-certain, clean/held CSV/TSV export and ADR-034 false-positive feedback. The tab uses the same bounded row parser and bulk checking service as `/console/bulk`.
+- Deterministic packs decide row levels. Results are client/account/session scoped in memory for up to 59 minutes; V84 stores only daily client-level counts. Undo is performed in the browser by rescanning the original text. Rewrite suggestions are available only when ADR-037 and an eligible provider are enabled.
+- The Compose defaults keep `LISTING_GUARD_APP_TRADEMARK_ENABLED` and `LISTING_GUARD_APP_QUICK_CHECK_ENABLED` off. See the [frontend API guide](../frontend.md) and [ADR-087](../adr/ADR-087-quick-check-listing.md).
+
 ## App frame: the menu by role, "Listing Guard" and `/app-api/me` (ADR-080, UI-1)
 
 - New, **off by default**: `LISTING_GUARD_APP_NAV_ENABLED` (`listing-guard.app.nav.enabled`). It needs the Console, the workspace, the projects and `LISTING_GUARD_CONSOLE_MODE=workspace`; without them it

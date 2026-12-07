@@ -80,7 +80,7 @@ nano .env       # thay mọi PENDING; KHÔNG commit, không dán token vào dòn
 - **`LISTING_GUARD_CONSOLE_BULK_MAX_ROWS`:** 50 với 8 GB.
 - **`TUNNEL_TOKEN`:** điền ở [mục 6](#6-cloudflare). Compose đọc đúng tên này, không phải `CLOUDFLARE_TUNNEL_TOKEN`.
 - **Access AUD, team domain, `ALLOWED_EMAILS`:** điền sau khi tạo Access app ở [mục 6](#6-cloudflare).
-- **Cờ tính năng:** workspace, projects, queue, dashboards, app.nav, workbench bật; AI sidecar, OCR, embedding, LLM tắt.
+- **Cờ tính năng:** workspace, projects, queue, dashboards, app.web, app.nav, trademark, Quick Check và workbench bật trong file demo; AI sidecar, OCR, embedding, LLM tắt. Compose mặc định tắt hai route Trademark và Quick Check.
 - **Dải "DỮ LIỆU DEMO":** xem [mục 8](#8-dữ-liệu-demo-hoặc-dữ-liệu-rỗng). Không có cờ riêng cho dải này.
 
 ## 5. Image và khởi động
@@ -146,6 +146,29 @@ Chạy [smoke test của deploy-readiness.md mục 5](deploy-readiness.md#5-smok
 - `/api/v1/*` trả 401 khi không có key, 200 khi có key.
 
 Cuối cùng đăng nhập console trong cửa sổ ẩn danh bằng một email trong danh sách.
+
+Tab Listing của Kiểm nhanh (ADR-087) dùng API cùng origin. Trên máy demo, `.env` cần:
+
+```dotenv
+LISTING_GUARD_APP_WEB_ENABLED=true
+LISTING_GUARD_APP_NAV_ENABLED=true
+LISTING_GUARD_APP_TRADEMARK_ENABLED=true
+LISTING_GUARD_APP_QUICK_CHECK_ENABLED=true
+LISTING_GUARD_WORKSPACE_ALERTS_MODE=project
+```
+
+Sau khi đăng nhập qua Cloudflare Access, dùng cookie jar của phiên đó để gọi cổng nội bộ (đổi `18080` nếu `API_PORT` khác):
+
+```bash
+BASE=http://127.0.0.1:18080
+COOKIE_JAR=/tmp/lg-console-cookies.txt
+CSRF=$(curl -fsS -b "$COOKIE_JAR" "$BASE/app-api/nav" | jq -r '.data.csrfToken')
+curl -fsS -b "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" -H 'Content-Type: application/json' \
+  -d '{"marketplace":"ETSY","productType":"mug","data":"Title\tTags\nPlain linen cup\tlinen,cup"}' \
+  "$BASE/app-api/check/listings/scan"
+```
+
+Lệnh không đăng nhập không hợp lệ: `/app-api/**` cần cùng cookie phiên và CSRF của Console. Không đưa cookie vào shell history hoặc chia sẻ nó.
 
 ## 8. Dữ liệu: demo hoặc dữ liệu rỗng
 

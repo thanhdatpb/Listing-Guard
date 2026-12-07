@@ -12,6 +12,11 @@ Trang có hai ngôn ngữ như phần còn lại của console: dùng liên kế
 [ADR-028](adr/ADR-028-console-localization.md)). Hướng dẫn này gọi các nút và trạng thái bằng tiếng Việt: *Đạt*, *Cảnh báo*, *Lỗi* là
 OK, Warning, Error trên trang tiếng Anh.
 
+Phần đọc bảng dán, nhận biết dòng tiêu đề, đoán/ánh xạ cột và chuẩn bị dòng chuẩn hóa được dùng chung bởi `RowCheckService` với tab
+Listing của `/app/check` ([ADR-087](adr/ADR-087-quick-check-listing.md)). Phần chạy kiểm cũng dùng chung `BulkCheckService`, nên luật,
+cache nội dung, trademark, biến thể, plan và quota vẫn có cùng ngữ nghĩa. Trang Console giữ nguyên HTML và hành vi; riêng Listing không
+đọc workbook và không lưu bảng dán vào workspace.
+
 > **Ảnh chụp.** Các ô `[Ảnh chụp: ...]` bên dưới là chỗ để ảnh. Chưa chụp được ở lần viết này; khi chụp, đặt file vào
 > `docs/images/bulk-check/` với đúng tên ghi trong từng ô và thay ô bằng một ảnh Markdown trỏ tới `images/bulk-check/` cùng tên
 > file đó. Dùng listing giả (ví dụ mục `Zibblefrax` của catalog DEMO), không dùng dữ liệu thật của khách. Ảnh của bảng kết quả và của
