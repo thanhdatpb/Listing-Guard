@@ -132,10 +132,52 @@ Giao diện 2026-12; nhãn có thể đổi. Chi tiết và lý do của từng 
 
 ## 7. Kiểm tra
 
+Tạo một client riêng cho smoke check, tên `smoke`, rồi tạo key trên client đó (key in một lần; lưu vào `.env`, không gõ lên dòng lệnh):
+
 ```bash
-# API key cho smoke test (in một lần; lưu vào file chmod 600, không gõ lên dòng lệnh)
-docker compose --profile prod --profile admin run --rm admin client create smoke-test
-docker compose --profile prod --profile admin run --rm admin key create smoke-test --label="smoke"
+docker compose --profile prod --profile admin run --rm admin client create smoke
+docker compose --profile prod --profile admin run --rm admin key create smoke --label="smoke"
+```
+
+Client `smoke` mới tạo mặc định ở gói FREE (20 lần kiểm một tháng, chỉ pack
+`listing-rules`, ADR-013) — đủ cho smoke check, vì smoke check chỉ gọi
+`POST /api/v1/checks`. Không cần `plan set smoke FREE` vì đó đã là mặc định, và
+không được hạ gói của `happyc` để lấy hạn ngạch cho smoke check.
+
+Key này chỉ dùng để kiểm sau deploy, và thu hồi riêng được (`key revoke <keyId>`) mà không
+đụng tới key hay hạn ngạch của `happyc`. Hạn chế: client riêng có cache riêng, nên lần kiểm
+đầu tiên tốn 1 đơn vị; các lần sau gửi cùng một listing tổng hợp nên là cache hit và
+không bị tính phí (ADR-013). Gói FREE không gồm pack `trademark-risk`, nên smoke check không
+kiểm trademark — đúng như thiết kế, vì smoke check chỉ kiểm listing. Khi plans tắt (mặc định),
+hạn ngạch không được áp dụng. Ghi key vào `.env` (file đã `chmod 600`):
+
+```dotenv
+LG_SMOKE_API_KEY=<key vừa in ra>
+```
+
+Chạy smoke check bằng script của repo ([scripts/vps/smoke-check.sh](../scripts/vps/smoke-check.sh),
+OPS-1), một lần trên máy với cổng loopback, và một lần từ ngoài với `https://<hostname>`
+(nếu chạy từ ngoài, đặt `LG_SMOKE_BASE` thành hostname đó):
+
+```bash
+~/lg-update.sh smoke            # chạy scripts/vps/smoke-check.sh trên bản đang chạy
+# hoặc chạy thẳng từ repo:
+cd ~/listing-guard && scripts/vps/smoke-check.sh
+```
+
+Script kiểm `/health`, `/api/v1/capabilities` (không key → 401, có key → 200), `/app/`
+(khi `LISTING_GUARD_APP_WEB_ENABLED=true`), `/console/` (200 hoặc 302), `POST /api/v1/checks`
+với một listing tổng hợp (200 và có `rulesetVersion`), và Flyway trong DB bằng migration lớn
+nhất của image. Nó in một bảng kết quả từng bước và trả mã khác 0 nếu có bước hỏng. Không có
+`LG_SMOKE_API_KEY` thì các bước cần key được bỏ qua và ghi "bỏ qua". Từ OPS-1,
+`lg-update.sh` cũng chạy smoke check này sau `/health` mỗi lần cập nhật, và quay lui khi nó hỏng
+(xem [mục 10](#10-backup-restore-và-cập-nhật)).
+
+Cài lại `~/lg-update.sh` từ repo sau khi cập nhật repo (script ở nhà chỉ là bản cài, repo mới là gốc):
+
+```bash
+cd ~/listing-guard && git pull
+install -m 700 scripts/vps/lg-update.sh ~/lg-update.sh
 ```
 
 Chạy [smoke test của deploy-readiness.md mục 5](deploy-readiness.md#5-smoke-test-after-deploy), một lần trên máy với
@@ -350,7 +392,9 @@ Tác dụng đo được trên 20 listing (catalog HF):
   Mỗi lần chạy, script làm lần lượt:
   - `pg_dump` vào `update/` (giữ 5 bản, kèm `.meta` ghi image, commit, version Flyway; tách khỏi `backups/` của cron);
   - đổi commit và `LISTING_GUARD_VERSION`, rồi `up -d`;
-  - chờ `/health` tối đa 180 giây; không đạt thì **tự quay về bản trước**.
+  - chờ `/health` tối đa 180 giây; không đạt thì **tự quay về bản trước**;
+  - sau `/health` chạy `scripts/vps/smoke-check.sh` (OPS-1); smoke check hỏng thì **tự quay về bản trước**
+    như khi `/health` hỏng. Chạy riêng smoke check trên bản đang chạy: `~/lg-update.sh smoke`.
 
   Khi `rollback`, nếu DB đã chạy migration mới hơn bản đích, script cảnh báo, liệt kê các migration đó và hỏi có restore
   backup phù hợp trong `update/` không. Restore xoá sạch schema `public` rồi `pg_restore`, để không sót bảng của migration mới.
