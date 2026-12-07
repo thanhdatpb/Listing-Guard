@@ -67,13 +67,13 @@ class AppWebIntegrationTest extends AppApiTestBase {
         assertThat(jdbc.queryForObject("SELECT display_name FROM client WHERE id = ?", String.class, CLIENT))
                 .isEqualTo("appapicontract");
         try {
-            commands.execute(new org.springframework.boot.DefaultApplicationArguments("client", "display-name", "appapicontract", "HappyC"));
+            commands.execute(new org.springframework.boot.DefaultApplicationArguments("client", "display-name", "appapicontract", "Acme Studio"));
             assertThat(jdbc.queryForObject("SELECT id FROM client WHERE name = 'appapicontract'", java.util.UUID.class)).isEqualTo(CLIENT);
             mvc.perform(get("/app-api/nav").with(signedIn(user("seller"))))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.nav.clientDisplayName").value("HappyC"));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.nav.clientDisplayName").value("Acme Studio"));
             mvc.perform(get("/console/workspace").with(signedIn(user("seller"))))
                     .andExpect(status().isOk()).andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                            .contains(">HappyC</span>"));
+                            .contains(">Acme Studio</span>"));
         } finally {
             jdbc.update("UPDATE client SET display_name = name WHERE id = ?", CLIENT);
         }
