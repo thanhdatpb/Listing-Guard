@@ -10,11 +10,13 @@
 #   lg-update.sh rollback [--restore|--no-restore]
 #                                            về bản (image + commit) trước đó; nếu DB đã có migration mới hơn bản đích
 #                                            thì cảnh báo và hỏi có restore backup chụp trước lần cập nhật không
+#   lg-update.sh smoke                       chỉ chạy smoke check (scripts/vps/smoke-check.sh) trên bản đang chạy
 #   lg-update.sh status                      đang chạy gì, lịch sử, các backup của lg-update
 #
 # Mỗi lần: pg_dump vào ~/listing-guard/update (giữ 5 bản, tách khỏi 7 bản của cron trong backups/) -> đổi
-# LISTING_GUARD_VERSION trong .env -> docker compose up -d -> chờ /health 200 (tối đa 180 s) -> không đạt thì tự quay về
-# bản trước. Database không tự restore khi tự quay lui: script in cảnh báo nếu migration mới đã chạy.
+# LISTING_GUARD_VERSION trong .env -> docker compose up -d -> chờ /health 200 (tối đa 180 s) -> chạy
+# scripts/vps/smoke-check.sh -> không đạt thì tự quay về bản trước. Database không tự restore khi tự quay lui:
+# script in cảnh báo nếu migration mới đã chạy.
 #
 # Biến (tuỳ chọn):
 #   LG_REPO=$HOME/listing-guard            thư mục checkout đang chạy (có .env)
@@ -79,6 +81,17 @@ wait_health() {
   echo "  /health chưa đạt sau ${HEALTH_TIMEOUT}s (mã cuối: ${code:-none})"; return 1
 }
 
+run_smoke_check() {   # smoke test sau /health (OPS-1); hỏng thì quay lui như khi /health hỏng
+  local script=$REPO/scripts/vps/smoke-check.sh
+  # The script is run with bash below, so it does not need the executable bit.
+  if [[ ! -f $script ]]; then
+    say "CẢNH BÁO: không có $script ở commit này, bỏ qua smoke check."
+    return 0
+  fi
+  say "Smoke check sau deploy (scripts/vps/smoke-check.sh)..."
+  LG_REPO="$REPO" LG_ENV_FILE="$REPO/.env" bash "$script"
+}
+
 print_running() {
   local port key ver
   port=$(envget API_PORT)
@@ -134,22 +147,27 @@ deploy() {   # $1 mode, $2 ref, $3 image tag (đã có local)
   envset LISTING_GUARD_VERSION "$tag"
   say "Khởi động $IMAGE:$tag ($mode $ref @ $commit)"
   dc up -d --remove-orphans
-  if wait_health; then
+  if wait_health && run_smoke_check; then
     printf '%s\t%s\t%s\t%s\t%s\tok\n' "$(date '+%F %T')" "$mode" "$ref" "$commit" "$tag" >> "$HISTORY"
     print_running
   else
-    echo "--- 80 dòng log cuối của api ---"; dc logs --tail=80 api | tail -80
-    printf '%s\t%s\t%s\t%s\t%s\tFAILED\n' "$(date '+%F %T')" "$mode" "$ref" "$commit" "$tag" >> "$HISTORY"
-    restore_previous
-    print_running
-    local dbv pv; dbv=$(db_flyway || echo 0); pv=$(commit_flyway "$PREV_COMMIT"); pv=${pv:-0}
-    if (( dbv > pv )); then
-      say "CẢNH BÁO: bản lỗi đã chạy migration V$((pv+1))..V$dbv, bản cũ ($PREV_TAG) chỉ biết tới V$pv."
-      echo "  Nếu bản cũ chạy sai, restore backup chụp trước lần cập nhật này:"
-      echo "    cd $REPO && ./deploy/oracle/restore.sh $LAST_BACKUP"
-    fi
-    die "Bản $tag không healthy, đã quay về $PREV_TAG."
+    fail_deploy "$mode" "$ref" "$tag" "$commit"
   fi
+}
+
+fail_deploy() {   # $1 mode, $2 ref, $3 tag, $4 commit: /health hoặc smoke check hỏng -> quay về bản trước
+  local mode=$1 ref=$2 tag=$3 commit=$4
+  echo "--- 80 dòng log cuối của api ---"; dc logs --tail=80 api | tail -80
+  printf '%s\t%s\t%s\t%s\t%s\tFAILED\n' "$(date '+%F %T')" "$mode" "$ref" "$commit" "$tag" >> "$HISTORY"
+  restore_previous
+  print_running
+  local dbv pv; dbv=$(db_flyway || echo 0); pv=$(commit_flyway "$PREV_COMMIT"); pv=${pv:-0}
+  if (( dbv > pv )); then
+    say "CẢNH BÁO: bản lỗi đã chạy migration V$((pv+1))..V$dbv, bản cũ ($PREV_TAG) chỉ biết tới V$pv."
+    echo "  Nếu bản cũ chạy sai, restore backup chụp trước lần cập nhật này:"
+    echo "    cd $REPO && ./deploy/oracle/restore.sh $LAST_BACKUP"
+  fi
+  die "Bản $tag không healthy hoặc smoke check hỏng, đã quay về $PREV_TAG."
 }
 
 # ---- database: version Flyway, backup riêng, restore ----
@@ -236,6 +254,9 @@ cd "$REPO"
 [[ -r .env ]] || die "Không đọc được $REPO/.env"
 
 case $cmd in
+  smoke)
+    run_smoke_check
+    exit $? ;;
   status)
     print_running
     echo "  Flyway  : DB ở V$(db_flyway), commit có tới V$(commit_flyway HEAD)"

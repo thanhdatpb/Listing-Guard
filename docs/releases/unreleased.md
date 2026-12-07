@@ -457,3 +457,27 @@ start-up log warns once. An unknown value stops the start. See the [workspace gu
 - Email duyệt: `LISTING_GUARD_WORKSPACE_REVIEW_EMAIL_ENABLED` (mặc định `false`).
 - Nợ T-1: chỉ báo đang tải cho bộ lọc "Yêu cầu của template"; sửa trang bộ của project có mẫu SKU tốn một câu SQL mỗi child.
 
+
+## Smoke check after deploy and error code table (OPS-1)
+
+No change to `/api/v1`, the SDK, the MCP server, rulesets or `analysisVersion`
+(`contract-tools` reports nothing to record). No migration.
+
+- **`scripts/vps/smoke-check.sh`** (new): smoke test after deploy, only `curl` + `jq` for the
+  HTTP steps. It reads `API_PORT` and the optional `LG_SMOKE_API_KEY` from `.env` (never
+  prints the key) and checks `/health`, `/api/v1/capabilities` (401 without a key, 200 with
+  one), `/app/` (200 while `LISTING_GUARD_APP_WEB_ENABLED=true`), `/console/` (200 or 302),
+  `POST /api/v1/checks` with the synthetic listing of `ApiExamples` (200 and a
+  `rulesetVersion`), and the Flyway version in the database against the largest migration of
+  the image. It prints one row per step and exits non-zero when a step fails; without a key
+  the steps that need one are skipped as "bỏ qua". Tested by
+  `scripts/vps/smoke-check-test.sh` against a fake server (no Docker, no database).
+- **`scripts/vps/lg-update.sh`**: after `/health` it runs the smoke check; a failing smoke
+  check rolls back like a failing `/health`. New command `lg-update.sh smoke` runs the
+  smoke check alone on the running deployment. See [deploy-vps](../deploy-vps.md#7-kiểm-tra)
+  for the dedicated `smoke` client and key and for reinstalling `~/lg-update.sh`
+  from the repo.
+- **`docs/api/error-codes.md`** (new): every `code` of `problem+json` and every stable
+  `/app-api` code, with HTTP status, meaning, what the caller should do, and a short
+  Vietnamese column. `ErrorCodesTest` scans the codes out of `api/src/main/java` and fails
+  when a code is missing from the table or a row is stale.
