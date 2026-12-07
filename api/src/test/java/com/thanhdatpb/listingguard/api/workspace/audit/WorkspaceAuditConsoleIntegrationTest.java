@@ -44,7 +44,8 @@ class WorkspaceAuditConsoleIntegrationTest extends AuditIntegrationBase {
         }
         MvcResult result = perform(request);
         assertThat(result.getResponse().getStatus()).as(path).isEqualTo(200);
-        return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        // The CSRF token is random base64url text: it can hold a SKU such as "M-1" by chance and fail a doesNotContain
+        return result.getResponse().getContentAsString(StandardCharsets.UTF_8).replaceAll("(name=\"_csrf\" value=\")[^\"]*", "$1");
     }
 
     private record World(Team team, SellerAccount shop, Template template, Listing hoodie, Listing mug) {
