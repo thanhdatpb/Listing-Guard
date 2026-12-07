@@ -1,6 +1,10 @@
 name: CodeQL
 
+# Runs only where the analysis can be used: a public repository (free CodeQL), or by hand (Run workflow) where GitHub Code
+# Security is on. A private repository without it would spend about 30 runner minutes per pull request for a SARIF file nobody
+# reads (ADR-091). The jobs below are skipped, not failed, and cost no minutes.
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - main
@@ -13,6 +17,7 @@ permissions:
 jobs:
   analyze:
     name: Analyze Java
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

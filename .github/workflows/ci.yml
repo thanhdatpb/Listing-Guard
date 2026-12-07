@@ -1,17 +1,38 @@
 name: CI
 
+# A branch is built once, by its pull request: a push to a branch with an open PR no longer starts a second run. `main` is built on push.
+# A branch without a PR is built by hand (Run workflow). Paths that no test, build or image reads do not start a run; docs/api,
+# docs/input-schema.md, docs/samples and the other docs that tests read still do (ADR-091).
 on:
   push:
     branches:
-      - "**"
+      - main
+    paths-ignore:
+      - "docs/images/**"
+      - "docs/adr/**"
+      - "docs/releases/**"
+      - "docs/implementation/**"
+      - "docs/ui-baseline/**"
+      - "*.md"
+      - "LICENSE"
   pull_request:
+    paths-ignore:
+      - "docs/images/**"
+      - "docs/adr/**"
+      - "docs/releases/**"
+      - "docs/implementation/**"
+      - "docs/ui-baseline/**"
+      - "*.md"
+      - "LICENSE"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch or PR cancels the run in progress; a run on main is never cancelled.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -74,7 +95,7 @@ jobs:
 
   # The sidecar image, models included (it downloads the pinned revisions). Built, not pushed; then started without any network.
   ai-sidecar-image:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -108,7 +129,7 @@ jobs:
   # linux/amd64 only (the arm64 build needs QEMU and stays in the release workflow), and push nothing. It runs on every pull
   # request and on main.
   image:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
