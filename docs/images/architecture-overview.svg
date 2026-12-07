@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
   <title id="title">Listing Guard system architecture</title>
-  <desc id="desc">Clients use the Listing Guard Spring Boot API. Versioned rulesets, trademark catalog and policy corpus feed checks; PostgreSQL stores results and operational jobs provide health reports and backups.</desc>
+  <desc id="desc">Clients use the Listing Guard Spring Boot API. The role-based app Quick Check shares bounded row checking with the bulk console. Versioned rulesets, trademark catalog and policy corpus feed checks; PostgreSQL stores results and operational jobs provide health reports and backups.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#315b83"/></marker>
     <style>
@@ -63,7 +63,7 @@
   <text x="805" y="569" class="body">Planned | off by default</text><text x="805" y="593" class="small">No real LLM call or endpoint</text>
   <rect x="430" y="633" width="680" height="128" rx="15" class="card"/>
   <text x="455" y="669" class="label">Shared API capabilities</text>
-  <text x="455" y="701" class="body">Verified fixes + listing-rules readiness (optional) | ruleset limits | health report</text>
+  <text x="455" y="701" class="body">App Quick Check + shared bulk row service | verified fixes | ruleset limits</text>
   <text x="455" y="733" class="body">Finding feedback + stats | capabilities | usage | RFC 7807 problems</text>
 
   <rect x="1180" y="112" width="385" height="430" rx="20" class="soft"/>

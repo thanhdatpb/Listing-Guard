@@ -124,6 +124,7 @@ public class BulkCheckService {
         BulkResult.Trademark trademark;
         Kind variationKind = Kind.NONE;
         String variationNote;
+        boolean variationCached;
         final List<Item> variationItems = new ArrayList<>();
 
         Acc(Input input) {
@@ -175,6 +176,12 @@ public class BulkCheckService {
      * carries one note for the table, and a clean row is "OK (content)". The trademark and variation checks do not depend on the scope.
      */
     public BulkResult run(UUID clientId, EditorMarketplace marketplace, List<Input> inputs, boolean header, CheckScope scope) {
+        return run(clientId, marketplace, inputs, header, scope, null);
+    }
+
+    /** The same table check, with an optional product type for the trademark check. */
+    public BulkResult run(UUID clientId, EditorMarketplace marketplace, List<Input> inputs, boolean header, CheckScope scope,
+                         String productType) {
         PlanService.Admission admission = plans.requirePack(clientId, Pack.LISTING_RULES);
         plans.requireQuota(admission);
         String trademarkNote = trademarkNote(clientId);
@@ -193,7 +200,7 @@ public class BulkCheckService {
             }
             acc.rules = rules(clientId, marketplace, acc.input, state, scope);
             acc.trademark = trademarkNote != null ? BulkResult.Trademark.notRun(trademarkNote)
-                    : trademark(clientId, marketplace, acc.input, state);
+                    : trademark(clientId, marketplace, acc.input, state, productType);
         }
         for (Family family : families) {
             applyVariation(clientId, family, accs, variationNote, state);
@@ -282,7 +289,8 @@ public class BulkCheckService {
         return switch (acc.variationKind) {
             case NONE -> BulkResult.Variation.none();
             case NOT_RUN -> BulkResult.Variation.notRun(acc.variationNote);
-            default -> new BulkResult.Variation(acc.variationKind, acc.variationNote, List.copyOf(acc.variationItems));
+            default -> new BulkResult.Variation(acc.variationKind, acc.variationNote, List.copyOf(acc.variationItems),
+                    acc.variationCached);
         };
     }
 
@@ -307,7 +315,7 @@ public class BulkCheckService {
             }
             String readiness = readiness(result.readiness());
             return new BulkResult.Rules(true, null, readiness, readinessLabel(readiness), score(result.readiness()),
-                    List.copyOf(items), scoped.scope(), scoped.skippedFields(), result.checkId());
+                    List.copyOf(items), scoped.scope(), scoped.skippedFields(), result.checkId(), result.cached());
         } catch (QuotaExceededException e) {
             state.quotaNote = state.quotaNote == null ? BulkText.quota(messages, e) : state.quotaNote;
             return BulkResult.Rules.notRun(BulkText.quota(messages, e));
@@ -359,9 +367,11 @@ public class BulkCheckService {
         }
     }
 
-    private BulkResult.Trademark trademark(UUID clientId, EditorMarketplace marketplace, Input input, RunState state) {
+    private BulkResult.Trademark trademark(UUID clientId, EditorMarketplace marketplace, Input input, RunState state,
+                                           String productType) {
         try {
-            TrademarkCheckResult result = trademarks.check(clientId, new CheckRequest(marketplace.code(), input.listing()));
+            TrademarkCheckResult result = trademarks.check(clientId, new CheckRequest(marketplace.code(), input.listing()),
+                    productType);
             List<Item> items = new ArrayList<>();
             for (int index = 0; index < result.findings().size(); index++) {
                 TrademarkCheckResult.FindingView finding = result.findings().get(index);
@@ -375,7 +385,8 @@ public class BulkCheckService {
             }
             boolean complete = result.completeness() == Completeness.COMPLETE;
             String level = result.riskLevel() == RiskLevel.UNKNOWN || result.riskLevel() == null ? null : result.riskLevel().name();
-            return new BulkResult.Trademark(complete ? Kind.RESULT : Kind.INCOMPLETE, level, null, List.copyOf(items));
+            return new BulkResult.Trademark(complete ? Kind.RESULT : Kind.INCOMPLETE, level, null, List.copyOf(items),
+                    result.cached());
         } catch (TrademarkUnavailableException e) {
             return BulkResult.Trademark.notRun(BulkText.trademarkNotLoaded(messages));
         } catch (PlanNotAllowedException e) {
@@ -505,6 +516,7 @@ public class BulkCheckService {
         String note = null;
         List<VariationCheckResult.FindingView> findings = List.of();
         java.util.UUID checkId = null;
+        boolean cached = false;
         if (planNote != null) {
             kind = Kind.NOT_RUN;
             note = planNote;
@@ -515,6 +527,7 @@ public class BulkCheckService {
                         : Kind.INCOMPLETE;
                 findings = result.findings();
                 checkId = result.checkId();
+                cached = result.cached();
             } catch (QuotaExceededException e) {
                 state.quotaNote = state.quotaNote == null ? BulkText.quota(messages, e) : state.quotaNote;
                 kind = Kind.NOT_RUN;
@@ -532,6 +545,7 @@ public class BulkCheckService {
             Acc acc = accs.get(row);
             acc.variationKind = kind;
             acc.variationNote = note;
+            acc.variationCached = cached;
         }
         for (int index = 0; index < findings.size(); index++) {
             VariationCheckResult.FindingView finding = findings.get(index);

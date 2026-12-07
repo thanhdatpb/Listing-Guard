@@ -131,7 +131,7 @@ public class ConsoleBulkController {
     private final PilotMetrics pilotMetrics;
     private final Clock clock;
     private final BulkProperties limits;
-    private final BulkCheckService service;
+    private final RowCheckService rowChecks;
     private final BulkMappingStore mappingStore;
     private final ConsoleAccountRepository accounts;
     private final PlanService plans;
@@ -141,7 +141,7 @@ public class ConsoleBulkController {
     private final com.thanhdatpb.listingguard.api.history.CheckHistoryRecorder history;
     private final com.thanhdatpb.listingguard.ruleengine.readiness.ReadinessScorer readiness;
 
-    public ConsoleBulkController(BulkProperties limits, BulkCheckService service, BulkMappingStore mappingStore,
+    public ConsoleBulkController(BulkProperties limits, RowCheckService rowChecks, BulkMappingStore mappingStore,
                                  ConsoleAccountRepository accounts, PlanService plans, ObjectMapper mapper,
                                  ConsoleMessages messages, ConsoleFeedbackSupport feedback,
                                  com.thanhdatpb.listingguard.api.history.CheckHistoryRecorder history,
@@ -155,7 +155,7 @@ public class ConsoleBulkController {
         this.feedback = feedback;
         this.history = history;
         this.limits = limits;
-        this.service = service;
+        this.rowChecks = rowChecks;
         this.mappingStore = mappingStore;
         this.accounts = accounts;
         this.plans = plans;
@@ -196,9 +196,9 @@ public class ConsoleBulkController {
             if (pasted.isBlank()) {
                 throw new BulkTable.Refused(400, messages.get("bulk.error.nodata"));
             }
-            BulkTable.Prepared table = BulkTable.prepare(messages, pasted, '\t', mode, marketplace,
-                    rememberedLabels(user, marketplace), limits.maxRows());
-            return mappingStep(user, marketplace, table, pasted, null, model);
+            RowCheckService.Prepared prepared = rowChecks.prepare(pasted, marketplace, '\t', mode,
+                    rememberedLabels(user, marketplace), null);
+            return mappingStep(user, marketplace, prepared, pasted, null, model);
         } catch (BulkTable.Refused e) {
             return refuse(user, marketplace, tab, e, text, model, response);
         }
@@ -219,31 +219,22 @@ public class ConsoleBulkController {
             requireWithinBytes(data.getBytes(StandardCharsets.UTF_8).length, messages.get("bulk.error.what.content"));
             BulkTable.HeaderMode mode = "yes".equals(params.get("header")) ? BulkTable.HeaderMode.YES : BulkTable.HeaderMode.NO;
             char delimiter = delimiter(params.get("delimiter"));
-            BulkTable.Prepared table = BulkTable.prepare(messages, data, delimiter, mode, marketplace, Set.of(), limits.maxRows());
+            RowCheckService.Prepared prepared = rowChecks.prepare(data, marketplace, delimiter, mode, Set.of(), null);
+            BulkTable.Prepared table = prepared.table();
             ColumnMapping mapping = ColumnMapping.fromParams(messages, marketplace, table.columns(), params);
             boolean remember = params.containsKey("remember");
             CheckScope.Kind scope = scopeOf(params.get("scope"));
             List<String> problems = mapping.problems(messages, marketplace, table.labels());
             if (!problems.isEmpty()) {
                 response.setStatus(HttpStatus.BAD_REQUEST.value());
-                return mappingStep(user, marketplace, table, data, new Remembered(mapping, problems, remember, scope), model);
+                return mappingStep(user, marketplace, prepared, data, new Remembered(mapping, problems, remember, scope), model);
             }
-            List<BulkCheckService.Input> inputs = new ArrayList<>();
-            for (DelimitedText.Row row : table.rows()) {
-                BulkListingMapper.Mapped mapped = BulkListingMapper.map(messages, marketplace, mapping, table.labels(), row.cells());
-                if (mapped.blank()) {
-                    inputs.add(BulkCheckService.Input.empty(row.line()));
-                } else if (mapped.error() != null) {
-                    inputs.add(BulkCheckService.Input.unreadable(row.line(), mapped.sku(), mapped.error()));
-                } else {
-                    inputs.add(BulkCheckService.Input.of(row.line(), mapped.sku(), mapped.parentSku(), mapped.theme(),
-                            mapped.attributes(), mapped.listing()));
-                }
-            }
+            prepared = rowChecks.withMapping(prepared, mapping, marketplace);
+            List<BulkCheckService.Input> inputs = prepared.inputs();
             // a content scope treats exactly the listing fields the seller gave a column as supplied (ADR-052)
             CheckScope checkScope = scope == CheckScope.Kind.CONTENT ? CheckScope.content(mapping.mappedFields(marketplace))
                     : CheckScope.FULL;
-            BulkResult result = service.run(user.clientId(), marketplace, inputs, table.header(), checkScope);
+            BulkResult result = rowChecks.check(user.clientId(), marketplace, prepared, checkScope);
             if (remember && remember(user, marketplace, mapping.toStored(marketplace, table.labels(), scopeName(scope)))) {
                 model.addAttribute("mappingSaved", true);
             }
@@ -305,9 +296,9 @@ public class ConsoleBulkController {
         Optional<ConfiguredCsvAdapter> adapter = adapterFor(text);
         if (adapter.isEmpty()) {
             char delimiter = DelimitedText.detectDelimiter(text);
-            BulkTable.Prepared table = BulkTable.prepare(messages, text, delimiter, mode, marketplace,
-                    rememberedLabels(user, marketplace), limits.maxRows());
-            return mappingStep(user, marketplace, table, text, null, model);
+            RowCheckService.Prepared prepared = rowChecks.prepare(text, marketplace, delimiter, mode,
+                    rememberedLabels(user, marketplace), null);
+            return mappingStep(user, marketplace, prepared, text, null, model);
         }
         if (!adapter.get().marketplace().equals(marketplace.code())) {
             throw new BulkTable.Refused(400, messages.get("bulk.error.adapter.marketplace", adapter.get().id(),
@@ -342,7 +333,7 @@ public class ConsoleBulkController {
             throw new BulkTable.Refused(400, messages.get("bulk.error.headeronly"));
         }
         try {
-            BulkResult result = service.run(user.clientId(), marketplace, inputs, true);
+            BulkResult result = rowChecks.check(user.clientId(), marketplace, inputs, true);
             List<String> notes = new ArrayList<>();
             notes.add(messages.get("bulk.note.adapter", adapter.id()));
             if (families) {
@@ -459,8 +450,9 @@ public class ConsoleBulkController {
         return scope == CheckScope.Kind.CONTENT ? "content" : "full";
     }
 
-    private String mappingStep(ConsoleUser user, EditorMarketplace marketplace, BulkTable.Prepared table, String text,
+    private String mappingStep(ConsoleUser user, EditorMarketplace marketplace, RowCheckService.Prepared prepared, String text,
                                Remembered again, Model model) {
+        BulkTable.Prepared table = prepared.table();
         Optional<BulkMappingStore.Stored> stored = again == null ? stored(user, marketplace) : Optional.empty();
         ColumnMapping mapping = again != null ? again.mapping() : ColumnMapping.suggest(marketplace, table.labels(), stored.orElse(null));
         List<ColumnView> columns = new ArrayList<>();

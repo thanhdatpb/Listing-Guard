@@ -118,6 +118,199 @@
         }
       }
     },
+    "/app-api/check/listings/{id}/report" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "report_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingReported"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings/scan" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "scan",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingScanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingScan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings/preview-fix" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "preview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingFixRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings/fix-all-certain" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "fixAll",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingFixAllRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingFixAll"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings/export" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "format",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "part",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingExportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings/apply-fix" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "apply",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingFixRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingApplied"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/keywords" : {
       "get" : {
         "tags" : [ "app-api-check-controller" ],
@@ -165,7 +358,7 @@
     "/app-api/check/keywords/{id}/report" : {
       "post" : {
         "tags" : [ "app-api-check-controller" ],
-        "operationId" : "report_1",
+        "operationId" : "report_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -235,7 +428,7 @@
     "/app-api/trademark/export" : {
       "get" : {
         "tags" : [ "app-api-trademark-controller" ],
-        "operationId" : "export",
+        "operationId" : "export_1",
         "parameters" : [ {
           "name" : "format",
           "in" : "query",
@@ -441,7 +634,7 @@
     "/app-api/listings/export" : {
       "get" : {
         "tags" : [ "app-api-listings-controller" ],
-        "operationId" : "export_1",
+        "operationId" : "export_2",
         "parameters" : [ {
           "name" : "format",
           "in" : "query",
@@ -501,6 +694,42 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings" : {
+      "get" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "context_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingContext"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/listings/sample" : {
+      "get" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "sample",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingSample"
                 }
               }
             }
@@ -702,6 +931,359 @@
           "owner" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "QuickCheckListingReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingReported" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingReported"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingReported" : {
+        "type" : "object",
+        "properties" : {
+          "saved" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "QuickCheckListingScanRequest" : {
+        "type" : "object",
+        "properties" : {
+          "marketplace" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingScan" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingScan"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingCounts" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ready" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warning" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "blocked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unreadable" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "QuickCheckListingEstimate" : {
+        "type" : "object",
+        "properties" : {
+          "findings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "formula" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingFinding" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pack" : {
+            "type" : "string"
+          },
+          "ruleId" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "start" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "end" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "evidence" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "explanationUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingFix" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "after" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingRow" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingFinding"
+            }
+          },
+          "fixes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingFix"
+            }
+          }
+        }
+      },
+      "QuickCheckListingScan" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "counts" : {
+            "$ref" : "#/components/schemas/QuickCheckListingCounts"
+          },
+          "cachedRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "estimate" : {
+            "$ref" : "#/components/schemas/QuickCheckListingEstimate"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingRow"
+            }
+          },
+          "reportLink" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingFixRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fixCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingPreview" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingPreview"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingPreview" : {
+        "type" : "object",
+        "properties" : {
+          "levelBefore" : {
+            "type" : "string"
+          },
+          "levelAfter" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "object"
+          },
+          "after" : {
+            "type" : "object"
+          },
+          "applicable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "QuickCheckListingFixAllRequest" : {
+        "type" : "object",
+        "properties" : {
+          "marketplace" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingFixAll" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingFixAll"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingFixAll" : {
+        "type" : "object",
+        "properties" : {
+          "changed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingRow"
+            }
+          }
+        }
+      },
+      "QuickCheckListingExportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingApplied" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingApplied"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingApplied" : {
+        "type" : "object",
+        "properties" : {
+          "applied" : {
+            "type" : "boolean"
+          },
+          "levelBefore" : {
+            "type" : "string"
+          },
+          "levelAfter" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "object"
+          },
+          "after" : {
+            "type" : "object"
           }
         }
       },
@@ -1670,6 +2252,103 @@
             "type" : "string"
           },
           "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingContext" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingContext"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingContext" : {
+        "type" : "object",
+        "properties" : {
+          "marketplaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingOption"
+            }
+          },
+          "productTypes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingOption"
+            }
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "maxRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rewriteEnabled" : {
+            "type" : "boolean"
+          },
+          "minutesPerFinding" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "estimateFormula" : {
+            "type" : "string"
+          },
+          "scanLink" : {
+            "type" : "string"
+          },
+          "sampleLink" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseQuickCheckListingSample" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingSample"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingSample" : {
+        "type" : "object",
+        "properties" : {
+          "marketplace" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "delimiter" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "data" : {
             "type" : "string"
           }
         }

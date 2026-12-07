@@ -1,6 +1,6 @@
 # ADR-086 · Màn Trademark (`/app/trademark`) và Kiểm nhanh, tab Từ khóa (`/app/check/keywords`)
 
-**Trạng thái** Đề xuất · 07/12/2026 · không có migration
+**Trạng thái** Chấp nhận · 07/12/2026 · không có migration
 
 Hai màn của bản 3 ([ADR-084](ADR-084-role-based-ui-v3.md)) trên khung và `Tabs` của [ADR-085](ADR-085-listing-index-screen.md). Theo phương án C của
 [ADR-083](ADR-083-react-frontend-for-role-based-app.md): Java quyết định nhóm nào, thứ tự, nút nào hiện và ai được làm gì; React chỉ vẽ view model.
@@ -27,7 +27,7 @@ Không đổi `/api/v1`, SDK, MCP, ruleset, `analysisVersion`, `ProjectAccess`, 
 
 ## Kiểm nhanh
 
-`/app/check` có hai tab. **Listing** (`/app/check`) là chỗ của QC-1: hiện trang trống có liên kết tới `/console/bulk`. **Từ khóa** (`/app/check/keywords`)
+`/app/check` có hai tab. **Listing** (`/app/check`) là chỗ của QC-1a, hợp đồng backend được quyết định trong [ADR-087](ADR-087-quick-check-listing.md). **Từ khóa** (`/app/check/keywords`)
 là bản React của kiểm cụm từ ([ADR-055](ADR-055-phrase-screening-for-keywords-and-print-text.md), [ADR-056](ADR-056-phrase-screening-console.md)). `/app/keywords` chuyển hướng về tab này.
 
 - `GET /app-api/check/keywords` trả bối cảnh (trần cụm từ, loại sản phẩm, sàn). `POST` nhận `{data, marketplace, productType}` (một cụm từ mỗi dòng hoặc file CSV

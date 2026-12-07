@@ -150,7 +150,7 @@ public record BulkResult(String marketplace, boolean header, List<Row> rows, Cou
      * @param skippedFields  the required fields the row was not checked for (ADR-052), in ruleset order; empty for FULL
      */
     public record Rules(boolean ran, String note, String readiness, String readinessLabel, Integer score, List<Item> items,
-                        CheckScope.Kind scope, List<String> skippedFields, UUID checkId) {
+                        CheckScope.Kind scope, List<String> skippedFields, UUID checkId, boolean cached) {
 
         public Rules {
             skippedFields = List.copyOf(skippedFields);
@@ -158,12 +158,17 @@ public record BulkResult(String marketplace, boolean header, List<Row> rows, Cou
 
         public Rules(boolean ran, String note, String readiness, String readinessLabel, Integer score, List<Item> items,
                      CheckScope.Kind scope, List<String> skippedFields) {
-            this(ran, note, readiness, readinessLabel, score, items, scope, skippedFields, null);
+            this(ran, note, readiness, readinessLabel, score, items, scope, skippedFields, null, false);
+        }
+
+        public Rules(boolean ran, String note, String readiness, String readinessLabel, Integer score, List<Item> items,
+                     CheckScope.Kind scope, List<String> skippedFields, UUID checkId) {
+            this(ran, note, readiness, readinessLabel, score, items, scope, skippedFields, checkId, false);
         }
 
         /** A row of the full check. */
         public Rules(boolean ran, String note, String readiness, String readinessLabel, Integer score, List<Item> items) {
-            this(ran, note, readiness, readinessLabel, score, items, CheckScope.Kind.FULL, List.of());
+            this(ran, note, readiness, readinessLabel, score, items, CheckScope.Kind.FULL, List.of(), null, false);
         }
 
         static Rules notRun(String note) {
@@ -187,21 +192,29 @@ public record BulkResult(String marketplace, boolean header, List<Row> rows, Cou
     }
 
     /** @param level the highest level found (LOW, MEDIUM or HIGH); null when none was established (never LOW for INCOMPLETE) */
-    public record Trademark(Kind kind, String level, String note, List<Item> items) {
+    public record Trademark(Kind kind, String level, String note, List<Item> items, boolean cached) {
+
+        public Trademark(Kind kind, String level, String note, List<Item> items) {
+            this(kind, level, note, items, false);
+        }
 
         static Trademark notRun(String note) {
-            return new Trademark(Kind.NOT_RUN, null, note, List.of());
+            return new Trademark(Kind.NOT_RUN, null, note, List.of(), false);
         }
     }
 
-    public record Variation(Kind kind, String note, List<Item> items) {
+    public record Variation(Kind kind, String note, List<Item> items, boolean cached) {
+
+        public Variation(Kind kind, String note, List<Item> items) {
+            this(kind, note, items, false);
+        }
 
         static Variation none() {
-            return new Variation(Kind.NONE, null, List.of());
+            return new Variation(Kind.NONE, null, List.of(), false);
         }
 
         static Variation notRun(String note) {
-            return new Variation(Kind.NOT_RUN, note, List.of());
+            return new Variation(Kind.NOT_RUN, note, List.of(), false);
         }
     }
 

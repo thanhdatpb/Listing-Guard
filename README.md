@@ -22,7 +22,7 @@ for `linux/amd64` and `linux/arm64`. Deploy by version tag.
 
 ![System architecture: clients and integrations call the Listing Guard API, which uses versioned rulesets, catalog data, PostgreSQL and operational jobs.](docs/images/architecture-overview.svg)
 
-The API checks listings and returns findings with their source, field and evidence. Separate endpoints screen variation families, buyer personalization text and listing images.
+The API checks listings and returns findings with their source, field and evidence. Separate endpoints screen variation families, buyer personalization text and listing images. The optional role-based app includes a session-scoped, no-workspace [Quick Check Listing tab](docs/adr/ADR-087-quick-check-listing.md) built on the same row-check service as the bulk console.
 Sellers can compare edits and reopen saved check results in the [console history](docs/edit-mode.md).
 An optional, off-by-default console button proposes rewrites that only appear after the rules and the trademark check accept them ([LLM suggestions](docs/llm.md)); with `max-rounds` above 1 it asks the model again, with the reasons the checks gave ([ADR-050](docs/adr/ADR-050-rewrite-repair-rounds.md)).
 The API stores results in each client's scope; optional plans, quota and fix/readiness output are disabled by default.
@@ -63,6 +63,7 @@ State of v0.11.0. "Ready" means it works and its tests pass, within the evidence
 | Console (check, bulk check, history, re-audit, watchlist, statistics, report, API keys; Vietnamese and English) | Optional, off by default | Integration tests and a look at screenshots; not tried with a real SMTP server or Cloudflare Access team; the Vietnamese copy needs a native reader |
 | [Seller pilot and onboarding](docs/pilot-setup-checklist.md) | Opt-in Cloudflare Access Console with Vietnamese by default | Readiness page, account import and weekly reporting. The real owner-based catalog gate is pending. |
 | [Bulk Sheet content scope](docs/bulk-check.md) | Defaults to content in pilot and full elsewhere | Missing Sheet columns are listed as unchecked. Single listing and API checks still use full scope. |
+| [Quick Check Listing tab (ADR-087)](docs/adr/ADR-087-quick-check-listing.md) | `LISTING_GUARD_APP_QUICK_CHECK_ENABLED`, off by default | Session-scoped scan, deterministic row levels, verified fixes, held/clean export and count-only daily metrics; uses the shared bulk row service. |
 | [Owner-based catalog](docs/catalog-activation-runbook.md) | Optional catalog rebuild and activation | Parquet schema verified. The threshold, owner-name matching and 47 probes on the real catalog have yet to be measured or validated. |
 | [Periodic re-audit](docs/reaudit.md) | Ready in the console | The first run of a scope has nothing to compare with |
 | [Listing workspace (ADR-059)](docs/workspace.md) | Optional, off by default | Has the editor, new listing, clone, history and the ready-to-export gate (ADR-062). Exports by account template (ADR-063, see below). Real Amazon templates are unverified; imports and mappings use synthetic workbooks. |

@@ -69,6 +69,21 @@ React Aria chỉ vào Dialog, Menu, DropZone và VariantGrid. Màn mới không 
 nhanh cần `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true`. Tắt thì các địa chỉ cũ của Console chạy như trước. Mỗi màn là một route lazy (khoảng 6 KB gzip).
 `ApiError` mang `code` của lỗi RFC 7807 để màn nói đúng chuyện gì xảy ra và làm gì tiếp.
 
+Tab **Listing** của `/app/check` dùng hợp đồng server của [ADR-087](adr/ADR-087-quick-check-listing.md), không cần workspace. Chi tiết
+request/response và lỗi ổn định ở [API Kiểm nhanh listing](app-api/check-listings.md):
+
+| API | Hợp đồng |
+| --- | --- |
+| `GET /app-api/check/listings` | Sàn, loại hàng, trần dòng, trạng thái khả dụng của gợi ý ADR-037, phút mỗi finding và công thức ước tính. |
+| `GET /app-api/check/listings/sample` | Tám dòng dữ liệu tổng hợp. |
+| `POST /app-api/check/listings/scan` | `{ "marketplace": "ETSY", "productType": "mug", "data": "Title\\tTags\\n..." }`; trả mức dòng, finding, cách sửa, số dòng có kết quả cache và ước tính. |
+| `POST /app-api/check/listings/preview-fix`, `/apply-fix` | `{ "id": "...", "row": 1, "fixCode": "A3-..." }`; xem trước không ghi, hoặc trả thay đổi sau khi kiểm lại. |
+| `POST /app-api/check/listings/fix-all-certain` | Áp dụng các sửa A3 chắc chắn cho phần dán, không áp dụng gợi ý LLM. |
+| `POST /app-api/check/listings/export?format=csv|tsv&part=clean|held` | Xuất dòng sạch/cảnh báo hoặc dòng bị giữ; giữ thứ tự cột gốc, vô hiệu hóa công thức. |
+| `POST /app-api/check/listings/{id}/report` | `{ "position": 0, "reason": "..." }`; phản hồi báo nhầm ADR-034. |
+
+Các endpoint cần phiên Console + CSRF cho POST và quyền seller/lead/admin trong client. Kết quả tồn tại trong memory tối đa 59 phút, gắn với account/client/browser session. Mức `READY`, `WARNING`, `BLOCKED`, `UNREADABLE` không phải quyết định của LLM; công tắc là `LISTING_GUARD_APP_QUICK_CHECK_ENABLED` (mặc định tắt). Hai GET view-model có ngân sách tối đa 15 câu SQL/request. Scan trần 200 dòng có JSON dưới 150 KB; các POST kiểm tra dùng chung luồng `/console/bulk`, không có trần 15 câu: đo được 5.015 câu/dòng với cache nóng và 14.015 với 200 nội dung duy nhất. Giảm SQL bằng batch persistence là bước tiếp theo của ADR-087.
+
 Sửa token gốc trong `docs/design/tokens.json`, cập nhật CSS thương hiệu theo hướng dẫn Design System
 và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
 
@@ -96,7 +111,16 @@ Sau khi tạo lại container API, dùng `curl -fsS http://127.0.0.1:8080/health
 đổi project và bấm **Về bản cũ**. Trong Network, kiểm `/app` trả 200, `/app-api/nav` trả
 JSON 200 và asset có hash trả `Cache-Control: public, max-age=31536000, immutable`.
 
-Màn Trademark và Kiểm nhanh (ADR-086) bật bằng `LISTING_GUARD_APP_TRADEMARK_ENABLED=true` và `LISTING_GUARD_APP_QUICK_CHECK_ENABLED=true` (cùng
+Màn Trademark và Kiểm nhanh (ADR-086/087) bật bằng `LISTING_GUARD_APP_TRADEMARK_ENABLED=true` và `LISTING_GUARD_APP_QUICK_CHECK_ENABLED=true` (cùng
 `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true`). Policy Cloudflare Access của `/app/*` và `/app-api/*` đã bao các địa chỉ
-mới (`/app/trademark`, `/app/check`, `/app/check/keywords`, `/app-api/trademark*`, `/app-api/check/*`), nên không cần thêm đường dẫn.
+mới (`/app/trademark`, `/app/check`, `/app/check/keywords`, `/app-api/trademark*`, `/app-api/check/*`), nên không cần thêm đường dẫn. Gọi thử API bằng phiên đã đăng nhập và cookie jar của trình duyệt:
+
+```bash
+BASE=http://127.0.0.1:18080
+COOKIE_JAR=/tmp/lg-console-cookies.txt
+CSRF=$(curl -fsS -b "$COOKIE_JAR" "$BASE/app-api/nav" | jq -r '.data.csrfToken')
+curl -fsS -b "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" -H 'Content-Type: application/json' \
+  -d '{"marketplace":"ETSY","productType":"mug","data":"Title\tTags\nPlain linen cup\tlinen,cup"}' \
+  "$BASE/app-api/check/listings/scan"
+```
 
