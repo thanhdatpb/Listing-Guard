@@ -14,6 +14,12 @@ public enum AdjustmentReason {
     /** The mark is a word in the ruleset's {@code generic_words} and the match has no brand context. */
     COMMON_WORD("common_word"),
 
+    /**
+     * The mark is a common word that names the listing's own product type (FP-1, ADR-088): the word describes the goods
+     * instead of standing as a brand, so a HIGH exact match of one word drops to MEDIUM ("Nên xem").
+     */
+    PRODUCT_TYPE_WORD("product_type_word"),
+
     CATALOG_WEAK_EXACT("catalog_weak_exact"),
     CATALOG_ORDINARY_EXACT("catalog_ordinary_exact"),
 

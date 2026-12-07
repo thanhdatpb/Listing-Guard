@@ -1,0 +1,25 @@
+id	group	marketplace	title	brand	shop_name	product_type	default	watchlist	expected
+risk-case	REAL_RISK	AMAZON	ZORVEX tee	-	-	SHIRT	-	-	HIGH
+risk-lower	REAL_RISK	AMAZON	zorvex tee	-	-	SHIRT	-	-	HIGH
+risk-plural	REAL_RISK	AMAZON	Harborlines tee	-	-	SHIRT	-	-	MEDIUM
+risk-possessive	REAL_RISK	AMAZON	Zorvex's tee	-	-	SHIRT	-	-	MEDIUM
+risk-spaced	REAL_RISK	AMAZON	Z O R V E X tee	-	-	SHIRT	-	-	NONE
+risk-leet	REAL_RISK	AMAZON	Z0rvex tee	-	-	SHIRT	-	-	HIGH
+risk-homoglyph	REAL_RISK	AMAZON	Zorvеx tee	-	-	SHIRT	-	-	HIGH
+risk-hashtag	REAL_RISK	AMAZON	#Zorvex tee	-	-	SHIRT	-	-	HIGH
+risk-phrase	REAL_RISK	AMAZON	Blue Harbor tee	-	-	SHIRT	-	-	HIGH
+risk-phrase-case	REAL_RISK	AMAZON	BLUE HARBOR tee	-	-	SHIRT	-	-	HIGH
+risk-watchlist	REAL_RISK	AMAZON	Zorvex tee	-	-	SHIRT	-	Zorvex	HIGH
+risk-brand	REAL_RISK	AMAZON	-	Zorvex	-	SHIRT	-	-	HIGH
+safe-shirt	HARMLESS	AMAZON	Shirt tee	-	-	SHIRT	-	-	MEDIUM
+safe-mug	HARMLESS	AMAZON	Mug gift	-	-	DRINKING_CUP	-	-	MEDIUM
+safe-love	HARMLESS	AMAZON	Love print tee	-	-	SHIRT	-	-	MEDIUM
+safe-mom	HARMLESS	AMAZON	Mom gift tee	-	-	SHIRT	-	-	MEDIUM
+safe-family	HARMLESS	AMAZON	Family hoodie	-	-	SHIRT	-	-	MEDIUM
+safe-garden	HARMLESS	AMAZON	Garden tee	-	-	SHIRT	-	-	INFO
+safe-coffee	HARMLESS	AMAZON	Coffee print tee	-	-	SHIRT	-	-	INFO
+safe-river	HARMLESS	AMAZON	River beach tee	-	-	SHIRT	-	-	INFO
+safe-short-moment	HARMLESS	AMAZON	Moment tee	-	-	SHIRT	-	-	NONE
+safe-short-muggy	HARMLESS	AMAZON	Muggy day tee	-	-	SHIRT	-	-	NONE
+safe-watchlist	HARMLESS	AMAZON	Shirt tee	-	-	SHIRT	-	Shirt	HIGH
+safe-brand	HARMLESS	AMAZON	-	Shirt	-	SHIRT	-	-	HIGH

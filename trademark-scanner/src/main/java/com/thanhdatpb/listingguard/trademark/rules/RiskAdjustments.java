@@ -26,6 +26,9 @@ import java.util.stream.Collectors;
  *   <li>{@code common_word}: the mark is one of {@code generic_words} and the match has no context. Context is an
  *       exact or phrase match in one of {@code context_fields} (the word is presented as the product's own brand).
  *       Anything else (another field, or a fuzzy match) is capped at {@code max_risk_without_context}.
+ *   <li>{@code product_type_word} (FP-1, ADR-088): the mark is a common word that names the listing's own product
+ *       type — its Nice classes share one with the listing's — so the word describes the goods instead of standing as
+ *       a brand. A HIGH exact match of one word drops to MEDIUM. Only a ruleset that declares the note has the rule.
  * </ul>
  *
  * <p>Each reason is computed from the level the rule assigned, never from the other reason's result, so the order of the
@@ -75,6 +78,22 @@ final class RiskAdjustments {
             adjustments.add(new RiskAdjustment(AdjustmentReason.COMMON_WORD, base, RiskLevel.LOW,
                     listingNote(noise, noise.wordNote(), mark, context.listingClasses(), productClasses, base, RiskLevel.LOW)));
             risk = RiskLevel.LOW;
+        }
+
+        // FP-1 (ADR-088), the complement of the rule above: a common word that names the listing's own product type.
+        // All of: an exact match of one word; a common word that is not protected; the listing's classes known, the
+        // mark's known and at least one shared; not in the brand or shop name; not on the watchlist. A HIGH finding
+        // drops to MEDIUM ("Nên xem"). A ruleset that does not declare the note (2026-12b) never fires this rule, so
+        // its behaviour is unchanged; a multi-word label match is never lowered by it.
+        if (!noise.productTypeWordNote().isBlank() && !exempt && type == MatchType.EXACT && mark.tokenCount() == 1
+                && productClasses != null && !mark.niceClasses().isEmpty()
+                && mark.niceClasses().stream().anyMatch(productClasses::contains)
+                && noise.isCommon(mark.normalized()) && !context.inBrand(mark.normalized())
+                && !context.watched(mark.normalized()) && base == RiskLevel.HIGH) {
+            adjustments.add(new RiskAdjustment(AdjustmentReason.PRODUCT_TYPE_WORD, base, RiskLevel.MEDIUM,
+                    listingNote(noise, noise.productTypeWordNote(), mark, context.listingClasses(), productClasses, base,
+                            RiskLevel.MEDIUM)));
+            risk = lowest(risk, RiskLevel.MEDIUM);
         }
 
         TrademarkRuleset.GenericWords generic = ruleset.genericWords();
