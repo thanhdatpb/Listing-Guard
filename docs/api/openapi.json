@@ -107,6 +107,49 @@
         },
         "type" : "object"
       },
+      "Bundle" : {
+        "properties" : {
+          "date" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Candidate" : {
+        "properties" : {
+          "floorReason" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : "string"
+          },
+          "proposedRiskLevel" : {
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "reasons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Reason"
+            },
+            "type" : "array"
+          },
+          "riskScore" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "Capabilities" : {
         "properties" : {
           "fixes" : {
@@ -131,6 +174,21 @@
           "trademarkCatalog" : {
             "$ref" : "#/components/schemas/TrademarkCatalogCapability",
             "description" : "The trademark catalog this deployment serves. Only its state, never its name."
+          }
+        },
+        "type" : "object"
+      },
+      "Catalog" : {
+        "properties" : {
+          "date" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -351,6 +409,20 @@
         "required" : [ "checkId", "findingIndex", "pack" ],
         "type" : "object"
       },
+      "DataVersionsResult" : {
+        "properties" : {
+          "bundle" : {
+            "$ref" : "#/components/schemas/Bundle"
+          },
+          "catalog" : {
+            "$ref" : "#/components/schemas/Catalog"
+          },
+          "scorer" : {
+            "$ref" : "#/components/schemas/Scorer"
+          }
+        },
+        "type" : "object"
+      },
       "Descriptor" : {
         "properties" : {
           "algorithmVersion" : {
@@ -381,6 +453,48 @@
           },
           "reviewCase" : {
             "$ref" : "#/components/schemas/ReviewCase"
+          }
+        },
+        "type" : "object"
+      },
+      "Distinctiveness" : {
+        "properties" : {
+          "charLength" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "dictionaryWord" : {
+            "type" : "boolean"
+          },
+          "distinctOwnerCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "liveSerialCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "wordCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "wordZipf" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "EnforcementSummary" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -462,6 +576,20 @@
             "example" : 4,
             "format" : "int64",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "FamousEntity" : {
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "wikidataId" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -1109,6 +1237,56 @@
         },
         "type" : "object"
       },
+      "MarkLookupResult" : {
+        "properties" : {
+          "bundleVersion" : {
+            "type" : "string"
+          },
+          "catalogVersion" : {
+            "type" : "string"
+          },
+          "disclaimer" : {
+            "type" : "boolean"
+          },
+          "distinctiveness" : {
+            "$ref" : "#/components/schemas/Distinctiveness"
+          },
+          "enforcement" : {
+            "$ref" : "#/components/schemas/EnforcementSummary"
+          },
+          "famousEntity" : {
+            "$ref" : "#/components/schemas/FamousEntity"
+          },
+          "normalized" : {
+            "type" : "string"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "serials" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Serial"
+            },
+            "type" : "array"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sourceLinks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SourceLink"
+            },
+            "type" : "array"
+          },
+          "totalSerials" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "MarkRankingView" : {
         "properties" : {
           "distinctMarks" : {
@@ -1126,6 +1304,33 @@
           },
           "limit" : {
             "example" : 10,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkScreenRequest" : {
+        "properties" : {
+          "phrases" : {
+            "description" : "Up to 25 short phrases to screen.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkScreenResult" : {
+        "properties" : {
+          "phrases" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PhraseScreen"
+            },
+            "type" : "array"
+          },
+          "totalPhrases" : {
             "format" : "int32",
             "type" : "integer"
           }
@@ -1520,6 +1725,20 @@
         },
         "type" : "object"
       },
+      "PhraseScreen" : {
+        "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Candidate"
+            },
+            "type" : "array"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PhraseScreeningCapability" : {
         "properties" : {
           "enabled" : {
@@ -1841,6 +2060,23 @@
           },
           "version" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Reason" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "messageKey" : {
+            "type" : "string"
+          },
+          "params" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
           }
         },
         "type" : "object"
@@ -2231,6 +2467,42 @@
         },
         "type" : "object"
       },
+      "Scorer" : {
+        "properties" : {
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Serial" : {
+        "properties" : {
+          "classes" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "drawingCode" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "owners" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "register" : {
+            "type" : "string"
+          },
+          "serialNo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "SeverityCountView" : {
         "properties" : {
           "checksAffected" : {
@@ -2247,6 +2519,20 @@
           },
           "severity" : {
             "example" : "ERROR",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SourceLink" : {
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "sourceId" : {
+            "type" : "string"
+          },
+          "url" : {
             "type" : "string"
           }
         },
@@ -4208,6 +4494,49 @@
         "tags" : [ "Checks" ]
       }
     },
+    "/api/v1/data-versions" : {
+      "get" : {
+        "operationId" : "dataVersions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataVersionsResult"
+                }
+              }
+            },
+            "description" : "Active catalog, bundle and scorer versions.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "description" : "Rate limit exceeded.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "tags" : [ "mark-intelligence" ]
+      }
+    },
     "/api/v1/feedback" : {
       "post" : {
         "description" : "Records what a person thought of one finding: `CORRECT`, `FALSE_POSITIVE` or `NOT_USEFUL`, with an optional note of at most 280 characters (do not paste listing text into it). The finding is addressed by the pack, the `checkId` of the stored result and its index in that result's `findings`, in the order GET returns them.\n\nOne verdict per API key per finding: sending another one replaces the verdict and the note (`created` is then false). Only a finding of the calling client's own results can be answered; an unknown result, another client's, a trademark or variation result past its retention, and an index outside the result are all `404 finding-not-found`.\n\nIt changes no finding, result, rule or cache, needs no plan pack and costs no unit of the quota. Nothing of the listing is stored: only the address, the rule id, the source, the level and the analysisVersion of the finding.",
@@ -5664,6 +5993,198 @@
         },
         "summary" : "Compare a listing before and after an edit",
         "tags" : [ "Listing edits" ]
+      }
+    },
+    "/api/v1/marks/lookup" : {
+      "get" : {
+        "operationId" : "lookup",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "text",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "classes",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "exclusiveMinimum" : 0,
+            "format" : "int32",
+            "maximum" : 100,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkLookupResult"
+                }
+              }
+            },
+            "description" : "Mark intelligence for the normalized mark text.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "400" : {
+            "description" : "The text is blank or the page is out of range.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "description" : "Rate limit or quota exceeded.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "503" : {
+            "description" : "No catalog or bundle is served.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "tags" : [ "mark-intelligence" ]
+      }
+    },
+    "/api/v1/marks/screen" : {
+      "post" : {
+        "operationId" : "screen",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkScreenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkScreenResult"
+                }
+              }
+            },
+            "description" : "Per-phrase candidates with score and reasons.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "400" : {
+            "description" : "Too many phrases or an empty phrase.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "description" : "Rate limit or quota exceeded.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "503" : {
+            "description" : "No catalog or bundle is served.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "tags" : [ "mark-intelligence" ]
       }
     },
     "/api/v1/personalization-screenings" : {
@@ -10482,6 +11003,9 @@
     "ApiKeyAuth" : [ ]
   } ],
   "tags" : [ {
+    "description" : "Read-only mark intelligence: lookup, phrase screening and data versions.",
+    "name" : "mark-intelligence"
+  }, {
     "description" : "Compare the findings before and after a listing edit.",
     "name" : "Listing edits"
   }, {
