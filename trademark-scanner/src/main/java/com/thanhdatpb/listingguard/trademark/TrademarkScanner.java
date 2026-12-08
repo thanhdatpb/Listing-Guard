@@ -91,6 +91,18 @@ public final class TrademarkScanner {
         return new TrademarkScanner(ruleset, null, TrademarkRules.create(ruleset));
     }
 
+    public static TrademarkScanner withoutCatalog(TrademarkRuleset ruleset, RiskSignalLookup signalLookup,
+                                                  boolean scorerEnabled) {
+        return new TrademarkScanner(ruleset, null, TrademarkRules.create(ruleset), signalLookup, scorerEnabled);
+    }
+
+    public DataVersions dataVersions() {
+        if (!scorerActive()) {
+            return null;
+        }
+        return new DataVersions(catalogVersion, signalLookup.bundleVersion(), ruleset.riskScorer().version());
+    }
+
     public TrademarkRuleset ruleset() {
         return ruleset;
     }

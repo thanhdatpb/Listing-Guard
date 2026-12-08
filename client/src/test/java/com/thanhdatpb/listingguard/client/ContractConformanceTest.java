@@ -1,4 +1,4 @@
-package com.thanhdatpb.listingguard.client;
+﻿package com.thanhdatpb.listingguard.client;
 
 import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.client.model.Capabilities;
 import com.thanhdatpb.listingguard.client.model.CharacterFinding;
 import com.thanhdatpb.listingguard.client.model.CheckRequest;
 import com.thanhdatpb.listingguard.client.model.CheckResult;
+import com.thanhdatpb.listingguard.client.model.DataVersions;
 import com.thanhdatpb.listingguard.client.model.Finding;
 import com.thanhdatpb.listingguard.client.model.Fix;
 import com.thanhdatpb.listingguard.client.model.FixesCapability;
@@ -31,6 +32,7 @@ import com.thanhdatpb.listingguard.client.model.PhraseScreeningResult;
 import com.thanhdatpb.listingguard.client.model.PlansCapability;
 import com.thanhdatpb.listingguard.client.model.Readiness;
 import com.thanhdatpb.listingguard.client.model.RiskAdjustment;
+import com.thanhdatpb.listingguard.client.model.RiskReason;
 import com.thanhdatpb.listingguard.client.model.TrademarkCalibrationEvidence;
 import com.thanhdatpb.listingguard.client.model.TrademarkJudgeEvidence;
 import com.thanhdatpb.listingguard.client.model.RulesetLimits;
@@ -117,6 +119,8 @@ class ContractConformanceTest {
             entry(Summary.class, "Summary"),
             entry(TrademarkCheckResult.class, "TrademarkCheckResult"),
             entry(TrademarkCheckFinding.class, "TrademarkCheckFindingView"),
+            entry(DataVersions.class, "TrademarkDataVersions"),
+            entry(RiskReason.class, "TrademarkRiskReason"),
             entry(RiskAdjustment.class, "RiskAdjustmentView"),
             entry(TrademarkCalibrationEvidence.class, "TrademarkCalibrationEvidence"),
             entry(TrademarkJudgeEvidence.class, "TrademarkJudgeEvidence"),

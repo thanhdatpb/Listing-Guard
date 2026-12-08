@@ -5,8 +5,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistService;
 import com.thanhdatpb.listingguard.trademark.Completeness;
+import com.thanhdatpb.listingguard.trademark.DataVersions;
 import com.thanhdatpb.listingguard.trademark.Evidence;
 import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.ProposedRiskLevel;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.TrademarkFinding;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
@@ -51,9 +53,11 @@ public class TrademarkCheckStore {
             SELECT c.id, c.marketplace_code, c.product_type, r.version AS ruleset_version, v.version AS catalog_version,
                    c.analysis_version, c.completeness, c.risk_level, c.failed_rule_ids, c.disclaimer, c.created_at,
                    c.expires_at, c.skipped_rule_ids, c.watchlist_revision, c.watchlist_version, c.watchlist_entries,
+                   c.data_versions,
                    f.rule_id, f.risk, f.field, f.span_start, f.span_end, f.snippet, f.matched_mark, f.match_type,
                    f.score, f.inside_color_phrase, f.other_rule_ids, f.source_ids, f.source_links, f.risk_adjustments,
-                   f.watchlist_entry, f.message, f.suggestion, f.owner_count_same_mark
+                   f.watchlist_entry, f.message, f.suggestion, f.owner_count_same_mark,
+                   f.risk_score, f.proposed_risk_level, f.risk_reasons, f.floor_reason
             FROM trademark_check c
             JOIN ruleset_version r ON r.id = c.ruleset_version_id
             LEFT JOIN trademark_catalog_version v ON v.id = c.catalog_version_id
@@ -67,8 +71,9 @@ public class TrademarkCheckStore {
     private static final String INSERT_FINDING = """
             INSERT INTO trademark_check_finding (check_id, position, rule_id, risk, field, span_start, span_end, snippet,
                 matched_mark, match_type, score, inside_color_phrase, other_rule_ids, source_ids, source_links,
-                risk_adjustments, message, suggestion, watchlist_entry, owner_count_same_mark)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?::jsonb, ?)""";
+                risk_adjustments, message, suggestion, watchlist_entry, owner_count_same_mark,
+                risk_score, proposed_risk_level, risk_reasons, floor_reason)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?)""";
 
     /** Writes and reads the two JSON columns of a finding; the views are plain records of strings and levels. */
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -118,6 +123,11 @@ public class TrademarkCheckStore {
      */
     public UUID insert(Identity identity, Long catalogVersionId, TrademarkResult result, String productType,
                        WatchlistService.Active watchlist) {
+        return insert(identity, catalogVersionId, result, productType, watchlist, null);
+    }
+
+    public UUID insert(Identity identity, Long catalogVersionId, TrademarkResult result, String productType,
+                       WatchlistService.Active watchlist, DataVersions fallbackDataVersions) {
         if (result.completeness() == Completeness.COMPLETE) {
             jdbc.update("DELETE FROM trademark_check c WHERE " + IDENTITY_FILTER + " AND c.expires_at <= now()",
                     identity.clientId(), identity.marketplace(), identity.packId(), identity.inputHash(),
@@ -125,12 +135,16 @@ public class TrademarkCheckStore {
         }
         UUID id = UUID.randomUUID();
         double retentionSeconds = retention.period().toMillis() / 1000.0;
+        DataVersions dataVersions = result.findings().stream()
+                .map(f -> f.evidence().dataVersions())
+                .filter(java.util.Objects::nonNull)
+                .findFirst().orElse(fallbackDataVersions);
         jdbc.update("""
                 INSERT INTO trademark_check (id, client_id, marketplace_code, pack_id, input_hash, ruleset_version_id,
                     catalog_version_id, analysis_version, completeness, risk_level, failed_rule_ids, disclaimer,
-                    product_type, skipped_rule_ids, watchlist_revision, watchlist_version, watchlist_entries, created_at,
-                    expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now() + make_interval(secs => ?))""",
+                    product_type, skipped_rule_ids, watchlist_revision, watchlist_version, watchlist_entries,
+                    data_versions, created_at, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now() + make_interval(secs => ?))""",
                 ps -> {
                     ps.setObject(1, id);
                     ps.setObject(2, identity.clientId());
@@ -159,7 +173,8 @@ public class TrademarkCheckStore {
                         ps.setString(16, watchlist.watchlist().contentHash());
                         ps.setInt(17, watchlist.watchlist().entries().size());
                     }
-                    ps.setDouble(18, retentionSeconds);
+                    ps.setString(18, dataVersions == null ? null : json(TrademarkCheckResult.DataVersionsView.of(dataVersions)));
+                    ps.setDouble(19, retentionSeconds);
                 });
         List<TrademarkFinding> findings = result.findings();
         if (!findings.isEmpty()) {
@@ -194,6 +209,11 @@ public class TrademarkCheckStore {
                     ps.setString(18, finding.suggestion());
                     ps.setString(19, evidence.watchlist() == null ? null : json(watchlistView(evidence.watchlist())));
                     ps.setObject(20, evidence.ownerCountSameMark(), Types.BIGINT);
+                    ps.setObject(21, evidence.riskScore(), Types.INTEGER);
+                    ps.setString(22, evidence.proposedRiskLevel() == null ? null : evidence.proposedRiskLevel().name());
+                    ps.setString(23, evidence.reasons() == null ? null
+                            : json(evidence.reasons().stream().map(TrademarkCheckResult.RiskReasonView::of).toList()));
+                    ps.setString(24, evidence.floorReason());
                 }
 
                 @Override
@@ -241,6 +261,7 @@ public class TrademarkCheckStore {
         long watchlistRevision = rs.getLong("watchlist_revision");
         TrademarkCheckResult.WatchlistUsageView watchlist = rs.wasNull() ? null : new TrademarkCheckResult.WatchlistUsageView(
                 watchlistRevision, rs.getString("watchlist_version").trim(), rs.getInt("watchlist_entries"));
+        TrademarkCheckResult.DataVersionsView dataVersions = readDataVersions(rs.getString("data_versions"));
         return new TrademarkCheckResult(rs.getObject("id", UUID.class), rs.getString("marketplace_code"),
                 rs.getString("product_type"), rs.getString("ruleset_version"),
                 catalogVersion == null ? TrademarkCheckResult.NO_CATALOG : catalogVersion,
@@ -249,7 +270,7 @@ public class TrademarkCheckStore {
                 cached, Completeness.valueOf(rs.getString("completeness")), RiskLevel.valueOf(rs.getString("risk_level")),
                 strings(rs.getArray("failed_rule_ids")), strings(rs.getArray("skipped_rule_ids")), rs.getString("disclaimer"),
                 rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("expires_at", OffsetDateTime.class).toInstant(), watchlist, List.of());
+                rs.getObject("expires_at", OffsetDateTime.class).toInstant(), watchlist, List.of(), dataVersions);
     }
 
     private static TrademarkCheckResult withFindings(TrademarkCheckResult result,
@@ -265,6 +286,11 @@ public class TrademarkCheckStore {
     private static TrademarkCheckResult.FindingView finding(ResultSet rs) throws SQLException {
         double score = rs.getDouble("score");
         Double nullableScore = rs.wasNull() ? null : score;
+        String proposedText = rs.getString("proposed_risk_level");
+        ProposedRiskLevel proposed = proposedText == null ? null : ProposedRiskLevel.valueOf(proposedText);
+        String reasonsJson = rs.getString("risk_reasons");
+        List<TrademarkCheckResult.RiskReasonView> reasons = reasonsJson == null ? null
+                : readJson(reasonsJson, new TypeReference<List<TrademarkCheckResult.RiskReasonView>>() { });
         return new TrademarkCheckResult.FindingView(rs.getString("rule_id"), RiskLevel.valueOf(rs.getString("risk")),
                 rs.getString("field"), rs.getInt("span_start"), rs.getInt("span_end"), rs.getString("snippet"),
                 rs.getString("matched_mark"), MatchType.valueOf(rs.getString("match_type")), nullableScore,
@@ -274,7 +300,19 @@ public class TrademarkCheckStore {
                 readJson(rs.getString("risk_adjustments"),
                         new TypeReference<List<TrademarkCheckResult.RiskAdjustmentView>>() { }),
                 watchlistEntry(rs.getString("watchlist_entry")), rs.getString("message"), rs.getString("suggestion"),
-                rs.getObject("owner_count_same_mark", Long.class));
+                rs.getObject("owner_count_same_mark", Long.class),
+                rs.getObject("risk_score", Integer.class), proposed, reasons, rs.getString("floor_reason"));
+    }
+
+    private static TrademarkCheckResult.DataVersionsView readDataVersions(String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            return JSON.readValue(text, TrademarkCheckResult.DataVersionsView.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("A stored trademark check has data_versions JSON that cannot be read", e);
+        }
     }
 
     private static TrademarkCheckResult.WatchlistEntryView watchlistEntry(String text) {

@@ -1405,6 +1405,9 @@
           "field" : {
             "type" : "string"
           },
+          "floorReason" : {
+            "type" : "string"
+          },
           "mark" : {
             "type" : [ "string", "null" ]
           },
@@ -1425,6 +1428,16 @@
             "format" : "int64",
             "type" : [ "integer", "null" ]
           },
+          "proposedRiskLevel" : {
+            "enum" : [ "INFO", "LOW", "MEDIUM", "HIGH" ],
+            "type" : "string"
+          },
+          "reasons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkRiskReason"
+            },
+            "type" : "array"
+          },
           "risk" : {
             "enum" : [ "LOW", "MEDIUM", "HIGH", "UNKNOWN" ],
             "type" : "string"
@@ -1434,6 +1447,10 @@
               "$ref" : "#/components/schemas/RiskAdjustmentView"
             },
             "type" : "array"
+          },
+          "riskScore" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "ruleId" : {
             "type" : "string"
@@ -1581,6 +1598,9 @@
           "completeness" : {
             "enum" : [ "COMPLETE", "INCOMPLETE" ],
             "type" : "string"
+          },
+          "dataVersions" : {
+            "$ref" : "#/components/schemas/TrademarkDataVersions"
           },
           "disclaimer" : {
             "type" : "string"
@@ -2354,6 +2374,10 @@
             "example" : "bullet_points[1]",
             "type" : "string"
           },
+          "floorReason" : {
+            "description" : "Hard floor or external fame signal reason (for example WATCHLIST, PROTECTED_FIELD, FAMOUS_ENTITY:Q...).",
+            "type" : "string"
+          },
           "insideColorPhrase" : {
             "description" : "The match lies inside a color description. This explains the finding and never lowers its level.",
             "type" : "boolean"
@@ -2384,6 +2408,18 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "proposedRiskLevel" : {
+            "description" : "Shadow proposed risk level (INFO, LOW, MEDIUM, HIGH; ADR-092 v0 only lowers). Reported `risk` stays authoritative.",
+            "enum" : [ "INFO", "LOW", "MEDIUM", "HIGH" ],
+            "type" : "string"
+          },
+          "reasons" : {
+            "description" : "Top 3 feature reasons explaining `riskScore` when the risk scorer flag is enabled.",
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkRiskReason"
+            },
+            "type" : "array"
+          },
           "risk" : {
             "description" : "Level of this finding: LOW (informational), MEDIUM or HIGH.",
             "enum" : [ "LOW", "MEDIUM", "HIGH", "UNKNOWN" ],
@@ -2395,6 +2431,11 @@
               "$ref" : "#/components/schemas/RiskAdjustmentView"
             },
             "type" : "array"
+          },
+          "riskScore" : {
+            "description" : "Shadow risk score (0-100, unverified) when the risk scorer flag is enabled; absent otherwise.",
+            "format" : "int32",
+            "type" : "integer"
           },
           "ruleId" : {
             "example" : "catalog_exact",
@@ -2514,6 +2555,10 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "dataVersions" : {
+            "$ref" : "#/components/schemas/TrademarkDataVersions",
+            "description" : "Active catalog, data bundle and scorer versions when shadow scoring is enabled; absent otherwise."
+          },
           "disclaimer" : {
             "description" : "Statement that the result is a reference warning and not a legal conclusion. Show it with the result.",
             "type" : "string"
@@ -2569,6 +2614,20 @@
             "$ref" : "#/components/schemas/TrademarkWatchlistUsage",
             "description" : "The client's watchlist the check used (ADR-031); null when the client had no enabled entry.",
             "type" : "null"
+          }
+        },
+        "type" : "object"
+      },
+      "TrademarkDataVersions" : {
+        "properties" : {
+          "bundle" : {
+            "type" : [ "string", "null" ]
+          },
+          "catalog" : {
+            "type" : [ "string", "null" ]
+          },
+          "scorer" : {
+            "type" : [ "string", "null" ]
           }
         },
         "type" : "object"
@@ -2671,6 +2730,31 @@
           "reason" : {
             "description" : "The model's reason after the schema check (at most 200 characters, Vietnamese); the same text the note ends with.",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TrademarkRiskReason" : {
+        "properties" : {
+          "code" : {
+            "example" : "SERIAL_COUNT_CROWDED",
+            "type" : "string"
+          },
+          "delta" : {
+            "description" : "Signed weight contribution to the 0-100 shadow score.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "messageKey" : {
+            "example" : "trademark.reason.serial_count_crowded",
+            "type" : "string"
+          },
+          "params" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Non-sensitive feature parameters for message formatting.",
+            "type" : "object"
           }
         },
         "type" : "object"

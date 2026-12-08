@@ -1,4 +1,4 @@
----
+﻿---
 name: listing-guard
 description: Use Listing Guard to check Etsy or Amazon listings before publishing, trademark risk, variations, and buyer-entered text before printing.
 ---
@@ -54,8 +54,10 @@ the personalization workflow only.
 ## Reporting results
 
 - Preserve every API `ruleId`, severity or risk level, field, evidence, message, suggestion, `disclaimer`, completeness and
-  version exactly as returned. Keep each finding's `sourceStatus` and any `failedRuleIds` with it. Do not raise or lower a level,
-  paraphrase evidence, infer a missing finding, or turn `UNKNOWN` into `LOW`.
+  version exactly as returned. Keep each finding's `sourceStatus` and any `failedRuleIds` with it. When present, report
+  shadow `riskScore`, `proposedRiskLevel`, `reasons` and `dataVersions` alongside the finding without treating a shadow score
+  as overriding reported `riskLevel`. Do not raise or lower a level, paraphrase evidence, infer a missing finding, or turn
+  `UNKNOWN` into `LOW`.
 - Present the API's `disclaimer` alongside each result that provides one. Retain `rulesetVersion`, `catalogVersion` when
   present, `analysisVersion`, and `completeness` in the report. `INCOMPLETE` is not a clean result; state which checks or rules
   could not complete.

@@ -538,3 +538,17 @@ No change to `/api/v1`, the SDK, the MCP server, rulesets or `analysisVersion`
   `/app-api` code, with HTTP status, meaning, what the caller should do, and a short
   Vietnamese column. `ErrorCodesTest` scans the codes out of `api/src/main/java` and fails
   when a code is missing from the table or a row is stale.
+
+## Shadow trademark risk scorer and public API fields (ADR-092, ADR-093)
+
+No change to existing behaviour when `listing-guard.trademark.scorer.enabled` is off (the default).
+
+- **Additive fields when `listing-guard.trademark.scorer.enabled=true`:** `POST/GET /api/v1/trademark-checks`,
+  `POST /api/v1/listing-edits` and `POST /api/v1/phrase-screenings` add optional nullable `dataVersions`
+  (`catalog`, `bundle`, `scorer`) and per-finding `riskScore` (0-100, unverified), `proposedRiskLevel`,
+  `reasons[]` (`code`, `params`, `messageKey`, `delta`) and `floorReason` without changing reported `riskLevel`.
+- **Migration V88** (additive only): nullable `data_versions`, `risk_score`, `proposed_risk_level`, `risk_reasons`,
+  `floor_reason` on `trademark_check` and `trademark_check_finding`.
+- **SDK, MCP and skill:** `client` (`DataVersions`, `RiskReason`, `ProposedRiskLevel` + tolerant reader fields),
+  `mcp-server` tool descriptions, `skills/listing-guard/SKILL.md` and `messages{,_vi}.properties` updated;
+  `contract-tools` reports additive changes only (zero breaking changes).

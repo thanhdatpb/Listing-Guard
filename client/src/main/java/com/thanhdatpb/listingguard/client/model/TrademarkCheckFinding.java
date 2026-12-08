@@ -1,4 +1,4 @@
-package com.thanhdatpb.listingguard.client.model;
+﻿package com.thanhdatpb.listingguard.client.model;
 
 import java.util.List;
 
@@ -49,7 +49,11 @@ public record TrademarkCheckFinding(
         String message,
         String suggestion,
         List<TsdrStatus> tsdrStatuses,
-        Long ownerCountSameMark) {
+        Long ownerCountSameMark,
+        Integer riskScore,
+        ProposedRiskLevel proposedRiskLevel,
+        List<RiskReason> reasons,
+        String floorReason) {
 
     public TrademarkCheckFinding(String ruleId, TrademarkFindingSource source, RiskLevel risk, String field, int start, int end,
                                  String snippet, String mark, MatchType matchType, Double score, boolean insideColorPhrase,
@@ -57,7 +61,18 @@ public record TrademarkCheckFinding(
                                  List<RiskAdjustment> riskAdjustments, WatchlistMatch watchlistEntry, String message,
                                  String suggestion, List<TsdrStatus> tsdrStatuses) {
         this(ruleId, source, risk, field, start, end, snippet, mark, matchType, score, insideColorPhrase, otherRuleIds,
-                sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, tsdrStatuses, null);
+                sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, tsdrStatuses, null,
+                null, null, null, null);
+    }
+
+    public TrademarkCheckFinding(String ruleId, TrademarkFindingSource source, RiskLevel risk, String field, int start, int end,
+                                 String snippet, String mark, MatchType matchType, Double score, boolean insideColorPhrase,
+                                 List<String> otherRuleIds, List<String> sourceIds, List<SourceLink> sourceLinks,
+                                 List<RiskAdjustment> riskAdjustments, WatchlistMatch watchlistEntry, String message,
+                                 String suggestion, List<TsdrStatus> tsdrStatuses, Long ownerCountSameMark) {
+        this(ruleId, source, risk, field, start, end, snippet, mark, matchType, score, insideColorPhrase, otherRuleIds,
+                sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, tsdrStatuses,
+                ownerCountSameMark, null, null, null, null);
     }
 
     public TrademarkCheckFinding {
@@ -66,5 +81,6 @@ public record TrademarkCheckFinding(
         sourceIds = Copies.list(sourceIds);
         sourceLinks = Copies.list(sourceLinks);
         riskAdjustments = Copies.list(riskAdjustments);
+        reasons = Copies.list(reasons);
     }
 }

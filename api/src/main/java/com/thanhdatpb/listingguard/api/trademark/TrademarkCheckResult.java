@@ -4,11 +4,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thanhdatpb.listingguard.trademark.catalog.DistinctivenessSignals;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.thanhdatpb.listingguard.trademark.Completeness;
+import com.thanhdatpb.listingguard.trademark.DataVersions;
 import com.thanhdatpb.listingguard.trademark.FindingSource;
 import com.thanhdatpb.listingguard.trademark.JudgeBasis;
 import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.ProposedRiskLevel;
 import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.RiskReason;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,7 +26,7 @@ import java.util.UUID;
  */
 @JsonPropertyOrder({"checkId", "marketplace", "productType", "rulesetVersion", "catalogVersion", "catalogStatus", "analysisVersion",
         "cached", "completeness", "riskLevel", "failedRuleIds", "skippedRuleIds", "disclaimer", "createdAt", "expiresAt", "watchlist",
-        "findings"})
+        "dataVersions", "findings"})
 public record TrademarkCheckResult(
         @Schema(description = "Identifier of the stored check; use it with GET /api/v1/trademark-checks/{id} until expiresAt.")
         UUID checkId,
@@ -72,7 +75,22 @@ public record TrademarkCheckResult(
         @Schema(description = "The client's watchlist the check used (ADR-031); null when the client had no enabled entry.",
                 nullable = true)
         WatchlistUsageView watchlist,
-        List<FindingView> findings) {
+        List<FindingView> findings,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                description = "Active catalog, data bundle and scorer versions when shadow scoring is enabled; absent otherwise.")
+        DataVersionsView dataVersions) {
+
+    public TrademarkCheckResult(UUID checkId, String marketplace, String productType, String rulesetVersion,
+                                String catalogVersion, CatalogStatus catalogStatus, String analysisVersion,
+                                boolean cached, Completeness completeness, RiskLevel riskLevel,
+                                List<String> failedRuleIds, List<String> skippedRuleIds, String disclaimer,
+                                Instant createdAt, Instant expiresAt, WatchlistUsageView watchlist,
+                                List<FindingView> findings) {
+        this(checkId, marketplace, productType, rulesetVersion, catalogVersion, catalogStatus, analysisVersion, cached,
+                completeness, riskLevel, failedRuleIds, skippedRuleIds, disclaimer, createdAt, expiresAt, watchlist,
+                findings, null);
+    }
 
     /** The {@code catalogVersion} of a check made without a catalog (ADR-031). */
     public static final String NO_CATALOG = "none";
@@ -93,7 +111,13 @@ public record TrademarkCheckResult(
     public TrademarkCheckResult withFindings(List<FindingView> other) {
         return new TrademarkCheckResult(checkId, marketplace, productType, rulesetVersion, catalogVersion, catalogStatus,
                 analysisVersion, cached, completeness, riskLevel, failedRuleIds, skippedRuleIds, disclaimer, createdAt, expiresAt,
-                watchlist, other);
+                watchlist, other, dataVersions);
+    }
+
+    public TrademarkCheckResult withDataVersions(DataVersionsView versions) {
+        return new TrademarkCheckResult(checkId, marketplace, productType, rulesetVersion, catalogVersion, catalogStatus,
+                analysisVersion, cached, completeness, riskLevel, failedRuleIds, skippedRuleIds, disclaimer, createdAt, expiresAt,
+                watchlist, findings, versions);
     }
 
     /** The client's watchlist a check used. */
@@ -138,7 +162,7 @@ public record TrademarkCheckResult(
     @Schema(name = "TrademarkCheckFindingView")
     @JsonPropertyOrder({"ruleId", "source", "risk", "field", "start", "end", "snippet", "mark", "matchType", "score",
             "insideColorPhrase", "otherRuleIds", "sourceIds", "sourceLinks", "riskAdjustments", "watchlistEntry", "message",
-            "suggestion", "tsdrStatuses", "ownerCountSameMark"})
+            "suggestion", "tsdrStatuses", "ownerCountSameMark", "riskScore", "proposedRiskLevel", "reasons", "floorReason"})
     public record FindingView(
             @Schema(example = "catalog_exact") String ruleId,
             @Schema(description = "Where the finding comes from: CATALOG (a mark of the catalog), CONTEXT (a rule about place, sport "
@@ -184,7 +208,33 @@ public record TrademarkCheckResult(
             List<TsdrStatusView> tsdrStatuses,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             @Schema(description = "Estimated distinct current owner names for the matched mark in the catalog snapshot.")
-            Long ownerCountSameMark) {
+            Long ownerCountSameMark,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                    description = "Shadow risk score (0-100, unverified) when the risk scorer flag is enabled; absent otherwise.")
+            Integer riskScore,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                    description = "Shadow proposed risk level (INFO, LOW, MEDIUM, HIGH; ADR-092 v0 only lowers). Reported `risk` stays authoritative.")
+            ProposedRiskLevel proposedRiskLevel,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                    description = "Top 3 feature reasons explaining `riskScore` when the risk scorer flag is enabled.")
+            List<RiskReasonView> reasons,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                    description = "Hard floor or external fame signal reason (for example WATCHLIST, PROTECTED_FIELD, FAMOUS_ENTITY:Q...).")
+            String floorReason) {
+
+        public FindingView(String ruleId, FindingSource source, RiskLevel risk, String field, int start, int end,
+                           String snippet, String mark, MatchType matchType, Double score, boolean insideColorPhrase,
+                           List<String> otherRuleIds, List<String> sourceIds, List<SourceLinkView> sourceLinks,
+                           List<RiskAdjustmentView> riskAdjustments, WatchlistEntryView watchlistEntry, String message,
+                           String suggestion, List<TsdrStatusView> tsdrStatuses, Long ownerCountSameMark) {
+            this(ruleId, source, risk, field, start, end, snippet, mark, matchType, score, insideColorPhrase, otherRuleIds,
+                    sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, tsdrStatuses, ownerCountSameMark,
+                    null, null, null, null);
+        }
 
         public boolean weakCalibrated() {
             return risk == RiskLevel.LOW && riskAdjustments.stream()
@@ -230,10 +280,22 @@ public record TrademarkCheckResult(
                     otherRuleIds, sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, null, ownerCountSameMark);
         }
 
+        public FindingView(String ruleId, RiskLevel risk, String field, int start, int end, String snippet, String mark,
+                           MatchType matchType, Double score, boolean insideColorPhrase, List<String> otherRuleIds,
+                           List<String> sourceIds, List<SourceLinkView> sourceLinks, List<RiskAdjustmentView> riskAdjustments,
+                           WatchlistEntryView watchlistEntry, String message, String suggestion, Long ownerCountSameMark,
+                           Integer riskScore, ProposedRiskLevel proposedRiskLevel, List<RiskReasonView> reasons,
+                           String floorReason) {
+            this(ruleId, FindingSource.of(ruleId), risk, field, start, end, snippet, mark, matchType, score, insideColorPhrase,
+                    otherRuleIds, sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, null,
+                    ownerCountSameMark, riskScore, proposedRiskLevel, reasons, floorReason);
+        }
+
         /** The same finding with the TSDR status member set (ADR-009, "TSDR status check"). */
         public FindingView withTsdrStatuses(List<TsdrStatusView> statuses) {
             return new FindingView(ruleId, source, risk, field, start, end, snippet, mark, matchType, score, insideColorPhrase,
-                    otherRuleIds, sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, statuses, ownerCountSameMark);
+                    otherRuleIds, sourceIds, sourceLinks, riskAdjustments, watchlistEntry, message, suggestion, statuses,
+                    ownerCountSameMark, riskScore, proposedRiskLevel, reasons, floorReason);
         }
     }
 
@@ -330,5 +392,32 @@ public record TrademarkCheckResult(
             @Schema(description = "The address. Built from a template of the ruleset, only for a source the ruleset names.",
                     example = "https://tsdr.uspto.gov/#caseNumber=12345678&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch")
             String url) {
+    }
+
+    @Schema(name = "TrademarkRiskReason")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonPropertyOrder({"code", "params", "messageKey", "delta"})
+    public record RiskReasonView(
+            @Schema(example = "SERIAL_COUNT_CROWDED") String code,
+            @Schema(description = "Non-sensitive feature parameters for message formatting.") Map<String, String> params,
+            @Schema(example = "trademark.reason.serial_count_crowded") String messageKey,
+            @Schema(description = "Signed weight contribution to the 0-100 shadow score.") int delta) {
+
+        public static RiskReasonView of(RiskReason r) {
+            return new RiskReasonView(r.code(), r.params(), r.messageKey(), r.delta());
+        }
+    }
+
+    @Schema(name = "TrademarkDataVersions")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonPropertyOrder({"catalog", "bundle", "scorer"})
+    public record DataVersionsView(
+            @Schema(nullable = true) String catalog,
+            @Schema(nullable = true) String bundle,
+            @Schema(nullable = true) String scorer) {
+
+        public static DataVersionsView of(DataVersions versions) {
+            return versions == null ? null : new DataVersionsView(versions.catalog(), versions.bundle(), versions.scorer());
+        }
     }
 }
