@@ -128,8 +128,7 @@ public class DataBundleImporter {
             case TM_DISCLAIMER -> streamBatches(path, file.role().jsonValue(), batch -> insertDisclaimers(bundleId, batch));
             case TM_GOODS -> streamBatches(path, file.role().jsonValue(), batch -> insertGoods(bundleId, batch));
             case TM_SERIAL_META -> streamBatches(path, file.role().jsonValue(), batch -> insertSerialMeta(bundleId, batch));
-            case FAMOUS_ENTITY -> throw new CatalogFormatException(
-                    "Bundle role 'famous_entity' is not yet enabled in this schema version");
+            case FAMOUS_ENTITY -> streamBatches(path, file.role().jsonValue(), batch -> insertFamousEntities(bundleId, batch));
         };
     }
 
@@ -279,6 +278,36 @@ public class DataBundleImporter {
                     ps.setInt(9, reqInt(n, "opposition_count"));
                     ps.setInt(10, reqInt(n, "cancellation_count"));
                 });
+    }
+
+    private void insertFamousEntities(long bundleId, List<JsonNode> batch) {
+        jdbc.batchUpdate("""
+                INSERT INTO famous_entity (bundle_id, bundle_version, wikidata_id, label, normalized_label,
+                                           aliases, normalized_aliases, kind)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                batch, batch.size(), (ps, n) -> {
+                    ps.setLong(1, bundleId);
+                    ps.setString(2, reqText(n, "bundle_version"));
+                    ps.setString(3, reqText(n, "wikidata_id"));
+                    ps.setString(4, reqText(n, "label"));
+                    ps.setString(5, reqText(n, "normalized_label"));
+                    ps.setArray(6, ps.getConnection().createArrayOf("text", textArray(n.get("aliases"))));
+                    ps.setArray(7, ps.getConnection().createArrayOf("text", textArray(n.get("normalized_aliases"))));
+                    ps.setString(8, reqText(n, "kind"));
+                });
+    }
+
+    private static String[] textArray(JsonNode node) {
+        if (node == null || !node.isArray() || node.isEmpty()) {
+            return new String[0];
+        }
+        List<String> values = new ArrayList<>(node.size());
+        for (JsonNode item : node) {
+            if (item != null && item.isTextual() && !item.asText().isBlank()) {
+                values.add(item.asText());
+            }
+        }
+        return values.toArray(String[]::new);
     }
 
     private static String toJson(Map<String, String> map) {

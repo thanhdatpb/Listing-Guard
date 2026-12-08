@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thanhdatpb.listingguard.api.ListingGuardApplication;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.catalog.load.CatalogFormatException;
 import com.thanhdatpb.listingguard.trademark.catalog.load.CatalogImport;
@@ -123,6 +124,10 @@ class DataBundleImporterIntegrationTest {
                 "{\"serial_no\":\"9001\",\"normalized\":\"kestrelia\",\"drawing_code\":4,\"register\":\"PRINCIPAL\","
                         + "\"design_code_count\":0,\"prior_mark_count\":1,\"classification_count\":1,"
                         + "\"opposition_count\":1,\"cancellation_count\":0}\n"));
+        files.add(writeBundleFile(bundleDir, DataBundleManifest.Role.FAMOUS_ENTITY, "famous_entity.jsonl",
+                "{\"wikidata_id\":\"Q101\",\"label\":\"Kestrelia Brand\",\"normalized_label\":\"kestrelia brand\","
+                        + "\"aliases\":[\"Kestrelia\"],\"normalized_aliases\":[\"kestrelia\"],"
+                        + "\"kind\":\"BRAND\",\"bundle_version\":\"bundle-step2\"}\n"));
 
         DataBundleManifest manifest = new DataBundleManifest(
                 DataBundleManifest.FORMAT,
@@ -146,6 +151,11 @@ class DataBundleImporterIntegrationTest {
         assertThat(scalar("SELECT count(*) FROM tm_goods_text WHERE text_sha256 = '" + goodsSha + "'")).isEqualTo(1);
         assertThat(scalar("SELECT live_portfolio_size FROM tm_owner_stats WHERE bundle_id = " + first.bundleId()
                 + " AND owner_id = 'own1'")).isEqualTo(2);
+
+        PostgresFamousEntityLookup famousLookup = new PostgresFamousEntityLookup(jdbc, first.bundleId());
+        Map<String, List<FamousEntity>> famousMatches = famousLookup.findByNormalizedForms(List.of("kestrelia", "unknown"));
+        assertThat(famousMatches).containsOnlyKeys("kestrelia");
+        assertThat(famousMatches.get("kestrelia").get(0).wikidataId()).isEqualTo("Q101");
 
         // Re-importing the exact same bundle is idempotent.
         DataBundleImporter.Result second = bundleImporter.importBundle(bundleDir);
