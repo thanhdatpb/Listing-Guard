@@ -1,4 +1,4 @@
-﻿package com.thanhdatpb.listingguard.api.trademark;
+package com.thanhdatpb.listingguard.api.trademark;
 
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;

@@ -1,4 +1,4 @@
-﻿package com.thanhdatpb.listingguard.client;
+package com.thanhdatpb.listingguard.client;
 
 import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;

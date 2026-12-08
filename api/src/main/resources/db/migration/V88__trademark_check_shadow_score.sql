@@ -1,4 +1,4 @@
-﻿-- Additive shadow risk scorer evidence columns (ADR-092, ADR-093).
+-- Additive shadow risk scorer evidence columns (ADR-092, ADR-093).
 -- Nullable when listing-guard.trademark.scorer.enabled is false.
 
 ALTER TABLE trademark_check

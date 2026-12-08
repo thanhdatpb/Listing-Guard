@@ -1,4 +1,4 @@
-﻿package com.thanhdatpb.listingguard.api.trademark;
+package com.thanhdatpb.listingguard.api.trademark;
 
 import static com.thanhdatpb.listingguard.api.ApiTestKeys.HEADER;
 import static com.thanhdatpb.listingguard.api.ApiTestKeys.KEY_1;

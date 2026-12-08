@@ -1,4 +1,4 @@
-﻿package com.thanhdatpb.listingguard.api.trademark;
+package com.thanhdatpb.listingguard.api.trademark;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

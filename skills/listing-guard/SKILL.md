@@ -1,4 +1,4 @@
-﻿---
+---
 name: listing-guard
 description: Use Listing Guard to check Etsy or Amazon listings before publishing, trademark risk, variations, and buyer-entered text before printing.
 ---

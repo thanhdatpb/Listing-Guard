@@ -1,4 +1,4 @@
-﻿package com.thanhdatpb.listingguard.client.model;
+package com.thanhdatpb.listingguard.client.model;
 
 import java.util.Map;
 
