@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/false-positives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["review"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/listings": {
         parameters: {
             query?: never;
@@ -887,6 +903,90 @@ export interface components {
             label: string;
             href: string;
         };
+        AppResponseFalsePositiveReview: {
+            data: components["schemas"]["FalsePositiveReview"];
+            meta: components["schemas"]["Meta"];
+        };
+        FalsePositiveLabelRow: {
+            /** @description The matched mark the finding reported. */
+            mark: string;
+            /**
+             * Format: int64
+             * @description How many reviewers called it a false positive in the window.
+             */
+            falsePositives: number;
+            /**
+             * Format: int64
+             * @description How many verdicts it has in the window, of every kind.
+             */
+            verdicts: number;
+            /** @description More false positives than the threshold: it needs adjustment. */
+            needsAdjustment: boolean;
+        };
+        FalsePositiveReview: {
+            /**
+             * Format: date-time
+             * @description The start of the window, inclusive.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description The end of the window, exclusive.
+             */
+            toExclusive: string;
+            /**
+             * Format: int32
+             * @description How many days back from now the window covers.
+             */
+            windowDays: number;
+            /**
+             * Format: int32
+             * @description How many false positives mark a row as needing adjustment: more than this many.
+             */
+            threshold: number;
+            watchlist: components["schemas"]["FalsePositiveWatchlistRow"][];
+            rules: components["schemas"]["FalsePositiveRuleRow"][];
+            labels: components["schemas"]["FalsePositiveLabelRow"][];
+        };
+        FalsePositiveRuleRow: {
+            /** @description The pack the verdicts belong to: `trademark-risk` or `listing-rules`. */
+            pack: string;
+            /** @description The rule id. */
+            ruleId: string;
+            /**
+             * Format: int64
+             * @description How many reviewers called it a false positive in the window.
+             */
+            falsePositives: number;
+            /**
+             * Format: int64
+             * @description How many verdicts it has in the window, of every kind.
+             */
+            verdicts: number;
+            /** @description More false positives than the threshold: it needs adjustment. */
+            needsAdjustment: boolean;
+        };
+        FalsePositiveWatchlistRow: {
+            /**
+             * Format: uuid
+             * @description The entry the finding carried when the check ran; null when the finding carried none.
+             */
+            entryId: string;
+            /** @description The mark as the finding reported it. */
+            mark: string;
+            /**
+             * Format: int64
+             * @description How many reviewers called it a false positive in the window.
+             */
+            falsePositives: number;
+            /**
+             * Format: int64
+             * @description How many verdicts it has in the window, of every kind.
+             */
+            verdicts: number;
+            /** @description More false positives than the threshold: it needs adjustment. */
+            needsAdjustment: boolean;
+        };
         AppResponseQuickCheckListingContext: {
             data: components["schemas"]["QuickCheckListingContext"];
             meta: components["schemas"]["Meta"];
@@ -1430,6 +1530,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseFalsePositiveReview"];
                 };
             };
         };
