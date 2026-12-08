@@ -32,29 +32,53 @@ public class TrademarkImportRunner implements ApplicationRunner {
     private final TrademarkProperties properties;
     private final TrademarkRulesets rulesets;
     private final TrademarkCatalogImporter importer;
+    private final DataBundleImporter bundleImporter;
 
     public TrademarkImportRunner(TrademarkProperties properties, TrademarkRulesets rulesets,
-                                 TrademarkCatalogImporter importer) {
+                                 TrademarkCatalogImporter importer, DataBundleImporter bundleImporter) {
         this.properties = properties;
         this.rulesets = rulesets;
         this.importer = importer;
+        this.bundleImporter = bundleImporter;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         Path dir = Path.of(properties.catalogsDir());
-        CatalogManifest manifest = CatalogManifest.load(dir);
         List<String> labels = args.getOptionValues("catalog");
-        if (labels == null || labels.size() != 1) {
+        List<String> bundles = args.getOptionValues("bundle");
+        if ((labels == null || labels.isEmpty()) && (bundles == null || bundles.isEmpty())) {
+            CatalogManifest manifest = CatalogManifest.load(dir);
             throw new IllegalArgumentException("Pass the catalog to import as --catalog=<version>; the manifest has "
                     + manifest.catalogs().stream().map(CatalogManifest.Entry::version).toList());
         }
-        log.info("Importing trademark catalog '{}' from {}", labels.get(0), dir.toAbsolutePath());
-        TrademarkCatalogImporter.Result result = importer.importCatalog(manifest.entry(labels.get(0)),
-                dir.resolve("raw"), new TextNormalizer(rulesets.ruleset().normalization()),
-                NormalizationIdentity.of(rulesets.ruleset()));
-        log.info("Trademark catalog version {} ({}). To serve it set LISTING_GUARD_TRADEMARK_CATALOG_VERSION "
-                + "(listing-guard.trademark.catalog-version) to that version.", result.catalog().version(),
-                result.outcome());
+        if (labels != null && !labels.isEmpty()) {
+            if (labels.size() != 1) {
+                CatalogManifest manifest = CatalogManifest.load(dir);
+                throw new IllegalArgumentException("Pass the catalog to import as --catalog=<version>; the manifest has "
+                        + manifest.catalogs().stream().map(CatalogManifest.Entry::version).toList());
+            }
+            CatalogManifest manifest = CatalogManifest.load(dir);
+            log.info("Importing trademark catalog '{}' from {}", labels.get(0), dir.toAbsolutePath());
+            TrademarkCatalogImporter.Result result = importer.importCatalog(manifest.entry(labels.get(0)),
+                    dir.resolve("raw"), new TextNormalizer(rulesets.ruleset().normalization()),
+                    NormalizationIdentity.of(rulesets.ruleset()));
+            log.info("Trademark catalog version {} ({}). To serve it set LISTING_GUARD_TRADEMARK_CATALOG_VERSION "
+                    + "(listing-guard.trademark.catalog-version) to that version.", result.catalog().version(),
+                    result.outcome());
+        }
+        if (bundles != null && !bundles.isEmpty()) {
+            if (bundles.size() != 1) {
+                throw new IllegalArgumentException("Pass at most one --bundle=<folder inside catalogs/raw>");
+            }
+            Path rawDir = dir.resolve("raw").toAbsolutePath().normalize();
+            Path bundleDir = rawDir.resolve(bundles.get(0)).normalize();
+            if (!bundleDir.startsWith(rawDir) || bundleDir.equals(rawDir)) {
+                throw new IllegalArgumentException("--bundle must name a subfolder inside " + rawDir);
+            }
+            log.info("Importing trademark data bundle from {}", bundleDir);
+            DataBundleImporter.Result result = bundleImporter.importBundle(bundleDir);
+            log.info("Trademark data bundle {} ({}).", result.manifest().version(), result.outcome());
+        }
     }
 }

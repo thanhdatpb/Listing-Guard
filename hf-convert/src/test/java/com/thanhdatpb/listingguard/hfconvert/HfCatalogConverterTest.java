@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.Completeness;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
+import com.thanhdatpb.listingguard.trademark.catalog.load.DataBundleManifest;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -359,5 +360,81 @@ class HfCatalogConverterTest {
         assertThat(report.lookup().liveCodesNotInFilters()).containsExactly("999");
         assertThat(report.problems()).hasSize(2);
         assertThatThrownBy(() -> run(FILTERS, true)).isInstanceOf(HfConvertException.class);
+    }
+
+    @Test
+    void writesVerifiedEnrichedBundleWithOwnersStatementsEventsAndZipfWordlist() throws Exception {
+        dataset = Files.createDirectories(work.resolve("raw/hf"));
+        temp = Files.createDirectories(work.resolve("tmp"));
+        Path bundleOut = work.resolve("raw/bundle-v1");
+        Path wordlist = work.resolve("raw/words-zipf.txt");
+        Files.writeString(wordlist, "sunrise 5.2\nzorvex 1.1\n", StandardCharsets.UTF_8);
+
+        HfFixture.enrichedCaseFile(dataset, "data_0", List.of(
+                new HfFixture.EnrichedCaseRow("90000201", "SUNRISE", registered(), "4", "F", "F", "T", "F"),
+                new HfFixture.EnrichedCaseRow("90000202", "ZORVEX", pending(), "3", "T", "F", "F", "F")
+        ));
+        HfFixture.intlClass(dataset, "data_0", List.of(
+                ClassRow.of("90000201", 1, code(kept())),
+                ClassRow.of("90000202", 1, code(kept()))
+        ));
+        HfFixture.owner(dataset, "data_0", List.of(
+                new HfFixture.OwnerRow("90000201", 10, "30", "Acme Print LLC"),
+                new HfFixture.OwnerRow("90000202", 10, "30", "Acme Print LLC")
+        ));
+        HfFixture.statement(dataset, "data_0", List.of(
+                new HfFixture.StatementRow("90000201", 1, "D0", "\"SUN\" is disclaimed"),
+                new HfFixture.StatementRow("90000201", 2, "GS0251", "Printed ceramic mugs and apparel shirts"),
+                new HfFixture.StatementRow("90000202", 1, "GS", "Printed ceramic mugs and apparel shirts")
+        ));
+        HfFixture.event(dataset, "data_0", List.of(
+                new HfFixture.EventRow("90000201", 1, "OPF", "T"),
+                new HfFixture.EventRow("90000202", 1, "CAND", "T")
+        ));
+        HfFixture.designSearch(dataset, "data_0", Map.of("90000202", List.of("010101", "020202")));
+        HfFixture.priorMark(dataset, "data_0", Map.of("90000201", List.of("88000001")));
+        HfFixture.classification(dataset, "data_0", List.of("90000201", "90000202"));
+        HfFixture.lineageWithOwners(dataset, 2, 2, 2);
+        HfFixture.lookup(dataset, FILTERS, Map.of());
+        HfFixture.extendedLookups(dataset);
+
+        HfCatalogConverter converter = new HfCatalogConverter(
+                FILTERS,
+                new TextNormalizer(RULESET.normalization()),
+                RULESET.version(),
+                new HfCatalogConverter.Settings(false, false, "512MB", 1, temp));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        HfConversionReport report = converter.convert(
+                new HfDataset.Local(dataset, "hf"), out, wordlist,
+                DistinctivenessThresholds.DEFAULT_VERSION, null, bundleOut, "bundle-v1");
+        assertThat(report.recordsWritten()).isEqualTo(2);
+
+        String jsonl = out.toString(StandardCharsets.UTF_8);
+        assertThat(jsonl).contains("\"drawing_code\":4").contains("\"register\":\"PRINCIPAL\"")
+                .contains("\"drawing_code\":3").contains("\"register\":\"SUPPLEMENTAL\"");
+
+        DataBundleManifest manifest = DataBundleManifest.load(bundleOut);
+        manifest.verifyFiles(bundleOut);
+        assertThat(manifest.codeVerification())
+                .containsEntry("drawing_codes", "lookup-verified")
+                .containsEntry("statement_types", "lookup-verified")
+                .containsEntry("event_codes", "lookup-verified")
+                .containsEntry("register_flags", "present");
+
+        String stats = Files.readString(bundleOut.resolve("tm_text_stats.jsonl"), StandardCharsets.UTF_8);
+        assertThat(stats).contains("\"word_zipf\":5.2").contains("\"word_zipf\":1.1");
+
+        String ownerStats = Files.readString(bundleOut.resolve("tm_owner_stats.jsonl"), StandardCharsets.UTF_8);
+        assertThat(ownerStats).contains("\"live_portfolio_size\":2")
+                .contains("\"opposition_count\":1").contains("\"cancellation_count\":1");
+
+        String disclaimers = Files.readString(bundleOut.resolve("tm_disclaimer.jsonl"), StandardCharsets.UTF_8);
+        assertThat(disclaimers).contains("\"serial_no\":\"90000201\"").contains("disclaimed");
+
+        String goods = Files.readString(bundleOut.resolve("tm_goods.jsonl"), StandardCharsets.UTF_8);
+        assertThat(goods).contains("Printed ceramic mugs and apparel shirts");
+
+        String meta = Files.readString(bundleOut.resolve("tm_serial_meta.jsonl"), StandardCharsets.UTF_8);
+        assertThat(meta).contains("\"design_code_count\":2").contains("\"prior_mark_count\":1");
     }
 }

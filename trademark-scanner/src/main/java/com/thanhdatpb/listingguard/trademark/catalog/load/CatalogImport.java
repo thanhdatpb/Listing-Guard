@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.DistinctivenessSignals;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.io.BufferedReader;
@@ -78,6 +79,7 @@ public final class CatalogImport {
     private static final int MAX_REFERENCE_CHARS = 500;
     private static final int MAX_LICENSE_CHARS = 200;
     private static final Set<String> RECORD_KEYS = Set.of("mark", "status", "nice_classes", "source_id", "common_word");
+    private static final Set<String> ENRICHED_KEYS = Set.of("drawing_code", "register");
     /** The longest mark (display or normalized form) a record may have; the USPTO converter drops a longer one. */
     public static final int MAX_MARK_CHARS = 300;
     private static final int MAX_SOURCE_ID_CHARS = 100;
@@ -96,9 +98,15 @@ public final class CatalogImport {
      * @param sourceId the id as stored: prefixed with {@code <source_key>:} in the {@code sources:} form
      */
     public record CatalogRecord(String display, String normalized, MarkStatus status, Set<Integer> classes,
-                                String sourceId, boolean commonWord, DistinctivenessSignals distinctiveness) {
+                                String sourceId, boolean commonWord, DistinctivenessSignals distinctiveness,
+                                Integer drawingCode, MarkRegister register) {
         public CatalogRecord {
             classes = Set.copyOf(classes);
+        }
+
+        public CatalogRecord(String display, String normalized, MarkStatus status, Set<Integer> classes,
+                             String sourceId, boolean commonWord, DistinctivenessSignals distinctiveness) {
+            this(display, normalized, status, classes, sourceId, commonWord, distinctiveness, null, null);
         }
     }
 
@@ -335,7 +343,8 @@ public final class CatalogImport {
         }
         for (Iterator<String> names = node.fieldNames(); names.hasNext(); ) {
             String name = names.next();
-            if (!RECORD_KEYS.contains(name) && !(signalsAllowed && DistinctivenessSignals.KEYS.contains(name))) {
+            if (!RECORD_KEYS.contains(name)
+                    && !(signalsAllowed && (DistinctivenessSignals.KEYS.contains(name) || ENRICHED_KEYS.contains(name)))) {
                 throw new CatalogFormatException(where + ": unknown key '" + name + "'");
             }
         }
@@ -377,11 +386,39 @@ public final class CatalogImport {
             throw new CatalogFormatException(where + ": the normalized mark is too long");
         }
         String storedId = sourceKey == null ? sourceId : sourceKey + ":" + sourceId;
+        Integer drawingCode = signalsAllowed ? parseDrawingCode(where, node) : null;
+        MarkRegister register = signalsAllowed ? parseRegister(where, node) : null;
         try {
             return new CatalogRecord(display, normalized, status, niceClasses, storedId, commonWord,
-                    signalsAllowed ? DistinctivenessSignals.parse(node) : null);
+                    signalsAllowed ? DistinctivenessSignals.parse(node) : null, drawingCode, register);
         } catch (IllegalArgumentException e) {
             throw new CatalogFormatException(where + ": " + e.getMessage());
+        }
+    }
+
+    private static Integer parseDrawingCode(String where, JsonNode node) {
+        JsonNode value = node.get("drawing_code");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isIntegralNumber() || value.asInt() < 1 || value.asInt() > 6) {
+            throw new CatalogFormatException(where + ": drawing_code must be an integer from 1 to 6");
+        }
+        return value.asInt();
+    }
+
+    private static MarkRegister parseRegister(String where, JsonNode node) {
+        JsonNode value = node.get("register");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isTextual()) {
+            throw new CatalogFormatException(where + ": register must be PRINCIPAL, SUPPLEMENTAL or UNKNOWN");
+        }
+        try {
+            return MarkRegister.valueOf(value.asText());
+        } catch (IllegalArgumentException e) {
+            throw new CatalogFormatException(where + ": register must be PRINCIPAL, SUPPLEMENTAL or UNKNOWN");
         }
     }
 
@@ -434,8 +471,15 @@ public final class CatalogImport {
             }
             List<DistinctivenessSignals> signals = group.getValue().stream().map(CatalogRecord::distinctiveness)
                     .filter(java.util.Objects::nonNull).distinct().limit(2).toList();
+            List<Integer> drawingCodes = group.getValue().stream().map(CatalogRecord::drawingCode)
+                    .filter(java.util.Objects::nonNull).distinct().limit(2).toList();
+            List<MarkRegister> registers = group.getValue().stream().map(CatalogRecord::register)
+                    .filter(java.util.Objects::nonNull).distinct().limit(2).toList();
             entries.add(new PreparedCatalog.Entry(new CatalogMark(group.getKey(), display.display(),
-                    List.copyOf(classes), status, common, List.copyOf(sourceIds), signals.size() == 1 ? signals.getFirst() : null)));
+                    List.copyOf(classes), status, common, List.copyOf(sourceIds),
+                    signals.size() == 1 ? signals.getFirst() : null,
+                    drawingCodes.size() == 1 ? drawingCodes.getFirst() : null,
+                    registers.size() == 1 ? registers.getFirst() : null)));
         }
         return entries;
     }

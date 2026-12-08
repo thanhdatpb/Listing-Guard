@@ -18,11 +18,17 @@ import java.util.List;
  * @param sourceIds   the ids of every source record merged into this mark, ascending, without duplicates
  */
 public record CatalogMark(String normalized, String display, List<Integer> niceClasses, MarkStatus status,
-                          boolean commonWord, List<String> sourceIds, DistinctivenessSignals distinctiveness) {
+                          boolean commonWord, List<String> sourceIds, DistinctivenessSignals distinctiveness,
+                          Integer drawingCode, MarkRegister register) {
 
     public CatalogMark {
         niceClasses = niceClasses == null ? List.of() : List.copyOf(niceClasses);
         sourceIds = sourceIds == null ? List.of() : List.copyOf(sourceIds);
+    }
+
+    public CatalogMark(String normalized, String display, List<Integer> niceClasses, MarkStatus status,
+                       boolean commonWord, List<String> sourceIds, DistinctivenessSignals distinctiveness) {
+        this(normalized, display, niceClasses, status, commonWord, sourceIds, distinctiveness, null, null);
     }
 
     public CatalogMark(String normalized, String display, List<Integer> niceClasses, MarkStatus status,

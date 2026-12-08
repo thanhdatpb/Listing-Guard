@@ -33,12 +33,14 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
@@ -160,6 +162,11 @@ public final class HfCatalogConverter {
 
     HfConversionReport convert(HfDataset dataset, OutputStream jsonl, Path wordlist, String thresholdsVersion,
                                String ownerConfig) throws IOException {
+        return convert(dataset, jsonl, wordlist, thresholdsVersion, ownerConfig, null, null);
+    }
+
+    HfConversionReport convert(HfDataset dataset, OutputStream jsonl, Path wordlist, String thresholdsVersion,
+                               String ownerConfig, Path bundleDir, String bundleVersion) throws IOException {
         long started = System.nanoTime();
         if (dataset.remote() && !settings.allowNetwork()) {
             throw new HfConvertException("The input " + dataset.label() + " needs the network, which is off; download "
@@ -171,7 +178,7 @@ public final class HfCatalogConverter {
                     + ", not " + dataset.datasetId() + ".");
         }
         DistinctivenessThresholds thresholds = DistinctivenessThresholds.load(thresholdsVersion);
-        HfOwnerColumns owner = thresholds.usesOwners() ? HfOwnerColumns.load(ownerConfig) : null;
+        HfOwnerColumns owner = (thresholds.usesOwners() || bundleDir != null) ? HfOwnerColumns.load(ownerConfig) : null;
         List<HfDataset.ParquetFile> localCaseFiles = List.of();
         List<HfDataset.ParquetFile> localIntlFiles = List.of();
         if (dataset instanceof HfDataset.Local local) {
@@ -188,10 +195,24 @@ public final class HfCatalogConverter {
                         ? local.files(owner.table(), true) : run.remoteFiles(owner.table(), true);
                 run.validateOwnerSchema();
             }
-            return run.execute(jsonl, started, wordlist, thresholds);
+            if (bundleDir != null) {
+                run.statementFiles = optionalFiles(run, HfDataset.STATEMENT);
+                run.eventFiles = optionalFiles(run, HfDataset.EVENT);
+                run.designFiles = optionalFiles(run, HfDataset.DESIGN_SEARCH);
+                run.priorFiles = optionalFiles(run, HfDataset.PRIOR_MARK);
+                run.classificationFiles = optionalFiles(run, HfDataset.CLASSIFICATION);
+            }
+            return run.execute(jsonl, started, wordlist, thresholds, bundleDir, bundleVersion);
         } catch (SQLException e) {
             throw new HfConvertException("DuckDB failed: " + e.getMessage(), e);
         }
+    }
+
+    private static List<HfDataset.ParquetFile> optionalFiles(Run run, String table) throws IOException, SQLException {
+        if (run.dataset instanceof HfDataset.Local local) {
+            return local.files(table, true);
+        }
+        return run.remoteFiles(table, true);
     }
 
     // --- DuckDB ---
@@ -252,24 +273,37 @@ public final class HfCatalogConverter {
         private List<HfDataset.ParquetFile> caseFiles;
         private List<HfDataset.ParquetFile> intlFiles;
         private List<HfDataset.ParquetFile> ownerFiles = List.of();
+        private List<HfDataset.ParquetFile> statementFiles = List.of();
+        private List<HfDataset.ParquetFile> eventFiles = List.of();
+        private List<HfDataset.ParquetFile> designFiles = List.of();
+        private List<HfDataset.ParquetFile> priorFiles = List.of();
+        private List<HfDataset.ParquetFile> classificationFiles = List.of();
         private HfOwnerColumns owner;
         private long ownerRows;
         private long recordErrors;
         private long deadRemoved;
         private long written;
         private long ignoredClassCodes;
+        private final Map<String, String> registerVerification = new TreeMap<>();
 
         Run(Connection connection, HfDataset dataset) {
             this.connection = connection;
             this.dataset = dataset;
         }
 
-        HfConversionReport execute(OutputStream jsonl, long started, Path wordlist, DistinctivenessThresholds thresholds)
-                throws SQLException, IOException {
+        HfConversionReport execute(OutputStream jsonl, long started, Path wordlist, DistinctivenessThresholds thresholds,
+                                   Path bundleDir, String bundleVersion) throws SQLException, IOException {
             List<HfConversionReport.FileReport> files = new ArrayList<>();
             long caseRows = rows(caseFiles, files);
             long intlRows = rows(intlFiles, files);
             ownerRows = rows(ownerFiles, files);
+            if (bundleDir != null) {
+                rows(statementFiles, files);
+                rows(eventFiles, files);
+                rows(designFiles, files);
+                rows(priorFiles, files);
+                rows(classificationFiles, files);
+            }
             Long expectedOwners = ownerFiles.isEmpty() ? null : expectedOwnerRows();
             if (expectedOwners != null && ownerRows < expectedOwners) {
                 throw new HfConvertException("Owner files hold " + ownerRows + " rows; " + HfDataset.LINEAGE
@@ -305,7 +339,7 @@ public final class HfCatalogConverter {
             MessageDigest digest = newDigest();
             CountingOutput out = new CountingOutput(new DigestOutputStream(jsonl, digest));
             Writer writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8), BUFFER_CHARS);
-            writeCandidates(writer);
+            writeCandidates(writer, bundleDir != null);
             writer.flush();
 
             Completeness completeness = problems.isEmpty() ? Completeness.COMPLETE : Completeness.INCOMPLETE;
@@ -313,6 +347,30 @@ public final class HfCatalogConverter {
             HfConversionReport.Source source = new HfConversionReport.Source(
                     sourceName(datasetId, lineage), url(datasetId, dataset.revision()), LICENSE,
                     lineage == null ? null : lineage.dataCurrentThrough());
+            if (bundleDir != null) {
+                HfBundleWriter.LookupSummary lookups = HfBundleWriter.inspectLookups(dataset);
+                List<HfDataset.ParquetFile> allInputs = new ArrayList<>();
+                allInputs.addAll(caseFiles);
+                allInputs.addAll(intlFiles);
+                allInputs.addAll(ownerFiles);
+                allInputs.addAll(statementFiles);
+                allInputs.addAll(eventFiles);
+                allInputs.addAll(designFiles);
+                allInputs.addAll(priorFiles);
+                allInputs.addAll(classificationFiles);
+                String catalogDate = source.sourceDate() != null
+                        ? source.sourceDate().substring(0, 7)
+                        : LocalDate.now(ZoneOffset.UTC).toString().substring(0, 7);
+                String effectiveBundleVersion = (bundleVersion == null || bundleVersion.isBlank())
+                        ? "uspto-bundle-" + catalogDate
+                        : bundleVersion;
+                String catalogLabel = "hf-uspto-" + catalogDate;
+                HfBundleWriter.writeBundle(connection, bundleDir, effectiveBundleVersion, catalogLabel,
+                        source, lineage, allInputs, wordlistSha256,
+                        wordlist == null ? null : wordlist.getFileName().toString(),
+                        lookups, registerVerification, ownerFiles, owner, statementFiles, eventFiles,
+                        designFiles, priorFiles, classificationFiles);
+            }
             return new HfConversionReport(completeness, settings.strict(), filters.version(), filters.contentHash(),
                     rulesetVersion, filters.minYear(), dataset.label(), dataset.remote(), source, lineage, files,
                     caseRows, intlRows, caseRows - distinct, distinct, written, recordErrors, deadRemoved,
@@ -551,10 +609,34 @@ public final class HfCatalogConverter {
         // --- the marks, in Java: the import's own normalization ---
 
         private void stageCandidates() throws SQLException {
+            Set<String> cols = HfBundleWriter.parquetColumns(connection, caseFiles);
+            boolean hasSupp = cols.contains("supp_reg_in");
+            boolean hasAmendPrincipal = cols.contains("amend_principal_in");
+            boolean hasOpPend = cols.contains("opposition_pend_in");
+            boolean hasCanPend = cols.contains("cancel_pend_in");
+            registerVerification.put("register_flags", hasSupp ? "present" : "missing");
+            String amendPrincipalTrue = "upper(trim(CAST(r.amend_principal_in AS VARCHAR))) IN ('TRUE', 'T', '1')";
+            String suppTrue = "upper(trim(CAST(r.supp_reg_in AS VARCHAR))) IN ('TRUE', 'T', '1')";
+            String suppFalse = "upper(trim(CAST(r.supp_reg_in AS VARCHAR))) IN ('FALSE', 'F', '0')";
+            String regExpr = hasSupp
+                    ? (hasAmendPrincipal
+                    ? "CASE WHEN " + amendPrincipalTrue + " THEN 'PRINCIPAL' "
+                    + "WHEN " + suppTrue + " THEN 'SUPPLEMENTAL' "
+                    + "WHEN " + suppFalse + " THEN 'PRINCIPAL' ELSE 'UNKNOWN' END"
+                    : "CASE WHEN " + suppTrue + " THEN 'SUPPLEMENTAL' "
+                    + "WHEN " + suppFalse + " THEN 'PRINCIPAL' ELSE 'UNKNOWN' END")
+                    : "NULL::VARCHAR";
+            String opExpr = hasOpPend
+                    ? "coalesce(upper(trim(CAST(r.opposition_pend_in AS VARCHAR))) IN ('TRUE', 'T', '1'), FALSE)"
+                    : "FALSE";
+            String canExpr = hasCanPend
+                    ? "coalesce(upper(trim(CAST(r.cancel_pend_in AS VARCHAR))) IN ('TRUE', 'T', '1'), FALSE)"
+                    : "FALSE";
             try (Statement statement = connection.createStatement()) {
                 statement.execute("""
                         CREATE TEMP TABLE candidates (serial VARCHAR, status VARCHAR, display VARCHAR,
-                            normalized VARCHAR, classes VARCHAR, kind VARCHAR)
+                            normalized VARCHAR, classes VARCHAR, kind VARCHAR, drawing_code INTEGER,
+                            register_type VARCHAR, opposition_pend BOOLEAN, cancel_pend BOOLEAN)
                         """);
             }
             DuckDBConnection duck = connection.unwrap(DuckDBConnection.class);
@@ -563,9 +645,12 @@ public final class HfCatalogConverter {
                  ResultSet rs = statement.executeQuery("WITH c AS (SELECT serial_no, status_cd, dt, fn, classes, "
                          + "ignored FROM classified WHERE reason IS NULL), "
                          + "f AS (SELECT DISTINCT r.serial_no, r.file_dt_source AS dt, r.file_name_source AS fn, "
-                         + "r.mark_id_char AS mark, r.mark_draw_cd AS draw FROM read_parquet(" + list(caseFiles) + ") r "
+                         + "r.mark_id_char AS mark, r.mark_draw_cd AS draw, "
+                         + regExpr + " AS reg, " + opExpr + " AS op_pend, " + canExpr + " AS can_pend "
+                         + "FROM read_parquet(" + list(caseFiles) + ") r "
                          + "SEMI JOIN c ON r.serial_no = c.serial_no) "
-                         + "SELECT c.serial_no, c.status_cd, f.mark, c.classes, c.ignored, f.draw FROM c JOIN f "
+                         + "SELECT c.serial_no, c.status_cd, f.mark, c.classes, c.ignored, f.draw, "
+                         + "f.reg, f.op_pend, f.can_pend FROM c JOIN f "
                          + "ON f.serial_no = c.serial_no AND f.dt IS NOT DISTINCT FROM c.dt "
                          + "AND f.fn IS NOT DISTINCT FROM c.fn")) {
                 while (rs.next()) {
@@ -595,8 +680,22 @@ public final class HfCatalogConverter {
                         drop(MARK_TOO_SHORT);
                         continue;
                     }
+                    String rawDraw = rs.getString(6);
+                    Integer drawCode = parseDrawingCode(rawDraw);
+                    String reg = rs.getString(7);
                     rows.beginRow().append(serial).append(status.name()).append(display).append(normalized)
-                            .append(rs.getString(4)).append(markKind(rs.getString(6)).name()).endRow();
+                            .append(rs.getString(4)).append(markKind(rawDraw).name());
+                    if (drawCode == null) {
+                        rows.appendNull();
+                    } else {
+                        rows.append(drawCode);
+                    }
+                    if (reg == null) {
+                        rows.appendNull();
+                    } else {
+                        rows.append(reg);
+                    }
+                    rows.append(rs.getBoolean(8)).append(rs.getBoolean(9)).endRow();
                     ignoredClassCodes += rs.getLong(5);
                 }
             }
@@ -604,7 +703,7 @@ public final class HfCatalogConverter {
 
         private String stageWords(Path wordlist) throws SQLException, IOException {
             try (Statement statement = connection.createStatement()) {
-                statement.execute("CREATE TEMP TABLE dictionary (word VARCHAR)");
+                statement.execute("CREATE TEMP TABLE dictionary (word VARCHAR, zipf DOUBLE)");
             }
             if (wordlist == null) {
                 return null;
@@ -618,11 +717,32 @@ public final class HfCatalogConverter {
                     if (line.startsWith("#") || line.isBlank()) {
                         continue;
                     }
-                    String word = normalizer.normalizeMark(line.strip());
+                    String[] parts = line.strip().split("\\s+");
+                    if (parts.length > 2) {
+                        throw new HfConvertException("Wordlist lines must be '<word>' or '<word> <zipf>'.");
+                    }
+                    String word = normalizer.normalizeMark(parts[0]);
                     if (word.isEmpty() || word.contains(" ") || word.length() > CatalogImport.MAX_MARK_CHARS) {
                         throw new HfConvertException("Wordlist entries must normalize to one token (one word per line).");
                     }
-                    words.beginRow().append(word).endRow();
+                    Double zipf = null;
+                    if (parts.length == 2) {
+                        try {
+                            zipf = Double.parseDouble(parts[1]);
+                        } catch (NumberFormatException e) {
+                            throw new HfConvertException("Wordlist Zipf frequency must be a number, got '" + parts[1] + "'.");
+                        }
+                        if (!Double.isFinite(zipf) || zipf < 0.0 || zipf > 10.0) {
+                            throw new HfConvertException("Wordlist Zipf frequency must be in [0.0, 10.0], got " + parts[1]);
+                        }
+                    }
+                    words.beginRow().append(word);
+                    if (zipf == null) {
+                        words.appendNull();
+                    } else {
+                        words.append(zipf);
+                    }
+                    words.endRow();
                 }
             }
             if (scalar("SELECT count(*) FROM dictionary") == 0) {
@@ -779,10 +899,11 @@ public final class HfCatalogConverter {
             }
         }
 
-        private void writeCandidates(Writer writer) throws SQLException, IOException {
+        private void writeCandidates(Writer writer, boolean includeMarkMeta) throws SQLException, IOException {
             try (Statement statement = connection.createStatement();
                  ResultSet rs = statement.executeQuery("""
-                         SELECT c.serial, c.status, c.display, c.classes, s.word_count, s.serial_count, s.class_count,
+                         SELECT c.serial, c.status, c.display, c.classes, c.drawing_code, c.register_type,
+                                s.word_count, s.serial_count, s.class_count,
                                 s.mark_kind, s.dictionary_word, s.tier, s.reason, s.owner_count
                          FROM candidates c JOIN signals s USING (normalized) ORDER BY c.serial
                          """)) {
@@ -800,6 +921,16 @@ public final class HfCatalogConverter {
                             rs.getObject("dictionary_word", Boolean.class), Tier.valueOf(rs.getString("tier")),
                             Reason.valueOf(rs.getString("reason")), rs.getObject("owner_count", Long.class));
                     json.setAll((ObjectNode) JSON.valueToTree(signals));
+                    if (includeMarkMeta) {
+                        Integer drawCode = rs.getObject("drawing_code", Integer.class);
+                        if (drawCode != null) {
+                            json.put("drawing_code", drawCode);
+                        }
+                        String reg = rs.getString("register_type");
+                        if (reg != null) {
+                            json.put("register", reg);
+                        }
+                    }
                     writer.write(JSON.writeValueAsString(json));
                     writer.write('\n');
                     written++;
@@ -826,6 +957,17 @@ public final class HfCatalogConverter {
                 return rs.next() ? rs.getString(1) : null;
             }
         }
+    }
+
+    private static Integer parseDrawingCode(String drawing) {
+        if (drawing == null) {
+            return null;
+        }
+        String trimmed = drawing.trim();
+        if (trimmed.length() == 1 && trimmed.charAt(0) >= '1' && trimmed.charAt(0) <= '6') {
+            return trimmed.charAt(0) - '0';
+        }
+        return null;
     }
 
     private static MarkKind markKind(String drawing) {
@@ -907,7 +1049,7 @@ public final class HfCatalogConverter {
             return map;
         }
 
-        private static List<List<String>> csv(String text) {
+        static List<List<String>> csv(String text) {
             String body = text.startsWith("﻿") ? text.substring(1) : text;
             List<List<String>> rows = new ArrayList<>();
             List<String> row = new ArrayList<>();

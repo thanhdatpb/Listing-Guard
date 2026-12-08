@@ -27,8 +27,17 @@ public sealed interface HfDataset {
 
     String CASE_FILE = "case_file";
     String INTL_CLASS = "intl_class";
+    String OWNER = "owner";
+    String STATEMENT = "statement";
+    String EVENT = "event";
+    String DESIGN_SEARCH = "design_search";
+    String PRIOR_MARK = "prior_mark";
+    String CLASSIFICATION = "classification";
     String LINEAGE = "profile/build_lineage.json";
     String STATUS_LOOKUP = "lookups/status_codes.csv";
+    String DRAWING_LOOKUP = "lookups/drawing_codes.csv";
+    String STATEMENT_TYPE_LOOKUP = "lookups/statement_types.csv";
+    String EVENT_CODE_LOOKUP = "lookups/event_codes.csv";
 
     /** {@code hf://datasets/<owner>/<name>} with an optional {@code @<revision>}; nothing after it. */
     Pattern REMOTE = Pattern.compile("hf://datasets/([A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95})"

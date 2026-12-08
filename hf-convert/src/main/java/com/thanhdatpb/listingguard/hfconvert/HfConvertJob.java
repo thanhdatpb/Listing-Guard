@@ -66,6 +66,11 @@ public final class HfConvertJob {
 
     Result run(Path rawDir, String input, String output, boolean overwrite, String wordlist,
                String thresholds, String ownerColumns) throws IOException {
+        return run(rawDir, input, output, overwrite, wordlist, thresholds, ownerColumns, null, null);
+    }
+
+    Result run(Path rawDir, String input, String output, boolean overwrite, String wordlist,
+               String thresholds, String ownerColumns, String bundleOut, String bundleVersion) throws IOException {
         Path root = rawDir.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) {
             throw new IllegalArgumentException("The raw directory " + root + " does not exist.");
@@ -85,6 +90,21 @@ public final class HfConvertJob {
         if (Files.exists(target) && !overwrite) {
             throw new IllegalArgumentException(output + " already exists in " + root + "; pass --overwrite to replace it "
                     + "(a catalog that names it in the manifest then needs the new sha256).");
+        }
+
+        Path bundleTarget = null;
+        Path bundlePart = null;
+        if (bundleOut != null && !bundleOut.isBlank()) {
+            if (!PLAIN_NAME.matcher(bundleOut).matches()) {
+                throw new IllegalArgumentException("--bundle-out must be a plain folder name inside catalogs/raw, got '"
+                        + bundleOut + "'.");
+            }
+            bundleTarget = root.resolve(bundleOut).normalize();
+            if (Files.exists(bundleTarget) && !overwrite) {
+                throw new IllegalArgumentException(bundleOut + " already exists in " + root + "; pass --overwrite to replace it.");
+            }
+            bundlePart = root.resolve(bundleOut + PART_SUFFIX);
+            deleteTree(bundlePart);
         }
 
         Path dictionary = null;
@@ -111,9 +131,11 @@ public final class HfConvertJob {
                     new HfCatalogConverter.Settings(options.allowNetwork(), options.strict(), options.memoryLimit(),
                             options.threads(), temp));
             try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(part), BUFFER_BYTES)) {
-                report = converter.convert(dataset, out, dictionary, thresholds, ownerColumns);
+                report = converter.convert(dataset, out, dictionary, thresholds, ownerColumns,
+                        bundlePart, bundleVersion == null ? bundleOut : bundleVersion);
             } catch (IOException | RuntimeException e) {
                 Files.deleteIfExists(part);
+                deleteTree(bundlePart);
                 throw e;
             }
         } finally {
@@ -123,6 +145,14 @@ public final class HfConvertJob {
             Files.move(part, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        if (bundleTarget != null && bundlePart != null) {
+            deleteTree(bundleTarget);
+            try {
+                Files.move(bundlePart, bundleTarget, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(bundlePart, bundleTarget, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
         Path reportFile = root.resolve(output + REPORT_SUFFIX);
         Files.writeString(reportFile, report.toJson(), StandardCharsets.UTF_8);
@@ -142,7 +172,7 @@ public final class HfConvertJob {
     }
 
     private static void deleteTree(Path dir) throws IOException {
-        if (!Files.exists(dir)) {
+        if (dir == null || !Files.exists(dir)) {
             return;
         }
         try (Stream<Path> walk = Files.walk(dir)) {
