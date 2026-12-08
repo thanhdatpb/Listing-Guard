@@ -6,6 +6,24 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Baseline measurement for the trademark risk scorer (PHASE-1 step 5)
+
+`scripts/baseline-measure.py` ([docs](../baseline-measurement.md)) measures the current trademark ruleset with noise
+reduction OFF (`trademark-risk-2026-11b`) and ON (`trademark-risk-2026-12c`, latest on `main`) against a labelled set,
+so step 6 can gate the risk scorer against it. It takes a step-4 labelled TSV and a findings TSV (the scanner's levels
+for those rows under both variants) and writes an aggregate-only report (`baseline.md` + `baseline.json`): gate recall,
+recall on all REAL_RISK rows, REAL_RISK rows below MEDIUM, the share of HARMLESS listings still HIGH or MEDIUM,
+precision of HIGH, warnings per 100 listings, and the level distribution. The gate set is defined by this step —
+watchlist findings plus `KNOWN_BRAND` / `CLAIMED` strata (famous brands and known enforced marks) — because step 4
+defined strata but no gate set; Tran confirms it when the real baseline is measured. The report records the SHA-256 of
+both inputs and the ruleset/catalog version of each variant, and accepts the locked split's `split-manifest.json`.
+Step 6 reuses the same script with `--mode shadow` to compare the scorer's proposed levels against the levels shown
+today. A synthetic example is committed under `eval/listing/trademark/baseline-synthetic/` (25 rows from `fp1.tsv`,
+findings produced by the real scanner in `BaselineSyntheticFindingsTest`): gate recall 10/10 both variants, real
+recall 12/12 both, HARMLESS still HIGH/MEDIUM 13/13 → 8/13, precision of HIGH 0.4348 → 0.7692, warnings per 100
+100.00 → 80.00 — synthetic numbers, marked as such; the real numbers are pending a real labelled file and a real
+catalog run. No migration, no new ruleset, no `analysisVersion` change.
+
 ## Trademark risk scorer and enriched catalog (PHASE-1 step 2, ADR-092)
 
 Docs only, no code, no migration. [ADR-092](../adr/ADR-092-trademark-risk-scorer-and-enriched-catalog.md)

@@ -42,6 +42,18 @@ docker compose run --rm eval-listing [--update-baseline]          # eval/listing
 ./mvnw -B -pl api -am test -Dtest=ListingEvalGateTest -Dsurefire.failIfNoSpecifiedTests=false [-Deval.listing.update=true]
 ```
 
+Baseline measurement for the trademark risk scorer (PHASE-1 step 5, `docs/baseline-measurement.md`; reads a labelled
+TSV and a findings TSV, writes only the report directory — no database, no network, no deployment):
+
+```bash
+python3 scripts/baseline-measure.py --labelled <labelled.tsv> --findings <findings.tsv> \
+  --out <directory> [--split-manifest <split-manifest.json>] [--synthetic]
+# baseline mode: noise-off (11b) vs noise-on (12c); --mode shadow compares the scorer's proposed levels (step 6)
+python3 scripts/baseline-measure.py --self-test   # hand-computed metrics, determinism, the split check, refused inputs
+# synthetic example: the same command with eval/listing/trademark/baseline-synthetic/{labelled,findings}.tsv
+# regenerates baseline.md/.json byte-identically; the numbers are synthetic, marked as such in the report
+```
+
 POD print profiles (ADR-048, `docs/implementation/pod-readiness.md`; reads a CSV exported from the blank management system and the
 released profiles, writes only new `pod/<id>-v<n>.json` files; no database access, no network):
 

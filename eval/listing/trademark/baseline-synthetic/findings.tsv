@@ -1,0 +1,51 @@
+listing_id	field	matched_text	mark	serial	source	variant	level	ruleset_version	catalog_version
+fp1-risk-brand	brand	Zorvex	zorvex	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-brand	brand	Zorvex	zorvex	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-case	title	ZORVEX	zorvex	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-case	title	ZORVEX	zorvex	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-hashtag	title	Zorvex	zorvex	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-hashtag	title	Zorvex	zorvex	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-homoglyph	title	Zorvеx	zorvex	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-homoglyph	title	Zorvеx	zorvex	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-leet	title	Z0rvex	zorvex	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-leet	title	Z0rvex	zorvex	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-lower	title	zorvex	zorvex	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-lower	title	zorvex	zorvex	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-phrase	title	Blue Harbor	blue harbor	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-phrase	title	Blue Harbor	blue harbor	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-phrase-case	title	BLUE HARBOR	blue harbor	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-phrase-case	title	BLUE HARBOR	blue harbor	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-plural	title	Harborlines	harborline	-	CATALOG	noise-off	MEDIUM	trademark-risk-2026-11b	invented
+fp1-risk-plural	title	Harborlines	harborline	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-risk-possessive	title	Zorvex's	zorvex	-	CATALOG	noise-off	MEDIUM	trademark-risk-2026-11b	invented
+fp1-risk-possessive	title	Zorvex's	zorvex	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-risk-safe-outside	title	Zorvex	Zorvex	-	WATCHLIST	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-safe-outside	title	Zorvex	Zorvex	-	WATCHLIST	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-risk-watchlist	title	Zorvex	Zorvex	-	WATCHLIST	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-risk-watchlist	title	Zorvex	Zorvex	-	WATCHLIST	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-safe-brand	brand	Shirt	shirt	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-brand	brand	Shirt	shirt	-	CATALOG	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-safe-coffee	title	Coffee	coffee	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-coffee	title	Coffee	coffee	-	CATALOG	noise-on	INFO	trademark-risk-2026-12c	invented
+fp1-safe-context-absent	title	Brimwick	Brimwick	-	WATCHLIST	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-context-absent	title	Brimwick	Brimwick	-	WATCHLIST	noise-on	HIGH	trademark-risk-2026-12c	invented
+fp1-safe-context-substring	title	Brimwick	Brimwick	-	WATCHLIST	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-context-substring	title	Brimwick	Brimwick	-	WATCHLIST	noise-on	NONE	trademark-risk-2026-12c	invented
+fp1-safe-context-word	title	Brimwick	Brimwick	-	WATCHLIST	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-context-word	title	Brimwick	Brimwick	-	WATCHLIST	noise-on	NONE	trademark-risk-2026-12c	invented
+fp1-safe-family	title	Family	family	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-family	title	Family	family	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-safe-garden	title	Garden	garden	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-garden	title	Garden	garden	-	CATALOG	noise-on	INFO	trademark-risk-2026-12c	invented
+fp1-safe-love	title	Love	love	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-love	title	Love	love	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-safe-mom	title	Mom	mom	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-mom	title	Mom	mom	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-safe-mug	title	Mug	mug	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-mug	title	Mug	mug	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-safe-river	title	River	river	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-river	title	River	river	-	CATALOG	noise-on	INFO	trademark-risk-2026-12c	invented
+fp1-safe-shirt	title	Shirt	shirt	-	CATALOG	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-shirt	title	Shirt	shirt	-	CATALOG	noise-on	MEDIUM	trademark-risk-2026-12c	invented
+fp1-safe-watchlist	title	Shirt	Shirt	-	WATCHLIST	noise-off	HIGH	trademark-risk-2026-11b	invented
+fp1-safe-watchlist	title	Shirt	Shirt	-	WATCHLIST	noise-on	HIGH	trademark-risk-2026-12c	invented

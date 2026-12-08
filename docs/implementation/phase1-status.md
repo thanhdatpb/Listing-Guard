@@ -45,7 +45,7 @@ explainable risk score without losing real risk", steps 0–6, one PR per step).
 | 2 | ADR risk scorer + data bundle | Not started |
 | 3 | Catalog enrichment (statement / design_search / event / prior_mark / classification + lookups) | Not started (adjacent work exists, see below) |
 | 4 | Labelling kit for real listings + Cohen's kappa + locked 30% test / 70% tuning split | Partly done (synthetic eval only; no real-listing kit, no kappa, no split) |
-| 5 | Baseline measurement | Partly done (synthetic baseline exists; no risk-scorer baseline) |
+| 5 | Baseline measurement | **Done by the step-5 PR (script + synthetic example; real numbers pending)** — see below |
 | 6 | Risk scorer v0 in shadow mode (flag off by default) | Not started |
 
 Hard gates from the plan are already the repo's standing rules and need no new work to state:
@@ -172,9 +172,9 @@ Step 4 is therefore new work that can reuse the synthetic-eval harness (`eval-li
 the agreement measure and the split from scratch — and must respect the repo's rule that
 real listings, real marks and real label names are never committed.
 
-## Step 5 — Baseline measurement: partly done
+## Step 5 — Baseline measurement: done by the step-5 PR (script + synthetic example; real numbers pending)
 
-What exists:
+What existed at audit time (all still true, and reused by the step):
 
 - `eval/listing/baseline.json` (format `listing-guard/eval-listing-baseline/v1`, 43 cases;
   rulesets `amazon-2026-12d` / `etsy-2026-12b`, trademark ruleset `trademark-risk-2026-11b`),
@@ -188,10 +188,29 @@ What exists:
   is updated only when precision rises, with a reason (ADR-088 §5 applied this: the
   FP-1b baseline was not updated because gate precision did not change).
 
-What does **not** exist: any baseline for a risk scorer (there is no scorer yet), and no
-baseline measured on real listings or on the real catalog — every number above is synthetic
-or DEMO-catalog. Step 5 must define the scorer's baseline metrics and the dataset they are
-measured on; the harness and the "never lower the gate" rule already exist to hold it.
+What the step-5 PR added (`docs/baseline-measurement.md`): `scripts/baseline-measure.py`,
+which takes a step-4 labelled TSV and a findings TSV (the scanner's levels for those rows
+under `noise-off` / `noise-on`, or `baseline` / `shadow` in `--mode shadow` for step 6) and
+writes an aggregate-only report (`baseline.md` + `baseline.json`): gate recall, recall on
+all REAL_RISK rows, REAL_RISK rows below MEDIUM, the share of HARMLESS listings still HIGH
+or MEDIUM, precision of HIGH, warnings per 100 listings, and the level distribution. The
+gate set is defined by this step — watchlist findings plus `KNOWN_BRAND` / `CLAIMED` strata
+— because step 4 defined strata but no gate set; Tran confirms it when the real baseline
+is measured. The report records the SHA-256 of both inputs and the ruleset/catalog version
+of each variant, and accepts the locked split's `split-manifest.json` to prove which split
+it measured. A synthetic example is committed under
+`eval/listing/trademark/baseline-synthetic/` (25 rows from `fp1.tsv`, findings produced by
+the real scanner in `BaselineSyntheticFindingsTest`): gate recall 10/10 both variants,
+real recall 12/12 both, HARMLESS still HIGH/MEDIUM 13/13 → 8/13, precision of HIGH
+0.4348 → 0.7692, warnings per 100 100.00 → 80.00 — synthetic numbers, marked as such in
+the report. Two limits are stated in every report: recall is conditional on the finding
+existing (a listing the scanner misses entirely has no row), and warnings per 100 is per
+100 labelled listings, not per 100 workspace listings.
+
+What is still pending: the real labelled file (step-4 kit, locked test split) and the real
+catalog run — until then there is no real baseline and step 6 has nothing to gate on — and
+the step-4 branch merging, so the format and the kappa/split script are on `main` too. No
+migration, no new ruleset, no `analysisVersion` change in this step.
 
 ## Step 6 — Risk scorer v0 in shadow mode: not started
 
@@ -331,8 +350,9 @@ threshold "more than 3" vs "3 or more"; whether to enable pack 12c on the demo V
    columns; no `tm_*` columns exist yet.
 4. Step 4: design the real-listing labelling kit, the kappa measure and the locked
    70/30 split; reuse the synthetic harness, do not commit real listings or marks.
-5. Step 5: define the scorer's baseline metrics on top of `ListingEvalGateTest` /
-   `baseline.json`; keep the "never lower the gate" rule.
+5. Step 5: done by the step-5 PR (script, synthetic example, gate-set definition). What remains
+   is the real run: the real labelled file on the locked test split, the real catalog, and
+   Tran's confirmation of the gate-set definition.
 6. Step 6: scorer v0 in shadow mode, flag off by default, score + proposed level + top
    3 reasons in evidence, level unchanged; decide whether to adopt ADR-079 §7's
    two-clean-weeks bar.
