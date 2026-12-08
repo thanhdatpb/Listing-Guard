@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thanhdatpb.listingguard.trademark.TestRulesets;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -14,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -371,5 +373,32 @@ class CatalogImportTest {
         assertThat(identity.packId()).isEqualTo("trademark-risk");
         assertThat(identity.normalizationVersion()).isEqualTo(TextNormalizer.VERSION);
         assertThat(identity.normalizationHash()).isEqualTo(ruleset.normalization().canonicalHash()).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void jsonl2AcceptsOptionalDrawingCodeAndRegisterAndMergesConsistentValues() throws IOException {
+        String content = """
+                {"mark":"Kestrelia","status":"REGISTERED","nice_classes":[25],"source_id":"1","drawing_code":4,"register":"PRINCIPAL"}
+                {"mark":"Kestrelia","status":"REGISTERED","nice_classes":[35],"source_id":"2","drawing_code":4,"register":"PRINCIPAL"}
+                {"mark":"Vespera","status":"REGISTERED","nice_classes":[25],"source_id":"3","drawing_code":4,"register":"SUPPLEMENTAL"}
+                {"mark":"Vespera","status":"REGISTERED","nice_classes":[25],"source_id":"4","drawing_code":3,"register":"PRINCIPAL"}
+                """;
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        Files.write(raw.resolve("enriched.jsonl"), bytes);
+        CatalogManifest.Entry entry = CatalogManifest.Entry.single(
+                "enriched-1", "enriched.jsonl", CatalogImport.SIGNALS_FORMAT_VERSION,
+                "Synthetic", "https://example.invalid/enriched", "test only",
+                LocalDate.of(2026, 12, 8), CatalogImport.sha256(bytes),
+                Set.of(25, 35), Set.of(MarkStatus.REGISTERED));
+
+        PreparedCatalog catalog = prepare(entry);
+        Map<String, CatalogMark> byNorm = catalog.entries().stream()
+                .map(PreparedCatalog.Entry::mark)
+                .collect(java.util.stream.Collectors.toMap(CatalogMark::normalized, m -> m));
+
+        assertThat(byNorm.get("kestrelia").drawingCode()).isEqualTo(4);
+        assertThat(byNorm.get("kestrelia").register()).isEqualTo(MarkRegister.PRINCIPAL);
+        assertThat(byNorm.get("vespera").drawingCode()).isNull();
+        assertThat(byNorm.get("vespera").register()).isNull();
     }
 }

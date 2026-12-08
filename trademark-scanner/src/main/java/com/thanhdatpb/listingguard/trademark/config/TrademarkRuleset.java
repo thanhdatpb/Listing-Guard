@@ -44,7 +44,8 @@ public record TrademarkRuleset(
         PureColor pureColor,
         ProductClasses productClasses,
         GenericWords genericWords,
-        SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise) {
+        SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise,
+        RiskScorerConfig riskScorer) {
 
     public static final String PACK_ID = "trademark-risk";
 
@@ -57,6 +58,17 @@ public record TrademarkRuleset(
         ruleOrder = List.copyOf(ruleOrder);
     }
 
+    public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
+                            NormalizationSettings normalization, Matching matching, Lexicon lexicon, List<String> ruleOrder,
+                            CatalogRule catalogExact, CatalogRule catalogPhrase, CatalogRule catalogFuzzy, GeoSport geoSport,
+                            ColorContainsMark colorContainsMark, PureColor pureColor, ProductClasses productClasses,
+                            GenericWords genericWords, SourceLinks sourceLinks, CatalogCalibration calibration,
+                            NoiseReduction noise) {
+        this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder,
+                catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
+                genericWords, sourceLinks, calibration, noise, null);
+    }
+
     /** A ruleset without the section {@code noise_reduction}. */
     public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
                             NormalizationSettings normalization, Matching matching, Lexicon lexicon, List<String> ruleOrder,
@@ -65,7 +77,7 @@ public record TrademarkRuleset(
                             GenericWords genericWords, SourceLinks sourceLinks, CatalogCalibration calibration) {
         this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder, catalogExact,
                 catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses, genericWords,
-                sourceLinks, calibration, NoiseReduction.NONE);
+                sourceLinks, calibration, NoiseReduction.NONE, null);
     }
 
     /**
@@ -77,7 +89,7 @@ public record TrademarkRuleset(
     public TrademarkRuleset withCommonWords(Set<String> words) {
         return new TrademarkRuleset(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon,
                 ruleOrder, catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
-                genericWords, sourceLinks, calibration, noise.withWords(words));
+                genericWords, sourceLinks, calibration, noise.withWords(words), riskScorer);
     }
 
     /**
@@ -186,6 +198,24 @@ public record TrademarkRuleset(
     /** Opt-in caps after existing match precedence. A null section preserves the old ruleset. */
     public record CatalogCalibration(Cap weak, Cap ordinary) {
         public record Cap(RiskLevel risk, String note) { }
+    }
+
+    /** Shadow risk scorer weights and thresholds (ADR-092 section 3). */
+    public record RiskScorerConfig(
+            String version,
+            int highMin,
+            int mediumMin,
+            int lowMin,
+            int baseScore,
+            Map<String, Integer> weights) {
+
+        public RiskScorerConfig {
+            weights = Map.copyOf(weights);
+        }
+
+        public int weight(String key) {
+            return weights.getOrDefault(key, 0);
+        }
     }
 
     /**

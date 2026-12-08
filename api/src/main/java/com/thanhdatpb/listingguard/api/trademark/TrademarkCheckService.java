@@ -232,7 +232,7 @@ public class TrademarkCheckService {
                 if (result.completeness() == Completeness.COMPLETE) {
                     plans.charge(admission);
                 }
-                UUID id = store.insert(identity, catalogVersionId, result, productType, watchlist);
+                UUID id = store.insert(identity, catalogVersionId, result, productType, watchlist, scanner.dataVersions());
                 return store.find(clientId, id).orElseThrow();
             });
         } catch (DataIntegrityViolationException e) {

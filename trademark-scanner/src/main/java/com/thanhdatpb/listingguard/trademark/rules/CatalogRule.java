@@ -50,7 +50,8 @@ final class CatalogRule implements TrademarkRule {
                     Map.of("mark", hit.mark().display(), "token", snippet, "field", gram.field().name(),
                             "score", String.valueOf(Math.round(hit.score() * 100))),
                     false, List.of(), hit.mark().sourceIds(), outcome.adjustments(), null,
-                    context.ruleset().calibration() == null ? null : hit.mark()));
+                    (context.ruleset().calibration() == null && context.ruleset().riskScorer() == null)
+                            ? null : hit.mark()));
         }
         return result;
     }

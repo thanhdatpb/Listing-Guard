@@ -40,9 +40,20 @@ public class PlanService {
             ON CONFLICT (client_id, period_start) DO UPDATE SET used = client_usage.used + 1
             WHERE client_usage.used < ?""";
 
+    /** Adds {@code units} unless the month would pass the quota; no row is touched when it would. */
+    private static final String CHARGE_LIMITED_UNITS = """
+            INSERT INTO client_usage (client_id, period_start, used) VALUES (?, ?, ?)
+            ON CONFLICT (client_id, period_start) DO UPDATE SET used = client_usage.used + ?
+            WHERE client_usage.used + ? <= ?""";
+
     private static final String CHARGE_UNLIMITED = """
             INSERT INTO client_usage (client_id, period_start, used) VALUES (?, ?, 1)
             ON CONFLICT (client_id, period_start) DO UPDATE SET used = client_usage.used + 1""";
+
+    /** Adds {@code units} when there is no quota. */
+    private static final String CHARGE_UNLIMITED_UNITS = """
+            INSERT INTO client_usage (client_id, period_start, used) VALUES (?, ?, ?)
+            ON CONFLICT (client_id, period_start) DO UPDATE SET used = client_usage.used + ?""";
 
     /**
      * What one request may do: the client, its plan and its quota ({@code monthlyQuota} null is unlimited). When plans are
@@ -116,6 +127,26 @@ public class PlanService {
         int stored = admission.monthlyQuota() == null
                 ? jdbc.update(CHARGE_UNLIMITED, admission.clientId(), period)
                 : jdbc.update(CHARGE_LIMITED, admission.clientId(), period, admission.monthlyQuota());
+        if (stored == 0) {
+            throw exceeded(admission, used(admission.clientId(), period), period);
+        }
+    }
+
+    /**
+     * Adds {@code units} quota units instead of one; the same conditional upsert, so concurrent requests cannot overshoot
+     * the quota. {@code units < 1} is a no-op.
+     *
+     * @throws QuotaExceededException if a concurrent request took the last unit after {@link #requireQuota}
+     */
+    public void charge(Admission admission, int units) {
+        if (!admission.enforced() || units < 1) {
+            return;
+        }
+        LocalDate period = currentPeriod();
+        int stored = admission.monthlyQuota() == null
+                ? jdbc.update(CHARGE_UNLIMITED_UNITS, admission.clientId(), period, units, units)
+                : jdbc.update(CHARGE_LIMITED_UNITS, admission.clientId(), period, units, units, units,
+                        admission.monthlyQuota());
         if (stored == 0) {
             throw exceeded(admission, used(admission.clientId(), period), period);
         }

@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.trademark;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogLookupLimitException;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.DistinctivenessSignals;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import java.math.BigDecimal;
@@ -30,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 public final class PostgresTrademarkCatalog implements TrademarkCatalog {
 
-    private static final String COLUMNS = "e.normalized, e.display, e.nice_classes, e.status, e.common_word, e.source_ids, e.distinctiveness";
+    private static final String COLUMNS = "e.normalized, e.display, e.nice_classes, e.status, e.common_word, e.source_ids, e.distinctiveness, e.drawing_code, e.register";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -136,8 +137,11 @@ public final class PostgresTrademarkCatalog implements TrademarkCatalog {
         for (Object value : (Object[]) rs.getArray("source_ids").getArray()) {
             sourceIds.add((String) value);
         }
+        Integer drawingCode = rs.getObject("drawing_code", Integer.class);
+        String regText = rs.getString("register");
+        MarkRegister register = regText == null ? null : MarkRegister.valueOf(regText);
         return new CatalogMark(rs.getString("normalized"), rs.getString("display"), niceClasses,
                 MarkStatus.valueOf(rs.getString("status")), rs.getBoolean("common_word"), sourceIds,
-                DistinctivenessSignals.fromJson(rs.getString("distinctiveness")));
+                DistinctivenessSignals.fromJson(rs.getString("distinctiveness")), drawingCode, register);
     }
 }

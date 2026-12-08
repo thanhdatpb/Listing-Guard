@@ -45,7 +45,31 @@ public record TrademarkCheckResult(
         TrademarkCatalogStatus catalogStatus,
         List<String> skippedRuleIds,
         WatchlistUsage watchlist,
-        List<TrademarkCheckFinding> findings) {
+        List<TrademarkCheckFinding> findings,
+        DataVersions dataVersions) {
+
+    public TrademarkCheckResult(
+            UUID checkId,
+            String marketplace,
+            String rulesetVersion,
+            String catalogVersion,
+            String analysisVersion,
+            boolean cached,
+            Completeness completeness,
+            RiskLevel riskLevel,
+            List<String> failedRuleIds,
+            String disclaimer,
+            Instant createdAt,
+            Instant expiresAt,
+            String productType,
+            TrademarkCatalogStatus catalogStatus,
+            List<String> skippedRuleIds,
+            WatchlistUsage watchlist,
+            List<TrademarkCheckFinding> findings) {
+        this(checkId, marketplace, rulesetVersion, catalogVersion, analysisVersion, cached, completeness, riskLevel,
+                failedRuleIds, disclaimer, createdAt, expiresAt, productType, catalogStatus, skippedRuleIds,
+                watchlist, findings, null);
+    }
 
     public TrademarkCheckResult {
         failedRuleIds = Copies.list(failedRuleIds);

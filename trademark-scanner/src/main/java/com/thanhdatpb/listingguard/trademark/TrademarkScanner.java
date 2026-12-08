@@ -1,5 +1,7 @@
 package com.thanhdatpb.listingguard.trademark;
 
+import com.thanhdatpb.listingguard.trademark.catalog.MarkBundleSignals;
+import com.thanhdatpb.listingguard.trademark.catalog.RiskSignalLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.config.Templates;
@@ -13,6 +15,7 @@ import com.thanhdatpb.listingguard.trademark.rules.ScanContext;
 import com.thanhdatpb.listingguard.trademark.rules.TrademarkRule;
 import com.thanhdatpb.listingguard.trademark.rules.TrademarkRules;
 import com.thanhdatpb.listingguard.trademark.rules.WatchlistMatcher;
+import com.thanhdatpb.listingguard.trademark.scoring.RiskScorer;
 import com.thanhdatpb.listingguard.trademark.watchlist.Watchlist;
 import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistMatch;
 import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistSettings;
@@ -52,18 +55,32 @@ public final class TrademarkScanner {
     private final String catalogVersion;
     private final TextNormalizer normalizer;
     private final List<TrademarkRule> rules;
+    private final RiskSignalLookup signalLookup;
+    private final boolean scorerEnabled;
 
     public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog) {
-        this(ruleset, catalog, TrademarkRules.create(ruleset));
+        this(ruleset, catalog, TrademarkRules.create(ruleset), RiskSignalLookup.EMPTY, false);
+    }
+
+    public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog, RiskSignalLookup signalLookup,
+                            boolean scorerEnabled) {
+        this(ruleset, catalog, TrademarkRules.create(ruleset), signalLookup, scorerEnabled);
     }
 
     /** For tests that need a rule to fail. */
     TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<TrademarkRule> rules) {
+        this(ruleset, catalog, rules, RiskSignalLookup.EMPTY, false);
+    }
+
+    TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<TrademarkRule> rules,
+                     RiskSignalLookup signalLookup, boolean scorerEnabled) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.catalogVersion = catalog == null ? null : catalog.version();
         this.normalizer = new TextNormalizer(ruleset.normalization());
         this.rules = List.copyOf(rules);
+        this.signalLookup = signalLookup == null ? RiskSignalLookup.EMPTY : signalLookup;
+        this.scorerEnabled = scorerEnabled;
     }
 
     /**
@@ -72,6 +89,18 @@ public final class TrademarkScanner {
      */
     public static TrademarkScanner withoutCatalog(TrademarkRuleset ruleset) {
         return new TrademarkScanner(ruleset, null, TrademarkRules.create(ruleset));
+    }
+
+    public static TrademarkScanner withoutCatalog(TrademarkRuleset ruleset, RiskSignalLookup signalLookup,
+                                                  boolean scorerEnabled) {
+        return new TrademarkScanner(ruleset, null, TrademarkRules.create(ruleset), signalLookup, scorerEnabled);
+    }
+
+    public DataVersions dataVersions() {
+        if (!scorerActive()) {
+            return null;
+        }
+        return new DataVersions(catalogVersion, signalLookup.bundleVersion(), ruleset.riskScorer().version());
     }
 
     public TrademarkRuleset ruleset() {
@@ -94,7 +123,14 @@ public final class TrademarkScanner {
 
     /** The fingerprint of this scanner's ruleset and algorithms plus the components only the caller knows. */
     public AnalysisFingerprint fingerprint(Map<String, String> externalComponents) {
-        return AnalysisFingerprint.of(ruleset, AlgorithmVersions.CURRENT, externalComponents);
+        AlgorithmVersions versions = scorerActive()
+                ? AlgorithmVersions.CURRENT.withRiskScorer(ruleset.riskScorer().version())
+                : AlgorithmVersions.CURRENT;
+        return AnalysisFingerprint.of(ruleset, versions, externalComponents);
+    }
+
+    public boolean scorerActive() {
+        return scorerEnabled && ruleset.riskScorer() != null;
     }
 
     /**
@@ -192,14 +228,31 @@ public final class TrademarkScanner {
             if (calibration != null && catalog != null && !catalog.mayHaveDistinctiveness()) {
                 skipped.add(CatalogCalibration.SKIPPED_ID);
             }
-            for (Candidate candidate : Precedence.resolve(ruleset, candidates, fieldOrder)) {
+            List<Candidate> resolved = Precedence.resolve(ruleset, candidates, fieldOrder);
+            Map<String, MarkBundleSignals> bundleSignals = Map.of();
+            RiskScorer scorer = null;
+            if (scorerActive()) {
+                scorer = new RiskScorer(ruleset.riskScorer(), catalogVersion, signalLookup.bundleVersion());
+                Set<String> keys = new LinkedHashSet<>();
+                for (Candidate candidate : resolved) {
+                    if (candidate.catalogMark() != null) {
+                        keys.add(candidate.catalogMark().normalized());
+                    } else if (candidate.normalizedToken() != null && !candidate.normalizedToken().isEmpty()) {
+                        keys.add(candidate.normalizedToken());
+                    }
+                }
+                if (!keys.isEmpty()) {
+                    bundleSignals = signalLookup.findSignals(keys);
+                }
+            }
+            for (Candidate candidate : resolved) {
                 if (calibration != null) {
                     if (CatalogCalibration.missingTier(candidate)) {
                         skipped.add(CatalogCalibration.SKIPPED_ID);
                     }
                     candidate = calibration.apply(candidate);
                 }
-                findings.add(finding(context, candidate, watchlist.settings()));
+                findings.add(finding(context, candidate, watchlist.settings(), scorer, bundleSignals));
             }
         }
         Completeness completeness = failed.isEmpty() && skipped.isEmpty() ? Completeness.COMPLETE : Completeness.INCOMPLETE;
@@ -222,10 +275,11 @@ public final class TrademarkScanner {
         return forms;
     }
 
-    private TrademarkFinding finding(ScanContext context, Candidate candidate, WatchlistSettings settings) {
+    private TrademarkFinding finding(ScanContext context, Candidate candidate, WatchlistSettings settings,
+                                     RiskScorer scorer, Map<String, MarkBundleSignals> bundleSignals) {
         NormalizedField field = context.field(candidate.field());
         if (candidate.watchlist() != null) {
-            return watchlistFinding(context, field, candidate, settings);
+            return watchlistFinding(context, field, candidate, settings, scorer != null);
         }
         String message = Templates.fill(messageTemplate(candidate.ruleId(), true), candidate.placeholders());
         if (candidate.insideColorPhrase()) {
@@ -239,17 +293,32 @@ public final class TrademarkScanner {
         var mark = candidate.catalogMark();
         Long ownerCount = ruleset.calibration() == null || mark == null || mark.distinctiveness() == null
                 ? null : mark.distinctiveness().ownerCountSameMark();
+        Integer riskScore = null;
+        ProposedRiskLevel proposedLevel = null;
+        List<RiskReason> reasons = null;
+        String floorReason = null;
+        DataVersions dataVersions = null;
+        if (scorer != null && mark != null) {
+            MarkBundleSignals signals = bundleSignals.get(mark.normalized());
+            RiskScorer.Outcome outcome = scorer.score(context, candidate, signals);
+            riskScore = outcome.riskScore();
+            proposedLevel = outcome.proposedRiskLevel();
+            reasons = outcome.reasons();
+            floorReason = outcome.floorReason();
+            dataVersions = outcome.dataVersions();
+        }
         Evidence evidence = new Evidence(candidate.field(), candidate.start(), candidate.end(),
                 context.snippet(field, candidate.start(), candidate.end()), candidate.normalizedToken(),
                 candidate.mark(), candidate.type(), candidate.score(), catalogVersion, candidate.ruleId(),
                 candidate.insideColorPhrase(), candidate.otherRuleIds(), candidate.sourceIds(),
-                candidate.riskAdjustments(), ruleset.sourceLinks().resolve(candidate.sourceIds()), null, ownerCount);
+                candidate.riskAdjustments(), ruleset.sourceLinks().resolve(candidate.sourceIds()), null, ownerCount,
+                riskScore, proposedLevel, reasons, floorReason, dataVersions);
         return new TrademarkFinding(candidate.ruleId(), candidate.risk(), message, suggestion, evidence);
     }
 
     /** A finding of the client's watchlist: its message names the entry, the alias that matched and the entry's note. */
     private TrademarkFinding watchlistFinding(ScanContext context, NormalizedField field, Candidate candidate,
-                                              WatchlistSettings settings) {
+                                              WatchlistSettings settings, boolean shadowScorer) {
         WatchlistMatch match = candidate.watchlist();
         String message = Templates.fill(settings.message(), candidate.placeholders());
         if (match.matchedAlias() != null) {
@@ -259,11 +328,21 @@ public final class TrademarkScanner {
             message = message + " " + Templates.fill(settings.reasonNote(), candidate.placeholders());
         }
         String suggestion = Templates.fill(settings.suggestion(), candidate.placeholders());
+        Integer riskScore = shadowScorer ? 100 : null;
+        ProposedRiskLevel proposedLevel = shadowScorer ? ProposedRiskLevel.fromRiskLevel(candidate.risk()) : null;
+        List<RiskReason> reasons = shadowScorer
+                ? List.of(new RiskReason("WATCHLIST_MATCH", Map.of(), "trademark.reason.watchlist_match", 100))
+                : null;
+        String floorReason = shadowScorer ? "WATCHLIST" : null;
+        DataVersions dataVersions = shadowScorer
+                ? new DataVersions(catalogVersion, signalLookup.bundleVersion(), ruleset.riskScorer().version())
+                : null;
         Evidence evidence = new Evidence(candidate.field(), candidate.start(), candidate.end(),
                 context.snippet(field, candidate.start(), candidate.end()), candidate.normalizedToken(),
                 candidate.mark(), candidate.type(), candidate.score(), catalogVersion, candidate.ruleId(),
                 candidate.insideColorPhrase(), candidate.otherRuleIds(), candidate.sourceIds(), List.of(),
-                ruleset.sourceLinks().resolve(candidate.sourceIds()), match);
+                ruleset.sourceLinks().resolve(candidate.sourceIds()), match, null,
+                riskScore, proposedLevel, reasons, floorReason, dataVersions);
         return new TrademarkFinding(candidate.ruleId(), candidate.risk(), message, suggestion, evidence);
     }
 

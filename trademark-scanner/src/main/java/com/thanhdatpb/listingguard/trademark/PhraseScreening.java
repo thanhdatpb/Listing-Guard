@@ -35,7 +35,17 @@ public final class PhraseScreening {
     public record PhraseFinding(String ruleId, RiskLevel risk, Source source, String mark, MatchType matchType,
                           List<RiskAdjustment> riskAdjustments, Tier tier, Long ownerCountSameMark,
                           List<String> sourceIds, List<SourceLink> sourceLinks, String field, int start, int end,
-                          List<String> otherRuleIds, String matchedAlias) {}
+                          List<String> otherRuleIds, String matchedAlias,
+                          Integer riskScore, ProposedRiskLevel proposedRiskLevel,
+                          List<RiskReason> reasons, String floorReason) {
+        public PhraseFinding(String ruleId, RiskLevel risk, Source source, String mark, MatchType matchType,
+                             List<RiskAdjustment> riskAdjustments, Tier tier, Long ownerCountSameMark,
+                             List<String> sourceIds, List<SourceLink> sourceLinks, String field, int start, int end,
+                             List<String> otherRuleIds, String matchedAlias) {
+            this(ruleId, risk, source, mark, matchType, riskAdjustments, tier, ownerCountSameMark, sourceIds,
+                    sourceLinks, field, start, end, otherRuleIds, matchedAlias, null, null, null, null);
+        }
+    }
 
     public record PhraseRow(String text, Long searchVolume, Verdict verdict, Completeness completeness, boolean fuzzySkipped,
                       List<String> failedRuleIds, List<String> skippedRuleIds, List<PhraseFinding> findings) {}
@@ -43,7 +53,12 @@ public final class PhraseScreening {
     public record PhraseSummary(int block, int review, int clear, int duplicates, int dropped, int fuzzySkipped) {}
 
     public record PhraseBatch(List<PhraseRow> phrases, PhraseSummary summary, Completeness completeness, CatalogStatus catalogStatus,
-                         String catalogVersion, String rulesetVersion, String disclaimer) {}
+                         String catalogVersion, String rulesetVersion, String disclaimer, DataVersions dataVersions) {
+        public PhraseBatch(List<PhraseRow> phrases, PhraseSummary summary, Completeness completeness, CatalogStatus catalogStatus,
+                           String catalogVersion, String rulesetVersion, String disclaimer) {
+            this(phrases, summary, completeness, catalogStatus, catalogVersion, rulesetVersion, disclaimer, null);
+        }
+    }
 
     public static PhraseBatch screen(TrademarkScanner scanner, List<Input> inputs, String productType, Watchlist watchlist,
                                 int maxFuzzyPhrases) {
@@ -115,8 +130,17 @@ public final class PhraseScreening {
                 prepared.duplicates(), prepared.dropped(), skipped);
         Completeness completeness = backend == null || rows.stream().anyMatch(row -> row.completeness() == Completeness.INCOMPLETE)
                 ? Completeness.INCOMPLETE : Completeness.COMPLETE;
+        DataVersions dataVersions = rows.stream()
+                .flatMap(r -> r.findings().stream())
+                .filter(f -> f.riskScore() != null)
+                .findFirst()
+                .map(f -> new DataVersions(backend == null ? null : backend.version(), null,
+                        ruleset.riskScorer() == null ? null : ruleset.riskScorer().version()))
+                .orElse(scanner.scorerActive()
+                        ? new DataVersions(backend == null ? null : backend.version(), null, ruleset.riskScorer().version())
+                        : null);
         return new PhraseBatch(List.copyOf(rows), summary, completeness, backend == null ? CatalogStatus.NOT_CONFIGURED : CatalogStatus.SERVED,
-                backend == null ? null : backend.version(), ruleset.version(), ruleset.disclaimer());
+                backend == null ? null : backend.version(), ruleset.version(), ruleset.disclaimer(), dataVersions);
     }
 
     public record Prepared(List<Input> phrases, int duplicates, int dropped) {}
@@ -160,7 +184,8 @@ public final class PhraseScreening {
                 original.riskAdjustments(), signals == null ? null : signals.tier(),
                 signals == null ? null : signals.ownerCountSameMark(), original.sourceIds(), original.sourceLinks(),
                 "phrase", original.start(), original.end(), original.otherRuleIds(),
-                original.watchlist() == null ? null : original.watchlist().matchedAlias());
+                original.watchlist() == null ? null : original.watchlist().matchedAlias(),
+                original.riskScore(), original.proposedRiskLevel(), original.reasons(), original.floorReason());
     }
 
     private record BatchLookup(TrademarkCatalog backend, Map<String, CatalogMark> exact,

@@ -8,6 +8,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.load.NormalizationIdentity;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.nio.file.Path;
 import java.sql.Date;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,12 +63,14 @@ public class TrademarkCatalogImporter {
                 status_rank  SMALLINT   NOT NULL,
                 common_word  BOOLEAN    NOT NULL,
                 source_id    TEXT       NOT NULL,
-                distinctiveness JSONB
+                distinctiveness JSONB,
+                drawing_code SMALLINT,
+                register     VARCHAR(16)
             ) ON COMMIT DROP""";
 
     private static final String INSERT_STAGING = """
-            INSERT INTO trademark_import_staging (normalized, display, nice_classes, status_rank, common_word, source_id, distinctiveness)
-            VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)""";
+            INSERT INTO trademark_import_staging (normalized, display, nice_classes, status_rank, common_word, source_id, distinctiveness, drawing_code, register)
+            VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""";
 
     /**
      * The merge rule of {@link CatalogImport} in SQL: the smallest display form (ties to the smaller source id), the
@@ -77,14 +80,19 @@ public class TrademarkCatalogImporter {
      */
     private static final String INSERT_ENTRIES = """
             INSERT INTO trademark_entry (catalog_version_id, normalized, display, nice_classes, status, common_word,
-                source_ids, distinctiveness)
-            SELECT ?, g.normalized, g.display, c.classes, %s, g.common_word, s.source_ids, g.distinctiveness
+                source_ids, distinctiveness, drawing_code, register)
+            SELECT ?, g.normalized, g.display, c.classes, %s, g.common_word, s.source_ids, g.distinctiveness,
+                   g.drawing_code, g.register
             FROM (SELECT normalized,
                          (array_agg(display ORDER BY display COLLATE "C", source_id COLLATE "C"))[1] AS display,
                          min(status_rank) AS status_rank,
                          bool_or(common_word) AS common_word,
                          CASE WHEN count(DISTINCT distinctiveness) = 1
-                              THEN min(distinctiveness::text)::jsonb END AS distinctiveness
+                              THEN min(distinctiveness::text)::jsonb END AS distinctiveness,
+                         CASE WHEN count(DISTINCT drawing_code) = 1
+                              THEN min(drawing_code) END AS drawing_code,
+                         CASE WHEN count(DISTINCT register) = 1
+                              THEN min(register) END AS register
                   FROM trademark_import_staging GROUP BY normalized) g
             JOIN (SELECT normalized, array_agg(DISTINCT class ORDER BY class) AS classes
                   FROM trademark_import_staging, unnest(nice_classes) AS class GROUP BY normalized) c
@@ -217,6 +225,16 @@ public class TrademarkCatalogImporter {
                 ps.setBoolean(5, record.commonWord());
                 ps.setString(6, record.sourceId());
                 ps.setString(7, record.distinctiveness() == null ? null : record.distinctiveness().toJson());
+                if (record.drawingCode() == null) {
+                    ps.setNull(8, Types.SMALLINT);
+                } else {
+                    ps.setInt(8, record.drawingCode());
+                }
+                if (record.register() == null) {
+                    ps.setNull(9, Types.VARCHAR);
+                } else {
+                    ps.setString(9, record.register().name());
+                }
             });
             batch.clear();
         }

@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
@@ -33,6 +34,34 @@ public class TrademarkStore {
     static final int CLOSED_DAYS = 30;
     /** More alerts than this are not read: the screen says there are more. */
     static final int MAX_ALERTS = 5_000;
+
+    /**
+     * The i18n message keys of the public API's trademark risk reasons ({@code trademark.reason.*}). The scorer builds them
+     * as {@code "trademark.reason." + weightKey} and they are resolved through Spring's MessageSource; they are enumerated
+     * here so every key of {@code messages.properties} stays in use (see ConsoleTextInTemplatesTest) and stays in sync
+     * with the scorer.
+     */
+    static final Set<String> TRADEMARK_REASON_MESSAGE_KEYS = Set.of(
+            "trademark.reason.serial_count_crowded",
+            "trademark.reason.owner_count_crowded",
+            "trademark.reason.dictionary_word",
+            "trademark.reason.high_frequency_zipf",
+            "trademark.reason.disclaimed_word",
+            "trademark.reason.supplemental_register",
+            "trademark.reason.design_or_other_mark",
+            "trademark.reason.owner_portfolio_large",
+            "trademark.reason.famous_entity_match",
+            "trademark.reason.field_brand_or_shop",
+            "trademark.reason.title_start",
+            "trademark.reason.all_caps_use",
+            "trademark.reason.multi_word_phrase",
+            "trademark.reason.next_to_product_word",
+            "trademark.reason.inspired_pattern",
+            "trademark.reason.nice_class_overlap",
+            "trademark.reason.nice_class_mismatch",
+            "trademark.reason.status_registered",
+            "trademark.reason.status_pending",
+            "trademark.reason.watchlist_match");
 
     /** One alert with what the reader needs of its listing, as they are now. {@code rootId} is the parent of the set, or the listing itself. */
     public record Line(UUID id, UUID listingId, UUID rootId, UUID projectId, String projectName, SubjectKind kind, String subject, String markLabel,

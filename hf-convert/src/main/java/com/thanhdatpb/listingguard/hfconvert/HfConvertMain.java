@@ -37,7 +37,7 @@ public final class HfConvertMain {
     static final String DEFAULT_RULESET = "classpath:rulesets/trademark-risk-2026-11b.yaml";
     private static final Set<String> FLAGS = Set.of("overwrite", "strict", "allow-network", "help");
     private static final Set<String> KEYS = Set.of("input", "output", "filters", "min-year", "memory-limit", "threads",
-            "ruleset", "wordlist", "distinctiveness", "owner-columns");
+            "ruleset", "wordlist", "distinctiveness", "owner-columns", "bundle-out", "bundle-version");
 
     private HfConvertMain() {
     }
@@ -78,7 +78,8 @@ public final class HfConvertMain {
             HfConvertJob job = new HfConvertJob(filters, new TextNormalizer(ruleset.normalization()), ruleset.version(),
                     new HfConvertJob.Options(network, strict, memory, threads));
             HfConvertJob.Result result = job.run(rawDir, input, output, overwrite, options.get("wordlist"),
-                    options.getOrDefault("distinctiveness", DistinctivenessThresholds.DEFAULT_VERSION), options.get("owner-columns"));
+                    options.getOrDefault("distinctiveness", DistinctivenessThresholds.DEFAULT_VERSION),
+                    options.get("owner-columns"), options.get("bundle-out"), options.get("bundle-version"));
             summary(result, filters, out, err);
             return 0;
         } catch (IllegalArgumentException | HfConvertException e) {
