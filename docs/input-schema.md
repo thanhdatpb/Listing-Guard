@@ -427,6 +427,25 @@ bounded evidence and retention behavior.
 {"marketplace":"ETSY","phrases":[{"text":"woven storage pouch","searchVolume":22},{"text":"linen tumbler"}]}
 ```
 
+## Sheet checks
+
+`POST /api/v1/sheet-checks` checks a table of listings in one call, as the Google Sheets add-on sends it: the header
+names and the data rows. See the [Google Sheets add-on guide](google-sheets-addon.md) for how the add-on guesses the
+columns, what the answer looks like in the Sheet, and the quotas.
+
+| Field | Type | Notes |
+|---|---|---|
+| `marketplace` | string | ETSY or AMAZON, case-insensitive. |
+| `scope` | string | Optional. `content` (the default) checks only the fields the table has a column for; `full` checks every required field, as `POST /api/v1/checks` does. |
+| `columns` | array of strings | Header names of the table, in column order. |
+| `rows` | array | Data rows, one array of cell values per row, in the same order as `columns`. At most 200 rows; a larger table is refused as a whole, never cut. |
+| `mapping` | object | Optional. A header name to a column target, correcting the guessed mapping. |
+| `product_type` | string | Optional. A key the active trademark ruleset declares. |
+
+```json sheet-check-example
+{"marketplace":"ETSY","scope":"content","columns":["SKU","Title","Description","Tags"],"rows":[["HC-003","Bộ ly sứ trắng handmade dùng cho quán cà phê, nhà hàng, văn phòng, quà tặng tân gia, quà tặng sinh nhật, quà tặng cuối năm cho đồng nghiệp và bạn bè thân thiết","Bộ bốn ly sứ trắng, đóng hộp giấy.","ly sứ,bộ ly,quà tân gia"],["HC-007","Bình hoa gốm men rạn","Bình hoa gốm thủ công, men rạn tự nhiên.","bình hoa,gốm men rạn,decor"]]}
+```
+
 ## Checked by a test
 
 The two listing examples above are read out of this file by a test and run through the normalizers (the Amazon example

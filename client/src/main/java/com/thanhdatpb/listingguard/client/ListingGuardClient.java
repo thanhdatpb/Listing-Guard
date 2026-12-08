@@ -12,6 +12,8 @@ import com.thanhdatpb.listingguard.client.model.PersonalizationScreeningResult;
 import com.thanhdatpb.listingguard.client.model.RulesetLimits;
 import com.thanhdatpb.listingguard.client.model.PhraseScreeningRequest;
 import com.thanhdatpb.listingguard.client.model.PhraseScreeningResult;
+import com.thanhdatpb.listingguard.client.model.SheetCheckRequest;
+import com.thanhdatpb.listingguard.client.model.SheetCheckResult;
 import com.thanhdatpb.listingguard.client.model.TrademarkCheckRequest;
 import com.thanhdatpb.listingguard.client.model.TrademarkCheckResult;
 import com.thanhdatpb.listingguard.client.model.TrademarkWatchlist;
@@ -126,6 +128,20 @@ public final class ListingGuardClient implements AutoCloseable {
     /** The asynchronous form of {@link #screenPhrases(PhraseScreeningRequest)}. */
     public CompletableFuture<PhraseScreeningResult> screenPhrasesAsync(PhraseScreeningRequest request) {
         return post(Operation.PHRASE_SCREENINGS, request, PhraseScreeningResult.class);
+    }
+
+    /**
+     * {@code POST /api/v1/sheet-checks}: check a table of listings in one call, as the Google Sheets add-on sends it.
+     * Each row answers its level, a short Vietnamese summary and the findings with the column and passage they point
+     * at. A row that cannot be read costs no quota; a run that runs out of quota keeps the rows it already checked.
+     */
+    public SheetCheckResult sheetChecks(SheetCheckRequest request) {
+        return await(sheetChecksAsync(request));
+    }
+
+    /** The asynchronous form of {@link #sheetChecks(SheetCheckRequest)}. */
+    public CompletableFuture<SheetCheckResult> sheetChecksAsync(SheetCheckRequest request) {
+        return post(Operation.SHEET_CHECKS, request, SheetCheckResult.class);
     }
 
     /** The asynchronous form of {@link #trademarkChecks(TrademarkCheckRequest)}. */

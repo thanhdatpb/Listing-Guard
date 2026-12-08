@@ -20,6 +20,21 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - **Docs:** [HappyC deployment pack](../deploy-happyc.md) and [`.env.happyc.example`](../../.env.happyc.example); the README is rewritten in
   Vietnamese and the former English README is [docs/product-reference.md](../product-reference.md).
 - No migration, no change to `/api/v1`, rulesets or `analysisVersion`. Test fixtures that named a customer now use a synthetic name.
+## Google Sheets add-on (SHEET-1, ADR-089)
+
+`POST /api/v1/sheet-checks` checks a table of listings in one call, as the Google Sheets add-on sends it: the header
+names and up to 200 data rows. It calls the same row-check service as the bulk check (ADR-087), so the checks, cache,
+plan packs and quota are the same; a row that cannot be read costs no quota and a run that runs out of quota keeps the
+rows it already checked. The endpoint is served only where the Console is on. The add-on lives in
+`integrations/google-sheets/` (Apps Script, not a Maven module): menu "Listing Guard", settings sidebar with the API
+address and key per person, column guessing with correction remembered by column name, and three result columns
+("LG · Kết quả", "LG · Chi tiết", "LG · Kiểm lúc") marked with Developer Metadata so clearing removes only what the
+add-on added. The seller's guide is `docs/google-sheets-addon.md` (Vietnamese). No migration, no new problem code.
+
+ADR-022, additive against v0.10.0
+
+- `operation-added` at `POST /api/v1/sheet-checks`
+- `input-definition-added` at `schema SheetCheckRequest`
 
 ## Light or dark follows the system (THEME-1)
 

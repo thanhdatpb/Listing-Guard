@@ -11,6 +11,8 @@ public enum Operation {
     CHECKS("POST", "/api/v1/checks"),
     /** {@code POST /api/v1/trademark-checks}. */
     PHRASE_SCREENINGS("POST", "/api/v1/phrase-screenings"),
+    /** {@code POST /api/v1/sheet-checks} (ADR-089). */
+    SHEET_CHECKS("POST", "/api/v1/sheet-checks"),
     TRADEMARK_CHECKS("POST", "/api/v1/trademark-checks"),
     /** {@code POST /api/v1/variation-checks}. */
     VARIATION_CHECKS("POST", "/api/v1/variation-checks"),

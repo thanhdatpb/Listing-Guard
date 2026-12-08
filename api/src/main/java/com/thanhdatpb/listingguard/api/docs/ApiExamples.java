@@ -1317,4 +1317,67 @@ public final class ApiExamples {
               "requestId": "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11"
             }
             """;
+
+    /** A table of two Etsy rows, as the Google Sheets add-on sends it (ADR-089). */
+    public static final String SHEET_CHECK_REQUEST = """
+            {
+              "marketplace": "ETSY",
+              "scope": "content",
+              "columns": ["SKU", "Title", "Description", "Tags"],
+              "rows": [
+                ["HC-003", "Bộ ly sứ trắng handmade dùng cho quán cà phê, nhà hàng, văn phòng, quà tặng tân gia, quà tặng sinh nhật, quà tặng cuối năm cho đồng nghiệp và bạn bè thân thiết", "Bộ bốn ly sứ trắng, đóng hộp giấy.", "ly sứ,bộ ly,quà tân gia"],
+                ["HC-007", "Bình hoa gốm men rạn", "Bình hoa gốm thủ công, men rạn tự nhiên.", "bình hoa,gốm men rạn,decor"]
+              ]
+            }
+            """;
+
+    /** The answer to {@link #SHEET_CHECK_REQUEST}: one error row and one clean row. */
+    public static final String SHEET_CHECK_RESULT = """
+            {
+              "marketplace": "ETSY",
+              "scope": "content",
+              "rulesetVersion": "etsy-2026-12",
+              "trademarkRulesetVersion": "trademark-risk-2026-11b",
+              "catalogVersion": "synthetic-2026-11-0123456789ab",
+              "trademarkCheckedAt": "2026-11-11",
+              "disclaimer": "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
+              "checkedAt": "2026-12-07T09:15:30.123456Z",
+              "rows": [
+                {
+                  "index": 1,
+                  "line": 2,
+                  "sku": "HC-003",
+                  "level": "ERROR",
+                  "summary": "1 phát hiện. Tiêu đề dài 159 ký tự, tối đa 140 ký tự. [chưa kiểm: price, quantity, who_made, when_made, category]",
+                  "findings": [
+                    {
+                      "ruleId": "title_length",
+                      "level": "error",
+                      "field": "title",
+                      "column": "Title",
+                      "text": "Bộ ly sứ trắng handmade dùng cho quán cà phê, nhà hàng, văn phòng, quà tặng tân gia, quà tặng sinh nhật, quà tặng cuối năm cho đồng nghiệp và bạn bè thân thiết",
+                      "message": "Tiêu đề dài 159 ký tự, tối đa 140 ký tự.",
+                      "suggestion": "Rút ngắn tiêu đề xuống tối đa 140 ký tự."
+                    }
+                  ]
+                },
+                {
+                  "index": 2,
+                  "line": 3,
+                  "sku": "HC-007",
+                  "level": "OK_CONTENT",
+                  "summary": "Không có phát hiện. [chưa kiểm: price, quantity, who_made, when_made, category]",
+                  "findings": []
+                }
+              ],
+              "skippedFields": ["price", "quantity", "who_made", "when_made", "category"],
+              "notes": ["Bảng không có cột: price, quantity, who_made, when_made, category — chưa kiểm các trường này."],
+              "mapping": [
+                {"header": "SKU", "target": "sku"},
+                {"header": "Title", "target": "title"},
+                {"header": "Description", "target": "description"},
+                {"header": "Tags", "target": "tags"}
+              ]
+            }
+            """;
 }

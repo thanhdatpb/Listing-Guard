@@ -1398,6 +1398,66 @@ must be in your plan (`403 plan-not-allowed` otherwise) and a new `COMPLETE` res
 many images); a cached or an `INCOMPLETE` one costs none. The `413` and `400 too-many-images` limits are the deployment's, not
 the marketplace's.
 
+## Sheet checks
+
+`POST /api/v1/sheet-checks`, `Content-Type: application/json`, body at most 256 KB, checks a table of listings in one
+call, as the Google Sheets add-on sends it (ADR-089). It calls the same row-check service as the bulk check, so the
+checks, cache, plan packs and quota are the same: a row that cannot be read costs no quota, a row already checked is
+answered from the cache, and a run that runs out of quota keeps the rows it already checked. The endpoint is served
+only where the Console is on; where it is off the path is a `404`, as the bulk pages are. The answer is always in
+Vietnamese.
+
+### Request
+
+| Field | Type | Notes |
+|---|---|---|
+| `marketplace` | string | `ETSY` or `AMAZON` (case-insensitive). Anything else: `400`. |
+| `scope` | string | Optional. `content` (the default) checks only the fields the table has a column for, so a Sheet without a category, price or quantity column is not reported missing them; `full` checks every required field, as `POST /api/v1/checks` does. |
+| `columns` | array of strings | Header names of the table, in column order. |
+| `rows` | array | Data rows, one array of cell values per row, in the same order as `columns`. A row may hold fewer cells than there are columns; the missing cells count as empty. At most 200 rows: a larger table is refused as a whole (`400`), never cut, so the answer never shifts against the Sheet. |
+| `mapping` | object | Optional. A header name to a column target, correcting the guessed mapping. An unknown target is refused (`400`). |
+| `product_type` | string | Optional. A key the active trademark ruleset declares; an undeclared one is refused with `400 unknown-product-type`. |
+
+The fields, their accepted forms and the example body are the public contract in
+[`docs/input-schema.md`](input-schema.md#sheet-checks). Each header is guessed from its name, exactly as the bulk
+check guesses it; `mapping` corrects a guess by header name.
+
+### Response
+
+One result per input row, in the order sent, with the versions that produced the run. The versions are the same for
+every row, so they sit on the result rather than on each row.
+
+| Field | Type | Notes |
+|---|---|---|
+| `marketplace` | string | Marketplace code, upper case. |
+| `scope` | string | The scope the rows were checked under: `content` or `full`. |
+| `rulesetVersion` | string | Version of the listing-rules ruleset that produced the findings. |
+| `trademarkRulesetVersion` | string | Version of the trademark ruleset. |
+| `catalogVersion` | string | Version of the trademark catalog that was served, or `null` when no catalog is served (a watchlist-only check). |
+| `trademarkCheckedAt` | string | Date of the trademark data the ruleset was checked against (`YYYY-MM-DD`), or `null` when none is served. |
+| `disclaimer` | string | Disclaimer of the active trademark ruleset, printed unchanged next to the table. |
+| `checkedAt` | string | When this check ran. |
+| `rows` | array | One result per input row, in the order sent. |
+| `skippedFields` | array | Required fields no row of a content-scope table could be checked for, because the table has no column for them, in ruleset order; empty for a full check. |
+| `notes` | array | Notes that hold for the whole run: what a content check left out, a check that did not run, a quota that ran out. |
+| `mapping` | array | What every column was read as, in column order, so the caller can show the guessed mapping and remember a correction by header name. |
+
+Each row answers `index` (position in the request, from 1), `line` (line in the table, header is line 1), `sku` (when the
+table has one), `level` (`OK`, `OK_CONTENT`, `WARNING`, `ERROR`, `UNREADABLE`, `NOT_CHECKED`, `EMPTY`), `summary` (a
+short Vietnamese sentence: its main finding, or that it is clean) and `findings`. Each finding answers `ruleId`,
+`level` (`error`, `warning` or `info` for a listing rule; `high`, `medium` or `low` for a trademark risk), `field`,
+`column` (the header of the column it points at), `text` (the flagged passage; `null` when there is no passage to show,
+so show the cell itself), `message` and `suggestion`.
+
+### Caching, retention and quota
+
+A row that was already checked by the same client with the same content and the same `analysisVersion` is answered from
+the cache and costs no quota; a row that cannot be read costs no quota either. Where plans are on, the run needs the
+`listing-rules` pack and the `trademark-risk` pack (`403 plan-not-allowed` otherwise) and each newly checked row costs
+one unit of the monthly quota; a run that runs out of quota keeps the rows it already checked and marks the rest
+`NOT_CHECKED`. The stored rows are the same `listing_check` rows as the bulk check, kept under the same retention. The
+[Google Sheets add-on](google-sheets-addon.md) is the client this endpoint was written for.
+
 ## Health report
 
 `GET /api/v1/reports/summary?from=YYYY-MM-DD&to=YYYY-MM-DD[&marketplace=ETSY|AMAZON]` adds up what your client has stored over a

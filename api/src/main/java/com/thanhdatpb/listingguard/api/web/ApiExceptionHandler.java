@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.web;
 import com.thanhdatpb.listingguard.api.check.CheckNotFoundException;
 import com.thanhdatpb.listingguard.api.check.MarketplaceNotYetSupportedException;
 import com.thanhdatpb.listingguard.api.check.UnknownMarketplaceException;
+import com.thanhdatpb.listingguard.api.console.bulk.RowCheckService;
 import com.thanhdatpb.listingguard.api.feedback.FindingNotFoundException;
 import com.thanhdatpb.listingguard.api.feedback.InvalidFeedbackException;
 import com.thanhdatpb.listingguard.api.image.ImageCheckNotFoundException;
@@ -65,6 +66,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(UnknownMarketplaceException.class)
     public ProblemDetail unknownMarketplace(UnknownMarketplaceException e) {
         return Problems.of(HttpStatus.BAD_REQUEST, "unknown-marketplace", e.getMessage());
+    }
+
+    /**
+     * The row-check service refused a table (ADR-087, ADR-089): it cannot be read, holds no data row, or holds more
+     * rows than the deployment allows. The refusal carries no listing text, so the detail is a fixed sentence.
+     */
+    @ExceptionHandler(RowCheckService.Refusal.class)
+    public ProblemDetail refusedTable(RowCheckService.Refusal e) {
+        if (e.status() == 413) {
+            return Problems.of(HttpStatus.CONTENT_TOO_LARGE, "payload-too-large",
+                    "The table is larger than the deployment allows.");
+        }
+        return Problems.of(HttpStatus.BAD_REQUEST, "invalid-request",
+                "The table cannot be read, holds no data row, or holds more rows than the deployment allows.");
     }
 
     @ExceptionHandler(MarketplaceNotYetSupportedException.class)

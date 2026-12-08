@@ -28,6 +28,11 @@ import com.thanhdatpb.listingguard.client.model.PersonalizationTrademarkFinding;
 import com.thanhdatpb.listingguard.client.model.PersonalizationValue;
 import com.thanhdatpb.listingguard.client.model.PhraseScreeningRequest;
 import com.thanhdatpb.listingguard.client.model.PhraseScreeningResult;
+import com.thanhdatpb.listingguard.client.model.SheetCheckColumn;
+import com.thanhdatpb.listingguard.client.model.SheetCheckFinding;
+import com.thanhdatpb.listingguard.client.model.SheetCheckRequest;
+import com.thanhdatpb.listingguard.client.model.SheetCheckResult;
+import com.thanhdatpb.listingguard.client.model.SheetCheckRow;
 import com.thanhdatpb.listingguard.client.model.PlansCapability;
 import com.thanhdatpb.listingguard.client.model.Readiness;
 import com.thanhdatpb.listingguard.client.model.RiskAdjustment;
@@ -85,12 +90,12 @@ import org.junit.jupiter.api.Test;
  *
  * <ul>
  *   <li>Responses follow {@code docs/api/openapi.json}: the same member names, a compatible Java type, a boxed type for a nullable
- *       member, enum constants equal to the schema's values plus {@code UNRECOGNIZED}; every schema reachable from the seven
+ *       member, enum constants equal to the schema's values plus {@code UNRECOGNIZED}; every schema reachable from the operations'
  *       operations' {@code 200} answers is mapped; every example of those answers is read without an unrecognized value; every
  *       documented problem becomes the exception of its code.</li>
  *   <li>Requests follow {@code docs/api/input-schema.json}, the machine-readable request formats of ADR-022 (the OpenAPI document
  *       types four request members that are JSON values as strings, see the README Roadmap): the same member names and
- *       compatible types, every definition reachable from the five request bodies is mapped, and each operation's OpenAPI request
+ *       compatible types, every definition reachable from the seven request bodies is mapped, and each operation's OpenAPI request
  *       body names the same definition.</li>
  * </ul>
  *
@@ -140,6 +145,10 @@ class ContractConformanceTest {
             entry(PhraseScreeningResult.Row.class, "PhraseRowView"),
             entry(PhraseScreeningResult.Finding.class, "PhraseFindingView"),
             entry(PhraseScreeningResult.Summary.class, "PhraseSummary"),
+            entry(SheetCheckResult.class, "SheetCheckResult"),
+            entry(SheetCheckRow.class, "SheetCheckRow"),
+            entry(SheetCheckFinding.class, "SheetCheckFinding"),
+            entry(SheetCheckColumn.class, "SheetCheckColumn"),
             entry(PackCapability.class, "PackCapability"),
             entry(TrademarkCatalogCapability.class, "TrademarkCatalogCapability"),
             entry(PlansCapability.class, "PlansCapability"),
@@ -158,7 +167,8 @@ class ContractConformanceTest {
             entry(PersonalizationScreeningRequest.class, "PersonalizationScreeningRequest"),
             entry(PersonalizationValue.class, "PersonalizationValue"),
             entry(PhraseScreeningRequest.class, "PhraseScreeningRequest"),
-            entry(PhraseScreeningRequest.Phrase.class, "PhraseInput"));
+            entry(PhraseScreeningRequest.Phrase.class, "PhraseInput"),
+            entry(SheetCheckRequest.class, "SheetCheckRequest"));
 
     /** The request record each POST operation sends. */
     static final Map<Operation, Class<?>> REQUEST_OF = Map.of(
@@ -167,7 +177,8 @@ class ContractConformanceTest {
             Operation.VARIATION_CHECKS, VariationCheckRequest.class,
             Operation.LISTING_EDITS, ListingEditRequest.class,
             Operation.PERSONALIZATION_SCREENINGS, PersonalizationScreeningRequest.class,
-            Operation.PHRASE_SCREENINGS, PhraseScreeningRequest.class);
+            Operation.PHRASE_SCREENINGS, PhraseScreeningRequest.class,
+            Operation.SHEET_CHECKS, SheetCheckRequest.class);
 
     private static JsonNode doc;
     private static JsonNode schemas;
@@ -218,7 +229,7 @@ class ContractConformanceTest {
             todo.add(operation(operation).at("/responses/200/content/application~1json/schema"));
             walk(todo, reachable, "#/components/schemas/", schemas);
         }
-        assertThat(reachable).as("schemas the seven answers use").isNotEmpty();
+        assertThat(reachable).as("schemas the answers use").isNotEmpty();
         assertThat(new HashSet<>(RESPONSES.values())).containsAll(reachable);
     }
 

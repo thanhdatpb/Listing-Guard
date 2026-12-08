@@ -41,6 +41,7 @@ class ClientBoundaryTest {
                 "/api/v1/variation-checks",
                 "/api/v1/listing-edits",
                 "/api/v1/personalization-screenings",
+                "/api/v1/sheet-checks",
                 "/api/v1/rulesets/{marketplace}/limits",
                 "/api/v1/usage",
                 "/api/v1/capabilities",

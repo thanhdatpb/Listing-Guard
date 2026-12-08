@@ -2252,6 +2252,215 @@
         },
         "type" : "object"
       },
+      "SheetCheckColumn" : {
+        "properties" : {
+          "header" : {
+            "description" : "Header name as sent in the request.",
+            "example" : "Title",
+            "type" : "string"
+          },
+          "target" : {
+            "description" : "Column target the check used ('title', 'description', 'tags', ...); null when the column was skipped and its cells were not checked.",
+            "example" : "title",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "SheetCheckFinding" : {
+        "properties" : {
+          "column" : {
+            "description" : "Header of the column the finding points at, as sent in the request; null when the finding names no column.",
+            "example" : "Title",
+            "type" : [ "string", "null" ]
+          },
+          "field" : {
+            "description" : "Listing field the finding is about, such as 'title' or 'tags'.",
+            "example" : "title",
+            "type" : [ "string", "null" ]
+          },
+          "level" : {
+            "description" : "Level of the finding: 'error', 'warning' or 'info' for a listing rule, 'high', 'medium' or 'low' for a trademark risk.",
+            "example" : "error",
+            "type" : "string"
+          },
+          "message" : {
+            "description" : "Short Vietnamese sentence saying what is wrong.",
+            "example" : "Tiêu đề dài 159 ký tự, tối đa 140.",
+            "type" : "string"
+          },
+          "ruleId" : {
+            "description" : "Rule id, such as 'title_length' or a trademark rule id.",
+            "example" : "title_length",
+            "type" : "string"
+          },
+          "suggestion" : {
+            "description" : "Suggestion of the rule, when it has one.",
+            "type" : [ "string", "null" ]
+          },
+          "text" : {
+            "description" : "The flagged passage: the value the rule is about, or the flagged span of the cell. Null when there is no passage to show; the add-on then shows the cell itself.",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "SheetCheckRequest" : {
+        "properties" : {
+          "columns" : {
+            "description" : "Header names of the table, in column order.",
+            "items" : {
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "mapping" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Optional correction of the guessed column mapping: a header name to a column target ('title', 'description', 'tags', 'brand', 'sku', 'price', 'quantity', ...). A header left out keeps its guess; an unknown target is refused.",
+            "type" : [ "object", "null" ]
+          },
+          "marketplace" : {
+            "description" : "Marketplace code, case-insensitive. Supported: ETSY, AMAZON.",
+            "example" : "ETSY",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "product_type" : {
+            "description" : "Optional trademark product type, a key the active trademark ruleset declares.",
+            "example" : "apparel",
+            "type" : [ "string", "null" ]
+          },
+          "rows" : {
+            "description" : "Data rows, one array of cell values per row, in the same order as 'columns'. A row may hold fewer cells than there are columns; the missing cells count as empty. At most 200 rows: a larger table is refused as a whole, never cut, so the answer never shifts against the Sheet.",
+            "items" : {
+              "items" : {
+                "type" : "string"
+              },
+              "type" : "array"
+            },
+            "maxItems" : 200,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "scope" : {
+            "description" : "How much of each listing to check. 'content' (the default) checks only the fields the table has a column for, so a Sheet without a category, price or quantity column is not reported missing them; 'full' checks every required field, as POST /api/v1/checks does.",
+            "enum" : [ "content", "full" ],
+            "example" : "content",
+            "type" : "string"
+          }
+        },
+        "required" : [ "columns", "marketplace", "rows" ],
+        "type" : "object"
+      },
+      "SheetCheckResult" : {
+        "properties" : {
+          "catalogVersion" : {
+            "description" : "Version of the trademark catalog that was served, or null when no catalog is served (a watchlist-only check).",
+            "type" : [ "string", "null" ]
+          },
+          "checkedAt" : {
+            "description" : "When this check ran.",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "disclaimer" : {
+            "description" : "Disclaimer of the active trademark ruleset, printed unchanged next to the table.",
+            "type" : "string"
+          },
+          "mapping" : {
+            "description" : "What every column was read as, in column order, so the caller can show the guessed mapping and remember a correction by header name.",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetCheckColumn"
+            },
+            "type" : "array"
+          },
+          "marketplace" : {
+            "description" : "Marketplace code, upper case.",
+            "example" : "ETSY",
+            "type" : "string"
+          },
+          "notes" : {
+            "description" : "Notes that hold for the whole run: what a content check left out, a check that did not run, a quota that ran out.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "rows" : {
+            "description" : "One result per input row, in the order the rows were sent.",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetCheckRow"
+            },
+            "type" : "array"
+          },
+          "rulesetVersion" : {
+            "description" : "Version of the listing-rules ruleset that produced the findings.",
+            "example" : "etsy-2026-12",
+            "type" : "string"
+          },
+          "scope" : {
+            "description" : "Scope the rows were checked under: 'content' or 'full'.",
+            "example" : "content",
+            "type" : "string"
+          },
+          "skippedFields" : {
+            "description" : "Required fields no row of a content-scope table could be checked for, because the table has no column for them, in ruleset order; empty for a full check.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "trademarkCheckedAt" : {
+            "description" : "Date of the trademark data the ruleset was checked against.",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "trademarkRulesetVersion" : {
+            "description" : "Version of the trademark ruleset.",
+            "example" : "trademark-2026-12",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SheetCheckRow" : {
+        "properties" : {
+          "findings" : {
+            "description" : "Findings of the row, in the order the checks report them.",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetCheckFinding"
+            },
+            "type" : "array"
+          },
+          "index" : {
+            "description" : "Position of the row in the request, starting at 1.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "level" : {
+            "description" : "How the row stands.",
+            "enum" : [ "OK", "OK_CONTENT", "WARNING", "ERROR", "UNREADABLE", "NOT_CHECKED", "EMPTY" ],
+            "type" : "string"
+          },
+          "line" : {
+            "description" : "Line of the row in the table, counting the header as line 1.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sku" : {
+            "description" : "SKU of the row, when the table has one.",
+            "type" : [ "string", "null" ]
+          },
+          "summary" : {
+            "description" : "Short Vietnamese sentence summarising the row: its main finding, or that it is clean.",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "SourceLinkView" : {
         "properties" : {
           "label" : {
@@ -8419,6 +8628,307 @@
         },
         "summary" : "Read the limits of a marketplace's ruleset",
         "tags" : [ "Rulesets" ]
+      }
+    },
+    "/api/v1/sheet-checks" : {
+      "post" : {
+        "description" : "Checks up to 200 rows of a table, in the order sent, with the same checks, cache, plan packs and quota as the bulk check: a row that cannot be read costs no quota, a row already checked is answered from the cache, and a run that runs out of quota keeps the rows it already checked. Each row answers its level, a short Vietnamese summary and the findings with the column and passage they point at, so the caller can write the result next to the seller's own cells without touching them. The column of each header is guessed from its name, as in the bulk check; 'mapping' corrects a guess by header name. The scope defaults to 'content': only the fields the table has a column for are checked for presence, so a Sheet without a category, price or quantity column is not reported missing them.",
+        "operationId" : "checkSheet",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "examples" : {
+                "sheet" : {
+                  "description" : "sheet",
+                  "summary" : "An Etsy table of two rows",
+                  "value" : {
+                    "columns" : [ "SKU", "Title", "Description", "Tags" ],
+                    "marketplace" : "ETSY",
+                    "rows" : [ [ "HC-003", "Bộ ly sứ trắng handmade dùng cho quán cà phê, nhà hàng, văn phòng, quà tặng tân gia, quà tặng sinh nhật, quà tặng cuối năm cho đồng nghiệp và bạn bè thân thiết", "Bộ bốn ly sứ trắng, đóng hộp giấy.", "ly sứ,bộ ly,quà tân gia" ], [ "HC-007", "Bình hoa gốm men rạn", "Bình hoa gốm thủ công, men rạn tự nhiên.", "bình hoa,gốm men rạn,decor" ] ],
+                    "scope" : "content"
+                  }
+                }
+              },
+              "schema" : {
+                "$ref" : "#/components/schemas/SheetCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "sheet-result" : {
+                    "description" : "sheet-result",
+                    "summary" : "One error row and one clean row",
+                    "value" : {
+                      "catalogVersion" : "synthetic-2026-11-0123456789ab",
+                      "checkedAt" : "2026-12-07T09:15:30.123456Z",
+                      "disclaimer" : "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
+                      "mapping" : [ {
+                        "header" : "SKU",
+                        "target" : "sku"
+                      }, {
+                        "header" : "Title",
+                        "target" : "title"
+                      }, {
+                        "header" : "Description",
+                        "target" : "description"
+                      }, {
+                        "header" : "Tags",
+                        "target" : "tags"
+                      } ],
+                      "marketplace" : "ETSY",
+                      "notes" : [ "Bảng không có cột: price, quantity, who_made, when_made, category — chưa kiểm các trường này." ],
+                      "rows" : [ {
+                        "findings" : [ {
+                          "column" : "Title",
+                          "field" : "title",
+                          "level" : "error",
+                          "message" : "Tiêu đề dài 159 ký tự, tối đa 140 ký tự.",
+                          "ruleId" : "title_length",
+                          "suggestion" : "Rút ngắn tiêu đề xuống tối đa 140 ký tự.",
+                          "text" : "Bộ ly sứ trắng handmade dùng cho quán cà phê, nhà hàng, văn phòng, quà tặng tân gia, quà tặng sinh nhật, quà tặng cuối năm cho đồng nghiệp và bạn bè thân thiết"
+                        } ],
+                        "index" : 1,
+                        "level" : "ERROR",
+                        "line" : 2,
+                        "sku" : "HC-003",
+                        "summary" : "1 phát hiện. Tiêu đề dài 159 ký tự, tối đa 140 ký tự. [chưa kiểm: price, quantity, who_made, when_made, category]"
+                      }, {
+                        "findings" : [ ],
+                        "index" : 2,
+                        "level" : "OK_CONTENT",
+                        "line" : 3,
+                        "sku" : "HC-007",
+                        "summary" : "Không có phát hiện. [chưa kiểm: price, quantity, who_made, when_made, category]"
+                      } ],
+                      "rulesetVersion" : "etsy-2026-12",
+                      "scope" : "content",
+                      "skippedFields" : [ "price", "quantity", "who_made", "when_made", "category" ],
+                      "trademarkCheckedAt" : "2026-11-11",
+                      "trademarkRulesetVersion" : "trademark-risk-2026-11b"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/SheetCheckResult"
+                }
+              }
+            },
+            "description" : "One result per input row, in the order sent.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "examples" : {
+                  "invalid-request" : {
+                    "description" : "invalid-request",
+                    "value" : {
+                      "code" : "invalid-request",
+                      "detail" : "The request is not valid; see errors.",
+                      "errors" : [ {
+                        "field" : "listing",
+                        "message" : "must not be null"
+                      } ],
+                      "instance" : "/api/v1/checks",
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 400,
+                      "title" : "Bad Request",
+                      "type" : "urn:listing-guard:problem:invalid-request"
+                    }
+                  },
+                  "unknown-marketplace" : {
+                    "description" : "unknown-marketplace",
+                    "value" : {
+                      "code" : "unknown-marketplace",
+                      "detail" : "Unknown marketplace: NOPE. Supported: AMAZON, ETSY.",
+                      "instance" : "/api/v1/checks",
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 400,
+                      "title" : "Bad Request",
+                      "type" : "urn:listing-guard:problem:unknown-marketplace"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid request (code `invalid-request`), unknown marketplace (`unknown-marketplace`) or an undeclared product type (`unknown-product-type`; the declared ones are in `known`).",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "unauthorized",
+                  "detail" : "The X-API-Key header is missing.",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 401,
+                  "title" : "Unauthorized",
+                  "type" : "urn:listing-guard:problem:unauthorized"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Missing or invalid API key.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "plan-not-allowed",
+                  "detail" : "The FREE plan does not include trademark-risk. Ask the operator for a plan that does.",
+                  "instance" : "/api/v1/trademark-checks",
+                  "pack" : "trademark-risk",
+                  "plan" : "FREE",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 403,
+                  "title" : "Forbidden",
+                  "type" : "urn:listing-guard:problem:plan-not-allowed"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The client's plan does not include the listing-rules pack (code `plan-not-allowed`; only where plans are on). Retrying does not help.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "413" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "payload-too-large",
+                  "detail" : "The request body is larger than the limit of 262144 bytes.",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 413,
+                  "title" : "Payload Too Large",
+                  "type" : "urn:listing-guard:problem:payload-too-large"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The request body is over the size limit (256 KB).",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "examples" : {
+                  "quota-exceeded" : {
+                    "description" : "quota-exceeded",
+                    "value" : {
+                      "code" : "quota-exceeded",
+                      "detail" : "The monthly quota of the FREE plan is used up (20 of 20). It resets at 2026-12-01T00:00:00Z. Results already stored are still answered from the cache.",
+                      "instance" : "/api/v1/checks",
+                      "plan" : "FREE",
+                      "quota" : 20,
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "resetAt" : "2026-12-01T00:00:00Z",
+                      "status" : 429,
+                      "title" : "Too Many Requests",
+                      "type" : "urn:listing-guard:problem:quota-exceeded",
+                      "used" : 20
+                    }
+                  },
+                  "rate-limited" : {
+                    "description" : "rate-limited",
+                    "value" : {
+                      "code" : "rate-limited",
+                      "detail" : "Too many requests for this client. Retry after 2 second(s).",
+                      "instance" : "/api/v1/checks",
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 429,
+                      "title" : "Too Many Requests",
+                      "type" : "urn:listing-guard:problem:rate-limited"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Two different answers, told apart by `code`. `rate-limited`: too many requests for the calling client; retry after the Retry-After header. `quota-exceeded` (only where plans are on): the month's quota of the client's plan is used up; there is no Retry-After, and retrying before `resetAt` does not help. Rows already checked are still answered when the quota runs out in the middle of a run.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "summary" : "Check a table of listings",
+        "tags" : [ "Sheet checks" ]
       }
     },
     "/api/v1/trademark-checks" : {

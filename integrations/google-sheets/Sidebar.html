@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 13px; color: #202124; margin: 12px; }
+    h2 { font-size: 14px; margin: 16px 0 8px; }
+    h2:first-child { margin-top: 0; }
+    label { display: block; margin: 10px 0 4px; font-weight: bold; }
+    input, select { width: 100%; box-sizing: border-box; padding: 6px; font-size: 13px; }
+    button { margin-top: 12px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+    button.primary { background: #1a73e8; color: #fff; border: none; border-radius: 4px; }
+    #status { margin-top: 10px; white-space: pre-wrap; }
+    #status.ok { color: #137333; }
+    #status.err { color: #a50e0e; }
+    table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+    td { padding: 4px 2px; vertical-align: middle; }
+    td:first-child { font-weight: bold; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    td select { padding: 4px; }
+    .hint { color: #5f6368; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h2>Kết nối</h2>
+  <label for="apiUrl">Địa chỉ API</label>
+  <input id="apiUrl" type="text" placeholder="https://api.example.com" autocomplete="off">
+  <label for="apiKey">API key</label>
+  <input id="apiKey" type="password" placeholder="Để trống để giữ key hiện tại" autocomplete="off">
+  <p class="hint">Key lưu trong tài khoản của riêng bạn, không ghi vào Sheet. Ai có key là dùng quota của client đó.</p>
+  <label for="marketplace">Sàn</label>
+  <select id="marketplace">
+    <option value="etsy">Etsy</option>
+    <option value="amazon">Amazon</option>
+  </select>
+  <label for="scope">Phạm vi kiểm tra</label>
+  <select id="scope">
+    <option value="content">Kiểm nội dung (chỉ các cột có trong bảng)</option>
+    <option value="full">Kiểm đầy đủ để đăng</option>
+  </select>
+  <div>
+    <button class="primary" onclick="save()">Lưu cài đặt</button>
+    <button onclick="test()">Thử kết nối</button>
+  </div>
+  <div id="status"></div>
+
+  <h2>Cột của bảng</h2>
+  <p class="hint">Add-on đoán mỗi cột là gì từ tên cột. Đoán sai thì chọn lại; lựa chọn được nhớ theo tên cột trong bảng này.</p>
+  <table id="mapping"></table>
+  <button onclick="saveMapping()">Lưu cách chọn cột</button>
+
+  <script>
+    var mappingState = [];
+
+    function showStatus(text, ok) {
+      var el = document.getElementById('status');
+      el.textContent = text;
+      el.className = ok === true ? 'ok' : ok === false ? 'err' : '';
+    }
+
+    function load() {
+      google.script.run
+        .withSuccessHandler(function (settings) {
+          document.getElementById('apiUrl').value = settings.apiUrl || '';
+          document.getElementById('marketplace').value = settings.marketplace || 'etsy';
+          document.getElementById('scope').value = settings.scope || 'content';
+        })
+        .withFailureHandler(function (e) { showStatus('Không đọc được cài đặt: ' + e.message, false); })
+        .lgGetSettings();
+      google.script.run
+        .withSuccessHandler(renderMapping)
+        .withFailureHandler(function (e) { showStatus('Không đọc được các cột: ' + e.message, false); })
+        .lgGetMapping();
+    }
+
+    function renderMapping(data) {
+      mappingState = data;
+      var table = document.getElementById('mapping');
+      table.innerHTML = '';
+      data.headers.forEach(function (header, i) {
+        var tr = document.createElement('tr');
+        var name = document.createElement('td');
+        name.textContent = header || '(cột trống)';
+        var pick = document.createElement('td');
+        var select = document.createElement('select');
+        select.dataset.index = i;
+        var none = document.createElement('option');
+        none.value = '';
+        none.textContent = 'Bỏ qua';
+        select.appendChild(none);
+        data.options.forEach(function (target) {
+          var option = document.createElement('option');
+          option.value = target;
+          option.textContent = target;
+          select.appendChild(option);
+        });
+        select.value = data.targets[i] || '';
+        pick.appendChild(select);
+        tr.appendChild(name);
+        tr.appendChild(pick);
+        table.appendChild(tr);
+      });
+    }
+
+    function save() {
+      showStatus('Đang lưu…');
+      google.script.run
+        .withSuccessHandler(function () { showStatus('Đã lưu cài đặt.', true); })
+        .withFailureHandler(function (e) { showStatus('Không lưu được: ' + e.message, false); })
+        .lgSaveSettings(
+          document.getElementById('apiUrl').value,
+          document.getElementById('apiKey').value,
+          document.getElementById('marketplace').value,
+          document.getElementById('scope').value);
+    }
+
+    function test() {
+      showStatus('Đang thử kết nối…');
+      google.script.run
+        .withSuccessHandler(function (result) { showStatus(result.message, result.ok); })
+        .withFailureHandler(function (e) { showStatus('Không thử được: ' + e.message, false); })
+        .lgTestConnection();
+    }
+
+    function saveMapping() {
+      var mapping = {};
+      document.querySelectorAll('#mapping select').forEach(function (select) {
+        var header = mappingState.headers[Number(select.dataset.index)];
+        if (select.value) mapping[header] = select.value;
+      });
+      showStatus('Đang lưu cách chọn cột…');
+      google.script.run
+        .withSuccessHandler(function () { showStatus('Đã lưu cách chọn cột cho bảng này.', true); })
+        .withFailureHandler(function (e) { showStatus('Không lưu được: ' + e.message, false); })
+        .lgSaveMapping(mapping);
+    }
+
+    load();
+  </script>
+</body>
+</html>

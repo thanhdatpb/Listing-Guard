@@ -130,6 +130,7 @@ class OpenApiIntegrationTest {
                 "/api/v1/variation-checks", "/api/v1/variation-checks/{id}",
                 "/api/v1/personalization-screenings", "/api/v1/personalization-screenings/{id}", "/api/v1/phrase-screenings",
                 "/api/v1/image-checks", "/api/v1/image-checks/{id}",
+                "/api/v1/sheet-checks",
                 "/api/v1/rulesets/{marketplace}/limits", "/api/v1/reports/summary", "/api/v1/capabilities",
                 "/api/v1/input-adapters", "/api/v1/feedback", "/api/v1/feedback/stats", "/api/v1/listing-edits",
                 "/api/v1/review-cases", "/api/v1/review-cases/{id}", "/api/v1/review-cases/{id}/decisions",
@@ -245,6 +246,26 @@ class OpenApiIntegrationTest {
                 "failedRules", "disclaimer", "createdAt", "expiresAt", "findings", "images");
         assertThat(fieldNames(spec.at("/components/schemas/ImageView/properties"))).as("no bytes, no file name")
                 .containsExactlyInAnyOrder("ordinal", "imageHash", "role", "source", "completeness", "failedRules", "metadata", "findings");
+        // sheet checks (ADR-089): one POST, no GET; the bulk check's quota and packs, both 429 answers
+        assertThat(fieldNames(spec.at("/paths/~1api~1v1~1sheet-checks"))).as("write only: no GET").containsExactly("post");
+        assertThat(spec.at("/paths/~1api~1v1~1sheet-checks/post/operationId").asText()).isEqualTo("checkSheet");
+        assertThat(fieldNames(spec.at("/paths/~1api~1v1~1sheet-checks/post/responses")))
+                .containsExactlyInAnyOrder("200", "400", "401", "403", "413", "429");
+        assertThat(fieldNames(spec.at("/paths/~1api~1v1~1sheet-checks/post/responses/429/content/application~1problem+json/examples")))
+                .containsExactlyInAnyOrder("rate-limited", "quota-exceeded");
+        assertThat(spec.at("/paths/~1api~1v1~1sheet-checks/post/requestBody/content/application~1json/schema/$ref").asText())
+                .isEqualTo("#/components/schemas/SheetCheckRequest");
+        assertThat(fieldNames(spec.at("/components/schemas/SheetCheckRequest/properties"))).containsExactlyInAnyOrder(
+                "marketplace", "scope", "columns", "rows", "mapping", "productType");
+        assertThat(fieldNames(spec.at("/components/schemas/SheetCheckResult/properties"))).containsExactlyInAnyOrder(
+                "marketplace", "scope", "rulesetVersion", "trademarkRulesetVersion", "catalogVersion",
+                "trademarkCheckedAt", "disclaimer", "checkedAt", "rows", "skippedFields", "notes", "mapping");
+        assertThat(fieldNames(spec.at("/components/schemas/SheetCheckRow/properties"))).containsExactlyInAnyOrder(
+                "index", "line", "sku", "level", "summary", "findings");
+        assertThat(fieldNames(spec.at("/components/schemas/SheetCheckFinding/properties"))).containsExactlyInAnyOrder(
+                "ruleId", "level", "field", "column", "text", "message", "suggestion");
+        assertThat(fieldNames(spec.at("/components/schemas/SheetCheckColumn/properties"))).containsExactlyInAnyOrder(
+                "header", "target");
         // the new operations name themselves, so the numbered ids of the older ones are as they were (no other endpoint changes)
         assertThat(spec.at("/paths/~1api~1v1~1personalization-screenings/post/operationId").asText()).isEqualTo("screenPersonalization");
         assertThat(spec.at("/paths/~1api~1v1~1personalization-screenings~1{id}/get/operationId").asText())

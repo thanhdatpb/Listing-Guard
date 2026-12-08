@@ -58,7 +58,8 @@ class InputSchemaDocumentTest {
             Map.entry("Trademark checks#1", "TrademarkCheckRequest"),
             Map.entry("Listing edit comparison#1", "ListingEditRequest"),
             Map.entry("Phrase screening#1", "PhraseScreeningRequest"),
-            Map.entry("Phrase screening#2", "PhraseInput"));
+            Map.entry("Phrase screening#2", "PhraseInput"),
+            Map.entry("Sheet checks#1", "SheetCheckRequest"));
 
     /** Definitions the page describes in prose or in the Prices table rather than in a field table. */
     private static final Set<String> PROSE_DEFINITIONS = Set.of(
@@ -76,7 +77,8 @@ class InputSchemaDocumentTest {
             "personalization-order", "PersonalizationScreeningRequest",
             "image-metadata", "ImageCheckMetadata",
             "listing-edit-example", "ListingEditRequest",
-            "phrase-screening-example", "PhraseScreeningRequest");
+            "phrase-screening-example", "PhraseScreeningRequest",
+            "sheet-check-example", "SheetCheckRequest");
 
     private record Table(String key, Map<String, String> typesByField) {
     }
