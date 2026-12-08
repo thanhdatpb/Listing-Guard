@@ -26,9 +26,10 @@ import org.junit.jupiter.api.Test;
  * {@code eval/listing/trademark/fp1.tsv} with the invented catalog below. Everything is invented. The report is
  * written to {@code target/fp1-measure.md}.
  *
- * <p>Before is the ruleset main serves as the noise variant ({@code trademark-risk-2026-12b}); after is the new
- * {@code trademark-risk-2026-12c}. Both run with the same invented common-word list, so the difference is the rule,
- * not the list. The hard gate: a real-risk case caught before (HIGH or MEDIUM) is still caught after.
+ * <p>Before is the ruleset main serves as the noise variant ({@code trademark-risk-2026-12b}) with the watchlist as main
+ * knows it (no safe contexts); after is the new {@code trademark-risk-2026-12c} with the safe contexts of the set. Both
+ * run with the same invented common-word list, so the difference is the change, not the list. The hard gate: a real-risk
+ * case caught before (HIGH or MEDIUM) is still caught after.
  */
 class Fp1MeasureTest {
 
@@ -124,14 +125,20 @@ class Fp1MeasureTest {
             Set<Integer> project = dash(c[7]) == null ? Set.of()
                     : java.util.Arrays.stream(c[7].split(",")).map(Integer::valueOf).collect(java.util.stream.Collectors.toSet());
             Watchlist watchlist = dash(c[8]) == null ? Watchlist.EMPTY : new Watchlist(WatchlistSettings.loadClasspath(WatchlistSettings.SHIPPED),
-                    List.of(new WatchlistEntry("w", c[8], List.of(), List.of(), null, null)));
+                    List.of(new WatchlistEntry("w", c[8], List.of(), List.of(), null, null,
+                            dash(c[9]) == null ? List.of() : List.of(dash(c[9]).split(";")),
+                            WatchlistEntry.MatchKind.of(dash(c[10])))));
+            // Before: the same entry as main knows it, without safe contexts (V85 did not exist).
+            Watchlist beforeWatchlist = dash(c[8]) == null ? Watchlist.EMPTY
+                    : new Watchlist(WatchlistSettings.loadClasspath(WatchlistSettings.SHIPPED),
+                            List.of(new WatchlistEntry("w", c[8], List.of(), List.of(), null, null)));
             ListingClasses classes = ListingClasses.resolve(after.noise(), c[2], dash(c[6]), project).orElse(null);
-            String was = level(old.scan(input, watchlist, classes));
+            String was = level(old.scan(input, beforeWatchlist, classes));
             String is = level(now.scan(input, watchlist, classes));
             byGroup.computeIfAbsent(c[1], group -> new Tally()).add(was, is);
             rows.add("| " + c[0] + " | " + c[1] + " | " + was + " | " + is + " |");
-            if (!is.equals(c[9])) {
-                wrong.add(c[0] + ": " + is + " instead of " + c[9]);
+            if (!is.equals(c[11])) {
+                wrong.add(c[0] + ": " + is + " instead of " + c[11]);
             }
             if (c[1].equals("REAL_RISK") && caught(was) && !caught(is)) {
                 lost.add(c[0] + ": " + was + " -> " + is);

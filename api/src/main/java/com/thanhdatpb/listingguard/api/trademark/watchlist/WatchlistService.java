@@ -66,6 +66,9 @@ public class WatchlistService {
                 Map.entry("too-many-words", "Has {0} words after normalization; at most {1} are allowed."),
                 Map.entry("control", "Holds a control character."),
                 Map.entry("too-many-aliases", "Has {0} aliases; at most {1} are allowed."),
+                Map.entry("too-many-safe-contexts", "Has {0} safe-context phrases; at most {1} are allowed."),
+                Map.entry("match-type", "The match type is WORD_BOUNDARY or SUBSTRING."),
+                Map.entry("reason-required", "A reason is required when the safe contexts or match type change."),
                 Map.entry("duplicate", "''{0}'' is the same as {1} after normalization (case, accents and punctuation are ignored)."),
                 Map.entry("class-range", "Nice class {0} is not between 1 and 45."),
                 Map.entry("class-duplicate", "Nice class {0} is listed twice."),
@@ -142,7 +145,7 @@ public class WatchlistService {
 
     public LimitsView limits() {
         return new LimitsView(properties.maxEntries(), properties.maxAliases(), properties.maxTextChars(),
-                properties.maxNoteChars(), properties.maxTokens());
+                properties.maxNoteChars(), properties.maxTokens(), properties.maxSafeContexts());
     }
 
     public WatchlistSettings settings() {
@@ -210,24 +213,54 @@ public class WatchlistService {
             Map<String, StoredEntry> byForm = new HashMap<>();
             existing.forEach(entry -> byForm.put(normalizer.normalizeMark(entry.mark()), entry));
             List<StoredEntry> next = new ArrayList<>();
-            for (EntryInput input : cleaned) {
+            List<SafeChange> changes = new ArrayList<>();
+            for (int i = 0; i < cleaned.size(); i++) {
+                EntryInput input = cleaned.get(i);
                 StoredEntry before = byForm.get(normalizer.normalizeMark(input.mark()));
                 boolean enabled = input.enabled() == null || input.enabled();
+                String matchType = matchType(input);
                 if (before == null) {
-                    next.add(new StoredEntry(UUID.randomUUID(), input.mark(), input.aliases(), input.niceClasses(),
-                            input.serialNumber(), input.note(), enabled, actor, now, actor, now));
-                } else if (sameContent(before, input, enabled)) {
+                    StoredEntry added = new StoredEntry(UUID.randomUUID(), input.mark(), input.aliases(), input.niceClasses(),
+                            input.serialNumber(), input.note(), input.safeContexts(), matchType, enabled, actor, now, actor, now);
+                    next.add(added);
+                    if (!input.safeContexts().isEmpty() || !"WORD_BOUNDARY".equals(matchType)) {
+                        changes.add(new SafeChange(i, added.id(), input.safeContextReason(), input.safeContexts(), matchType));
+                    }
+                } else if (sameContent(before, input, enabled, matchType)) {
                     next.add(before);
                 } else {
                     next.add(new StoredEntry(before.id(), input.mark(), input.aliases(), input.niceClasses(),
-                            input.serialNumber(), input.note(), enabled, before.addedBy(), before.addedAt(), actor, now));
+                            input.serialNumber(), input.note(), input.safeContexts(), matchType, enabled, before.addedBy(),
+                            before.addedAt(), actor, now));
+                    if (!before.safeContexts().equals(input.safeContexts()) || !before.matchType().equals(matchType)) {
+                        changes.add(new SafeChange(i, before.id(), input.safeContextReason(), input.safeContexts(), matchType));
+                    }
                 }
+            }
+            // A safe-context change without a reason is refused, with every missing reason named; nothing is stored.
+            // The reason is checked here, not in validate(), because only the stored list says whether it changed.
+            List<Problem> reasons = new ArrayList<>();
+            for (SafeChange change : changes) {
+                if (change.reason() == null) {
+                    reasons.add(new Problem("entries[" + change.index() + "].safeContextReason", "reason-required", List.of()));
+                }
+            }
+            if (!reasons.isEmpty()) {
+                throw new InvalidWatchlistException(reasons);
             }
             if (!next.equals(existing)) {
                 backing.replace(current + 1, actor, now, next);
+                for (SafeChange change : changes) {
+                    backing.recordSafeContextHistory(change.entryId(), actor, now, change.reason(), change.safeContexts(),
+                            change.matchType());
+                }
             }
             return view(backing);
         });
+    }
+
+    /** One safe-context change of a replacement: the entry it belongs to and the reason the caller gave for it. */
+    private record SafeChange(int index, UUID entryId, String reason, List<String> safeContexts, String matchType) {
     }
 
     /**
@@ -286,8 +319,9 @@ public class WatchlistService {
     }
 
     /**
-     * Trims every value, drops blank aliases, sorts the Nice classes ascending and turns blank optional values into null; dedupes
-     * nothing (a repeated alias or class is a problem the client sees). A null list item stays, so {@link #validate} can name it.
+     * Trims every value, drops blank aliases and blank safe-context phrases, sorts the Nice classes ascending and turns blank
+     * optional values into null; dedupes nothing (a repeated alias or class is a problem the client sees). A null list item
+     * stays, so {@link #validate} can name it. A null match type stays null, so the default applies; a blank reason stays null.
      */
     public static List<EntryInput> clean(List<EntryInput> entries) {
         List<EntryInput> cleaned = new ArrayList<>();
@@ -300,10 +334,16 @@ public class WatchlistService {
             if (entry.aliases() != null) {
                 entry.aliases().stream().filter(Objects::nonNull).map(String::strip).filter(a -> !a.isEmpty()).forEach(aliases::add);
             }
+            List<String> safeContexts = new ArrayList<>();
+            if (entry.safeContexts() != null) {
+                entry.safeContexts().stream().filter(Objects::nonNull).map(String::strip).filter(a -> !a.isEmpty())
+                        .forEach(safeContexts::add);
+            }
             List<Integer> classes = entry.niceClasses() == null ? List.of()
                     : entry.niceClasses().stream().filter(Objects::nonNull).sorted().toList();
             cleaned.add(new EntryInput(entry.mark() == null ? "" : entry.mark().strip(), aliases, classes,
-                    blankToNull(entry.serialNumber()), blankToNull(entry.note()), entry.enabled()));
+                    blankToNull(entry.serialNumber()), blankToNull(entry.note()), entry.enabled(), safeContexts,
+                    blankToNull(entry.matchType()), blankToNull(entry.safeContextReason())));
         }
         return cleaned;
     }
@@ -355,8 +395,51 @@ public class WatchlistService {
                     problems.add(new Problem(path + ".note", "control", List.of()));
                 }
             }
+            if (entry.safeContexts().size() > properties.maxSafeContexts()) {
+                problems.add(new Problem(path + ".safeContexts", "too-many-safe-contexts",
+                        List.of(String.valueOf(entry.safeContexts().size()), String.valueOf(properties.maxSafeContexts()))));
+            }
+            Set<String> safeForms = new LinkedHashSet<>();
+            for (int j = 0; j < entry.safeContexts().size(); j++) {
+                String safe = entry.safeContexts().get(j);
+                String safePath = path + ".safeContexts[" + j + "]";
+                if (safe.codePointCount(0, safe.length()) > properties.maxTextChars()) {
+                    problems.add(new Problem(safePath, "too-long", List.of(String.valueOf(properties.maxTextChars()))));
+                } else if (CONTROL.matcher(safe).find()) {
+                    problems.add(new Problem(safePath, "control", List.of()));
+                } else {
+                    String form = normalizer.normalizeMark(safe);
+                    if (form.isEmpty()) {
+                        problems.add(new Problem(safePath, "no-words", List.of()));
+                    } else if (form.split(" ", -1).length > properties.maxTokens()) {
+                        problems.add(new Problem(safePath, "too-many-words",
+                                List.of(String.valueOf(form.split(" ", -1).length), String.valueOf(properties.maxTokens()))));
+                    } else if (!safeForms.add(form)) {
+                        problems.add(new Problem(safePath, "duplicate", List.of(safe, safe)));
+                    }
+                }
+            }
+            if (entry.matchType() != null && matchType(entry) == null) {
+                problems.add(new Problem(path + ".matchType", "match-type", List.of()));
+            }
+            if (entry.safeContextReason() != null) {
+                if (entry.safeContextReason().codePointCount(0, entry.safeContextReason().length()) > 500) {
+                    problems.add(new Problem(path + ".safeContextReason", "too-long", List.of("500")));
+                } else if (CONTROL.matcher(entry.safeContextReason().replace('\n', ' ')).find()) {
+                    problems.add(new Problem(path + ".safeContextReason", "control", List.of()));
+                }
+            }
         }
         return problems;
+    }
+
+    /** The stored match type of a cleaned entry: the value it names, or the default when it names none. Null when it names an unknown one. */
+    private static String matchType(EntryInput entry) {
+        if (entry.matchType() == null) {
+            return "WORD_BOUNDARY";
+        }
+        String value = entry.matchType().strip().toUpperCase(Locale.ROOT);
+        return value.equals("WORD_BOUNDARY") || value.equals("SUBSTRING") ? value : null;
     }
 
     private void text(List<Problem> problems, Map<String, String> forms, String path, String text) {
@@ -399,18 +482,20 @@ public class WatchlistService {
 
     private static EntryView view(StoredEntry entry) {
         return new EntryView(entry.id(), entry.mark(), entry.aliases(), entry.niceClasses(), entry.serialNumber(), entry.note(),
-                entry.enabled(), entry.addedBy(), entry.addedAt(), entry.updatedBy(), entry.updatedAt());
+                entry.enabled(), entry.safeContexts(), entry.matchType(), entry.addedBy(), entry.addedAt(), entry.updatedBy(),
+                entry.updatedAt());
     }
 
     private static WatchlistEntry entry(StoredEntry entry) {
         return new WatchlistEntry(entry.id().toString(), entry.mark(), entry.aliases(), entry.niceClasses(), entry.serialNumber(),
-                entry.note());
+                entry.note(), entry.safeContexts(), WatchlistEntry.MatchKind.of(entry.matchType()));
     }
 
-    private static boolean sameContent(StoredEntry before, EntryInput input, boolean enabled) {
+    private static boolean sameContent(StoredEntry before, EntryInput input, boolean enabled, String matchType) {
         return before.mark().equals(input.mark()) && before.aliases().equals(input.aliases())
                 && before.niceClasses().equals(input.niceClasses()) && Objects.equals(before.serialNumber(), input.serialNumber())
-                && Objects.equals(before.note(), input.note()) && before.enabled() == enabled;
+                && Objects.equals(before.note(), input.note()) && before.safeContexts().equals(input.safeContexts())
+                && before.matchType().equals(matchType) && before.enabled() == enabled;
     }
 
     private static String blankToNull(String value) {

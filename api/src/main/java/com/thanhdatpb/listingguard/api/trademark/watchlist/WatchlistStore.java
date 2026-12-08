@@ -26,14 +26,16 @@ public class WatchlistStore {
     public record Header(long revision, Instant updatedAt, String updatedBy) {
     }
 
-    /** One stored entry. */
+    /** One stored entry. {@code matchType} is {@code WORD_BOUNDARY} or {@code SUBSTRING} (FP-1, V85). */
     public record StoredEntry(UUID id, String mark, List<String> aliases, List<Integer> niceClasses, String serialNumber,
-                              String note, boolean enabled, String addedBy, Instant addedAt, String updatedBy,
-                              Instant updatedAt) {
+                              String note, List<String> safeContexts, String matchType, boolean enabled, String addedBy,
+                              Instant addedAt, String updatedBy, Instant updatedAt) {
 
         public StoredEntry {
             aliases = List.copyOf(aliases);
             niceClasses = List.copyOf(niceClasses);
+            safeContexts = safeContexts == null ? List.of() : List.copyOf(safeContexts);
+            matchType = matchType == null ? "WORD_BOUNDARY" : matchType;
         }
     }
 
@@ -52,14 +54,16 @@ public class WatchlistStore {
     /** Every entry of the client's list, in its order. */
     public List<StoredEntry> entries(UUID clientId) {
         return jdbc.query("""
-                SELECT id, mark, aliases, nice_classes, serial_number, note, enabled, added_by, added_at, updated_by, updated_at
+                SELECT id, mark, aliases, nice_classes, serial_number, note, safe_contexts, match_type, enabled, added_by,
+                    added_at, updated_by, updated_at
                 FROM trademark_watchlist_entry WHERE client_id = ? ORDER BY position""", (rs, i) -> entry(rs), clientId);
     }
 
     /** The enabled entries only, for a scan. */
     public List<StoredEntry> enabledEntries(UUID clientId) {
         return jdbc.query("""
-                SELECT id, mark, aliases, nice_classes, serial_number, note, enabled, added_by, added_at, updated_by, updated_at
+                SELECT id, mark, aliases, nice_classes, serial_number, note, safe_contexts, match_type, enabled, added_by,
+                    added_at, updated_by, updated_at
                 FROM trademark_watchlist_entry WHERE client_id = ? AND enabled ORDER BY position""", (rs, i) -> entry(rs),
                 clientId);
     }
@@ -87,8 +91,8 @@ public class WatchlistStore {
         }
         jdbc.batchUpdate("""
                 INSERT INTO trademark_watchlist_entry (id, client_id, position, mark, aliases, nice_classes, serial_number, note,
-                    enabled, added_by, added_at, updated_by, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", new BatchPreparedStatementSetter() {
+                    safe_contexts, match_type, enabled, added_by, added_at, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", new BatchPreparedStatementSetter() {
             @Override
             public void setValues(PreparedStatement ps, int i) throws SQLException {
                 StoredEntry entry = entries.get(i);
@@ -100,11 +104,13 @@ public class WatchlistStore {
                 ps.setArray(6, ps.getConnection().createArrayOf("integer", entry.niceClasses().toArray()));
                 ps.setString(7, entry.serialNumber());
                 ps.setString(8, entry.note());
-                ps.setBoolean(9, entry.enabled());
-                ps.setString(10, entry.addedBy());
-                ps.setTimestamp(11, Timestamp.from(entry.addedAt()));
-                ps.setString(12, entry.updatedBy());
-                ps.setTimestamp(13, Timestamp.from(entry.updatedAt()));
+                ps.setArray(9, ps.getConnection().createArrayOf("text", entry.safeContexts().toArray()));
+                ps.setString(10, entry.matchType());
+                ps.setBoolean(11, entry.enabled());
+                ps.setString(12, entry.addedBy());
+                ps.setTimestamp(13, Timestamp.from(entry.addedAt()));
+                ps.setString(14, entry.updatedBy());
+                ps.setTimestamp(15, Timestamp.from(entry.updatedAt()));
             }
 
             @Override
@@ -117,8 +123,32 @@ public class WatchlistStore {
     private static StoredEntry entry(ResultSet rs) throws SQLException {
         return new StoredEntry(rs.getObject("id", UUID.class), rs.getString("mark"), strings(rs.getArray("aliases")),
                 integers(rs.getArray("nice_classes")), rs.getString("serial_number"), rs.getString("note"),
+                strings(rs.getArray("safe_contexts")), rs.getString("match_type"),
                 rs.getBoolean("enabled"), rs.getString("added_by"), instant(rs, "added_at"), rs.getString("updated_by"),
                 instant(rs, "updated_at"));
+    }
+
+    /**
+     * One row of the safe-context history (FP-1, V85): who changed the entry's safe contexts or match type, when, and the
+     * reason, which the caller has checked is not blank. {@code projectId} is null for the client's own list. The caller
+     * runs it in the transaction of the replacement.
+     */
+    public static void recordHistory(JdbcTemplate jdbc, UUID clientId, UUID projectId, UUID entryId, String actor, Instant now,
+                                     String reason, List<String> safeContexts, String matchType) {
+        jdbc.update("""
+                INSERT INTO trademark_watchlist_entry_history
+                    (client_id, project_id, entry_id, changed_by, changed_at, reason, safe_contexts, match_type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                ps -> {
+                    ps.setObject(1, clientId);
+                    ps.setObject(2, projectId);
+                    ps.setObject(3, entryId);
+                    ps.setString(4, actor);
+                    ps.setTimestamp(5, Timestamp.from(now));
+                    ps.setString(6, reason);
+                    ps.setArray(7, ps.getConnection().createArrayOf("text", safeContexts.toArray()));
+                    ps.setString(8, matchType);
+                });
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {
@@ -169,6 +199,13 @@ public class WatchlistStore {
             @Override
             public void replace(long revision, String actor, Instant now, List<StoredEntry> entries) {
                 store.replace(clientId, revision, actor, now, entries);
+            }
+
+            @Override
+            public void recordSafeContextHistory(UUID entryId, String actor, Instant now, String reason,
+                                                 List<String> safeContexts, String matchType) {
+                WatchlistStore.recordHistory(store.jdbc, clientId, null, entryId, actor, now, reason, safeContexts,
+                        matchType);
             }
         };
     }

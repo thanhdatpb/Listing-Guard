@@ -2817,6 +2817,11 @@
             "example" : "Brimwick Otters",
             "type" : "string"
           },
+          "matchType" : {
+            "description" : "How a safe-context phrase matches: `WORD_BOUNDARY` or `SUBSTRING`.",
+            "example" : "WORD_BOUNDARY",
+            "type" : "string"
+          },
           "niceClasses" : {
             "items" : {
               "format" : "int32",
@@ -2827,6 +2832,14 @@
           "note" : {
             "example" : "từng bị claim",
             "type" : [ "string", "null" ]
+          },
+          "safeContexts" : {
+            "description" : "Phrases the entry does not apply inside (FP-1, ADR-088): a match that lies inside one is not reported.",
+            "example" : [ "garden party" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "serialNumber" : {
             "example" : "12345678",
@@ -2863,6 +2876,11 @@
             "example" : "Brimwick Otters",
             "type" : "string"
           },
+          "matchType" : {
+            "description" : "How a safe-context phrase matches: `WORD_BOUNDARY` (the phrase occurs as a run of whole words containing the match, the default) or `SUBSTRING` (the phrase occurs as a raw substring of the normalized field containing the match, only when chosen explicitly).",
+            "example" : "WORD_BOUNDARY",
+            "type" : [ "string", "null" ]
+          },
           "niceClasses" : {
             "description" : "Nice classes (1 to 45) the client notes for the mark. Shown in findings; they do not change a level.",
             "example" : [ 25 ],
@@ -2876,6 +2894,19 @@
             "description" : "Why the entry is listed, for example a claim received. Shown in the finding's message.",
             "example" : "từng bị claim",
             "type" : [ "string", "null" ]
+          },
+          "safeContextReason" : {
+            "description" : "Why the safe contexts or match type change (FP-1, ADR-088). Required when they change, and stored with the change in the entry's history; ignored otherwise.",
+            "example" : "cụm này là tên một dòng sản phẩm khác",
+            "type" : [ "string", "null" ]
+          },
+          "safeContexts" : {
+            "description" : "Phrases the entry does not apply inside (FP-1, ADR-088): a match that lies inside one is not reported. Optional; an omitted or empty list clears the stored phrases.",
+            "example" : [ "garden party" ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
           },
           "serialNumber" : {
             "description" : "A USPTO serial number (eight digits), optional. A finding then carries the source id `uspto:<serialNumber>` and its look-up link.",
@@ -2901,6 +2932,12 @@
           "maxNoteChars" : {
             "description" : "Longest note, in characters.",
             "example" : 500,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maxSafeContexts" : {
+            "description" : "Most safe-context phrases of one entry.",
+            "example" : 20,
             "format" : "int32",
             "type" : "integer"
           },

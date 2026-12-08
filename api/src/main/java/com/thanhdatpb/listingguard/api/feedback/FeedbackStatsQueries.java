@@ -46,6 +46,25 @@ public class FeedbackStatsQueries {
     }
 
     /**
+     * False positives of one watchlist entry (FP-1, ADR-088): {@code entryId} is the entry the finding carried when the check
+     * ran (its JSON on the finding, so a later removal or rename changes nothing); {@code mark} is the mark as the finding
+     * reported it. A verdict whose finding is gone (its check expired) cannot be attributed and is not counted here.
+     */
+    public record WatchlistFalsePositiveRow(UUID entryId, String mark, long falsePositives, long verdicts) {
+    }
+
+    /** False positives of one rule, in one pack (FP-1, ADR-088). */
+    public record RuleFalsePositiveRow(String pack, String ruleId, long falsePositives, long verdicts) {
+    }
+
+    /**
+     * False positives of one catalog label (FP-1, ADR-088): {@code mark} is the matched mark the finding reported. A verdict
+     * whose finding is gone (its check expired) cannot be attributed and is not counted here.
+     */
+    public record LabelFalsePositiveRow(String mark, long falsePositives, long verdicts) {
+    }
+
+    /**
      * Verdicts of one reviewer. {@code display} is the account's e-mail or the key's label (or its public key id); it is for the
      * console of the same client only and never leaves through the API.
      */
@@ -112,6 +131,66 @@ public class FeedbackStatsQueries {
                 LIMIT ?""".formatted(where.sql()), args,
                 (rs, i) -> new FalsePositiveRow(rs.getString("pack_id"), rs.getString("rule_id"), rs.getLong("false_positives"),
                         rs.getLong("verdicts"), rs.getLong("distinct_total")));
+    }
+
+    /**
+     * False positives by watchlist entry (FP-1, ADR-088): the entries of the trademark checks whose findings the reviewers
+     * called false positives, most first, then most verdicts, then the mark by code point, so a tie never changes between two
+     * calls. Only verdicts with a false positive are listed; the entry is the one the finding carried when the check ran.
+     * The cast on the mark is needed: PostgreSQL does not accept {@code ->>} with a collation in a grouped query.
+     */
+    public List<WatchlistFalsePositiveRow> falsePositivesByWatchlist(Scope scope) {
+        Clause where = verdictClause(scope);
+        return query("""
+                SELECT (f.watchlist_entry ->> 'id')::uuid AS entry_id, f.watchlist_entry ->> 'mark' AS mark,
+                       count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') AS false_positives, count(*) AS verdicts
+                FROM finding_verdict v
+                JOIN trademark_check_finding f ON f.check_id = v.check_id AND f.position = v.finding_position
+                WHERE %s AND v.pack_id = 'trademark-risk' AND v.source = 'WATCHLIST'
+                GROUP BY (f.watchlist_entry ->> 'id')::uuid, f.watchlist_entry ->> 'mark'
+                HAVING count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') > 0
+                ORDER BY false_positives DESC, verdicts DESC, (f.watchlist_entry ->> 'mark')::text COLLATE "C\"""".formatted(where.sql()), where.args(),
+                (rs, i) -> new WatchlistFalsePositiveRow(rs.getObject("entry_id", UUID.class), rs.getString("mark"),
+                        rs.getLong("false_positives"), rs.getLong("verdicts")));
+    }
+
+    /**
+     * False positives by rule (FP-1, ADR-088): every rule of the trademark and listing packs the reviewers called a false
+     * positive, most first, then most verdicts, then pack and rule id by code point. No finding is joined, so a verdict whose
+     * finding is gone still counts here.
+     */
+    public List<RuleFalsePositiveRow> falsePositivesByRule(Scope scope) {
+        Clause where = verdictClause(scope);
+        return query("""
+                SELECT v.pack_id, v.rule_id,
+                       count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') AS false_positives, count(*) AS verdicts
+                FROM finding_verdict v
+                WHERE %s AND v.pack_id IN ('trademark-risk', 'listing-rules') AND v.source = 'RULE'
+                GROUP BY v.pack_id, v.rule_id
+                HAVING count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') > 0
+                ORDER BY false_positives DESC, verdicts DESC, v.pack_id COLLATE "C", v.rule_id COLLATE "C\""""
+                .formatted(where.sql()), where.args(),
+                (rs, i) -> new RuleFalsePositiveRow(rs.getString("pack_id"), rs.getString("rule_id"),
+                        rs.getLong("false_positives"), rs.getLong("verdicts")));
+    }
+
+    /**
+     * False positives by catalog label (FP-1, ADR-088): the matched marks of the trademark checks whose findings the reviewers
+     * called false positives, most first, then most verdicts, then the mark by code point.
+     */
+    public List<LabelFalsePositiveRow> falsePositivesByLabel(Scope scope) {
+        Clause where = verdictClause(scope);
+        return query("""
+                SELECT f.matched_mark AS mark,
+                       count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') AS false_positives, count(*) AS verdicts
+                FROM finding_verdict v
+                JOIN trademark_check_finding f ON f.check_id = v.check_id AND f.position = v.finding_position
+                WHERE %s AND v.pack_id = 'trademark-risk' AND v.source = 'CATALOG'
+                GROUP BY f.matched_mark
+                HAVING count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') > 0
+                ORDER BY false_positives DESC, verdicts DESC, f.matched_mark COLLATE "C\"""".formatted(where.sql()), where.args(),
+                (rs, i) -> new LabelFalsePositiveRow(rs.getString("mark"), rs.getLong("false_positives"),
+                        rs.getLong("verdicts")));
     }
 
     /** One row per reviewer, most verdicts first, then the reviewer's id by code point. */

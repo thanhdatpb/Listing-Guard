@@ -24,6 +24,13 @@ public interface WatchlistBacking {
 
     void replace(long revision, String actor, Instant now, List<StoredEntry> entries);
 
+    /**
+     * Records a safe-context change of one entry (FP-1, V85): who changed it, when, and the required reason. The caller
+     * runs it in the transaction of the replacement, after {@link #replace}.
+     */
+    void recordSafeContextHistory(UUID entryId, String actor, Instant now, String reason, List<String> safeContexts,
+                                  String matchType);
+
     /** The lists of the projects of a client (ADR-066), implemented by the projects' own store; absent while the projects are off. */
     interface Projects {
 
