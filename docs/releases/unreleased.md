@@ -6,6 +6,27 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Trademark risk scorer v0 in shadow mode (PHASE-1 step 6, ADR-092)
+
+The scorer computes a weighted 0–100 score for every catalog finding from the hand-set weights of the new
+ruleset `trademark-risk-2026-12d` (a copy of 12c plus a `risk_scorer` section; every weight
+`source: unverified`; bands ≥70 HIGH, 40–69 MEDIUM, 10–39 LOW, <10 INFO), and records the score, the proposed
+level and the top three reasons in the finding's evidence — while the reported level stays unchanged. v0 only
+lowers (the proposed level is the lower of the ruleset level and the band level); a watchlist finding is never
+scored and `brand` / `shop_name` is never lowered. The flag `listing-guard.trademark.risk-scorer.enabled` is
+off by default: on, 12d is served and the fingerprint gains a `risk_scorer_version=risk-scorer-0` line; off,
+the fingerprint is byte-identical to before. Turning it on needs the common-word list loaded first, like noise
+reduction. Per-mark features read the distinctiveness signals the catalog already carries (plus status and Nice
+classes); the step-3 `tm_*` bundle plugs in through an optional, null-safe lookup, and word frequency,
+disclaimed words and the Supplemental Register stay neutral in v0 until steps 4–5 calibrate them. No migration,
+no change to `/api/v1` (the score is not yet readable through the API — that needs additive columns, the
+OpenAPI refresh and the SDK model), no change to the rulesets already published. Measured on the synthetic
+`fp1.tsv` set only: real-risk recall 12/13 before and after, harmless listings at HIGH/MEDIUM 8/15 → 3/15,
+gate recall 10/10 and no REAL_RISK proposed below MEDIUM in the shadow comparison
+(`eval/listing/trademark/shadow-synthetic/`). The release gate for leaving shadow mode is ADR-092 §7,
+measured on the locked test split with a real labelled file and the real catalog — not on this set. See
+[the shadow-mode doc](../risk-scorer-shadow.md).
+
 ## Trademark risk scorer and enriched catalog (PHASE-1 step 2, ADR-092)
 
 Docs only, no code, no migration. [ADR-092](../adr/ADR-092-trademark-risk-scorer-and-enriched-catalog.md)

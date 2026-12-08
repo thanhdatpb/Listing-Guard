@@ -104,6 +104,8 @@ public final class TrademarkRulesetLoader {
 
         NoiseReduction noise = parseNoiseReduction(root.optionalSection("noise_reduction"), normalizer);
 
+        RiskScorerConfig riskScorer = parseRiskScorer(root.optionalSection("risk_scorer"));
+
         Section calibration = root.optionalSection("catalog_calibration");
         TrademarkRuleset.CatalogCalibration caps = null;
         if (calibration != null) {
@@ -126,7 +128,98 @@ public final class TrademarkRulesetLoader {
 
         return new TrademarkRuleset(packId, version, checkedAt, sha256(text), disclaimer, normalization, matching,
                 lexicon, order, exact, phrase, fuzzy, geo, colorContains, pureColor, productClasses, genericWords,
-                sourceLinks, caps, noise);
+                sourceLinks, caps, noise, riskScorer);
+    }
+
+    /**
+     * The optional {@code risk_scorer} section (ADR-092 §3). A ruleset without it never scores. The weights are
+     * hand-set and unverified; the loader only checks their shape: thresholds strictly falling, every weight
+     * 0–30, and the highest achievable score at most 100, so the 0–100 bands always mean something.
+     */
+    private static RiskScorerConfig parseRiskScorer(Section section) {
+        if (section == null) {
+            return null;
+        }
+        parseSource(section.section("source"));
+        String version = section.text("version");
+        if (!version.matches("[a-z0-9][a-z0-9._-]{0,63}")) {
+            throw new TrademarkRulesetException(section.path() + ".version must match [a-z0-9][a-z0-9._-]{0,63}, got '"
+                    + version + "'");
+        }
+        Section thresholds = section.section("thresholds");
+        int high = thresholds.integer("high", 1, 99);
+        int medium = thresholds.integer("medium", 1, 99);
+        int low = thresholds.integer("low", 1, 99);
+        if (high <= medium || medium <= low) {
+            throw new TrademarkRulesetException(thresholds.path()
+                    + " must fall strictly: high > medium > low, got " + high + " / " + medium + " / " + low);
+        }
+        thresholds.finish();
+        Section weights = section.section("weights");
+        RiskScorerConfig.Weights parsed = new RiskScorerConfig.Weights(
+                banded(weights.section("same_mark_count"), "one", "few", "many", "crowded",
+                        RiskScorerConfig.Weights.SameMarkCount::new),
+                banded(weights.section("owner_count"), "one", "two", "few", "many",
+                        RiskScorerConfig.Weights.OwnerCount::new),
+                banded(weights.section("dictionary_word"), "not_word", "word",
+                        RiskScorerConfig.Weights.DictionaryWord::new),
+                banded(weights.section("mark_kind"), "standard_character", "words_with_design", "other",
+                        RiskScorerConfig.Weights.MarkKind::new),
+                banded(weights.section("status"), "registered", "pending",
+                        RiskScorerConfig.Weights.Status::new),
+                banded(weights.section("field"), "title", "brand_or_shop", "other",
+                        RiskScorerConfig.Weights.Field::new),
+                weights.integer("title_start", 0, 30),
+                weights.integer("all_caps", 0, 30),
+                weights.integer("multi_word", 0, 30),
+                weights.integer("not_next_to_product_word", 0, 30),
+                weights.integer("inspired_style_dupe", 0, 30),
+                weights.integer("goods_overlap", 0, 30));
+        weights.finish();
+        section.finish();
+        RiskScorerConfig config = new RiskScorerConfig(version,
+                new RiskScorerConfig.Thresholds(high, medium, low), parsed);
+        if (config.maxScore() > 100) {
+            throw new TrademarkRulesetException(section.path() + ".weights add up to a highest score of "
+                    + config.maxScore() + ", over the 0–100 scale");
+        }
+        return config;
+    }
+
+    /** A four-band weight group (highest band first). */
+    private interface FourBand<T> {
+        T of(int first, int second, int third, int fourth);
+    }
+
+    private static <T> T banded(Section section, String first, String second, String third, String fourth,
+                                FourBand<T> build) {
+        T value = build.of(section.integer(first, 0, 30), section.integer(second, 0, 30),
+                section.integer(third, 0, 30), section.integer(fourth, 0, 30));
+        section.finish();
+        return value;
+    }
+
+    /** A two-band weight group (highest band first). */
+    private interface TwoBand<T> {
+        T of(int first, int second);
+    }
+
+    private static <T> T banded(Section section, String first, String second, TwoBand<T> build) {
+        T value = build.of(section.integer(first, 0, 30), section.integer(second, 0, 30));
+        section.finish();
+        return value;
+    }
+
+    /** A three-band weight group (highest band first). */
+    private interface ThreeBand<T> {
+        T of(int first, int second, int third);
+    }
+
+    private static <T> T banded(Section section, String first, String second, String third, ThreeBand<T> build) {
+        T value = build.of(section.integer(first, 0, 30), section.integer(second, 0, 30),
+                section.integer(third, 0, 30));
+        section.finish();
+        return value;
     }
 
     private static NoiseReduction parseNoiseReduction(Section section, TextNormalizer normalizer) {

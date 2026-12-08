@@ -25,18 +25,41 @@ import java.util.List;
  * @param sourceLinks        public look-up addresses of the source records, only for a source the ruleset has a
  *                           template for; empty otherwise
  * @param watchlist          the client's watchlist entry the finding comes from (ADR-031); null for any other finding
+ * @param riskScore          the risk scorer's 0–100 score (ADR-092, PHASE-1 step 6); null when the scorer flag is
+ *                           off or the finding was not scored (watchlist and context findings are never scored)
+ * @param proposedLevel      the level the score proposes, after the only-lowers rule and the hard floors; null
+ *                           when the finding was not scored
+ * @param riskReasons        the three features that contributed the most to the score, most first, as
+ *                           {@code name=value (+points)}; null when the finding was not scored
+ * @param riskMissingFeatures the scored features the scorer had no data for; null when the finding was not scored
  */
 public record Evidence(String field, int start, int end, String snippet, String normalizedToken, String matchedMark,
                        MatchType matchType, Double score, String catalogVersion, String ruleId,
                        boolean insideColorPhrase, List<String> otherRuleIds, List<String> sourceIds,
                        List<RiskAdjustment> riskAdjustments, List<SourceLink> sourceLinks, WatchlistMatch watchlist,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Long ownerCountSameMark) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Long ownerCountSameMark,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Integer riskScore,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) RiskScore.Level proposedLevel,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<String> riskReasons,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<String> riskMissingFeatures) {
 
     public Evidence {
         otherRuleIds = List.copyOf(otherRuleIds);
         sourceIds = List.copyOf(sourceIds);
         riskAdjustments = List.copyOf(riskAdjustments);
         sourceLinks = List.copyOf(sourceLinks);
+        riskReasons = riskReasons == null ? null : List.copyOf(riskReasons);
+        riskMissingFeatures = riskMissingFeatures == null ? null : List.copyOf(riskMissingFeatures);
+    }
+
+    public Evidence(String field, int start, int end, String snippet, String normalizedToken, String matchedMark,
+                    MatchType matchType, Double score, String catalogVersion, String ruleId,
+                    boolean insideColorPhrase, List<String> otherRuleIds, List<String> sourceIds,
+                    List<RiskAdjustment> riskAdjustments, List<SourceLink> sourceLinks, WatchlistMatch watchlist,
+                    Long ownerCountSameMark) {
+        this(field, start, end, snippet, normalizedToken, matchedMark, matchType, score, catalogVersion, ruleId,
+                insideColorPhrase, otherRuleIds, sourceIds, riskAdjustments, sourceLinks, watchlist, ownerCountSameMark,
+                null, null, null, null);
     }
 
     public Evidence(String field, int start, int end, String snippet, String normalizedToken, String matchedMark,

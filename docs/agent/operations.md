@@ -42,6 +42,15 @@ docker compose run --rm eval-listing [--update-baseline]          # eval/listing
 ./mvnw -B -pl api -am test -Dtest=ListingEvalGateTest -Dsurefire.failIfNoSpecifiedTests=false [-Deval.listing.update=true]
 ```
 
+Risk scorer shadow comparison (ADR-092, `docs/risk-scorer-shadow.md`; the script is on the step-5 branch until PR #232 merges):
+
+```bash
+python3 scripts/baseline-measure.py --labelled <labelled.tsv> --findings <findings.tsv> \
+  --out <directory> --mode shadow [--split-manifest <split-manifest.json>] [--synthetic]
+# synthetic example: the inputs of eval/listing/trademark/shadow-synthetic/; regenerating from them is byte-identical
+# the flag itself is LISTING_GUARD_TRADEMARK_RISK_SCORER_ENABLED (off by default); on serves trademark-risk-2026-12d
+```
+
 POD print profiles (ADR-048, `docs/implementation/pod-readiness.md`; reads a CSV exported from the blank management system and the
 released profiles, writes only new `pod/<id>-v<n>.json` files; no database access, no network):
 

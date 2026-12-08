@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.trademark;
 
 import com.thanhdatpb.listingguard.api.ruleset.RulesetVersion;
 import com.thanhdatpb.listingguard.api.ruleset.RulesetVersionRepository;
+import com.thanhdatpb.listingguard.trademark.RiskScorer;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetException;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
@@ -32,6 +33,7 @@ public class TrademarkRulesets implements SmartInitializingSingleton {
     static final String SOURCE = "internal heuristics, unverified (ADR-009)";
 
     private final TrademarkProperties properties;
+    private final TrademarkRiskScorerProperties riskScorer;
     private final TrademarkRuleset ruleset;
     private final RulesetVersionRepository versions;
     private final TransactionTemplate transactions;
@@ -41,17 +43,33 @@ public class TrademarkRulesets implements SmartInitializingSingleton {
     /** Without noise reduction (ADR-082): the configured ruleset, and no word list is read. */
     public TrademarkRulesets(TrademarkProperties properties, ResourceLoader resources,
                              RulesetVersionRepository versions, TransactionTemplate transactions) {
-        this(properties, TrademarkNoiseProperties.OFF, null, resources, versions, transactions);
+        this(properties, TrademarkNoiseProperties.OFF, null, TrademarkRiskScorerProperties.OFF, resources, versions,
+                transactions);
+    }
+
+    /** Without the risk scorer (ADR-092): the noise flag decides, as before. */
+    public TrademarkRulesets(TrademarkProperties properties, TrademarkNoiseProperties noise, CommonWordList commonWords,
+                             ResourceLoader resources, RulesetVersionRepository versions, TransactionTemplate transactions) {
+        this(properties, noise, commonWords, TrademarkRiskScorerProperties.OFF, resources, versions, transactions);
     }
 
     @Autowired
     public TrademarkRulesets(TrademarkProperties properties, TrademarkNoiseProperties noise, CommonWordList commonWords,
-                             ResourceLoader resources, RulesetVersionRepository versions, TransactionTemplate transactions) {
+                             TrademarkRiskScorerProperties riskScorer, ResourceLoader resources,
+                             RulesetVersionRepository versions, TransactionTemplate transactions) {
         this.properties = properties;
+        this.riskScorer = riskScorer;
         this.versions = versions;
         this.transactions = transactions;
-        TrademarkRuleset loaded = read(resources, noise.enabled() ? noise.ruleset() : properties.ruleset());
-        this.ruleset = noise.enabled() ? withCommonWords(loaded, commonWords) : loaded;
+        String location = riskScorer.enabled() ? riskScorer.ruleset()
+                : noise.enabled() ? noise.ruleset() : properties.ruleset();
+        TrademarkRuleset loaded = read(resources, location);
+        // 12d carries the noise section too, so either switch serves a ruleset that names the word list
+        this.ruleset = noise.enabled() || riskScorer.enabled()
+                ? withCommonWords(loaded, commonWords, riskScorer.enabled()
+                        ? "listing-guard.trademark.risk-scorer.enabled"
+                        : "listing-guard.trademark.noise-reduction.enabled")
+                : loaded;
     }
 
     static TrademarkRuleset read(ResourceLoader resources, String location) {
@@ -65,15 +83,29 @@ public class TrademarkRulesets implements SmartInitializingSingleton {
     }
 
     /** Noise reduction never runs by halves: without exactly the list the ruleset names, the application does not start. */
-    private static TrademarkRuleset withCommonWords(TrademarkRuleset loaded, CommonWordList commonWords) {
+    private static TrademarkRuleset withCommonWords(TrademarkRuleset loaded, CommonWordList commonWords,
+                                                   String enabledSwitch) {
         String listVersion = loaded.noise().listVersion();
         Set<String> words = loaded.noise().declared() ? commonWords.stored(listVersion) : Set.of();
         try {
             return loaded.withCommonWords(words);
         } catch (TrademarkRulesetException e) {
-            throw new IllegalStateException("listing-guard.trademark.noise-reduction.enabled is true, but " + e.getMessage()
-                    + (loaded.noise().declared() ? ". Load the list with the noise reduction off: admin catalog common-words <file>" : ""), e);
+            throw new IllegalStateException(enabledSwitch + " is true, but " + e.getMessage()
+                    + (loaded.noise().declared() ? ". Load the list with the switch off: admin catalog common-words <file>" : ""), e);
         }
+    }
+
+    /**
+     * The risk scorer v0 for the served ruleset, or null when the flag is off (ADR-092 §4): shadow mode is off
+     * by default, and a ruleset without a {@code risk_scorer} section never scores even when the flag is on.
+     * The step-3 data-bundle lookup is null until the {@code tm_*} tables exist: the scorer then reads the
+     * distinctiveness signals the catalog already carries, and every bundle-only feature is neutral.
+     */
+    public RiskScorer riskScorer() {
+        if (!riskScorer.enabled() || ruleset.riskScorer() == null) {
+            return null;
+        }
+        return new RiskScorer(ruleset.riskScorer(), null);
     }
 
     @Override

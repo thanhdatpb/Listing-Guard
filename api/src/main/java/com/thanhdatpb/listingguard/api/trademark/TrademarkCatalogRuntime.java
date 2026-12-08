@@ -256,7 +256,7 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         long id = ((Number) row.get("id")).longValue();
         PostgresTrademarkCatalog catalog = new PostgresTrademarkCatalog(jdbc, transactions, id, version,
                 "jsonl-2".equals(row.get("format_version")));
-        Ready ready = new Ready(new TrademarkScanner(rulesets.ruleset(), catalog), id, version,
+        Ready ready = new Ready(new TrademarkScanner(rulesets.ruleset(), catalog, rulesets.riskScorer()), id, version,
                 ((String) row.get("file_sha256")).trim(), postgresMajor(), trigramVersion());
         return new Snapshot(new Status(State.READY, version), ready, activationId);
     }

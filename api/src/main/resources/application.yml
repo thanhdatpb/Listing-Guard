@@ -335,6 +335,14 @@ listing-guard:
     # (scripts/build-common-words.py, then `admin catalog common-words <file>` with this switch off). Measure before you turn it on (docs/trademark-noise-reduction.md).
     noise-reduction:
       enabled: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:false}
+    # ADR-092 §4 (PHASE-1 step 6): the risk scorer v0 in shadow mode. Off by default. On, the ruleset
+    # trademark-risk-2026-12d is served instead of `ruleset` above (or of the noise ruleset), and every catalog
+    # finding carries its score, proposed level and top three reasons in evidence while the reported level stays
+    # unchanged. 12d carries the noise section too, so turning this on needs the common word list loaded first,
+    # exactly like noise reduction, or the application does not start. Do not turn the proposed level on: v0 is
+    # shadow mode only, and the release gate of ADR-092 §7 decides when it may leave it.
+    risk-scorer:
+      enabled: ${LISTING_GUARD_TRADEMARK_RISK_SCORER_ENABLED:false}
     watchlist:
       # Each client's own list of marks (ADR-031), scanned by every trademark check next to the catalog. The settings file holds
       # the minimum level of a watchlist finding (HIGH) and its messages; it is versioned and immutable like a ruleset. Point this

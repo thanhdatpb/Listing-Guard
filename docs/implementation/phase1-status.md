@@ -46,7 +46,7 @@ explainable risk score without losing real risk", steps 0–6, one PR per step).
 | 3 | Catalog enrichment (statement / design_search / event / prior_mark / classification + lookups) | Not started (adjacent work exists, see below) |
 | 4 | Labelling kit for real listings + Cohen's kappa + locked 30% test / 70% tuning split | Partly done (synthetic eval only; no real-listing kit, no kappa, no split) |
 | 5 | Baseline measurement | Partly done (synthetic baseline exists; no risk-scorer baseline) |
-| 6 | Risk scorer v0 in shadow mode (flag off by default) | Not started |
+| 6 | Risk scorer v0 in shadow mode (flag off by default) | **Done** — scorer, ruleset 12d, shadow evidence and measurement (see below) |
 
 Hard gates from the plan are already the repo's standing rules and need no new work to state:
 watchlist stays HIGH (ADR-031; ADR-082 §1; ADR-088 §2), brand/`shop_name` is never lowered
@@ -188,24 +188,38 @@ What exists:
   is updated only when precision rises, with a reason (ADR-088 §5 applied this: the
   FP-1b baseline was not updated because gate precision did not change).
 
-What does **not** exist: any baseline for a risk scorer (there is no scorer yet), and no
-baseline measured on real listings or on the real catalog — every number above is synthetic
-or DEMO-catalog. Step 5 must define the scorer's baseline metrics and the dataset they are
-measured on; the harness and the "never lower the gate" rule already exist to hold it.
+What does **not** exist: any baseline measured on real listings or on the real catalog — every number above
+is synthetic or DEMO-catalog. Step 5 must define the scorer's baseline metrics and the dataset they are
+measured on; the harness and the "never lower the gate" rule already exist to hold it. (A scorer now exists:
+step 6 added the shadow scorer and a synthetic shadow baseline — see Step 6 below — but no real baseline.)
 
-## Step 6 — Risk scorer v0 in shadow mode: not started
+## Step 6 — Risk scorer v0 in shadow mode: done
 
-- No scorer, no shadow-mode flag, no score/proposed-level/reasons in any evidence DTO.
-  The plan's shape (flag off by default, score + proposed level + top 3 reasons in
-  evidence, level unchanged) has no implementation to extend.
-- The closest patterns, for the design to copy: the flag-off-by-default convention used
-  across the repo (noise reduction, LLM judge, image checks, phrase screening, workspace
-  parts — all off by default with a named setting); ADR-079 §7's weekly shadow mode for
-  reverse matching (design only, no code); and the evidence model of `TrademarkFinding`
-  (bounded evidence, `riskAdjustments` with reason/from/to/note, ADR-009 A5).
-- Note the plan's "shadow first" is also the repo's established way of introducing a new
-  signal: ADR-079 §7 requires two consecutive weeks with no divergence before a client
-  is switched on, by an admin action. Step 6 should say whether it adopts that bar.
+- The scorer (`trademark-scanner`: `RiskScorer`, `RiskScore`) computes a weighted 0–100 score per catalog
+  finding from the hand-set weights of the new ruleset `trademark-risk-2026-12d` (a copy of 12c plus a
+  `risk_scorer` section; every weight `source: unverified`; max score exactly 100; bands ≥70 HIGH, 40–69
+  MEDIUM, 10–39 LOW, <10 INFO). v0 only lowers (`min` of the ruleset level and the band level); a watchlist
+  finding is never scored and `brand` / `shop_name` is never lowered. The score, proposed level and top three
+  reasons are recorded in evidence (`Evidence.riskScore`, `proposedLevel`, `riskReasons`,
+  `riskMissingFeatures`) while the reported level is unchanged.
+- Flag `listing-guard.trademark.risk-scorer.enabled`, off by default: on it serves 12d (which carries the
+  noise section, so the common-word list must be loaded first, like noise reduction) and the fingerprint gains
+  a `risk_scorer_version=risk-scorer-0` line; off, the fingerprint is byte-identical to before step 6.
+- The step-3 `tm_*` tables are not on `main` and no step-3 code was copied: per-mark features read
+  `DistinctivenessSignals` (plus status and Nice classes) as on `main` today, the bundle plugs in through the
+  optional, null-safe `EnrichedMarkSignals` lookup, and word frequency, disclaimed words and the Supplemental
+  Register stay neutral in v0 until steps 4–5 calibrate them.
+- Measurement is synthetic only: `RiskScorerMeasureTest` on `fp1.tsv` (real-risk recall 12/13 before and
+  after, harmless at HIGH/MEDIUM 8/15 → 3/15, no REAL_RISK proposed below MEDIUM) and the step-5 script in
+  shadow mode on `eval/listing/trademark/shadow-synthetic/` (gate recall 10/10 → 10/10, real recall 12/12 →
+  12/12, HARMLESS at HIGH/MEDIUM 8/11 → 3/11, warnings per 100 listings 86.96 → 65.22). See
+  [the shadow-mode doc](../risk-scorer-shadow.md). The release gate of ADR-092 §7 is still to be measured on
+  the locked test split with a real labelled file and the real catalog; the score is not yet readable through
+  `/api/v1` (that needs additive columns, the OpenAPI refresh and the SDK model — a follow-up, no migration in
+  this step). The two-clean-weeks bar of ADR-079 §7 is Tran's call when the scorer leaves shadow mode.
+- Tests run here: the trademark-scanner suite via the JUnit Platform Console (Maven Central is blocked in
+  this VM, so `./mvnw verify` could not run; CI must run it). The API wiring (flag, ruleset serving,
+  fingerprint) was not compiled here — no Spring jars are available in this VM — and CI must verify it.
 
 ## What FP-1b already covers (do not duplicate in phase 1)
 
@@ -333,6 +347,7 @@ threshold "more than 3" vs "3 or more"; whether to enable pack 12c on the demo V
    70/30 split; reuse the synthetic harness, do not commit real listings or marks.
 5. Step 5: define the scorer's baseline metrics on top of `ListingEvalGateTest` /
    `baseline.json`; keep the "never lower the gate" rule.
-6. Step 6: scorer v0 in shadow mode, flag off by default, score + proposed level + top
-   3 reasons in evidence, level unchanged; decide whether to adopt ADR-079 §7's
-   two-clean-weeks bar.
+6. Step 6 is done (scorer v0 in shadow mode, flag off by default, score + proposed level + top 3 reasons in
+   evidence, level unchanged). What is left is the release gate of ADR-092 §7 on the locked test split with a
+   real labelled file and the real catalog, Tran's call on the two-clean-weeks bar of ADR-079 §7, and the
+   `/api/v1` surfacing of the score (additive columns, OpenAPI refresh, SDK model).

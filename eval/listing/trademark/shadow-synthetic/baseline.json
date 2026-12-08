@@ -1,0 +1,86 @@
+{
+  "format": "listing-guard/trademark-baseline/v1",
+  "inputs": {
+    "findings": {
+      "name": "findings.tsv",
+      "sha256": "c1326f4d4ce49d903c721e7eafd2a8e4b9a6357e061be7f90966ab98483eb469"
+    },
+    "labelled": {
+      "name": "labelled.tsv",
+      "sha256": "93247e26656d82d0799164f401e715f33cbd18c3675f2b7adb63a7deb85f5145"
+    }
+  },
+  "mode": "shadow",
+  "split": null,
+  "synthetic": true,
+  "variants": {
+    "first": {
+      "catalog_version": "invented",
+      "metrics": {
+        "decided_rows": 23,
+        "gate_caught": 10,
+        "gate_recall": 1.0,
+        "gate_rows": 10,
+        "harmless_high_medium_listings": 8,
+        "harmless_high_medium_rows": 8,
+        "harmless_high_medium_share": 0.7273,
+        "harmless_listings": 11,
+        "harmless_rows": 11,
+        "high_precision": 0.7692,
+        "high_rows": 13,
+        "levels": {
+          "HIGH": 13,
+          "INFO": 3,
+          "LOW": 0,
+          "MEDIUM": 7,
+          "NONE": 0
+        },
+        "listings": 23,
+        "real_below_medium": 0,
+        "real_caught": 12,
+        "real_recall": 1.0,
+        "real_risk_rows": 12,
+        "rows": 23,
+        "unlabelled_rows": 0,
+        "unsure_rows": 0,
+        "warnings_per_100_listings": 86.9565
+      },
+      "name": "baseline",
+      "ruleset_version": "trademark-risk-2026-12c"
+    },
+    "second": {
+      "catalog_version": "invented",
+      "metrics": {
+        "decided_rows": 23,
+        "gate_caught": 10,
+        "gate_recall": 1.0,
+        "gate_rows": 10,
+        "harmless_high_medium_listings": 3,
+        "harmless_high_medium_rows": 3,
+        "harmless_high_medium_share": 0.2727,
+        "harmless_listings": 11,
+        "harmless_rows": 11,
+        "high_precision": 0.7692,
+        "high_rows": 13,
+        "levels": {
+          "HIGH": 13,
+          "INFO": 8,
+          "LOW": 0,
+          "MEDIUM": 2,
+          "NONE": 0
+        },
+        "listings": 23,
+        "real_below_medium": 0,
+        "real_caught": 12,
+        "real_recall": 1.0,
+        "real_risk_rows": 12,
+        "rows": 23,
+        "unlabelled_rows": 0,
+        "unsure_rows": 0,
+        "warnings_per_100_listings": 65.2174
+      },
+      "name": "shadow",
+      "ruleset_version": "trademark-risk-2026-12d"
+    }
+  }
+}

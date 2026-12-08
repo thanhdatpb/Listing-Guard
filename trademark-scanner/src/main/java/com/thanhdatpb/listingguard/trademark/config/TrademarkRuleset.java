@@ -25,6 +25,8 @@ import java.util.regex.Pattern;
  * @param productClasses the optional {@code product_classes} section; {@link ProductClasses#NONE} when absent
  * @param genericWords   the optional {@code generic_words} section; {@link GenericWords#NONE} when absent
  * @param sourceLinks    the optional {@code source_links} section; {@link SourceLinks#NONE} when absent
+ * @param riskScorer     the optional {@code risk_scorer} section (ADR-092 §3); null when the ruleset has none, and
+ *                       then no score is ever computed for it
  */
 public record TrademarkRuleset(
         String packId,
@@ -44,7 +46,8 @@ public record TrademarkRuleset(
         PureColor pureColor,
         ProductClasses productClasses,
         GenericWords genericWords,
-        SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise) {
+        SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise,
+        RiskScorerConfig riskScorer) {
 
     public static final String PACK_ID = "trademark-risk";
 
@@ -57,7 +60,7 @@ public record TrademarkRuleset(
         ruleOrder = List.copyOf(ruleOrder);
     }
 
-    /** A ruleset without the section {@code noise_reduction}. */
+    /** A ruleset without the sections {@code noise_reduction} and {@code risk_scorer}. */
     public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
                             NormalizationSettings normalization, Matching matching, Lexicon lexicon, List<String> ruleOrder,
                             CatalogRule catalogExact, CatalogRule catalogPhrase, CatalogRule catalogFuzzy, GeoSport geoSport,
@@ -65,7 +68,7 @@ public record TrademarkRuleset(
                             GenericWords genericWords, SourceLinks sourceLinks, CatalogCalibration calibration) {
         this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder, catalogExact,
                 catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses, genericWords,
-                sourceLinks, calibration, NoiseReduction.NONE);
+                sourceLinks, calibration, NoiseReduction.NONE, null);
     }
 
     /**
@@ -77,7 +80,7 @@ public record TrademarkRuleset(
     public TrademarkRuleset withCommonWords(Set<String> words) {
         return new TrademarkRuleset(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon,
                 ruleOrder, catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
-                genericWords, sourceLinks, calibration, noise.withWords(words));
+                genericWords, sourceLinks, calibration, noise.withWords(words), riskScorer);
     }
 
     /**

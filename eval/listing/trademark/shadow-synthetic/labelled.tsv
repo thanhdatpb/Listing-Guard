@@ -1,0 +1,24 @@
+listing_id	sku	marketplace	field	matched_text	mark	serial	source	risk_level	ruleset_version	catalog_version	stratum	verdict	labeler	note
+fp1-risk-brand	fp1-risk-brand	AMAZON	brand	Zorvex	zorvex	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-case	fp1-risk-case	AMAZON	title	ZORVEX	zorvex	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-hashtag	fp1-risk-hashtag	AMAZON	title	Zorvex	zorvex	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-homoglyph	fp1-risk-homoglyph	AMAZON	title	Zorvеx	zorvex	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-leet	fp1-risk-leet	AMAZON	title	Z0rvex	zorvex	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-lower	fp1-risk-lower	AMAZON	title	zorvex	zorvex	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-phrase	fp1-risk-phrase	AMAZON	title	Blue Harbor	blue harbor	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-phrase-case	fp1-risk-phrase-case	AMAZON	title	BLUE HARBOR	blue harbor	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-plural	fp1-risk-plural	AMAZON	title	Harborlines	harborline	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	ORDINARY	REAL_RISK	shadow-fixture	
+fp1-risk-possessive	fp1-risk-possessive	AMAZON	title	Zorvex's	zorvex	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	ORDINARY	REAL_RISK	shadow-fixture	
+fp1-risk-safe-outside	fp1-risk-safe-outside	AMAZON	title	Zorvex	Zorvex	-	WATCHLIST	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-risk-watchlist	fp1-risk-watchlist	AMAZON	title	Zorvex	Zorvex	-	WATCHLIST	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	REAL_RISK	shadow-fixture	
+fp1-safe-brand	fp1-safe-brand	AMAZON	brand	Shirt	shirt	-	CATALOG	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	HARMLESS	shadow-fixture	
+fp1-safe-coffee	fp1-safe-coffee	AMAZON	title	Coffee	coffee	-	CATALOG	LOW	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-context-absent	fp1-safe-context-absent	AMAZON	title	Brimwick	Brimwick	-	WATCHLIST	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	HARMLESS	shadow-fixture	
+fp1-safe-family	fp1-safe-family	AMAZON	title	Family	family	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-garden	fp1-safe-garden	AMAZON	title	Garden	garden	-	CATALOG	LOW	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-love	fp1-safe-love	AMAZON	title	Love	love	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-mom	fp1-safe-mom	AMAZON	title	Mom	mom	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-mug	fp1-safe-mug	AMAZON	title	Mug	mug	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-river	fp1-safe-river	AMAZON	title	River	river	-	CATALOG	LOW	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-shirt	fp1-safe-shirt	AMAZON	title	Shirt	shirt	-	CATALOG	MEDIUM	trademark-risk-2026-12c	invented	COMMON_WORD	HARMLESS	shadow-fixture	
+fp1-safe-watchlist	fp1-safe-watchlist	AMAZON	title	Shirt	Shirt	-	WATCHLIST	HIGH	trademark-risk-2026-12c	invented	KNOWN_BRAND	HARMLESS	shadow-fixture	

@@ -42,6 +42,11 @@ import org.slf4j.LoggerFactory;
  * {@code skippedRuleIds} and the result is {@code INCOMPLETE}.
  *
  * <p>A scanner is immutable and safe to share; the catalog it is built with must not change version.
+ *
+ * <p>The risk scorer v0 (ADR-092, PHASE-1 step 6) is off unless the scanner is built with one: then every catalog
+ * finding carries its score, proposed level and top three reasons in evidence, while the reported level is
+ * unchanged (shadow mode). Watchlist and context findings are never scored. The fingerprint gains a
+ * {@code risk_scorer_version} line only when a scorer is present; without one it is byte-identical to before.
  */
 public final class TrademarkScanner {
 
@@ -52,18 +57,29 @@ public final class TrademarkScanner {
     private final String catalogVersion;
     private final TextNormalizer normalizer;
     private final List<TrademarkRule> rules;
+    private final RiskScorer scorer;
 
     public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog) {
-        this(ruleset, catalog, TrademarkRules.create(ruleset));
+        this(ruleset, catalog, TrademarkRules.create(ruleset), null);
+    }
+
+    /** A scanner with the risk scorer v0 on (ADR-092 §4): shadow mode, the reported level never changes. */
+    public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog, RiskScorer scorer) {
+        this(ruleset, catalog, TrademarkRules.create(ruleset), scorer);
     }
 
     /** For tests that need a rule to fail. */
     TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<TrademarkRule> rules) {
+        this(ruleset, catalog, rules, null);
+    }
+
+    TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<TrademarkRule> rules, RiskScorer scorer) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.catalogVersion = catalog == null ? null : catalog.version();
         this.normalizer = new TextNormalizer(ruleset.normalization());
         this.rules = List.copyOf(rules);
+        this.scorer = scorer;
     }
 
     /**
@@ -94,7 +110,9 @@ public final class TrademarkScanner {
 
     /** The fingerprint of this scanner's ruleset and algorithms plus the components only the caller knows. */
     public AnalysisFingerprint fingerprint(Map<String, String> externalComponents) {
-        return AnalysisFingerprint.of(ruleset, AlgorithmVersions.CURRENT, externalComponents);
+        AlgorithmVersions versions = scorer == null
+                ? AlgorithmVersions.CURRENT : AlgorithmVersions.CURRENT.withRiskScorer(scorer.version());
+        return AnalysisFingerprint.of(ruleset, versions, externalComponents);
     }
 
     /**
@@ -239,12 +257,42 @@ public final class TrademarkScanner {
         var mark = candidate.catalogMark();
         Long ownerCount = ruleset.calibration() == null || mark == null || mark.distinctiveness() == null
                 ? null : mark.distinctiveness().ownerCountSameMark();
-        Evidence evidence = new Evidence(candidate.field(), candidate.start(), candidate.end(),
-                context.snippet(field, candidate.start(), candidate.end()), candidate.normalizedToken(),
-                candidate.mark(), candidate.type(), candidate.score(), catalogVersion, candidate.ruleId(),
-                candidate.insideColorPhrase(), candidate.otherRuleIds(), candidate.sourceIds(),
-                candidate.riskAdjustments(), ruleset.sourceLinks().resolve(candidate.sourceIds()), null, ownerCount);
+        RiskScore riskScore = riskScore(context, candidate);
+        Evidence evidence = riskScore == null
+                ? new Evidence(candidate.field(), candidate.start(), candidate.end(),
+                        context.snippet(field, candidate.start(), candidate.end()), candidate.normalizedToken(),
+                        candidate.mark(), candidate.type(), candidate.score(), catalogVersion, candidate.ruleId(),
+                        candidate.insideColorPhrase(), candidate.otherRuleIds(), candidate.sourceIds(),
+                        candidate.riskAdjustments(), ruleset.sourceLinks().resolve(candidate.sourceIds()), null, ownerCount)
+                : new Evidence(candidate.field(), candidate.start(), candidate.end(),
+                        context.snippet(field, candidate.start(), candidate.end()), candidate.normalizedToken(),
+                        candidate.mark(), candidate.type(), candidate.score(), catalogVersion, candidate.ruleId(),
+                        candidate.insideColorPhrase(), candidate.otherRuleIds(), candidate.sourceIds(),
+                        candidate.riskAdjustments(), ruleset.sourceLinks().resolve(candidate.sourceIds()), null, ownerCount,
+                        riskScore.score(), riskScore.proposedLevel(), riskScore.reasons(), riskScore.missingFeatures());
         return new TrademarkFinding(candidate.ruleId(), candidate.risk(), message, suggestion, evidence);
+    }
+
+    /**
+     * The shadow score of a catalog finding (ADR-092 §4), or null when the scorer is off or the finding is not
+     * a catalog finding. A watchlist finding is never scored (it stays HIGH) and a context finding has no mark;
+     * a scorer that throws does not fail the scan — the finding is kept unscored, because the reported level
+     * never depends on the score.
+     */
+    private RiskScore riskScore(ScanContext context, Candidate candidate) {
+        if (scorer == null || candidate.watchlist() != null || candidate.catalogMark() == null
+                || !RuleIds.CATALOG.contains(candidate.ruleId())) {
+            return null;
+        }
+        try {
+            return scorer.score(ruleset, new RiskScorer.Input(candidate.catalogMark(), candidate.field(),
+                    context.field(candidate.field()), candidate.tokenFrom(), candidate.tokenTo(), candidate.start(),
+                    candidate.end(), context.productClasses(), candidate.risk()));
+        } catch (RuntimeException e) {
+            log.warn("The risk scorer failed for a finding of rule '{}'; keeping the finding unscored",
+                    candidate.ruleId(), e);
+            return null;
+        }
     }
 
     /** A finding of the client's watchlist: its message names the entry, the alias that matched and the entry's note. */
