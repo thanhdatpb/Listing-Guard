@@ -19,15 +19,18 @@ warning, not a legal conclusion.
 | `serialNumber` | A USPTO serial number (eight digits), optional. A finding then carries the source id `uspto:<serial>` and its TSDR look-up link. |
 | `note` | Why it is listed, for example "từng bị claim". Shown in the finding's message. |
 | `enabled` | `false` keeps the entry without scanning for it. |
+| `safeContexts` | Phrases the entry does not apply inside (FP-1, ADR-088): a match that lies inside one is not reported. At most 20. |
+| `matchType` | How a safe-context phrase matches: `WORD_BOUNDARY` (the phrase occurs as a run of whole words containing the match, the default) or `SUBSTRING` (the phrase occurs as a raw substring of the normalized field containing the match, only when chosen explicitly). |
 | `addedBy`, `addedAt`, `updatedBy`, `updatedAt` | Who and when: `console:<account id>` or `api-key:<key id>`, never an e-mail or a secret. |
 
-**Two names are one name** when they are equal after the normalization the catalog's marks get: case, accents, punctuation,
-apostrophes, look-alike letters and leetspeak. `Go-Team!`, `go team` and `GO TEAM` are one mark, and a list may not hold two of
-them (a mark or an alias), whether the entries are on or off. Entering the same Sheet twice therefore updates and never duplicates,
-and an entry keeps its id, `addedBy` and `addedAt` while its mark keeps its normalized form.
+**A safe context needs a reason.** Changing an entry's safe contexts or match type requires `safeContextReason` (sent with the
+replacement, not stored on the entry): who changed it, when and why are written to the entry's history
+(`trademark_watchlist_entry_history`), one row per change. A change without a reason is refused and nothing is stored. The console
+carries the stored phrases through its edits, so it never changes them and never needs a reason; safe contexts are set through the
+API.
 
 Limits (`listing-guard.trademark.watchlist.*`, operational settings): 500 entries, 20 aliases, 100 characters a mark or alias,
-500 characters a note, 12 words a mark or alias.
+500 characters a note, 12 words a mark or alias, 20 safe-context phrases.
 
 ## What a check does with it
 
@@ -40,6 +43,10 @@ Limits (`listing-guard.trademark.watchlist.*`, operational settings): 500 entrie
 - Its level is **at least `minimum_risk` (HIGH by default)** and at least the level of any other finding over the same span; it wins
   the span against every other rule, which are listed in `otherRuleIds`. Product types and generic words never lower it: the client
   listed the word on purpose.
+- A match that lies inside one of the entry's **safe-context phrases** is not reported at all. With `WORD_BOUNDARY` the phrase must
+  occur as a run of whole words containing the match; with `SUBSTRING` it must occur as a raw substring of the normalized field
+  containing the match (so a phrase can excuse a match glued to another word). A phrase elsewhere in the field excuses nothing, and
+  a match that only overlaps a phrase is still reported.
 - `watchlist` in the answer says which list was used: `revision`, `version` (a hash of the enabled entries) and `entries`.
 - **Cache identity.** While a client has at least one enabled entry, the hash of its entries, the watchlist settings and the matcher
   version are part of its `analysisVersion`. Any change to an enabled entry, switching one on or off, or another settings file

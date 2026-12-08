@@ -117,10 +117,10 @@ public final class WatchlistTable {
         return new Merge(entries, merged);
     }
 
-    /** The entry a stored one is, as it would be sent back. */
+    /** The entry a stored one is, as it would be sent back. Safe contexts and match type ride along unchanged, so a console edit never wipes them. */
     public static EntryInput input(EntryView entry) {
         return new EntryInput(entry.mark(), entry.aliases(), entry.niceClasses(), entry.serialNumber(), entry.note(),
-                entry.enabled());
+                entry.enabled(), entry.safeContexts(), entry.matchType(), null);
     }
 
     /** The list as CSV (UTF-8 with a byte order mark, so a spreadsheet reads Vietnamese letters), with a header row. */

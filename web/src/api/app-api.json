@@ -701,6 +701,24 @@
         }
       }
     },
+    "/app-api/false-positives" : {
+      "get" : {
+        "tags" : [ "app-api-false-positives-controller" ],
+        "operationId" : "review",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseFalsePositiveReview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/listings" : {
       "get" : {
         "tags" : [ "app-api-check-listings-controller" ],
@@ -2253,6 +2271,138 @@
           },
           "href" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseFalsePositiveReview" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/FalsePositiveReview"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "FalsePositiveLabelRow" : {
+        "type" : "object",
+        "properties" : {
+          "mark" : {
+            "type" : "string",
+            "description" : "The matched mark the finding reported."
+          },
+          "falsePositives" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many reviewers called it a false positive in the window."
+          },
+          "verdicts" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many verdicts it has in the window, of every kind."
+          },
+          "needsAdjustment" : {
+            "type" : "boolean",
+            "description" : "More false positives than the threshold: it needs adjustment."
+          }
+        }
+      },
+      "FalsePositiveReview" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The start of the window, inclusive."
+          },
+          "toExclusive" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The end of the window, exclusive."
+          },
+          "windowDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many days back from now the window covers."
+          },
+          "threshold" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many false positives mark a row as needing adjustment: more than this many."
+          },
+          "watchlist" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FalsePositiveWatchlistRow"
+            }
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FalsePositiveRuleRow"
+            }
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FalsePositiveLabelRow"
+            }
+          }
+        }
+      },
+      "FalsePositiveRuleRow" : {
+        "type" : "object",
+        "properties" : {
+          "pack" : {
+            "type" : "string",
+            "description" : "The pack the verdicts belong to: `trademark-risk` or `listing-rules`."
+          },
+          "ruleId" : {
+            "type" : "string",
+            "description" : "The rule id."
+          },
+          "falsePositives" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many reviewers called it a false positive in the window."
+          },
+          "verdicts" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many verdicts it has in the window, of every kind."
+          },
+          "needsAdjustment" : {
+            "type" : "boolean",
+            "description" : "More false positives than the threshold: it needs adjustment."
+          }
+        }
+      },
+      "FalsePositiveWatchlistRow" : {
+        "type" : "object",
+        "properties" : {
+          "entryId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The entry the finding carried when the check ran; null when the finding carried none."
+          },
+          "mark" : {
+            "type" : "string",
+            "description" : "The mark as the finding reported it."
+          },
+          "falsePositives" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many reviewers called it a false positive in the window."
+          },
+          "verdicts" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many verdicts it has in the window, of every kind."
+          },
+          "needsAdjustment" : {
+            "type" : "boolean",
+            "description" : "More false positives than the threshold: it needs adjustment."
           }
         }
       },

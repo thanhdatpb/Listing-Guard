@@ -266,8 +266,9 @@ public class ConsoleWatchlistController {
             entries.add(new EntryInput(mark, WatchlistTable.aliases(aliases), classList, serialNumber, note, true));
         } else {
             int index = indexOf(current, parseId(id));
+            EntryInput kept = entries.get(index);
             entries.set(index, new EntryInput(mark, WatchlistTable.aliases(aliases), classList, serialNumber, note,
-                    entries.get(index).enabled()));
+                    kept.enabled(), kept.safeContexts(), kept.matchType(), null));
         }
         return apply(user, actor, entries, revision, model, response, redirect, form,
                 adding ? "watchlist.notice.added" : "watchlist.notice.saved", mark.strip());
@@ -284,7 +285,7 @@ public class ConsoleWatchlistController {
         EntryInput entry = entries.get(index);
         boolean enable = !Boolean.TRUE.equals(entry.enabled());
         entries.set(index, new EntryInput(entry.mark(), entry.aliases(), entry.niceClasses(), entry.serialNumber(), entry.note(),
-                enable));
+                enable, entry.safeContexts(), entry.matchType(), null));
         return apply(user, actor, entries, revision, model, response, redirect, EntryForm.empty(),
                 enable ? "watchlist.notice.enabled" : "watchlist.notice.disabled", entry.mark());
     }

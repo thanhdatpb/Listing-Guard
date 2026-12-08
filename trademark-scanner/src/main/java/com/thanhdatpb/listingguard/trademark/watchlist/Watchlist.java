@@ -12,13 +12,14 @@ import java.util.Map;
  * The enabled entries of one client's watchlist, with the settings they are matched under (ADR-031). Immutable.
  *
  * <p>{@link #contentHash()} is the SHA-256 of a canonical serialization of the entries, sorted by id: id, mark, aliases (in
- * order), Nice classes, serial number and note, each length-prefixed so no value can imitate another. It does not depend on the
- * order the entries were given in, and it is part of the analysis fingerprint only when there is at least one entry.
+ * order), Nice classes, serial number, note, safe contexts (in order) and match type, each length-prefixed so no value can
+ * imitate another. It does not depend on the order the entries were given in, and it is part of the analysis fingerprint
+ * only when there is at least one entry.
  */
 public record Watchlist(WatchlistSettings settings, List<WatchlistEntry> entries) {
 
     /** The version of the watchlist matching algorithm; a change of how forms are matched needs a new value. */
-    public static final String MATCHER = "watchlist-1";
+    public static final String MATCHER = "watchlist-2";
 
     /** No watchlist: the scan is exactly the scan without one. */
     public static final Watchlist EMPTY = new Watchlist(null, List.of());
@@ -44,6 +45,9 @@ public record Watchlist(WatchlistSettings settings, List<WatchlistEntry> entries
             field(canonical, entry.niceClasses().toString());
             field(canonical, entry.serialNumber());
             field(canonical, entry.note());
+            canonical.append(entry.safeContexts().size()).append(':');
+            entry.safeContexts().forEach(context -> field(canonical, context));
+            field(canonical, entry.matchType().name());
             canonical.append('\n');
         }
         return sha256(canonical.toString());

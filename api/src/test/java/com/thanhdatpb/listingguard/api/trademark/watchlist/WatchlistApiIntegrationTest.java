@@ -25,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -44,6 +45,9 @@ class WatchlistApiIntegrationTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     ObjectMapper mapper;
@@ -274,5 +278,64 @@ class WatchlistApiIntegrationTest {
         assertThat(read.get("watchlist")).isEqualTo(result.get("watchlist"));
         assertThat(watchlistFindings(read)).singleElement()
                 .satisfies(f -> assertThat(f.get("watchlistEntry")).isEqualTo(watchlistFindings(result).get(0).get("watchlistEntry")));
+    }
+
+    @Test
+    void aSafeContextSkipsAMatchInsideItsPhraseAndIsKeptInHistory() throws Exception {
+        ObjectNode guarded = entry(mark, null);
+        guarded.putArray("safeContexts").add(mark + " party");
+        guarded.put("matchType", "WORD_BOUNDARY");
+        guarded.put("safeContextReason", "cụm này là tên một dòng sản phẩm khác");
+
+        JsonNode view = json(putList(keyA, list(guarded), null).andExpect(status().isOk()));
+        JsonNode stored = view.get("entries").get(0);
+
+        assertThat(stored.get("safeContexts").get(0).asText()).isEqualTo(mark + " party");
+        assertThat(stored.get("matchType").asText()).isEqualTo("WORD_BOUNDARY");
+        assertThat(view.get("limits").get("maxSafeContexts").asInt()).isEqualTo(20);
+        assertThat(watchlistFindings(check(keyA, mark + " party tee"))).isEmpty();
+        assertThat(watchlistFindings(check(keyA, "Retro " + mark + " tee"))).hasSize(1);
+        assertThat(historyRows("cụm này là tên một dòng sản phẩm khác")).isEqualTo(1);
+    }
+
+    @Test
+    void aSafeContextChangeWithoutAReasonIsRefusedAndNothingIsStored() throws Exception {
+        putList(keyA, list(entry(mark, null)), null).andExpect(status().isOk());
+        ObjectNode guarded = entry(mark, null);
+        guarded.putArray("safeContexts").add(mark + " party");
+
+        JsonNode problem = json(putList(keyA, list(guarded), null).andExpect(status().isBadRequest()));
+
+        assertThat(problem.get("code").asText()).isEqualTo("invalid-request");
+        assertThat(problem.get("errors").findValuesAsText("field")).containsExactly("entries[0].safeContextReason");
+        assertThat(json(mvc.perform(get(WATCHLIST).header(HEADER, keyA))).get("entries").get(0).get("safeContexts")).isEmpty();
+    }
+
+    @Test
+    void aSubstringSafeContextSkipsAGluedPhrase() throws Exception {
+        ObjectNode guarded = entry(mark, null);
+        guarded.putArray("safeContexts").add(mark + " fan");
+        guarded.put("matchType", "SUBSTRING");
+        guarded.put("safeContextReason", "từ này đi cùng tên quạt của shop");
+        putList(keyA, list(guarded), null).andExpect(status().isOk());
+
+        assertThat(watchlistFindings(check(keyA, mark + " fanshop tee"))).isEmpty();
+        assertThat(watchlistFindings(check(keyA, "Retro " + mark + " tee"))).hasSize(1);
+    }
+
+    @Test
+    void anUnknownMatchTypeIsRefused() throws Exception {
+        ObjectNode guarded = entry(mark, null);
+        guarded.put("matchType", "PREFIX");
+
+        JsonNode problem = json(putList(keyA, list(guarded), null).andExpect(status().isBadRequest()));
+
+        assertThat(problem.get("code").asText()).isEqualTo("invalid-request");
+        assertThat(problem.get("errors").findValuesAsText("field")).containsExactly("entries[0].matchType");
+    }
+
+    private int historyRows(String reason) {
+        return jdbc.queryForObject("SELECT count(*) FROM trademark_watchlist_entry_history WHERE reason = ?",
+                Integer.class, reason);
     }
 }

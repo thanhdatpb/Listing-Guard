@@ -1,4 +1,4 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088)
 
 Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12b`: một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
@@ -12,6 +12,14 @@ Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-
 3. biết Nice Class của listing, nhãn có Nice Class, không class nào chung;
 4. từ không đứng ở `brand`, `shop_name`, và không xuất hiện trong brand hay tên shop của listing;
 5. nhãn không nằm trong watchlist.
+
+## Từ chung trùng loại hàng xuống Nên xem (ADR-088, pack 12c)
+
+Biến thể noise mới `trademark-risk-2026-12c` (bản sao của 12b, thêm `product_type_word_note`) hạ một phát hiện catalog HIGH trùng
+chính xác **một từ** xuống MEDIUM ("Nên xem"), kèm câu giải thích, khi từ có trong danh sách từ chung **và** Nice Class của nhãn
+chung ít nhất một class với Nice Class của listing, từ không đứng ở `brand` hay `shop_name`. Không hạ khi từ nằm trong watchlist,
+khớp nguyên nhãn nhiều từ, hay nhãn đúng class mà từ không phải từ chung. Đây là luật còn treo từ ADR-082, nay đã có; danh sách từ
+chung vẫn là danh sách có phiên bản của ADR-082, không cần thêm mục `product_type_words` trong ruleset.
 
 **Watchlist là chặn cứng:** khi cờ bật, phát hiện watchlist luôn `HIGH`. File cài đặt watchlist (`listing-guard.trademark.watchlist.settings`) có `minimum_risk`
 thấp hơn `HIGH` thì api **từ chối khởi động**; allowlist và hồ sơ rule của project không bỏ qua hay hạ mục watchlist.
@@ -50,6 +58,21 @@ docker compose run --rm -v "$PWD/catalogs/raw/common-words:/words:ro" admin cata
 
 Bật mà bảng `common_english_words` (V73) thiếu đúng danh sách thì api **từ chối khởi động**. Tắt: bỏ biến, khởi động lại; kho được rà lại một lượt và mức trở lại như
 trước. Chỉ dịch vụ `api` nhận cờ; `batch-check` và `health-report` vẫn chạy ruleset đang cấu hình.
+
+## Số đo FP-1 ngày 2026-12-07 (dữ liệu tổng hợp, nhãn hư cấu)
+
+Chạy `Fp1MeasureTest` với danh sách 10 từ tự đặt; báo cáo ở `trademark-scanner/target/fp1-measure.md`. So `2026-12b` (watchlist
+như main biết: chưa có ngữ cảnh an toàn) với `2026-12c`. Mức của ca là phát hiện nặng nhất.
+
+| Tập | Ca | Trước: HIGH / MEDIUM / INFO / không | Sau: HIGH / MEDIUM / INFO / không | Đổi mức |
+| --- | --- | --- | --- | --- |
+| Rủi ro thật | 13 | 10 / 2 / 0 / 1 | 10 / 2 / 0 / 1 | 0 |
+| Vô hại | 15 | 10 / 0 / 3 / 2 | 3 / 5 / 3 / 4 | 7 |
+
+- **Recall nhóm rủi ro thật không giảm:** 12/13 trước và sau. Ca không bắt được ở cả hai là cách chữ (`Z O R V E X`).
+- **Vô hại còn ở HIGH: 10 → 3.** Năm ca do luật từ chung trùng loại hàng (§ "Từ chung trùng loại hàng"), hai ca do ngữ cảnh an
+  toàn của watchlist (ADR-088 §3). Ba ca còn HIGH đều là cố ý: chốt chặn watchlist, chốt chặn trường brand, khớp ngoài cụm ngữ
+  cảnh an toàn.
 
 ## Số đo ngày 2026-12-03 (dữ liệu hư cấu và demo)
 

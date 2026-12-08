@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.workspace.project;
 
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistBacking;
+import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistStore;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistStore.Header;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistStore.StoredEntry;
 import java.sql.Array;
@@ -70,7 +71,7 @@ public class ProjectWatchlistStore implements WatchlistBacking.Projects {
                     return;
                 }
                 jdbc.batchUpdate("INSERT INTO workspace_project_watchlist_entry (id, client_id, project_id, position, mark, aliases, nice_classes, "
-                        + "serial_number, note, enabled, added_by, added_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "serial_number, note, safe_contexts, match_type, enabled, added_by, added_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         new BatchPreparedStatementSetter() {
                             @Override
                             public void setValues(PreparedStatement ps, int i) throws SQLException {
@@ -84,11 +85,13 @@ public class ProjectWatchlistStore implements WatchlistBacking.Projects {
                                 ps.setArray(7, ps.getConnection().createArrayOf("integer", entry.niceClasses().toArray()));
                                 ps.setString(8, entry.serialNumber());
                                 ps.setString(9, entry.note());
-                                ps.setBoolean(10, entry.enabled());
-                                ps.setString(11, entry.addedBy());
-                                ps.setTimestamp(12, Timestamp.from(entry.addedAt()));
-                                ps.setString(13, entry.updatedBy());
-                                ps.setTimestamp(14, Timestamp.from(entry.updatedAt()));
+                                ps.setArray(10, ps.getConnection().createArrayOf("text", entry.safeContexts().toArray()));
+                                ps.setString(11, entry.matchType());
+                                ps.setBoolean(12, entry.enabled());
+                                ps.setString(13, entry.addedBy());
+                                ps.setTimestamp(14, Timestamp.from(entry.addedAt()));
+                                ps.setString(15, entry.updatedBy());
+                                ps.setTimestamp(16, Timestamp.from(entry.updatedAt()));
                             }
 
                             @Override
@@ -97,15 +100,23 @@ public class ProjectWatchlistStore implements WatchlistBacking.Projects {
                             }
                         });
             }
+
+            @Override
+            public void recordSafeContextHistory(UUID entryId, String actor, Instant now, String reason,
+                                                 List<String> safeContexts, String matchType) {
+                WatchlistStore.recordHistory(jdbc, clientId, projectId, entryId, actor, now, reason, safeContexts,
+                        matchType);
+            }
         };
     }
 
-    private static final String SELECT = "SELECT id, mark, aliases, nice_classes, serial_number, note, enabled, added_by, added_at, updated_by, "
-            + "updated_at FROM workspace_project_watchlist_entry";
+    private static final String SELECT = "SELECT id, mark, aliases, nice_classes, serial_number, note, safe_contexts, match_type, "
+            + "enabled, added_by, added_at, updated_by, updated_at FROM workspace_project_watchlist_entry";
 
     private static StoredEntry entry(ResultSet rs) throws SQLException {
         return new StoredEntry(rs.getObject("id", UUID.class), rs.getString("mark"), strings(rs.getArray("aliases")), integers(rs.getArray("nice_classes")),
-                rs.getString("serial_number"), rs.getString("note"), rs.getBoolean("enabled"), rs.getString("added_by"), instant(rs, "added_at"),
+                rs.getString("serial_number"), rs.getString("note"), strings(rs.getArray("safe_contexts")), rs.getString("match_type"),
+                rs.getBoolean("enabled"), rs.getString("added_by"), instant(rs, "added_at"),
                 rs.getString("updated_by"), instant(rs, "updated_at"));
     }
 

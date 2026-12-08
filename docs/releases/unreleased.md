@@ -20,6 +20,25 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - **Docs:** [HappyC deployment pack](../deploy-happyc.md) and [`.env.happyc.example`](../../.env.happyc.example); the README is rewritten in
   Vietnamese and the former English README is [docs/product-reference.md](../product-reference.md).
 - No migration, no change to `/api/v1`, rulesets or `analysisVersion`. Test fixtures that named a customer now use a synthetic name.
+## Fewer trademark false positives, measured (FP-1, ADR-088)
+
+A labelled synthetic eval set (`eval/listing/trademark/fp1.tsv`, 28 cases) measures precision/recall before and after. A catalog
+finding that exactly matches one common word naming the product type / Nice class of the listing now drops to MEDIUM ("Nên xem")
+with an explanation, in the new pack `trademark-risk-2026-12c` (not the default; 11b stays shipped, 12b stays the noise variant).
+It never drops when the word is on the watchlist, the match is a multi-word label, or the label is in the right class but the word
+is not common. Real-risk recall is unchanged at 12/13; harmless cases still at HIGH fall from 10/15 to 3/15 (the three left are
+deliberate guardrails: watchlist, brand field, a match outside its safe phrase).
+
+A watchlist entry can name safe-context phrases it does not apply inside, with a match type (`WORD_BOUNDARY` by default, `SUBSTRING`
+only when chosen). The checker skips a match lying inside one. Migration V85 (additive) stores them plus a history of who changed
+them, when and the required reason; a change without a reason is refused. The matcher version moves to `watchlist-2`, so the
+fingerprint and `analysisVersion` change once for watchlist users. SDK models, the OpenAPI spec and `docs/watchlist.md` follow.
+
+`GET /app-api/false-positives` counts "báo nhầm" verdicts of the last 30 days (configurable) by watchlist entry, by rule and by
+catalog label, for the "Cần chỉnh" tab of UX-3. Only a LEAD or an ADMIN reads it. It only counts: no rule, list or finding is
+changed, and nothing is ever auto-disabled. New settings: `listing-guard.trademark.watchlist.max-safe-contexts` (20),
+`listing-guard.trademark.false-positives.window-days` (30) and `.threshold` (3, strictly more than this marks a row as needing
+adjustment).
 
 ## Light or dark follows the system (THEME-1)
 
