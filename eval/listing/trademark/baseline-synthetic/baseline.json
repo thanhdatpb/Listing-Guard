@@ -1,0 +1,86 @@
+{
+  "format": "listing-guard/trademark-baseline/v1",
+  "inputs": {
+    "findings": {
+      "name": "findings.tsv",
+      "sha256": "726f79effd5d5205ffa3d34d75b460ad91098516a74f6f2c8ad443eca94e83e5"
+    },
+    "labelled": {
+      "name": "labelled.tsv",
+      "sha256": "c83e2da52feb6e02ed45706f138bff4b5577c670ea11ffdf6bfe6ce8a4dce4a1"
+    }
+  },
+  "mode": "baseline",
+  "split": null,
+  "synthetic": true,
+  "variants": {
+    "first": {
+      "catalog_version": "invented",
+      "metrics": {
+        "decided_rows": 25,
+        "gate_caught": 10,
+        "gate_recall": 1.0,
+        "gate_rows": 10,
+        "harmless_high_medium_listings": 13,
+        "harmless_high_medium_rows": 13,
+        "harmless_high_medium_share": 1.0,
+        "harmless_listings": 13,
+        "harmless_rows": 13,
+        "high_precision": 0.4348,
+        "high_rows": 23,
+        "levels": {
+          "HIGH": 23,
+          "INFO": 0,
+          "LOW": 0,
+          "MEDIUM": 2,
+          "NONE": 0
+        },
+        "listings": 25,
+        "real_below_medium": 0,
+        "real_caught": 12,
+        "real_recall": 1.0,
+        "real_risk_rows": 12,
+        "rows": 25,
+        "unlabelled_rows": 0,
+        "unsure_rows": 0,
+        "warnings_per_100_listings": 100.0
+      },
+      "name": "noise-off",
+      "ruleset_version": "trademark-risk-2026-11b"
+    },
+    "second": {
+      "catalog_version": "invented",
+      "metrics": {
+        "decided_rows": 25,
+        "gate_caught": 10,
+        "gate_recall": 1.0,
+        "gate_rows": 10,
+        "harmless_high_medium_listings": 8,
+        "harmless_high_medium_rows": 8,
+        "harmless_high_medium_share": 0.6154,
+        "harmless_listings": 13,
+        "harmless_rows": 13,
+        "high_precision": 0.7692,
+        "high_rows": 13,
+        "levels": {
+          "HIGH": 13,
+          "INFO": 3,
+          "LOW": 0,
+          "MEDIUM": 7,
+          "NONE": 2
+        },
+        "listings": 25,
+        "real_below_medium": 0,
+        "real_caught": 12,
+        "real_recall": 1.0,
+        "real_risk_rows": 12,
+        "rows": 25,
+        "unlabelled_rows": 0,
+        "unsure_rows": 0,
+        "warnings_per_100_listings": 80.0
+      },
+      "name": "noise-on",
+      "ruleset_version": "trademark-risk-2026-12c"
+    }
+  }
+}
