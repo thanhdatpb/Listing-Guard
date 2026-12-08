@@ -31,6 +31,9 @@ public record AnalysisFingerprint(String descriptor, String value) {
         line(descriptor, "normalization_version", versions.normalization());
         line(descriptor, "matcher_version", versions.matcher());
         line(descriptor, "scoring_version", versions.scoring());
+        if (versions.riskScorer() != null) {
+            line(descriptor, "risk_scorer_version", versions.riskScorer());
+        }
         new TreeMap<>(externalComponents).forEach((key, component) -> {
             if (!key.matches("[a-z0-9_.-]{1,64}")) {
                 throw new IllegalArgumentException("External component name must match [a-z0-9_.-]{1,64}: " + key);

@@ -112,6 +112,7 @@ public final class TrademarkRulesetLoader {
                     parseCap(calibration.section("catalog_ordinary_exact"), RiskLevel.MEDIUM));
             calibration.finish();
         }
+        TrademarkRuleset.RiskScorerConfig riskScorer = parseRiskScorer(root.optionalSection("risk_scorer"));
         Section rules = root.section("rules");
         List<String> order = ruleOrder(rules);
         TrademarkRuleset.CatalogRule exact = parseCatalogRule(rules.section(RuleIds.CATALOG_EXACT), CATALOG_PLACEHOLDERS);
@@ -126,7 +127,29 @@ public final class TrademarkRulesetLoader {
 
         return new TrademarkRuleset(packId, version, checkedAt, sha256(text), disclaimer, normalization, matching,
                 lexicon, order, exact, phrase, fuzzy, geo, colorContains, pureColor, productClasses, genericWords,
-                sourceLinks, caps, noise);
+                sourceLinks, caps, noise, riskScorer);
+    }
+
+    private static TrademarkRuleset.RiskScorerConfig parseRiskScorer(Section section) {
+        if (section == null) {
+            return null;
+        }
+        parseSource(section.section("source"));
+        String scorerVersion = section.text("version");
+        Section thresholds = section.section("thresholds");
+        int highMin = thresholds.integer("high_min", 0, 100);
+        int mediumMin = thresholds.integer("medium_min", 0, highMin);
+        int lowMin = thresholds.integer("low_min", 0, mediumMin);
+        thresholds.finish();
+        int baseScore = section.integer("base_score", 0, 100);
+        Section weightsSection = section.section("weights");
+        Map<String, Integer> weights = new LinkedHashMap<>();
+        for (String key : weightsSection.keys()) {
+            weights.put(key, weightsSection.integer(key, -100, 100));
+        }
+        weightsSection.finish();
+        section.finish();
+        return new TrademarkRuleset.RiskScorerConfig(scorerVersion, highMin, mediumMin, lowMin, baseScore, weights);
     }
 
     private static NoiseReduction parseNoiseReduction(Section section, TextNormalizer normalizer) {

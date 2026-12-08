@@ -30,13 +30,29 @@ public record Evidence(String field, int start, int end, String snippet, String 
                        MatchType matchType, Double score, String catalogVersion, String ruleId,
                        boolean insideColorPhrase, List<String> otherRuleIds, List<String> sourceIds,
                        List<RiskAdjustment> riskAdjustments, List<SourceLink> sourceLinks, WatchlistMatch watchlist,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Long ownerCountSameMark) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Long ownerCountSameMark,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Integer riskScore,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) ProposedRiskLevel proposedRiskLevel,
+                       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RiskReason> reasons,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String floorReason,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) DataVersions dataVersions) {
 
     public Evidence {
         otherRuleIds = List.copyOf(otherRuleIds);
         sourceIds = List.copyOf(sourceIds);
         riskAdjustments = List.copyOf(riskAdjustments);
         sourceLinks = List.copyOf(sourceLinks);
+        reasons = reasons == null ? null : List.copyOf(reasons);
+    }
+
+    public Evidence(String field, int start, int end, String snippet, String normalizedToken, String matchedMark,
+                    MatchType matchType, Double score, String catalogVersion, String ruleId,
+                    boolean insideColorPhrase, List<String> otherRuleIds, List<String> sourceIds,
+                    List<RiskAdjustment> riskAdjustments, List<SourceLink> sourceLinks, WatchlistMatch watchlist,
+                    Long ownerCountSameMark) {
+        this(field, start, end, snippet, normalizedToken, matchedMark, matchType, score, catalogVersion, ruleId,
+                insideColorPhrase, otherRuleIds, sourceIds, riskAdjustments, sourceLinks, watchlist, ownerCountSameMark,
+                null, null, null, null, null);
     }
 
     public Evidence(String field, int start, int end, String snippet, String normalizedToken, String matchedMark,

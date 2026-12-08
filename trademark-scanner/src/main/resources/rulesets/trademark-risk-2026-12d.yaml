@@ -1,0 +1,299 @@
+# Trademark risk ruleset (ADR-009, ADR-092). Thresholds, word lists, risk levels and weights live here;
+# the logic lives in Java (ADR-001).
+#
+# trademark-risk-2026-12d is trademark-risk-2026-12c (FP-1, ADR-088) plus the shadow `risk_scorer` section
+# (ADR-092). Every other rule, word list and threshold from 12c is copied unchanged.
+pack_id: trademark-risk
+version: trademark-risk-2026-12d
+checked_at: 2026-12-08
+
+disclaimer: Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.
+
+normalization:
+  source:
+    status: unverified
+    note: Internal normalization choices, tuned in the evaluation PR.
+  fold_map:
+    "đ": "d"
+    "ð": "d"
+    "ø": "o"
+    "ł": "l"
+    "ß": "ss"
+    "æ": "ae"
+    "œ": "oe"
+    "þ": "th"
+  homoglyphs:
+    "а": "a"
+    "в": "b"
+    "е": "e"
+    "к": "k"
+    "м": "m"
+    "н": "h"
+    "о": "o"
+    "р": "p"
+    "с": "c"
+    "т": "t"
+    "у": "y"
+    "х": "x"
+    "і": "i"
+    "ο": "o"
+    "α": "a"
+    "ν": "v"
+    "ρ": "p"
+  leet:
+    min_letters_around: 1
+    map:
+      "0": "o"
+      "1": "i"
+      "3": "e"
+      "4": "a"
+      "5": "s"
+      "7": "t"
+      "@": "a"
+      "$": "s"
+      "!": "i"
+  punctuation:
+    delete_chars:
+      - "'"
+      - "’"
+      - "ʼ"
+      - "`"
+      - "´"
+      - "­"
+      - "​"
+      - "‌"
+      - "‍"
+      - "﻿"
+
+matching:
+  source:
+    status: unverified
+    note: Starting values, to be tuned on the synthetic tuning set (never on the held-out set).
+  scan_fields:
+    - title
+    - tags
+    - description
+    - brand
+    - shop_name
+    - bullet_points
+    - search_terms
+  max_ngram_tokens: 3
+  fuzzy_min_chars: 5
+  fuzzy_max_chars: 40
+  candidate_threshold: 0.30
+  final_threshold: 0.80
+  scoring_algorithm_version: osa-similarity-1
+  max_snippet_chars: 80
+
+lexicon:
+  source:
+    status: unverified
+    note: Synthetic places. Sport terms, color words and pattern words are generic English words.
+  places:
+    - Northvale
+    - Eastmere
+    - Brightwater
+    - Stonefield
+    - Aldermoor
+    - New Haverton
+  sport_terms:
+    - baseball
+    - basketball
+    - football
+    - soccer
+    - hockey
+    - ice hockey
+    - softball
+    - jersey
+  color_words:
+    - red
+    - blue
+    - navy
+    - royal
+    - white
+    - black
+    - gold
+    - silver
+    - green
+    - orange
+    - yellow
+    - purple
+    - grey
+    - gray
+    - maroon
+    - crimson
+    - teal
+  pattern_words:
+    - pinstripe
+    - pinstripes
+    - stripe
+    - striped
+    - plaid
+    - checkered
+    - camo
+    - solid
+    - gradient
+
+product_classes:
+  source:
+    status: unverified
+    note: The product types and their Nice classes were supplied by the maintainer and not checked against the Nice classification here.
+  out_of_class_downgrade_levels: 1
+  note: "Nhãn hiệu '{mark}' đăng ký ở nhóm Nice {mark_classes}, không nhóm nào nằm trong các nhóm {product_classes} của loại sản phẩm '{product_type}', nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  types:
+    apparel: [25]
+    mug: [21]
+    poster: [16]
+    sticker: [16]
+    phone_case: [9]
+    jewelry: [14]
+    bag: [18]
+    furniture_decor: [20]
+    fabric: [24]
+    toy: [28]
+
+generic_words:
+  source:
+    status: unverified
+    note: No word is listed. The maintainer decides each word; a word that is a famous brand used as a common noun must not be listed.
+  words: []
+  context_fields:
+    - brand
+    - shop_name
+  max_risk_without_context: LOW
+  note: "'{mark}' là một từ thông dụng. Khi không đứng ở {context_fields} (nơi từ này được dùng như thương hiệu của sản phẩm), mức rủi ro tối đa là {to}; mức gốc của kết quả này là {from}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+
+noise_reduction:
+  source:
+    status: unverified
+    note: Internal heuristics. The word list, the protected words and the table of product types were not checked against any marketplace or legal source.
+  list_version: scowl-2020.12.07-s20-min5
+  list_sha256: 8068221a1b81addff49b33597e7a88d7b948c43a5e5a11a2079ea7191be01a6a
+  protected_words:
+    - amazon
+    - apple
+    - champion
+    - converse
+    - corona
+    - delta
+    - diamond
+    - galaxy
+    - jaguar
+    - marvel
+    - monster
+    - mustang
+    - oracle
+    - pioneer
+    - shell
+    - supreme
+    - target
+  exempt_fields:
+    - brand
+    - shop_name
+  template_product_types:
+    amazon:
+      SHIRT: [25]
+      SWEATSHIRT: [25]
+      SWEATER: [25]
+      HAT: [25]
+      APRON: [25]
+      SOCKS: [25]
+      DRINKING_CUP: [21]
+      BOTTLE: [21]
+      WALL_ART: [16]
+      CELLULAR_PHONE_CASE: [9]
+      EARRING: [14]
+      NECKLACE: [14]
+      BRACELET: [14]
+      HANDBAG: [18]
+      BACKPACK: [18]
+      PILLOW: [20]
+      BLANKET: [24]
+      TOWEL: [24]
+      TOY_FIGURE: [28]
+      STUFFED_TOY: [28]
+  common_word_note: "'{mark}' là một từ tiếng Anh thông thường, và nhãn hiệu này đăng ký ở nhóm Nice {mark_classes}, không nhóm nào nằm trong nhóm {product_classes} của listing ({class_source}), nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  out_of_class_note: "Nhãn hiệu '{mark}' đăng ký ở nhóm Nice {mark_classes}, không nhóm nào nằm trong nhóm {product_classes} của listing ({class_source}), nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  product_type_word_note: "'{mark}' là một từ tiếng Anh thông thường và mô tả đúng loại sản phẩm của listing: nhãn hiệu này đăng ký ở nhóm Nice {mark_classes}, trong đó có nhóm thuộc các nhóm {product_classes} của listing ({class_source}), nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  class_sources:
+    product_type: theo product type
+    project_default: theo mặc định của project
+
+risk_scorer:
+  source:
+    status: unverified
+    note: Hand-set initial weights for shadow measurement (ADR-092); validated only once the locked split gate passes.
+  version: risk-scorer-0
+  thresholds:
+    high_min: 70
+    medium_min: 40
+    low_min: 10
+  base_score: 50
+  weights:
+    serial_count_crowded: -20
+    owner_count_crowded: -15
+    dictionary_word: -15
+    high_frequency_zipf: -10
+    disclaimed_word: -15
+    supplemental_register: -15
+    design_or_other_mark: -10
+    owner_portfolio_large: 10
+    famous_entity_match: 25
+    field_brand_or_shop: 30
+    title_start: 15
+    all_caps_use: 15
+    multi_word_phrase: 15
+    next_to_product_word: -15
+    inspired_pattern: 25
+    nice_class_overlap: 15
+    nice_class_mismatch: -20
+    status_registered: 10
+    status_pending: -10
+
+source_links:
+  source:
+    status: unverified
+    note: The address pattern was seen in a document published by the USPTO and in third-party exports; no official page that describes it could be read. Open one link by hand before relying on it.
+  sources:
+    - source_key: uspto
+      label: USPTO TSDR
+      id_pattern: "[0-9]{8}"
+      url_template: "https://tsdr.uspto.gov/#caseNumber={id}&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch"
+
+rules:
+  catalog_exact:
+    risk: HIGH
+    source:
+      status: unverified
+    message: "Từ '{token}' ở {field} trùng với nhãn hiệu '{mark}' trong danh mục tham chiếu."
+    suggestion: "Xem lại việc dùng '{mark}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  catalog_phrase:
+    risk: HIGH
+    source:
+      status: unverified
+    message: "Cụm '{token}' ở {field} trùng với nhãn hiệu '{mark}' trong danh mục tham chiếu."
+    suggestion: "Xem lại việc dùng '{mark}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  catalog_fuzzy:
+    risk: MEDIUM
+    source:
+      status: unverified
+    message: "Cụm '{token}' ở {field} giống nhãn hiệu '{mark}' với độ tương đồng {score}%."
+    suggestion: "Kiểm tra xem '{token}' có phải cách viết sai hoặc biến thể của '{mark}' không. Đây chỉ là cảnh báo tham khảo."
+  geo_sport_combination:
+    risk: MEDIUM
+    max_token_distance: 3
+    source:
+      status: unverified
+    message: "{field} có địa danh '{place}' đi cùng từ thể thao '{sport}' (cách nhau {distance} từ, ngưỡng {max_distance} từ). Tổ hợp này có thể gợi đến một đội thể thao."
+    suggestion: "Xem lại cách mô tả sản phẩm ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  color_name_contains_mark:
+    source:
+      status: unverified
+    note: "Kết quả này nằm trong một cụm mô tả màu. Việc đó giải thích kết quả và không làm giảm mức rủi ro."
+  pure_color_description:
+    risk: LOW
+    min_tokens: 2
+    source:
+      status: unverified
+    message: "Cụm '{phrase}' ở {field} chỉ gồm {tokens} từ chỉ màu và hoa văn. Không phát hiện tham chiếu nhãn hiệu nào trong cụm này."
+    suggestion: "Thông tin này chỉ có ý nghĩa tham khảo cho riêng cụm đó, không phải kết luận pháp lý về cả listing."
