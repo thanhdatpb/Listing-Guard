@@ -6,6 +6,29 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Trademark risk scorer and enriched catalog (PHASE-1 step 2, ADR-092)
+
+Docs only, no code, no migration. [ADR-092](../adr/ADR-092-trademark-risk-scorer-and-enriched-catalog.md)
+(Proposed) decides the risk scorer for PHASE-1: a weighted 0–100 score from per-mark
+distinctiveness features (live serial count, owner count, dictionary word, word frequency,
+disclaimed word, supplemental register, design vs word mark, owner-based tier per ADR-046/054),
+use-in-listing features (field, title-start position, all caps, single word vs phrase,
+"inspired by / style / dupe" patterns, FP-1b safe contexts), Nice-class overlap with the
+listing's product type, and REGISTERED vs PENDING status. Per-mark features are computed
+offline in the converter; listing features at scan time; the scorer runs at scan time.
+Thresholds live in a new ruleset version `trademark-risk-2026-12d` (a copy of 12c, not
+shipped by default; v0 only lowers, never raises, with initial bands ≥70 HIGH, 40–69 MEDIUM,
+10–39 LOW, <10 INFO, to be calibrated in steps 4–5). Shadow mode (flag off by default)
+stores score, proposed level and top 3 reasons in evidence while the level stays unchanged;
+the scorer version (`risk-scorer-0`) enters the fingerprint only when the flag is on.
+Release gate for leaving shadow: 100% recall on the gate set, at least 50% fewer HARMLESS
+listings at HIGH/MEDIUM than baseline on the locked test split, and no REAL_RISK row below
+MEDIUM. Hard rules stay: watchlist stays HIGH, brand/`shop_name` never lowered, gate cases
+stay caught. Step 3 will build the data bundle (`tm_text_stats`, `tm_disclaimer`, `tm_owner`,
+`tm_goods`, `tm_mark` extra columns) and must first verify statement type codes, drawing
+codes and the register source from the dataset lookups — none of those values are claimed
+in the ADR.
+
 ## Proprietary license and per-customer deployment (LIC-1, ADR-091)
 
 - **License:** `LICENSE` is now proprietary ("All rights reserved"); releases before this change keep the MIT License for those
