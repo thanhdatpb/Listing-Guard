@@ -22,7 +22,7 @@ class WatchlistHardHighTest {
     private static final TrademarkNoiseProperties ON = new TrademarkNoiseProperties(true, TrademarkNoiseProperties.RULESET);
 
     private static WatchlistSettings load(String location, TrademarkNoiseProperties noise) {
-        return new WatchlistConfig().watchlistSettings(new WatchlistProperties(location, 500, 20, 100, 500, 12), new DefaultResourceLoader(), noise);
+        return new WatchlistConfig().watchlistSettings(new WatchlistProperties(location, 500, 20, 100, 500, 12, 20), new DefaultResourceLoader(), noise);
     }
 
     @Test
