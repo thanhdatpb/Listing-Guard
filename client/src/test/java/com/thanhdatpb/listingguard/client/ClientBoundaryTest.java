@@ -37,6 +37,9 @@ class ClientBoundaryTest {
         assertThat(Arrays.stream(Operation.values()).map(Operation::path)).containsExactlyInAnyOrder(
                 "/api/v1/checks",
                 "/api/v1/trademark-checks",
+                "/api/v1/marks/lookup",
+                "/api/v1/marks/screen",
+                "/api/v1/data-versions",
                 "/api/v1/phrase-screenings",
                 "/api/v1/variation-checks",
                 "/api/v1/listing-edits",

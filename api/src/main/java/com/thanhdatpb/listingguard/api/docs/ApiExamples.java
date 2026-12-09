@@ -1357,18 +1357,7 @@ public final class ApiExamples {
               "page": 0,
               "size": 20,
               "sourceLinks": [{"sourceId": "uspto:90010001", "label": "USPTO TSDR", "url": "https://tsdr.uspto.gov/#caseNumber=90010001&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch"}],
-              "dataVersions": {
-                "catalog": {
-                  "version": "trademark-risk-2026-11b",
-                  "sourceName": "USPTO TSDR",
-                  "sourceReference": "https://tsdr.uspto.gov/",
-                  "sourceLicense": "US government work",
-                  "sourceDate": "2026-11-01",
-                  "importedAt": "2026-11-02T00:00:00Z"
-                },
-                "bundle": null,
-                "scorer": {"enabled": false, "version": null, "rulesetVersion": "trademark-risk-2026-11b"}
-              }
+              "dataVersions": {"catalog": "trademark-risk-2026-11b", "bundle": null, "scorer": null}
             }
             """;
 
@@ -1388,22 +1377,11 @@ public final class ApiExamples {
               "catalogStatus": "SERVED",
               "completeness": "COMPLETE",
               "disclaimer": "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
-              "dataVersions": {
-                "catalog": {
-                  "version": "trademark-risk-2026-11b",
-                  "sourceName": "USPTO TSDR",
-                  "sourceReference": "https://tsdr.uspto.gov/",
-                  "sourceLicense": "US government work",
-                  "sourceDate": "2026-11-01",
-                  "importedAt": "2026-11-02T00:00:00Z"
-                },
-                "bundle": null,
-                "scorer": {"enabled": false, "version": null, "rulesetVersion": "trademark-risk-2026-11b"}
-              },
+              "dataVersions": {"catalog": "trademark-risk-2026-11b", "bundle": null, "scorer": null},
               "phrases": [
                 {
                   "text": "ZORVEX",
-                  "verdict": "HIGH",
+                  "verdict": "BLOCK",
                   "completeness": "COMPLETE",
                   "fuzzySkipped": false,
                   "candidates": [
@@ -1423,7 +1401,7 @@ public final class ApiExamples {
                 },
                 {
                   "text": "harmless plain mug",
-                  "verdict": "LOW",
+                  "verdict": "CLEAR",
                   "completeness": "COMPLETE",
                   "fuzzySkipped": false,
                   "candidates": []

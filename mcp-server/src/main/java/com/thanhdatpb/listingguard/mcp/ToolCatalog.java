@@ -120,9 +120,7 @@ final class ToolCatalog {
              "properties": {
                %s,
                "mark": {"type": "string",
-                 "description": "The mark to look up, for example \"Disney Princess\". It is normalized before lookup."},
-               "marketplace": {"type": "string",
-                 "description": "Marketplace code, case-insensitive, for example ETSY or AMAZON."}}
+                 "description": "The mark to look up, for example Disney Princess. It is normalized before lookup."}
              },
              "required": ["mark", "marketplace"],
              "additionalProperties": false}""".formatted(MARKETPLACE);
@@ -132,7 +130,7 @@ final class ToolCatalog {
              "properties": {
                %s,
                "phrases": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"},
-                 "description": "Phrases or marks to screen, each normalized and looked up in the catalog."}}
+                 "description": "Phrases or marks to screen, each normalized and looked up in the catalog."}
              },
              "required": ["marketplace", "phrases"],
              "additionalProperties": false}""".formatted(MARKETPLACE);

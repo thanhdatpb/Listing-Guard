@@ -6361,19 +6361,8 @@
                       "catalogVersion" : "trademark-risk-2026-11b",
                       "dataVersions" : {
                         "bundle" : null,
-                        "catalog" : {
-                          "importedAt" : "2026-11-02T00:00:00Z",
-                          "sourceDate" : "2026-11-01",
-                          "sourceLicense" : "US government work",
-                          "sourceName" : "USPTO TSDR",
-                          "sourceReference" : "https://tsdr.uspto.gov/",
-                          "version" : "trademark-risk-2026-11b"
-                        },
-                        "scorer" : {
-                          "enabled" : false,
-                          "rulesetVersion" : "trademark-risk-2026-11b",
-                          "version" : null
-                        }
+                        "catalog" : "trademark-risk-2026-11b",
+                        "scorer" : null
                       },
                       "disclaimer" : false,
                       "distinctiveness" : {
@@ -6652,19 +6641,8 @@
                       "completeness" : "COMPLETE",
                       "dataVersions" : {
                         "bundle" : null,
-                        "catalog" : {
-                          "importedAt" : "2026-11-02T00:00:00Z",
-                          "sourceDate" : "2026-11-01",
-                          "sourceLicense" : "US government work",
-                          "sourceName" : "USPTO TSDR",
-                          "sourceReference" : "https://tsdr.uspto.gov/",
-                          "version" : "trademark-risk-2026-11b"
-                        },
-                        "scorer" : {
-                          "enabled" : false,
-                          "rulesetVersion" : "trademark-risk-2026-11b",
-                          "version" : null
-                        }
+                        "catalog" : "trademark-risk-2026-11b",
+                        "scorer" : null
                       },
                       "disclaimer" : "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
                       "marketplace" : "ETSY",
@@ -6684,13 +6662,13 @@
                         "completeness" : "COMPLETE",
                         "fuzzySkipped" : false,
                         "text" : "ZORVEX",
-                        "verdict" : "HIGH"
+                        "verdict" : "BLOCK"
                       }, {
                         "candidates" : [ ],
                         "completeness" : "COMPLETE",
                         "fuzzySkipped" : false,
                         "text" : "harmless plain mug",
-                        "verdict" : "LOW"
+                        "verdict" : "CLEAR"
                       } ],
                       "rulesetVersion" : "trademark-risk-2026-11b",
                       "totalPhrases" : 2

@@ -12,47 +12,36 @@ public record MarkScreenResult(
         String marketplace,
         String rulesetVersion,
         @JsonInclude(JsonInclude.Include.NON_NULL) String catalogVersion,
-        String catalogStatus,
-        String completeness,
+        TrademarkCatalogStatus catalogStatus,
+        Completeness completeness,
         @JsonInclude(JsonInclude.Include.NON_NULL) String disclaimer,
-        @JsonInclude(JsonInclude.Include.NON_NULL) DataVersionsResult dataVersions,
+        @JsonInclude(JsonInclude.Include.NON_NULL) DataVersions dataVersions,
         List<PhraseScreen> phrases,
         int totalPhrases) {
 
     @JsonPropertyOrder({"text", "verdict", "completeness", "fuzzySkipped", "candidates"})
-    record PhraseScreen(
+    public record PhraseScreen(
             String text,
-            String verdict,
-            String completeness,
+            MarkVerdict verdict,
+            Completeness completeness,
             boolean fuzzySkipped,
             List<Candidate> candidates) {
     }
 
     @JsonPropertyOrder({"ruleId", "risk", "mark", "matchType", "sourceIds", "sourceLinks",
             "riskScore", "proposedRiskLevel", "reasons", "floorReason"})
-    record Candidate(
+    public record Candidate(
             String ruleId,
-            String risk,
+            RiskLevel risk,
             @JsonInclude(JsonInclude.Include.NON_NULL) String mark,
-            String matchType,
+            MatchType matchType,
             List<String> sourceIds,
-            List<SourceLinkView> sourceLinks,
+            List<SourceLink> sourceLinks,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer riskScore,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String proposedRiskLevel,
-            @JsonInclude(JsonInclude.Include.NON_NULL) List<ReasonView> reasons,
+            @JsonInclude(JsonInclude.Include.NON_NULL) ProposedRiskLevel proposedRiskLevel,
+            @JsonInclude(JsonInclude.Include.NON_NULL) List<RiskReason> reasons,
             @JsonInclude(JsonInclude.Include.NON_NULL) String floorReason) {
 
-        @JsonPropertyOrder({"code", "messageKey"})
-        record ReasonView(
-                String code,
-                String messageKey) {
-        }
     }
 
-    @JsonPropertyOrder({"sourceId", "label", "url"})
-    record SourceLinkView(
-            String sourceId,
-            String label,
-            String url) {
-    }
 }

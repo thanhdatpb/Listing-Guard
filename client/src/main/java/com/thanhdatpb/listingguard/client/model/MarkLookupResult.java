@@ -20,12 +20,12 @@ public record MarkLookupResult(
         boolean capped,
         int page,
         int size,
-        List<SourceLinkView> sourceLinks,
-        @JsonInclude(JsonInclude.Include.NON_NULL) DataVersionsResult dataVersions) {
+        List<SourceLink> sourceLinks,
+        @JsonInclude(JsonInclude.Include.NON_NULL) DataVersions dataVersions) {
 
     @JsonPropertyOrder({"liveSerialCount", "distinctOwnerCount", "niceClassCount", "dictionaryWord", "wordZipf",
             "charLength", "wordCount", "tier", "reason"})
-    record Distinctiveness(
+    public record Distinctiveness(
             Integer liveSerialCount,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer distinctOwnerCount,
             Integer niceClassCount,
@@ -38,19 +38,19 @@ public record MarkLookupResult(
     }
 
     @JsonPropertyOrder({"wikidataId", "label", "kind", "aliases"})
-    record FamousEntityView(
+    public record FamousEntityView(
             String wikidataId,
             String label,
-            String kind,
+            FamousEntityKind kind,
             List<String> aliases) {
     }
 
     @JsonPropertyOrder({"serialNo", "drawingCode", "register", "owners", "classes", "hasDisclaimer",
             "oppositionCount", "cancellationCount"})
-    record Serial(
+    public record Serial(
             String serialNo,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer drawingCode,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String register,
+            @JsonInclude(JsonInclude.Include.NON_NULL) MarkRegister register,
             List<String> owners,
             List<Integer> classes,
             boolean hasDisclaimer,
@@ -58,10 +58,4 @@ public record MarkLookupResult(
             int cancellationCount) {
     }
 
-    @JsonPropertyOrder({"sourceId", "label", "url"})
-    record SourceLinkView(
-            String sourceId,
-            String label,
-            String url) {
-    }
 }

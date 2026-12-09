@@ -15,7 +15,7 @@ public record DataVersionsResult(
         ScorerInfo scorer) {
 
     @JsonPropertyOrder({"version", "sourceName", "sourceReference", "sourceLicense", "sourceDate", "importedAt"})
-    record CatalogInfo(
+    public record CatalogInfo(
             String version,
             String sourceName,
             String sourceReference,
@@ -25,7 +25,7 @@ public record DataVersionsResult(
     }
 
     @JsonPropertyOrder({"version", "catalogVersion", "createdAt", "importedAt", "manifestSha256", "sources"})
-    record BundleInfo(
+    public record BundleInfo(
             String version,
             String catalogVersion,
             Instant createdAt,
@@ -35,7 +35,7 @@ public record DataVersionsResult(
     }
 
     @JsonPropertyOrder({"sourceKey", "name", "url", "revision", "license", "retrievedAt", "sha256"})
-    record BundleSourceInfo(
+    public record BundleSourceInfo(
             String sourceKey,
             String name,
             String url,
@@ -46,7 +46,7 @@ public record DataVersionsResult(
     }
 
     @JsonPropertyOrder({"enabled", "version", "rulesetVersion"})
-    record ScorerInfo(
+    public record ScorerInfo(
             boolean enabled,
             @JsonInclude(JsonInclude.Include.NON_NULL) String version,
             String rulesetVersion) {

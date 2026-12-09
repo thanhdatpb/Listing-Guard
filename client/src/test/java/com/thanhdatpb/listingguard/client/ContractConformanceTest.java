@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.client.model.CharacterFinding;
 import com.thanhdatpb.listingguard.client.model.CheckRequest;
 import com.thanhdatpb.listingguard.client.model.CheckResult;
 import com.thanhdatpb.listingguard.client.model.DataVersions;
+import com.thanhdatpb.listingguard.client.model.DataVersionsResult;
 import com.thanhdatpb.listingguard.client.model.Finding;
 import com.thanhdatpb.listingguard.client.model.Fix;
 import com.thanhdatpb.listingguard.client.model.FixesCapability;
@@ -21,6 +22,8 @@ import com.thanhdatpb.listingguard.client.model.ListingEditFinding;
 import com.thanhdatpb.listingguard.client.model.ListingEditRequest;
 import com.thanhdatpb.listingguard.client.model.ListingEditResult;
 import com.thanhdatpb.listingguard.client.model.ListingEditSide;
+import com.thanhdatpb.listingguard.client.model.MarkLookupResult;
+import com.thanhdatpb.listingguard.client.model.MarkScreenResult;
 import com.thanhdatpb.listingguard.client.model.PackCapability;
 import com.thanhdatpb.listingguard.client.model.PersonalizationScreeningRequest;
 import com.thanhdatpb.listingguard.client.model.PersonalizationScreeningResult;
@@ -148,7 +151,19 @@ class ContractConformanceTest {
             entry(TrademarkCatalogCapability.class, "TrademarkCatalogCapability"),
             entry(PlansCapability.class, "PlansCapability"),
             entry(FixesCapability.class, "FixesCapability"),
-            entry(Usage.class, "Usage"));
+            entry(Usage.class, "Usage"),
+            entry(MarkLookupResult.class, "MarkLookupResult"),
+            entry(MarkLookupResult.Distinctiveness.class, "MarkLookupDistinctiveness"),
+            entry(MarkLookupResult.FamousEntityView.class, "MarkFamousEntity"),
+            entry(MarkLookupResult.Serial.class, "MarkLookupSerial"),
+            entry(MarkScreenResult.class, "MarkScreenResult"),
+            entry(MarkScreenResult.PhraseScreen.class, "MarkScreenPhrase"),
+            entry(MarkScreenResult.Candidate.class, "MarkScreenCandidate"),
+            entry(DataVersionsResult.class, "DataVersionsResult"),
+            entry(DataVersionsResult.CatalogInfo.class, "DataVersionCatalog"),
+            entry(DataVersionsResult.BundleInfo.class, "DataVersionBundle"),
+            entry(DataVersionsResult.BundleSourceInfo.class, "DataVersionBundleSource"),
+            entry(DataVersionsResult.ScorerInfo.class, "DataVersionScorer"));
 
     /** Each SDK request record and the input-schema definition it follows. */
     static final Map<Class<?>, String> REQUESTS = Map.ofEntries(
