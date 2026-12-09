@@ -128,7 +128,8 @@ class ToolRunnerTest {
     @Test
     void readersAndPhraseScreeningAreReadOnlyAndNoToolIsNamedLikeAWrite() {
         assertThat(catalog.tools().stream().filter(ToolSpec::readOnly).map(ToolSpec::name))
-                .containsExactlyInAnyOrder("get_limits", "get_usage", "get_capabilities", "screen_phrases", "get_watchlist");
+                .containsExactlyInAnyOrder("get_limits", "get_usage", "get_capabilities", "screen_phrases", "get_watchlist",
+                        "mark_lookup", "mark_screen", "get_data_versions");
         for (ToolSpec tool : catalog.tools()) {
             assertThat(tool.name()).doesNotContainIgnoringCase("apply").doesNotContainIgnoringCase("publish")
                     .doesNotContainIgnoringCase("fix")

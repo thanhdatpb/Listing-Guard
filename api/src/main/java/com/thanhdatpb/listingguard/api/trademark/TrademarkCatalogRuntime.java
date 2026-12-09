@@ -285,6 +285,67 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         static final BundleSelection NONE = new BundleSelection(RiskSignalLookup.EMPTY, null, null);
     }
 
+    /** Active data bundle reference from {@code tm_data_bundle}. */
+    public record BundleRef(long id, String version, String manifestSha256) {
+    }
+
+    public boolean scorerEnabled() {
+        return scorerProperties.enabled();
+    }
+
+    public Optional<Long> activeCatalogVersionId() {
+        Ready current = snapshot.ready();
+        return current == null ? Optional.empty() : Optional.of(current.catalogVersionId());
+    }
+
+    public String activeRulesetVersion() {
+        return rulesets.ruleset().version();
+    }
+
+    public String configuredScorerVersion() {
+        var rs = rulesets.ruleset().riskScorer();
+        return rs == null ? null : rs.version();
+    }
+
+    /**
+     * Resolves the active bundle row from {@code tm_data_bundle}: uses {@code listing-guard.trademark.scorer.bundle-version}
+     * when configured, or falls back to the latest bundle imported for the currently served catalog version.
+     */
+    public Optional<BundleRef> activeBundle() {
+        if (scorerProperties.hasBundle()) {
+            List<Map<String, Object>> bundles = jdbc.queryForList("""
+                    SELECT id, version, manifest_sha256
+                    FROM tm_data_bundle
+                    WHERE version = ?""", scorerProperties.bundleVersion());
+            if (!bundles.isEmpty()) {
+                Map<String, Object> row = bundles.getFirst();
+                return Optional.of(new BundleRef(
+                        ((Number) row.get("id")).longValue(),
+                        String.valueOf(row.get("version")),
+                        String.valueOf(row.get("manifest_sha256")).trim()));
+            }
+            return Optional.empty();
+        }
+        Ready current = snapshot.ready();
+        if (current == null) {
+            return Optional.empty();
+        }
+        List<Map<String, Object>> bundles = jdbc.queryForList("""
+                SELECT id, version, manifest_sha256
+                FROM tm_data_bundle
+                WHERE catalog_version = ?
+                ORDER BY id DESC
+                LIMIT 1""", current.catalogVersion());
+        if (bundles.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> row = bundles.getFirst();
+        return Optional.of(new BundleRef(
+                ((Number) row.get("id")).longValue(),
+                String.valueOf(row.get("version")),
+                String.valueOf(row.get("manifest_sha256")).trim()));
+    }
+
     private BundleSelection resolveBundle() {
         if (!scorerProperties.hasBundle()) {
             return BundleSelection.NONE;

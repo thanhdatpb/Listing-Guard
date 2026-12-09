@@ -42,7 +42,8 @@ class McpTransportsTest {
 
     private static final ObjectMapper M = ToolResults.newMapper();
     private static final List<String> TOOLS = List.of("check_listing", "check_trademark", "check_variations",
-            "check_listing_edit", "screen_personalization", "get_limits", "get_usage", "get_capabilities", "screen_phrases", "get_watchlist");
+            "check_listing_edit", "screen_personalization", "get_limits", "get_usage", "get_capabilities", "screen_phrases", "get_watchlist",
+            "mark_lookup", "mark_screen", "get_data_versions");
 
     private static McpServerConfig httpConfig(ApiStub stub) {
         return new McpServerConfig(ApiStub.KEY, stub.baseUri(), Duration.ofSeconds(5), TransportKind.HTTP,
@@ -70,7 +71,8 @@ class McpTransportsTest {
             assertThat(tool.annotations()).as(tool.name()).isNotNull();
             boolean reader = tool.name().equals("get_limits") || tool.name().equals("get_usage")
                     || tool.name().equals("get_capabilities") || tool.name().equals("get_watchlist")
-                    || tool.name().equals("screen_phrases");
+                    || tool.name().equals("screen_phrases") || tool.name().equals("mark_lookup")
+                    || tool.name().equals("mark_screen") || tool.name().equals("get_data_versions");
             assertThat(tool.annotations().readOnlyHint()).as(tool.name()).isEqualTo(reader);
             assertThat(tool.annotations().destructiveHint()).as(tool.name()).isFalse();
             assertThat(tool.annotations().openWorldHint()).as(tool.name()).isFalse();

@@ -7,11 +7,15 @@ import com.thanhdatpb.listingguard.client.ListingGuardTransportException.Kind;
 import com.thanhdatpb.listingguard.client.model.Capabilities;
 import com.thanhdatpb.listingguard.client.model.CheckRequest;
 import com.thanhdatpb.listingguard.client.model.CheckResult;
+import com.thanhdatpb.listingguard.client.model.DataVersionsResult;
+import com.thanhdatpb.listingguard.client.model.MarkLookupResult;
+import com.thanhdatpb.listingguard.client.model.MarkScreenRequest;
+import com.thanhdatpb.listingguard.client.model.MarkScreenResult;
 import com.thanhdatpb.listingguard.client.model.PersonalizationScreeningRequest;
 import com.thanhdatpb.listingguard.client.model.PersonalizationScreeningResult;
-import com.thanhdatpb.listingguard.client.model.RulesetLimits;
 import com.thanhdatpb.listingguard.client.model.PhraseScreeningRequest;
 import com.thanhdatpb.listingguard.client.model.PhraseScreeningResult;
+import com.thanhdatpb.listingguard.client.model.RulesetLimits;
 import com.thanhdatpb.listingguard.client.model.TrademarkCheckRequest;
 import com.thanhdatpb.listingguard.client.model.TrademarkCheckResult;
 import com.thanhdatpb.listingguard.client.model.TrademarkWatchlist;
@@ -291,6 +295,49 @@ public final class ListingGuardClient implements AutoCloseable {
     /** The asynchronous form of {@link #usage()}. */
     public CompletableFuture<Usage> usageAsync() {
         return typed(RawRequest.usage(), Usage.class);
+    }
+
+    // ---- mark intelligence -------------------------------------------------------------------
+
+    /**
+     * {@code GET /api/v1/marks/lookup}: look up a single mark by its normalized form. Returns catalog signals,
+     * famous entity matches and disclaimers. The mark is normalized with the served catalog's normalization rules.
+     * No quota consumed. Rate limited.
+     */
+    public MarkLookupResult markLookup(String mark, String marketplace) {
+        return await(markLookupAsync(mark, marketplace));
+    }
+
+    /** The asynchronous form of {@link #markLookup(String, String)}. */
+    public CompletableFuture<MarkLookupResult> markLookupAsync(String mark, String marketplace) {
+        return typed(RawRequest.markLookup(mark, marketplace), MarkLookupResult.class);
+    }
+
+    /**
+     * {@code POST /api/v1/marks/screen}: screen multiple phrases for trademark risk. Returns findings with risk
+     * level, famous entity matches, disclaimed tokens and feature reasons. Max phrases per request is configurable
+     * (default 100). No quota consumed. Rate limited.
+     */
+    public MarkScreenResult markScreen(MarkScreenRequest request) {
+        return await(markScreenAsync(request));
+    }
+
+    /** The asynchronous form of {@link #markScreen(MarkScreenRequest)}. */
+    public CompletableFuture<MarkScreenResult> markScreenAsync(MarkScreenRequest request) {
+        return post(Operation.MARK_SCREEN, request, MarkScreenResult.class);
+    }
+
+    /**
+     * {@code GET /api/v1/data-versions}: get the active catalog, bundle and scorer versions. No authentication
+     * required (public endpoint). No quota consumed. No rate limit.
+     */
+    public DataVersionsResult dataVersions() {
+        return await(dataVersionsAsync());
+    }
+
+    /** The asynchronous form of {@link #dataVersions()}. */
+    public CompletableFuture<DataVersionsResult> dataVersionsAsync() {
+        return typed(RawRequest.dataVersions(), DataVersionsResult.class);
     }
 
     // ---- raw ----------------------------------------------------------------------------------------------------------

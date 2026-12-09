@@ -90,6 +90,24 @@ public final class RawRequest {
         return new RawRequest(Operation.CAPABILITIES, null, null, null, null, null);
     }
 
+    /** {@code GET /api/v1/marks/lookup}. */
+    public static RawRequest markLookup(String mark, String marketplace) {
+        Objects.requireNonNull(mark, "mark");
+        Objects.requireNonNull(marketplace, "marketplace");
+        return new RawRequest(Operation.MARK_LOOKUP, null, marketplace, mark, null, null);
+    }
+
+    /** {@code POST /api/v1/marks/screen}. */
+    public static RawRequest markScreen(String jsonBody) {
+        Objects.requireNonNull(jsonBody, "jsonBody");
+        return new RawRequest(Operation.MARK_SCREEN, jsonBody, null, null, null, null);
+    }
+
+    /** {@code GET /api/v1/data-versions}. */
+    public static RawRequest dataVersions() {
+        return new RawRequest(Operation.DATA_VERSIONS, null, null, null, null, null);
+    }
+
     /**
      * The same request with an {@code X-Request-Id} of the caller's choosing instead of a generated one.
      *

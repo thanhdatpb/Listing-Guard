@@ -126,6 +126,7 @@ class OpenApiIntegrationTest {
         JsonNode spec = mapper.readTree(generatedSpec());
 
         assertThat(fieldNames(spec.at("/paths"))).containsExactlyInAnyOrder("/api/v1/checks", "/api/v1/checks/{id}",
+                "/api/v1/data-versions", "/api/v1/marks/lookup", "/api/v1/marks/screen",
                 "/api/v1/trademark-checks", "/api/v1/trademark-checks/{id}", "/api/v1/trademark-watchlist", "/api/v1/usage",
                 "/api/v1/variation-checks", "/api/v1/variation-checks/{id}",
                 "/api/v1/personalization-screenings", "/api/v1/personalization-screenings/{id}", "/api/v1/phrase-screenings",

@@ -18,7 +18,13 @@ enum Endpoint {
     USAGE(Operation.USAGE),
     CAPABILITIES(Operation.CAPABILITIES),
     /** Read only: the watchlist is changed in the console or with the API, never by an agent (ADR-031, ADR-017). */
-    TRADEMARK_WATCHLIST(Operation.TRADEMARK_WATCHLIST);
+    TRADEMARK_WATCHLIST(Operation.TRADEMARK_WATCHLIST),
+    /** Read only: look up one mark against the served catalog (ADR-093 section 5). */
+    MARK_LOOKUP(Operation.MARK_LOOKUP),
+    /** Read only: screen phrases for trademark risk (ADR-093 section 5). */
+    MARK_SCREEN(Operation.MARK_SCREEN),
+    /** Read only: active catalog, bundle and scorer versions (ADR-093 section 5). */
+    DATA_VERSIONS(Operation.DATA_VERSIONS);
 
     private final Operation operation;
 

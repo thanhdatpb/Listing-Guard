@@ -108,7 +108,10 @@ final class HttpTransport implements AutoCloseable {
             path = path.replace("{marketplace}", percentEncode(request.marketplace(), false));
         }
         StringBuilder uri = new StringBuilder(baseUri.toString()).append(path);
-        if (request.productType() != null && !request.productType().isEmpty()) {
+        if (operation == Operation.MARK_LOOKUP) {
+            uri.append("?mark=").append(percentEncode(request.productType(), true))
+                    .append("&marketplace=").append(percentEncode(request.marketplace(), true));
+        } else if (request.productType() != null && !request.productType().isEmpty()) {
             uri.append("?productType=").append(percentEncode(request.productType(), true));
         }
         return URI.create(uri.toString());

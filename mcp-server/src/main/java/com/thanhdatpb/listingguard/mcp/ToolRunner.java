@@ -69,6 +69,9 @@ final class ToolRunner {
             case USAGE -> RawRequest.usage();
             case CAPABILITIES -> RawRequest.capabilities();
             case TRADEMARK_WATCHLIST -> RawRequest.trademarkWatchlist();
+            case MARK_LOOKUP -> RawRequest.markLookup((String) args.get("mark"), (String) args.get("marketplace"));
+            case MARK_SCREEN -> RawRequest.markScreen(mapper.writeValueAsString(args));
+            case DATA_VERSIONS -> RawRequest.dataVersions();
             default -> RawRequest.post(tool.endpoint().operation(), mapper.writeValueAsString(args));
         };
     }

@@ -570,3 +570,16 @@ No change to existing behaviour when `listing-guard.trademark.scorer.enabled` is
 - **SDK, MCP and skill:** `client` (`DataVersions`, `RiskReason`, `ProposedRiskLevel` + tolerant reader fields),
   `mcp-server` tool descriptions, `skills/listing-guard/SKILL.md` and `messages{,_vi}.properties` updated;
   `contract-tools` reports additive changes only (zero breaking changes).
+
+## Read-only mark intelligence API (PHASE-1 step 1, ADR-093 section 5)
+
+New additive endpoints, no change to existing behaviour, no migration, scorer stays in shadow:
+
+- `GET /api/v1/marks/lookup` — normalized mark text, distinctiveness stats, famous-entity matches, capped/paged live USPTO serials, disclaimer flag and TSDR links. Requires X-API-Key, rate limited, quota units configurable (`listing-guard.trademark.mark-intelligence.quota-lookup-units`, default 0).
+- `POST /api/v1/marks/screen` — short phrases screened against the served catalog and shadow risk scorer, per-phrase verdict, candidates, shadow score and proposed level. Requires X-API-Key, rate limited, quota units configurable (`listing-guard.trademark.mark-intelligence.quota-screen-units`, default 0). Max 25 phrases per request.
+- `GET /api/v1/data-versions` — active catalog, data bundle and scorer versions. Public (no API key), rate limited, no quota.
+- **SDK:** `MarkIntelligenceModels` (`DataVersionsResult`, `MarkScreenRequest`, `MarkLookupResult`, `MarkScreenResult`), `HttpTransport.MARK_LOOKUP` emits `?mark=...&marketplace=...`.
+- **MCP:** tools `mark_lookup`, `mark_screen`, `get_data_versions` in `ToolCatalog`; `GET` handling in `ToolRunner.toRequest`.
+- **Skill:** `skills/listing-guard/SKILL.md` documents `mark_lookup`, `mark_screen`, `get_data_versions`.
+- **OpenAPI:** `docs/api/openapi.json` regenerated with the three new paths and schemas; `OpenApiIntegrationTest` lists them.
+- Additive contract only (ADR-022): zero breaking changes.
