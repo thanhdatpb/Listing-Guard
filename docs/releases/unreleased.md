@@ -583,3 +583,22 @@ New additive endpoints, no change to existing behaviour, no migration, scorer st
 - **Skill:** `skills/listing-guard/SKILL.md` documents `mark_lookup`, `mark_screen`, `get_data_versions`.
 - **OpenAPI:** `docs/api/openapi.json` regenerated with the three new paths and schemas; `OpenApiIntegrationTest` lists them.
 - Additive contract only (ADR-022): zero breaking changes.
+
+## Production rollout of the shadow scorer (PHASE-1 step 7, ADR-092 §6 / ADR-093 §6)
+
+The scorer is off by default (`listing-guard.trademark.scorer.enabled=false`) and changes nothing until turned on:
+
+1. **Import a bundle:** `TrademarkImportRunner --bundle=<folder inside catalogs/raw>` loads enriched signals
+   (`tm_text_stats`, `tm_owner`, `tm_owner_stats`, `tm_disclaimer`, `tm_goods`, `tm_serial_meta`,
+   `famous_entity`) into `tm_data_bundle` with SHA-256 verification (see `DataBundleImporterIntegrationTest`).
+2. **Activate the catalog:** `catalog activate <version>` in the admin job (`CatalogAdminCommands`), or let
+   `uspto-sync` activate after a successful import.
+3. **Turn the scorer on in production:** set `LISTING_GUARD_TRADEMARK_SCORER_ENABLED=true` and
+   `LISTING_GUARD_TRADEMARK_SCORER_BUNDLE_VERSION=<bundle version>`. With no bundle version, the scorer runs
+   on catalog features only (distinctiveness, status, register, drawing code).
+4. **Measure before changing levels:** `RiskScorer` stays in shadow — it computes `riskScore`,
+   `proposedRiskLevel`, `reasons[]` and `floorReason` but never mutates the reported `riskLevel`. Watch FP rate
+   with `FalsePositiveReviewService` (FP-1, ADR-088) before any production level change.
+5. **Mark intelligence quota defaults to free:** `quota-lookup-units` and `quota-screen-units` default to `0`;
+   set them > 0 only when you want to charge API-key quota for `GET /api/v1/marks/lookup` and
+   `POST /api/v1/marks/screen`.
