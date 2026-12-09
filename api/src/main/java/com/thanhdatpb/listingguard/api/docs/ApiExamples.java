@@ -1317,4 +1317,134 @@ public final class ApiExamples {
               "requestId": "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11"
             }
             """;
+
+    // ---- mark intelligence (ADR-093); synthetic marks and serials only
+
+    public static final String MARK_LOOKUP_FOUND = """
+            {
+              "normalized": "zorvex",
+              "catalogVersion": "trademark-risk-2026-11b",
+              "bundleVersion": "uspto-2026-11-0123456789ab",
+              "distinctiveness": {
+                "liveSerialCount": 3,
+                "distinctOwnerCount": 2,
+                "niceClassCount": 2,
+                "dictionaryWord": false,
+                "wordZipf": null,
+                "charLength": 6,
+                "wordCount": 1,
+                "tier": "COINED",
+                "reason": "No dictionary match; low token frequency."
+              },
+              "disclaimer": false,
+              "famousEntities": [
+                {"wikidataId": "Q42", "label": "Zorvex Studios", "kind": "BRAND", "aliases": ["Zorvex"]}
+              ],
+              "serials": [
+                {
+                  "serialNo": "90010001",
+                  "drawingCode": null,
+                  "register": "PRINCIPAL",
+                  "owners": ["Zorvex Studios LLC"],
+                  "classes": [25],
+                  "hasDisclaimer": false,
+                  "oppositionCount": 0,
+                  "cancellationCount": 0
+                }
+              ],
+              "totalSerials": 1,
+              "capped": false,
+              "page": 0,
+              "size": 20,
+              "sourceLinks": [{"sourceId": "uspto:90010001", "label": "USPTO TSDR", "url": "https://tsdr.uspto.gov/#caseNumber=90010001&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch"}],
+              "dataVersions": {
+                "catalog": {
+                  "version": "trademark-risk-2026-11b",
+                  "sourceName": "USPTO TSDR",
+                  "sourceReference": "https://tsdr.uspto.gov/",
+                  "sourceLicense": "US government work",
+                  "sourceDate": "2026-11-01",
+                  "importedAt": "2026-11-02T00:00:00Z"
+                },
+                "bundle": null,
+                "scorer": {"enabled": false, "version": null, "rulesetVersion": "trademark-risk-2026-11b"}
+              }
+            }
+            """;
+
+    public static final String MARK_SCREEN_REQUEST = """
+            {
+              "marketplace": "ETSY",
+              "phrases": ["ZORVEX", "harmless plain mug"],
+              "product_type": "apparel"
+            }
+            """;
+
+    public static final String MARK_SCREEN_RESULT = """
+            {
+              "marketplace": "ETSY",
+              "rulesetVersion": "trademark-risk-2026-11b",
+              "catalogVersion": "trademark-risk-2026-11b",
+              "catalogStatus": "SERVED",
+              "completeness": "COMPLETE",
+              "disclaimer": "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
+              "dataVersions": {
+                "catalog": {
+                  "version": "trademark-risk-2026-11b",
+                  "sourceName": "USPTO TSDR",
+                  "sourceReference": "https://tsdr.uspto.gov/",
+                  "sourceLicense": "US government work",
+                  "sourceDate": "2026-11-01",
+                  "importedAt": "2026-11-02T00:00:00Z"
+                },
+                "bundle": null,
+                "scorer": {"enabled": false, "version": null, "rulesetVersion": "trademark-risk-2026-11b"}
+              },
+              "phrases": [
+                {
+                  "text": "ZORVEX",
+                  "verdict": "HIGH",
+                  "completeness": "COMPLETE",
+                  "fuzzySkipped": false,
+                  "candidates": [
+                    {
+                      "ruleId": "catalog_exact",
+                      "risk": "HIGH",
+                      "mark": "ZORVEX",
+                      "matchType": "EXACT",
+                      "sourceIds": ["S-001", "S-002"],
+                      "sourceLinks": [],
+                      "riskScore": null,
+                      "proposedRiskLevel": null,
+                      "reasons": [],
+                      "floorReason": null
+                    }
+                  ]
+                },
+                {
+                  "text": "harmless plain mug",
+                  "verdict": "LOW",
+                  "completeness": "COMPLETE",
+                  "fuzzySkipped": false,
+                  "candidates": []
+                }
+              ],
+              "totalPhrases": 2
+            }
+            """;
+
+    public static final String DATA_VERSIONS_RESULT = """
+            {
+              "catalog": {
+                "version": "trademark-risk-2026-11b",
+                "sourceName": "USPTO TSDR",
+                "sourceReference": "https://tsdr.uspto.gov/",
+                "sourceLicense": "US government work",
+                "sourceDate": "2026-11-01",
+                "importedAt": "2026-11-02T00:00:00Z"
+              },
+              "bundle": null,
+              "scorer": {"enabled": false, "version": null, "rulesetVersion": "trademark-risk-2026-11b"}
+            }
+            """;
 }

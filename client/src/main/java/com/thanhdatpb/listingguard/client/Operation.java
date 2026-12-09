@@ -12,6 +12,12 @@ public enum Operation {
     /** {@code POST /api/v1/trademark-checks}. */
     PHRASE_SCREENINGS("POST", "/api/v1/phrase-screenings"),
     TRADEMARK_CHECKS("POST", "/api/v1/trademark-checks"),
+    /** {@code GET /api/v1/marks/lookup}. */
+    MARK_LOOKUP("GET", "/api/v1/marks/lookup"),
+    /** {@code POST /api/v1/marks/screen}. */
+    MARK_SCREEN("POST", "/api/v1/marks/screen"),
+    /** {@code GET /api/v1/data-versions}. */
+    DATA_VERSIONS("GET", "/api/v1/data-versions"),
     /** {@code POST /api/v1/variation-checks}. */
     VARIATION_CHECKS("POST", "/api/v1/variation-checks"),
     /** {@code POST /api/v1/listing-edits} (ADR-033). */

@@ -53,6 +53,10 @@ public final class ApiKeyFilter extends OncePerRequestFilter {
         if (path.equals("/health") || path.equals("/app") || path.startsWith("/app/")) {
             return true;
         }
+        // public mark intelligence data versions: no key, no rate limit (ADR-093 section 2)
+        if (path.equals("/api/v1/data-versions")) {
+            return true;
+        }
         // the visual identity of the console (ADR-040): files of the product that the sign-in page loads, read by anyone
         if (path.startsWith("/brand/")) {
             return true;

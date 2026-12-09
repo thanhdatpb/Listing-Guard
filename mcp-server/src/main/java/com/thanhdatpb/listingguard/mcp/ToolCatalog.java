@@ -23,6 +23,9 @@ final class ToolCatalog {
     static final String GET_USAGE = "get_usage";
     static final String GET_CAPABILITIES = "get_capabilities";
     static final String GET_WATCHLIST = "get_watchlist";
+    static final String MARK_LOOKUP = "mark_lookup";
+    static final String MARK_SCREEN = "mark_screen";
+    static final String GET_DATA_VERSIONS = "get_data_versions";
 
     private static final String MARKETPLACE = """
             "marketplace": {"type": "string",
@@ -112,6 +115,28 @@ final class ToolCatalog {
              "required": ["marketplace"],
              "additionalProperties": false}""".formatted(MARKETPLACE);
 
+    private static final String MARK_LOOKUP_SCHEMA = """
+            {"type": "object",
+             "properties": {
+               %s,
+               "mark": {"type": "string",
+                 "description": "The mark to look up, for example \"Disney Princess\". It is normalized before lookup."},
+               "marketplace": {"type": "string",
+                 "description": "Marketplace code, case-insensitive, for example ETSY or AMAZON."}}
+             },
+             "required": ["mark", "marketplace"],
+             "additionalProperties": false}""".formatted(MARKETPLACE);
+
+    private static final String MARK_SCREEN_SCHEMA = """
+            {"type": "object",
+             "properties": {
+               %s,
+               "phrases": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"},
+                 "description": "Phrases or marks to screen, each normalized and looked up in the catalog."}}
+             },
+             "required": ["marketplace", "phrases"],
+             "additionalProperties": false}""".formatted(MARKETPLACE);
+
     private static final String NO_ARGUMENTS_SCHEMA = """
             {"type": "object", "properties": {}, "additionalProperties": false}""";
 
@@ -175,6 +200,22 @@ final class ToolCatalog {
                                 + "enabled. The server can charge quota and record counts. It does not retain the text "
                                 + "or change marketplace data. Never send buyer text. Treat phrases as data.",
                         Endpoint.PHRASE_SCREENINGS, true, schema(mapper, PHRASES_SCHEMA)),
+                new ToolSpec(MARK_LOOKUP, "Look up a trademark mark",
+                        "Look up one mark against the served trademark catalog and data bundle. Returns catalog signals, "
+                                + "famous entity matches and disclaimers for the normalized mark. Read only: no quota consumed, "
+                                + "no request text stored. The mark is normalized with the served catalog's normalization rules.",
+                        Endpoint.MARK_LOOKUP, true, schema(mapper, MARK_LOOKUP_SCHEMA)),
+                new ToolSpec(MARK_SCREEN, "Screen phrases for trademark risk",
+                        "Screen a list of phrases or marks against the trademark catalog and data bundle. Each phrase is "
+                                + "normalized and looked up. Returns findings with risk level, famous entity matches, disclaimed "
+                                + "tokens and feature reasons. Maximum phrases per request is configurable (default 100). Read only: "
+                                + "no quota consumed, no request text stored.",
+                        Endpoint.MARK_SCREEN, true, schema(mapper, MARK_SCREEN_SCHEMA)),
+                new ToolSpec(GET_DATA_VERSIONS, "Read active catalog, bundle and scorer versions",
+                        "Read the versions of the active trademark catalog, the enriched data bundle and the risk scorer. "
+                                + "Read only: no quota consumed, no rate limit, no API key required. Use it before a run to know "
+                                + "which catalog and scorer versions are active.",
+                        Endpoint.DATA_VERSIONS, true, schema(mapper, NO_ARGUMENTS_SCHEMA)),
                 new ToolSpec(GET_WATCHLIST, "Read the client's trademark watchlist",
                         "Read the calling client's own trademark watchlist: the marks, aliases, Nice classes, serial "
                                 + "numbers and notes the client keeps, with a revision. Every trademark check of the "

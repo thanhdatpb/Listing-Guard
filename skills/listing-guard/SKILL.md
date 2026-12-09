@@ -43,13 +43,27 @@ API's results and never substitutes its own pass/fail decision.
 
 Call only applicable checks, but do not omit a requested check because another pack returned no findings. These tools are
 `check_listing`, `check_trademark`, `check_variations`, `screen_personalization`, `get_limits`, `get_usage`,
-`get_capabilities`, `get_watchlist`, `screen_phrases`, and `check_listing_edit`; their names and parameters are defined by the MCP server's
+`get_capabilities`, `get_watchlist`, `screen_phrases`, `check_listing_edit`, `mark_lookup`, `mark_screen`,
+and `get_data_versions`; their names and parameters are defined by the MCP server's
 `ToolCatalog`.
 
 For seller-owned keywords or short print text, call `screen_phrases` with `phrases` (objects with `text` and optional
 `searchVolume`), optional `marketplace` and optional `product_type`. Check capabilities first. Show `completeness` and the
 disclaimer alongside verdicts, and explain when fuzzy coverage was skipped. The call counts usage. Keep buyer text in
 the personalization workflow only.
+
+## Mark intelligence
+
+Use `mark_lookup` to look up a single mark against the served trademark catalog: provide `mark` and `marketplace`. It
+returns catalog signals (live serial count, distinct owners, dictionary word, zipf, disclaimed tokens, register), famous
+entity matches and disclaimers, plus the active data versions. No quota is consumed.
+
+Use `mark_screen` to screen a list of phrases or marks: provide `marketplace` and `phrases`. Each phrase is normalized
+and looked up. Returns findings with risk level, famous entity matches, disclaimed tokens and feature reasons. No quota
+is consumed by default; a deployment may configure screen quota units.
+
+Use `get_data_versions` to read the active catalog, data bundle and scorer versions. It needs no API key, no rate limit
+and no quota. Call it before a run to know which catalog and scorer versions are active.
 
 ## Reporting results
 

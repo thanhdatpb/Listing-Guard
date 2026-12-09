@@ -410,6 +410,15 @@ listing-guard:
       cleanup-interval: 1h
       cleanup-initial-delay: 1m
       cleanup-batch-size: 500
+    mark-intelligence:
+      # Read-only mark intelligence endpoints (ADR-093 section 5): lookup, screen, and data-versions.
+      lookup-max-serials: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_LOOKUP_MAX_SERIALS:50}
+      lookup-default-page-size: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_LOOKUP_DEFAULT_PAGE_SIZE:20}
+      lookup-max-page-size: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_LOOKUP_MAX_PAGE_SIZE:100}
+      screen-max-phrases: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_SCREEN_MAX_PHRASES:25}
+      screen-max-fuzzy-phrases: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_SCREEN_MAX_FUZZY_PHRASES:25}
+      quota-lookup-units: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_QUOTA_LOOKUP_UNITS:1}
+      quota-screen-units: ${LISTING_GUARD_TRADEMARK_MARK_INTELLIGENCE_QUOTA_SCREEN_UNITS:1}
   variation:
     # The variation ruleset (ADR-015), registered for each marketplace below as pack `variation-checks` (ADR-010).
     ruleset: classpath:rulesets/variation-checks-2026-11.yaml

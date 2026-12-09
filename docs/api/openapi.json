@@ -351,6 +351,121 @@
         "required" : [ "checkId", "findingIndex", "pack" ],
         "type" : "object"
       },
+      "DataVersionBundle" : {
+        "description" : "Active enriched USPTO/Wikidata data bundle metadata.",
+        "properties" : {
+          "catalogVersion" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "importedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "manifestSha256" : {
+            "type" : "string"
+          },
+          "sources" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DataVersionBundleSource"
+            },
+            "type" : "array"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DataVersionBundleSource" : {
+        "description" : "Provenance of one upstream source inside the data bundle.",
+        "properties" : {
+          "license" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "retrievedAt" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "sourceKey" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DataVersionCatalog" : {
+        "description" : "Active served trademark catalog metadata.",
+        "properties" : {
+          "importedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sourceDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "sourceLicense" : {
+            "type" : "string"
+          },
+          "sourceName" : {
+            "type" : "string"
+          },
+          "sourceReference" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DataVersionScorer" : {
+        "description" : "Risk scorer state and version.",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "rulesetVersion" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "DataVersionsResult" : {
+        "description" : "Active catalog, data bundle and risk scorer versions with dates and sources.",
+        "properties" : {
+          "bundle" : {
+            "$ref" : "#/components/schemas/DataVersionBundle",
+            "type" : "null"
+          },
+          "catalog" : {
+            "$ref" : "#/components/schemas/DataVersionCatalog",
+            "type" : "null"
+          },
+          "scorer" : {
+            "$ref" : "#/components/schemas/DataVersionScorer"
+          }
+        },
+        "type" : "object"
+      },
       "Descriptor" : {
         "properties" : {
           "algorithmVersion" : {
@@ -1109,6 +1224,184 @@
         },
         "type" : "object"
       },
+      "MarkFamousEntity" : {
+        "description" : "A famous entity from Wikidata (CC0).",
+        "properties" : {
+          "aliases" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "kind" : {
+            "enum" : [ "BRAND", "CHARACTER", "FRANCHISE", "SPORTS_TEAM", "CELEBRITY" ],
+            "type" : "string"
+          },
+          "label" : {
+            "example" : "Zorvex Studios",
+            "type" : "string"
+          },
+          "wikidataId" : {
+            "example" : "Q42",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkLookupDistinctiveness" : {
+        "description" : "Offline per-mark distinctiveness statistics from tm_text_stats.",
+        "properties" : {
+          "charLength" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "dictionaryWord" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "distinctOwnerCount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "liveSerialCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "niceClassCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "tier" : {
+            "type" : "string"
+          },
+          "wordCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "wordZipf" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "MarkLookupResult" : {
+        "description" : "Everything the deployment knows about one normalized mark text (reference warning, not legal advice).",
+        "properties" : {
+          "bundleVersion" : {
+            "description" : "Active data bundle version.",
+            "type" : [ "string", "null" ]
+          },
+          "capped" : {
+            "description" : "True when totalSerials exceeds the server cap.",
+            "type" : "boolean"
+          },
+          "catalogVersion" : {
+            "description" : "Served catalog version.",
+            "type" : [ "string", "null" ]
+          },
+          "dataVersions" : {
+            "$ref" : "#/components/schemas/TrademarkDataVersions",
+            "description" : "Active catalog, bundle and scorer versions.",
+            "type" : "null"
+          },
+          "disclaimer" : {
+            "description" : "True when any matching serial has a USPTO disclaimer.",
+            "type" : "boolean"
+          },
+          "distinctiveness" : {
+            "$ref" : "#/components/schemas/MarkLookupDistinctiveness",
+            "description" : "Offline distinctiveness stats for the normalized mark.",
+            "type" : "null"
+          },
+          "famousEntities" : {
+            "description" : "Wikidata CC0 famous entities matching the normalized mark.",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkFamousEntity"
+            },
+            "type" : "array"
+          },
+          "normalized" : {
+            "description" : "Normalized mark text.",
+            "example" : "zorvex",
+            "type" : "string"
+          },
+          "page" : {
+            "description" : "Zero-based page index.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "serials" : {
+            "description" : "Live USPTO serial records for the normalized mark (capped and paged).",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkLookupSerial"
+            },
+            "type" : "array"
+          },
+          "size" : {
+            "description" : "Requested page size.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sourceLinks" : {
+            "description" : "Public USPTO TSDR look-up links built from the active ruleset.",
+            "items" : {
+              "$ref" : "#/components/schemas/SourceLinkView"
+            },
+            "type" : "array"
+          },
+          "totalSerials" : {
+            "description" : "Total matching serial records before capping/paging.",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkLookupSerial" : {
+        "description" : "One live serial record from tm_serial_meta, tm_owner and tm_goods.",
+        "properties" : {
+          "cancellationCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "classes" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "drawingCode" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "hasDisclaimer" : {
+            "type" : "boolean"
+          },
+          "oppositionCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "owners" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "register" : {
+            "enum" : [ "PRINCIPAL", "SUPPLEMENTAL", "UNKNOWN" ],
+            "type" : [ "string", "null" ]
+          },
+          "serialNo" : {
+            "example" : "90010001",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MarkRankingView" : {
         "properties" : {
           "distinctMarks" : {
@@ -1126,6 +1419,152 @@
           },
           "limit" : {
             "example" : 10,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkScreenCandidate" : {
+        "description" : "One candidate match and shadow risk score for a screened phrase.",
+        "properties" : {
+          "floorReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
+          },
+          "matchType" : {
+            "enum" : [ "EXACT", "PHRASE", "FUZZY", "CONTEXT" ],
+            "type" : "string"
+          },
+          "proposedRiskLevel" : {
+            "enum" : [ "INFO", "LOW", "MEDIUM", "HIGH" ],
+            "type" : [ "string", "null" ]
+          },
+          "reasons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrademarkRiskReason"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "risk" : {
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "riskScore" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "ruleId" : {
+            "type" : "string"
+          },
+          "sourceIds" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "sourceLinks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SourceLinkView"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkScreenPhrase" : {
+        "description" : "Screening outcome for one submitted phrase.",
+        "properties" : {
+          "candidates" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MarkScreenCandidate"
+            },
+            "type" : "array"
+          },
+          "completeness" : {
+            "enum" : [ "COMPLETE", "INCOMPLETE" ],
+            "type" : "string"
+          },
+          "fuzzySkipped" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "verdict" : {
+            "enum" : [ "BLOCK", "REVIEW", "CLEAR" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MarkScreenRequest" : {
+        "description" : "POST /api/v1/marks/screen: short phrases to screen against the served catalog and risk scorer.",
+        "properties" : {
+          "marketplace" : {
+            "default" : "ETSY",
+            "description" : "Optional case-insensitive marketplace code (ETSY or AMAZON).",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "phrases" : {
+            "description" : "Short phrases to screen (up to the deployment limit, default 25).",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 2147483647,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "product_type" : {
+            "description" : "Optional product_type declared in the active trademark ruleset.",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "phrases" ],
+        "type" : "object"
+      },
+      "MarkScreenResult" : {
+        "description" : "Result of screening short phrases for trademark references.",
+        "properties" : {
+          "catalogStatus" : {
+            "enum" : [ "SERVED", "NOT_CONFIGURED" ],
+            "type" : "string"
+          },
+          "catalogVersion" : {
+            "type" : [ "string", "null" ]
+          },
+          "completeness" : {
+            "enum" : [ "COMPLETE", "INCOMPLETE" ],
+            "type" : "string"
+          },
+          "dataVersions" : {
+            "$ref" : "#/components/schemas/TrademarkDataVersions",
+            "type" : "null"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "example" : "ETSY",
+            "type" : "string"
+          },
+          "phrases" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MarkScreenPhrase"
+            },
+            "type" : "array"
+          },
+          "rulesetVersion" : {
+            "example" : "trademark-risk-2026-12d",
+            "type" : "string"
+          },
+          "totalPhrases" : {
             "format" : "int32",
             "type" : "integer"
           }
@@ -4292,6 +4731,118 @@
         "tags" : [ "Checks" ]
       }
     },
+    "/api/v1/data-versions" : {
+      "get" : {
+        "description" : "Returns the active served trademark catalog, enriched data bundle (V86/V87), and risk scorer\nversions with dates and upstream sources. Requires X-API-Key and is rate limited; costs no quota.",
+        "operationId" : "getDataVersions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "versions" : {
+                    "description" : "versions",
+                    "value" : {
+                      "bundle" : null,
+                      "catalog" : {
+                        "importedAt" : "2026-11-02T00:00:00Z",
+                        "sourceDate" : "2026-11-01",
+                        "sourceLicense" : "US government work",
+                        "sourceName" : "USPTO TSDR",
+                        "sourceReference" : "https://tsdr.uspto.gov/",
+                        "version" : "trademark-risk-2026-11b"
+                      },
+                      "scorer" : {
+                        "enabled" : false,
+                        "rulesetVersion" : "trademark-risk-2026-11b",
+                        "version" : null
+                      }
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataVersionsResult"
+                }
+              }
+            },
+            "description" : "Active data versions.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "unauthorized",
+                  "detail" : "The X-API-Key header is missing.",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 401,
+                  "title" : "Unauthorized",
+                  "type" : "urn:listing-guard:problem:unauthorized"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Missing or invalid API key.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "rate-limited",
+                  "detail" : "Too many requests for this client. Retry after 2 second(s).",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 429,
+                  "title" : "Too Many Requests",
+                  "type" : "urn:listing-guard:problem:rate-limited"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Client rate limit exceeded.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "summary" : "Get active catalog, data bundle and scorer versions",
+        "tags" : [ "Mark intelligence" ]
+      }
+    },
     "/api/v1/feedback" : {
       "post" : {
         "description" : "Records what a person thought of one finding: `CORRECT`, `FALSE_POSITIVE` or `NOT_USEFUL`, with an optional note of at most 280 characters (do not paste listing text into it). The finding is addressed by the pack, the `checkId` of the stored result and its index in that result's `findings`, in the order GET returns them.\n\nOne verdict per API key per finding: sending another one replaces the verdict and the note (`created` is then false). Only a finding of the calling client's own results can be answered; an unknown result, another client's, a trademark or variation result past its retention, and an index outside the result are all `404 finding-not-found`.\n\nIt changes no finding, result, rule or cache, needs no plan pack and costs no unit of the quota. Nothing of the listing is stored: only the address, the rule id, the source, the level and the analysisVersion of the finding.",
@@ -5748,6 +6299,692 @@
         },
         "summary" : "Compare a listing before and after an edit",
         "tags" : [ "Listing edits" ]
+      }
+    },
+    "/api/v1/marks/lookup" : {
+      "get" : {
+        "description" : "Returns offline distinctiveness statistics, Wikidata CC0 famous-entity matches, capped and paged\nlive USPTO serials, owners, Nice classes, disclaimer flag, and USPTO TSDR look-up links.\nRequires X-API-Key, applies rate limiting and client-scoped quota units, and never stores or logs\nthe submitted mark text.",
+        "operationId" : "lookupMark",
+        "parameters" : [ {
+          "description" : "Mark text to normalize and look up.",
+          "example" : "Zorvex",
+          "in" : "query",
+          "name" : "text",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional Nice class filter (1-45).",
+          "in" : "query",
+          "name" : "classes",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        }, {
+          "description" : "Zero-based page index.",
+          "example" : 0,
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Page size (default 20, max 100).",
+          "example" : 20,
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "found" : {
+                    "description" : "found",
+                    "value" : {
+                      "bundleVersion" : "uspto-2026-11-0123456789ab",
+                      "capped" : false,
+                      "catalogVersion" : "trademark-risk-2026-11b",
+                      "dataVersions" : {
+                        "bundle" : null,
+                        "catalog" : {
+                          "importedAt" : "2026-11-02T00:00:00Z",
+                          "sourceDate" : "2026-11-01",
+                          "sourceLicense" : "US government work",
+                          "sourceName" : "USPTO TSDR",
+                          "sourceReference" : "https://tsdr.uspto.gov/",
+                          "version" : "trademark-risk-2026-11b"
+                        },
+                        "scorer" : {
+                          "enabled" : false,
+                          "rulesetVersion" : "trademark-risk-2026-11b",
+                          "version" : null
+                        }
+                      },
+                      "disclaimer" : false,
+                      "distinctiveness" : {
+                        "charLength" : 6,
+                        "dictionaryWord" : false,
+                        "distinctOwnerCount" : 2,
+                        "liveSerialCount" : 3,
+                        "niceClassCount" : 2,
+                        "reason" : "No dictionary match; low token frequency.",
+                        "tier" : "COINED",
+                        "wordCount" : 1,
+                        "wordZipf" : null
+                      },
+                      "famousEntities" : [ {
+                        "aliases" : [ "Zorvex" ],
+                        "kind" : "BRAND",
+                        "label" : "Zorvex Studios",
+                        "wikidataId" : "Q42"
+                      } ],
+                      "normalized" : "zorvex",
+                      "page" : 0,
+                      "serials" : [ {
+                        "cancellationCount" : 0,
+                        "classes" : [ 25 ],
+                        "drawingCode" : null,
+                        "hasDisclaimer" : false,
+                        "oppositionCount" : 0,
+                        "owners" : [ "Zorvex Studios LLC" ],
+                        "register" : "PRINCIPAL",
+                        "serialNo" : "90010001"
+                      } ],
+                      "size" : 20,
+                      "sourceLinks" : [ {
+                        "label" : "USPTO TSDR",
+                        "sourceId" : "uspto:90010001",
+                        "url" : "https://tsdr.uspto.gov/#caseNumber=90010001&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch"
+                      } ],
+                      "totalSerials" : 1
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkLookupResult"
+                }
+              }
+            },
+            "description" : "Mark intelligence for the normalized mark text.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "invalid-request",
+                  "detail" : "The request is not valid; see errors.",
+                  "errors" : [ {
+                    "field" : "listing",
+                    "message" : "must not be null"
+                  } ],
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 400,
+                  "title" : "Bad Request",
+                  "type" : "urn:listing-guard:problem:invalid-request"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid parameters (blank text, invalid Nice class, or out-of-range page/size).",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "unauthorized",
+                  "detail" : "The X-API-Key header is missing.",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 401,
+                  "title" : "Unauthorized",
+                  "type" : "urn:listing-guard:problem:unauthorized"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Missing or invalid API key.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "plan-not-allowed",
+                  "detail" : "The FREE plan does not include trademark-risk. Ask the operator for a plan that does.",
+                  "instance" : "/api/v1/trademark-checks",
+                  "pack" : "trademark-risk",
+                  "plan" : "FREE",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 403,
+                  "title" : "Forbidden",
+                  "type" : "urn:listing-guard:problem:plan-not-allowed"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The client's plan does not include the trademark-risk pack.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "examples" : {
+                  "quota-exceeded" : {
+                    "description" : "quota-exceeded",
+                    "value" : {
+                      "code" : "quota-exceeded",
+                      "detail" : "The monthly quota of the FREE plan is used up (20 of 20). It resets at 2026-12-01T00:00:00Z. Results already stored are still answered from the cache.",
+                      "instance" : "/api/v1/checks",
+                      "plan" : "FREE",
+                      "quota" : 20,
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "resetAt" : "2026-12-01T00:00:00Z",
+                      "status" : 429,
+                      "title" : "Too Many Requests",
+                      "type" : "urn:listing-guard:problem:quota-exceeded",
+                      "used" : 20
+                    }
+                  },
+                  "rate-limited" : {
+                    "description" : "rate-limited",
+                    "value" : {
+                      "code" : "rate-limited",
+                      "detail" : "Too many requests for this client. Retry after 2 second(s).",
+                      "instance" : "/api/v1/checks",
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 429,
+                      "title" : "Too Many Requests",
+                      "type" : "urn:listing-guard:problem:rate-limited"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Client rate limit or monthly quota exceeded.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "trademark-not-configured",
+                  "detail" : "Trademark checks are unavailable: no catalog version is configured (listing-guard.trademark.catalog-version)",
+                  "instance" : "/api/v1/trademark-checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 503,
+                  "title" : "Service Unavailable",
+                  "type" : "urn:listing-guard:problem:trademark-not-configured"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No trademark catalog is served.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "summary" : "Look up mark intelligence for one normalized mark text",
+        "tags" : [ "Mark intelligence" ]
+      }
+    },
+    "/api/v1/marks/screen" : {
+      "post" : {
+        "description" : "Screens up to the configured maximum of short phrases (default 25), returning per-phrase candidates,\nshadow risk score, proposed level, reasons, and data versions. Built on phrase screening (ADR-055);\nnever stores or logs submitted phrases.",
+        "operationId" : "screenMarks",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "examples" : {
+                "screen-phrases" : {
+                  "description" : "screen-phrases",
+                  "value" : {
+                    "marketplace" : "ETSY",
+                    "phrases" : [ "ZORVEX", "harmless plain mug" ],
+                    "product_type" : "apparel"
+                  }
+                }
+              },
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkScreenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "screen-result" : {
+                    "description" : "screen-result",
+                    "value" : {
+                      "catalogStatus" : "SERVED",
+                      "catalogVersion" : "trademark-risk-2026-11b",
+                      "completeness" : "COMPLETE",
+                      "dataVersions" : {
+                        "bundle" : null,
+                        "catalog" : {
+                          "importedAt" : "2026-11-02T00:00:00Z",
+                          "sourceDate" : "2026-11-01",
+                          "sourceLicense" : "US government work",
+                          "sourceName" : "USPTO TSDR",
+                          "sourceReference" : "https://tsdr.uspto.gov/",
+                          "version" : "trademark-risk-2026-11b"
+                        },
+                        "scorer" : {
+                          "enabled" : false,
+                          "rulesetVersion" : "trademark-risk-2026-11b",
+                          "version" : null
+                        }
+                      },
+                      "disclaimer" : "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
+                      "marketplace" : "ETSY",
+                      "phrases" : [ {
+                        "candidates" : [ {
+                          "floorReason" : null,
+                          "mark" : "ZORVEX",
+                          "matchType" : "EXACT",
+                          "proposedRiskLevel" : null,
+                          "reasons" : [ ],
+                          "risk" : "HIGH",
+                          "riskScore" : null,
+                          "ruleId" : "catalog_exact",
+                          "sourceIds" : [ "S-001", "S-002" ],
+                          "sourceLinks" : [ ]
+                        } ],
+                        "completeness" : "COMPLETE",
+                        "fuzzySkipped" : false,
+                        "text" : "ZORVEX",
+                        "verdict" : "HIGH"
+                      }, {
+                        "candidates" : [ ],
+                        "completeness" : "COMPLETE",
+                        "fuzzySkipped" : false,
+                        "text" : "harmless plain mug",
+                        "verdict" : "LOW"
+                      } ],
+                      "rulesetVersion" : "trademark-risk-2026-11b",
+                      "totalPhrases" : 2
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkScreenResult"
+                }
+              }
+            },
+            "description" : "Per-phrase screening candidates and shadow risk scores.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "examples" : {
+                  "invalid-request" : {
+                    "description" : "invalid-request",
+                    "value" : {
+                      "code" : "invalid-request",
+                      "detail" : "The request is not valid; see errors.",
+                      "errors" : [ {
+                        "field" : "listing",
+                        "message" : "must not be null"
+                      } ],
+                      "instance" : "/api/v1/checks",
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 400,
+                      "title" : "Bad Request",
+                      "type" : "urn:listing-guard:problem:invalid-request"
+                    }
+                  },
+                  "unknown-product-type" : {
+                    "description" : "unknown-product-type",
+                    "value" : {
+                      "code" : "unknown-product-type",
+                      "detail" : "Unknown product type 'spaceship'; declared product types: [apparel, mug, poster, sticker, phone_case, jewelry, bag, furniture_decor, fabric, toy]",
+                      "instance" : "/api/v1/trademark-checks",
+                      "known" : [ "apparel", "mug", "poster", "sticker", "phone_case", "jewelry", "bag", "furniture_decor", "fabric", "toy" ],
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 400,
+                      "title" : "Bad Request",
+                      "type" : "urn:listing-guard:problem:unknown-product-type"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid request, too many phrases, unknown marketplace, or unknown product_type.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "unauthorized",
+                  "detail" : "The X-API-Key header is missing.",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 401,
+                  "title" : "Unauthorized",
+                  "type" : "urn:listing-guard:problem:unauthorized"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Missing or invalid API key.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "plan-not-allowed",
+                  "detail" : "The FREE plan does not include trademark-risk. Ask the operator for a plan that does.",
+                  "instance" : "/api/v1/trademark-checks",
+                  "pack" : "trademark-risk",
+                  "plan" : "FREE",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 403,
+                  "title" : "Forbidden",
+                  "type" : "urn:listing-guard:problem:plan-not-allowed"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The client's plan does not include the trademark-risk pack.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "413" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "payload-too-large",
+                  "detail" : "The request body is larger than the limit of 262144 bytes.",
+                  "instance" : "/api/v1/checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 413,
+                  "title" : "Payload Too Large",
+                  "type" : "urn:listing-guard:problem:payload-too-large"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Request body over the size limit (256 KB).",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "415" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Request body is not application/json.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Marketplace is planned but not supported yet.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "examples" : {
+                  "quota-exceeded" : {
+                    "description" : "quota-exceeded",
+                    "value" : {
+                      "code" : "quota-exceeded",
+                      "detail" : "The monthly quota of the FREE plan is used up (20 of 20). It resets at 2026-12-01T00:00:00Z. Results already stored are still answered from the cache.",
+                      "instance" : "/api/v1/checks",
+                      "plan" : "FREE",
+                      "quota" : 20,
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "resetAt" : "2026-12-01T00:00:00Z",
+                      "status" : 429,
+                      "title" : "Too Many Requests",
+                      "type" : "urn:listing-guard:problem:quota-exceeded",
+                      "used" : 20
+                    }
+                  },
+                  "rate-limited" : {
+                    "description" : "rate-limited",
+                    "value" : {
+                      "code" : "rate-limited",
+                      "detail" : "Too many requests for this client. Retry after 2 second(s).",
+                      "instance" : "/api/v1/checks",
+                      "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                      "status" : 429,
+                      "title" : "Too Many Requests",
+                      "type" : "urn:listing-guard:problem:rate-limited"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Client rate limit or monthly quota exceeded.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "example" : {
+                  "code" : "trademark-not-configured",
+                  "detail" : "Trademark checks are unavailable: no catalog version is configured (listing-guard.trademark.catalog-version)",
+                  "instance" : "/api/v1/trademark-checks",
+                  "requestId" : "7f0c2f3e-6a52-4a58-9c6e-0d7f2c1d9a11",
+                  "status" : 503,
+                  "title" : "Service Unavailable",
+                  "type" : "urn:listing-guard:problem:trademark-not-configured"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No trademark catalog is served and the client has no enabled watchlist.",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "summary" : "Screen short phrases against the served catalog and risk scorer",
+        "tags" : [ "Mark intelligence" ]
       }
     },
     "/api/v1/personalization-screenings" : {
@@ -10604,6 +11841,9 @@
   }, {
     "description" : "What this deployment serves.",
     "name" : "Capabilities"
+  }, {
+    "description" : "Read-only trademark intelligence: lookup, phrase screening, and data versions.",
+    "name" : "Mark intelligence"
   }, {
     "description" : "The calling client's plan and monthly quota.",
     "name" : "Usage"
