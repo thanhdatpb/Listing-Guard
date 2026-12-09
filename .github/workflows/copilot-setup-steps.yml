@@ -53,7 +53,7 @@ jobs:
       - name: Pull the Testcontainers image
         run: docker pull pgvector/pgvector:pg16
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
