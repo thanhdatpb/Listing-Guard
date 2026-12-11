@@ -41,6 +41,10 @@ export type ReviewComment = components['schemas']['ReviewComment'];
 export type ReviewDecision = components['schemas']['ReviewDecision'];
 export type ReviewSaid = components['schemas']['ReviewSaid'];
 export type ReviewNotices = components['schemas']['ReviewNotices'];
+export type OverviewView = components['schemas']['OverviewView'];
+export type OverviewFigure = components['schemas']['OverviewFigure'];
+export type OverviewTable = components['schemas']['OverviewTable'];
+export type OverviewChart = components['schemas']['OverviewChart'];
 
 export class ApiError extends Error {
   /**

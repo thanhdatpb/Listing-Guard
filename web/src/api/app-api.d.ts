@@ -628,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/nav": {
         parameters: {
             query?: never;
@@ -1819,6 +1835,95 @@ export interface components {
             email: boolean;
             digest: boolean;
             reviews: boolean;
+        };
+        AppResponseOverviewView: {
+            data: components["schemas"]["OverviewView"];
+            meta: components["schemas"]["Meta"];
+        };
+        OverviewBlock: {
+            code: string;
+            title: string;
+            figures: components["schemas"]["OverviewFigure"][];
+        };
+        OverviewBoard: {
+            portfolio: boolean;
+            cards: components["schemas"]["OverviewCard"][];
+            summary: components["schemas"]["OverviewTable"];
+            breakdown: components["schemas"]["OverviewTable"][];
+            peopleHidden: string;
+            trademarkFigures: components["schemas"]["OverviewFigure"][];
+            triggers: components["schemas"]["OverviewTable"];
+            accuracyFigures: components["schemas"]["OverviewFigure"][];
+            reviewRules: components["schemas"]["OverviewTable"];
+            ruleChanges: components["schemas"]["OverviewTable"];
+            templateText: string;
+            templates: components["schemas"]["OverviewTable"];
+            charts: components["schemas"]["OverviewChart"][];
+            topRules: components["schemas"]["OverviewTable"];
+            topMarks: components["schemas"]["OverviewTable"];
+        };
+        OverviewCard: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            href: string;
+            noLead: boolean;
+            disabled: boolean;
+            blocks: components["schemas"]["OverviewBlock"][];
+        };
+        OverviewCell: {
+            text: string;
+            href: string;
+            number: boolean;
+            chip: string;
+        };
+        OverviewChart: {
+            id: string;
+            title: string;
+            lines: boolean;
+            categories: string[];
+            series: components["schemas"]["OverviewSeries"][];
+        };
+        OverviewChoice: {
+            value: string;
+            label: string;
+        };
+        OverviewColumn: {
+            label: string;
+            number: boolean;
+        };
+        OverviewFigure: {
+            code: string;
+            label: string;
+            value: string;
+            href: string;
+            severity: string;
+            note: string;
+        };
+        OverviewSeries: {
+            name: string;
+            values: number[];
+        };
+        OverviewTable: {
+            id: string;
+            caption: string;
+            columns: components["schemas"]["OverviewColumn"][];
+            rows: components["schemas"]["OverviewCell"][][];
+            empty: string;
+        };
+        OverviewView: {
+            title: string;
+            scopeName: string;
+            project: string;
+            projects: components["schemas"]["OverviewChoice"][];
+            /** Format: int32 */
+            days: number;
+            periods: components["schemas"]["OverviewChoice"][];
+            generated: string;
+            updated: string;
+            partial: string;
+            empty: boolean;
+            board: components["schemas"]["OverviewBoard"];
         };
         Frame: {
             nav: components["schemas"]["Nav"];
@@ -3271,6 +3376,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseReviewNotices"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: {
+                project?: string;
+                days?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseOverviewView"];
                 };
             };
         };

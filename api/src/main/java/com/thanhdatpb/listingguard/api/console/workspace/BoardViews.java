@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.console.workspace;
 
 import com.thanhdatpb.listingguard.api.console.ChartModel;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,6 +15,7 @@ public final class BoardViews {
      * One figure: its name, what it is now, the address of the list it counts (null: it opens nothing, or it is zero) and a word that says it needs a look
      * ({@code severity}: {@code severe}, {@code caution} or null) beside the shape that says the same. {@code code} names it for a test.
      */
+    @Schema(name = "OverviewFigure")
     public record Figure(String code, String label, String value, String href, String severity, String note) {
 
         public static Figure of(String code, String label, String value) {
@@ -22,18 +24,22 @@ public final class BoardViews {
     }
 
     /** The figures of a card under one heading. */
+    @Schema(name = "OverviewBlock")
     public record Block(String code, String title, List<Figure> figures) {
     }
 
     /** One project of the portfolio. */
+    @Schema(name = "OverviewCard")
     public record ProjectCard(UUID id, String name, String href, boolean noLead, boolean disabled, List<Block> blocks) {
     }
 
     /** A column of a table: its name, and whether it holds numbers (they sit to the right). */
+    @Schema(name = "OverviewColumn")
     public record Column(String label, boolean number) {
     }
 
     /** A cell: its text, the address it opens or null, a status chip's kind or null (the text is then the chip's word). */
+    @Schema(name = "OverviewCell")
     public record Cell(String text, String href, boolean number, String chip) {
 
         public static Cell text(String text) {
@@ -58,6 +64,7 @@ public final class BoardViews {
     }
 
     /** A table of figures with a caption a screen reader hears, and the sentence it says when it has no row. The first cell of a row is its heading. */
+    @Schema(name = "OverviewTable")
     public record Table(String id, String caption, List<Column> columns, List<List<Cell>> rows, String empty) {
     }
 
