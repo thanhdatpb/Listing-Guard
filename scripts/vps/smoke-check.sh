@@ -67,6 +67,9 @@ http_code() {   # $1 url, $2.. extra curl args: the status, or 000 when curl fai
   local url=$1; shift
   curl -s -o /dev/null -m "$TIMEOUT" -w '%{http_code}' "$@" "$url" 2>/dev/null || echo 000
 }
+http_code_and_loc() {   # $1 url: in "CODE LOCATION" (LOCATION rỗng khi không chuyển hướng)
+  curl -s -o /dev/null -m "$TIMEOUT" -w '%{http_code} %{redirect_url}' "$1" 2>/dev/null || printf '000 '
+}
 http_body() {   # $1 url, $2.. extra curl args: the body, empty when curl fails
   local url=$1; shift
   curl -s -m "$TIMEOUT" "$@" "$url" 2>/dev/null || true
@@ -104,12 +107,16 @@ fi
 if [[ $APP_WEB != true ]]; then
   skip "/app/" "APP_WEB tắt (LISTING_GUARD_APP_WEB_ENABLED=$APP_WEB)"
 else
-  code=$(http_code "$BASE/app/")
-  if [[ $code == 200 ]]; then
-    pass "/app/" "200"
-  else
-    fail "/app/" "trả $code (muốn 200 khi APP_WEB bật)"
-  fi
+  read -r app_code app_loc < <(http_code_and_loc "$BASE/app/") || true
+  case $app_code in
+    200) pass "/app/" "200" ;;
+    302|303)
+      case $app_loc in
+        *"/login"*|*"/console/login"*) pass "/app/" "$app_code về trang đăng nhập ($app_loc)" ;;
+        *) fail "/app/" "$app_code về $app_loc (không phải trang đăng nhập)" ;;
+      esac ;;
+    *) fail "/app/" "trả $app_code (muốn 200 hoặc 302/303 về trang đăng nhập)" ;;
+  esac
 fi
 
 # ---- 4. /console/ ----

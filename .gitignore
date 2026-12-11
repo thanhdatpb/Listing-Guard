@@ -98,5 +98,8 @@ replay_pid*.log
 # Vivibe local state
 .vivibe/
 
+# Kilo Code local state
+.kilo/
+
 # Playwright MCP local state (page snapshots and screenshots of browser sessions)
 .playwright-mcp/
