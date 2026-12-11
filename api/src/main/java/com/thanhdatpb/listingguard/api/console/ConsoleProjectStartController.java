@@ -4,6 +4,8 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectsEnabled;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,18 +28,25 @@ public class ConsoleProjectStartController {
     private final ProjectAccess projects;
     private final WorkspaceAccess workspace;
     private final SignInFrame frame;
+    private final SignInPages pages;
 
-    ConsoleProjectStartController(ProjectAccess projects, WorkspaceAccess workspace, SignInFrame frame) {
+    ConsoleProjectStartController(ProjectAccess projects, WorkspaceAccess workspace, SignInFrame frame, SignInPages pages) {
         this.projects = projects;
         this.workspace = workspace;
         this.frame = frame;
+        this.pages = pages;
     }
 
     @GetMapping("/console/start")
-    public String choose(@AuthenticationPrincipal ConsoleUser user, Model model) {
+    public String choose(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, HttpServletResponse response,
+                         Model model) {
         var actor = actor(user);
         if (!projects.choosesFirst(actor)) {
             return "redirect:/console";
+        }
+        if (pages.on()) {
+            return pages.projects(request, response, projects.visibleProjects(actor).stream()
+                    .map(project -> new SignInView.Choice(project.id().toString(), project.name())).toList());
         }
         frame.addTo(model);
         model.addAttribute("projects", projects.visibleProjects(actor));

@@ -28,8 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Hidden
 class AppWebController {
 
-    static final String POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-            + "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+    static final String POLICY = AppWebPolicy.VALUE;
     private static final String RESOURCES = "META-INF/resources/app/";
     private static final CacheControl ASSETS = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
     private final ObjectProvider<AppWebNav> nav;

@@ -54,6 +54,10 @@ class SignInFrame {
         model.addAttribute("serverVersion", version);
     }
 
+    String version() {
+        return version;
+    }
+
     /** The key of a text about the Cloudflare Access sign-in, in the words of the way Access is set up; {@code family} ends with a dot. */
     String accessKey(String family) {
         return family + accessProvider;
@@ -68,7 +72,7 @@ class SignInFrame {
      * The name under the card: that of the only active client that has accounts; empty when there are several, or when the name was made by the
      * server. The one place that chooses it, so that a display name of a client replaces the name here.
      */
-    private Optional<String> workspaceName() {
+    Optional<String> workspaceName() {
         List<String> names = jdbc.queryForList("SELECT c.name FROM client c WHERE c.active "
                 + "AND EXISTS (SELECT 1 FROM account a WHERE a.client_id = c.id) LIMIT 2", String.class);
         return names.size() == 1 && !OWN_CLIENT.matcher(names.get(0)).matches() ? Optional.of(names.get(0)) : Optional.empty();
