@@ -111,6 +111,9 @@ public class AppWebNav {
         var flags = Arrays.stream(AppWebRoutes.values()).collect(Collectors.toMap(AppWebRoutes::code, route -> route.enabled(environment)));
         flags.put("PREVIEW_STUDIO", false);
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
+        // The notices of the review are for whoever sends as much as for whoever reviews: no tab of a role leads there, the personal menu does.
+        ReviewConsole reviewing = review.getIfAvailable();
+        flags.put("NOTIFICATIONS", reviewing != null && AppWebRoutes.REVIEW.enabled(environment) && reviewing.anyRequired(viewer.actor()));
         var names = clients.consoleNames(viewer.clientId(), viewer.email());
         String clientDisplayName = names.map(ClientRepository.ConsoleNames::getClientName).orElse("");
         String displayName = names.map(ClientRepository.ConsoleNames::getAccountName).filter(name -> !name.isBlank()).orElse("");

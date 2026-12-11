@@ -121,6 +121,20 @@ Trong Xuất file còn có:
 bộ, 100 dòng bị giữ) để JSON dưới 150 KB; file xuất vẫn đủ mọi dòng. "Cập nhật từ sàn" của ADR-084 là đồng bộ ngược của ADR-082 §5, chưa xây (chưa có
 adapter đọc báo cáo của sàn), không phải màn "Thay đổi chưa xuất".
 
+## Duyệt
+
+`app/review/ReviewScreen` trả view model cho `/app-api/review`; quy tắc và mọi thao tác ghi vẫn là `ReviewService` (ADR-072).
+
+| Địa chỉ | Việc | API |
+| --- | --- | --- |
+| `/app/review` | hàng đợi, lọc, duyệt nhiều bộ sạch | `GET /app-api/review`, `POST /app-api/review/approve` |
+| `/app/review/{id}` | khác biệt của một bộ, góp ý, duyệt, yêu cầu sửa, câu góp ý mẫu | `GET`/`POST /app-api/review/{id}…` |
+| `/app/notifications` | thông báo và lựa chọn email; người bán mở từ menu cá nhân (cờ `NOTIFICATIONS` trong `nav.screens`) | `/app-api/review/notices…` |
+
+Bàn phím trên trang một bộ: `j`/`k` dòng sau và trước, `c` góp ý ô đang focus, `a` duyệt, `r` yêu cầu sửa, `/` lọc SKU, `?` danh sách phím,
+`Escape` rời ô nhập. Phím không chạy khi đang gõ hoặc đang mở hộp thoại. Bộ lớn được trả thành nhiều phần (`next`, `from`) để JSON dưới 150 KB;
+trang đọc hết các phần rồi mới cho duyệt, và gửi lại hash của đúng các dòng đã hiện (đổi giữa chừng là 409 `review.stale`).
+
 ## Đăng nhập
 
 `/login`, `/login/verify` và `/console/start` vẫn do controller Java xử lý (magic link, giới hạn gửi, địa chỉ quay lại không đổi). Khi `/app` bật,

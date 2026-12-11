@@ -36,6 +36,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/review/{id}/sentences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewSentence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/{id}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewResolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewSendBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewNoticesRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/notices/preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewPreference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewApproveClean"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/send": {
         parameters: {
             query?: never;
@@ -452,6 +580,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewSet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/nav": {
         parameters: {
             query?: never;
@@ -723,6 +899,70 @@ export interface components {
         AppResponseTrademarkEmailRequest: {
             data: components["schemas"]["TrademarkEmailRequest"];
             meta: components["schemas"]["Meta"];
+        };
+        ReviewSentence: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            delete: boolean;
+        };
+        AppResponseReviewSaid: {
+            data: components["schemas"]["ReviewSaid"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReviewSaid: {
+            message: string;
+            problem: string;
+        };
+        ReviewNewComment: {
+            /** Format: uuid */
+            listing: string;
+            column: string;
+            body: string;
+            /** Format: uuid */
+            replyTo: string;
+        };
+        ReviewResolve: {
+            resolved: boolean;
+        };
+        ReviewSendBack: {
+            /** Format: uuid */
+            round: string;
+            note: string;
+        };
+        AppResponseReviewDecision: {
+            data: components["schemas"]["ReviewDecision"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReviewDecision: {
+            done: boolean;
+            message: string;
+            blockers: string[];
+            /** Format: uuid */
+            next: string;
+        };
+        ReviewApproval: {
+            /** Format: uuid */
+            round: string;
+            seen: {
+                [key: string]: string;
+            };
+            open: boolean;
+            reason: string;
+        };
+        ReviewPreference: {
+            email: boolean;
+            digest: boolean;
+        };
+        ReviewBulk: {
+            items: components["schemas"]["ReviewBulkItem"][];
+        };
+        ReviewBulkItem: {
+            /** Format: uuid */
+            root: string;
+            /** Format: uuid */
+            round: string;
+            fingerprint: string;
         };
         SendRequest: {
             ids: string[];
@@ -1397,6 +1637,189 @@ export interface components {
         SearchResult: {
             hits: components["schemas"]["SearchHit"][];
         };
+        AppResponseReviewQueue: {
+            data: components["schemas"]["ReviewQueue"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReviewLine: {
+            /** Format: uuid */
+            root: string;
+            /** Format: uuid */
+            round: string;
+            fingerprint: string;
+            sku: string;
+            title: string;
+            account: string;
+            marketplace: string;
+            brand: string;
+            /** Format: int32 */
+            children: number;
+            /** Format: int32 */
+            fresh: number;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            /** Format: int32 */
+            comments: number;
+            age: string;
+            sentAt: string;
+            sentBy: string;
+            why: string;
+        };
+        ReviewOption: {
+            code: string;
+            label: string;
+        };
+        ReviewQueue: {
+            accounts: components["schemas"]["ReviewOption"][];
+            brands: components["schemas"]["ReviewOption"][];
+            sellers: components["schemas"]["ReviewOption"][];
+            account: string;
+            brand: string;
+            seller: string;
+            rows: components["schemas"]["ReviewLine"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int64 */
+            total: number;
+        };
+        AppResponseReviewSet: {
+            data: components["schemas"]["ReviewSet"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReviewCell: {
+            value: string;
+            before: string;
+            mark: string;
+            markLabel: string;
+        };
+        ReviewColumn: {
+            key: string;
+            header: string;
+            longText: boolean;
+        };
+        ReviewComment: {
+            /** Format: uuid */
+            id: string;
+            place: string;
+            author: string;
+            at: string;
+            body: string;
+            resolved: boolean;
+            resolvedBy: string;
+            /** Format: uuid */
+            row: string;
+            column: string;
+            mayAct: boolean;
+            replies: components["schemas"]["ReviewReply"][];
+        };
+        ReviewFinding: {
+            severity: string;
+            level: string;
+            message: string;
+            column: string;
+            evidence: string;
+        };
+        ReviewGridRow: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            parent: boolean;
+            group: string;
+            groupLabel: string;
+            basis: string;
+            hash: string;
+            cells: components["schemas"]["ReviewCell"][];
+            findings: components["schemas"]["ReviewFinding"][];
+        };
+        ReviewReply: {
+            /** Format: uuid */
+            id: string;
+            author: string;
+            at: string;
+            body: string;
+        };
+        ReviewRowLine: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            parent: boolean;
+            group: string;
+            groupLabel: string;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            /** Format: int32 */
+            comments: number;
+        };
+        ReviewSet: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project: string;
+            sku: string;
+            title: string;
+            account: string;
+            marketplace: string;
+            brand: string;
+            statusCode: string;
+            status: string;
+            /** Format: uuid */
+            round: string;
+            sentBy: string;
+            sentAt: string;
+            own: boolean;
+            canOpenGate: boolean;
+            blockedRows: string[];
+            /** Format: int32 */
+            unapproved: number;
+            /** Format: int32 */
+            fresh: number;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int64 */
+            newComments: number;
+            allColumns: boolean;
+            columns: components["schemas"]["ReviewColumn"][];
+            rows: components["schemas"]["ReviewRowLine"][];
+            grid: components["schemas"]["ReviewGridRow"][];
+            /** Format: int32 */
+            next: number;
+            comments: components["schemas"]["ReviewComment"][];
+            sentences: components["schemas"]["ReviewOption"][];
+            canManageSentences: boolean;
+            /** Format: uuid */
+            nextSet: string;
+            setHref: string;
+        };
+        AppResponseReviewNotices: {
+            data: components["schemas"]["ReviewNotices"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReviewNotice: {
+            /** Format: int64 */
+            id: number;
+            text: string;
+            sku: string;
+            account: string;
+            href: string;
+            at: string;
+            unread: boolean;
+        };
+        ReviewNotices: {
+            items: components["schemas"]["ReviewNotice"][];
+            /** Format: int64 */
+            unread: number;
+            email: boolean;
+            digest: boolean;
+            reviews: boolean;
+        };
         Frame: {
             nav: components["schemas"]["Nav"];
             csrfToken: string;
@@ -1896,6 +2319,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseTrademarkEmailRequest"];
+                };
+            };
+        };
+    };
+    reviewSentence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewSentence"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    reviewComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewNewComment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    reviewResolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                comment: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewResolve"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    reviewSendBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewSendBack"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewDecision"];
+                };
+            };
+        };
+    };
+    reviewApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewApproval"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewDecision"];
+                };
+            };
+        };
+    };
+    reviewNoticesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    reviewPreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPreference"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    reviewApproveClean: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewBulk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
                 };
             };
         };
@@ -2577,6 +3199,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseSearchResult"];
+                };
+            };
+        };
+    };
+    reviewQueue: {
+        parameters: {
+            query?: {
+                project?: string;
+                account?: string;
+                brand?: string;
+                seller?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewQueue"];
+                };
+            };
+        };
+    };
+    reviewSet: {
+        parameters: {
+            query?: {
+                row?: string;
+                all?: boolean;
+                from?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSet"];
+                };
+            };
+        };
+    };
+    reviewNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewNotices"];
                 };
             };
         };
