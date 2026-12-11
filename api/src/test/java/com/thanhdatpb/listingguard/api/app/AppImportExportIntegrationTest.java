@@ -103,7 +103,11 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
     }
 
     private static AbstractMockHttpServletRequestBuilder<?> upload(UUID account, String mode) {
-        String text = String.join("\n", FILE.stream().map(row -> String.join("\t", row)).toList()) + "\n";
+        return upload(account, mode, null);
+    }
+
+    private static AbstractMockHttpServletRequestBuilder<?> upload(UUID account, String mode, String other) {
+        String text = other != null ? other : String.join("\n", FILE.stream().map(row -> String.join("\t", row)).toList()) + "\n";
         return multipart("/app-api/import/files").param("mode", mode).param("account", account.toString()).param("kind", "AMAZON_BULK")
                 .param("text", text);
     }
@@ -118,7 +122,11 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
 
     /** Uploads the file and takes the two steps that only read; returns the choices of a preview or a commit. */
     private ObjectNode prepare(ConsoleUser who, Team team) throws Exception {
-        String stage = ok(who, upload(team.account(), "import")).path("stage").asText();
+        return prepare(who, team, null);
+    }
+
+    private ObjectNode prepare(ConsoleUser who, Team team, String text) throws Exception {
+        String stage = ok(who, upload(team.account(), "import", text)).path("stage").asText();
         Map<String, Object> choice = map("stage", stage, "mode", "import", "account", team.account(), "kind", "AMAZON_BULK");
         JsonNode sheet = ok(who, jsonPost("/app-api/import/sheet", choice));
         assertThat(sheet.path("fieldRow").asInt()).isEqualTo(3);
@@ -226,4 +234,105 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
         refused(team.lead(), get("/app-api/export").param("account", UUID.randomUUID().toString()), 404, null);
         refused(team.lead(), jsonPost("/app-api/export/file", map("account", team.account(), "medium", "CLIPBOARD")), 422, "params.invalid");
     }
+
+    /** Imports the two rows and takes them out once, so that they have a last file to differ from. */
+    private Team exported() throws Exception {
+        Team team = team();
+        ok(team.lead(), jsonPost("/app-api/import/commit", prepare(team.lead(), team)));
+        audits.drain();
+        Map<String, Object> wanted = map("account", team.account(), "status", "READY_TO_EXPORT", "kind", "BULK", "medium", "TXT", "confirm", 2);
+        assertThat(send(team.lead(), jsonPost("/app-api/export/file", wanted)).getResponse().getStatus()).isEqualTo(200);
+        return team;
+    }
+
+    private UUID listing(Team team, String sku) {
+        return jdbc.queryForObject("SELECT id FROM workspace_listing WHERE client_id = ? AND sku = ?", UUID.class, team.client(), sku);
+    }
+
+    @Test
+    void aSetThatChangedSinceItsFileIsListedShownAndExportedAgain() throws Exception {
+        Team team = exported();
+        assertThat(ok(team.lead(), get("/app-api/export/changes")).path("rows")).isEmpty();
+        // the same file again with one title changed: the row differs from what was exported
+        String text = String.join("\n", FILE.stream().map(row -> String.join("\t", row)).toList()).replace("mug one", "mug one, blue") + "\n";
+        ObjectNode choice = prepare(team.lead(), team, text);
+        ok(team.lead(), jsonPost("/app-api/import/commit", choice));
+        audits.drain();
+
+        JsonNode changes = ok(team.lead(), get("/app-api/export/changes").param("account", team.account().toString()));
+        assertThat(changes.path("rows")).hasSize(1);
+        JsonNode row = changes.path("rows").path(0);
+        assertThat(row.path("sku").asText()).isEqualTo("IX-1");
+        assertThat(row.path("changed").asInt()).isEqualTo(1);
+        assertThat(row.path("exportable").asBoolean()).isTrue();
+        JsonNode diff = ok(team.lead(), get("/app-api/export/changes/" + row.path("id").asText()));
+        assertThat(diff.path("rows").path(0).path("fields")).anySatisfy(field -> assertThat(field.path("after").asText()).contains("blue"));
+
+        Map<String, Object> sets = map("members", List.of(listing(team, "IX-1")), "kind", "BULK", "medium", "TXT");
+        JsonNode plan = ok(team.lead(), jsonPost("/app-api/export/sets/preview", sets));
+        assertThat(plan.path("scope").asText()).isEqualTo("CHANGED");
+        assertThat(plan.path("canExport").asBoolean()).as(plan.toString()).isTrue();
+        assertThat(plan.path("exportable").asInt()).isEqualTo(1);
+        assertThat(plan.path("sets").path(0).path("rows")).hasSize(1);
+
+        refused(team.lead(), jsonPost("/app-api/export/sets/file", sets), 422, "export.changed");
+        sets.put("scope", "CHANGED");
+        sets.put("confirm", 1);
+        MvcResult file = send(team.lead(), jsonPost("/app-api/export/sets/file", sets));
+        assertThat(file.getResponse().getStatus()).as(file.getResponse().getContentAsString(StandardCharsets.UTF_8)).isEqualTo(200);
+        assertThat(file.getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("blue").doesNotContain("IX-2");
+        assertThat(ok(team.lead(), get("/app-api/export/changes")).path("rows")).isEmpty();
+
+        // with nothing changed the first look takes the whole set
+        JsonNode again = ok(team.lead(), jsonPost("/app-api/export/sets/preview", map("members", List.of(listing(team, "IX-2")))));
+        assertThat(again.path("scope").asText()).isEqualTo("WHOLE");
+        sets = map("members", List.of(listing(team, "IX-2")), "scope", "WHOLE", "confirm", 1);
+        assertThat(ok(team.lead(), jsonPost("/app-api/export/sets/paste", sets)).path("text").asText()).contains("IX-2");
+    }
+
+    @Test
+    void aPersonSaysWhichExportedListingsAreOnTheMarketplace() throws Exception {
+        Team team = exported();
+        JsonNode waiting = ok(team.lead(), get("/app-api/export/posted").param("account", team.account().toString()));
+        assertThat(waiting.path("rows")).hasSize(2);
+        assertThat(waiting.path("rows").path(0).path("action").asText()).isEqualTo("LIVE");
+
+        // an Amazon listing is not posted by hand
+        JsonNode posted = ok(team.lead(), jsonPost("/app-api/export/posted", map("listing", listing(team, "IX-1"), "action", "POSTED")));
+        assertThat(posted.path("done").asBoolean()).isFalse();
+
+        JsonNode live = ok(team.lead(), jsonPost("/app-api/export/posted", map("listing", listing(team, "IX-1"), "action", "LIVE")));
+        assertThat(live.path("done").asBoolean()).isTrue();
+        assertThat(live.path("message").asText()).isNotBlank().doesNotStartWith("workspace.");
+        assertThat(ok(team.lead(), get("/app-api/export/posted").param("account", team.account().toString())).path("rows")).hasSize(1);
+        assertThat(ok(team.lead(), jsonPost("/app-api/export/posted", map("listing", listing(team, "IX-1"), "action", "LIVE")))
+                .path("done").asBoolean()).isFalse();
+
+        refused(team.outsider(), jsonPost("/app-api/export/posted", map("listing", listing(team, "IX-2"), "action", "LIVE")), 404, null);
+        refused(team.outsider(), get("/app-api/export/posted").param("account", team.account().toString()), 404, null);
+    }
+
+    @Test
+    void theSetsAndTheTemplateFileOfAnAccountThePersonMayNotSeeAreNotThere() throws Exception {
+        Team team = exported();
+        UUID one = listing(team, "IX-1");
+        UUID template = jdbc.queryForObject("SELECT id FROM workspace_template WHERE client_id = ?", UUID.class, team.client());
+        // the text file that was imported has no original to give back
+        refused(team.lead(), get("/app-api/export/templates/" + template + "/file"), 404, null);
+        jdbc.update("UPDATE workspace_template SET source_format = 'XLSX', file_bytes = ?, file_sha256 = ? WHERE id = ?",
+                "synthetic".getBytes(StandardCharsets.UTF_8), "0".repeat(64), template);
+
+        JsonNode files = ok(team.lead(), get("/app-api/export").param("account", team.account().toString())).path("templates");
+        assertThat(files).hasSize(1);
+        MvcResult file = send(team.lead(), get(files.path(0).path("href").asText()));
+        assertThat(file.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION)).contains("template-v1.xlsx");
+        assertThat(file.getResponse().getContentAsString(StandardCharsets.UTF_8)).isEqualTo("synthetic");
+
+        refused(team.seller(), get("/app-api/export/templates/" + template + "/file"), 422, "forbidden");
+        refused(team.outsider(), get("/app-api/export/templates/" + template + "/file"), 404, null);
+        refused(team.outsider(), jsonPost("/app-api/export/sets/preview", map("members", List.of(one))), 404, null);
+        refused(team.outsider(), get("/app-api/export/changes/" + one), 404, null);
+        refused(team.outsider(), get("/app-api/export/changes").param("account", team.account().toString()), 404, null);
+    }
 }
+

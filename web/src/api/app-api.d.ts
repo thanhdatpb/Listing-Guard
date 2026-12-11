@@ -164,6 +164,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/export/sets/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportSetsPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/sets/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportSetsPaste"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/sets/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportSetsFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/export/preview": {
         parameters: {
             query?: never;
@@ -174,6 +222,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["exportPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/posted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportPosted"];
+        put?: never;
+        post: operations["exportMarkPosted"];
         delete?: never;
         options?: never;
         head?: never;
@@ -516,6 +580,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/export/templates/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportTemplateFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/changes/{member}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportChangeDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/listings": {
         parameters: {
             query?: never;
@@ -782,6 +894,108 @@ export interface components {
             /** Format: uuid */
             stage: string;
         };
+        ExportSetChoice: {
+            members: string[];
+            scope: string;
+            withParent: boolean;
+            withStopped: boolean;
+            updateValue: string;
+            deleteValue: string;
+            kind: string;
+            medium: string;
+            encoding: string;
+            withHeader: boolean;
+            checkValues: boolean;
+            escape: boolean;
+            /** Format: int32 */
+            confirm: number;
+        };
+        AppResponseExportSetPlan: {
+            data: components["schemas"]["ExportSetPlan"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportCount: {
+            label: string;
+            /** Format: int32 */
+            value: number;
+        };
+        ExportOption: {
+            code: string;
+            label: string;
+            disabled: boolean;
+        };
+        ExportScopeChoice: {
+            code: string;
+            label: string;
+            /** Format: int32 */
+            rows: number;
+        };
+        ExportSetHeld: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            set: string;
+            sku: string;
+            title: string;
+            why: string;
+            blocks: string[];
+        };
+        ExportSetPlan: {
+            members: string[];
+            account: string;
+            /** Format: int32 */
+            exportable: number;
+            canExport: boolean;
+            notices: string[];
+            problems: string[];
+            counts: components["schemas"]["ExportCount"][];
+            scope: string;
+            scopes: components["schemas"]["ExportScopeChoice"][];
+            withParent: boolean;
+            withStopped: boolean;
+            updateValue: string;
+            deleteValue: string;
+            operationColumn: boolean;
+            sets: components["schemas"]["ExportSetRows"][];
+            /** Format: int32 */
+            rowTotal: number;
+            held: components["schemas"]["ExportSetHeld"][];
+            /** Format: int32 */
+            heldTotal: number;
+            kind: string;
+            kinds: components["schemas"]["ExportOption"][];
+            medium: string;
+            media: components["schemas"]["ExportOption"][];
+            mediumNotes: string[];
+            encoding: string;
+            encodings: components["schemas"]["ExportOption"][];
+            withHeader: boolean;
+            checkValues: boolean;
+            escape: boolean;
+            escapeShown: boolean;
+        };
+        ExportSetRow: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            title: string;
+            why: string;
+            parent: boolean;
+        };
+        ExportSetRows: {
+            /** Format: uuid */
+            id: string;
+            parentSku: string;
+            rows: components["schemas"]["ExportSetRow"][];
+        };
+        AppResponseExportPaste: {
+            data: components["schemas"]["ExportPaste"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportPaste: {
+            text: string;
+            notes: string[];
+        };
         ExportChoice: {
             /** Format: uuid */
             account: string;
@@ -804,11 +1018,6 @@ export interface components {
             data: components["schemas"]["ExportPlan"];
             meta: components["schemas"]["Meta"];
         };
-        ExportCount: {
-            label: string;
-            /** Format: int32 */
-            value: number;
-        };
         ExportGroup: {
             template: string;
             source: string;
@@ -829,11 +1038,6 @@ export interface components {
             why: string;
             blocks: string[];
         };
-        ExportOption: {
-            code: string;
-            label: string;
-            disabled: boolean;
-        };
         ExportPlan: {
             /** Format: uuid */
             account: string;
@@ -846,6 +1050,8 @@ export interface components {
             groups: components["schemas"]["ExportGroup"][];
             warnings: components["schemas"]["ExportWarning"][];
             held: components["schemas"]["ExportHeld"][];
+            /** Format: int32 */
+            heldTotal: number;
             kind: string;
             kinds: components["schemas"]["ExportOption"][];
             medium: string;
@@ -866,13 +1072,18 @@ export interface components {
             listings: number;
             examples: string;
         };
-        AppResponseExportPaste: {
-            data: components["schemas"]["ExportPaste"];
+        ExportMark: {
+            /** Format: uuid */
+            listing: string;
+            action: string;
+        };
+        AppResponseExportMarked: {
+            data: components["schemas"]["ExportMarked"];
             meta: components["schemas"]["Meta"];
         };
-        ExportPaste: {
-            text: string;
-            notes: string[];
+        ExportMarked: {
+            done: boolean;
+            message: string;
         };
         QuickCheckListingReportRequest: {
             /** Format: int32 */
@@ -1477,6 +1688,8 @@ export interface components {
             maxListings: number;
             escapeShown: boolean;
             log: components["schemas"]["ExportLogRow"][];
+            templates: components["schemas"]["ExportTemplateFile"][];
+            sets: boolean;
         };
         ExportLogRow: {
             when: string;
@@ -1487,6 +1700,96 @@ export interface components {
             /** Format: int32 */
             blocked: number;
             by: string;
+        };
+        ExportTemplateFile: {
+            label: string;
+            href: string;
+        };
+        AppResponseExportPosted: {
+            data: components["schemas"]["ExportPosted"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportPosted: {
+            accounts: components["schemas"]["ExportOption"][];
+            account: string;
+            rows: components["schemas"]["ExportPostedRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int64 */
+            total: number;
+            sets: boolean;
+        };
+        ExportPostedRow: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            title: string;
+            status: string;
+            updated: string;
+            action: string;
+        };
+        AppResponseExportChanges: {
+            data: components["schemas"]["ExportChanges"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportChangeRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            account: string;
+            accountName: string;
+            sku: string;
+            title: string;
+            exportable: boolean;
+            single: boolean;
+            /** Format: int32 */
+            children: number;
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int32 */
+            stopped: number;
+            status: string;
+            lastExport: string;
+            owner: string;
+            review: string;
+            reviewPending: boolean;
+        };
+        ExportChanges: {
+            accounts: components["schemas"]["ExportOption"][];
+            account: string;
+            owners: components["schemas"]["ExportOption"][];
+            owner: string;
+            rows: components["schemas"]["ExportChangeRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int64 */
+            total: number;
+        };
+        AppResponseExportDiff: {
+            data: components["schemas"]["ExportDiff"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportDiff: {
+            rows: components["schemas"]["ExportDiffRow"][];
+        };
+        ExportDiffField: {
+            header: string;
+            before: string;
+            after: string;
+        };
+        ExportDiffRow: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            parent: boolean;
+            kind: string;
+            fields: components["schemas"]["ExportDiffField"][];
         };
         AppResponseQuickCheckListingContext: {
             data: components["schemas"]["QuickCheckListingContext"];
@@ -1797,6 +2100,78 @@ export interface operations {
             };
         };
     };
+    exportSetsPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportSetChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportSetPlan"];
+                };
+            };
+        };
+    };
+    exportSetsPaste: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportSetChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportPaste"];
+                };
+            };
+        };
+    };
+    exportSetsFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportSetChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     exportPreview: {
         parameters: {
             query?: never;
@@ -1817,6 +2192,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseExportPlan"];
+                };
+            };
+        };
+    };
+    exportPosted: {
+        parameters: {
+            query?: {
+                account?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportPosted"];
+                };
+            };
+        };
+    };
+    exportMarkPosted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportMark"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportMarked"];
                 };
             };
         };
@@ -2344,6 +2766,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseExportForm"];
+                };
+            };
+        };
+    };
+    exportTemplateFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    exportChanges: {
+        parameters: {
+            query?: {
+                project?: string;
+                account?: string;
+                owner?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportChanges"];
+                };
+            };
+        };
+    };
+    exportChangeDiff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportDiff"];
                 };
             };
         };
