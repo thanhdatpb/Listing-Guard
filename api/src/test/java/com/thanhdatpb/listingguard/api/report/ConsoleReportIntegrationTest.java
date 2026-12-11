@@ -41,7 +41,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * that is a plain GET, a refusal as a 400 page, every value escaped and no script on the page, and sign-in required. (With the
  * console off there is no route: {@code HealthReportApiIntegrationTest}, whose context has it off.)
  */
+// The rows of these tests have fixed dates, past their expiry by the database clock since December 2026: with the scheduled cleanups on,
+// one that fires a minute after the context started deletes them in the middle of a test.
 @SpringBootTest(properties = {
+        "listing-guard.trademark.retention.cleanup-enabled=false",
+        "listing-guard.variation.retention.cleanup-enabled=false",
+        "listing-guard.personalization.retention.cleanup-enabled=false",
+        "listing-guard.image.retention.cleanup-enabled=false",
         "listing-guard.console.enabled=true",
         "listing-guard.console.base-url=https://console.example.test",
         "listing-guard.console.mail-from=noreply@example.test",

@@ -164,7 +164,7 @@ public class ReviewConsole {
     }
 
     /** The comments of a unit as threads, oldest first, the open ones before the ones dealt with; fills the marks of the cells that have open ones. */
-    List<CommentView> threads(Actor actor, Unit unit, List<Comment> all, Map<UUID, String> emails, BiFunction<Listing, String, String> headers,
+    public List<CommentView> threads(Actor actor, Unit unit, List<Comment> all, Map<UUID, String> emails, BiFunction<Listing, String, String> headers,
                               BiFunction<UUID, String, String> place, boolean mayAct, Map<String, CellNote> notes) {
         Map<UUID, List<Comment>> replies = new LinkedHashMap<>();
         all.stream().filter(c -> c.replyTo() != null).forEach(c -> replies.computeIfAbsent(c.replyTo(), k -> new ArrayList<>()).add(c));

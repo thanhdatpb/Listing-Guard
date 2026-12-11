@@ -89,8 +89,11 @@ public class ReviewService {
     /** The set changed, or stopped waiting, after the reviewer opened it: nothing was written, the page has to be read again. */
     public static final class Stale extends RuntimeException {
 
+        /** The code of this refusal, for who has to answer with it. */
+        public static final String CODE = "review.stale";
+
         public Stale() {
-            super("review.stale", null, false, false);
+            super(CODE, null, false, false);
         }
     }
 

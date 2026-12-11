@@ -1,0 +1,63 @@
+/* "Duyệt": the rows of a set, the differences and what was written about them. Loaded with these screens, not with the shell. */
+/* with .files, so the width holds whichever sheet the bundle puts last */
+.files.review, .files.review-queue { max-width: none; }
+/* the bar stays at the bottom of the window: what gets the focus is scrolled clear of it */
+.review :is(a, button, input, textarea, select, tr, th) { scroll-margin-bottom: 9rem; }
+.review-head { display: grid; gap: 4px; }
+.review-head p { margin: 0; }
+.review-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.review-rows ul, .review-threads { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.review-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.review-rows li button { min-height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-md); text-align: left; overflow-wrap: anywhere; }
+.review-rows li button[aria-current="true"] { background: var(--surface-0); font-weight: 600; }
+.review-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.review-threads > li { padding-top: var(--space-2); border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.review-threads p { margin: 0 0 4px; }
+.review-text { white-space: pre-wrap; }
+.review-reply { padding-left: var(--space-3); border-left: 2px solid var(--border); }
+.review-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.review-chip { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 400; }
+.review-chip-danger { background: var(--danger-subtle); color: var(--danger); border-color: transparent; }
+
+.review-grid .files-scroll { max-height: 70vh; overflow: auto; }
+.review-grid table { width: max-content; min-width: 100%; }
+.review-grid :is(th, td) { max-width: 22rem; min-width: 9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.review-grid .review-long { min-width: 18rem; }
+.review-grid th[scope="row"] > * { display: block; width: fit-content; }
+.review-basis { font-size: 12px; font-weight: 400; }
+.review-grid tr[aria-current="true"] > * { background: var(--surface-0); }
+.review-grid .review-diff { background: var(--warning-subtle); }
+.review-grid .review-target { outline: 2px solid var(--brand); outline-offset: -2px; }
+.review-grid del { color: var(--ink-muted); }
+.review-grid ins { text-decoration: none; font-weight: 600; }
+.review-note { display: block; min-height: 24px; margin-top: 4px; font-size: 12px; text-decoration: underline; color: var(--ink); }
+
+.review-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.review-dialog { display: none; width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; }
+.review-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.review-dialog textarea { min-width: 0; padding: 4px 8px; color: var(--ink); background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.review-keys { margin: 0; display: grid; gap: 4px; }
+.review-keys > div { display: flex; gap: var(--space-3); }
+.review-keys dt { min-width: 2rem; }
+.review-keys dd { margin: 0; }
+
+@media (min-width: 900px) {
+  .review-layout { grid-template-columns: 14rem minmax(0, 1fr); }
+  .review-side { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; }
+}
+
+@media (min-width: 1280px) {
+  .review-layout { grid-template-columns: 14rem minmax(0, 1fr) 22rem; }
+  .review-side { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+}

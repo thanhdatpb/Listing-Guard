@@ -42,13 +42,29 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ReviewEnabled
-class ReviewPageViews {
+public class ReviewPageViews {
 
     /** A cell of the grid of differences: the cell as the grid prints it, what it held when approved (null: nothing to compare), and the way to write about it. */
     record DiffCell(FamilyPageViews.Cell cell, String before, ReviewConsole.CellNote note) {
     }
 
-    record Column(String key, String header, boolean longText) {
+    public record Column(String key, String header, boolean longText) {
+    }
+
+    /** The same page without the markup of the console, for the screen of the app: a cell by its column, a finding by the column it is in. */
+    public record PlainCell(String value, String before, String mark, String markLabel) {
+    }
+
+    public record PlainFinding(String severity, String level, String message, String column, String evidence) {
+    }
+
+    /** {@code hash} is the content an approval of this row is of, null for a row that waits for none. */
+    public record PlainRow(UUID id, String sku, boolean parent, String group, String groupLabel, String basis, String hash, boolean inGrid,
+                           int errors, int warnings, int openComments, List<PlainCell> cells, List<PlainFinding> findings) {
+    }
+
+    public record Plain(List<Column> columns, List<PlainRow> rows, int unapproved, int fresh, int changed, List<String> blockedRows,
+                        Map<String, String> headerOf) {
     }
 
     /** What the checks found in a row, in a word: the level and the sentence, and the cell it is in. */
@@ -216,6 +232,26 @@ class ReviewPageViews {
         }
         return new Page(columns, rows, parts.unapprovedHashes(), parts.unapproved().size(), parts.fresh().size(), parts.changed().size(), allColumns,
                 !blockedRows.isEmpty(), blockedRows, headerOf);
+    }
+
+    public Plain plain(Actor actor, Unit unit, SellerAccount account, Map<UUID, RowState> states, boolean allColumns, UUID focus,
+                       Map<UUID, Integer> openByRow) {
+        Page page = build(actor, unit, account, states, allColumns, focus, openByRow, Map.of(), "");
+        List<PlainRow> rows = new ArrayList<>();
+        for (Row row : page.rows()) {
+            Map<String, String> columnOfCell = new HashMap<>();
+            List<PlainCell> cells = new ArrayList<>();
+            for (int i = 0; i < row.cells().size(); i++) {
+                DiffCell cell = row.cells().get(i);
+                columnOfCell.put("#" + cell.cell().id(), page.columns().get(i).key());
+                cells.add(new PlainCell(cell.cell().value(), cell.before(), cell.cell().mark(), cell.cell().markLabel()));
+            }
+            List<PlainFinding> findings = row.findings().stream()
+                    .map(f -> new PlainFinding(f.severity(), f.level(), f.message(), columnOfCell.get(f.href()), f.evidence())).toList();
+            rows.add(new PlainRow(row.id(), row.sku(), row.parent(), row.group(), row.groupLabel(), row.basis(), page.seen().get(row.id()),
+                    row.inGrid(), row.errors(), row.warnings(), row.openComments(), cells, findings));
+        }
+        return new Plain(page.columns(), rows, page.unapproved(), page.fresh(), page.changed(), page.blockedRows(), page.headerOf());
     }
 
     private static Set<UUID> ids(List<Listing> rows) {

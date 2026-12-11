@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleHelp, LockKeyhole } from 'lucide-react';
 import { Component, lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { ApiError, request, translator } from './api/client';
 import type { Frame, Messages, Translate } from './api/client';
 import { Search } from './Search';
@@ -18,6 +18,9 @@ const Export = lazy(() => import('./screens/export'));
 const ExportSets = lazy(() => import('./screens/export/sets'));
 const ExportChanges = lazy(() => import('./screens/export/changes'));
 const ExportPosted = lazy(() => import('./screens/export/posted'));
+const ReviewQueue = lazy(() => import('./screens/review'));
+const ReviewSet = lazy(() => import('./screens/review/set'));
+const Notices = lazy(() => import('./screens/review/notices'));
 
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
@@ -123,6 +126,10 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   };
   const screen = groups.flatMap(group => group.tabs ?? []).find(tab => onPath(tab.href));
   const Screen = pathname in SCREENS ? SCREENS[pathname as keyof typeof SCREENS] : null;
+  // "Duyệt" is open to whoever may review, with or without a tab for it, and the notices have no tab: the server refuses who may not read them
+  const set = /^\/review\/([^/]+)$/.exec(pathname)?.[1];
+  const reviewing = !!nav.screens?.REVIEW && (pathname === '/review' || !!set);
+  const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
   const pages = groups.flatMap(group => group.tabs ?? [])
     .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
   // to the bar of the actions of the selection when there is one, else to the screen's one primary button
@@ -181,6 +188,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             <strong>{nav.displayName || email}</strong>
             {nav.displayName && <span>{email}</span>}
             <span>{nav.roleLabel}</span>
+            {nav.screens?.NOTIFICATIONS && <Link to="/notifications">{t('app.review.notices.title')}</Link>}
             <label>{t('app.web.language')}
               <select value={nav.locale} onChange={event => {
                 const next = new URL(window.location.href);
@@ -203,10 +211,14 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               ? <Navigate replace to={nav.home.slice('/app'.length)} />
               : <ClassicLanding href={nav.home ?? '/console'} />)}
             {Screen && screen && <Screen t={t} csrf={frame.csrfToken} />}
+            {reviewing && (set
+              ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} />} /></Routes>
+              : <ReviewQueue t={t} csrf={frame.csrfToken} />)}
+            {notices && <Notices t={t} csrf={frame.csrfToken} />}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!Screen && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {!Screen && !reviewing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
-            {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && <Status kind="missing" t={t} />}
+            {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
           </Suspense>
         </ErrorBoundary>
       </main>

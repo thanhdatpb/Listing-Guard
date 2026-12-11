@@ -31,6 +31,16 @@ export type ExportDiff = components['schemas']['ExportDiff'];
 export type ExportPosted = components['schemas']['ExportPosted'];
 export type ExportPostedRow = components['schemas']['ExportPostedRow'];
 export type ExportMarked = components['schemas']['ExportMarked'];
+export type ReviewQueue = components['schemas']['ReviewQueue'];
+export type ReviewLine = components['schemas']['ReviewLine'];
+export type ReviewOption = components['schemas']['ReviewOption'];
+export type ReviewSet = components['schemas']['ReviewSet'];
+export type ReviewGridRow = components['schemas']['ReviewGridRow'];
+export type ReviewCell = components['schemas']['ReviewCell'];
+export type ReviewComment = components['schemas']['ReviewComment'];
+export type ReviewDecision = components['schemas']['ReviewDecision'];
+export type ReviewSaid = components['schemas']['ReviewSaid'];
+export type ReviewNotices = components['schemas']['ReviewNotices'];
 
 export class ApiError extends Error {
   /**

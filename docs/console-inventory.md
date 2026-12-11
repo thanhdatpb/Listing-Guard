@@ -82,7 +82,7 @@ chuyển sang service trước khi xóa.
 | Route | Template | Service | Quyết định | Đích | Bước |
 | --- | --- | --- | --- | --- | --- |
 | `GET /workspace/review`, `/badge`, `POST /approve-bulk` | `review-list` | `ReviewStore`, `ReviewTransitions`, `ReviewConsole` | CHUYỂN | Duyệt | 5 |
-| `GET /workspace/review/{id}`, `POST /approve`, `/changes`, `/withdraw`, `/comments`, `/comments/{c}/resolve`, `/sentences[/{s}]` | `review-set`, `review-fragments` | `ReviewService`, `ReviewPageViews` | CHUYỂN | Duyệt · một bộ | 5 |
+| `GET /workspace/review/{id}`, `POST /approve`, `/changes`, `/withdraw`, `/comments`, `/comments/{c}/resolve`, `/sentences[/{s}]` | `review-set`, `review-fragments` | `ReviewService`, `ReviewPageViews` | CHUYỂN | Duyệt · một bộ; `/withdraw` và phần góp ý của người bán nằm trên trang bộ của họ (Sửa listing) | 5; `/withdraw`: 7 |
 | `POST /workspace/review/send` | — | `ReviewService` | GỘP (đã có `POST /app-api/listings/send`) | Listing | 5 |
 | `GET /workspace/notifications`, `POST /read`, `/preferences` | `review-notices` | `ReviewStore` | CHUYỂN | Duyệt · Thông báo; người bán mở từ menu cá nhân | 5 |
 | `GET /workspace/queue`, `/progress`, `/sets`, `/badge`, `POST /assign`, `/start-page` | `workspace-queue`, `workspace-queue-sets` | `QueueService`, `QueueViews` | GỘP: tab "Cần xử lý" (ADR-085) đã dựng từ cùng hàng đợi | Listing · Cần xử lý | 7 |
@@ -176,7 +176,8 @@ Chỉ template của Console dùng Thymeleaf và htmx (e-mail là văn bản thu
 - [ ] Xuất chỉ ghi các hàng qua cổng; giữ nguyên từng byte phần trên dữ liệu; tải lại file đã xuất; khối dán cho Sheet.
 
 ### Duyệt (bàn phím giữ như cũ)
-- [ ] `j`/`k` hàng sau/trước; `c` viết góp ý vào ô đang focus; `n` góp ý chưa xử lý tiếp theo; `a` duyệt; `r` trả lại; `/` lọc hàng; `?` danh sách phím.
+- [ ] `j`/`k` hàng sau/trước; `c` viết góp ý vào ô đang focus; `a` duyệt; `r` trả lại; `/` lọc hàng; `?` danh sách phím.
+- [ ] `n` góp ý chưa xử lý tiếp theo: phím của trang bộ phía người bán, chuyển cùng Sửa listing (bước 7).
 - [ ] Góp ý gắn theo ô; câu hay dùng lưu và chèn được; "đi tới ô" cuộn và tô viền.
 - [ ] Duyệt hàng loạt gửi kèm `rootId:roundId:fingerprint` để bộ đã đổi bị từ chối; hộp xác nhận ghi số bộ.
 - [ ] Không tự duyệt bộ của mình khi `review.self-approve` tắt; bộ đang sửa dở không chọn được, ghi lý do.

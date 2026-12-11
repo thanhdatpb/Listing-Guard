@@ -50,7 +50,13 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * asked for, refuses what it cannot use before it writes anything, and never overwrites a directory. The profile, the command
  * line and the exit are in {@link HealthReportJobProfileTest}.
  */
-@SpringBootTest(properties = "listing-guard.plans.enabled=true")
+// The rows of these tests have fixed dates, past their expiry by the database clock since December 2026: with the scheduled cleanups on,
+// one that fires a minute after the context started deletes them in the middle of a test.
+@SpringBootTest(properties = {"listing-guard.plans.enabled=true",
+        "listing-guard.trademark.retention.cleanup-enabled=false",
+        "listing-guard.variation.retention.cleanup-enabled=false",
+        "listing-guard.personalization.retention.cleanup-enabled=false",
+        "listing-guard.image.retention.cleanup-enabled=false"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, TrademarkReadyTestConfig.class, PlanTestClockConfig.class})
 class HealthReportJobIntegrationTest {
