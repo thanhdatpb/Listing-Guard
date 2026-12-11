@@ -13,10 +13,24 @@ export type KeywordContext = components['schemas']['KeywordCheckContext'];
 export type KeywordResult = components['schemas']['KeywordCheckResult'];
 export type KeywordLine = components['schemas']['KeywordCheckLine'];
 export type SearchHit = components['schemas']['SearchHit'];
+export type ImportStart = components['schemas']['ImportStart'];
+export type ImportChoice = components['schemas']['ImportChoice'];
+export type ImportStage = components['schemas']['ImportStage'];
+export type ImportSheet = components['schemas']['ImportSheet'];
+export type ImportMapping = components['schemas']['ImportMapping'];
+export type ImportPlan = components['schemas']['ImportPlan'];
+export type ImportDone = components['schemas']['ImportDone'];
+export type ExportForm = components['schemas']['ExportForm'];
+export type ExportChoice = components['schemas']['ExportChoice'];
+export type ExportPlan = components['schemas']['ExportPlan'];
+export type ExportPaste = components['schemas']['ExportPaste'];
 
 export class ApiError extends Error {
-  /** {@code code} is the stable word of the RFC 7807 problem (for example `too-many-phrases`), empty when the answer had none. */
-  constructor(readonly status: number, readonly code = '') {
+  /**
+   * {@code code} is the stable word of the RFC 7807 problem (for example `too-many-phrases`) and {@code detail} its words for the reader; both are
+   * empty when the answer had none.
+   */
+  constructor(readonly status: number, readonly code = '', readonly detail = '') {
     super(`HTTP ${status}`);
   }
 }
@@ -25,7 +39,8 @@ export function loginAddress(location: Pick<Location, 'pathname' | 'search' | 'h
   return '/login?' + new URLSearchParams({ next: location.pathname + location.search + location.hash });
 }
 
-export async function request<T>(path: string, options: RequestInit = {}, csrf?: string): Promise<T> {
+/** One call to {@code /app-api}: the session and the CSRF token go with it, and a refusal is an {@link ApiError}. */
+export async function send(path: string, options: RequestInit = {}, csrf?: string): Promise<Response> {
   const method = options.method?.toUpperCase() ?? 'GET';
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json, application/problem+json');
@@ -36,9 +51,15 @@ export async function request<T>(path: string, options: RequestInit = {}, csrf?:
   const response = await fetch('/app-api' + path, { ...options, credentials: 'same-origin', headers });
   if (response.status === 401) window.location.assign(loginAddress(window.location));
   if (!response.ok) {
-    const problem = await response.json().then((body: { code?: unknown }) => body, () => ({} as { code?: unknown }));
-    throw new ApiError(response.status, typeof problem.code === 'string' ? problem.code : '');
+    const problem: { code?: unknown; detail?: unknown } = await response.json().then(body => body as object, () => ({}));
+    const text = (value: unknown) => (typeof value === 'string' ? value : '');
+    throw new ApiError(response.status, text(problem.code), text(problem.detail));
   }
+  return response;
+}
+
+export async function request<T>(path: string, options: RequestInit = {}, csrf?: string): Promise<T> {
+  const response = await send(path, options, csrf);
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 

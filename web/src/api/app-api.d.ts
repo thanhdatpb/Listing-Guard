@@ -68,6 +68,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/import/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/import/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/import/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/import/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importCommit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportPaste"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/listings/{id}/report": {
         parameters: {
             query?: never;
@@ -324,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["importStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/false-positives": {
         parameters: {
             query?: never;
@@ -332,6 +492,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["review"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportForm"];
         put?: never;
         post?: never;
         delete?: never;
@@ -383,6 +559,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/import/files/{stage}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["importCancel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -443,6 +635,244 @@ export interface components {
             ids: string[];
             /** Format: uuid */
             owner: string;
+        };
+        ImportChoice: {
+            /** Format: uuid */
+            stage: string;
+            mode: string;
+            /** Format: uuid */
+            account: string;
+            kind: string;
+            /** Format: uuid */
+            owner: string;
+            status: string;
+            sheet: string;
+            /** Format: int32 */
+            fieldRow: number;
+            /** Format: int32 */
+            firstDataRow: number;
+            /** Format: int32 */
+            skuColumn: number;
+            columns: {
+                [key: string]: string;
+            };
+            separators: {
+                [key: string]: string;
+            };
+            overwriteLines: number[];
+            overwriteGroups: number[];
+        };
+        AppResponseImportDone: {
+            data: components["schemas"]["ImportDone"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportDone: {
+            message: string;
+            warning: string;
+        };
+        AppResponseImportSheet: {
+            data: components["schemas"]["ImportSheet"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportColumn: {
+            /** Format: int32 */
+            index: number;
+            label: string;
+        };
+        ImportPreviewRow: {
+            /** Format: int32 */
+            number: number;
+            cells: string[];
+        };
+        ImportSheet: {
+            fileName: string;
+            sheets: string[];
+            sheet: string;
+            /** Format: int32 */
+            fieldRow: number;
+            /** Format: int32 */
+            firstDataRow: number;
+            headerGuessed: boolean;
+            guessConfident: boolean;
+            macro: boolean;
+            letters: string[];
+            preview: components["schemas"]["ImportPreviewRow"][];
+            columns: components["schemas"]["ImportColumn"][];
+            /** Format: int32 */
+            skuColumn: number;
+        };
+        AppResponseImportPlan: {
+            data: components["schemas"]["ImportPlan"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportEditedRow: {
+            /** Format: int32 */
+            line: number;
+            sku: string;
+            change: string;
+            when: string;
+            overwrite: boolean;
+            parentOfOthers: boolean;
+        };
+        ImportIssue: {
+            /** Format: int32 */
+            line: number;
+            sku: string;
+            text: string;
+        };
+        ImportPlan: {
+            kindLabel: string;
+            templateAction: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            errors: number;
+            blocking: string;
+            canWrite: boolean;
+            issues: components["schemas"]["ImportIssue"][];
+            /** Format: int32 */
+            moreIssues: number;
+            warnings: components["schemas"]["ImportIssue"][];
+            /** Format: int32 */
+            moreWarnings: number;
+            edited: components["schemas"]["ImportEditedRow"][];
+            notes: string[];
+        };
+        AppResponseImportMapping: {
+            data: components["schemas"]["ImportMapping"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportMapping: {
+            kindLabel: string;
+            rows: components["schemas"]["ImportMappingRow"][];
+            targets: components["schemas"]["ImportOption"][];
+            separators: components["schemas"]["ImportSeparator"][];
+            separatorOptions: components["schemas"]["ImportOption"][];
+            readOnly: boolean;
+            hasTemplate: boolean;
+        };
+        ImportMappingRow: {
+            /** Format: int32 */
+            index: number;
+            letters: string;
+            header: string;
+            target: string;
+            origin: string;
+        };
+        ImportOption: {
+            code: string;
+            label: string;
+        };
+        ImportSeparator: {
+            target: string;
+            label: string;
+            chosen: string;
+        };
+        AppResponseImportStage: {
+            data: components["schemas"]["ImportStage"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportStage: {
+            /** Format: uuid */
+            stage: string;
+        };
+        ExportChoice: {
+            /** Format: uuid */
+            account: string;
+            listings: string[];
+            status: string;
+            owner: string;
+            query: string;
+            kind: string;
+            medium: string;
+            encoding: string;
+            /** Format: uuid */
+            templateId: string;
+            withHeader: boolean;
+            checkValues: boolean;
+            escape: boolean;
+            /** Format: int32 */
+            confirm: number;
+        };
+        AppResponseExportPlan: {
+            data: components["schemas"]["ExportPlan"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportCount: {
+            label: string;
+            /** Format: int32 */
+            value: number;
+        };
+        ExportGroup: {
+            template: string;
+            source: string;
+            /** Format: int32 */
+            listings: number;
+            /** Format: int32 */
+            held: number;
+            /** Format: int32 */
+            untrademarked: number;
+            values: string;
+        };
+        ExportHeld: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            title: string;
+            status: string;
+            why: string;
+            blocks: string[];
+        };
+        ExportOption: {
+            code: string;
+            label: string;
+            disabled: boolean;
+        };
+        ExportPlan: {
+            /** Format: uuid */
+            account: string;
+            /** Format: int32 */
+            exportable: number;
+            canExport: boolean;
+            notices: string[];
+            problems: string[];
+            counts: components["schemas"]["ExportCount"][];
+            groups: components["schemas"]["ExportGroup"][];
+            warnings: components["schemas"]["ExportWarning"][];
+            held: components["schemas"]["ExportHeld"][];
+            kind: string;
+            kinds: components["schemas"]["ExportOption"][];
+            medium: string;
+            media: components["schemas"]["ExportOption"][];
+            mediumNotes: string[];
+            versions: components["schemas"]["ExportOption"][];
+            templateId: string;
+            encoding: string;
+            encodings: components["schemas"]["ExportOption"][];
+            withHeader: boolean;
+            checkValues: boolean;
+            escape: boolean;
+        };
+        ExportWarning: {
+            template: string;
+            header: string;
+            /** Format: int32 */
+            listings: number;
+            examples: string;
+        };
+        AppResponseExportPaste: {
+            data: components["schemas"]["ExportPaste"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportPaste: {
+            text: string;
+            notes: string[];
         };
         QuickCheckListingReportRequest: {
             /** Format: int32 */
@@ -932,6 +1362,23 @@ export interface components {
             label: string;
             href: string;
         };
+        AppResponseImportStart: {
+            data: components["schemas"]["ImportStart"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportStart: {
+            accounts: components["schemas"]["ImportOption"][];
+            kinds: components["schemas"]["ImportOption"][];
+            statuses: components["schemas"]["ImportOption"][];
+            owners: components["schemas"]["ImportOption"][];
+            me: string;
+            /** Format: int32 */
+            maxRows: number;
+            /** Format: int64 */
+            maxMegabytes: number;
+            canTemplate: boolean;
+            chooseOwner: boolean;
+        };
         AppResponseFalsePositiveReview: {
             data: components["schemas"]["FalsePositiveReview"];
             meta: components["schemas"]["Meta"];
@@ -1015,6 +1462,31 @@ export interface components {
             verdicts: number;
             /** @description More false positives than the threshold: it needs adjustment. */
             needsAdjustment: boolean;
+        };
+        AppResponseExportForm: {
+            data: components["schemas"]["ExportForm"];
+            meta: components["schemas"]["Meta"];
+        };
+        ExportForm: {
+            accounts: components["schemas"]["ExportOption"][];
+            account: string;
+            statuses: components["schemas"]["ExportOption"][];
+            status: string;
+            owners: components["schemas"]["ExportOption"][];
+            /** Format: int32 */
+            maxListings: number;
+            escapeShown: boolean;
+            log: components["schemas"]["ExportLogRow"][];
+        };
+        ExportLogRow: {
+            when: string;
+            format: string;
+            template: string;
+            /** Format: int32 */
+            listings: number;
+            /** Format: int32 */
+            blocked: number;
+            by: string;
         };
         AppResponseQuickCheckListingContext: {
             data: components["schemas"]["QuickCheckListingContext"];
@@ -1169,6 +1641,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingActionResult"];
+                };
+            };
+        };
+    };
+    importTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportDone"];
+                };
+            };
+        };
+    };
+    importSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportSheet"];
+                };
+            };
+        };
+    };
+    importPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportPlan"];
+                };
+            };
+        };
+    };
+    importMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportMapping"];
+                };
+            };
+        };
+    };
+    importUpload: {
+        parameters: {
+            query: {
+                mode?: string;
+                account: string;
+                kind: string;
+                text?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportStage"];
+                };
+            };
+        };
+    };
+    importCommit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportDone"];
+                };
+            };
+        };
+    };
+    exportPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportPlan"];
+                };
+            };
+        };
+    };
+    exportPaste: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportPaste"];
+                };
+            };
+        };
+    };
+    exportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -1586,6 +2282,29 @@ export interface operations {
             };
         };
     };
+    importStart: {
+        parameters: {
+            query?: {
+                mode?: string;
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportStart"];
+                };
+            };
+        };
+    };
     review: {
         parameters: {
             query?: never;
@@ -1602,6 +2321,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseFalsePositiveReview"];
+                };
+            };
+        };
+    };
+    exportForm: {
+        parameters: {
+            query?: {
+                account?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseExportForm"];
                 };
             };
         };
@@ -1668,6 +2410,26 @@ export interface operations {
                 content: {
                     "*/*": string;
                 };
+            };
+        };
+    };
+    importCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

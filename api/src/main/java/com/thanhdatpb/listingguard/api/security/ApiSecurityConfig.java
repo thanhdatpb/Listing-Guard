@@ -115,6 +115,7 @@ public class ApiSecurityConfig {
         if (console.enabled() && workspace.enabled()) {
             // the workspace's upload step takes a file or pasted cells up to the larger of its two limits (ADR-059)
             uploads.put("/console/workspace/import/upload", workspace.requestLimitBytes());
+            uploads.put("/app-api/import/files", workspace.requestLimitBytes());
         }
         Map<String, Long> jsonLimits = phrases.enabled()
                 ? Map.of("/api/v1/phrase-screenings", PhraseScreeningProperties.MAX_BODY_BYTES) : Map.of();

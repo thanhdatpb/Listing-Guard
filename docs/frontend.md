@@ -102,6 +102,13 @@ Các endpoint cần phiên Console + CSRF cho POST và quyền seller/lead/admin
 Sửa token gốc trong `docs/design/tokens.json`, cập nhật CSS thương hiệu theo hướng dẫn Design System
 và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
 
+## Nhập file và Xuất file
+
+`app/files/ImportScreen` và `ExportScreen` trả view model cho `/app-api/import` và `/app-api/export`; quy tắc vẫn nằm trong service của workspace
+(ADR-059). Nhập file giữ file trong `workspace_import_stage` cho đúng người gửi, mỗi bước gửi lại toàn bộ lựa chọn; từ chối là 422 với `code` và
+`detail` đã dịch. Xuất file đánh dấu listing đã xuất nên hỏi xác nhận và gửi lại số listing đã xem (`export.changed` thì xem lại). Chưa chuyển, còn ở
+Console: "Cập nhật từ sàn" (`/console/workspace/changes`), xuất theo bộ (`/console/workspace/families/export`), đánh dấu đã đăng, tải file template.
+
 ## Đăng nhập
 
 `/login`, `/login/verify` và `/console/start` vẫn do controller Java xử lý (magic link, giới hạn gửi, địa chỉ quay lại không đổi). Khi `/app` bật,
