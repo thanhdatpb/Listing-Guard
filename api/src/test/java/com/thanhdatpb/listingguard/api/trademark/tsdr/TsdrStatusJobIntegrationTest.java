@@ -596,7 +596,8 @@ class TsdrStatusJobIntegrationTest {
     @Test
     void aFindingCarriesTheLastStatusOnlyWhenTheDeploymentTurnsItOnAndItChangesNothingElse() throws Exception {
         mark("90000101", "Tango");
-        UUID check = check(1, 29, List.of("uspto:90000101"), List.of("etsy:5"), List.of("uspto:90000102"));
+        // get() decides expiry by the database clock, not by NOW: a short retention from NOW would end on a real date
+        UUID check = check(1, 36_500, List.of("uspto:90000101"), List.of("etsy:5"), List.of("uspto:90000102"));
         long run = store.startRun(Mode.OFFLINE, catalogId, "tsdr-test", NOW);
         store.insert(run, new TsdrStatusStore.Row("90000101", Source.FILE, CallResult.OK, null, null, deadCode,
                 "ABANDONED", LocalDate.of(2024, 5, 6), StatusClass.DEAD, statusMap.version(), hex(), NOW.minusSeconds(60), null));
