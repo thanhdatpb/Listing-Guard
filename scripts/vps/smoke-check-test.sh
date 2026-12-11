@@ -57,11 +57,26 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._json(401, {"code": "unauthorized"})
         elif self.path == "/app/":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html")
-            self.send_header("Content-Length", "5")
-            self.end_headers()
-            self.wfile.write(b"<html")
+            if MODE == "app-login":
+                self.send_response(302)
+                self.send_header("Location", "/login?access=denied")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif MODE == "app-404":
+                self._json(404, {"code": "not-found"})
+            elif MODE == "app-500":
+                self._json(500, {"code": "server-error"})
+            elif MODE == "app-strange":
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", "5")
+                self.end_headers()
+                self.wfile.write(b"<html")
         elif self.path == "/console/":
             self.send_response(302)
             self.send_header("Location", "/login")
@@ -146,5 +161,29 @@ for _ in $(seq 1 50); do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>
 run_smoke "$TMP/with-key.env" bad-health
 check "exit 1 on failing health" test "$(cat "$TMP/bad-health.code")" = 1
 check "health fails" grep -q '/health.*HỎNG' "$TMP/bad-health.out"
+
+# 4. /app/ các trường hợp: 200, 302 về /login?access=denied (ĐẠT); 404, 500, 302 về nơi lạ (HỎNG).
+run_app_case() {   # $1 mode, $2 mã mong đợi, $3 chữ trong chi tiết
+  local mode=$1 want=$2 detail=$3
+  kill $SERVER_PID 2>/dev/null || true
+  FAKE_PORT=$PORT FAKE_MODE="$mode" python3 "$TMP/fake-api.py" > "$TMP/fake-api-app.log" 2>&1 &
+  SERVER_PID=$!
+  for _ in $(seq 1 50); do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 0.2; done
+  run_smoke "$TMP/with-key.env" "app-$mode"
+  if [[ $want == 0 ]]; then
+    check "app $mode exit 0" test "$(cat "$TMP/app-$mode.code")" = 0
+    check "app $mode ĐẠT" grep -q "/app/.*ĐẠT" "$TMP/app-$mode.out"
+  else
+    check "app $mode exit 1" test "$(cat "$TMP/app-$mode.code")" = 1
+    check "app $mode HỎNG" grep -q "/app/.*HỎNG" "$TMP/app-$mode.out"
+  fi
+  [[ -n $detail ]] && check "app $mode chi tiết '$detail'" grep -q "$detail" "$TMP/app-$mode.out"
+}
+
+run_app_case ok 0 "200"
+run_app_case app-login 0 "/login?access=denied"
+run_app_case app-404 1 ""
+run_app_case app-500 1 ""
+run_app_case app-strange 1 ""
 
 echo "smoke-check-test: all checks passed"
