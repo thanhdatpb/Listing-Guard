@@ -236,7 +236,8 @@ class SyntheticTrademarkEvalTest {
     }
 
     private static List<Outcome> scan(TrademarkScanner scanner, List<Listing> listings) {
-        return listings.stream().map(listing -> {
+        // the scanner is safe to share and fuzzy matching in memory is slow; the order of the listings is kept
+        return listings.parallelStream().map(listing -> {
             TrademarkResult result = scanner.scan(listing.input());
             assertThat(result.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
             // the levels of the workspace: a HIGH finding is "fix now", a MEDIUM one "worth a look", a LOW one is left out
