@@ -48,7 +48,13 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * the database, and that it is free and writes nothing. It shares its Spring context with the plan tests (plans are on), so a
  * report is shown to cost nothing where something could be charged.
  */
-@SpringBootTest(properties = "listing-guard.plans.enabled=true")
+// The rows of these tests have fixed dates, past their expiry by the database clock since December 2026: with the scheduled cleanups on,
+// one that fires a minute after the context started deletes them in the middle of a test.
+@SpringBootTest(properties = {"listing-guard.plans.enabled=true",
+        "listing-guard.trademark.retention.cleanup-enabled=false",
+        "listing-guard.variation.retention.cleanup-enabled=false",
+        "listing-guard.personalization.retention.cleanup-enabled=false",
+        "listing-guard.image.retention.cleanup-enabled=false"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, TrademarkReadyTestConfig.class, PlanTestClockConfig.class})
 class HealthReportApiIntegrationTest {
