@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.Page;
 import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.ScreenId;
+import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingAttention.Cause;
 import com.thanhdatpb.listingguard.api.app.listings.ListingAttention.Item;
@@ -523,7 +524,8 @@ public class ListingIndexScreen {
     private Links links(Viewer viewer, Loaded loaded) {
         boolean mayWrite = access.projects() != null && access.projects().canAnywhere(loaded.actor, Operation.IMPORT);
         String create = mayWrite && screens.open(viewer, ScreenId.LISTING_NEW) ? ScreenId.LISTING_NEW.path() : null;
-        String file = screens.open(viewer, ScreenId.IMPORT) ? ScreenId.IMPORT.path() : null;
+        String file = !screens.open(viewer, ScreenId.IMPORT) ? null
+                : AppWebRoutes.IMPORT.enabled(environment) ? AppWebRoutes.IMPORT.path() : ScreenId.IMPORT.path();
         return new Links(create, file, "/console/workspace/families/export", "/app-api/listings/export");
     }
 

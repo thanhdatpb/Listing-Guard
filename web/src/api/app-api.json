@@ -118,6 +118,294 @@
         }
       }
     },
+    "/app-api/import/template" : {
+      "post" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importTemplate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportDone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/import/sheet" : {
+      "post" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importSheet",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportSheet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/import/preview" : {
+      "post" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importPreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/import/mapping" : {
+      "post" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importMapping",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportMapping"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/import/files" : {
+      "post" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importUpload",
+        "parameters" : [ {
+          "name" : "mode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "text",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportStage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/import/commit" : {
+      "post" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importCommit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportDone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/preview" : {
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportPreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/paste" : {
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportPaste",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportPaste"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/file" : {
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportFile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/listings/{id}/report" : {
       "post" : {
         "tags" : [ "app-api-check-listings-controller" ],
@@ -735,6 +1023,39 @@
         }
       }
     },
+    "/app-api/import" : {
+      "get" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importStart",
+        "parameters" : [ {
+          "name" : "mode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/false-positives" : {
       "get" : {
         "tags" : [ "app-api-false-positives-controller" ],
@@ -746,6 +1067,40 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseFalsePositiveReview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export" : {
+      "get" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportForm",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportForm"
                 }
               }
             }
@@ -829,6 +1184,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/app-api/import/files/{stage}" : {
+      "delete" : {
+        "tags" : [ "app-api-import-controller" ],
+        "operationId" : "importCancel",
+        "parameters" : [ {
+          "name" : "stage",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
           }
         }
       }
@@ -983,6 +1358,710 @@
           "owner" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "ImportChoice" : {
+        "type" : "object",
+        "properties" : {
+          "stage" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mode" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "fieldRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstDataRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skuColumn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "columns" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "separators" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "overwriteLines" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "overwriteGroups" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        }
+      },
+      "AppResponseImportDone" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportDone"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportDone" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "warning" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseImportSheet" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportSheet"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportColumn" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ImportPreviewRow" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ImportSheet" : {
+        "type" : "object",
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "fieldRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstDataRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "headerGuessed" : {
+            "type" : "boolean"
+          },
+          "guessConfident" : {
+            "type" : "boolean"
+          },
+          "macro" : {
+            "type" : "boolean"
+          },
+          "letters" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "preview" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportPreviewRow"
+            }
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportColumn"
+            }
+          },
+          "skuColumn" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseImportPlan" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportPlan"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportEditedRow" : {
+        "type" : "object",
+        "properties" : {
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "change" : {
+            "type" : "string"
+          },
+          "when" : {
+            "type" : "string"
+          },
+          "overwrite" : {
+            "type" : "boolean"
+          },
+          "parentOfOthers" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ImportIssue" : {
+        "type" : "object",
+        "properties" : {
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ImportPlan" : {
+        "type" : "object",
+        "properties" : {
+          "kindLabel" : {
+            "type" : "string"
+          },
+          "templateAction" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "created" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unchanged" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "blocking" : {
+            "type" : "string"
+          },
+          "canWrite" : {
+            "type" : "boolean"
+          },
+          "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportIssue"
+            }
+          },
+          "moreIssues" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportIssue"
+            }
+          },
+          "moreWarnings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "edited" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportEditedRow"
+            }
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "AppResponseImportMapping" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportMapping"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportMapping" : {
+        "type" : "object",
+        "properties" : {
+          "kindLabel" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportMappingRow"
+            }
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "separators" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportSeparator"
+            }
+          },
+          "separatorOptions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "readOnly" : {
+            "type" : "boolean"
+          },
+          "hasTemplate" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ImportMappingRow" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "header" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ImportOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ImportSeparator" : {
+        "type" : "object",
+        "properties" : {
+          "target" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "chosen" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseImportStage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportStage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportStage" : {
+        "type" : "object",
+        "properties" : {
+          "stage" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ExportChoice" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "listings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "medium" : {
+            "type" : "string"
+          },
+          "encoding" : {
+            "type" : "string"
+          },
+          "templateId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "withHeader" : {
+            "type" : "boolean"
+          },
+          "checkValues" : {
+            "type" : "boolean"
+          },
+          "escape" : {
+            "type" : "boolean"
+          },
+          "confirm" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseExportPlan" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportPlan"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportCount" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ExportGroup" : {
+        "type" : "object",
+        "properties" : {
+          "template" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "held" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "untrademarked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "values" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ExportHeld" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          },
+          "blocks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ExportOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "disabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportPlan" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "exportable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canExport" : {
+            "type" : "boolean"
+          },
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportCount"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportGroup"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportWarning"
+            }
+          },
+          "held" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportHeld"
+            }
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "medium" : {
+            "type" : "string"
+          },
+          "media" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "mediumNotes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "versions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "templateId" : {
+            "type" : "string"
+          },
+          "encoding" : {
+            "type" : "string"
+          },
+          "encodings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "withHeader" : {
+            "type" : "boolean"
+          },
+          "checkValues" : {
+            "type" : "boolean"
+          },
+          "escape" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportWarning" : {
+        "type" : "object",
+        "properties" : {
+          "template" : {
+            "type" : "string"
+          },
+          "header" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "examples" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseExportPaste" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportPaste"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportPaste" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -2347,6 +3426,63 @@
           }
         }
       },
+      "AppResponseImportStart" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportStart"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportStart" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "statuses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "me" : {
+            "type" : "string"
+          },
+          "maxRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxMegabytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "canTemplate" : {
+            "type" : "boolean"
+          },
+          "chooseOwner" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "AppResponseFalsePositiveReview" : {
         "type" : "object",
         "properties" : {
@@ -2476,6 +3612,84 @@
           "needsAdjustment" : {
             "type" : "boolean",
             "description" : "More false positives than the threshold: it needs adjustment."
+          }
+        }
+      },
+      "AppResponseExportForm" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportForm"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportForm" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "statuses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "maxListings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "escapeShown" : {
+            "type" : "boolean"
+          },
+          "log" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportLogRow"
+            }
+          }
+        }
+      },
+      "ExportLogRow" : {
+        "type" : "object",
+        "properties" : {
+          "when" : {
+            "type" : "string"
+          },
+          "format" : {
+            "type" : "string"
+          },
+          "template" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "blocked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "by" : {
+            "type" : "string"
           }
         }
       },
