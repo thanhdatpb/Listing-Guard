@@ -541,11 +541,12 @@ No change to `/api/v1`, the SDK, the MCP server, rulesets or `analysisVersion`
 - **`scripts/vps/smoke-check.sh`** (new): smoke test after deploy, only `curl` + `jq` for the
   HTTP steps. It reads `API_PORT` and the optional `LG_SMOKE_API_KEY` from `.env` (never
   prints the key) and checks `/health`, `/api/v1/capabilities` (401 without a key, 200 with
-  one), `/app/` (200 while `LISTING_GUARD_APP_WEB_ENABLED=true`), `/console/` (200 or 302),
-  `POST /api/v1/checks` with the synthetic listing of `ApiExamples` (200 and a
-  `rulesetVersion`), and the Flyway version in the database against the largest migration of
-  the image. It prints one row per step and exits non-zero when a step fails; without a key
-  the steps that need one are skipped as "bỏ qua". Tested by
+  one), `/app/` (200 while `LISTING_GUARD_APP_WEB_ENABLED=true`, or 302/303 to a sign-in
+  page whose `Location` contains `/login` or `/console/login`; 404, 5xx, or a 302 elsewhere
+  fails), `/console/` (200 or 302), `POST /api/v1/checks` with the synthetic listing of
+  `ApiExamples` (200 and a `rulesetVersion`), and the Flyway version in the database against
+  the largest migration of the image. It prints one row per step and exits non-zero when a
+  step fails; without a key the steps that need one are skipped as "bỏ qua". Tested by
   `scripts/vps/smoke-check-test.sh` against a fake server (no Docker, no database).
 - **`scripts/vps/lg-update.sh`**: after `/health` it runs the smoke check; a failing smoke
   check rolls back like a failing `/health`. New command `lg-update.sh smoke` runs the
