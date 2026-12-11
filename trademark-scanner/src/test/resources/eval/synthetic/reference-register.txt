@@ -1,0 +1,119 @@
+# Reference register of the synthetic evaluation (see README.md). One mark per line; lines starting with # are comments.
+# Brand-level names only, taken from the pool keys of generate_dataset_v2.py. No tagline, character, person or lyric line.
+# This is NOT register data: nothing here was looked up, and a name in this list says nothing about a real registration.
+
+# Brands (FAMOUS_MARKS keys)
+Nike
+Adidas
+Coca-Cola
+Pepsi
+Apple
+Samsung
+Gucci
+Louis Vuitton
+Chanel
+Rolex
+NBA
+NFL
+Disney
+Ferrari
+LEGO
+Starbucks
+McDonald's
+Levi's
+Vans
+Puma
+Nintendo
+Spotify
+Netflix
+Tesla
+
+# Franchises, characters, bands (FRANCHISES keys)
+Star Wars
+Harry Potter
+Pokemon
+Mickey Mouse
+Batman
+Spider-Man
+Superman
+The Beatles
+Queen
+Naruto
+Dragon Ball
+Minecraft
+Fortnite
+Marvel
+Frozen
+Minions
+Hello Kitty
+Snoopy
+Garfield
+SpongeBob
+The Simpsons
+Jurassic Park
+Game of Thrones
+Stranger Things
+
+# Professional teams (PRO_TEAMS keys)
+Los Angeles Lakers
+New York Yankees
+Dallas Cowboys
+Chicago Bulls
+Green Bay Packers
+Boston Red Sox
+Golden State Warriors
+Kansas City Chiefs
+Manchester United
+Real Madrid
+FC Barcelona
+Liverpool FC
+
+# College teams (COLLEGE_TEAMS keys)
+Ohio State Buckeyes
+Alabama Crimson Tide
+Michigan Wolverines
+Texas Longhorns
+Notre Dame Fighting Irish
+UCLA Bruins
+Florida Gators
+Georgia Bulldogs
+Penn State Nittany Lions
+USC Trojans
+
+# Compatibility marks (DESCRIPTIVE_USES marks)
+iPhone
+Samsung Galaxy
+MagSafe
+Stanley
+Yeti
+Ozark Trail
+
+# Ordinary words that are also marks (GENERIC_TRAPS words)
+Mustang
+Polo
+Delta
+Titan
+Patriot
+Eagle
+Falcon
+Cobra
+Jaguar
+Mango
+Dove
+Shell
+Coach
+Crest
+Everest
+Boss
+Target
+Orange
+Champion
+Pioneer
+Summit
+Atlas
+Phoenix
+Ranger
+Liberty
+
+# Slogan the labels call registered
+Life Is Good
