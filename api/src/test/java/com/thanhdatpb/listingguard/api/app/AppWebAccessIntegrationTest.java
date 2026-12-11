@@ -43,4 +43,20 @@ class AppWebAccessIntegrationTest extends AppApiTestBase {
         mvc.perform(get("/app").header("Cf-Access-Jwt-Assertion", "other-identity"))
                 .andExpect(redirectedUrl("/login?access=denied"));
     }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledIfSystemProperty(named = "skip.web", matches = "true")
+    void theRefusedIdentityIsNamedOnTheAppsPageWithStatus403() throws Exception {
+        when(verifier.verifyEmail("other-identity")).thenReturn("outside@outside.test");
+        var session = new MockHttpSession();
+        mvc.perform(get("/app").session(session).header("Cf-Access-Jwt-Assertion", "other-identity"))
+                .andExpect(redirectedUrl("/login?access=denied"));
+        RequestContextHolder.resetRequestAttributes();
+        mvc.perform(get("/login").session(session).param("access", "denied"))
+                .andExpect(status().isForbidden())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("lg-sign-in"),
+                                org.hamcrest.Matchers.containsString("&quot;REFUSED&quot;"),
+                                org.hamcrest.Matchers.containsString("outside@outside.test"))));
+    }
 }

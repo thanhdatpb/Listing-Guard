@@ -1,0 +1,44 @@
+package com.thanhdatpb.listingguard.api.console;
+
+import java.util.List;
+
+/**
+ * One page on the way in as {@code /app} draws it (ADR-094): the words already in the language of the request, and what the page may do. A part
+ * that the page does not have is {@code null}. The browser decides nothing from it: the rules stay in the controllers.
+ */
+record SignInView(Kind kind, String title, String brand, String heading, String lead, String message, String error, String help,
+                  Csrf csrf, Link access, String or, Form form, Sent sent, Verify verify, Refused refused, List<Choice> projects,
+                  Foot foot, String demo) {
+
+    enum Kind { CARD, SENT, VERIFY, EXPIRED, REFUSED, PROJECT }
+
+    record Csrf(String name, String token) {
+    }
+
+    record Link(String href, String label) {
+    }
+
+    /** The e-mail form of a sign-in link: it posts {@code email} to {@code /login}. */
+    record Form(String label, String placeholder, String value, String error, String submit) {
+    }
+
+    /** "Check your inbox": {@code resendSeconds} is the pause the server asks for before the next send, zero when there is none. */
+    record Sent(String before, String email, String after, List<String> notes, String gmail, String resend, long resendSeconds,
+                boolean limitReached, String waitLabel, String limit, Link other) {
+    }
+
+    record Verify(String token, String submit) {
+    }
+
+    record Refused(String email, String copy, String copied, String signOut) {
+    }
+
+    record Choice(String id, String name) {
+    }
+
+    record Language(String code, String name, String href, boolean current) {
+    }
+
+    record Foot(String languageLabel, List<Language> languages, String workspace, String version) {
+    }
+}

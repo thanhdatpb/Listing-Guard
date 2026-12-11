@@ -102,6 +102,13 @@ Các endpoint cần phiên Console + CSRF cho POST và quyền seller/lead/admin
 Sửa token gốc trong `docs/design/tokens.json`, cập nhật CSS thương hiệu theo hướng dẫn Design System
 và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
 
+## Đăng nhập
+
+`/login`, `/login/verify` và `/console/start` vẫn do controller Java xử lý (magic link, giới hạn gửi, địa chỉ quay lại không đổi). Khi `/app` bật,
+`SignInPages` trả `index.html` của `/app` kèm view model trong thẻ `meta name="lg-sign-in"` (chữ đã dịch, CSRF token); `main.tsx` thấy thẻ này thì
+chỉ tải `screens/sign-in`, không gọi `/app-api`. Form gửi thẳng (không fetch). Kiểu TypeScript `SignInView` viết tay theo `SignInView.java`: sửa một
+bên phải sửa bên kia. Khi `/app` tắt hoặc bản build không có bundle, trang Thymeleaf cũ được vẽ như trước (bỏ ở bước xóa Console, ADR-094).
+
 ## Kiểm khói
 
 Dùng `scripts/ui-journeys/serve.sh` và `scripts/ui-journeys/seed.sh` với DB tổng hợp riêng, đặt

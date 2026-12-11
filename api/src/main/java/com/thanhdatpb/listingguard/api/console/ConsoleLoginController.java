@@ -26,7 +26,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * The sign-in pages (ADR-027, UX-7): the card with the ways that are on, "check your inbox" after a link was asked for, the link that is used or
- * expired, and the identity Cloudflare Access verified but the console refuses. They are plain server pages: they work without a script.
+ * expired, and the identity Cloudflare Access verified but the console refuses. With {@code /app} on, {@link SignInPages} draws them there
+ * (ADR-094); otherwise they are plain server pages that work without a script.
  */
 @Controller
 @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
@@ -38,14 +39,16 @@ public class ConsoleLoginController {
     private final ConsoleProperties properties;
     private final ConsoleMessages messages;
     private final SignInFrame frame;
+    private final SignInPages pages;
     private final HttpSessionSecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
     ConsoleLoginController(org.springframework.beans.factory.ObjectProvider<MagicLinkService> magicLinks,
-                           ConsoleProperties properties, ConsoleMessages messages, SignInFrame frame) {
+                           ConsoleProperties properties, ConsoleMessages messages, SignInFrame frame, SignInPages pages) {
         this.magicLinks = magicLinks;
         this.properties = properties;
         this.messages = messages;
         this.frame = frame;
+        this.pages = pages;
     }
 
     /** The app frame of ADR-080: with it on, the sign-in page names the product where it said "console". */
@@ -67,6 +70,7 @@ public class ConsoleLoginController {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             Optional<String> refused = properties.cloudflareAccessEnabled() ? SignInSession.refused(session) : Optional.empty();
             if (refused.isPresent()) {
+                if (pages.on()) return pages.refused(request, response, refused.get());
                 frame.addTo(model);
                 model.addAttribute("refusedEmail", refused.get());
                 model.addAttribute("refusedLead", messages.get(frame.accessKey("login.refused.lead.")));
@@ -80,32 +84,42 @@ public class ConsoleLoginController {
                     : appShell ? "app.login.message.signedout.access" : "login.message.signedout.access"));
         }
         model.addAttribute("emailForm", new EmailForm(""));
-        return card(model, request);
+        return card(model, request, response);
     }
 
     /** The sign-in card: only the ways that are on. */
-    private String card(Model model, HttpServletRequest request) {
+    private String card(Model model, HttpServletRequest request, HttpServletResponse response) {
+        String accessHref = request.getContextPath() + SignInReturn.kept(request.getSession(false)).orElse("/console/");
+        if (pages.on()) {
+            EmailForm typed = (EmailForm) model.getAttribute("emailForm");
+            return pages.card(request, response, properties.cloudflareAccessEnabled(), properties.magicLinkEnabled(), accessHref,
+                    (String) model.getAttribute("message"), (String) model.getAttribute("error"), typed == null ? "" : typed.email(),
+                    (String) model.getAttribute("emailError"));
+        }
         frame.addTo(model);
         model.addAttribute("accessEnabled", properties.cloudflareAccessEnabled());
         model.addAttribute("magicEnabled", properties.magicLinkEnabled());
         model.addAttribute("accessLabel", messages.get(frame.accessKey("login.access.")));
-        model.addAttribute("accessHref", request.getContextPath() + SignInReturn.kept(request.getSession(false)).orElse("/console/"));
+        model.addAttribute("accessHref", accessHref);
         return "console/login";
     }
 
     @PostMapping("/login")
     public String requestLink(@Valid @ModelAttribute("emailForm") EmailForm form, BindingResult binding,
-                              HttpServletRequest request, Model model) {
+                              HttpServletRequest request, HttpServletResponse response, Model model) {
         if (!properties.magicLinkEnabled()) return "redirect:/login";
         if (binding.hasErrors()) {
             model.addAttribute("emailError", messages.get("login.error.email"));
-            return card(model, request);
+            return card(model, request, response);
         }
         MagicLinkService.LinkRequest link = magicLinks.getObject().requestSignIn(form.email(), request.getRemoteAddr());
         // The page names the address as typed (UX-17): the person sees where the link went and can correct a typo. Nothing on it depends on
         // whether the address has an account.
         String email = form.email().strip();
         SignInSession.typed(request, email);
+        if (pages.on()) {
+            return pages.sent(request, response, email, link, properties.emailLimit(), properties.rateWindow().toMinutes());
+        }
         frame.addTo(model);
         model.addAttribute("email", email);
         model.addAttribute("link", link);
@@ -121,9 +135,11 @@ public class ConsoleLoginController {
     }
 
     @GetMapping("/login/verify")
-    public String verifyPage(@RequestParam(required = false) String token, HttpServletRequest request, Model model) {
+    public String verifyPage(@RequestParam(required = false) String token, HttpServletRequest request, HttpServletResponse response,
+                             Model model) {
         MagicLinkService service = magicLinks.getIfAvailable();
-        if (service == null || !service.isValid(token)) return unusable(request, model);
+        if (service == null || !service.isValid(token)) return unusable(request, response, model);
+        if (pages.on()) return pages.verify(request, response, token);
         frame.addTo(model);
         model.addAttribute("valid", true);
         model.addAttribute("token", token);
@@ -131,11 +147,13 @@ public class ConsoleLoginController {
     }
 
     /** A link that is used, expired or not one of ours. The address offered is the one typed in this browser; a token never gives one away. */
-    private String unusable(HttpServletRequest request, Model model) {
+    private String unusable(HttpServletRequest request, HttpServletResponse response, Model model) {
+        String typed = SignInSession.typed(request.getSession(false)).orElse("");
+        if (pages.on()) return pages.expired(request, response, properties.magicLinkEnabled(), typed);
         frame.addTo(model);
         model.addAttribute("valid", false);
         model.addAttribute("magicEnabled", properties.magicLinkEnabled());
-        model.addAttribute("email", SignInSession.typed(request.getSession(false)).orElse(""));
+        model.addAttribute("email", typed);
         return "console/verify";
     }
 
@@ -144,7 +162,7 @@ public class ConsoleLoginController {
                          HttpServletResponse response, Model model) throws java.io.IOException {
         MagicLinkService service = magicLinks.getIfAvailable();
         Optional<ConsoleUser> user = service == null ? Optional.empty() : service.consume(token);
-        if (user.isEmpty()) return unusable(request, model);
+        if (user.isEmpty()) return unusable(request, response, model);
         HttpSession session = request.getSession(true);
         request.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
