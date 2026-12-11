@@ -435,7 +435,7 @@ public class ListingIndexScreen {
             return new Action("FILL", messages.get("app.listings.action.fill"), edit);
         }
         if (attention == null && (row.status() == ListingStatus.READY_TO_EXPORT || row.status() == ListingStatus.APPROVED)) {
-            return new Action("EXPORT", messages.get("app.listings.action.export"), "/console/workspace/families/export?member=" + id);
+            return new Action("EXPORT", messages.get("app.listings.action.export"), setExport() + "?member=" + id);
         }
         return new Action("EDIT", messages.get("app.listings.action.edit"), edit);
     }
@@ -526,7 +526,12 @@ public class ListingIndexScreen {
         String create = mayWrite && screens.open(viewer, ScreenId.LISTING_NEW) ? ScreenId.LISTING_NEW.path() : null;
         String file = !screens.open(viewer, ScreenId.IMPORT) ? null
                 : AppWebRoutes.IMPORT.enabled(environment) ? AppWebRoutes.IMPORT.path() : ScreenId.IMPORT.path();
-        return new Links(create, file, "/console/workspace/families/export", "/app-api/listings/export");
+        return new Links(create, file, setExport(), "/app-api/listings/export");
+    }
+
+    /** Where chosen sets are exported: "Xuất file" of the app, or the console page while that screen is off. */
+    private String setExport() {
+        return AppWebRoutes.EXPORT.enabled(environment) ? AppWebRoutes.EXPORT.path() + "/sets" : "/console/workspace/families/export";
     }
 
     private Empty empty(Loaded loaded, long total) {

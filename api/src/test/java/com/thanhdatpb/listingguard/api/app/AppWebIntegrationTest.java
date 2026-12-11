@@ -209,7 +209,9 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/check/listings/{id}/report", "/app-api/false-positives", "/app-api/search", "/app-api/import",
                         "/app-api/import/files", "/app-api/import/files/{stage}", "/app-api/import/sheet", "/app-api/import/mapping",
                         "/app-api/import/preview", "/app-api/import/commit", "/app-api/import/template", "/app-api/export",
-                        "/app-api/export/preview", "/app-api/export/file", "/app-api/export/paste");
+                        "/app-api/export/preview", "/app-api/export/file", "/app-api/export/paste", "/app-api/export/sets/preview",
+                        "/app-api/export/sets/file", "/app-api/export/sets/paste", "/app-api/export/changes",
+                        "/app-api/export/changes/{member}", "/app-api/export/posted", "/app-api/export/templates/{id}/file");
         // the pretty printer ends its lines as the system does; the committed file is compared with "\n"
         String generated = (json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n").replace("\r\n", "\n");
         Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");

@@ -10,14 +10,19 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExportLog;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.ListingFilter;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetRejected;
 import com.thanhdatpb.listingguard.workspace.sheets.TextEncoding;
 import java.util.ArrayList;
@@ -47,6 +52,8 @@ public class ExportScreen {
     }
 
     private static final int LOG_ROWS = 10;
+    /** How many held rows a preview lists; the counts say how many there are (a JSON answer stays under 150 KB). */
+    static final int HELD_ROWS = 100;
 
     private final WorkspaceAccess access;
     private final WorkspaceExports exports;
@@ -56,10 +63,13 @@ public class ExportScreen {
     private final ConsoleMode consoleMode;
     private final ObjectProvider<ReviewConsole> review;
     private final Environment environment;
+    private final WorkspaceListings listings;
+    private final WorkspaceTemplates templates;
+    private final ObjectProvider<FamilyChanges> sets;
 
     ExportScreen(WorkspaceAccess access, WorkspaceExports exports, WorkspaceExportLog exportLog, ConsoleAccountRoles roles,
                  ConsoleMessages messages, ConsoleMode consoleMode, ObjectProvider<ReviewConsole> review,
-                 Environment environment) {
+                 Environment environment, WorkspaceListings listings, WorkspaceTemplates templates, ObjectProvider<FamilyChanges> sets) {
         this.access = access;
         this.exports = exports;
         this.exportLog = exportLog;
@@ -68,6 +78,9 @@ public class ExportScreen {
         this.consoleMode = consoleMode;
         this.review = review;
         this.environment = environment;
+        this.listings = listings;
+        this.templates = templates;
+        this.sets = sets;
     }
 
     /** The flag of the screen: with it off the page is the one of the console, and so is the answer here. */
@@ -100,7 +113,87 @@ public class ExportScreen {
         owners.add(option("none", messages.get("workspace.owner.none")));
         emails.forEach((id, email) -> owners.add(option(id.toString(), email)));
         return Optional.of(new ExportViews.Form(accounts, selected == null ? null : selected.id().toString(), statuses, chosen, owners,
-                exports.maxListings(), consoleMode.workspace(), selected == null ? List.of() : log(actor, selected, emails)));
+                exports.maxListings(), consoleMode.workspace(), selected == null ? List.of() : log(actor, selected, emails),
+                selected == null ? List.of() : templateFiles(actor, selected), setsAvailable()));
+    }
+
+    private boolean setsAvailable() {
+        return sets.getIfAvailable() != null;
+    }
+
+    private List<ExportViews.TemplateFile> templateFiles(Actor actor, SellerAccount account) {
+        if (!access.canManage(actor, account.id())) {
+            return List.of();
+        }
+        return templates.list(actor.clientId(), account.id()).stream().filter(Template::hasFile)
+                .map(t -> new ExportViews.TemplateFile("v" + t.version() + " " + kindLabel(t.kind()), "/app-api/export/templates/" + t.id() + "/file"))
+                .toList();
+    }
+
+    /**
+     * The original file of a template version, for who manages its account. Empty when the person may not see the account or there is no
+     * file; {@code forbidden} when they see it and may not take it.
+     */
+    public Optional<File> templateFile(Actor actor, UUID id) {
+        Template template = templates.find(actor.clientId(), id).orElse(null);
+        if (template == null || access.account(actor, template.accountId()).isEmpty()) {
+            return Optional.empty();
+        }
+        if (!access.canManage(actor, template.accountId())) {
+            throw new WorkspaceException("forbidden");
+        }
+        String extension = "XLSM".equals(template.sourceFormat()) ? "xlsm" : "xlsx";
+        return templates.fileBytes(actor.clientId(), id)
+                .map(bytes -> new File("template-v" + template.version() + "." + extension, "application/octet-stream", bytes));
+    }
+
+    /**
+     * The listings of an account that wait for a person to say they are on the marketplace: the exported ones of an Amazon account, the ones
+     * ready to go of an Etsy account (those are posted by hand).
+     */
+    public Optional<ExportViews.Posted> posted(Actor actor, UUID accountId, int page) {
+        var accounts = access.accounts(actor).stream().filter(SellerAccount::enabled)
+                .map(a -> option(a.id().toString(), a.name())).toList();
+        if (accountId == null) {
+            return Optional.of(new ExportViews.Posted(accounts, null, List.of(), 1, 1, 0, setsAvailable()));
+        }
+        SellerAccount account = access.account(actor, accountId).orElse(null);
+        if (account == null) {
+            return Optional.empty();
+        }
+        boolean etsy = account.marketplace() == Marketplace.ETSY;
+        ReviewConsole reviews = review.getIfAvailable();
+        ListingStatus wanted = !etsy ? ListingStatus.EXPORTED
+                : reviews != null && reviews.required(actor, accountId) ? ListingStatus.APPROVED : ListingStatus.READY_TO_EXPORT;
+        var found = listings.list(actor.clientId(), new ListingFilter(accountId, null, wanted, null, false, ""), Math.max(0, page - 1));
+        var rows = found.items().stream().map(l -> new ExportViews.PostedRow(l.id(), l.sku(), l.title(),
+                messages.get("workspace.status." + lower(l.status())), ConsoleDates.dateTime(messages, l.updatedAt()),
+                access.can(actor, ProjectPermissions.Operation.EXPORT, accountId, l.ownerAccountId()) ? etsy ? "POSTED" : "LIVE" : null))
+                .toList();
+        return Optional.of(new ExportViews.Posted(accounts, accountId.toString(), rows, found.page() + 1, found.pages(), found.total(),
+                setsAvailable()));
+    }
+
+    /** "Posted" (Etsy) or "on sale": the same rules as the console's two buttons. Empty when the person does not see the listing. */
+    public Optional<ExportViews.Marked> mark(Actor actor, ExportViews.Mark mark) {
+        if (mark.listing() == null || access.listing(actor, mark.listing()).isEmpty()) {
+            return Optional.empty();
+        }
+        if ("LIVE".equals(mark.action())) {
+            boolean done = exports.markLive(actor, mark.listing());
+            return Optional.of(new ExportViews.Marked(done, messages.get(done ? "workspace.live.done" : "workspace.live.no")));
+        }
+        if (!"POSTED".equals(mark.action())) {
+            throw new WorkspaceException("params.invalid");
+        }
+        WorkspaceExports.PostResult result = exports.markPosted(actor, mark.listing()).result();
+        return switch (result) {
+            case UNKNOWN -> Optional.empty();
+            case FORBIDDEN -> throw new WorkspaceException("forbidden");
+            default -> Optional.of(new ExportViews.Marked(
+                    result == WorkspaceExports.PostResult.POSTED || result == WorkspaceExports.PostResult.POSTED_OPENED,
+                    messages.get("workspace.post." + lower(result))));
+        };
     }
 
     private List<ExportViews.LogRow> log(Actor actor, SellerAccount account, Map<UUID, String> emails) {
@@ -140,9 +233,17 @@ public class ExportScreen {
         } else {
             versions.clear();
         }
-        var held = preview.held().stream().map(h -> new ExportViews.Held(h.id(), h.sku(), h.title(),
+        var held = preview.held().stream().limit(HELD_ROWS).map(h -> new ExportViews.Held(h.id(), h.sku(), h.title(),
                 messages.get("workspace.status." + lower(h.status())), messages.get("workspace.export.held." + h.why()),
                 h.blocks().stream().map(b -> messages.get("workspace.block." + lower(b))).toList())).toList();
+        return new ExportViews.Plan(request.accountId(), preview.exportable(), preview.canExport(), notices(preview),
+                problems(preview.problems()), counts(preview, request), groups, warnings, held, preview.held().size(), request.kind().name(),
+                kinds(), preview.medium().name(), media(preview), mediumNotes(preview), versions,
+                request.templateId() == null ? "" : request.templateId().toString(), preview.encoding().code(), encodings(),
+                preview.withHeader(), preview.checkValues(), preview.escapeFormulas());
+    }
+
+    List<String> notices(WorkspaceExports.Preview preview) {
         List<String> notices = new ArrayList<>();
         if (!preview.auditActive()) {
             notices.add(messages.get("workspace.status.audit.off"));
@@ -150,28 +251,39 @@ public class ExportScreen {
         if (!preview.gateActive()) {
             notices.add(messages.get("workspace.status.gate.off"));
         }
-        List<String> mediumNotes = new ArrayList<>();
+        return notices;
+    }
+
+    List<String> problems(List<String> codes) {
+        return codes.stream().map(p -> messages.get("workspace.export.problem." + p)).toList();
+    }
+
+    List<String> mediumNotes(WorkspaceExports.Preview preview) {
+        List<String> notes = new ArrayList<>();
         if (preview.excelProblem() != null) {
-            mediumNotes.add(messages.get("workspace.export.excel.nofile"));
+            notes.add(messages.get("workspace.export.excel.nofile"));
         }
         if (preview.mediumFellBack()) {
-            mediumNotes.add(messages.get("workspace.export.fellback",
-                    messages.get("workspace.format." + lower(preview.account().exportFormat()))));
+            notes.add(messages.get("workspace.export.fellback", messages.get("workspace.format." + lower(preview.account().exportFormat()))));
         }
-        var media = List.of(
+        return notes;
+    }
+
+    List<ExportViews.Option> media(WorkspaceExports.Preview preview) {
+        return List.of(
                 new ExportViews.Option(WorkspaceExports.Medium.EXCEL.name(), messages.get("workspace.export.medium.excel"),
                         "nofile".equals(preview.excelProblem())),
                 option(WorkspaceExports.Medium.TXT.name(), messages.get("workspace.export.medium.txt")),
                 option(WorkspaceExports.Medium.CLIPBOARD.name(), messages.get("workspace.export.medium.clipboard")));
-        var encodings = Arrays.stream(TextEncoding.values())
-                .map(e -> option(e.code(), messages.get("workspace.export.encoding." + lower(e)))).toList();
-        var kinds = List.of(option(WorkspaceExports.Kind.BULK.name(), kindLabel(TemplateKind.AMAZON_BULK)),
+    }
+
+    List<ExportViews.Option> encodings() {
+        return Arrays.stream(TextEncoding.values()).map(e -> option(e.code(), messages.get("workspace.export.encoding." + lower(e)))).toList();
+    }
+
+    List<ExportViews.Option> kinds() {
+        return List.of(option(WorkspaceExports.Kind.BULK.name(), kindLabel(TemplateKind.AMAZON_BULK)),
                 option(WorkspaceExports.Kind.CUSTOM.name(), kindLabel(TemplateKind.AMAZON_CUSTOM)));
-        return new ExportViews.Plan(request.accountId(), preview.exportable(), preview.canExport(), notices,
-                preview.problems().stream().map(p -> messages.get("workspace.export.problem." + p)).toList(), counts(preview, request),
-                groups, warnings, held, request.kind().name(), kinds, preview.medium().name(), media, mediumNotes, versions,
-                request.templateId() == null ? "" : request.templateId().toString(), preview.encoding().code(), encodings,
-                preview.withHeader(), preview.checkValues(), preview.escapeFormulas());
     }
 
     private List<ExportViews.Count> counts(WorkspaceExports.Preview preview, WorkspaceExports.Request request) {
@@ -194,7 +306,7 @@ public class ExportScreen {
         return counts;
     }
 
-    private ExportViews.Count count(String key, int value) {
+    ExportViews.Count count(String key, int value) {
         return new ExportViews.Count(messages.get(key), value);
     }
 
@@ -212,22 +324,24 @@ public class ExportScreen {
 
     /** Makes the text to paste and marks the listings. */
     public Optional<ExportViews.Paste> paste(Actor actor, ExportViews.Choice choice) {
-        return request(actor, choice, WorkspaceExports.Medium.CLIPBOARD, confirm(choice)).map(request -> {
-            WorkspaceExports.Result result = exports.export(actor, request);
-            List<String> notes = new ArrayList<>();
-            notes.add(messages.get("workspace.export.n.going") + ": " + result.exported());
-            notes.add(messages.get("workspace.export.n.held") + ": " + result.held());
-            notes.add(messages.get("workspace.export.n.untrademarked") + ": " + result.untrademarked());
-            notes.add(messages.get("workspace.export.n.uncatalogued") + ": " + result.uncatalogued());
-            if (request.kind() == WorkspaceExports.Kind.BULK) {
-                notes.add(messages.get("workspace.export.paste.marked"));
-            }
-            if (request.escapeFormulas()) {
-                notes.add(messages.get("workspace.export.paste.escaped"));
-            }
-            notes.add(messages.get("workspace.export.paste.hint"));
-            return new ExportViews.Paste(result.clipboard(), notes);
-        });
+        return request(actor, choice, WorkspaceExports.Medium.CLIPBOARD, confirm(choice))
+                .map(request -> pasted(exports.export(actor, request), request.kind(), request.escapeFormulas()));
+    }
+
+    ExportViews.Paste pasted(WorkspaceExports.Result result, WorkspaceExports.Kind kind, boolean escaped) {
+        List<String> notes = new ArrayList<>();
+        notes.add(messages.get("workspace.export.n.going") + ": " + result.exported());
+        notes.add(messages.get("workspace.export.n.held") + ": " + result.held());
+        notes.add(messages.get("workspace.export.n.untrademarked") + ": " + result.untrademarked());
+        notes.add(messages.get("workspace.export.n.uncatalogued") + ": " + result.uncatalogued());
+        if (kind == WorkspaceExports.Kind.BULK) {
+            notes.add(messages.get("workspace.export.paste.marked"));
+        }
+        if (escaped) {
+            notes.add(messages.get("workspace.export.paste.escaped"));
+        }
+        notes.add(messages.get("workspace.export.paste.hint"));
+        return new ExportViews.Paste(result.clipboard(), notes);
     }
 
     /** The words of a refusal of an export. */

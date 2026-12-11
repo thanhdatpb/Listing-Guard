@@ -146,7 +146,7 @@
       "action" : {
         "code" : "EXPORT",
         "label" : "Xuất",
-        "href" : "/console/workspace/families/export?member=00000000-0000-4000-8000-0000000b0006"
+        "href" : "/app/export/sets?member=00000000-0000-4000-8000-0000000b0006"
       }
     } ],
     "page" : {
@@ -164,7 +164,7 @@
     "links" : {
       "create" : "/console/workspace/new",
       "importFile" : null,
-      "export" : "/console/workspace/families/export",
+      "export" : "/app/export/sets",
       "sheet" : "/app-api/listings/export"
     },
     "empty" : null

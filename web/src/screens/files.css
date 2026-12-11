@@ -24,6 +24,8 @@
 }
 .files textarea { font-family: var(--font-mono); font-size: 13px; }
 .files input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--brand); }
+.files-tab { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-2); border-bottom: 2px solid transparent; }
+.files-tab[aria-current="page"] { border-color: var(--brand); font-weight: 600; }
 .files-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
 .files-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .files button:disabled { opacity: .6; cursor: default; }
