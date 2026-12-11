@@ -15,10 +15,14 @@ const Trademark = lazy(() => import('./screens/trademark'));
 const Check = lazy(() => import('./screens/check'));
 const Import = lazy(() => import('./screens/import'));
 const Export = lazy(() => import('./screens/export'));
+const ExportSets = lazy(() => import('./screens/export/sets'));
+const ExportChanges = lazy(() => import('./screens/export/changes'));
+const ExportPosted = lazy(() => import('./screens/export/posted'));
 
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
-  '/listings': Listings, '/import': Import, '/export': Export, '/trademark': Trademark, '/check': Check, '/check/keywords': Check,
+  '/listings': Listings, '/import': Import, '/export': Export, '/export/sets': ExportSets, '/export/changes': ExportChanges,
+  '/export/posted': ExportPosted, '/trademark': Trademark, '/check': Check, '/check/keywords': Check,
 } as const;
 
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {

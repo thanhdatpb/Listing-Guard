@@ -1,43 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ApiError, request, send } from '../../api/client';
+import { ApiError, request } from '../../api/client';
 import type { ExportChoice, ExportForm, ExportPaste, ExportPlan, Translate } from '../../api/client';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
+import { download, ExportTabs, Radios } from './parts';
 import '../files.css';
 
 type Choice = Partial<ExportChoice>;
-
-/** Saves the answer of the server as the file it names. */
-async function download(choice: Choice, csrf: string) {
-  const response = await send('/export/file', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(choice),
-  }, csrf);
-  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'export';
-  const address = URL.createObjectURL(await response.blob());
-  const link = document.createElement('a');
-  link.href = address;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(address);
-  return name;
-}
-
-function Radios({ legend, name, options, value, onChange }: {
-  legend: string; name: string; options: ExportPlan['media']; value: string; onChange: (code: string) => void;
-}) {
-  return <fieldset className="files-field">
-    <legend>{legend}</legend>
-    {options.map(option => <label className="files-check" key={option.code}>
-      <input type="radio" name={name} value={option.code} checked={option.code === value} disabled={option.disabled} onChange={() => onChange(option.code)} />
-      {option.label}
-    </label>)}
-  </fieldset>;
-}
 
 /** What the chosen listings would export, with the choices of the file; every change asks the server again. */
 function Plan({ plan, escapeShown, busy, change, run, t }: {
@@ -78,6 +52,7 @@ function Plan({ plan, escapeShown, busy, change, run, t }: {
 
     {plan.held.length > 0 && <section className="files-card">
       <h2>{t('app.export.heldrows')}</h2>
+      {plan.heldTotal > plan.held.length && <p className="files-note">{fill(t('app.export.held.more'), plan.held.length, plan.heldTotal)}</p>}
       <table className="files-cards" aria-label={t('app.export.heldrows')}>
         <thead><tr><th scope="col">{t('app.export.listing')}</th><th scope="col">{t('app.export.status')}</th><th scope="col">{t('app.export.why')}</th></tr></thead>
         <tbody>{plan.held.map(row => <tr key={row.id}>
@@ -154,7 +129,7 @@ export default function Export({ t, csrf }: { t: Translate; csrf: string }) {
     mutationFn: async (shown: ExportPlan) => {
       const sent: Choice = { ...choice, account: shown.account, medium: shown.medium, confirm: shown.exportable };
       if (shown.medium === 'CLIPBOARD') return { paste: await post<ExportPaste>('/export/paste', sent, csrf), name: '' };
-      return { paste: null, name: await download(sent, csrf) };
+      return { paste: null, name: await download('/export/file', sent, csrf) };
     },
     onSuccess: result => {
       setPlan(null);
@@ -212,6 +187,7 @@ export default function Export({ t, csrf }: { t: Translate; csrf: string }) {
   }
 
   return <div className="files" aria-busy={busy}>
+    <ExportTabs current="/export" sets={data.sets} t={t} />
     {title}
     <form className="files-card" onSubmit={event => { event.preventDefault(); look({ ...choice, account, status: data.status }); }}>
       <div className="files-fields">
@@ -255,6 +231,12 @@ export default function Export({ t, csrf }: { t: Translate; csrf: string }) {
       {paste.notes.map(note => <p className="files-note" key={note}>{note}</p>)}
       <textarea rows={12} readOnly value={paste.text} aria-label={t('app.export.paste')} />
       <div className="files-actions"><button type="button" className="primary" data-primary="true" onClick={() => { void copy(paste.text); }}>{t('app.export.copy')}</button></div>
+    </section>}
+
+    {data.templates.length > 0 && <section className="files-card">
+      <h2>{t('app.export.templates')}</h2>
+      <p className="files-note">{t('app.export.templates.detail')}</p>
+      <div className="files-actions">{data.templates.map(file => <a key={file.href} className={button} href={file.href} download>{file.label}</a>)}</div>
     </section>}
 
     {data.log.length > 0 && <section className="files-card">
