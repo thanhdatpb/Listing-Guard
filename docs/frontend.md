@@ -54,6 +54,21 @@ Docker build đóng gói tài nguyên frontend trong JAR của module `web`. Ả
    và gửi thao tác. Ngân sách gzip là 120 KB JS và 25 KB CSS cho khung + Listing, 60 KB thêm
    cho mỗi route khác, 200 KB tổng cho sửa listing. JSON < 150 KB và ≤ 15 câu SQL mỗi request.
 
+## Mẫu dùng chung
+
+Màn mới dùng các phần của `web/src/ui/`, không viết lại.
+
+| Việc | Dùng |
+| --- | --- |
+| Bảng có phân trang, chọn nhiều và thanh thao tác | `IndexTable`. Ở 390 px mỗi hàng thành một thẻ; cột phụ ghi tên bằng `data-label` |
+| Thông báo sau một việc | `Toast` |
+| Hỏi trước việc không hoàn tác được | `ConfirmDialog` (nêu số lượng trong tiêu đề) |
+| Đang tải, trống, lỗi | `Skeleton`, `EmptyState`, `ErrorState` |
+| Thanh thao tác chính | Đặt `data-actionbar` và `tabIndex={-1}`; nút bỏ qua của khung nhảy tới đó, không có thì tới nút `data-primary` |
+| Nút chính | Một `data-primary` trên mỗi màn |
+
+Tìm nhanh của khung (Ctrl/Cmd+K) đề xuất các trang trong menu của người dùng và listing từ `GET /app-api/search`.
+
 ## Màn Listing
 
 [ADR-085](adr/ADR-085-listing-index-screen.md): `/app/listings`, `GET /app-api/listings` (cùng `/export`, `/send`, `/assign`), cờ riêng

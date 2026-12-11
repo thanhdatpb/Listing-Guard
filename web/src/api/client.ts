@@ -12,6 +12,7 @@ export type TrademarkReportResult = components['schemas']['TrademarkReportResult
 export type KeywordContext = components['schemas']['KeywordCheckContext'];
 export type KeywordResult = components['schemas']['KeywordCheckResult'];
 export type KeywordLine = components['schemas']['KeywordCheckLine'];
+export type SearchHit = components['schemas']['SearchHit'];
 
 export class ApiError extends Error {
   /** {@code code} is the stable word of the RFC 7807 problem (for example `too-many-phrases`), empty when the answer had none. */

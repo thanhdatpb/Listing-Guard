@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/nav": {
         parameters: {
             query?: never;
@@ -726,6 +742,19 @@ export interface components {
             label: string;
             /** Format: int32 */
             count: number;
+        };
+        AppResponseSearchResult: {
+            data: components["schemas"]["SearchResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        SearchHit: {
+            href: string;
+            sku: string;
+            title: string;
+            note: string;
+        };
+        SearchResult: {
+            hits: components["schemas"]["SearchHit"][];
         };
         Frame: {
             nav: components["schemas"]["Nav"];
@@ -1407,6 +1436,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: {
+                q?: string;
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSearchResult"];
                 };
             };
         };
