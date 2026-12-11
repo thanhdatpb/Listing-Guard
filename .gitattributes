@@ -26,3 +26,7 @@ eval/listing/trademark/cases.tsv text eol=lf
 docs/design/sketches/**/*.png binary -text
 docs/design/sketches/**/*.jpg binary -text
 docs/design/sketches/**/*.pdf binary -text
+
+# The synthetic trademark evaluation set (docs/eval/): the same bytes on every checkout
+trademark-scanner/src/test/resources/eval/synthetic/* text eol=lf
+docs/eval/*.csv text eol=lf
