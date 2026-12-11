@@ -106,8 +106,20 @@ và chạy `cd web && npm run gen:tokens` để sinh CSS cùng khối `@theme`.
 
 `app/files/ImportScreen` và `ExportScreen` trả view model cho `/app-api/import` và `/app-api/export`; quy tắc vẫn nằm trong service của workspace
 (ADR-059). Nhập file giữ file trong `workspace_import_stage` cho đúng người gửi, mỗi bước gửi lại toàn bộ lựa chọn; từ chối là 422 với `code` và
-`detail` đã dịch. Xuất file đánh dấu listing đã xuất nên hỏi xác nhận và gửi lại số listing đã xem (`export.changed` thì xem lại). Chưa chuyển, còn ở
-Console: "Cập nhật từ sàn" (`/console/workspace/changes`), xuất theo bộ (`/console/workspace/families/export`), đánh dấu đã đăng, tải file template.
+`detail` đã dịch. Xuất file đánh dấu listing đã xuất nên hỏi xác nhận và gửi lại số listing đã xem (`export.changed` thì xem lại).
+
+Trong Xuất file còn có:
+
+| Địa chỉ | Việc | API |
+| --- | --- | --- |
+| `/app/export` | tải file gốc của từng phiên bản template (người quản lý tài khoản) | `GET /app-api/export/templates/{id}/file` |
+| `/app/export/changes` | các bộ đổi sau lần xuất cuối, mở từng bộ để xem cột nào đổi | `GET /app-api/export/changes`, `/changes/{member}` |
+| `/app/export/sets?member=…` | xuất theo bộ; màn Listing và "Thay đổi chưa xuất" dẫn tới đây | `POST /app-api/export/sets/preview`, `/file`, `/paste` |
+| `/app/export/posted` | đánh dấu đã đăng (Etsy) hoặc đang bán (Amazon đã xuất) | `GET`/`POST /app-api/export/posted` |
+
+`changes` và `sets` cần biến thể bật (`@VariationsEnabled`), nếu không thì 404 và tab bị ẩn. Danh sách dòng trong bản xem trước có trần (300 dòng của
+bộ, 100 dòng bị giữ) để JSON dưới 150 KB; file xuất vẫn đủ mọi dòng. "Cập nhật từ sàn" của ADR-084 là đồng bộ ngược của ADR-082 §5, chưa xây (chưa có
+adapter đọc báo cáo của sàn), không phải màn "Thay đổi chưa xuất".
 
 ## Đăng nhập
 

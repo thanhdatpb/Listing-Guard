@@ -318,11 +318,8 @@ public class FamilyExports {
     public WorkspaceExports.Result export(Actor actor, List<UUID> memberIds, Options options, int confirmed) {
         List<Family> sets = familiesOf(actor, memberIds);
         listings.lockAccount(sets.get(0).accountId());
-        // the sets are read again under the lock
-        List<Family> fresh = new ArrayList<>();
-        for (Family set : sets) {
-            families.family(actor, set.rootId()).ifPresent(fresh::add);
-        }
+        // the sets are read again under the lock, a listing that stands alone too (it is a set of one)
+        List<Family> fresh = familiesOf(actor, sets.stream().map(Family::rootId).toList());
         Plan plan = planOf(actor, fresh, options);
         if (!plan.canExport()) {
             throw new WorkspaceException("export.blocked");

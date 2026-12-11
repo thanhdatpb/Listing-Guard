@@ -74,7 +74,7 @@ chuyển sang service trước khi xóa.
 | `GET/POST /workspace/export` | `workspace-export`, `workspace-export-paste` | `WorkspaceExports`, `WorkspaceExportLog` | CHUYỂN | Xuất file | 4 |
 | `POST /workspace/listings/{id}/posted`, `/live` | — | `WorkspaceExports` | CHUYỂN | Xuất file · đánh dấu đã đăng | 4 |
 | `GET /workspace/templates/{id}/file` | — | `WorkspaceTemplates` | CHUYỂN | Xuất file, Cài đặt | 4 |
-| `GET /workspace/changes`, `/diff` | `family-changes`, `family-changes-diff` | `FamilyChanges`, `FamilyDiffs` | CHUYỂN | Xuất file · "Cập nhật từ sàn" (ADR-084) | 4 |
+| `GET /workspace/changes`, `/diff` | `family-changes`, `family-changes-diff` | `FamilyChanges`, `FamilyDiffs` | CHUYỂN | Xuất file · "Thay đổi chưa xuất" ("Cập nhật từ sàn" của ADR-084 là đồng bộ ngược ADR-082 §5, chưa xây) | 4 |
 | `GET/POST /workspace/families/export`, `/done/{token}`, `/download/{token}` | `family-export`, `family-export-done` | `FamilyExports`, `ExportDownloads` | GỘP | Xuất file (xuất theo bộ) | 4 |
 
 ### 2.5 Duyệt và hàng đợi việc

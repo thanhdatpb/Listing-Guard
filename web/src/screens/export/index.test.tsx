@@ -12,9 +12,10 @@ const form = {
   accounts: [{ code: account, label: 'Synthetic shop (txt)', disabled: false }], account, status: 'READY_TO_EXPORT',
   statuses: [{ code: 'READY_TO_EXPORT', label: 'Ready', disabled: false }], owners: [{ code: '', label: 'Anyone', disabled: false }],
   maxListings: 500, escapeShown: true, log: [{ when: '01/12/2026 10:00', format: 'TXT', template: 'v1 Amazon bulk', listings: 2, blocked: 0, by: 'me@example.test' }],
+  templates: [{ label: 'v1 Amazon bulk', href: '/app-api/export/templates/1/file' }], sets: true,
 };
 const plan = (medium: string) => ({
-  account, exportable: 2, canExport: true, notices: [], problems: [], counts: [{ label: 'Listings exported', value: 2 }], groups: [], warnings: [], held: [],
+  account, exportable: 2, canExport: true, notices: [], problems: [], counts: [{ label: 'Listings exported', value: 2 }], groups: [], warnings: [], held: [], heldTotal: 0,
   kind: 'BULK', kinds: [{ code: 'BULK', label: 'Bulk', disabled: false }], medium,
   media: [{ code: 'TXT', label: 'Text file', disabled: false }, { code: 'CLIPBOARD', label: 'Paste', disabled: false }],
   mediumNotes: [], versions: [], templateId: '', encoding: 'UTF-8', encodings: [{ code: 'UTF-8', label: 'UTF-8', disabled: false }],

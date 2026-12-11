@@ -321,6 +321,91 @@
         }
       }
     },
+    "/app-api/export/sets/preview" : {
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportSetsPreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportSetChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportSetPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/sets/paste" : {
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportSetsPaste",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportSetChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportPaste"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/sets/file" : {
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportSetsFile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportSetChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/export/preview" : {
       "post" : {
         "tags" : [ "app-api-export-controller" ],
@@ -342,6 +427,68 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseExportPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/posted" : {
+      "get" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportPosted",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportPosted"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportMarkPosted",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportMark"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportMarked"
                 }
               }
             }
@@ -1108,6 +1255,111 @@
         }
       }
     },
+    "/app-api/export/templates/{id}/file" : {
+      "get" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportTemplateFile",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/changes" : {
+      "get" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportChanges",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "owner",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportChanges"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/changes/{member}" : {
+      "get" : {
+        "tags" : [ "app-api-export-controller" ],
+        "operationId" : "exportChangeDiff",
+        "parameters" : [ {
+          "name" : "member",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseExportDiff"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/listings" : {
       "get" : {
         "tags" : [ "app-api-check-listings-controller" ],
@@ -1778,6 +2030,328 @@
           }
         }
       },
+      "ExportSetChoice" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "scope" : {
+            "type" : "string"
+          },
+          "withParent" : {
+            "type" : "boolean"
+          },
+          "withStopped" : {
+            "type" : "boolean"
+          },
+          "updateValue" : {
+            "type" : "string"
+          },
+          "deleteValue" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "medium" : {
+            "type" : "string"
+          },
+          "encoding" : {
+            "type" : "string"
+          },
+          "withHeader" : {
+            "type" : "boolean"
+          },
+          "checkValues" : {
+            "type" : "boolean"
+          },
+          "escape" : {
+            "type" : "boolean"
+          },
+          "confirm" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseExportSetPlan" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportSetPlan"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportCount" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ExportOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "disabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportScopeChoice" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ExportSetHeld" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "set" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          },
+          "blocks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ExportSetPlan" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "exportable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "canExport" : {
+            "type" : "boolean"
+          },
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportCount"
+            }
+          },
+          "scope" : {
+            "type" : "string"
+          },
+          "scopes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportScopeChoice"
+            }
+          },
+          "withParent" : {
+            "type" : "boolean"
+          },
+          "withStopped" : {
+            "type" : "boolean"
+          },
+          "updateValue" : {
+            "type" : "string"
+          },
+          "deleteValue" : {
+            "type" : "string"
+          },
+          "operationColumn" : {
+            "type" : "boolean"
+          },
+          "sets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportSetRows"
+            }
+          },
+          "rowTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "held" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportSetHeld"
+            }
+          },
+          "heldTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "medium" : {
+            "type" : "string"
+          },
+          "media" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "mediumNotes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "encoding" : {
+            "type" : "string"
+          },
+          "encodings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "withHeader" : {
+            "type" : "boolean"
+          },
+          "checkValues" : {
+            "type" : "boolean"
+          },
+          "escape" : {
+            "type" : "boolean"
+          },
+          "escapeShown" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportSetRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          },
+          "parent" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportSetRows" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "parentSku" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportSetRow"
+            }
+          }
+        }
+      },
+      "AppResponseExportPaste" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportPaste"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportPaste" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "ExportChoice" : {
         "type" : "object",
         "properties" : {
@@ -1840,18 +2414,6 @@
           }
         }
       },
-      "ExportCount" : {
-        "type" : "object",
-        "properties" : {
-          "label" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
       "ExportGroup" : {
         "type" : "object",
         "properties" : {
@@ -1905,20 +2467,6 @@
           }
         }
       },
-      "ExportOption" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "disabled" : {
-            "type" : "boolean"
-          }
-        }
-      },
       "ExportPlan" : {
         "type" : "object",
         "properties" : {
@@ -1968,6 +2516,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ExportHeld"
             }
+          },
+          "heldTotal" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "kind" : {
             "type" : "string"
@@ -2040,28 +2592,37 @@
           }
         }
       },
-      "AppResponseExportPaste" : {
+      "ExportMark" : {
+        "type" : "object",
+        "properties" : {
+          "listing" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "action" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseExportMarked" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/ExportPaste"
+            "$ref" : "#/components/schemas/ExportMarked"
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
           }
         }
       },
-      "ExportPaste" : {
+      "ExportMarked" : {
         "type" : "object",
         "properties" : {
-          "text" : {
-            "type" : "string"
+          "done" : {
+            "type" : "boolean"
           },
-          "notes" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
+          "message" : {
+            "type" : "string"
           }
         }
       },
@@ -3665,6 +4226,15 @@
             "items" : {
               "$ref" : "#/components/schemas/ExportLogRow"
             }
+          },
+          "templates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportTemplateFile"
+            }
+          },
+          "sets" : {
+            "type" : "boolean"
           }
         }
       },
@@ -3690,6 +4260,258 @@
           },
           "by" : {
             "type" : "string"
+          }
+        }
+      },
+      "ExportTemplateFile" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseExportPosted" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportPosted"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportPosted" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportPostedRow"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sets" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportPostedRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "updated" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseExportChanges" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportChanges"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportChangeRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "account" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "accountName" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "exportable" : {
+            "type" : "boolean"
+          },
+          "single" : {
+            "type" : "boolean"
+          },
+          "children" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "added" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "changed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stopped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "lastExport" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "review" : {
+            "type" : "string"
+          },
+          "reviewPending" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportChanges" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportOption"
+            }
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportChangeRow"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AppResponseExportDiff" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ExportDiff"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ExportDiff" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportDiffRow"
+            }
+          }
+        }
+      },
+      "ExportDiffField" : {
+        "type" : "object",
+        "properties" : {
+          "header" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "after" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ExportDiffRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "parent" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportDiffField"
+            }
           }
         }
       },

@@ -24,6 +24,13 @@ export type ExportForm = components['schemas']['ExportForm'];
 export type ExportChoice = components['schemas']['ExportChoice'];
 export type ExportPlan = components['schemas']['ExportPlan'];
 export type ExportPaste = components['schemas']['ExportPaste'];
+export type ExportSetChoice = components['schemas']['ExportSetChoice'];
+export type ExportSetPlan = components['schemas']['ExportSetPlan'];
+export type ExportChanges = components['schemas']['ExportChanges'];
+export type ExportDiff = components['schemas']['ExportDiff'];
+export type ExportPosted = components['schemas']['ExportPosted'];
+export type ExportPostedRow = components['schemas']['ExportPostedRow'];
+export type ExportMarked = components['schemas']['ExportMarked'];
 
 export class ApiError extends Error {
   /**
