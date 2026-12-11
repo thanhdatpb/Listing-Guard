@@ -1,0 +1,51 @@
+/* "Nhập file" and "Xuất file": the same cards, form fields and tables. Loaded with the screens, not with the shell. */
+.files { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: 68rem; }
+.files h1, .files h2, .files h3 { margin: 0; }
+.files-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.files-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--space-3); align-items: start; }
+.files-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.files :is(input:not([type="checkbox"]), select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  color: var(--ink);
+  background: var(--surface-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.files textarea { font-family: var(--font-mono); font-size: 13px; }
+.files input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--brand); }
+.files-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+.files-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.files button:disabled { opacity: .6; cursor: default; }
+.files-note { margin: 0; color: var(--ink-muted); }
+.files-warn, .files-error { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.files-warn { background: var(--warning-subtle); color: var(--warning); }
+.files-error { background: var(--danger-subtle); color: var(--danger); }
+.files-steps { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: decimal inside; color: var(--ink-muted); }
+.files-steps [aria-current="step"] { color: var(--ink); font-weight: 600; }
+.files-counts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.files-counts > div { min-width: 8rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.files-counts dt { color: var(--ink-muted); font-size: 13px; }
+.files-counts dd { margin: 0; font-size: 20px; font-weight: 600; }
+.files-scroll { max-width: 100%; overflow-x: auto; }
+.files table { width: 100%; border-collapse: collapse; text-align: left; }
+.files :is(th, td) { padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+
+@media (max-width: 590px) {
+  /* a row of a table of words is a card with each value named; a preview of a sheet keeps its columns and scrolls */
+  .files table.files-cards, .files-cards :is(tbody, th, td) { display: block; }
+  .files-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .files-cards tr { display: block; padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+  .files .files-cards :is(th, td) { padding: 2px 0; border: 0; overflow-wrap: anywhere; }
+  .files-cards td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-muted); }
+}
