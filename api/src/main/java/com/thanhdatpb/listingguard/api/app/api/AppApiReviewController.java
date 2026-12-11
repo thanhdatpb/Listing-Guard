@@ -128,7 +128,7 @@ class AppApiReviewController {
             return work.apply(screen, viewer);
         } catch (ReviewService.Stale | ListingEditor.VersionConflict e) {
             throw new ErrorResponseException(HttpStatus.CONFLICT,
-                    Problems.of(HttpStatus.CONFLICT, "review.stale", screen.refusal("review.stale")), null);
+                    Problems.of(HttpStatus.CONFLICT, ReviewService.Stale.CODE, screen.refusal(ReviewService.Stale.CODE)), null);
         } catch (WorkspaceException e) {
             if (e.code().endsWith(".unknown")) {
                 throw support.missing();

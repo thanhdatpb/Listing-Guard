@@ -218,7 +218,7 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
     </header>
 
     {said && <p className={said.done ? 'files-note' : 'files-error'} role={said.done ? 'status' : 'alert'}>{said.text}</p>}
-    {!waiting && <p className="files-warn">{t('app.review.not-waiting')}</p>}
+    {!waiting && <p className="files-warn">{t('app.review.not_waiting')}</p>}
     {set.own && waiting && <p className="files-warn">{t('app.review.own')}</p>}
     {blocked && <div className="files-warn">
       <p>{set.canOpenGate ? t('app.review.gate.lead') : t('app.review.gate.blocked')}</p>
