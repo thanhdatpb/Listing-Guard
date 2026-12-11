@@ -123,6 +123,25 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
         }
     }
 
+    private List<String> found(ConsoleUser who, String query) throws Exception {
+        RequestContextHolder.resetRequestAttributes();
+        MvcResult result = mvc.perform(get("/app-api/search" + query).with(signedIn(who))).andExpect(status().isOk()).andReturn();
+        List<String> skus = new ArrayList<>();
+        body(result).path("data").path("hits").forEach(hit -> skus.add(hit.path("sku").asText()));
+        return skus;
+    }
+
+    @Test
+    void theQuickSearchOfTheFrameFindsOnlyWhatThePersonMaySee() throws Exception {
+        assertThat(found(user("seller"), "?q=T-00")).contains("T-001").doesNotContain("T-008");
+        assertThat(found(user("seller"), "?q=Mug")).as("by title").contains("T-001", "T-003");
+        assertThat(found(user("seller"), "?q=T")).as("one letter searches nothing").isEmpty();
+        assertThat(found(user("seller"), "?q=%25%25")).as("a percent sign is a letter, not a wildcard").isEmpty();
+        assertThat(found(user("outsider"), "?q=T-00")).isEmpty();
+        RequestContextHolder.resetRequestAttributes();
+        mvc.perform(get("/app-api/search?q=T-00&project=" + BETA).with(signedIn(user("seller")))).andExpect(status().isNotFound());
+    }
+
     @Test
     void aSellerStartsWithTheirOwnWorkAndALeadWithTheWholeProject() throws Exception {
         assertThat(skus(list(user("seller"), "?tab=ALL"))).containsExactlyInAnyOrder("T-001", "T-003", "T-006");

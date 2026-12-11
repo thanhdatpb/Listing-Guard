@@ -7,6 +7,7 @@ import { AccountCard } from './AccountCard';
 import { AlertStrip } from './AlertStrip';
 import { BarChart } from './BarChart';
 import { BlockerStrip } from './BlockerStrip';
+import { ConfirmDialog } from './ConfirmDialog';
 import { DecisionRow } from './DecisionRow';
 import { Dialog } from './Dialog';
 import { Drawer } from './Drawer';
@@ -200,4 +201,29 @@ test('TemplateField shows variable labels and counts the longest title', async (
   fireEvent.keyDown(input, { key: 'Enter' });
   expect((input as HTMLInputElement).value).toBe('Studio {Color}');
   await accessible(container);
+});
+
+test('the confirmation starts on cancel, answers each button and Escape, and gives the focus back', async () => {
+  const yes = vi.fn();
+  const no = vi.fn();
+  function Ask() {
+    const [open, setOpen] = useState(false);
+    return <>
+      <button type="button" onClick={() => setOpen(true)}>Delete</button>
+      {open && <ConfirmDialog title="Delete 2?" detail="No undo." confirm="Yes" cancel="No" danger
+        onConfirm={() => { yes(); setOpen(false); }} onCancel={() => { no(); setOpen(false); }} />}
+    </>;
+  }
+  const { container } = render(<Ask />);
+  const trigger = screen.getByRole('button', { name: 'Delete' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  expect(document.activeElement?.textContent).toBe('No');
+  await accessible(container);
+  fireEvent(screen.getByRole('dialog', { hidden: true }), new Event('cancel', { cancelable: true }));
+  expect(no).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('button', { name: 'Yes', hidden: true }));
+  expect(yes).toHaveBeenCalledTimes(1);
 });

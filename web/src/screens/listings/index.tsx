@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingActionResult, ListingIndex, Translate } from '../../api/client';
 import { AlertStrip } from '../../ui/AlertStrip';
+import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { IndexTable, type IndexRow } from '../../ui/IndexTable';
 import { Skeleton } from '../../ui/Skeleton';
@@ -67,6 +68,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [sending, setSending] = useState<string[] | null>(null);
   const [owner, setOwner] = useState('');
   const [text, setText] = useState(params.get('q') ?? '');
   useEffect(() => setSelected(new Set()), [query]);
@@ -163,7 +165,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   }));
   const ids = [...selected];
   const bulk = [
-    ...(data.bulk.send ? [{ label: t('app.listings.bulk.send'), run: () => { send.mutate(ids); setSelected(new Set()); } }] : []),
+    ...(data.bulk.send ? [{ label: t('app.listings.bulk.send'), run: () => setSending(ids) }] : []),
     ...(data.bulk.export ? [{ label: t('app.listings.bulk.export'), run: go(data.links.export + '?' + ids.map(id => 'member=' + id).join('&')) }] : []),
     ...(data.bulk.assign ? [{ label: t('app.listings.bulk.assign'), run: () => setAssigning(open => !open) }] : []),
   ];
@@ -217,6 +219,9 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
         {data.links.create && <a className="primary" data-primary="true" href={data.links.create}>{t('app.listings.create')}</a>}
       </div>}
     </header>
+    {sending && <ConfirmDialog title={fill(t('app.listings.send.confirm'), sending.length)} detail={t('app.listings.send.confirm.detail')}
+      confirm={t('app.listings.bulk.send')} cancel={t('app.listings.cancel')} onCancel={() => setSending(null)}
+      onConfirm={() => { send.mutate(sending); setSending(null); setSelected(new Set()); }} />}
     {data.strip && <AlertStrip title={data.strip.text} detail="" action={{ label: data.strip.action.label, run: go(data.strip.action.href) }} />}
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     {notice && notice.lines.length > 0 && <div><p>{fill(t('app.listings.problems'), notice.lines.length)}</p>

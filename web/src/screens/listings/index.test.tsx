@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -91,6 +91,9 @@ test('sending for review posts the chosen sets with the token and tells which we
   fireEvent.click(screen.getByRole('checkbox', { name: 'app.listings.col.select Listing 1' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'app.listings.col.select Listing 2' }));
   fireEvent.click(await screen.findByRole('button', { name: 'app.listings.bulk.send' }));
+  // nothing is sent before the question is answered
+  expect(fetched.some(call => call.init?.method === 'POST')).toBe(false);
+  fireEvent.click(within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'app.listings.bulk.send', hidden: true }));
   await waitFor(() => expect(fetched.some(call => call.init?.method === 'POST')).toBe(true));
   const post = fetched.find(call => call.init?.method === 'POST')!;
   expect(post.url).toBe('/app-api/listings/send');

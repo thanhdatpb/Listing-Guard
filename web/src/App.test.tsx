@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { FrameView } from './App';
 import { request, translator } from './api/client';
+import { Search } from './Search';
 import type { Frame } from './api/client';
 
 afterEach(() => {
@@ -31,7 +32,7 @@ test('the role menu, project and fallback link come from nav', async () => {
     'app.web.skip': 'Đến nội dung', 'app.web.personal': 'Menu cá nhân', 'app.web.navigation': 'Điều hướng chính',
     'app.web.project': 'Project', 'app.web.all': 'Toàn bộ project', 'app.web.language': 'Ngôn ngữ',
     'app.web.logout': 'Đăng xuất', 'app.web.loading': 'Đang tải', 'app.web.wait': 'Màn này đang được chuẩn bị.',
-    'app.web.back': 'Về bản cũ', 'app.web.search': 'Tìm nhanh', 'app.web.search.label': 'Tìm nhanh', 'app.web.close': 'Đóng',
+    'app.web.back': 'Về bản cũ', 'app.web.skip.actions': 'Đến thanh thao tác', 'app.web.search': 'Tìm nhanh', 'app.web.search.label': 'Tìm nhanh', 'app.web.close': 'Đóng',
   };
   const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
@@ -72,4 +73,26 @@ test('unsafe methods carry the masked CSRF token in the agreed header', async ()
   expect(fetch.mock.calls[0][1].headers.get('X-XSRF-TOKEN')).toBe('masked');
   await expect(request('/example', { method: 'POST' })).rejects.toThrow('Missing app CSRF token');
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('quick search offers the pages of the menu and the listings of the server; arrows choose and Enter opens', async () => {
+  const fetched = vi.fn(async () => new Response(JSON.stringify({ data: { hits: [{ href: '/console/workspace/listings/1', sku: 'REV-1', title: 'Mug', note: 'Mug' }] } })));
+  vi.stubGlobal('fetch', fetched);
+  HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
+  const assign = vi.fn();
+  vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <Search project="all" pages={[{ href: '/app/review', label: 'Review' }]} t={key => key} />
+  </MemoryRouter></QueryClientProvider>);
+  fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+  const input = screen.getByRole('combobox');
+  expect(screen.getByRole('option', { name: 'Review' })).toBeTruthy();
+  fireEvent.change(input, { target: { value: 'rev' } });
+  expect(await screen.findByRole('option', { name: 'REV-1 Mug' })).toBeTruthy();
+  expect(fetched).toHaveBeenCalledWith('/app-api/search?q=rev&project=all', expect.anything());
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(screen.getByRole('option', { name: 'REV-1 Mug' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(assign).toHaveBeenCalledWith('/console/workspace/listings/1');
 });

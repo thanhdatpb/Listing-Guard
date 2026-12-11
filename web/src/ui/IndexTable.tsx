@@ -49,7 +49,7 @@ export function IndexTable(props: IndexTableProps) {
     <Tabs label={props.label} selected={props.status} onSelect={props.onStatus}
       items={props.statuses.map(status => ({ ...status, content: <>
         {props.filters}
-        {props.selected.size > 0 && <div className="my-2 flex flex-wrap items-center gap-2 rounded-md bg-brand-subtle p-2">
+        {props.selected.size > 0 && <div data-actionbar tabIndex={-1} className="my-2 flex flex-wrap items-center gap-2 rounded-md bg-brand-subtle p-2">
           <span role="status">{text.selected(props.selected.size)}</span>
           {props.bulkActions.slice(0, 3).map(action => <ActionButton key={action.label} action={action} />)}
         </div>}
@@ -57,15 +57,16 @@ export function IndexTable(props: IndexTableProps) {
           : rows.length === 0 ? props.empty : <>
             <p className="my-2 flex flex-wrap gap-x-4 text-ink-muted"><span className="font-mono">{text.keys ?? 'J ↓ · K ↑ · Enter ↵ · X ✓'}</span>{props.note}</p>
             <div className="max-w-full overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[36rem] text-left" aria-label={props.label}>
-                <thead><tr>
-                  <th scope="col" className="p-3">{props.onToggleAll
+              {/* the roles are written out: a narrow screen draws each row as a card, which would otherwise take the table's meaning away */}
+              <table role="table" className="index-table w-full text-left" aria-label={props.label}>
+                <thead role="rowgroup"><tr role="row">
+                  <th role="columnheader" scope="col" className="p-3" data-label={props.onToggleAll ? text.selectAll ?? text.select : undefined}>{props.onToggleAll
                     ? <Check label={text.selectAll ?? text.select} checked={props.allSelected} onChange={props.onToggleAll} /> : text.select}</th>
-                  <th scope="col">{props.label}</th>
-                  {props.columns?.map(column => <th scope="col" key={column.id}>{column.label}</th>)}
-                  <th scope="col">{text.attention}</th><th scope="col">{text.actions}</th>
+                  <th role="columnheader" scope="col">{props.label}</th>
+                  {props.columns?.map(column => <th role="columnheader" scope="col" key={column.id}>{column.label}</th>)}
+                  <th role="columnheader" scope="col">{text.attention}</th><th role="columnheader" scope="col">{text.actions}</th>
                 </tr></thead>
-                <tbody>{rows.map((row, index) => <tr key={row.id} className="border-t border-border" onKeyDown={event => {
+                <tbody role="rowgroup">{rows.map((row, index) => <tr role="row" key={row.id} className="border-t border-border" onKeyDown={event => {
                   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                   const key = event.key.toLowerCase();
                   if (key === 'x') {
@@ -80,16 +81,16 @@ export function IndexTable(props: IndexTableProps) {
                     row.action.run();
                   }
                 }}>
-                  <td className="p-3"><Check label={`${text.select} ${row.title}`} checked={props.selected.has(row.id)} onChange={() => props.onToggle(row.id)} /></td>
-                  <th scope="row" className="py-3 pr-3"><span className="flex items-center gap-2">
+                  <td role="cell" className="p-3"><Check label={`${text.select} ${row.title}`} checked={props.selected.has(row.id)} onChange={() => props.onToggle(row.id)} /></td>
+                  <th role="rowheader" scope="row" className="py-3 pr-3"><span className="flex items-center gap-2">
                     {row.image ? <img src={row.image} alt="" className="size-10 rounded object-cover" />
-                      : props.thumbs && <span aria-hidden="true" className="size-10 shrink-0 rounded bg-surface-0" />}
+                      : props.thumbs && <span aria-hidden="true" className="index-thumb size-10 shrink-0 rounded bg-surface-0" />}
                     <span>{row.title}<span className="block font-normal text-ink-muted">{row.subtitle}</span></span>
                   </span></th>
-                  {props.columns?.map(column => <td className="pr-3" key={column.id}>{row.cells?.[column.id]}</td>)}
-                  <td className="pr-3">{typeof row.attention === 'string'
+                  {props.columns?.map(column => <td role="cell" data-label={column.label} className="pr-3" key={column.id}>{row.cells?.[column.id]}</td>)}
+                  <td role="cell" className="pr-3">{typeof row.attention === 'string'
                     ? row.attention && <span className="rounded-full bg-warning-subtle px-2 py-1 text-warning">△ {row.attention}</span> : row.attention}</td>
-                  <td className="pr-3"><button type="button" ref={node => {
+                  <td role="cell" className="pr-3"><button type="button" ref={node => {
                     if (node) rowButtons.current.set(row.id, node);
                     else rowButtons.current.delete(row.id);
                   }} onClick={row.action.run} aria-keyshortcuts="J K Enter X" aria-label={`${row.action.label} ${row.title}`} className="rounded border border-border p-2">{row.action.label}</button></td>

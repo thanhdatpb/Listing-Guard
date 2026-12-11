@@ -6,12 +6,17 @@ import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { ApiError, request, translator } from './api/client';
 import type { Frame, Messages, Translate } from './api/client';
 import { Search } from './Search';
+import { Skeleton } from './ui/Skeleton';
 
 const StyleGuide = lazy(() => import('./screens/styleguide'));
 const Waiting = lazy(() => import('./screens/waiting'));
 const Listings = lazy(() => import('./screens/listings'));
 const Trademark = lazy(() => import('./screens/trademark'));
 const Check = lazy(() => import('./screens/check'));
+
+// The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
+const SCREENS = { '/listings': Listings, '/trademark': Trademark, '/check': Check, '/check/keywords': Check } as const;
+
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {
   state = { error: false };
 
@@ -22,14 +27,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode; fallback: Re
   render() {
     return this.state.error ? this.props.fallback : this.props.children;
   }
-}
-
-function Skeleton({ label }: { label: string }) {
-  return (
-    <div className="skeleton" role="status" aria-label={label}>
-      <div aria-hidden="true"></div><div aria-hidden="true"></div>
-    </div>
-  );
 }
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
@@ -117,8 +114,14 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
     return !!base && (localPath === base || localPath.startsWith(base + '/'));
   };
   const screen = groups.flatMap(group => group.tabs ?? []).find(tab => onPath(tab.href));
-  // the addresses that have a screen of their own; every other entry of the menu waits for its screen with a link to the classic page
-  const screens = ['/listings', '/trademark', '/check', '/check/keywords'];
+  const Screen = pathname in SCREENS ? SCREENS[pathname as keyof typeof SCREENS] : null;
+  const pages = groups.flatMap(group => group.tabs ?? [])
+    .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
+  // to the bar of the actions of the selection when there is one, else to the screen's one primary button
+  const toActions = () => {
+    const main = document.getElementById('main');
+    (main?.querySelector<HTMLElement>('[data-actionbar]') ?? main?.querySelector<HTMLElement>('[data-primary]') ?? main)?.focus();
+  };
   const email = nav.viewer?.email ?? '';
   // the initial is that of the name the person goes by, else of the e-mail
   const personalName = nav.displayName || email.split('@')[0];
@@ -127,6 +130,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   return (
     <>
       <a className="skip" href="#main">{t('app.web.skip')}</a>
+      <button type="button" className="skip" onClick={toActions}>{t('app.web.skip.actions')}</button>
       <header className="top">
         <Link className="logo" to="/" aria-label="Listing Guard">
           <img width="28" height="28" src="/brand/logo/symbol.svg" alt="" />Listing Guard
@@ -162,7 +166,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             );
           })}
         </nav>
-        <Search project={nav.project ?? 'all'} t={t} />
+        <Search project={nav.project ?? 'all'} pages={pages} t={t} />
         <details className="personal">
           <summary aria-label={t('app.web.personal')}>{personalName.slice(0, 1).toLocaleUpperCase(nav.locale)}</summary>
           <div className="personal-panel">
@@ -190,11 +194,9 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             {pathname === '/' && (nav.home?.startsWith('/app/')
               ? <Navigate replace to={nav.home.slice('/app'.length)} />
               : <ClassicLanding href={nav.home ?? '/console'} />)}
-            {pathname === '/listings' && screen && <Listings t={t} csrf={frame.csrfToken} />}
-            {pathname === '/trademark' && screen && <Trademark t={t} csrf={frame.csrfToken} />}
-            {(pathname === '/check' || pathname === '/check/keywords') && screen && <Check t={t} csrf={frame.csrfToken} />}
+            {Screen && screen && <Screen t={t} csrf={frame.csrfToken} />}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!screens.includes(pathname) && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {!Screen && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && <Status kind="missing" t={t} />}
           </Suspense>
