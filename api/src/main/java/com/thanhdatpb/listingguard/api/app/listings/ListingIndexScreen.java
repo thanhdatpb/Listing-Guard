@@ -429,7 +429,8 @@ public class ListingIndexScreen {
         String id = row.id().toString();
         String edit = row.variants() > 0 ? "/console/workspace/families/" + id : open(row.id());
         if (attention != null && attention.has(Cause.FEEDBACK)) {
-            return new Action("FEEDBACK", messages.get("app.listings.action.feedback"), "/console/workspace/review/" + id);
+            // the notes of a reviewer are read on the page of the set: the review page itself is only for who reviews it (ADR-072)
+            return new Action("FEEDBACK", messages.get("app.listings.action.feedback"), edit);
         }
         if (attention != null && attention.has(Cause.MISSING)) {
             return new Action("FILL", messages.get("app.listings.action.fill"), edit);
