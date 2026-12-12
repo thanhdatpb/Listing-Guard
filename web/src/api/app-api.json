@@ -1339,6 +1339,39 @@
         }
       }
     },
+    "/app-api/overview" : {
+      "get" : {
+        "tags" : [ "app-api-overview-controller" ],
+        "operationId" : "overview",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "days",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseOverviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/nav" : {
       "get" : {
         "tags" : [ "app-web-api-controller" ],
@@ -4552,6 +4585,303 @@
           },
           "reviews" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseOverviewView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/OverviewView"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "OverviewBlock" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "figures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          }
+        }
+      },
+      "OverviewBoard" : {
+        "type" : "object",
+        "properties" : {
+          "portfolio" : {
+            "type" : "boolean"
+          },
+          "cards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewCard"
+            }
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          },
+          "breakdown" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewTable"
+            }
+          },
+          "peopleHidden" : {
+            "type" : "string"
+          },
+          "trademarkFigures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          },
+          "triggers" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          },
+          "accuracyFigures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          },
+          "reviewRules" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          },
+          "ruleChanges" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          },
+          "templateText" : {
+            "type" : "string"
+          },
+          "templates" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          },
+          "charts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewChart"
+            }
+          },
+          "topRules" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          },
+          "topMarks" : {
+            "$ref" : "#/components/schemas/OverviewTable"
+          }
+        }
+      },
+      "OverviewCard" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "noLead" : {
+            "type" : "boolean"
+          },
+          "disabled" : {
+            "type" : "boolean"
+          },
+          "blocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewBlock"
+            }
+          }
+        }
+      },
+      "OverviewCell" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "boolean"
+          },
+          "chip" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OverviewChart" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "boolean"
+          },
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "series" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewSeries"
+            }
+          }
+        }
+      },
+      "OverviewChoice" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OverviewColumn" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "OverviewFigure" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OverviewSeries" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "OverviewTable" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "caption" : {
+            "type" : "string"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewColumn"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/OverviewCell"
+              }
+            }
+          },
+          "empty" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OverviewView" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "scopeName" : {
+            "type" : "string"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "projects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewChoice"
+            }
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "periods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewChoice"
+            }
+          },
+          "generated" : {
+            "type" : "string"
+          },
+          "updated" : {
+            "type" : "string"
+          },
+          "partial" : {
+            "type" : "string"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "board" : {
+            "$ref" : "#/components/schemas/OverviewBoard"
           }
         }
       },

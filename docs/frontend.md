@@ -179,3 +179,12 @@ curl -fsS -b "$COOKIE_JAR" -H "X-XSRF-TOKEN: $CSRF" -H 'Content-Type: applicatio
   "$BASE/app-api/check/listings/scan"
 ```
 
+
+## Tổng quan
+
+`/app/overview` is the board of ADR-074 for whoever leads a project (an OWNER leads every one), read by `GET /app-api/overview`. The numbers,
+the sentences and who may read them are the same as the Console's page: both call `BoardReadings`. The project comes from the picker of the
+header, the period from `?days=` (7, 30 or 90). "In hoặc lưu PDF" prints the same page, which replaces the Console's separate report for a
+manager: printed, it adds the table of one row per project and drops the header and the controls. The charts are small SVG drawings with their
+numbers in a table under each. A number that opens a filtered list of listings or the work queue still leads to the Console until step 7
+builds those filters.
