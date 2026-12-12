@@ -580,6 +580,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/settings/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsWatchlist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/settings/watchlist/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsWatchlistExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/templates/{id}/file": {
         parameters: {
             query?: never;
@@ -716,6 +748,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["settingsBrands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/settings/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1149,11 +1197,83 @@ export interface components {
             data: components["schemas"]["SettingsDone"];
             meta: components["schemas"]["Meta"];
         };
+        OverviewCell: {
+            text: string;
+            href: string;
+            number: boolean;
+            chip: string;
+        };
+        OverviewColumn: {
+            label: string;
+            number: boolean;
+        };
+        OverviewFigure: {
+            code: string;
+            label: string;
+            value: string;
+            href: string;
+            severity: string;
+            note: string;
+        };
+        OverviewTable: {
+            id: string;
+            caption: string;
+            columns: components["schemas"]["OverviewColumn"][];
+            rows: components["schemas"]["OverviewCell"][][];
+            empty: string;
+        };
+        SettingsBlock: {
+            id: string;
+            title: string;
+            note: string;
+            figures: components["schemas"]["OverviewFigure"][];
+            tables: components["schemas"]["OverviewTable"][];
+            forms: components["schemas"]["SettingsForm"][];
+            items: components["schemas"]["SettingsItem"][];
+            links: components["schemas"]["SettingsTab"][];
+        };
+        SettingsChoice: {
+            value: string;
+            label: string;
+        };
         SettingsDone: {
             status: string;
             notice: string;
             error: string;
             next: string;
+            blocks: components["schemas"]["SettingsBlock"][];
+        };
+        SettingsField: {
+            name: string;
+            type: string;
+            label: string;
+            value: string;
+            hint: string;
+            /** Format: int32 */
+            max: number;
+            required: boolean;
+            options: components["schemas"]["SettingsChoice"][];
+        };
+        SettingsForm: {
+            id: string;
+            action: string;
+            title: string;
+            submit: string;
+            confirm: string;
+            fields: components["schemas"]["SettingsField"][];
+            alt: string;
+            altLabel: string;
+        };
+        SettingsItem: {
+            id: string;
+            title: string;
+            note: string;
+            forms: components["schemas"]["SettingsForm"][];
+        };
+        SettingsTab: {
+            label: string;
+            href: string;
+            current: boolean;
         };
         ReviewSentence: {
             /** Format: uuid */
@@ -1883,72 +2003,6 @@ export interface components {
             data: components["schemas"]["SettingsPage"];
             meta: components["schemas"]["Meta"];
         };
-        OverviewCell: {
-            text: string;
-            href: string;
-            number: boolean;
-            chip: string;
-        };
-        OverviewColumn: {
-            label: string;
-            number: boolean;
-        };
-        OverviewFigure: {
-            code: string;
-            label: string;
-            value: string;
-            href: string;
-            severity: string;
-            note: string;
-        };
-        OverviewTable: {
-            id: string;
-            caption: string;
-            columns: components["schemas"]["OverviewColumn"][];
-            rows: components["schemas"]["OverviewCell"][][];
-            empty: string;
-        };
-        SettingsBlock: {
-            id: string;
-            title: string;
-            note: string;
-            figures: components["schemas"]["OverviewFigure"][];
-            tables: components["schemas"]["OverviewTable"][];
-            forms: components["schemas"]["SettingsForm"][];
-            items: components["schemas"]["SettingsItem"][];
-            links: components["schemas"]["SettingsTab"][];
-        };
-        SettingsChoice: {
-            value: string;
-            label: string;
-        };
-        SettingsField: {
-            name: string;
-            type: string;
-            label: string;
-            value: string;
-            hint: string;
-            /** Format: int32 */
-            max: number;
-            required: boolean;
-            options: components["schemas"]["SettingsChoice"][];
-        };
-        SettingsForm: {
-            id: string;
-            action: string;
-            title: string;
-            submit: string;
-            confirm: string;
-            fields: components["schemas"]["SettingsField"][];
-            alt: string;
-            altLabel: string;
-        };
-        SettingsItem: {
-            id: string;
-            title: string;
-            note: string;
-            forms: components["schemas"]["SettingsForm"][];
-        };
         SettingsPage: {
             title: string;
             intro: string;
@@ -1957,11 +2011,8 @@ export interface components {
             projects: components["schemas"]["SettingsChoice"][];
             links: components["schemas"]["SettingsTab"][];
             blocks: components["schemas"]["SettingsBlock"][];
-        };
-        SettingsTab: {
-            label: string;
-            href: string;
-            current: boolean;
+            /** Format: int32 */
+            refresh: number;
         };
         AppResponseSearchResult: {
             data: components["schemas"]["SearchResult"];
@@ -3635,6 +3686,55 @@ export interface operations {
             };
         };
     };
+    settingsWatchlist: {
+        parameters: {
+            query?: {
+                project?: string;
+                edit?: string;
+                q?: string;
+                class?: string;
+                status?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
+    settingsWatchlistExport: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     settingsTemplateFile: {
         parameters: {
             query?: never;
@@ -3821,6 +3921,28 @@ export interface operations {
         };
     };
     settingsBrands: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
+    settingsAudit: {
         parameters: {
             query?: {
                 project?: string;

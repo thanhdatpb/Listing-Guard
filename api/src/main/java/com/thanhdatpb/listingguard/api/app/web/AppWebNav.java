@@ -60,6 +60,8 @@ public class AppWebNav {
     private static final String PHRASES = "PHRASES";
     private static final String EXPORT = "EXPORT";
     private static final String SETTINGS = "SETTINGS";
+    /** The screens of the admin group that are pages of "Cài đặt", by code. */
+    private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit");
     private static final String REPORT = "REPORT";
 
     private final MeScreen me;
@@ -281,6 +283,9 @@ public class AppWebNav {
             Coded item = label(viewer, tab.item());
             if (route != null && route.enabled(environment)) {
                 href = route.path() + ("all".equals(project) ? "" : "?project=" + project);
+            } else if (AppWebRoutes.PROJECTS.enabled(environment) && SETTINGS_PAGES.containsKey(tab.item().code())) {
+                // the watchlist and the background audit are pages of "Cài đặt"; each has its own scope, so the menu's project is not put on them
+                href = AppWebRoutes.PROJECTS.path() + SETTINGS_PAGES.get(tab.item().code());
             }
             return new Link(item, href, tab.href());
         }).toList();

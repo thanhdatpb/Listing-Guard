@@ -3,9 +3,11 @@ package com.thanhdatpb.listingguard.api.app.api;
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAccounts;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsAudit;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsRules;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsScreen;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsWatchlist;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -47,13 +49,34 @@ class AppApiSettingsController {
     private final ObjectProvider<SettingsRules> ruleScreens;
 
     private final ObjectProvider<SettingsAccounts> accountScreens;
+    private final ObjectProvider<SettingsAudit> auditScreens;
+    private final ObjectProvider<SettingsWatchlist> watchlistScreens;
 
     AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens,
-                             ObjectProvider<SettingsAccounts> accountScreens) {
+                             ObjectProvider<SettingsAccounts> accountScreens, ObjectProvider<SettingsAudit> auditScreens,
+                             ObjectProvider<SettingsWatchlist> watchlistScreens) {
         this.support = support;
         this.screens = screens;
         this.ruleScreens = ruleScreens;
         this.accountScreens = accountScreens;
+        this.auditScreens = auditScreens;
+        this.watchlistScreens = watchlistScreens;
+    }
+
+    private SettingsAudit audit() {
+        SettingsAudit audit = auditScreens.getIfAvailable();
+        if (audit == null) {
+            throw support.missing();
+        }
+        return audit;
+    }
+
+    private SettingsWatchlist watchlist() {
+        SettingsWatchlist watchlist = watchlistScreens.getIfAvailable();
+        if (watchlist == null) {
+            throw support.missing();
+        }
+        return watchlist;
     }
 
     private SettingsAccounts accounts() {
@@ -150,6 +173,35 @@ class AppApiSettingsController {
         return support.ok(accounts().accounts(viewer).orElseThrow(support::missing), request);
     }
 
+    @GetMapping(path = "/audit", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsAudit(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                  @RequestParam(required = false) String project) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(audit().page(viewer, project).orElseThrow(support::missing), request);
+    }
+
+    @GetMapping(path = "/watchlist", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsWatchlist(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                      @RequestParam(required = false) String project, @RequestParam(required = false) String edit,
+                                                                      @RequestParam(required = false) String q, @RequestParam(name = "class", required = false) String niceClass,
+                                                                      @RequestParam(required = false) String status, @RequestParam(required = false, defaultValue = "0") int page) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(watchlist().page(viewer, project, edit, q, niceClass, status, page).orElseThrow(support::missing), request);
+    }
+
+    /** The list as CSV: every account of the client reads, bytes never cached. */
+    @GetMapping(path = "/watchlist/export.csv")
+    ResponseEntity<byte[]> settingsWatchlistExport(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestParam(required = false) String project) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        SettingsWatchlist.Csv csv = watchlist().export(viewer, project).orElseThrow(support::missing);
+        return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8)).cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff").header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(csv.name()).build().toString())
+                .body(csv.bytes());
+    }
+
     @GetMapping(path = "/requirements", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<SettingsViews.Page>> settingsRequirements(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                          @RequestParam(required = false) String template, @RequestParam(required = false) String level,
@@ -195,7 +247,9 @@ class AppApiSettingsController {
         Viewer viewer = support.viewer(user, request);
         Map<String, String> values = body.values() == null ? Map.of() : body.values();
         SettingsViews.Done done = SettingsRules.handles(page) ? rules().act(viewer, page, action, values)
-                : SettingsAccounts.handles(page) ? accounts().act(viewer, page, action, values) : screen.act(viewer, page, action, values);
+                : SettingsAccounts.handles(page) ? accounts().act(viewer, page, action, values)
+                : SettingsAudit.handles(page) ? audit().act(viewer, action, values)
+                : SettingsWatchlist.handles(page) ? watchlist().act(viewer, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();
         }

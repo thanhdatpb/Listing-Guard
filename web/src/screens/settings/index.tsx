@@ -26,6 +26,8 @@ function endpoint(pathname: string, params: URLSearchParams): string {
   if (pathname === '/projects/sku-patterns') return '/settings/sku-patterns' + keep(['project', 'parent', 'child', 'brand']);
   if (pathname === '/projects/rules') return '/settings/rules' + keep(['project', 'market', 'review', 'rule']);
   if (pathname === '/projects/accounts') return '/settings/accounts';
+  if (pathname === '/projects/audit') return '/settings/audit' + keep(['project']);
+  if (pathname === '/projects/watchlist') return '/settings/watchlist' + keep(['project', 'edit', 'q', 'class', 'status', 'page']);
   if (pathname === '/projects/requirements') return '/settings/requirements' + keep(['template', 'level', 'page', 'column']);
   const id = params.get('id');
   return id ? '/settings/projects/' + encodeURIComponent(id) : '/settings/projects';
@@ -62,23 +64,28 @@ export default function Settings({ t, csrf }: { t: Translate; csrf: string }) {
   const client = useQueryClient();
   const address = endpoint(pathname, params);
   const [said, setSaid] = useState<{ text: string; failed: boolean } | null>(null);
+  /** What the last action shows beside the page: the preview of an import. */
+  const [shown, setShown] = useState<SettingsBlock[]>([]);
 
   const page = useQuery({
     queryKey: ['settings', address],
     queryFn: ({ signal }) => request<Envelope<SettingsPage>>(address, { signal }).then(body => body.data),
     placeholderData: previous => previous,
     retry: false,
+    // a run of the background audit works on: the page reads itself again until none does
+    refetchInterval: query => (query.state.data?.refresh ? query.state.data.refresh * 1000 : false),
   });
   const act = useMutation({
     mutationFn: ({ form, values }: { form: SettingsForm; values: Record<string, string> }) => post<SettingsDone>('/settings/' + form.action, { values }, csrf),
     onSuccess: done => {
+      setShown(done.blocks);
       setSaid(done.status === 'ok' ? { text: done.notice ?? '', failed: false } : { text: done.error ?? '', failed: true });
       void client.invalidateQueries({ queryKey: ['settings'] });
       if (done.status === 'ok' && done.next?.startsWith('/app')) navigate(done.next.slice('/app'.length));
     },
     onError: () => setSaid({ text: t('app.web.failed'), failed: true }),
   });
-  const send = (form: SettingsForm, values: Record<string, string>) => { setSaid(null); act.mutate({ form, values }); };
+  const send = (form: SettingsForm, values: Record<string, string>) => { setSaid(null); setShown([]); act.mutate({ form, values }); };
 
   const heading = <h1>{page.data?.title ?? t('app.settings.title')}</h1>;
   if (page.error instanceof ApiError && (page.error.status === 403 || page.error.status === 404)) {
@@ -111,6 +118,7 @@ export default function Settings({ t, csrf }: { t: Translate; csrf: string }) {
     </nav>}
     <div role="status">{said && !said.failed && <p className="files-note">{said.text}</p>}</div>
     {said?.failed && <p className="files-error" role="alert">{said.text}</p>}
+    {shown.map(block => <Block key={block.id} block={block} busy={act.isPending} send={send} t={t} />)}
     {data.blocks.map(block => <Block key={block.id} block={block} busy={act.isPending} send={send} t={t} />)}
   </div>;
 }

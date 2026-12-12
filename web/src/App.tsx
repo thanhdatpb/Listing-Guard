@@ -31,7 +31,7 @@ const SCREENS = {
   '/export/posted': ExportPosted, '/trademark': Trademark, '/check': Check, '/check/keywords': Check,
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,
-  '/projects/accounts': Settings, '/projects/requirements': Settings,
+  '/projects/accounts': Settings, '/projects/requirements': Settings, '/projects/audit': Settings, '/projects/watchlist': Settings,
 } as const;
 
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {

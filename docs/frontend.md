@@ -227,3 +227,16 @@ filtered by level and paged by 50 (`level`, `page`), the form of one column (`co
 `attachment`, only for those who manage its account (403 for a seller who reads the account, 404 for one who may not see it). A block may now carry `links`
 (the upload of a template, the download, the pager), drawn under its forms. Everything of these two pages is ported.
 
+The background audit and the trademark watchlist are the next two pages, built by `SettingsAudit` and `SettingsWatchlist`; the menu's "Giám sát" entries and the tabs of
+"Cài đặt" lead to `/app/projects/audit` and `/app/projects/watchlist`. `GET /app-api/settings/audit?project=` shows the listings by state, the progress by seller
+account, the history of runs, the person's own switch for the alert e-mail and, for those who manage an account, the button that audits it again; a page that shows a
+run that works carries `refresh: 3` and the screen reads it again every three seconds until none does. `GET /app-api/settings/watchlist?project=&edit=&q=&class=&status=&page=`
+is the client's list (`project=client`, the default) or the list of a project: every account reads it, the client's list is changed by an ADMIN or an OWNER and a
+project's by its lead, an OWNER or an ADMIN; every change carries the revision its form was built from, so a stale form is refused with a sentence and nothing is lost.
+The table is paged by 100 so a list of 500 marks stays under 150 KB; `GET /app-api/settings/watchlist/export.csv` is the export. The import has two steps over the
+same form model: `watchlist/preview` returns, in `Done.blocks`, a block that says what each row would do (and, when none is refused, a form `watchlist/import` that
+sends the same text back with the revision); the screen shows that block beside the page. The text comes from a text area that can also be filled from a CSV or TSV
+file, read as strict UTF-8 in the browser (a file that is not says so). A field of type `textarea` or `textfile` is new in the form model, `Page.refresh` and `Done.blocks`
+too. Not ported: the "seen" mark of a listing's new risks (it belongs to the listing page, step 7), the lists of listings by state that the counts open (they stay the
+Console's until the list of `/app` has those filters, step 7) and the impact preview of a new mark on the work queue (step 7).
+
