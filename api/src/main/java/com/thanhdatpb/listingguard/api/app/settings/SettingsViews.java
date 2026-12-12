@@ -1,0 +1,105 @@
+package com.thanhdatpb.listingguard.api.app.settings;
+
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+
+/**
+ * The screens of "Cài đặt" (ADR-084) as finished parts: a page is a list of blocks, a block holds sentences, figures, tables and forms, and a form holds the fields
+ * it sends. Every text is already in the reader's language and every value already written, so the screen draws what it is given and holds no rule.
+ */
+public final class SettingsViews {
+
+    private SettingsViews() {
+    }
+
+    @Schema(name = "SettingsChoice")
+    public record Choice(String value, String label) {
+    }
+
+    /**
+     * One thing a form sends. {@code type} is {@code text}, {@code select}, {@code checkbox} or {@code hidden}; a checkbox is sent as {@code "true"} or
+     * {@code "false"}; {@code max} is 0 when there is no limit.
+     */
+    @Schema(name = "SettingsField")
+    public record Field(String name, String type, String label, String value, String hint, int max, boolean required, List<Choice> options) {
+
+        public static Field hidden(String name, String value) {
+            return new Field(name, "hidden", name, value, null, 0, false, List.of());
+        }
+
+        public static Field text(String name, String label, String value, String hint, int max, boolean required) {
+            return new Field(name, "text", label, value, hint, max, required, List.of());
+        }
+
+        public static Field select(String name, String label, String value, String hint, List<Choice> options) {
+            return new Field(name, "select", label, value, hint, 0, false, options);
+        }
+
+        public static Field checkbox(String name, String label, boolean value, String hint) {
+            return new Field(name, "checkbox", label, String.valueOf(value), hint, 0, false, List.of());
+        }
+    }
+
+    /** @param action the page and the action it is sent to, {@code members/add}; {@code confirm} is the question to answer first, or null */
+    @Schema(name = "SettingsForm")
+    public record Form(String id, String action, String title, String submit, String confirm, List<Field> fields) {
+    }
+
+    /** One line of a list that has actions of its own: who or what it is, a sentence, and the forms that act on it. */
+    @Schema(name = "SettingsItem")
+    public record Item(String id, String title, String note, List<Form> forms) {
+    }
+
+    @Schema(name = "SettingsBlock")
+    public record Block(String id, String title, String note, List<BoardViews.Figure> figures, List<BoardViews.Table> tables, List<Form> forms,
+                        List<Item> items) {
+
+        public static Block of(String id, String title, String note) {
+            return new Block(id, title, note, List.of(), List.of(), List.of(), List.of());
+        }
+
+        public Block figures(List<BoardViews.Figure> figures) {
+            return new Block(id, title, note, figures, tables, forms, items);
+        }
+
+        public Block tables(List<BoardViews.Table> tables) {
+            return new Block(id, title, note, figures, tables, forms, items);
+        }
+
+        public Block forms(List<Form> forms) {
+            return new Block(id, title, note, figures, tables, forms, items);
+        }
+
+        public Block items(List<Item> items) {
+            return new Block(id, title, note, figures, tables, forms, items);
+        }
+    }
+
+    /** A page of the settings, or a link to one: where it is, and whether it is the page the reader is on. */
+    @Schema(name = "SettingsTab")
+    public record Tab(String label, String href, boolean current) {
+    }
+
+    /**
+     * @param project  the project the page works on, or null for a page that works on none
+     * @param projects the projects the reader may choose between, or empty when there is no choice
+     * @param links    other pages that belong to what is shown (the pages of a project), apart from the tabs
+     */
+    @Schema(name = "SettingsPage")
+    public record Page(String title, String intro, List<Tab> tabs, String project, List<Choice> projects, List<Tab> links, List<Block> blocks) {
+    }
+
+    /** What an action did. {@code status} is {@code ok} or {@code error}; {@code next} is an address of the app to open afterwards, or null to stay. */
+    @Schema(name = "SettingsDone")
+    public record Done(String status, String notice, String error, String next) {
+
+        public static Done ok(String notice, String next) {
+            return new Done("ok", notice, null, next);
+        }
+
+        public static Done refused(String error) {
+            return new Done("error", null, error, null);
+        }
+    }
+}

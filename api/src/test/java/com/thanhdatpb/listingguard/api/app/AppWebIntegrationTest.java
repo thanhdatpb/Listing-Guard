@@ -215,7 +215,9 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/review", "/app-api/review/approve", "/app-api/review/{id}", "/app-api/review/{id}/approve",
                         "/app-api/review/{id}/changes", "/app-api/review/{id}/comments", "/app-api/review/{id}/comments/{comment}",
                         "/app-api/review/{id}/sentences", "/app-api/review/notices", "/app-api/review/notices/read",
-                        "/app-api/review/notices/preference", "/app-api/overview", "/app-api/overview/report", "/app-api/overview/report/verdicts", "/app-api/overview/report.csv");
+                        "/app-api/review/notices/preference", "/app-api/overview", "/app-api/overview/report", "/app-api/overview/report/verdicts", "/app-api/overview/report.csv",
+                        "/app-api/settings/projects", "/app-api/settings/projects/{id}", "/app-api/settings/members", "/app-api/settings/brands",
+                        "/app-api/settings/{page}/{action}");
         // the pretty printer ends its lines as the system does; the committed file is compared with "\n"
         String generated = (json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n").replace("\r\n", "\n");
         Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");

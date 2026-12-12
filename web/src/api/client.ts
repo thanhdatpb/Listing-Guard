@@ -47,6 +47,11 @@ export type OverviewTable = components['schemas']['OverviewTable'];
 export type OverviewChart = components['schemas']['OverviewChart'];
 export type OverviewReport = components['schemas']['OverviewReport'];
 export type OverviewReportSection = components['schemas']['OverviewReportSection'];
+export type SettingsPage = components['schemas']['SettingsPage'];
+export type SettingsBlock = components['schemas']['SettingsBlock'];
+export type SettingsForm = components['schemas']['SettingsForm'];
+export type SettingsField = components['schemas']['SettingsField'];
+export type SettingsDone = components['schemas']['SettingsDone'];
 
 export class ApiError extends Error {
   /**
