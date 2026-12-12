@@ -13,7 +13,7 @@ import '../files.css';
 import '../overview/overview.css';
 import './settings.css';
 
-/** The address of the server for the page the person is on: the projects (or one), the people of a project, its brands, Nice classes, SKU patterns, rule profile, accounts or the requirements of a template. */
+/** The address of the server for the page the person is on: the projects (or one), the people of a project, its brands, Nice classes, SKU patterns, rule profile, accounts, the requirements of a template, the background audit, the watchlist or the API keys. */
 function endpoint(pathname: string, params: URLSearchParams): string {
   const keep = (names: string[]) => {
     const asked = new URLSearchParams();
@@ -27,6 +27,7 @@ function endpoint(pathname: string, params: URLSearchParams): string {
   if (pathname === '/projects/rules') return '/settings/rules' + keep(['project', 'market', 'review', 'rule']);
   if (pathname === '/projects/accounts') return '/settings/accounts';
   if (pathname === '/projects/audit') return '/settings/audit' + keep(['project']);
+  if (pathname === '/projects/keys') return '/settings/keys';
   if (pathname === '/projects/watchlist') return '/settings/watchlist' + keep(['project', 'edit', 'q', 'class', 'status', 'page']);
   if (pathname === '/projects/requirements') return '/settings/requirements' + keep(['template', 'level', 'page', 'column']);
   const id = params.get('id');

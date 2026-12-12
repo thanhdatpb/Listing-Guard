@@ -1589,6 +1589,24 @@
         }
       }
     },
+    "/app-api/settings/keys" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsKeys",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/brands" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],

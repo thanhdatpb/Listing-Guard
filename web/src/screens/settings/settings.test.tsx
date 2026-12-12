@@ -130,3 +130,35 @@ it('reads the page again while the server says something still works on it', asy
   await new Promise(done => setTimeout(done, 1500));
   expect(reads).toBe(2);
 });
+
+const secretBlock = () => block('issued', { title: 'Your new key', forms: [form({ id: 'issued', action: 'keys/create', title: null, submit: '', fields: [
+  { name: 'secret', type: 'secret', label: 'API key', value: 'lgk_synthetic_secret', hint: null, max: 0, required: false, options: [] }] })] });
+const createForm = () => form({ id: 'key-create', action: 'keys/create', title: null, submit: 'Create key', fields: [
+  { name: 'label', type: 'text', label: 'Label', value: '', hint: null, max: 100, required: false, options: [] }] });
+
+it('shows a secret once, read-only, with a button that copies it and no button that sends it', async () => {
+  const writeText = vi.fn(async () => undefined);
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  const { container } = show((path, init) => init?.method === 'POST'
+    ? json({ status: 'ok', notice: null, error: null, next: null, blocks: [secretBlock()] })
+    : json(page([block('create', { forms: [createForm()] })])), '/projects/keys');
+  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }));
+  const input = await screen.findByRole('textbox', { name: 'API key' }) as HTMLInputElement;
+  expect(input.value).toBe('lgk_synthetic_secret');
+  expect(input.readOnly).toBe(true);
+  expect(screen.queryByRole('button', { name: '' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'app.settings.copy' }));
+  expect(await screen.findByText('app.settings.copied')).toBeDefined();
+  expect(writeText).toHaveBeenCalledWith('lgk_synthetic_secret');
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('tells the person to select the key when the browser will not copy it', async () => {
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => { throw new Error('denied'); }) } });
+  show((path, init) => init?.method === 'POST'
+    ? json({ status: 'ok', notice: null, error: null, next: null, blocks: [secretBlock()] })
+    : json(page([block('create', { forms: [createForm()] })])), '/projects/keys');
+  fireEvent.click(await screen.findByRole('button', { name: 'Create key' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.settings.copy' }));
+  expect(await screen.findByText('app.settings.copy.failed')).toBeDefined();
+});

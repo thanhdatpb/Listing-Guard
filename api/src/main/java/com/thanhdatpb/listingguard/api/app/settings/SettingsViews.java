@@ -18,8 +18,8 @@ public final class SettingsViews {
     }
 
     /**
-     * One thing a form sends. {@code type} is {@code text}, {@code textarea}, {@code textfile} (a text area that can also be filled from a file), {@code select}, {@code checkbox} or
-     * {@code hidden}; a checkbox is sent as {@code "true"} or
+     * One thing a form sends. {@code type} is {@code text}, {@code textarea}, {@code textfile} (a text area that can also be filled from a file), {@code select}, {@code checkbox},
+     * {@code secret} (a value shown once, read-only, with a button that copies it) or {@code hidden}; a checkbox is sent as {@code "true"} or
      * {@code "false"}; {@code max} is 0 when there is no limit.
      */
     @Schema(name = "SettingsField")
@@ -39,6 +39,10 @@ public final class SettingsViews {
 
         public static Field textfile(String name, String label, String value, String hint, int max, boolean required) {
             return new Field(name, "textfile", label, value, hint, max, required, List.of());
+        }
+
+        public static Field secret(String name, String label, String value, String hint) {
+            return new Field(name, "secret", label, value, hint, 0, false, List.of());
         }
 
         public static Field select(String name, String label, String value, String hint, List<Choice> options) {

@@ -405,6 +405,7 @@ public class SettingsScreen {
         addTab(tabs, viewer, ScreenId.RULE_PROFILE, PROJECTS + "/rules", current);
         addTab(tabs, viewer, ScreenId.WATCHLIST, PROJECTS + "/watchlist", current);
         addTab(tabs, viewer, ScreenId.AUDIT, PROJECTS + "/audit", current);
+        addTab(tabs, viewer, ScreenId.API_KEYS, PROJECTS + "/keys", current);
         return tabs;
     }
 
