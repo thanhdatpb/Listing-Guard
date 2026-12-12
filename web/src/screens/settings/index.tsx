@@ -13,7 +13,7 @@ import '../files.css';
 import '../overview/overview.css';
 import './settings.css';
 
-/** The address of the server for the page the person is on: the projects (or one), the people of a project, its brands, Nice classes, SKU patterns or rule profile. */
+/** The address of the server for the page the person is on: the projects (or one), the people of a project, its brands, Nice classes, SKU patterns, rule profile, accounts or the requirements of a template. */
 function endpoint(pathname: string, params: URLSearchParams): string {
   const keep = (names: string[]) => {
     const asked = new URLSearchParams();
@@ -25,6 +25,8 @@ function endpoint(pathname: string, params: URLSearchParams): string {
   if (pathname === '/projects/nice-classes') return '/settings/nice-classes' + keep(['project']);
   if (pathname === '/projects/sku-patterns') return '/settings/sku-patterns' + keep(['project', 'parent', 'child', 'brand']);
   if (pathname === '/projects/rules') return '/settings/rules' + keep(['project', 'market', 'review', 'rule']);
+  if (pathname === '/projects/accounts') return '/settings/accounts';
+  if (pathname === '/projects/requirements') return '/settings/requirements' + keep(['template', 'level', 'page', 'column']);
   const id = params.get('id');
   return id ? '/settings/projects/' + encodeURIComponent(id) : '/settings/projects';
 }
@@ -46,6 +48,9 @@ function Block({ block, busy, send, t }: { block: SettingsBlock; busy: boolean; 
       </li>)}
     </ul>}
     {block.forms.map(form => <SettingsFormView key={form.id + JSON.stringify(form.fields)} form={form} busy={busy} send={send} t={t} />)}
+    {block.links.length > 0 && <nav className="settings-tabs" aria-label={block.title}>
+      {block.links.map(link => <span key={link.href} className="files-tab"><Address href={link.href}>{link.label}</Address></span>)}
+    </nav>}
   </section>;
 }
 

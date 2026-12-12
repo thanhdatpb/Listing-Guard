@@ -2,15 +2,21 @@ package com.thanhdatpb.listingguard.api.app.api;
 
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsAccounts;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsRules;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsScreen;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,10 +46,22 @@ class AppApiSettingsController {
     private final ObjectProvider<SettingsScreen> screens;
     private final ObjectProvider<SettingsRules> ruleScreens;
 
-    AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens) {
+    private final ObjectProvider<SettingsAccounts> accountScreens;
+
+    AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens,
+                             ObjectProvider<SettingsAccounts> accountScreens) {
         this.support = support;
         this.screens = screens;
         this.ruleScreens = ruleScreens;
+        this.accountScreens = accountScreens;
+    }
+
+    private SettingsAccounts accounts() {
+        SettingsAccounts accounts = accountScreens.getIfAvailable();
+        if (accounts == null) {
+            throw support.missing();
+        }
+        return accounts;
     }
 
     private SettingsRules rules() {
@@ -125,6 +143,50 @@ class AppApiSettingsController {
         return support.ok(rules().ruleProfile(viewer, project, market, review, rule).orElseThrow(support::missing), request);
     }
 
+    @GetMapping(path = "/accounts", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsAccounts(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(accounts().accounts(viewer).orElseThrow(support::missing), request);
+    }
+
+    @GetMapping(path = "/requirements", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsRequirements(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                         @RequestParam(required = false) String template, @RequestParam(required = false) String level,
+                                                                         @RequestParam(required = false, defaultValue = "0") int page,
+                                                                         @RequestParam(required = false) String column) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        UUID id;
+        try {
+            id = UUID.fromString(template == null ? "" : template.strip());
+        } catch (IllegalArgumentException e) {
+            throw support.missing();
+        }
+        return support.ok(accounts().requirements(viewer, id, level, page, column).orElseThrow(support::missing), request);
+    }
+
+    /** The original file of a template, for an ADMIN who manages its account: bytes as stored, never cached. */
+    @GetMapping(path = "/templates/{id}/file")
+    ResponseEntity<byte[]> settingsTemplateFile(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable String id) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        UUID template;
+        try {
+            template = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw support.missing();
+        }
+        SettingsAccounts.File file;
+        try {
+            file = accounts().templateFile(viewer, template);
+        } catch (ProjectException e) {
+            throw "forbidden".equals(e.code()) ? support.forbidden("This account may not do that.") : support.missing();
+        }
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM).cacheControl(CacheControl.noStore()).header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name(), StandardCharsets.UTF_8).build().toString()).body(file.bytes());
+    }
+
     /** What a form of a page asks: {@code POST /app-api/settings/members/add} and the like. */
     @PostMapping(path = "/{page}/{action}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<SettingsViews.Done>> settingsAct(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable String page,
@@ -132,7 +194,8 @@ class AppApiSettingsController {
         SettingsScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
         Map<String, String> values = body.values() == null ? Map.of() : body.values();
-        SettingsViews.Done done = SettingsRules.handles(page) ? rules().act(viewer, page, action, values) : screen.act(viewer, page, action, values);
+        SettingsViews.Done done = SettingsRules.handles(page) ? rules().act(viewer, page, action, values)
+                : SettingsAccounts.handles(page) ? accounts().act(viewer, page, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();
         }

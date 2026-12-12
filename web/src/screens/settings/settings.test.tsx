@@ -12,7 +12,7 @@ const form = (extra: object = {}) => ({
     { name: 'name', type: 'text', label: 'Name', value: 'Alpha', hint: null, max: 80, required: true, options: [] }], ...extra,
 });
 const page = (blocks: object[]) => ({ title: 'Projects', intro: 'Intro text', tabs: [], project: 'p1', projects: [{ value: 'p1', label: 'Alpha' }], links: [], blocks });
-const block = (id: string, extra: object = {}) => ({ id, title: 'Block ' + id, note: null, figures: [], tables: [], forms: [], items: [], ...extra });
+const block = (id: string, extra: object = {}) => ({ id, title: 'Block ' + id, note: null, figures: [], tables: [], forms: [], items: [], links: [], ...extra });
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data, csrfToken: 'tok' }), { status, headers: { 'Content-Type': 'application/json' } });
 
 function show(answer: (path: string, init?: RequestInit) => Response, path = '/projects?id=p1') {
@@ -72,4 +72,23 @@ it('sends the same fields to the second action of a form, the preview next to th
   const sent = fetcher.mock.calls.find(call => call[1]?.method === 'POST')!;
   expect(String(sent[0])).toContain('/app-api/settings/sku-patterns/preview');
   expect(JSON.parse(String(sent[1]?.body))).toEqual({ values: { id: 'p1', name: '{BRAND}{MM}' } });
+});
+
+it('draws the links of a block: a page of the app is opened in place, a file is an ordinary download', async () => {
+  show(() => json(page([block('account-a1', { links: [
+    { label: 'Upload a template', href: '/app/import?mode=template&account=a1', current: false },
+    { label: 'Download the file', href: '/app-api/settings/templates/t1/file', current: false }] })])), '/projects/accounts');
+  const upload = await screen.findByRole('link', { name: 'Upload a template' });
+  expect(upload.getAttribute('href')).toBe('/import?mode=template&account=a1');
+  expect(screen.getByRole('link', { name: 'Download the file' }).getAttribute('href')).toBe('/app-api/settings/templates/t1/file');
+});
+
+it('asks the server for the accounts and for the requirements of the template in the address, with its filter and column', async () => {
+  const { fetcher } = show(() => json(page([block('columns')])), '/projects/requirements?template=t1&level=REQUIRED&page=2&column=size_name&other=x');
+  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  expect(String(fetcher.mock.calls[0][0])).toBe('/app-api/settings/requirements?template=t1&level=REQUIRED&page=2&column=size_name');
+  cleanup();
+  const accounts = show(() => json(page([block('create')])), '/projects/accounts?project=p1');
+  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  expect(String(accounts.fetcher.mock.calls[0][0])).toBe('/app-api/settings/accounts');
 });

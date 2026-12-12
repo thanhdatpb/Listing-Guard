@@ -59,28 +59,33 @@ public final class SettingsViews {
     public record Item(String id, String title, String note, List<Form> forms) {
     }
 
+    /** @param links pages or files that belong to the block, shown under it */
     @Schema(name = "SettingsBlock")
     public record Block(String id, String title, String note, List<BoardViews.Figure> figures, List<BoardViews.Table> tables, List<Form> forms,
-                        List<Item> items) {
+                        List<Item> items, List<Tab> links) {
 
         public static Block of(String id, String title, String note) {
-            return new Block(id, title, note, List.of(), List.of(), List.of(), List.of());
+            return new Block(id, title, note, List.of(), List.of(), List.of(), List.of(), List.of());
         }
 
         public Block figures(List<BoardViews.Figure> figures) {
-            return new Block(id, title, note, figures, tables, forms, items);
+            return new Block(id, title, note, figures, tables, forms, items, links);
         }
 
         public Block tables(List<BoardViews.Table> tables) {
-            return new Block(id, title, note, figures, tables, forms, items);
+            return new Block(id, title, note, figures, tables, forms, items, links);
         }
 
         public Block forms(List<Form> forms) {
-            return new Block(id, title, note, figures, tables, forms, items);
+            return new Block(id, title, note, figures, tables, forms, items, links);
         }
 
         public Block items(List<Item> items) {
-            return new Block(id, title, note, figures, tables, forms, items);
+            return new Block(id, title, note, figures, tables, forms, items, links);
+        }
+
+        public Block links(List<Tab> links) {
+            return new Block(id, title, note, figures, tables, forms, items, links);
         }
     }
 
