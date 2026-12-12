@@ -62,6 +62,49 @@
         }
       }
     },
+    "/app-api/settings/{page}/{action}" : {
+      "post" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsAct",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SettingsAction"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsDone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/review/{id}/sentences" : {
       "post" : {
         "tags" : [ "app-api-review-controller" ],
@@ -1176,6 +1219,116 @@
         }
       }
     },
+    "/app-api/settings/projects" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsProjects",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/settings/projects/{id}" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsProject",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/settings/members" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsMembers",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/settings/brands" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsBrands",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/search" : {
       "get" : {
         "tags" : [ "app-api-search-controller" ],
@@ -2088,6 +2241,45 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "SettingsAction" : {
+        "type" : "object",
+        "properties" : {
+          "values" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "AppResponseSettingsDone" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SettingsDone"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "SettingsDone" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "next" : {
+            "type" : "string"
           }
         }
       },
@@ -4155,6 +4347,277 @@
           }
         }
       },
+      "AppResponseSettingsPage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SettingsPage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "OverviewCell" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "boolean"
+          },
+          "chip" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OverviewColumn" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "OverviewFigure" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OverviewTable" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "caption" : {
+            "type" : "string"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewColumn"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/OverviewCell"
+              }
+            }
+          },
+          "empty" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SettingsBlock" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "figures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          },
+          "tables" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewTable"
+            }
+          },
+          "forms" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsForm"
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsItem"
+            }
+          }
+        }
+      },
+      "SettingsChoice" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SettingsField" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "hint" : {
+            "type" : "string"
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "required" : {
+            "type" : "boolean"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsChoice"
+            }
+          }
+        }
+      },
+      "SettingsForm" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "submit" : {
+            "type" : "string"
+          },
+          "confirm" : {
+            "type" : "string"
+          },
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsField"
+            }
+          }
+        }
+      },
+      "SettingsItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "forms" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsForm"
+            }
+          }
+        }
+      },
+      "SettingsPage" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "intro" : {
+            "type" : "string"
+          },
+          "tabs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsTab"
+            }
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "projects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsChoice"
+            }
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsTab"
+            }
+          },
+          "blocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SettingsBlock"
+            }
+          }
+        }
+      },
+      "SettingsTab" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "current" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "AppResponseSearchResult" : {
         "type" : "object",
         "properties" : {
@@ -4829,23 +5292,6 @@
           }
         }
       },
-      "OverviewCell" : {
-        "type" : "object",
-        "properties" : {
-          "text" : {
-            "type" : "string"
-          },
-          "href" : {
-            "type" : "string"
-          },
-          "number" : {
-            "type" : "boolean"
-          },
-          "chip" : {
-            "type" : "string"
-          }
-        }
-      },
       "OverviewChart" : {
         "type" : "object",
         "properties" : {
@@ -4883,40 +5329,6 @@
           }
         }
       },
-      "OverviewColumn" : {
-        "type" : "object",
-        "properties" : {
-          "label" : {
-            "type" : "string"
-          },
-          "number" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "OverviewFigure" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : "string"
-          },
-          "href" : {
-            "type" : "string"
-          },
-          "severity" : {
-            "type" : "string"
-          },
-          "note" : {
-            "type" : "string"
-          }
-        }
-      },
       "OverviewSeries" : {
         "type" : "object",
         "properties" : {
@@ -4929,35 +5341,6 @@
               "type" : "integer",
               "format" : "int64"
             }
-          }
-        }
-      },
-      "OverviewTable" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "caption" : {
-            "type" : "string"
-          },
-          "columns" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/OverviewColumn"
-            }
-          },
-          "rows" : {
-            "type" : "array",
-            "items" : {
-              "type" : "array",
-              "items" : {
-                "$ref" : "#/components/schemas/OverviewCell"
-              }
-            }
-          },
-          "empty" : {
-            "type" : "string"
           }
         }
       },

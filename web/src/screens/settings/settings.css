@@ -1,0 +1,12 @@
+.files.settings { max-width: 64rem; }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.settings-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: 36rem; }
+.settings-form h3 { margin: 0; }
+.settings-field { display: grid; gap: var(--space-1); }
+.settings-field label { font-weight: 600; }
+.settings-field label:has(input[type="checkbox"]) { font-weight: 400; }
+.settings-items { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.settings-items > li { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.settings-items h3 { margin: 0; overflow-wrap: anywhere; }
+.settings-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.settings-actions .settings-form { grid-template-columns: repeat(auto-fit, minmax(10rem, max-content)); align-items: end; max-width: none; }

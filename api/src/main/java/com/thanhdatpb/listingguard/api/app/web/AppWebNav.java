@@ -241,7 +241,15 @@ public class AppWebNav {
             return null;
         }
         AppWebRoutes route = AppWebRoutes.forScreen(tab.item().code());
-        String href = route != null && route.enabled(environment) ? route.path() + ("all".equals(project) ? "" : "?project=" + project) : tab.href();
+        String scope = "all".equals(project) ? "" : "?project=" + project;
+        // the people and the brands of a project are pages of "Cài đặt · Dự án" under the screen of the projects
+        String page = switch (tab.item().code()) {
+            case "PROJECT_MEMBERS" -> "/members";
+            case "PROJECT_BRANDS" -> "/brands";
+            default -> null;
+        };
+        String href = route != null && route.enabled(environment) ? route.path() + scope
+                : page != null && AppWebRoutes.PROJECTS.enabled(environment) ? AppWebRoutes.PROJECTS.path() + page + scope : tab.href();
         return new Link(new Coded(tab.item().code(), messages.getMessage(key, null, tab.item().label(), viewer.locale())), href, tab.href());
     }
 

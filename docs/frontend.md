@@ -200,3 +200,14 @@ parts (`figures`, `tables`, `charts`) written by `ReportScreen` in the language 
 of a normal answer. `GET /app-api/overview/report.csv` is the CSV of the verdicts. The health summary is fifteen statements by itself, so the request
 costs seventeen with the sign-in: two over the budget of a screen, because the summary is the API's and stays as it is; the test pins that figure.
 The owner's menu entry "Báo cáo" opens this page.
+
+### Cài đặt · Dự án
+
+`/app/projects`, `/app/projects/members` and `/app/projects/brands` are the projects, the people of a project and its brands, read by `GET /app-api/settings/projects`,
+`/projects/{id}`, `/members` and `/brands` and changed by `POST /app-api/settings/{page}/{action}` with `{values}` (CSRF header as everywhere). `SettingsScreen` builds
+the whole page as a `SettingsPage` of blocks, tables and forms in the language of the viewer, from the same services as the Console (`ProjectService`, `ManagedScope`);
+a form is a description (fields of type text, select, checkbox or hidden, a button, a question to ask first for what cannot be taken back) and the React side
+(`screens/settings`) only draws it and sends the values. Who may do what stays in Java: only an OWNER or ADMIN opens the list of projects and creates one, a lead
+runs the people and the brands of their own project, anything else is 403 or 404. The refusal of a rule is a normal answer with an `error`. Nice classes, SKU patterns
+and the rule profile still lead to the Console until the next part of step 6.
+

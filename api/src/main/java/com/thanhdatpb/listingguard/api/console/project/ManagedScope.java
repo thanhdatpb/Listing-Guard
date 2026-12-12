@@ -14,13 +14,13 @@ import java.util.UUID;
  * project, its brands. The picker lists those projects; the one chosen (in the address, else the one the person left last time, else the first) is
  * the project of the page. A project that the person may not see at all is a 404 ({@link ProjectAccess#scope}); one they see and may not manage is not offered.
  */
-final class ManagedScope {
+public final class ManagedScope {
 
     private ManagedScope() {
     }
 
     /** @return the scope with exactly one project chosen, or empty when the person manages none */
-    static Optional<Scope> of(ProjectAccess rules, Actor actor, String requested, Operation operation) {
+    public static Optional<Scope> of(ProjectAccess rules, Actor actor, String requested, Operation operation) {
         Scope all = rules.scope(actor, requested);
         List<Project> mine = all.projects().stream().filter(project -> rules.can(actor, operation, project.id(), null)).toList();
         if (mine.isEmpty()) {
