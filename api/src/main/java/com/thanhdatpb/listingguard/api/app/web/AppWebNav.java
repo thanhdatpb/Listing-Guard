@@ -192,7 +192,7 @@ public class AppWebNav {
             // the trademark entry is the listings that have a trademark finding to look at, until the screen of the alerts is built (ADR-077)
             case TRADEMARK -> trademark(viewer, project);
             case PHRASES -> screens.open(viewer, ScreenId.PHRASES) ? quickCheck(viewer) : null;
-            case REPORT -> screens.open(viewer, ScreenId.REPORT) ? page(viewer, entry, "app.nav.companyreports", ScreenId.REPORT.path()) : null;
+            case REPORT -> screens.open(viewer, ScreenId.REPORT) ? report(viewer, entry) : null;
             default -> null;
         };
         if (link == null) {
@@ -229,8 +229,11 @@ public class AppWebNav {
         return new Link(new Coded(PHRASES, label), own ? AppWebRoutes.CHECK.path() : classic, classic);
     }
 
-    private Link page(Viewer viewer, String code, String key, String href) {
-        return new Link(new Coded(code, messages.getMessage(key, null, viewer.locale())), href, href);
+    /** The report of the company is a page of "Tổng quan" (ADR-084) when that screen is on; the console report otherwise. */
+    private Link report(Viewer viewer, String code) {
+        String classic = ScreenId.REPORT.path();
+        String href = AppWebRoutes.OVERVIEW.enabled(environment) ? AppWebRoutes.OVERVIEW.path() + "/report" : classic;
+        return new Link(new Coded(code, messages.getMessage("app.nav.companyreports", null, viewer.locale())), href, classic);
     }
 
     private Link link(Viewer viewer, AppNav.Tab tab, String project, String key) {

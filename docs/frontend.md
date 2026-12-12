@@ -188,3 +188,15 @@ header, the period from `?days=` (7, 30 or 90). "In hoặc lưu PDF" prints the 
 manager: printed, it adds the table of one row per project and drops the header and the controls. The charts are small SVG drawings with their
 numbers in a table under each. A number that opens a filtered list of listings or the work queue still leads to the Console until step 7
 builds those filters.
+
+### Báo cáo
+
+`/app/overview/report` is the report of the company, for whoever the pilot rule lets open the Console's "Report" and "Statistics" pages (every account
+while the pilot is off, an ADMIN with it on). It is two requests so that no one request carries the whole report: `GET /app-api/overview/report?from&to&marketplace`
+is the API's own health summary (`HealthReportService`, the numbers of `GET /api/v1/reports/summary`: the figures, the packs, the weeks with a chart, the
+rules and marks, the verdicts, the re-audits and the versions), and `GET /app-api/overview/report/verdicts` is the statistics of the verdicts per rule and per
+reviewer (`FeedbackStatsService`) with the use of the rewrite and the phrase screening of each week when those features are on. Both answer with finished
+parts (`figures`, `tables`, `charts`) written by `ReportScreen` in the language of the viewer; a period or a marketplace that cannot be used is an `error`
+of a normal answer. `GET /app-api/overview/report.csv` is the CSV of the verdicts. The health summary is fifteen statements by itself, so the request
+costs seventeen with the sign-in: two over the budget of a screen, because the summary is the API's and stays as it is; the test pins that figure.
+The owner's menu entry "Báo cáo công ty" opens this page.

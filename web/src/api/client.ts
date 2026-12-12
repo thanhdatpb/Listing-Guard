@@ -45,6 +45,8 @@ export type OverviewView = components['schemas']['OverviewView'];
 export type OverviewFigure = components['schemas']['OverviewFigure'];
 export type OverviewTable = components['schemas']['OverviewTable'];
 export type OverviewChart = components['schemas']['OverviewChart'];
+export type OverviewReport = components['schemas']['OverviewReport'];
+export type OverviewReportSection = components['schemas']['OverviewReportSection'];
 
 export class ApiError extends Error {
   /**

@@ -28,7 +28,7 @@ public class PhraseConsoleMetrics {
         this.jdbc = jdbc;
     }
 
-    List<Week> weeks(UUID client, ReportQuery query) {
+    public List<Week> weeks(UUID client, ReportQuery query) {
         String marketplace = query.marketplace();
         return jdbc.query("""
                 SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date AS week, count(*) AS runs,
@@ -42,7 +42,7 @@ public class PhraseConsoleMetrics {
                 marketplace == null ? new Object[]{client, start(query), end(query)} : new Object[]{client, start(query), end(query), marketplace});
     }
 
-    static void appendCsv(StringBuilder csv, ConsoleMessages messages, List<Week> weeks) {
+    public static void appendCsv(StringBuilder csv, ConsoleMessages messages, List<Week> weeks) {
         StatsCsv.line(csv, messages.get("phrase.stats.heading"));
         StatsCsv.line(csv, messages.get("phrase.stats.week"), messages.get("phrase.stats.runs"), messages.get("phrase.stats.submitted"),
                 messages.get("phrase.verdict.BLOCK"), messages.get("phrase.verdict.REVIEW"), messages.get("phrase.verdict.CLEAR"));

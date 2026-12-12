@@ -77,4 +77,51 @@ class AppOverviewIntegrationTest extends DashboardBase {
         assertThat(one.path("board").path("portfolio").asBoolean()).isFalse();
         assertThat(one.path("board").path("breakdown").size()).isGreaterThanOrEqualTo(2);
     }
+
+    @Test
+    void theReportCarriesTheHealthNumbersAndTheVerdictsOfThePeriodWithinTheBudgets() throws Exception {
+        var w = world();
+        nextRequest();
+        var counted = QueryCounter.count(() -> mvc.perform(get("/app-api/overview/report?lang=en").with(signedIn(userOf(w.lead())))).andReturn().getResponse());
+        // the API's own summary runs fifteen statements by itself (a week of each pack, the top lists, the verdicts and the re-audits) and the sign-in two more
+        assertThat(counted.count()).as(counted.describe()).isLessThanOrEqualTo(17);
+        MockHttpServletResponse response = counted.result();
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentAsByteArray().length).isLessThan(150_000);
+        JsonNode data = json.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("data");
+        assertThat(data.path("error").isNull()).isTrue();
+        assertThat(java.time.LocalDate.parse(data.path("from").asText())).isNotNull();
+        assertThat(data.path("marketplaces").get(0).path("label").asText()).isEqualTo("All");
+        List<String> ids = new java.util.ArrayList<>();
+        data.path("sections").forEach(section -> ids.add(section.path("id").asText()));
+        assertThat(ids).contains("figures", "packs", "by-week", "listing-rules", "trademark-risk", "feedback", "reaudit", "versions");
+        assertThat(data.path("sections").get(0).path("figures").size()).isEqualTo(6);
+        assertThat(data.path("csv").asText()).startsWith("/app-api/overview/report.csv?from=" + data.path("from").asText());
+
+        nextRequest();
+        var verdicts = QueryCounter.count(() -> mvc.perform(get("/app-api/overview/report/verdicts?lang=en").with(signedIn(userOf(w.lead())))).andReturn().getResponse());
+        assertThat(verdicts.count()).as(verdicts.describe()).isLessThanOrEqualTo(15);
+        JsonNode second = json.readTree(verdicts.result().getContentAsString(StandardCharsets.UTF_8)).path("data");
+        List<String> more = new java.util.ArrayList<>();
+        second.path("sections").forEach(section -> more.add(section.path("id").asText()));
+        assertThat(more).contains("stats-totals", "stats-rules", "stats-reviewers");
+        assertThat(second.path("from").asText()).isEqualTo(data.path("from").asText());
+    }
+
+    @Test
+    void aPeriodThatCannotBeUsedIsAnErrorOfTheAnswerAndTheCsvOfItAReasonAsText() throws Exception {
+        var w = world();
+        JsonNode refused = board(w.lead(), "/app-api/overview/report?lang=en&from=2026-11-08&to=2026-11-02");
+        assertThat(refused.path("error").asText()).isEqualTo("from must not be after to.");
+        assertThat(refused.path("sections").size()).isZero();
+        assertThat(refused.path("from").asText()).isEqualTo("2026-11-08");
+        MockHttpServletResponse csv = call(w.lead(), "/app-api/overview/report.csv?lang=en&from=2026-11-08&to=2026-11-02");
+        assertThat(csv.getStatus()).isEqualTo(400);
+        assertThat(csv.getContentType()).startsWith("text/plain");
+        MockHttpServletResponse file = call(w.lead(), "/app-api/overview/report.csv?lang=en&from=2026-11-02&to=2026-11-08");
+        assertThat(file.getStatus()).isEqualTo(200);
+        assertThat(file.getContentType()).startsWith("text/csv");
+        assertThat(file.getHeader("Content-Disposition")).contains("listing-guard-feedback-2026-11-02-2026-11-08.csv");
+        assertThat(file.getContentAsString(StandardCharsets.UTF_8)).startsWith(String.valueOf((char) 0xFEFF));
+    }
 }
