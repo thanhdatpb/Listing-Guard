@@ -72,7 +72,7 @@ export default function Posted({ t, csrf }: { t: Translate; csrf: string }) {
           <table className="files-cards" aria-label={t('app.export.tab.posted')}>
             <thead><tr><th scope="col">{t('app.export.listing')}</th><th scope="col">{t('app.export.status')}</th><th scope="col">{t('app.export.posted.updated')}</th><th scope="col">{t('app.listings.col.action')}</th></tr></thead>
             <tbody>{data.rows.map(row => <tr key={row.id}>
-              <th scope="row"><a href={'/console/workspace/listings/' + row.id}>{row.sku}</a><span className="block font-normal">{row.title}</span></th>
+              <th scope="row"><a href={'/app/listings/' + row.id}>{row.sku}</a><span className="block font-normal">{row.title}</span></th>
               <td data-label={t('app.export.status')}>{row.status}</td>
               <td data-label={t('app.export.posted.updated')}>{row.updated}</td>
               <td data-label={t('app.listings.col.action')}>{row.action && <button type="button" className={button} disabled={mark.isPending}

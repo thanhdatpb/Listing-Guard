@@ -51,7 +51,7 @@
         "live" : true,
         "hint" : "Bỏ hoặc đổi \"Demomark\" trong Tiêu đề",
         "rootId" : "00000000-0000-4000-8000-0000000d0001",
-        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000d0001",
+        "href" : "/app/listings/00000000-0000-4000-8000-0000000d0001",
         "asked" : false,
         "canReport" : true
       }, {
@@ -68,7 +68,7 @@
         "live" : false,
         "hint" : "Bỏ hoặc đổi \"Demomark\" trong Bullet 1",
         "rootId" : "00000000-0000-4000-8000-0000000d0002",
-        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000d0002",
+        "href" : "/app/listings/00000000-0000-4000-8000-0000000d0002",
         "asked" : false,
         "canReport" : true
       } ],
@@ -106,7 +106,7 @@
         "live" : false,
         "hint" : "Bỏ hoặc đổi \"Othermark\" trong Tiêu đề",
         "rootId" : "00000000-0000-4000-8000-0000000d0002",
-        "href" : "/console/workspace/families/00000000-0000-4000-8000-0000000d0002",
+        "href" : "/app/listings/00000000-0000-4000-8000-0000000d0002",
         "asked" : false,
         "canReport" : true
       } ],

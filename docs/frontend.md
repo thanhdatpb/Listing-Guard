@@ -76,6 +76,16 @@ Tìm nhanh của khung (Ctrl/Cmd+K) đề xuất các trang trong menu của ng�
 5,5 KB CSS gzip. Để giữ trong 120 KB, `ActionButton`, `Tabs` và ô chọn của `IndexTable` là phần tử gốc (`<button>`, `role="tab"`, `<input type="checkbox">`);
 React Aria chỉ vào Dialog, Menu, DropZone và VariantGrid. Màn mới không nhập `react-aria-components` trên đường mở đầu của khung hoặc của Listing.
 
+### Trang một listing hoặc một bộ
+
+Bước 7a của kế hoạch "chỉ còn /app": `/app/listings/{id}` (`ListingScreen`, `GET /app-api/listings/{id}` và `/findings/{rowId}`) là trang **đọc** của
+Sửa listing. Mọi liên kết từ danh sách, Duyệt, Trademark và Xuất file đã trỏ vào đây. Id của một biến thể đổi địa chỉ sang bộ của nó, kèm `?row=<id>`.
+Một bộ (`SET`) là lưới hàng × cột; một listing đứng một mình (Etsy, không biến thể) là danh sách trường (`SINGLE`) với mọi trường của mẫu. Cả hai lấy
+từ cùng `FamilyPageViews` của Console, nên quy tắc cột, cổng "đã mở" và mã kiểm giữ nguyên. Chữ rủi ro theo ADR-094: "Cần sửa ngay", "Nên xem", "Ổn" chỉ khi
+mọi hàng đã kiểm đủ; chưa kiểm hoặc kiểm một phần không bao giờ là "Ổn". Phát hiện của một hàng đọc khi mở hàng đó; nếu chữ đã đổi sau lần kiểm, trả `stale`
+chứ không trả danh sách rỗng. Chưa chuyển: sửa và lưu, lịch sử, ảnh, thao tác lưới, trạng thái/chủ, tùy biến, thêm biến thể, tạo mới, nhân bản, sửa hàng loạt;
+trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
+
 ## Màn Trademark và Kiểm nhanh
 
 [ADR-086](adr/ADR-086-trademark-by-mark-and-quick-check.md): `/app/trademark` (`GET /app-api/trademark`, cùng `/export`, `/report`, `/email`) và `/app/check`

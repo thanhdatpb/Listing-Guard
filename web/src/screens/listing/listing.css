@@ -1,0 +1,54 @@
+/* "Sửa listing": one listing or one set, read. Loaded with this screen, not with the shell. */
+.files.listing { max-width: none; }
+.listing-head { display: grid; gap: 4px; }
+.listing-head p { margin: 0; }
+.listing-chip {
+  display: inline-block;
+  margin: 0 4px 0 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--surface-0);
+}
+/* the risk words: a colour is never the only sign, the word is always there */
+.listing-chip[data-risk="FIX"], .listing-chip[data-severity="severe"] { background: var(--danger-subtle); color: var(--danger); border-color: transparent; }
+.listing-chip[data-risk="WATCH"], .listing-chip[data-severity="caution"] { background: var(--warning-subtle); color: var(--warning); border-color: transparent; }
+.listing-chip[data-risk="OK"] { background: var(--success-subtle); color: var(--success); border-color: transparent; }
+
+.listing-rules, .listing-findings ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.listing-rule { display: block; width: 100%; padding: var(--space-2); text-align: left; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-0); color: var(--ink); }
+.listing-rule[aria-pressed="true"] { border-color: var(--brand); outline: 1px solid var(--brand); }
+.listing-link { padding: 0; color: var(--brand-text); text-decoration: underline; background: none; border: 0; min-height: 24px; }
+.listing-suggestion { display: block; margin-top: 2px; color: var(--ink-muted); }
+.listing-findings li { padding: var(--space-2) 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.listing-findings h3 { margin: var(--space-2) 0 4px; font-size: 14px; }
+
+.listing-grid .files-scroll { max-height: 70vh; overflow: auto; }
+.listing-grid table { width: max-content; min-width: 100%; }
+.listing-grid :is(th, td) { max-width: 22rem; min-width: 9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.listing-grid .listing-long { min-width: 18rem; }
+.listing-grid th[scope="row"] { position: sticky; left: 0; background: var(--surface-1); z-index: 1; }
+.listing-grid th[scope="row"] > * { display: block; width: fit-content; }
+.listing-sku { font-weight: 600; }
+.listing-row-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.listing-grid tr[data-focus] > * { background: var(--surface-0); }
+
+/* what the checks found in a cell: a word on hover and an outline, the colour is the second sign */
+[data-mark="severe"] { box-shadow: inset 0 0 0 2px var(--danger); }
+[data-mark="caution"] { box-shadow: inset 0 0 0 2px var(--warning); }
+[data-mark="note"] { box-shadow: inset 0 0 0 1px var(--border); }
+.listing mark { color: inherit; background: var(--warning-subtle); text-decoration: underline wavy; }
+.listing mark[data-severity="severe"] { background: var(--danger-subtle); }
+[data-outlined] { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.listing-fields { margin: 0; display: grid; gap: var(--space-3); }
+.listing-fields > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: var(--space-2); }
+.listing-fields dt { color: var(--ink-muted); font-size: 13px; }
+.listing-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (min-width: 900px) {
+  .listing-fields > div { grid-template-columns: 14rem minmax(0, 1fr); gap: var(--space-3); }
+}

@@ -1,0 +1,250 @@
+package com.thanhdatpb.listingguard.api.app.listings;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Can;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Cell;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Column;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Finding;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.FindingGroup;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Findings;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Gate;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.GateLine;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Head;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Header;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Links;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Risk;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Row;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Rule;
+import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
+import com.thanhdatpb.listingguard.api.console.ConsoleDates;
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.FamilyPageViews;
+import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
+import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
+import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyModels.Family;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyService;
+import com.thanhdatpb.listingguard.api.workspace.page.DraftChecker;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Service;
+
+/**
+ * The page of one listing or one set, "Sửa listing" (ADR-094, step 7), read: the rows of its grid with what the checks say of each cell, the summary of the
+ * findings by rule, the gate and what the person may do. It is the page of the Console that was the family's (ADR-069) for a set and, with every field shown,
+ * for a listing that stands alone (ADR-068), made as one view model: {@link FamilyPageViews} reads the grid in batches whatever the number of children, so
+ * the page stays within the statements of ADR-065, and {@link WorkspaceAccess} decides what the person may do. Nothing is written.
+ */
+@Service
+@ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.families.enabled:false} && ${listing-guard.workspace.listing-page.enabled:false}")
+public class ListingPageScreen {
+
+    private static final Pattern CELL = Pattern.compile("c-(\\d+)-(\\d+)");
+    private static final List<String> WORST_FIRST = List.of("FIX", "WATCH", "PARTIAL", "NONE", "OK");
+
+    private final WorkspaceAccess access;
+    private final FamilyService families;
+    private final FamilyPageViews views;
+    private final WorkspaceListings listings;
+    private final ListingStatusService statusService;
+    private final ObjectProvider<AuditStore> audits;
+    private final ObjectProvider<WorkspaceAuditViews> auditViews;
+    private final ObjectProvider<DraftChecker> checker;
+    private final ConsoleMessages messages;
+    private final Environment environment;
+
+    ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
+                      ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
+                      ConsoleMessages messages, Environment environment) {
+        this.access = access;
+        this.families = families;
+        this.views = views;
+        this.listings = listings;
+        this.statusService = statusService;
+        this.audits = audits;
+        this.auditViews = auditViews;
+        this.checker = checker;
+        this.messages = messages;
+        this.environment = environment;
+    }
+
+    /** The set a listing is in, or the listing that stands alone as a set of one: what the page is made of. */
+    private record Found(Actor actor, Listing listing, SellerAccount account, Family family) {
+
+        boolean single() {
+            return family.children().isEmpty();
+        }
+    }
+
+    private Optional<Found> find(Viewer viewer, UUID id) {
+        Actor actor = viewer.actor();
+        Optional<Listing> listing = access.listing(actor, id);
+        if (listing.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<SellerAccount> account = access.account(actor, listing.get().accountId());
+        if (account.isEmpty()) {
+            return Optional.empty();
+        }
+        Family family = families.familyOf(actor, listing.get())
+                .orElseGet(() -> new Family(listing.get().accountId(), listing.get().sku(), listing.get(), List.of()));
+        return Optional.of(new Found(actor, listing.get(), account.get(), family));
+    }
+
+    /** The page of the set the listing is in, or of the listing itself; empty for a listing the person may not see. */
+    public Optional<ListingPageView> page(Viewer viewer, UUID id) {
+        return find(viewer, id).map(this::page);
+    }
+
+    private ListingPageView page(Found found) {
+        Actor actor = found.actor();
+        Family family = found.family();
+        Listing head = family.parent() != null ? family.parent() : family.children().get(0);
+        UUID rootId = family.rootId();
+        String focus = found.listing().id().equals(rootId) ? null : found.listing().id().toString();
+        FamilyPageViews.Page page = views.build(actor, family, found.account(), FamilyPageViews.Typed.none(), Map.of(), focus);
+        List<Row> rows = page.rows().stream().map(this::row).toList();
+        List<Column> columns = page.cols().stream().map(col -> new Column(col.key(), col.header(), col.targetLabel(), col.longText(), col.extra(), col.required(),
+                col.requiredTip(), col.listValues())).toList();
+        Instant updated = family.members().stream().map(Listing::updatedAt).max(Comparator.naturalOrder()).orElse(head.updatedAt());
+        UUID owner = family.parent() == null ? null : family.parent().ownerAccountId();
+        Header header = new Header(found.account().name(), messages.get("workspace.marketplace." + found.account().marketplace().name().toLowerCase(Locale.ROOT)),
+                page.projectName(), found.account().brand(), ListingLabels.status(messages, head.status()), page.ownerEmail(), owner == null ? null : owner.toString(),
+                ConsoleDates.dateTime(messages, updated), lastChange(actor, family, page.emails()), page.divergent() > 0);
+        Gate gate = new Gate(page.gateActive(), page.gate().stream().map(line -> new GateLine(line.id().toString(), line.sku(), line.reasons(), line.opened(),
+                line.reason())).toList());
+        FamilyPageViews.Head counts = page.head();
+        Listing parent = family.parent();
+        boolean mayStatus = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId());
+        Can can = new Can(page.anyEditable(), mayStatus, access.canChangeOwner(actor, found.account().id()), access.canOpenGate(actor, found.account().id()),
+                access.can(actor, Operation.IMPORT, found.account().id(), null), access.can(actor, Operation.EXPORT, found.account().id(), owner),
+                page.anyEditable() && checker.getIfAvailable() != null && page.auditOn());
+        String classic = found.single() ? "/console/workspace/listings/" + rootId : "/console/workspace/families/" + rootId;
+        Links links = new Links(AppWebRoutes.LISTINGS.path(), classic, exportAddress());
+        return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),
+                parent == null ? head.title() : parent.title(), header, whole(rows), gate,
+                new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked()), columns, rows,
+                page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
+                        rule.template())).toList(), can, focus, links);
+    }
+
+    private Row row(FamilyPageViews.GridRow row) {
+        List<Cell> cells = row.cells().stream().map(cell -> new Cell(cell.name(), cell.value(), cell.mark(), cell.markLabel())).toList();
+        List<String> rules = row.rules().isBlank() ? List.of() : List.of(row.rules().split(" "));
+        ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
+        return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
+                row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), rules, cells,
+                row.findingsHref() != null);
+    }
+
+    private String exportAddress() {
+        return AppWebRoutes.EXPORT.enabled(environment) ? AppWebRoutes.EXPORT.path() + "/sets" : "/console/workspace/families/export";
+    }
+
+    // ------------------------------------------------------------------ what the checks say
+
+    /** A check state in the words of the product. Only a full check is "Ổn": what was not fully checked or not checked at all never is. */
+    private Risk risk(String audit) {
+        String code = switch (audit) {
+            case "clean" -> "OK";
+            case "warning" -> "WATCH";
+            case "error", "new_risk" -> "FIX";
+            case "incomplete" -> "PARTIAL";
+            default -> "NONE";
+        };
+        return new Risk(code, messages.get("app.listing.risk." + code.toLowerCase(Locale.ROOT)));
+    }
+
+    /** The state of the whole page: the worst of its rows, so that one row not checked keeps the page from being "Ổn". */
+    private Risk whole(List<Row> rows) {
+        String code = rows.stream().map(row -> row.risk().code()).min(Comparator.comparingInt(WORST_FIRST::indexOf)).orElse("NONE");
+        return new Risk(code, messages.get("app.listing.risk." + code.toLowerCase(Locale.ROOT)));
+    }
+
+    private String lastChange(Actor actor, Family family, Map<UUID, String> emails) {
+        Optional<WorkspaceListings.LastChange> last = listings.lastChange(actor.clientId(), family.members().stream().map(Listing::id).toList());
+        if (last.isEmpty()) {
+            return null;
+        }
+        String when = ConsoleDates.dateTime(messages, last.get().changedAt());
+        String who = last.get().changedBy() == null ? null : emails.get(last.get().changedBy());
+        return who == null ? messages.get("workspace.last.change.time", when) : messages.get("workspace.last.change", who, when);
+    }
+
+    /**
+     * The findings of one row, from its stored result: a result of the text the row has now. A row never checked, or changed since, has none and the answer says
+     * so ({@code stale}), never an empty list that reads as "nothing found". Empty for a row that is not in the set.
+     */
+    public Optional<Findings> findings(Viewer viewer, UUID id, UUID rowId) {
+        Optional<Found> found = find(viewer, id);
+        AuditStore store = audits.getIfAvailable();
+        WorkspaceAuditViews audit = auditViews.getIfAvailable();
+        if (found.isEmpty() || store == null || audit == null) {
+            return Optional.empty();
+        }
+        Actor actor = found.get().actor();
+        Family family = found.get().family();
+        Listing listing = family.members().stream().filter(member -> member.id().equals(rowId)).findFirst().orElse(null);
+        if (listing == null) {
+            return Optional.empty();
+        }
+        Optional<AuditStore.AuditAndFindings> read = store.auditAndFindings(actor.clientId(), rowId);
+        if (read.isEmpty() || !read.get().audit().inputHash().equals(statusService.inputHash(actor.clientId(), listing))) {
+            return Optional.of(new Findings(risk("none"), null, read.isPresent(), false, 0, List.of()));
+        }
+        FamilyPageViews.Shown shown = views.shown(actor, family, found.get().account());
+        int index = family.members().indexOf(listing);
+        RuleProfiles.View profile = audit.profileOf(actor.clientId(), found.get().account());
+        StoredAudit stored = read.get().audit();
+        FindingsPanel panel = audit.panel(listing, found.get().account(), stored.inputHash(), read.get().findings(),
+                FamilyPageViews.bindingsFor(index, listing, shown.shown(), Map.of(), shown.template()), profile, false, false,
+                ConsoleDates.dateTime(messages, stored.auditedAt()), audit.state(stored.state()), stored.trademarkRan());
+        List<FindingGroup> groups = new ArrayList<>();
+        for (FindingsPanel.Group group : panel.groups()) {
+            String column = columnOf(group.inputId(), shown);
+            List<Finding> items = group.entries().stream().map(entry -> {
+                FindingsPanel.Item item = entry.primary();
+                return new Finding(item.severity(), item.levelLabel(), item.message(), item.suggestion(), item.mark(), item.sourceLabel(), item.ruleId(),
+                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged());
+            }).toList();
+            groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
+        }
+        return Optional.of(new Findings(risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt(), false, panel.trademarkRan(), panel.total(),
+                groups));
+    }
+
+    /** The key of the column an input of the grid is in: the id of a cell is {@code c-<row>-<column>}. */
+    private static String columnOf(String inputId, FamilyPageViews.Shown shown) {
+        if (inputId == null) {
+            return null;
+        }
+        Matcher matcher = CELL.matcher(inputId);
+        if (!matcher.matches()) {
+            return null;
+        }
+        int column = Integer.parseInt(matcher.group(2));
+        return column < shown.shown().size() ? shown.shown().get(column).key() : null;
+    }
+}

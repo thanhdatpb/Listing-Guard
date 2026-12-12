@@ -118,7 +118,7 @@ class AppReviewIntegrationTest extends ReviewBase {
         assertThat(set.path("columns").findValuesAsText("key")).contains("item_name").doesNotContain("product_description");
         assertThat(set.path("grid").findValuesAsText("before")).contains("Plain mug Blue S1");
         assertThat(set.path("grid").findValuesAsText("value")).contains("Plain mug with a better title");
-        assertThat(set.path("setHref").asText()).isEqualTo("/console/workspace/families/" + s.parent().id());
+        assertThat(set.path("setHref").asText()).isEqualTo("/app/listings/" + s.parent().id());
         assertThat(data(s.w().reviewer(), get(path(s)).param("all", "true")).path("columns").findValuesAsText("key")).contains("product_description");
         // any row of the set names the page of the set
         assertThat(data(s.w().reviewer(), get("/app-api/review/" + s.child(1).id())).path("id").asText()).isEqualTo(s.parent().id().toString());
