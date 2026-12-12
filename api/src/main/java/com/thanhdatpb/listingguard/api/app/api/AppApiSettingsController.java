@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.app.settings.SettingsAudit;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsRules;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsScreen;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsKeys;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsWatchlist;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
@@ -51,16 +52,26 @@ class AppApiSettingsController {
     private final ObjectProvider<SettingsAccounts> accountScreens;
     private final ObjectProvider<SettingsAudit> auditScreens;
     private final ObjectProvider<SettingsWatchlist> watchlistScreens;
+    private final ObjectProvider<SettingsKeys> keyScreens;
 
     AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens,
                              ObjectProvider<SettingsAccounts> accountScreens, ObjectProvider<SettingsAudit> auditScreens,
-                             ObjectProvider<SettingsWatchlist> watchlistScreens) {
+                             ObjectProvider<SettingsWatchlist> watchlistScreens, ObjectProvider<SettingsKeys> keyScreens) {
         this.support = support;
         this.screens = screens;
         this.ruleScreens = ruleScreens;
         this.accountScreens = accountScreens;
         this.auditScreens = auditScreens;
         this.watchlistScreens = watchlistScreens;
+        this.keyScreens = keyScreens;
+    }
+
+    private SettingsKeys keys() {
+        SettingsKeys keys = keyScreens.getIfAvailable();
+        if (keys == null) {
+            throw support.missing();
+        }
+        return keys;
     }
 
     private SettingsAudit audit() {
@@ -181,6 +192,13 @@ class AppApiSettingsController {
         return support.ok(audit().page(viewer, project).orElseThrow(support::missing), request);
     }
 
+    @GetMapping(path = "/keys", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsKeys(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(keys().page(viewer).orElseThrow(support::missing), request);
+    }
+
     @GetMapping(path = "/watchlist", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<SettingsViews.Page>> settingsWatchlist(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                       @RequestParam(required = false) String project, @RequestParam(required = false) String edit,
@@ -249,7 +267,8 @@ class AppApiSettingsController {
         SettingsViews.Done done = SettingsRules.handles(page) ? rules().act(viewer, page, action, values)
                 : SettingsAccounts.handles(page) ? accounts().act(viewer, page, action, values)
                 : SettingsAudit.handles(page) ? audit().act(viewer, action, values)
-                : SettingsWatchlist.handles(page) ? watchlist().act(viewer, action, values) : screen.act(viewer, page, action, values);
+                : SettingsWatchlist.handles(page) ? watchlist().act(viewer, action, values)
+                : SettingsKeys.handles(page) ? keys().act(viewer, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();
         }

@@ -39,6 +39,29 @@ function TextBox({ item, id, value, change, t, hint }: { item: SettingsField; id
   </div>;
 }
 
+/** A value shown once: read-only, selected on focus, with a button that copies it; where the browser will not copy, the person is told to select it. */
+function Secret({ item, id, t, hint }: { item: SettingsField; id: string; t: Translate; hint?: string }) {
+  const [state, setState] = useState<'' | 'copied' | 'failed'>('');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(item.value ?? '');
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+  };
+  return <div className="settings-field">
+    <label htmlFor={id}>{item.label}</label>
+    <div className="settings-secret">
+      <input id={id} className={field} type="text" value={item.value ?? ''} readOnly autoComplete="off" spellCheck={false} aria-describedby={hint}
+        onFocus={event => event.target.select()} />
+      <button type="button" className={button} onClick={() => { void copy(); }}>{t('app.settings.copy')}</button>
+    </div>
+    {item.hint && <p id={hint} className="files-note">{item.hint}</p>}
+    <p className="files-note" role="status" aria-live="polite">{state === 'copied' ? t('app.settings.copied') : state === 'failed' ? t('app.settings.copy.failed') : ''}</p>
+  </div>;
+}
+
 function Control({ item, id, value, change, t }: { item: SettingsField; id: string; value: string; change: (value: string) => void; t: Translate }) {
   if (item.type === 'hidden') return null;
   const hint = item.hint ? id + '-hint' : undefined;
@@ -48,6 +71,7 @@ function Control({ item, id, value, change, t }: { item: SettingsField; id: stri
       {item.hint && <p id={hint} className="files-note">{item.hint}</p>}
     </div>;
   }
+  if (item.type === 'secret') return <Secret item={item} id={id} t={t} hint={hint} />;
   if (item.type === 'textarea' || item.type === 'textfile') {
     return <TextBox item={item} id={id} value={value} change={change} t={t} hint={hint} />;
   }
@@ -75,14 +99,14 @@ export function SettingsFormView({ form, busy, send, t }: { form: SettingsForm; 
     if (form.confirm) setAsking(true);
     else send(form, values);
   };
-  return <form className="settings-form" onSubmit={submit} aria-label={form.title ?? form.submit}>
+  return <form className="settings-form" onSubmit={submit} aria-label={form.title ?? (form.submit || form.fields[0]?.label)}>
     {form.title && form.fields.some(item => item.type !== 'hidden') && <h3>{form.title}</h3>}
     {form.fields.map(item => <Control key={item.name} item={item} id={form.id + '-' + item.name} value={values[item.name] ?? ''}
       change={value => setValues(current => ({ ...current, [item.name]: value }))} t={t} />)}
-    <div className="settings-actions">
-      <button type="submit" className={button} disabled={busy}>{form.submit}</button>
+    {(form.submit || form.alt) && <div className="settings-actions">
+      {form.submit && <button type="submit" className={button} disabled={busy}>{form.submit}</button>}
       {form.alt && <button type="button" className={button} disabled={busy} onClick={() => send({ ...form, action: form.alt ?? form.action }, values)}>{form.altLabel}</button>}
-    </div>
+    </div>}
     {asking && <ConfirmDialog title={form.submit} detail={form.confirm ?? ''} confirm={form.submit} cancel={t('app.settings.cancel')}
       onConfirm={() => { setAsking(false); send(form, values); }} onCancel={() => setAsking(false)} danger />}
   </form>;

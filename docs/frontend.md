@@ -240,3 +240,11 @@ file, read as strict UTF-8 in the browser (a file that is not says so). A field 
 too. Not ported: the "seen" mark of a listing's new risks (it belongs to the listing page, step 7), the lists of listings by state that the counts open (they stay the
 Console's until the list of `/app` has those filters, step 7) and the impact preview of a new mark on the work queue (step 7).
 
+The last page of "Cài đặt" is the API keys with the plan (`SettingsKeys`), at `/app/projects/keys`; the admin menu's "API keys" entry leads to it. `GET /app-api/settings/keys`
+lists the active keys of the client by id, label, creation and last use (never by secret), each with a revoke form that asks first, the form that makes another (a label of at
+most 100 characters without control characters; the form is replaced by a sentence at the limit of active keys and for the demo workspace) and, where plans are on, the plan, the
+use of the month, the quota, what remains and when it resets. Who may open it is `ScreenAccess` for `API_KEYS`. A key is made through `ClientProvisioning`, so it is the key the
+admin job makes, with the same audit lines and limit. The secret is in the answer of `keys/create` and nowhere else: the answer carries it in a field of the new type `secret`
+(read-only, with a button that copies it), is `no-store`, and the screen forgets it with the next action; reading the page again lists the key by its id. A key of another client
+is a 404. The plan and use were a card of the Console's home; they are here and not on the overview because only the people who hold keys read them.
+
