@@ -403,6 +403,8 @@ public class SettingsScreen {
         addTab(tabs, viewer, ScreenId.PROJECT_BRANDS, PROJECTS + "/brands", current);
         addTab(tabs, viewer, ScreenId.ACCOUNTS, PROJECTS + "/accounts", current);
         addTab(tabs, viewer, ScreenId.RULE_PROFILE, PROJECTS + "/rules", current);
+        addTab(tabs, viewer, ScreenId.WATCHLIST, PROJECTS + "/watchlist", current);
+        addTab(tabs, viewer, ScreenId.AUDIT, PROJECTS + "/audit", current);
         return tabs;
     }
 

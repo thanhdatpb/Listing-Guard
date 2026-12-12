@@ -18,7 +18,8 @@ public final class SettingsViews {
     }
 
     /**
-     * One thing a form sends. {@code type} is {@code text}, {@code select}, {@code checkbox} or {@code hidden}; a checkbox is sent as {@code "true"} or
+     * One thing a form sends. {@code type} is {@code text}, {@code textarea}, {@code textfile} (a text area that can also be filled from a file), {@code select}, {@code checkbox} or
+     * {@code hidden}; a checkbox is sent as {@code "true"} or
      * {@code "false"}; {@code max} is 0 when there is no limit.
      */
     @Schema(name = "SettingsField")
@@ -30,6 +31,14 @@ public final class SettingsViews {
 
         public static Field text(String name, String label, String value, String hint, int max, boolean required) {
             return new Field(name, "text", label, value, hint, max, required, List.of());
+        }
+
+        public static Field textarea(String name, String label, String value, String hint, int max, boolean required) {
+            return new Field(name, "textarea", label, value, hint, max, required, List.of());
+        }
+
+        public static Field textfile(String name, String label, String value, String hint, int max, boolean required) {
+            return new Field(name, "textfile", label, value, hint, max, required, List.of());
         }
 
         public static Field select(String name, String label, String value, String hint, List<Choice> options) {
@@ -98,17 +107,33 @@ public final class SettingsViews {
      * @param project  the project the page works on, or null for a page that works on none
      * @param projects the projects the reader may choose between, or empty when there is no choice
      * @param links    other pages that belong to what is shown (the pages of a project), apart from the tabs
+     * @param refresh  seconds after which the page is read again while something on it is still working (a background audit), 0 for none
      */
     @Schema(name = "SettingsPage")
-    public record Page(String title, String intro, List<Tab> tabs, String project, List<Choice> projects, List<Tab> links, List<Block> blocks) {
+    public record Page(String title, String intro, List<Tab> tabs, String project, List<Choice> projects, List<Tab> links, List<Block> blocks, int refresh) {
+
+        public Page(String title, String intro, List<Tab> tabs, String project, List<Choice> projects, List<Tab> links, List<Block> blocks) {
+            this(title, intro, tabs, project, projects, links, blocks, 0);
+        }
     }
 
-    /** What an action did. {@code status} is {@code ok} or {@code error}; {@code next} is an address of the app to open afterwards, or null to stay. */
+    /**
+     * What an action did. {@code status} is {@code ok} or {@code error}; {@code next} is an address of the app to open afterwards, or null to stay; {@code blocks}
+     * is what the action shows beside the page (the preview of an import), empty for most.
+     */
     @Schema(name = "SettingsDone")
-    public record Done(String status, String notice, String error, String next) {
+    public record Done(String status, String notice, String error, String next, List<Block> blocks) {
+
+        public Done(String status, String notice, String error, String next) {
+            this(status, notice, error, next, List.of());
+        }
 
         public static Done ok(String notice, String next) {
             return new Done("ok", notice, null, next);
+        }
+
+        public static Done shown(List<Block> blocks) {
+            return new Done("ok", null, null, null, blocks);
         }
 
         public static Done refused(String error) {

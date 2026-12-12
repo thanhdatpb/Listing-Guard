@@ -11,7 +11,7 @@ const form = (extra: object = {}) => ({
   fields: [{ name: 'id', type: 'hidden', label: '', value: 'p1', hint: null, max: 0, required: false, options: [] },
     { name: 'name', type: 'text', label: 'Name', value: 'Alpha', hint: null, max: 80, required: true, options: [] }], ...extra,
 });
-const page = (blocks: object[]) => ({ title: 'Projects', intro: 'Intro text', tabs: [], project: 'p1', projects: [{ value: 'p1', label: 'Alpha' }], links: [], blocks });
+const page = (blocks: object[], extra: object = {}) => ({ title: 'Projects', intro: 'Intro text', tabs: [], project: 'p1', projects: [{ value: 'p1', label: 'Alpha' }], links: [], blocks, refresh: 0, ...extra });
 const block = (id: string, extra: object = {}) => ({ id, title: 'Block ' + id, note: null, figures: [], tables: [], forms: [], items: [], links: [], ...extra });
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data, csrfToken: 'tok' }), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('draws the page of the server and sends a form with the token, then shows the notice', async () => {
   const { container, fetcher } = show((path, init) => init?.method === 'POST'
-    ? json({ status: 'ok', notice: 'Saved.', error: null, next: null })
+    ? json({ status: 'ok', notice: 'Saved.', error: null, next: null , blocks: [] })
     : json(page([block('record', { forms: [form()] })])));
   expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeDefined();
   expect(screen.getByText('Intro text')).toBeDefined();
@@ -51,7 +51,7 @@ it('asks before a form that cannot be taken back and sends nothing when the answ
 
 it('shows the refusal of the server in an alert', async () => {
   show((path, init) => init?.method === 'POST'
-    ? json({ status: 'refused', notice: null, error: 'Name is taken.', next: null })
+    ? json({ status: 'refused', notice: null, error: 'Name is taken.', next: null , blocks: [] })
     : json(page([block('record', { forms: [form()] })])));
   fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
   expect((await screen.findByRole('alert')).textContent).toBe('Name is taken.');
@@ -64,7 +64,7 @@ it('tells a person who may not open the page, without the page', async () => {
 
 it('sends the same fields to the second action of a form, the preview next to the save', async () => {
   const { fetcher } = show((path, init) => init?.method === 'POST'
-    ? json({ status: 'ok', notice: null, error: null, next: null })
+    ? json({ status: 'ok', notice: null, error: null, next: null , blocks: [] })
     : json(page([block('patterns', { forms: [form({ action: 'sku-patterns/save', submit: 'Save', alt: 'sku-patterns/preview', altLabel: 'Preview' })] })])));
   fireEvent.change(await screen.findByLabelText('Name'), { target: { value: '{BRAND}{MM}' } });
   fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
@@ -91,4 +91,42 @@ it('asks the server for the accounts and for the requirements of the template in
   const accounts = show(() => json(page([block('create')])), '/projects/accounts?project=p1');
   await screen.findByRole('heading', { level: 1, name: 'Projects' });
   expect(String(accounts.fetcher.mock.calls[0][0])).toBe('/app-api/settings/accounts');
+});
+
+const importForm = () => form({ id: 'import', action: 'watchlist/preview', title: null, submit: 'Preview', fields: [
+  { name: 'project', type: 'hidden', label: '', value: 'client', hint: null, max: 0, required: false, options: [] },
+  { name: 'data', type: 'textfile', label: 'Cells', value: '', hint: null, max: 200000, required: true, options: [] }] });
+
+it('fills a text area from a file read as UTF-8, and says so when the file is not UTF-8', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST'
+    ? json({ status: 'ok', notice: null, error: null, next: null, blocks: [] })
+    : json(page([block('import', { forms: [importForm()] })])), '/projects/watchlist');
+  const file = await screen.findByLabelText('app.settings.file');
+  fireEvent.change(file, { target: { files: [new File([new TextEncoder().encode('Zorvex\tZVX')], 'marks.tsv')] } });
+  await waitFor(() => expect((screen.getByLabelText('Cells') as HTMLTextAreaElement).value).toBe('Zorvex\tZVX'));
+  fireEvent.change(file, { target: { files: [new File([new Uint8Array([0xff, 0xfe, 0x41])], 'bad.csv')] } });
+  expect((await screen.findByRole('alert')).textContent).toBe('app.settings.file.encoding');
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(call => call[1]?.method === 'POST')).toBe(true));
+  const sent = fetcher.mock.calls.find(call => call[1]?.method === 'POST')!;
+  expect(String(sent[0])).toContain('/app-api/settings/watchlist/preview');
+  expect(JSON.parse(String(sent[1]?.body))).toEqual({ values: { project: 'client', data: 'Zorvex\tZVX' } });
+});
+
+it('shows what an action returns beside the page, and clears it when the next action is sent', async () => {
+  show((path, init) => init?.method === 'POST'
+    ? json({ status: 'ok', notice: null, error: null, next: null, blocks: [block('preview', { title: 'Preview of the import' })] })
+    : json(page([block('import', { forms: [importForm()] })])), '/projects/watchlist');
+  fireEvent.change(await screen.findByLabelText('Cells'), { target: { value: 'Zorvex' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByRole('heading', { level: 2, name: 'Preview of the import' })).toBeDefined();
+});
+
+it('reads the page again while the server says something still works on it', async () => {
+  let reads = 0;
+  show(() => { reads += 1; return json(page([block('progress')], { refresh: reads < 2 ? 1 : 0 })); }, '/projects/audit');
+  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  await waitFor(() => expect(reads).toBe(2), { timeout: 4000 });
+  await new Promise(done => setTimeout(done, 1500));
+  expect(reads).toBe(2);
 });

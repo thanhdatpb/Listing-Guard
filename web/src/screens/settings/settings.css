@@ -10,3 +10,5 @@
 .settings-items h3 { margin: 0; overflow-wrap: anywhere; }
 .settings-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
 .settings-actions .settings-form { grid-template-columns: repeat(auto-fit, minmax(10rem, max-content)); align-items: end; max-width: none; }
+.settings-form textarea { width: 100%; max-width: 100%; font-family: ui-monospace, monospace; font-size: 13px; }
+.settings-file { display: block; font-size: 13px; }
