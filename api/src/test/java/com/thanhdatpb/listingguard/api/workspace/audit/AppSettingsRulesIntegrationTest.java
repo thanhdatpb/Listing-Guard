@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -49,14 +49,13 @@ class AppSettingsRulesIntegrationTest extends VariationsBase {
         return json.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
 
+    /**
+     * A change with the token the way the other tests of the app send it: another test of a context that this one shares swaps the token repository of the filter
+     * with {@code csrf()}, so a token read from the session would not match.
+     */
     private MockHttpServletResponse act(ConsoleAccount who, String path, Map<String, String> values) throws Exception {
         nextRequest();
-        MockHttpSession session = new MockHttpSession();
-        MockHttpServletResponse nav = mvc.perform(get("/app-api/nav").session(session).with(signedIn(userOf(who)))).andReturn().getResponse();
-        String token = json.readTree(nav.getContentAsString(StandardCharsets.UTF_8)).path("csrfToken").asText();
-        assertThat(token).as("nav " + nav.getStatus() + " " + nav.getContentAsString(StandardCharsets.UTF_8)).isNotEmpty();
-        nextRequest();
-        return mvc.perform(post(path).session(session).with(signedIn(userOf(who))).header("X-XSRF-TOKEN", token).contentType("application/json")
+        return mvc.perform(post(path).with(signedIn(userOf(who))).with(csrf().asHeader()).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("values", values)))).andReturn().getResponse();
     }
 
