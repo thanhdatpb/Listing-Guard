@@ -20,7 +20,6 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.audit.AlertService;
-import com.thanhdatpb.listingguard.api.workspace.audit.AuditEnabled;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.AccountRun;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.Run;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StateCounts;
@@ -30,7 +29,6 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.RunStatus;
 import com.thanhdatpb.listingguard.api.workspace.audit.WorkspaceAudit;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess.Scope;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
-import com.thanhdatpb.listingguard.api.workspace.project.ProjectsEnabled;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,6 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
 /**
@@ -49,9 +48,8 @@ import org.springframework.stereotype.Service;
  * e-mail. The same services as the Console page; an account of another client or a project the person may not see is empty (404).
  */
 @Service
-@AppNavEnabled
-@ProjectsEnabled
-@AuditEnabled
+// One expression: Spring reads only one @ConditionalOnExpression of a bean, so stacking AppNavEnabled and AuditEnabled would test just one of them.
+@ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.audit.enabled:false}")
 public class SettingsAudit {
 
     private static final String PROJECTS = "/app/projects";
