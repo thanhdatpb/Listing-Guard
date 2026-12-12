@@ -1372,6 +1372,127 @@
         }
       }
     },
+    "/app-api/overview/report" : {
+      "get" : {
+        "tags" : [ "app-api-overview-controller" ],
+        "operationId" : "overviewReport",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseOverviewReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/overview/report/verdicts" : {
+      "get" : {
+        "tags" : [ "app-api-overview-controller" ],
+        "operationId" : "overviewVerdicts",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseOverviewReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/overview/report.csv" : {
+      "get" : {
+        "tags" : [ "app-api-overview-controller" ],
+        "operationId" : "overviewReportCsv",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/nav" : {
       "get" : {
         "tags" : [ "app-web-api-controller" ],
@@ -4882,6 +5003,93 @@
           },
           "board" : {
             "$ref" : "#/components/schemas/OverviewBoard"
+          }
+        }
+      },
+      "AppResponseOverviewReport" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/OverviewReport"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "OverviewReport" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "marketplaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewChoice"
+            }
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "period" : {
+            "type" : "string"
+          },
+          "coverage" : {
+            "type" : "string"
+          },
+          "coverageComplete" : {
+            "type" : "boolean"
+          },
+          "csv" : {
+            "type" : "string"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewReportSection"
+            }
+          }
+        }
+      },
+      "OverviewReportSection" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "figures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          },
+          "tables" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewTable"
+            }
+          },
+          "charts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewChart"
+            }
           }
         }
       },

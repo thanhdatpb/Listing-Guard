@@ -1,52 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
-import type { OverviewFigure, OverviewTable, OverviewView, Translate } from '../../api/client';
+import type { OverviewView, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { button, fill } from '../shared';
 import type { Envelope } from '../shared';
 import { Chart } from './chart';
+import { Address, Figures, Table } from './parts';
 import '../files.css';
 import './overview.css';
-
-/** An address of the app is opened in place; a page of the console that has no screen yet is an ordinary link. */
-function Address({ href, children }: { href: string; children: ReactNode }) {
-  return href.startsWith('/app/') ? <Link to={href.slice('/app'.length)}>{children}</Link> : <a href={href}>{children}</a>;
-}
-
-function Figures({ figures, t }: { figures: OverviewFigure[]; t: Translate }) {
-  return <dl className="overview-figures">
-    {figures.map(figure => <div key={figure.code} data-severity={figure.severity || undefined}>
-      <dt>{figure.label}</dt>
-      <dd>
-        {figure.href ? <Address href={figure.href}>{figure.value}</Address> : figure.value}
-        {/* the word says it too, not the colour alone */}
-        {figure.severity && <span className="overview-chip">{t(figure.severity === 'severe' ? 'app.overview.severe' : 'app.overview.caution')}</span>}
-      </dd>
-      {figure.note && <dd className="overview-note">{figure.note}</dd>}
-    </div>)}
-  </dl>;
-}
-
-function Table({ table }: { table: OverviewTable }) {
-  return <div className="overview-scroll" tabIndex={0} role="region" aria-label={table.caption}>
-    <table className="overview-table">
-      <caption>{table.caption}</caption>
-      {table.rows.length === 0
-        ? <tbody><tr><td>{table.empty}</td></tr></tbody>
-        : <>
-          <thead><tr>{table.columns.map(column => <th key={column.label} scope="col" data-number={column.number || undefined}>{column.label}</th>)}</tr></thead>
-          <tbody>{table.rows.map((row, index) => <tr key={index}>{row.map((cell, at) => {
-            const content = cell.href ? <Address href={cell.href}>{cell.text}</Address>
-              : cell.chip ? <span className="overview-chip">{cell.text}</span> : cell.text;
-            return at === 0 ? <th key={at} scope="row">{content}</th> : <td key={at} data-number={cell.number || undefined}>{content}</td>;
-          })}</tr>)}</tbody>
-        </>}
-    </table>
-  </div>;
-}
 
 /** "Tổng quan": the board of the projects a person leads, and the same page printed as the report for a manager. */
 export default function Overview({ t }: { t: Translate }) {
@@ -86,6 +49,7 @@ export default function Overview({ t }: { t: Translate }) {
           next.set('days', period.value);
           return <Link key={period.value} className="files-tab" to={'?' + next} aria-current={String(data.days) === period.value ? 'page' : undefined}>{period.label}</Link>;
         })}
+        <Link className="files-tab" to="/overview/report">{t('app.overview.report')}</Link>
         <button type="button" className={button} onClick={() => window.print()}>{t('app.overview.print')}</button>
       </nav>
     </header>

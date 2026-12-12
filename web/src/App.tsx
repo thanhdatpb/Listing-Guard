@@ -22,10 +22,11 @@ const ReviewQueue = lazy(() => import('./screens/review'));
 const ReviewSet = lazy(() => import('./screens/review/set'));
 const Notices = lazy(() => import('./screens/review/notices'));
 const Overview = lazy(() => import('./screens/overview'));
+const OverviewReport = lazy(() => import('./screens/overview/report'));
 
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
-  '/overview': Overview, '/listings': Listings, '/import': Import, '/export': Export, '/export/sets': ExportSets, '/export/changes': ExportChanges,
+  '/overview': Overview, '/overview/report': OverviewReport, '/listings': Listings, '/import': Import, '/export': Export, '/export/sets': ExportSets, '/export/changes': ExportChanges,
   '/export/posted': ExportPosted, '/trademark': Trademark, '/check': Check, '/check/keywords': Check,
 } as const;
 

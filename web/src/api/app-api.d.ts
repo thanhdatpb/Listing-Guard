@@ -644,6 +644,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/overview/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overviewReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/overview/report/verdicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overviewVerdicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/overview/report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overviewReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/nav": {
         parameters: {
             query?: never;
@@ -1924,6 +1972,31 @@ export interface components {
             partial: string;
             empty: boolean;
             board: components["schemas"]["OverviewBoard"];
+        };
+        AppResponseOverviewReport: {
+            data: components["schemas"]["OverviewReport"];
+            meta: components["schemas"]["Meta"];
+        };
+        OverviewReport: {
+            from: string;
+            to: string;
+            marketplace: string;
+            marketplaces: components["schemas"]["OverviewChoice"][];
+            limit: string;
+            error: string;
+            period: string;
+            coverage: string;
+            coverageComplete: boolean;
+            csv: string;
+            sections: components["schemas"]["OverviewReportSection"][];
+        };
+        OverviewReportSection: {
+            id: string;
+            title: string;
+            note: string;
+            figures: components["schemas"]["OverviewFigure"][];
+            tables: components["schemas"]["OverviewTable"][];
+            charts: components["schemas"]["OverviewChart"][];
         };
         Frame: {
             nav: components["schemas"]["Nav"];
@@ -3399,6 +3472,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseOverviewView"];
+                };
+            };
+        };
+    };
+    overviewReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                marketplace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseOverviewReport"];
+                };
+            };
+        };
+    };
+    overviewVerdicts: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                marketplace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseOverviewReport"];
+                };
+            };
+        };
+    };
+    overviewReportCsv: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                marketplace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

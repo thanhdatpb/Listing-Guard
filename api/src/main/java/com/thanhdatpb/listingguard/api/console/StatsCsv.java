@@ -9,12 +9,12 @@ import java.util.Locale;
  * {@code +}, {@code -}, {@code @}, a tab or a carriage return gets a leading apostrophe, so a spreadsheet never runs it as a formula
  * (like the bulk check's CSV). No note and no text of a listing is in it.
  */
-final class StatsCsv {
+public final class StatsCsv {
 
     private StatsCsv() {
     }
 
-    static String csv(ConsoleMessages messages, FeedbackStats stats) {
+    public static String csv(ConsoleMessages messages, FeedbackStats stats) {
         StringBuilder out = new StringBuilder("﻿");
         line(out, messages.get("stats.csv.period"), stats.period().from().toString(), stats.period().to().toString(),
                 stats.marketplace() == null ? messages.get("report.form.all") : stats.marketplace());
@@ -44,11 +44,11 @@ final class StatsCsv {
     }
 
     /** A rate as a decimal with four places (a spreadsheet formats it), or empty when there is no verdict. */
-    static String rate(Double rate) {
+    public static String rate(Double rate) {
         return rate == null ? "" : String.format(Locale.ROOT, "%.4f", rate);
     }
 
-    static void line(StringBuilder out, String... cells) {
+    public static void line(StringBuilder out, String... cells) {
         for (int i = 0; i < cells.length; i++) {
             if (i > 0) {
                 out.append(',');
