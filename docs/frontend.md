@@ -199,4 +199,4 @@ reviewer (`FeedbackStatsService`) with the use of the rewrite and the phrase scr
 parts (`figures`, `tables`, `charts`) written by `ReportScreen` in the language of the viewer; a period or a marketplace that cannot be used is an `error`
 of a normal answer. `GET /app-api/overview/report.csv` is the CSV of the verdicts. The health summary is fifteen statements by itself, so the request
 costs seventeen with the sign-in: two over the budget of a screen, because the summary is the API's and stays as it is; the test pins that figure.
-The owner's menu entry "Báo cáo công ty" opens this page.
+The owner's menu entry "Báo cáo" opens this page.
