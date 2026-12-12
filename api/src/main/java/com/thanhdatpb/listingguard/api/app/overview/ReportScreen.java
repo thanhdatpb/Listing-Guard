@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.app.overview;
 
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.ScreenId;
 import com.thanhdatpb.listingguard.api.app.Viewer;
@@ -44,6 +45,7 @@ import org.springframework.stereotype.Service;
  * cannot be used is an {@code error} of the answer, not a failure.
  */
 @Service
+@AppNavEnabled
 public class ReportScreen {
 
     /** The longest date text echoed back into the form after a refusal. */
