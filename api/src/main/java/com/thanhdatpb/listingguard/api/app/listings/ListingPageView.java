@@ -16,7 +16,7 @@ import java.util.List;
  */
 @Schema(name = "ListingPage")
 public record ListingPageView(String id, String kind, String sku, String title, Header header, Risk risk, Gate gate, Head head, List<Column> columns,
-                              List<Row> rows, List<Rule> rules, Can can, String focus, Links links) {
+                              List<Row> rows, List<Rule> rules, Can can, String focus, Links links, Marketplace marketplace) {
 
     /** The line under the title: where the listing is, who is responsible and when it changed last. */
     @Schema(name = "ListingPageHeader")
@@ -48,10 +48,13 @@ public record ListingPageView(String id, String kind, String sku, String title, 
 
     /**
      * A column. {@code key} is what the cells are named by; {@code target} is the field of the product it is ({@code title}, {@code bullet_points}), empty for a
-     * column of the template that has none; {@code required} says the template requires it, with {@code requiredTip} saying where from.
+     * column of the template that has none; {@code required} says the template requires it, with {@code requiredTip} saying where from. {@code mode} is how a
+     * counter counts the text, {@code chars} (code points) or {@code bytes} (UTF-8, the search terms), and {@code limit} the most the ruleset allows: both
+     * null for a column with no counter.
      */
     @Schema(name = "ListingPageColumn")
-    public record Column(String key, String label, String target, boolean multiline, boolean extra, boolean required, String requiredTip, List<String> options) {
+    public record Column(String key, String label, String target, boolean multiline, boolean extra, boolean required, String requiredTip, List<String> options,
+                         String mode, Integer limit) {
     }
 
     /**
@@ -64,9 +67,12 @@ public record ListingPageView(String id, String kind, String sku, String title, 
                       boolean hasFindings) {
     }
 
-    /** One cell. {@code mark} is {@code severe}, {@code caution} or {@code note} when the checks found something in it, else null. */
+    /**
+     * One cell. {@code mark} is {@code severe}, {@code caution} or {@code note} when the checks found something in it, else null; {@code editable} says the
+     * person may type into it (the row is theirs and the field is not one the template computes).
+     */
     @Schema(name = "ListingPageCell")
-    public record Cell(String name, String value, String mark, String markLabel) {
+    public record Cell(String name, String value, String mark, String markLabel, boolean editable) {
     }
 
     /** A line of the summary: what was found, in how many rows, and the field it is in. */
@@ -98,5 +104,59 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     @Schema(name = "ListingFinding")
     public record Finding(String severity, String level, String message, String suggestion, String mark, String source, String rule, Integer start,
                           Integer end, boolean merged) {
+    }
+
+    /**
+     * What the marketplace says of a listing that stands alone: the item id and the store it is on and whether it is live. A listing of a set has none. The
+     * person saves it with the version of the row, as a save of the content is.
+     */
+    @Schema(name = "ListingPageMarketplace")
+    public record Marketplace(String itemId, String storeName, String liveStatus, List<Coded> liveStatuses) {
+    }
+
+    /** What a person typed into the grid, sent to save or to test: the rows they changed, each with the version the page was made from. */
+    @Schema(name = "ListingEdit")
+    public record Edit(List<EditRow> rows) {
+    }
+
+    /** The changed columns of one row, by the key of the column. */
+    @Schema(name = "ListingEditRow")
+    public record EditRow(String id, long version, java.util.Map<String, String> values) {
+    }
+
+    /**
+     * What a save did: {@code SAVED}, {@code UNCHANGED} (nothing differed), {@code CONFLICT} (somebody saved a listing the person changed; nothing was written and
+     * {@code conflict} says which cells) or {@code REJECTED} (what was typed cannot be a listing; {@code notice} says why).
+     */
+    @Schema(name = "ListingSaveAnswer")
+    public record Saved(String outcome, String notice, List<ConflictRow> conflict) {
+    }
+
+    /** The cells of one row that two people changed. */
+    @Schema(name = "ListingConflictRow")
+    public record ConflictRow(String id, String sku, List<ConflictCell> cells) {
+    }
+
+    /** What a cell was when the page was opened ({@code base}, null when it is not known any more), what the person typed and what is stored now. */
+    @Schema(name = "ListingConflictCell")
+    public record ConflictCell(String key, String label, String base, String yours, String theirs, boolean yoursChanged, boolean theirsChanged) {
+    }
+
+    /**
+     * What a test of the typed text said, nothing written: {@code CHECKED} with the rows that were tested, {@code NOTHING} when no row differs from what is
+     * stored, {@code LIMITED} when the person tested too often ({@code retryAfter} seconds) or {@code REJECTED}.
+     */
+    @Schema(name = "ListingCheckAnswer")
+    public record Checked(String outcome, String notice, Integer retryAfter, List<CheckedRow> rows) {
+    }
+
+    /** One tested row: the row as the page would draw it with the typed text (its risk, its marks), its findings, and why it could not be tested if it could not. */
+    @Schema(name = "ListingCheckedRow")
+    public record CheckedRow(Row row, Findings findings, boolean valid, String error) {
+    }
+
+    /** The marketplace state of a listing that stands alone, typed. */
+    @Schema(name = "ListingMarketplaceEdit")
+    public record MarketplaceEdit(long version, String itemId, String storeName, String liveStatus) {
     }
 }

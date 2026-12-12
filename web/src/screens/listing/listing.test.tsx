@@ -4,11 +4,12 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import ListingScreen from './index';
+import { size } from './edit';
 
 const t = (key: string) => key;
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status, headers: { 'Content-Type': 'application/json' } });
 const risk = (code: string, label: string) => ({ code, label });
-const cell = (name: string, value: string, mark: string | null = null) => ({ name, value, mark, markLabel: mark ? 'Mark ' + mark : null });
+const cell = (name: string, value: string, mark: string | null = null, editable = true) => ({ name, value, mark, markLabel: mark ? 'Mark ' + mark : null, editable });
 const row = (id: string, sku: string, extra: object = {}) => ({
   id, sku, parent: false, title: 'Mug ' + sku, status: { code: 'DRAFT', label: 'Draft' }, risk: risk('NONE', 'Not checked'), version: 1, editable: true, divergent: false,
   stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, rules: [], hasFindings: true,
@@ -20,14 +21,14 @@ const page = (extra: object = {}) => ({
     ownerId: 'o', updatedLabel: '01/01 10:00', lastChange: null, divergent: false },
   risk: risk('FIX', 'Fix now'), gate: { active: true, lines: [{ id: 'c1', sku: 'MUG-P-01', reasons: ['Not checked'], opened: false, openedReason: null }] },
   head: { children: 2, ok: 0, watch: 1, fix: 1, unchecked: 0 },
-  columns: [{ key: 'item_name', label: 'Title', target: 'Title', multiline: false, extra: false, required: true, requiredTip: 'Template X', options: null },
-    { key: 'bullet_point1', label: 'Bullet 1', target: 'Bullet', multiline: true, extra: false, required: false, requiredTip: null, options: null }],
+  columns: [{ key: 'item_name', label: 'Title', target: 'Title', multiline: false, extra: false, required: true, requiredTip: 'Template X', options: null, mode: 'chars', limit: 20 },
+    { key: 'bullet_point1', label: 'Bullet 1', target: 'Bullet', multiline: true, extra: false, required: false, requiredTip: null, options: null, mode: null, limit: null }],
   rows: [row('p', 'MUG-P', { parent: true }),
     row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), rules: ['r1'], cells: [cell('v.c1.item_name', 'Plain mug red', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
-  can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true }, focus: null,
-  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets' }, ...extra,
+  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false }, focus: null,
+  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets' }, marketplace: null, ...extra,
 });
 const findings = (extra: object = {}) => ({
   risk: risk('FIX', 'Fix now'), checkedAt: '01/01 10:05', stale: false, trademarkRan: true, total: 1,
@@ -40,12 +41,12 @@ function Where() {
   return <output data-testid="where">{location.pathname + location.search}</output>;
 }
 
-function show(answer: (path: string) => Response, path = '/listings/p') {
-  const fetcher = vi.fn(async (input: string) => answer(String(input)));
+function show(answer: (path: string, init?: RequestInit) => Response, path = '/listings/p') {
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => answer(String(input), init));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/listings/:id" element={<ListingScreen t={t} />} /></Routes><Where /></MemoryRouter></QueryClientProvider>) };
+    <Routes><Route path="/listings/:id" element={<ListingScreen t={t} csrf="token" />} /></Routes><Where /></MemoryRouter></QueryClientProvider>) };
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -114,4 +115,87 @@ it('tells a person who may not see the listing, without the listing', async () =
   show(() => new Response(JSON.stringify({ title: 'Not Found', status: 404 }), { status: 404, headers: { 'Content-Type': 'application/problem+json' } }));
   expect(await screen.findByText('app.listing.missing')).toBeDefined();
   expect(screen.queryByRole('table')).toBeNull();
+});
+
+const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true } };
+const typeInto = (name: string | RegExp, text: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
+const posted = (fetcher: ReturnType<typeof show>['fetcher'], action: string) => {
+  const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/' + action));
+  return call ? JSON.parse(String((call[1] as RequestInit).body)) as { rows: { id: string; version: number; values: Record<string, string> }[] } : null;
+};
+const saved = (extra: object = {}) => json({ outcome: 'SAVED', notice: 'Saved 1 row.', conflict: [], ...extra });
+
+it('lets a person type into a cell, counts by code point, and saves only what changed with the version of the page', async () => {
+  const { fetcher, container } = show((path, init) => init?.method === 'POST' ? saved() : json(page(mine)));
+  await screen.findByRole('table');
+  expect((await axe(container)).violations).toEqual([]);
+  const save = screen.getByRole('button', { name: 'app.listing.edit.save' });
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+  typeInto('Title (MUG-P-01)', 'Mug 🎁🎁');
+  expect((save as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+  await waitFor(() => expect(posted(fetcher, 'save')).not.toBeNull());
+  expect(posted(fetcher, 'save')).toEqual({ rows: [{ id: 'c1', version: 1, values: { item_name: 'Mug 🎁🎁' } }] });
+  expect(await screen.findByText('Saved 1 row.')).toBeDefined();
+  await waitFor(() => expect((screen.getByRole('button', { name: 'app.listing.edit.save' }) as HTMLButtonElement).disabled).toBe(true));
+});
+
+it('counts a text by code point and by UTF-8 byte', () => {
+  // two emoji are two characters, not four code units; an accented letter is two bytes
+  expect(size('Mug 🎁🎁', 'chars')).toBe(6);
+  expect(size('é', 'bytes')).toBe(2);
+});
+
+it('shows the counter in red when the limit of bytes is passed', async () => {
+  show(() => json(page({ ...mine, columns: [{ key: 'item_name', label: 'Title', target: 'Title', multiline: false, extra: false, required: false, requiredTip: null, options: null, mode: 'bytes', limit: 5 }] })));
+  await screen.findByRole('table');
+  typeInto('Title (MUG-P-01)', 'ééé');
+  const counter = document.querySelector('.listing-count[data-over="true"]');
+  expect(counter).not.toBeNull();
+});
+
+it('shows what two people changed and writes nothing when somebody saved first', async () => {
+  show((path, init) => init?.method === 'POST' ? json({ outcome: 'CONFLICT', notice: 'Somebody saved.', conflict: [{ id: 'c1', sku: 'MUG-P-01', cells: [
+    { key: 'item_name', label: 'Title', base: 'Plain', yours: 'Mine', theirs: 'Theirs', yoursChanged: true, theirsChanged: true }] }] }) : json(page(mine)));
+  await screen.findByRole('table');
+  typeInto('Title (MUG-P-01)', 'Mine');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.save' }));
+  expect(await screen.findByText('Theirs')).toBeDefined();
+  expect(screen.getAllByText('Mine').length).toBeGreaterThan(0);
+  // the typed text is still there: the person decides
+  expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Mine');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.conflict.reload' }));
+  await waitFor(() => expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Plain mug red'));
+});
+
+it('tests the typed text when the person leaves the cell and shows the result as a draft, writing nothing', async () => {
+  const draft = { row: row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), cells: [cell('v.c1.item_name', 'Mug cure', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
+    findings: findings({ checkedAt: '01/01 10:09' }), valid: true, error: null };
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? json({ outcome: 'CHECKED', notice: 'Tested 1.', retryAfter: null, rows: [draft] }) : json(page(mine)));
+  await screen.findByRole('table');
+  typeInto('Title (MUG-P-01)', 'Mug cure');
+  fireEvent.blur(screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }));
+  expect(await screen.findByText('app.listing.draft')).toBeDefined();
+  expect(posted(fetcher, 'check')?.rows[0].values).toEqual({ item_name: 'Mug cure' });
+  expect(posted(fetcher, 'save')).toBeNull();
+});
+
+it('shows a person who may read but not change the text, with no box to type into', async () => {
+  show(() => json(page()));
+  await screen.findByRole('table');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByText('app.listing.edit.readonly')).toBeDefined();
+});
+
+it('saves the marketplace details of a listing that stands alone with the version of its row', async () => {
+  const market = { itemId: '', storeName: '', liveStatus: '', liveStatuses: [{ code: 'LIVE', label: 'Live' }, { code: 'DRAFT', label: 'Draft' }] };
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? saved({ notice: 'Marketplace saved.' }) : path.includes('/findings/') ? json(findings())
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, version: 4 })], rules: [], gate: { active: false, lines: [] }, marketplace: market, ...mine })));
+  await screen.findByRole('heading', { level: 2, name: 'app.listing.market.title' });
+  fireEvent.change(screen.getByLabelText('app.listing.market.item'), { target: { value: '12345' } });
+  fireEvent.change(screen.getByLabelText('app.listing.market.status'), { target: { value: 'LIVE' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.market.save' }));
+  expect(await screen.findByText('Marketplace saved.')).toBeDefined();
+  const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/marketplace'));
+  expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ version: 4, itemId: '12345', storeName: '', liveStatus: 'LIVE' });
 });

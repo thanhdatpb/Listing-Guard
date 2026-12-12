@@ -201,7 +201,8 @@ class AppWebIntegrationTest extends AppApiTestBase {
         var spec = body(response);
         assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages", "/app-api/listings", "/app-api/listings/export",
-                        "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
+                        "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/listings/{id}/save", "/app-api/listings/{id}/check",
+                "/app-api/listings/{id}/marketplace", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
                         "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report",
                         "/app-api/check/listings", "/app-api/check/listings/sample", "/app-api/check/listings/scan",
                         "/app-api/check/listings/preview-fix", "/app-api/check/listings/apply-fix",

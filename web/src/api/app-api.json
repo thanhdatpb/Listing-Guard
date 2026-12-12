@@ -372,6 +372,117 @@
         }
       }
     },
+    "/app-api/listings/{id}/save" : {
+      "post" : {
+        "tags" : [ "app-api-listing-edit-controller" ],
+        "operationId" : "saveListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingEdit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingSaveAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/marketplace" : {
+      "post" : {
+        "tags" : [ "app-api-listing-edit-controller" ],
+        "operationId" : "saveListingMarketplace",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingMarketplaceEdit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingSaveAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/check" : {
+      "post" : {
+        "tags" : [ "app-api-listing-edit-controller" ],
+        "operationId" : "checkListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingEdit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/send" : {
       "post" : {
         "tags" : [ "app-api-listings-controller" ],
@@ -3100,6 +3211,367 @@
           }
         }
       },
+      "ListingEdit" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingEditRow"
+            }
+          }
+        }
+      },
+      "ListingEditRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "values" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "AppResponseListingSaveAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingSaveAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingConflictCell" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "base" : {
+            "type" : "string"
+          },
+          "yours" : {
+            "type" : "string"
+          },
+          "theirs" : {
+            "type" : "string"
+          },
+          "yoursChanged" : {
+            "type" : "boolean"
+          },
+          "theirsChanged" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingConflictRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingConflictCell"
+            }
+          }
+        }
+      },
+      "ListingSaveAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "conflict" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingConflictRow"
+            }
+          }
+        }
+      },
+      "ListingMarketplaceEdit" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itemId" : {
+            "type" : "string"
+          },
+          "storeName" : {
+            "type" : "string"
+          },
+          "liveStatus" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseListingCheckAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingCheckAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Coded" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingCheckAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "retryAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCheckedRow"
+            }
+          }
+        }
+      },
+      "ListingCheckedRow" : {
+        "type" : "object",
+        "properties" : {
+          "row" : {
+            "$ref" : "#/components/schemas/ListingPageRow"
+          },
+          "findings" : {
+            "$ref" : "#/components/schemas/ListingFindings"
+          },
+          "valid" : {
+            "type" : "boolean"
+          },
+          "error" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingFinding" : {
+        "type" : "object",
+        "properties" : {
+          "severity" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "suggestion" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "rule" : {
+            "type" : "string"
+          },
+          "start" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "end" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "merged" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingFindingGroup" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "column" : {
+            "type" : "string"
+          },
+          "template" : {
+            "type" : "boolean"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingFinding"
+            }
+          }
+        }
+      },
+      "ListingFindings" : {
+        "type" : "object",
+        "properties" : {
+          "risk" : {
+            "$ref" : "#/components/schemas/ListingPageRisk"
+          },
+          "checkedAt" : {
+            "type" : "string"
+          },
+          "stale" : {
+            "type" : "boolean"
+          },
+          "trademarkRan" : {
+            "type" : "boolean"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingFindingGroup"
+            }
+          }
+        }
+      },
+      "ListingPageCell" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : "string"
+          },
+          "markLabel" : {
+            "type" : "string"
+          },
+          "editable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingPageRisk" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPageRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "parent" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "risk" : {
+            "$ref" : "#/components/schemas/ListingPageRisk"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "editable" : {
+            "type" : "boolean"
+          },
+          "divergent" : {
+            "type" : "boolean"
+          },
+          "stale" : {
+            "type" : "boolean"
+          },
+          "otherTemplate" : {
+            "type" : "boolean"
+          },
+          "needsExport" : {
+            "type" : "boolean"
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warnings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPageCell"
+            }
+          },
+          "hasFindings" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "SendRequest" : {
         "type" : "object",
         "properties" : {
@@ -4708,17 +5180,6 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
-          }
-        }
-      },
-      "Coded" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
           }
         }
       },
@@ -6482,6 +6943,9 @@
           },
           "links" : {
             "$ref" : "#/components/schemas/ListingPageLinks"
+          },
+          "marketplace" : {
+            "$ref" : "#/components/schemas/ListingPageMarketplace"
           }
         }
       },
@@ -6508,23 +6972,6 @@
           },
           "check" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "ListingPageCell" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : "string"
-          },
-          "mark" : {
-            "type" : "string"
-          },
-          "markLabel" : {
-            "type" : "string"
           }
         }
       },
@@ -6557,6 +7004,13 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "mode" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -6671,79 +7125,23 @@
           }
         }
       },
-      "ListingPageRisk" : {
+      "ListingPageMarketplace" : {
         "type" : "object",
         "properties" : {
-          "code" : {
+          "itemId" : {
             "type" : "string"
           },
-          "label" : {
-            "type" : "string"
-          }
-        }
-      },
-      "ListingPageRow" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
+          "storeName" : {
             "type" : "string"
           },
-          "sku" : {
+          "liveStatus" : {
             "type" : "string"
           },
-          "parent" : {
-            "type" : "boolean"
-          },
-          "title" : {
-            "type" : "string"
-          },
-          "status" : {
-            "$ref" : "#/components/schemas/Coded"
-          },
-          "risk" : {
-            "$ref" : "#/components/schemas/ListingPageRisk"
-          },
-          "version" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "editable" : {
-            "type" : "boolean"
-          },
-          "divergent" : {
-            "type" : "boolean"
-          },
-          "stale" : {
-            "type" : "boolean"
-          },
-          "otherTemplate" : {
-            "type" : "boolean"
-          },
-          "needsExport" : {
-            "type" : "boolean"
-          },
-          "errors" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "warnings" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "rules" : {
+          "liveStatuses" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/Coded"
             }
-          },
-          "cells" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ListingPageCell"
-            }
-          },
-          "hasFindings" : {
-            "type" : "boolean"
           }
         }
       },
@@ -6782,93 +7180,6 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
-          }
-        }
-      },
-      "ListingFinding" : {
-        "type" : "object",
-        "properties" : {
-          "severity" : {
-            "type" : "string"
-          },
-          "level" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "suggestion" : {
-            "type" : "string"
-          },
-          "mark" : {
-            "type" : "string"
-          },
-          "source" : {
-            "type" : "string"
-          },
-          "rule" : {
-            "type" : "string"
-          },
-          "start" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "end" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "merged" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "ListingFindingGroup" : {
-        "type" : "object",
-        "properties" : {
-          "field" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "column" : {
-            "type" : "string"
-          },
-          "template" : {
-            "type" : "boolean"
-          },
-          "findings" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ListingFinding"
-            }
-          }
-        }
-      },
-      "ListingFindings" : {
-        "type" : "object",
-        "properties" : {
-          "risk" : {
-            "$ref" : "#/components/schemas/ListingPageRisk"
-          },
-          "checkedAt" : {
-            "type" : "string"
-          },
-          "stale" : {
-            "type" : "boolean"
-          },
-          "trademarkRan" : {
-            "type" : "boolean"
-          },
-          "total" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "groups" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ListingFindingGroup"
-            }
           }
         }
       },

@@ -180,6 +180,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveListingMarketplace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/send": {
         parameters: {
             query?: never;
@@ -1387,6 +1435,131 @@ export interface components {
             round: string;
             fingerprint: string;
         };
+        ListingEdit: {
+            rows: components["schemas"]["ListingEditRow"][];
+        };
+        ListingEditRow: {
+            id: string;
+            /** Format: int64 */
+            version: number;
+            values: {
+                [key: string]: string;
+            };
+        };
+        AppResponseListingSaveAnswer: {
+            data: components["schemas"]["ListingSaveAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingConflictCell: {
+            key: string;
+            label: string;
+            base: string;
+            yours: string;
+            theirs: string;
+            yoursChanged: boolean;
+            theirsChanged: boolean;
+        };
+        ListingConflictRow: {
+            id: string;
+            sku: string;
+            cells: components["schemas"]["ListingConflictCell"][];
+        };
+        ListingSaveAnswer: {
+            outcome: string;
+            notice: string;
+            conflict: components["schemas"]["ListingConflictRow"][];
+        };
+        ListingMarketplaceEdit: {
+            /** Format: int64 */
+            version: number;
+            itemId: string;
+            storeName: string;
+            liveStatus: string;
+        };
+        AppResponseListingCheckAnswer: {
+            data: components["schemas"]["ListingCheckAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        Coded: {
+            code: string;
+            label: string;
+        };
+        ListingCheckAnswer: {
+            outcome: string;
+            notice: string;
+            /** Format: int32 */
+            retryAfter: number;
+            rows: components["schemas"]["ListingCheckedRow"][];
+        };
+        ListingCheckedRow: {
+            row: components["schemas"]["ListingPageRow"];
+            findings: components["schemas"]["ListingFindings"];
+            valid: boolean;
+            error: string;
+        };
+        ListingFinding: {
+            severity: string;
+            level: string;
+            message: string;
+            suggestion: string;
+            mark: string;
+            source: string;
+            rule: string;
+            /** Format: int32 */
+            start: number;
+            /** Format: int32 */
+            end: number;
+            merged: boolean;
+        };
+        ListingFindingGroup: {
+            field: string;
+            label: string;
+            column: string;
+            template: boolean;
+            findings: components["schemas"]["ListingFinding"][];
+        };
+        ListingFindings: {
+            risk: components["schemas"]["ListingPageRisk"];
+            checkedAt: string;
+            stale: boolean;
+            trademarkRan: boolean;
+            /** Format: int32 */
+            total: number;
+            groups: components["schemas"]["ListingFindingGroup"][];
+        };
+        ListingPageCell: {
+            name: string;
+            value: string;
+            mark: string;
+            markLabel: string;
+            editable: boolean;
+        };
+        ListingPageRisk: {
+            code: string;
+            label: string;
+        };
+        ListingPageRow: {
+            id: string;
+            sku: string;
+            parent: boolean;
+            title: string;
+            status: components["schemas"]["Coded"];
+            risk: components["schemas"]["ListingPageRisk"];
+            /** Format: int64 */
+            version: number;
+            editable: boolean;
+            divergent: boolean;
+            stale: boolean;
+            otherTemplate: boolean;
+            needsExport: boolean;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            rules: string[];
+            cells: components["schemas"]["ListingPageCell"][];
+            hasFindings: boolean;
+        };
         SendRequest: {
             ids: string[];
         };
@@ -1945,10 +2118,6 @@ export interface components {
         AppResponseTrademarkData: {
             data: components["schemas"]["TrademarkData"];
             meta: components["schemas"]["Meta"];
-        };
-        Coded: {
-            code: string;
-            label: string;
         };
         TrademarkCan: {
             lead: boolean;
@@ -2542,6 +2711,7 @@ export interface components {
             can: components["schemas"]["ListingPageCan"];
             focus: string;
             links: components["schemas"]["ListingPageLinks"];
+            marketplace: components["schemas"]["ListingPageMarketplace"];
         };
         ListingPageCan: {
             edit: boolean;
@@ -2552,12 +2722,6 @@ export interface components {
             export: boolean;
             check: boolean;
         };
-        ListingPageCell: {
-            name: string;
-            value: string;
-            mark: string;
-            markLabel: string;
-        };
         ListingPageColumn: {
             key: string;
             label: string;
@@ -2567,6 +2731,9 @@ export interface components {
             required: boolean;
             requiredTip: string;
             options: string[];
+            mode: string;
+            /** Format: int32 */
+            limit: number;
         };
         ListingPageGate: {
             active: boolean;
@@ -2608,31 +2775,11 @@ export interface components {
             classic: string;
             export: string;
         };
-        ListingPageRisk: {
-            code: string;
-            label: string;
-        };
-        ListingPageRow: {
-            id: string;
-            sku: string;
-            parent: boolean;
-            title: string;
-            status: components["schemas"]["Coded"];
-            risk: components["schemas"]["ListingPageRisk"];
-            /** Format: int64 */
-            version: number;
-            editable: boolean;
-            divergent: boolean;
-            stale: boolean;
-            otherTemplate: boolean;
-            needsExport: boolean;
-            /** Format: int32 */
-            errors: number;
-            /** Format: int32 */
-            warnings: number;
-            rules: string[];
-            cells: components["schemas"]["ListingPageCell"][];
-            hasFindings: boolean;
+        ListingPageMarketplace: {
+            itemId: string;
+            storeName: string;
+            liveStatus: string;
+            liveStatuses: components["schemas"]["Coded"][];
         };
         ListingPageRule: {
             id: string;
@@ -2647,36 +2794,6 @@ export interface components {
         AppResponseListingFindings: {
             data: components["schemas"]["ListingFindings"];
             meta: components["schemas"]["Meta"];
-        };
-        ListingFinding: {
-            severity: string;
-            level: string;
-            message: string;
-            suggestion: string;
-            mark: string;
-            source: string;
-            rule: string;
-            /** Format: int32 */
-            start: number;
-            /** Format: int32 */
-            end: number;
-            merged: boolean;
-        };
-        ListingFindingGroup: {
-            field: string;
-            label: string;
-            column: string;
-            template: boolean;
-            findings: components["schemas"]["ListingFinding"][];
-        };
-        ListingFindings: {
-            risk: components["schemas"]["ListingPageRisk"];
-            checkedAt: string;
-            stale: boolean;
-            trademarkRan: boolean;
-            /** Format: int32 */
-            total: number;
-            groups: components["schemas"]["ListingFindingGroup"][];
         };
         AppResponseImportStart: {
             data: components["schemas"]["ImportStart"];
@@ -3227,6 +3344,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    saveListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingSaveAnswer"];
+                };
+            };
+        };
+    };
+    saveListingMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingMarketplaceEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingSaveAnswer"];
+                };
+            };
+        };
+    };
+    checkListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingCheckAnswer"];
                 };
             };
         };

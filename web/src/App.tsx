@@ -224,7 +224,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} />} /></Routes>
               : <ReviewQueue t={t} csrf={frame.csrfToken} />)}
             {notices && <Notices t={t} csrf={frame.csrfToken} />}
-            {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} />} /></Routes>}
+            {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} csrf={frame.csrfToken} />} /></Routes>}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
             {!Screen && !reviewing && !listing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}

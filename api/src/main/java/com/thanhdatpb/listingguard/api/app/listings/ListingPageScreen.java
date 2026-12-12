@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.listings;
 
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Can;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Cell;
@@ -13,12 +14,15 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.GateLine;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Head;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Header;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Links;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Marketplace;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Risk;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Row;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Rule;
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.editor.EditorLimits;
+import com.thanhdatpb.listingguard.api.console.workspace.EditorViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FamilyPageViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
@@ -29,6 +33,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyModels.Family;
@@ -72,12 +77,13 @@ public class ListingPageScreen {
     private final ObjectProvider<AuditStore> audits;
     private final ObjectProvider<WorkspaceAuditViews> auditViews;
     private final ObjectProvider<DraftChecker> checker;
+    private final ObjectProvider<EditorViews> editorViews;
     private final ConsoleMessages messages;
     private final Environment environment;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
-                      ConsoleMessages messages, Environment environment) {
+                      ObjectProvider<EditorViews> editorViews, ConsoleMessages messages, Environment environment) {
         this.access = access;
         this.families = families;
         this.views = views;
@@ -86,19 +92,20 @@ public class ListingPageScreen {
         this.audits = audits;
         this.auditViews = auditViews;
         this.checker = checker;
+        this.editorViews = editorViews;
         this.messages = messages;
         this.environment = environment;
     }
 
     /** The set a listing is in, or the listing that stands alone as a set of one: what the page is made of. */
-    private record Found(Actor actor, Listing listing, SellerAccount account, Family family) {
+    record Found(Actor actor, Listing listing, SellerAccount account, Family family) {
 
         boolean single() {
             return family.children().isEmpty();
         }
     }
 
-    private Optional<Found> find(Viewer viewer, UUID id) {
+    Optional<Found> find(Viewer viewer, UUID id) {
         Actor actor = viewer.actor();
         Optional<Listing> listing = access.listing(actor, id);
         if (listing.isEmpty()) {
@@ -126,8 +133,11 @@ public class ListingPageScreen {
         String focus = found.listing().id().equals(rootId) ? null : found.listing().id().toString();
         FamilyPageViews.Page page = views.build(actor, family, found.account(), FamilyPageViews.Typed.none(), Map.of(), focus);
         List<Row> rows = page.rows().stream().map(this::row).toList();
-        List<Column> columns = page.cols().stream().map(col -> new Column(col.key(), col.header(), col.targetLabel(), col.longText(), col.extra(), col.required(),
-                col.requiredTip(), col.listValues())).toList();
+        EditorViews editor = editorViews.getIfAvailable();
+        EditorLimits limits = editor == null ? null : editor.limits(found.account(), head);
+        Map<String, String> targets = new java.util.HashMap<>();
+        page.choices().forEach(field -> targets.put(field.key(), field.target()));
+        List<Column> columns = page.cols().stream().map(col -> counter(col, targets.get(col.key()), limits)).toList();
         Instant updated = family.members().stream().map(Listing::updatedAt).max(Comparator.naturalOrder()).orElse(head.updatedAt());
         UUID owner = family.parent() == null ? null : family.parent().ownerAccountId();
         Header header = new Header(found.account().name(), messages.get("workspace.marketplace." + found.account().marketplace().name().toLowerCase(Locale.ROOT)),
@@ -147,11 +157,45 @@ public class ListingPageScreen {
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,
                 new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked()), columns, rows,
                 page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
-                        rule.template())).toList(), can, focus, links);
+                        rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null);
     }
 
-    private Row row(FamilyPageViews.GridRow row) {
-        List<Cell> cells = row.cells().stream().map(cell -> new Cell(cell.name(), cell.value(), cell.mark(), cell.markLabel())).toList();
+    /** A column with the counter its field has: characters (code points) for a title, a bullet or a description, bytes for the search terms; no limit for any other. */
+    private Column counter(FamilyPageViews.Col col, String target, EditorLimits limits) {
+        String mode = null;
+        Integer limit = null;
+        if (target != null) {
+            switch (target) {
+                case "title" -> {
+                    mode = "chars";
+                    limit = limits == null ? null : limits.titleMax();
+                }
+                case "bullet_points" -> {
+                    mode = "chars";
+                    limit = limits == null ? null : limits.bulletLengthMax();
+                }
+                case "search_terms" -> {
+                    mode = "bytes";
+                    limit = limits == null ? null : limits.searchTermsMaxBytes();
+                }
+                case "description" -> mode = "chars";
+                default -> {
+                }
+            }
+        }
+        return new Column(col.key(), col.header(), col.targetLabel(), col.longText(), col.extra(), col.required(), col.requiredTip(), col.listValues(), mode, limit);
+    }
+
+    private Marketplace marketplace(Listing listing) {
+        var state = listing.marketplaceState();
+        List<Coded> statuses = java.util.Arrays.stream(LiveStatus.values())
+                .map(status -> new Coded(status.name(), messages.get("workspace.marketplace.state." + status.name().toLowerCase(Locale.ROOT)))).toList();
+        return new Marketplace(state.itemId() == null ? "" : state.itemId(), state.storeName() == null ? "" : state.storeName(),
+                state.liveStatus() == null ? "" : state.liveStatus().name(), statuses);
+    }
+
+    Row row(FamilyPageViews.GridRow row) {
+        List<Cell> cells = row.cells().stream().map(cell -> new Cell(cell.name(), cell.value(), cell.mark(), cell.markLabel(), cell.editable())).toList();
         List<String> rules = row.rules().isBlank() ? List.of() : List.of(row.rules().split(" "));
         ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
         return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
@@ -166,7 +210,7 @@ public class ListingPageScreen {
     // ------------------------------------------------------------------ what the checks say
 
     /** A check state in the words of the product. Only a full check is "Ổn": what was not fully checked or not checked at all never is. */
-    private Risk risk(String audit) {
+    Risk risk(String audit) {
         String code = switch (audit) {
             case "clean" -> "OK";
             case "warning" -> "WATCH";
@@ -221,6 +265,11 @@ public class ListingPageScreen {
         FindingsPanel panel = audit.panel(listing, found.get().account(), stored.inputHash(), read.get().findings(),
                 FamilyPageViews.bindingsFor(index, listing, shown.shown(), Map.of(), shown.template()), profile, false, false,
                 ConsoleDates.dateTime(messages, stored.auditedAt()), audit.state(stored.state()), stored.trademarkRan());
+        return Optional.of(findingsOf(panel, shown, risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt()));
+    }
+
+    /** The findings of a panel (a stored result or the test of typed text) in the words and places the screen draws. */
+    Findings findingsOf(FindingsPanel panel, FamilyPageViews.Shown shown, Risk risk, String checkedAt) {
         List<FindingGroup> groups = new ArrayList<>();
         for (FindingsPanel.Group group : panel.groups()) {
             String column = columnOf(group.inputId(), shown);
@@ -231,8 +280,7 @@ public class ListingPageScreen {
             }).toList();
             groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
         }
-        return Optional.of(new Findings(risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt(), false, panel.trademarkRan(), panel.total(),
-                groups));
+        return new Findings(risk, checkedAt, false, panel.trademarkRan(), panel.total(), groups);
     }
 
     /** The key of the column an input of the grid is in: the id of a cell is {@code c-<row>-<column>}. */
