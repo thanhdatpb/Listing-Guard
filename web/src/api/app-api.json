@@ -1219,6 +1219,100 @@
         }
       }
     },
+    "/app-api/settings/sku-patterns" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsSkuPatterns",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "parent",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "child",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "brand",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/settings/rules" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsRules",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "market",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "review",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "rule",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/projects" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],
@@ -1245,6 +1339,32 @@
           "name" : "id",
           "in" : "path",
           "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/settings/nice-classes" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsNiceClasses",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
           "schema" : {
             "type" : "string"
           }
@@ -4543,6 +4663,12 @@
             "items" : {
               "$ref" : "#/components/schemas/SettingsField"
             }
+          },
+          "alt" : {
+            "type" : "string"
+          },
+          "altLabel" : {
+            "type" : "string"
           }
         }
       },

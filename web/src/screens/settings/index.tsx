@@ -13,15 +13,18 @@ import '../files.css';
 import '../overview/overview.css';
 import './settings.css';
 
-/** The address of the server for the page the person is on: the projects (or one), the people of a project or its brands. */
+/** The address of the server for the page the person is on: the projects (or one), the people of a project, its brands, Nice classes, SKU patterns or rule profile. */
 function endpoint(pathname: string, params: URLSearchParams): string {
   const keep = (names: string[]) => {
     const asked = new URLSearchParams();
-    names.forEach(name => { const value = params.get(name); if (value) asked.set(name, value); });
+    names.forEach(name => { const value = params.get(name); if (value !== null) asked.set(name, value); });
     return asked.size ? '?' + asked : '';
   };
   if (pathname === '/projects/members') return '/settings/members' + keep(['project', 'from', 'to']);
   if (pathname === '/projects/brands') return '/settings/brands' + keep(['project']);
+  if (pathname === '/projects/nice-classes') return '/settings/nice-classes' + keep(['project']);
+  if (pathname === '/projects/sku-patterns') return '/settings/sku-patterns' + keep(['project', 'parent', 'child', 'brand']);
+  if (pathname === '/projects/rules') return '/settings/rules' + keep(['project', 'market', 'review', 'rule']);
   const id = params.get('id');
   return id ? '/settings/projects/' + encodeURIComponent(id) : '/settings/projects';
 }

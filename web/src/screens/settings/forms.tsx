@@ -44,7 +44,10 @@ export function SettingsFormView({ form, busy, send, t }: { form: SettingsForm; 
     {form.title && form.fields.some(item => item.type !== 'hidden') && <h3>{form.title}</h3>}
     {form.fields.map(item => <Control key={item.name} item={item} id={form.id + '-' + item.name} value={values[item.name] ?? ''}
       change={value => setValues(current => ({ ...current, [item.name]: value }))} />)}
-    <div><button type="submit" className={button} disabled={busy}>{form.submit}</button></div>
+    <div className="settings-actions">
+      <button type="submit" className={button} disabled={busy}>{form.submit}</button>
+      {form.alt && <button type="button" className={button} disabled={busy} onClick={() => send({ ...form, action: form.alt ?? form.action }, values)}>{form.altLabel}</button>}
+    </div>
     {asking && <ConfirmDialog title={form.submit} detail={form.confirm ?? ''} confirm={form.submit} cancel={t('app.settings.cancel')}
       onConfirm={() => { setAsking(false); send(form, values); }} onCancel={() => setAsking(false)} danger />}
   </form>;

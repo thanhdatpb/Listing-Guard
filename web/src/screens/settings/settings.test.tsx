@@ -61,3 +61,15 @@ it('tells a person who may not open the page, without the page', async () => {
   show(() => new Response('{}', { status: 404, headers: { 'Content-Type': 'application/problem+json' } }));
   expect(await screen.findByText('app.settings.none')).toBeDefined();
 });
+
+it('sends the same fields to the second action of a form, the preview next to the save', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST'
+    ? json({ status: 'ok', notice: null, error: null, next: null })
+    : json(page([block('patterns', { forms: [form({ action: 'sku-patterns/save', submit: 'Save', alt: 'sku-patterns/preview', altLabel: 'Preview' })] })])));
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: '{BRAND}{MM}' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(call => call[1]?.method === 'POST')).toBe(true));
+  const sent = fetcher.mock.calls.find(call => call[1]?.method === 'POST')!;
+  expect(String(sent[0])).toContain('/app-api/settings/sku-patterns/preview');
+  expect(JSON.parse(String(sent[1]?.body))).toEqual({ values: { id: 'p1', name: '{BRAND}{MM}' } });
+});

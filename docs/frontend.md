@@ -209,5 +209,11 @@ the whole page as a `SettingsPage` of blocks, tables and forms in the language o
 a form is a description (fields of type text, select, checkbox or hidden, a button, a question to ask first for what cannot be taken back) and the React side
 (`screens/settings`) only draws it and sends the values. Who may do what stays in Java: only an OWNER or ADMIN opens the list of projects and creates one, a lead
 runs the people and the brands of their own project, anything else is 403 or 404. The refusal of a rule is a normal answer with an `error`. Nice classes, SKU patterns
-and the rule profile still lead to the Console until the next part of step 6.
+and the rule profile are three more pages of the same screen, built by `SettingsRules` and read by `GET /app-api/settings/nice-classes`, `/sku-patterns` and `/rules`:
+`/app/projects/nice-classes` (only with noise reduction on) is one field; `/app/projects/sku-patterns` (only with the variations on) saves a pattern only when it has no
+problem, and its second button asks for the preview, which is the same page with `parent`, `child` and `brand` in the address (the form of the server has an `alt`
+action for that, so the fields are not typed twice); `/app/projects/rules` lists every rule with its level, a click on a rule opens its form of change (`?rule=`), and
+the allowlist, the copy from another project and the history follow. A change is always for the project named in the form, never one the picker would fall back to.
+The chips that put a token into a field and the impact preview of a level (a htmx call of the Console's work queue) are not ported: the table of tokens is on the page,
+and the impact preview comes back with the work queue in step 7.
 

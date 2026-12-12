@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.app.api;
 
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsRules;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsScreen;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
@@ -37,10 +38,20 @@ class AppApiSettingsController {
 
     private final AppApiSupport support;
     private final ObjectProvider<SettingsScreen> screens;
+    private final ObjectProvider<SettingsRules> ruleScreens;
 
-    AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens) {
+    AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens) {
         this.support = support;
         this.screens = screens;
+        this.ruleScreens = ruleScreens;
+    }
+
+    private SettingsRules rules() {
+        SettingsRules rules = ruleScreens.getIfAvailable();
+        if (rules == null) {
+            throw support.missing();
+        }
+        return rules;
     }
 
     private SettingsScreen screen() {
@@ -88,13 +99,40 @@ class AppApiSettingsController {
         return support.ok(screen.brands(viewer, project).orElseThrow(support::missing), request);
     }
 
+    @GetMapping(path = "/nice-classes", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsNiceClasses(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                        @RequestParam(required = false) String project) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(rules().niceClasses(viewer, project).orElseThrow(support::missing), request);
+    }
+
+    @GetMapping(path = "/sku-patterns", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsSkuPatterns(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                        @RequestParam(required = false) String project, @RequestParam(required = false) String parent,
+                                                                        @RequestParam(required = false) String child, @RequestParam(required = false) String brand) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(rules().skuPatterns(viewer, project, parent, child, brand).orElseThrow(support::missing), request);
+    }
+
+    @GetMapping(path = "/rules", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsRules(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                  @RequestParam(required = false) String project, @RequestParam(required = false) String market,
+                                                                  @RequestParam(required = false) String review, @RequestParam(required = false) String rule) {
+        screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(rules().ruleProfile(viewer, project, market, review, rule).orElseThrow(support::missing), request);
+    }
+
     /** What a form of a page asks: {@code POST /app-api/settings/members/add} and the like. */
     @PostMapping(path = "/{page}/{action}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<SettingsViews.Done>> settingsAct(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable String page,
                                                                 @PathVariable String action, @RequestBody Action body) {
         SettingsScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
-        SettingsViews.Done done = screen.act(viewer, page, action, body.values() == null ? Map.of() : body.values());
+        Map<String, String> values = body.values() == null ? Map.of() : body.values();
+        SettingsViews.Done done = SettingsRules.handles(page) ? rules().act(viewer, page, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();
         }
