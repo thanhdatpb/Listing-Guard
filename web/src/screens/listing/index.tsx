@@ -1,13 +1,15 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
-import type { ListingFinding, ListingFindings, ListingPage, ListingPageColumn, ListingPageRow, Translate } from '../../api/client';
+import type { ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
-import { button, fill } from '../shared';
+import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
+import { CellEditor, Conflict, Market } from './edit';
 import './listing.css';
 
 type Span = { start: number; end: number; severity: string };
@@ -39,17 +41,27 @@ function Marked({ value, spans }: { value: string; spans: Span[] }) {
 
 const cellId = (row: string, column: string) => 'cell-' + row + '-' + column;
 
-function Cell({ row, column, index, spans }: { row: ListingPageRow; column: ListingPageColumn; index: number; spans: Span[] }) {
-  const cell = row.cells[index];
-  return <td id={cellId(row.id, column.key)} tabIndex={-1} data-mark={cell.mark ?? undefined} title={cell.markLabel ?? undefined}
+type Typed = Record<string, Record<string, string>>;
+
+function Cell({ row, shown, column, index, spans, edit }: {
+  row: ListingPageRow; shown: ListingPageRow; column: ListingPageColumn; index: number; spans: Span[];
+  edit: ((row: ListingPageRow, column: ListingPageColumn, stored: string) => ReactNode) | null;
+}) {
+  const stored = row.cells[index];
+  const cell = shown.cells[index] ?? stored;
+  const editing = stored.editable && edit !== null;
+  return <td id={cellId(row.id, column.key) + (editing ? '-cell' : '')} tabIndex={-1} data-mark={cell.mark ?? undefined} title={cell.markLabel ?? undefined}
     className={column.multiline ? 'listing-long' : undefined}>
-    {spans.length > 0 ? <Marked value={cell.value} spans={spans} /> : cell.value}
+    {editing ? edit(row, column, stored.value) : spans.length > 0 ? <Marked value={stored.value} spans={spans} /> : stored.value}
   </td>;
 }
 
-function Findings({ findings, columns, goTo, t }: { findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string) => void; t: Translate }) {
+function Findings({ findings, columns, goTo, draft, t }: {
+  findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void; draft: boolean; t: Translate;
+}) {
   const label = (key: string | null | undefined) => columns.find(column => column.key === key)?.label;
   return <div className="listing-findings">
+    {draft && <p className="files-note">{t('app.listing.draft')}</p>}
     <p className="files-note">
       <Risk risk={findings.risk} /> {findings.checkedAt && fill(t('app.listing.findings.checked'), findings.checkedAt)}
       {findings.checkedAt && !findings.trademarkRan && <> · {t('app.listing.findings.trademark.notrun')}</>}
@@ -64,17 +76,18 @@ function Findings({ findings, columns, goTo, t }: { findings: ListingFindings; c
         {finding.mark && <> <q>{finding.mark}</q></>}
         {finding.suggestion && <span className="listing-suggestion">{fill(t('app.listing.findings.suggestion'), finding.suggestion)}</span>}
         <span className="files-note"> {finding.source}</span>
-        {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '')}>
+        {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '', finding.start ?? null, finding.end ?? null)}>
           {fill(t('app.listing.findings.goto'), label(group.column) ?? group.column)}</button></>}
       </li>)}</ul>
     </section>)}
   </div>;
 }
 
-export default function ListingScreen({ t }: { t: Translate }) {
+export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string }) {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const view = useQuery({
     queryKey: ['listing', id],
     queryFn: ({ signal }) => get<ListingPage>('/listings/' + encodeURIComponent(id), signal),
@@ -86,6 +99,12 @@ export default function ListingScreen({ t }: { t: Translate }) {
   const [rule, setRule] = useState('');
   const [open, setOpen] = useState<string[]>([]);
   const [outlined, setOutlined] = useState('');
+  // what was typed (only what differs from what is stored), the tests of it, and what the last save or test said
+  const [typed, setTyped] = useState<Typed>({});
+  const [checked, setChecked] = useState<Record<string, ListingCheckedRow>>({});
+  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null);
+  const [conflict, setConflict] = useState<ListingConflictRow[] | null>(null);
+  const [wide, setWide] = useState<{ row: string; column: string } | null>(null);
 
   // any listing of a set names its page: the address becomes the one of the set, with that row in view
   useEffect(() => {
@@ -107,10 +126,12 @@ export default function ListingScreen({ t }: { t: Translate }) {
       retry: false,
     })),
   });
+  // a row that was tested has the findings of the test; the others the ones stored
+  const findingsOf = useMemo(() => shown.map((rowId, index) => ({ draft: Boolean(checked[rowId]?.findings), data: checked[rowId]?.findings ?? results[index].data })), [shown, results, checked]);
   const spans = useMemo<Spans>(() => {
     const found: Spans = {};
-    results.forEach((result, index) => {
-      for (const group of result.data?.groups ?? []) {
+    findingsOf.forEach((entry, index) => {
+      for (const group of entry.data?.groups ?? []) {
         for (const finding of group.findings) {
           if (group.column && finding.start != null && finding.end != null) {
             ((found[shown[index]] ??= {})[group.column] ??= []).push({ start: finding.start, end: finding.end, severity: finding.severity });
@@ -119,13 +140,111 @@ export default function ListingScreen({ t }: { t: Translate }) {
       }
     });
     return found;
-  }, [results, shown]);
+  }, [findingsOf, shown]);
 
-  const goTo = (rowId: string, column: string) => {
+  // ---- what the person typed
+  const dirtyRows = Object.keys(typed).filter(row => Object.keys(typed[row]).length > 0);
+  const dirty = dirtyRows.length > 0;
+  const body = (): ListingEditBody => ({
+    rows: dirtyRows.map(row => ({ id: row, version: page?.rows.find(line => line.id === row)?.version ?? 0, values: typed[row] })),
+  });
+  const type = (row: ListingPageRow, column: string, stored: string, text: string) => {
+    setTyped(current => {
+      const next = { ...current, [row.id]: { ...current[row.id] } };
+      if (text === stored) delete next[row.id][column];
+      else next[row.id][column] = text;
+      return next;
+    });
+    // the places a test pointed at moved with the text: the test of this row is not a test of the text any more
+    setChecked(current => {
+      if (!(row.id in current)) return current;
+      const next = { ...current };
+      delete next[row.id];
+      return next;
+    });
+  };
+
+  const refresh = async () => {
+    await client.invalidateQueries({ queryKey: ['listing', id] });
+    await client.invalidateQueries({ queryKey: ['listing', 'findings', id] });
+    void client.invalidateQueries({ queryKey: ['nav'] });
+  };
+  const refusal = () => setSaid({ text: t('app.listing.edit.failed'), error: true });
+  const save = useMutation({
+    mutationFn: (edit: ListingEditBody) => post<ListingSaved>('/listings/' + encodeURIComponent(id) + '/save', edit, csrf),
+    onSuccess: async result => {
+      setSaid({ text: result.notice, error: result.outcome === 'CONFLICT' || result.outcome === 'REJECTED' });
+      if (result.outcome === 'CONFLICT') {
+        setConflict(result.conflict);
+        return;
+      }
+      setConflict(null);
+      if (result.outcome === 'REJECTED') return;
+      // the page is read again before the typed text goes, so a cell never shows the old text between the two
+      await refresh();
+      setTyped({});
+      setChecked({});
+    },
+    onError: refusal,
+  });
+  const check = useMutation({
+    mutationFn: (edit: ListingEditBody) => post<ListingChecked>('/listings/' + encodeURIComponent(id) + '/check', edit, csrf),
+    onSuccess: result => {
+      if (result.outcome === 'CHECKED') {
+        setChecked(current => ({ ...current, ...Object.fromEntries(result.rows.map(row => [row.row.id, row])) }));
+        const rows = result.rows.filter(row => !row.valid);
+        setSaid(rows.length > 0 ? { text: rows.map(row => fill(t('app.listing.draft.invalid'), row.row.sku, row.error ?? '')).join(' '), error: true } : null);
+        setOpen(current => [...new Set([...current, ...result.rows.map(row => row.row.id)])]);
+      } else {
+        setSaid({ text: result.notice, error: result.outcome !== 'NOTHING' });
+      }
+    },
+    onError: refusal,
+  });
+  const market = useMutation({
+    mutationFn: (value: { itemId: string; storeName: string; liveStatus: string }) =>
+      post<ListingSaved>('/listings/' + encodeURIComponent(id) + '/marketplace', { version: page?.rows[0]?.version ?? 0, ...value }, csrf),
+    onSuccess: async result => {
+      setSaid({ text: result.notice, error: result.outcome !== 'SAVED' });
+      if (result.outcome === 'SAVED') await refresh();
+    },
+    onError: refusal,
+  });
+  const saveNow = () => { if (dirty && !save.isPending) save.mutate(body()); };
+  const saveKey = useRef(saveNow);
+  saveKey.current = saveNow;
+  // Ctrl/Cmd+S saves; a leave with unsaved text asks first
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveKey.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const onLeave = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [dirty]);
+
+  // leaving a cell tests what was typed: the test writes nothing
+  const testOnBlur = () => {
+    if (dirty && page?.can.check && !check.isPending) check.mutate(body());
+  };
+
+  const goTo = (rowId: string, column: string, start: number | null = null, end: number | null = null) => {
     const element = document.getElementById(cellId(rowId, column));
     if (!element) return;
     element.scrollIntoView?.({ block: 'center', inline: 'center' });
     element.focus({ preventScroll: true });
+    // the text of a cell that is typed into is marked by selecting the place the finding points at, when the text is still the one that was checked
+    if (start !== null && end !== null && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && !typed[rowId]?.[column]) {
+      element.setSelectionRange(start, end);
+    }
     setOutlined(element.id);
   };
 
@@ -145,6 +264,18 @@ export default function ListingScreen({ t }: { t: Translate }) {
   const toggle = (rowId: string) => setOpen(current => current.includes(rowId) ? current.filter(item => item !== rowId) : [...current, rowId]);
   const counts = page.head;
   const only = page.rows[0];
+  const canEdit = page.can.edit;
+  const shownRow = (row: ListingPageRow) => checked[row.id]?.row ?? row;
+  const label = (row: ListingPageRow, column: ListingPageColumn) => column.label + ' (' + row.sku + ')';
+  const editor = canEdit ? (row: ListingPageRow, column: ListingPageColumn, stored: string) => {
+    const value = typed[row.id]?.[column.key] ?? stored;
+    return <CellEditor id={cellId(row.id, column.key)} value={value} column={column} label={label(row, column)} t={t}
+      long={column.multiline || value.includes('\n')} onChange={text => type(row, column.key, stored, text)} onBlur={testOnBlur}
+      onExpand={() => setWide({ row: row.id, column: column.key })} />;
+  } : null;
+  const wideRow = wide ? page.rows.find(row => row.id === wide.row) : undefined;
+  const wideColumn = wide ? page.columns.find(column => column.key === wide.column) : undefined;
+  const wideStored = wideRow && wideColumn ? wideRow.cells[page.columns.indexOf(wideColumn)].value : '';
 
   return <div className="files listing" aria-busy={view.isFetching}>
     {back}
@@ -162,6 +293,20 @@ export default function ListingScreen({ t }: { t: Translate }) {
         <a className={button} href={page.links.classic}>{t('app.listing.edit.classic')}</a>
       </div>
     </header>
+
+    {canEdit ? <div className="listing-bar" role="group" aria-label={t('app.listing.edit.bar')}>
+      <button type="button" className={button} data-primary="true" disabled={!dirty || save.isPending} onClick={saveNow}>
+        {save.isPending ? t('app.listing.edit.saving') : t('app.listing.edit.save')}</button>
+      {page.can.check && <button type="button" className={button} disabled={!dirty || check.isPending} onClick={() => check.mutate(body())}>
+        {check.isPending ? t('app.listing.edit.checking') : t('app.listing.edit.check')}</button>}
+      <button type="button" className={button} disabled={!dirty || save.isPending} onClick={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); }}>
+        {t('app.listing.edit.discard')}</button>
+      <span className="files-note">{dirty ? fill(t('app.listing.edit.dirty'), dirtyRows.length) : t('app.listing.edit.keys')}</span>
+    </div> : <p className="files-note">{t('app.listing.edit.readonly')}</p>}
+    {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
+    {conflict && <Conflict rows={conflict} t={t}
+      onTake={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); void refresh(); }}
+      onKeep={() => { setConflict(null); setSaid(null); void refresh(); }} />}
 
     {page.gate.active && page.gate.lines.length > 0 && <div className="files-warn">
       <p>{fill(t('app.listing.gate'), page.gate.lines.length)}</p>
@@ -185,13 +330,16 @@ export default function ListingScreen({ t }: { t: Translate }) {
     {single && only ? <section className="files-card" aria-label={t('app.listing.fields')}>
       <h2>{t('app.listing.fields')}</h2>
       <dl className="listing-fields">{page.columns.map((column, index) => {
-        const cell = only.cells[index];
+        const cell = shownRow(only).cells[index] ?? only.cells[index];
+        const stored = only.cells[index];
         const id = cellId(only.id, column.key);
         const marked = spans[only.id]?.[column.key] ?? [];
+        const editing = canEdit && stored.editable;
         return <div key={column.key}>
           <dt>{column.label}{column.required && <> <span className="listing-chip" title={column.requiredTip ?? undefined}>{t('app.listing.required')}</span></>}</dt>
-          <dd id={id} tabIndex={-1} data-mark={cell.mark ?? undefined} title={cell.markLabel ?? undefined} data-outlined={outlined === id || undefined}>
-            {marked.length > 0 ? <Marked value={cell.value} spans={marked} /> : cell.value || <span className="files-note">—</span>}
+          <dd id={editing ? id + '-cell' : id} tabIndex={-1} data-mark={cell.mark ?? undefined} title={cell.markLabel ?? undefined} data-outlined={outlined === id || undefined}>
+            {editing && editor ? editor(only, column, stored.value)
+              : marked.length > 0 ? <Marked value={stored.value} spans={marked} /> : stored.value || <span className="files-note">—</span>}
           </dd>
         </div>;
       })}</dl>
@@ -202,32 +350,50 @@ export default function ListingScreen({ t }: { t: Translate }) {
             {page.columns.map(column => <th scope="col" key={column.key} className={column.multiline ? 'listing-long' : undefined}>
               {column.label}{column.required && <> <span className="listing-chip" title={column.requiredTip ?? undefined}>{t('app.listing.required')}</span></>}
             </th>)}</tr></thead>
-          <tbody>{rows.map(row => <tr key={row.id} id={'row-' + row.id} data-focus={focus === row.id || undefined}>
-            <th scope="row">
-              <span className="listing-sku">{row.sku}</span>{row.parent && <> <span className="listing-chip">{t('app.listing.row.parent')}</span></>}
-              <span className="listing-row-chips"><span className="listing-chip">{row.status.label}</span> <Risk risk={row.risk} /></span>
-              {row.stale && <span className="files-note">{t('app.listing.row.stale')}</span>}
-              {row.needsExport && <span className="files-note">{t('app.listing.row.reexport')}</span>}
-              {row.otherTemplate && <span className="files-note">{t('app.listing.row.othertemplate')}</span>}
-              <button type="button" className="listing-link" aria-expanded={open.includes(row.id)} onClick={() => toggle(row.id)}>
-                {open.includes(row.id) ? t('app.listing.findings.hide') : t('app.listing.findings.show')}</button>
-            </th>
-            {page.columns.map((column, index) => <Cell key={column.key} row={row} column={column} index={index} spans={spans[row.id]?.[column.key] ?? []} />)}
-          </tr>)}</tbody>
+          <tbody>{rows.map(row => {
+            const current = shownRow(row);
+            return <tr key={row.id} id={'row-' + row.id} data-focus={focus === row.id || undefined} data-draft={checked[row.id] ? 'true' : undefined}>
+              <th scope="row">
+                <span className="listing-sku">{row.sku}</span>{row.parent && <> <span className="listing-chip">{t('app.listing.row.parent')}</span></>}
+                <span className="listing-row-chips"><span className="listing-chip">{row.status.label}</span> <Risk risk={current.risk} /></span>
+                {row.stale && !checked[row.id] && <span className="files-note">{t('app.listing.row.stale')}</span>}
+                {row.needsExport && <span className="files-note">{t('app.listing.row.reexport')}</span>}
+                {row.otherTemplate && <span className="files-note">{t('app.listing.row.othertemplate')}</span>}
+                {typed[row.id] && Object.keys(typed[row.id]).length > 0 && <span className="files-note">{t('app.listing.row.unsaved')}</span>}
+                <button type="button" className="listing-link" aria-expanded={open.includes(row.id)} onClick={() => toggle(row.id)}>
+                  {open.includes(row.id) ? t('app.listing.findings.hide') : t('app.listing.findings.show')}</button>
+              </th>
+              {page.columns.map((column, index) => <Cell key={column.key} row={row} shown={current} column={column} index={index}
+                spans={spans[row.id]?.[column.key] ?? []} edit={editor} />)}
+            </tr>;
+          })}</tbody>
         </table>
       </div>
       {rows.length === 0 && <p className="files-note">{t('app.listing.grid.empty')}</p>}
     </div>}
 
+    {wide && wideRow && wideColumn && editor && <aside className="listing-wide" aria-label={fill(t('app.listing.edit.expanded'), wideColumn.label, wideRow.sku)}
+      onKeyDown={event => { if (event.key === 'Escape') setWide(null); }}>
+      <h2>{fill(t('app.listing.edit.expanded'), wideColumn.label, wideRow.sku)}</h2>
+      <textarea autoFocus aria-label={label(wideRow, wideColumn)} className="listing-wide-text" rows={14}
+        value={typed[wide.row]?.[wide.column] ?? wideStored} onChange={event => type(wideRow, wide.column, wideStored, event.target.value)} onBlur={testOnBlur} />
+      <button type="button" className={button} onClick={() => setWide(null)}>{t('app.listing.edit.close')}</button>
+    </aside>}
+
+    {single && page.marketplace && only && <Market key={only.version} market={page.marketplace} editable={canEdit} busy={market.isPending} t={t}
+      onSave={value => market.mutate(value)} />}
+
     {shown.map((rowId, index) => {
       const row = page.rows.find(line => line.id === rowId);
       const result = results[index];
+      const entry = findingsOf[index];
       if (!row) return null;
       return <section key={rowId} className="files-card" aria-label={fill(t('app.listing.findings.title'), row.sku)} aria-busy={result.isFetching}>
         <h2>{fill(t('app.listing.findings.title'), row.sku)}</h2>
-        {result.isLoading && <Skeleton label={t('app.web.loading')} />}
-        {result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
-        {result.data && <Findings findings={result.data} columns={page.columns} goTo={column => goTo(rowId, column)} t={t} />}
+        {!entry.draft && result.isLoading && <Skeleton label={t('app.web.loading')} />}
+        {!entry.draft && result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
+        {entry.data && <Findings findings={entry.data} columns={page.columns} draft={entry.draft} t={t}
+          goTo={(column, start, end) => goTo(rowId, column, start, end)} />}
       </section>;
     })}
   </div>;

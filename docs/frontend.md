@@ -83,8 +83,13 @@ Sửa listing. Mọi liên kết từ danh sách, Duyệt, Trademark và Xuất 
 Một bộ (`SET`) là lưới hàng × cột; một listing đứng một mình (Etsy, không biến thể) là danh sách trường (`SINGLE`) với mọi trường của mẫu. Cả hai lấy
 từ cùng `FamilyPageViews` của Console, nên quy tắc cột, cổng "đã mở" và mã kiểm giữ nguyên. Chữ rủi ro theo ADR-094: "Cần sửa ngay", "Nên xem", "Ổn" chỉ khi
 mọi hàng đã kiểm đủ; chưa kiểm hoặc kiểm một phần không bao giờ là "Ổn". Phát hiện của một hàng đọc khi mở hàng đó; nếu chữ đã đổi sau lần kiểm, trả `stale`
-chứ không trả danh sách rỗng. Chưa chuyển: sửa và lưu, lịch sử, ảnh, thao tác lưới, trạng thái/chủ, tùy biến, thêm biến thể, tạo mới, nhân bản, sửa hàng loạt;
-trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
+chứ không trả danh sách rỗng. Bước 7b thêm **sửa và lưu** (`POST /app-api/listings/{id}/save`, `/check`, `/marketplace`; `ListingEditScreen`): ô sửa trực tiếp trong lưới hoặc danh sách trường,
+bộ đếm theo code point (tiêu đề, bullet, mô tả) hoặc byte UTF-8 (search terms) với giới hạn từ ruleset, Ctrl/Cmd+S lưu, rời ô thì kiểm bản nháp (không ghi gì,
+tối đa `check-per-minute` lần mỗi phút; quá thì trả `LIMITED` kèm số giây chờ), ô dài mở rộng ở khung bên. Lưu gửi `version` của hàng mà trang dựng; nếu
+người khác lưu trước thì trả `CONFLICT` với từng ô (lúc mở, của bạn, của họ), không ghi gì, và người dùng chọn lấy bản mới hoặc giữ phần mình sửa trên bản mới.
+Một bộ lưu trong một giao dịch (`FamilyService.save`), một listing đứng một mình qua `ListingEditor.save`; thông tin trên sàn (mã sản phẩm, cửa hàng, trạng thái)
+lưu riêng cho listing đứng một mình. Chưa chuyển: lịch sử, ảnh, thao tác lưới, trạng thái/chủ, tùy biến, thêm biến thể, tạo mới, nhân bản, sửa hàng loạt,
+phím j/k; trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
 
 ## Màn Trademark và Kiểm nhanh
 
