@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Can;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Cell;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Column;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.ColumnChoice;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Finding;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.FindingGroup;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Findings;
@@ -30,6 +31,7 @@ import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceOverrides;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
@@ -144,7 +146,7 @@ public class ListingPageScreen {
                 page.projectName(), found.account().brand(), ListingLabels.status(messages, head.status()), page.ownerEmail(), owner == null ? null : owner.toString(),
                 ConsoleDates.dateTime(messages, updated), lastChange(actor, family, page.emails()), page.divergent() > 0);
         Gate gate = new Gate(page.gateActive(), page.gate().stream().map(line -> new GateLine(line.id().toString(), line.sku(), line.reasons(), line.opened(),
-                line.reason())).toList());
+                line.reason())).toList(), WorkspaceOverrides.REASON_MAX);
         FamilyPageViews.Head counts = page.head();
         Listing parent = family.parent();
         boolean mayStatus = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId());
@@ -157,7 +159,21 @@ public class ListingPageScreen {
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,
                 new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked()), columns, rows,
                 page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
-                        rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null);
+                        rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
+                found.single() ? List.of() : choices(page));
+    }
+
+    /** The people a listing of the account may be given to, in the order of their addresses. */
+    private List<Coded> owners(Actor actor, SellerAccount account, Map<UUID, String> emails) {
+        return emails.entrySet().stream().filter(entry -> access.mayBeResponsible(actor, account.id(), entry.getKey()))
+                .sorted(Map.Entry.comparingByValue()).map(entry -> new Coded(entry.getKey().toString(), entry.getValue())).toList();
+    }
+
+    /** The columns of the template the person may show in the grid of a set, and which of them it shows now. */
+    private static List<ColumnChoice> choices(FamilyPageViews.Page page) {
+        return page.choices().stream().map(field -> new ColumnChoice(field.key(), field.header().isBlank() ? field.key() : field.header(),
+                field.target() == null ? "" : field.target(), FamilyPageViews.fixedColumn(field) || page.chosen().contains(field.key()),
+                FamilyPageViews.fixedColumn(field))).toList();
     }
 
     /** A column with the counter its field has: characters (code points) for a title, a bullet or a description, bytes for the search terms; no limit for any other. */

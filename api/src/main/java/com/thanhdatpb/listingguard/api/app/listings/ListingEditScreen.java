@@ -138,7 +138,7 @@ public class ListingEditScreen {
     }
 
     /** The rows the person sent that are rows of the set; a row that is not one is not a request this page could have made. */
-    private static Map<UUID, Map<String, String>> typedRows(Family family, Edit edit) {
+    static Map<UUID, Map<String, String>> typedRows(Family family, Edit edit) {
         if (edit == null || edit.rows() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
