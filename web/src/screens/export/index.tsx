@@ -56,7 +56,7 @@ function Plan({ plan, escapeShown, busy, change, run, t }: {
       <table className="files-cards" aria-label={t('app.export.heldrows')}>
         <thead><tr><th scope="col">{t('app.export.listing')}</th><th scope="col">{t('app.export.status')}</th><th scope="col">{t('app.export.why')}</th></tr></thead>
         <tbody>{plan.held.map(row => <tr key={row.id}>
-          <th scope="row"><a href={'/console/workspace/listings/' + row.id}>{row.sku}</a><span className="block font-normal">{row.title}</span></th>
+          <th scope="row"><a href={'/app/listings/' + row.id}>{row.sku}</a><span className="block font-normal">{row.title}</span></th>
           <td data-label={t('app.export.status')}>{row.status}</td>
           <td data-label={t('app.export.why')}>{row.why}{row.blocks.length > 0 && <span className="block text-ink-muted">{row.blocks.join(' · ')}</span>}</td>
         </tr>)}</tbody>

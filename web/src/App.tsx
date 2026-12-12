@@ -11,6 +11,7 @@ import { Skeleton } from './ui/Skeleton';
 const StyleGuide = lazy(() => import('./screens/styleguide'));
 const Waiting = lazy(() => import('./screens/waiting'));
 const Listings = lazy(() => import('./screens/listings'));
+const ListingScreen = lazy(() => import('./screens/listing'));
 const Trademark = lazy(() => import('./screens/trademark'));
 const Check = lazy(() => import('./screens/check'));
 const Import = lazy(() => import('./screens/import'));
@@ -136,6 +137,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const set = /^\/review\/([^/]+)$/.exec(pathname)?.[1];
   const reviewing = !!nav.screens?.REVIEW && (pathname === '/review' || !!set);
   const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
+  // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
+  const listing = screen && /^\/listings\/([^/]+)$/.exec(pathname)?.[1];
   const pages = groups.flatMap(group => group.tabs ?? [])
     .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
   // to the bar of the actions of the selection when there is one, else to the screen's one primary button
@@ -221,8 +224,9 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} />} /></Routes>
               : <ReviewQueue t={t} csrf={frame.csrfToken} />)}
             {notices && <Notices t={t} csrf={frame.csrfToken} />}
+            {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} />} /></Routes>}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!Screen && !reviewing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {!Screen && !reviewing && !listing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
           </Suspense>

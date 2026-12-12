@@ -996,6 +996,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listingPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/findings/{rowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listingFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/export": {
         parameters: {
             query?: never;
@@ -2490,6 +2522,161 @@ export interface components {
         StripLink: {
             label: string;
             href: string;
+        };
+        AppResponseListingPage: {
+            data: components["schemas"]["ListingPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingPage: {
+            id: string;
+            kind: string;
+            sku: string;
+            title: string;
+            header: components["schemas"]["ListingPageHeader"];
+            risk: components["schemas"]["ListingPageRisk"];
+            gate: components["schemas"]["ListingPageGate"];
+            head: components["schemas"]["ListingPageHead"];
+            columns: components["schemas"]["ListingPageColumn"][];
+            rows: components["schemas"]["ListingPageRow"][];
+            rules: components["schemas"]["ListingPageRule"][];
+            can: components["schemas"]["ListingPageCan"];
+            focus: string;
+            links: components["schemas"]["ListingPageLinks"];
+        };
+        ListingPageCan: {
+            edit: boolean;
+            status: boolean;
+            owner: boolean;
+            openGate: boolean;
+            copy: boolean;
+            export: boolean;
+            check: boolean;
+        };
+        ListingPageCell: {
+            name: string;
+            value: string;
+            mark: string;
+            markLabel: string;
+        };
+        ListingPageColumn: {
+            key: string;
+            label: string;
+            target: string;
+            multiline: boolean;
+            extra: boolean;
+            required: boolean;
+            requiredTip: string;
+            options: string[];
+        };
+        ListingPageGate: {
+            active: boolean;
+            lines: components["schemas"]["ListingPageGateLine"][];
+        };
+        ListingPageGateLine: {
+            id: string;
+            sku: string;
+            reasons: string[];
+            opened: boolean;
+            openedReason: string;
+        };
+        ListingPageHead: {
+            /** Format: int32 */
+            children: number;
+            /** Format: int32 */
+            ok: number;
+            /** Format: int32 */
+            watch: number;
+            /** Format: int32 */
+            fix: number;
+            /** Format: int32 */
+            unchecked: number;
+        };
+        ListingPageHeader: {
+            account: string;
+            marketplace: string;
+            project: string;
+            brand: string;
+            status: components["schemas"]["Coded"];
+            owner: string;
+            ownerId: string;
+            updatedLabel: string;
+            lastChange: string;
+            divergent: boolean;
+        };
+        ListingPageLinks: {
+            back: string;
+            classic: string;
+            export: string;
+        };
+        ListingPageRisk: {
+            code: string;
+            label: string;
+        };
+        ListingPageRow: {
+            id: string;
+            sku: string;
+            parent: boolean;
+            title: string;
+            status: components["schemas"]["Coded"];
+            risk: components["schemas"]["ListingPageRisk"];
+            /** Format: int64 */
+            version: number;
+            editable: boolean;
+            divergent: boolean;
+            stale: boolean;
+            otherTemplate: boolean;
+            needsExport: boolean;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            rules: string[];
+            cells: components["schemas"]["ListingPageCell"][];
+            hasFindings: boolean;
+        };
+        ListingPageRule: {
+            id: string;
+            severity: string;
+            levelLabel: string;
+            message: string;
+            /** Format: int32 */
+            rows: number;
+            field: string;
+            template: boolean;
+        };
+        AppResponseListingFindings: {
+            data: components["schemas"]["ListingFindings"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingFinding: {
+            severity: string;
+            level: string;
+            message: string;
+            suggestion: string;
+            mark: string;
+            source: string;
+            rule: string;
+            /** Format: int32 */
+            start: number;
+            /** Format: int32 */
+            end: number;
+            merged: boolean;
+        };
+        ListingFindingGroup: {
+            field: string;
+            label: string;
+            column: string;
+            template: boolean;
+            findings: components["schemas"]["ListingFinding"][];
+        };
+        ListingFindings: {
+            risk: components["schemas"]["ListingPageRisk"];
+            checkedAt: string;
+            stale: boolean;
+            trademarkRan: boolean;
+            /** Format: int32 */
+            total: number;
+            groups: components["schemas"]["ListingFindingGroup"][];
         };
         AppResponseImportStart: {
             data: components["schemas"]["ImportStart"];
@@ -4301,6 +4488,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingIndexView"];
+                };
+            };
+        };
+    };
+    listingPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingPage"];
+                };
+            };
+        };
+    };
+    listingFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingFindings"];
                 };
             };
         };

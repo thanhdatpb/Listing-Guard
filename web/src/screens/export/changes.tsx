@@ -113,7 +113,7 @@ export default function Changes({ t }: { t: Translate }) {
               <th scope="row">
                 <span className="files-check">
                   {row.exportable && <input type="checkbox" aria-label={fill(t('app.export.changes.select'), row.sku)} checked={selected.has(row.id)} onChange={() => setSelected(toggle(selected, row.id))} />}
-                  <a href={(row.single ? '/console/workspace/listings/' : '/console/workspace/families/') + row.id}>{row.sku}</a>
+                  <a href={'/app/listings/' + row.id}>{row.sku}</a>
                 </span>
                 <span className="block font-normal">{row.title}</span>
               </th>

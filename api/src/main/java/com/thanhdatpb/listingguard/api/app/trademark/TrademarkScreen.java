@@ -15,6 +15,7 @@ import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.Option;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.ReportResult;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.Row;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.Tab;
+import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkExport;
@@ -354,7 +355,7 @@ public class TrademarkScreen {
         return new Row(line.id(), line.listingId(), line.sku(), line.title(), place, image, new Coded(status,
                 messages.get(locale, "workspace.status." + status.toLowerCase(Locale.ROOT))), live(line), messages.get(locale, "app.trademark.hint", labelOf(line), place),
                 lead && line.ownerId() != null ? emails.get(line.ownerId()) : null, lead ? line.ownerId() : null, line.rootId(),
-                "/console/workspace/families/" + line.rootId(), line.asked(), open(line) && !line.asked(), note);
+                AppWebRoutes.LISTINGS.path() + "/" + line.rootId(), line.asked(), open(line) && !line.asked(), note);
     }
 
     private static boolean isImage(String field) {

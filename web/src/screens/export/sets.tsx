@@ -150,7 +150,7 @@ export default function ExportSets({ t, csrf }: { t: Translate; csrf: string }) 
       <table className="files-cards" aria-label={t('app.export.heldrows')}>
         <thead><tr><th scope="col">{t('app.export.listing')}</th><th scope="col">{t('app.export.why')}</th></tr></thead>
         <tbody>{plan.held.map(row => <tr key={row.id}>
-          <th scope="row"><a href={row.set ? '/console/workspace/families/' + row.set + '#row-' + row.id : '/console/workspace/listings/' + row.id}>{row.sku}</a><span className="block font-normal">{row.title}</span></th>
+          <th scope="row"><a href={row.set ? '/app/listings/' + row.set + '?row=' + row.id : '/app/listings/' + row.id}>{row.sku}</a><span className="block font-normal">{row.title}</span></th>
           <td data-label={t('app.export.why')}>{row.why}{row.blocks.length > 0 && <span className="block text-ink-muted">{row.blocks.join(' · ')}</span>}</td>
         </tr>)}</tbody>
       </table>

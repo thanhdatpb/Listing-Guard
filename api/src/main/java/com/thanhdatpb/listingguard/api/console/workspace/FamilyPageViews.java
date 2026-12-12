@@ -48,7 +48,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @FamiliesEnabled
-class FamilyPageViews {
+public class FamilyPageViews {
 
     /** The standard fields whose columns the grid shows without being asked: what a seller edits across a set, and the attributes that tell the children apart. */
     static final Set<String> DEFAULT_TARGETS = Set.of("title", "bullet_points", "search_terms", "description", "price", "quantity", "attribute", "variation_theme");
@@ -56,7 +56,7 @@ class FamilyPageViews {
     static final Set<String> LONG_TARGETS = Set.of("bullet_points", "description", "search_terms");
 
     /** A column of the grid. {@code common} is the value every child has (null when they differ); {@code extra} is a column the person added. */
-    record Col(int index, String key, String header, String targetLabel, boolean multiline, boolean longText, boolean extra, boolean common, String commonValue,
+    public record Col(int index, String key, String header, String targetLabel, boolean multiline, boolean longText, boolean extra, boolean common, String commonValue,
                boolean required, String requiredTip, String listId, List<String> listValues) {
 
         /** A column of before the template requirements (ADR-071): not required, no list. */
@@ -66,17 +66,17 @@ class FamilyPageViews {
     }
 
     /** One cell: where it is, what it holds, whether it differs from what is stored, and what the checks say of it ({@code mark} severe, caution or note, or null). */
-    record Cell(String id, String name, String value, boolean changed, boolean editable, String mark, String markLabel, String markText) {
+    public record Cell(String id, String name, String value, boolean changed, boolean editable, String mark, String markLabel, String markText) {
     }
 
     /** A row of the grid. {@code rules} is the rules that found something in it, for the filter of the summary. */
-    record GridRow(UUID id, String sku, boolean parent, String title, String status, String statusLabel, String auditCode, String auditLabel, long version,
+    public record GridRow(UUID id, String sku, boolean parent, String title, String status, String statusLabel, String auditCode, String auditLabel, long version,
                    boolean editable, boolean divergent, boolean focus, boolean stale, boolean otherTemplate, int errors, int warnings, String rules,
                    List<Cell> cells, String findingsHref, boolean draft, boolean needsExport) {
     }
 
     /** A line of the summary of the findings: what was found, how many children it is in, and the rows. */
-    record RuleLine(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
+    public record RuleLine(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
 
         RuleLine(String id, String severity, String levelLabel, String message, int rows, String field) {
             this(id, severity, levelLabel, message, rows, field, false);
@@ -84,23 +84,23 @@ class FamilyPageViews {
     }
 
     /** The members the gate holds back, and why. */
-    record GateLine(UUID id, String sku, List<String> reasons, boolean opened, String reason) {
+    public record GateLine(UUID id, String sku, List<String> reasons, boolean opened, String reason) {
     }
 
     /** The head of the page: how many children, and how many are in each check state. */
-    record Head(int children, int clean, int warning, int error, int newRisk, int unchecked) {
+    public record Head(int children, int clean, int warning, int error, int newRisk, int unchecked) {
     }
 
     /** What the person typed, by row and column key (a row is a listing). */
-    record Typed(Map<UUID, Map<String, String>> values, Map<UUID, Long> versions) {
+    public record Typed(Map<UUID, Map<String, String>> values, Map<UUID, Long> versions) {
 
-        static Typed none() {
+        public static Typed none() {
             return new Typed(Map.of(), Map.of());
         }
     }
 
     /** The page of a family: everything the template prints. */
-    record Page(Family family, SellerAccount account, Template template, List<Col> cols, List<GridRow> rows, List<RuleLine> rules, List<GateLine> gate,
+    public record Page(Family family, SellerAccount account, Template template, List<Col> cols, List<GridRow> rows, List<RuleLine> rules, List<GateLine> gate,
                 Head head, String parentStatus, Map<UUID, String> emails, Map<UUID, ListingStatusService.Verdict> verdicts, List<ListingEditor.Field> choices, Set<String> chosen,
                 boolean gateActive, boolean auditOn, boolean anyEditable, boolean anyTyped, boolean otherTemplates, int divergent, String ownerEmail,
                 String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid, boolean hasLists, boolean hasTemplateRules,
@@ -183,17 +183,19 @@ class FamilyPageViews {
     }
 
     /** The template of the family and the columns of its grid: the ones every grid has, the ones the person added, and all the ones they may add. */
-    record Shown(Template template, List<ListingEditor.Field> shown, List<ListingEditor.Field> choices, Set<String> chosen) {
+    public record Shown(Template template, List<ListingEditor.Field> shown, List<ListingEditor.Field> choices, Set<String> chosen) {
     }
 
-    Shown shown(Actor actor, Family family, SellerAccount account) {
+    public Shown shown(Actor actor, Family family, SellerAccount account) {
         Listing first = family.parent() != null ? family.parent() : family.children().get(0);
         Template template = templates.find(actor.clientId(), first.templateId()).orElseThrow();
         Set<String> chosen = chosen(actor, template.id());
         List<ListingEditor.Field> choices = choices(template, account, first.data());
         List<ListingEditor.Field> shown = new ArrayList<>();
+        // a family of one has no grid to keep short: the page of a listing that stands alone shows every field it has
+        boolean alone = family.children().isEmpty();
         for (ListingEditor.Field field : choices) {
-            if (field.target() != null && DEFAULT_TARGETS.contains(field.target()) || chosen.contains(field.key())) {
+            if (alone || field.target() != null && DEFAULT_TARGETS.contains(field.target()) || chosen.contains(field.key())) {
                 shown.add(field);
             }
         }
@@ -245,7 +247,7 @@ class FamilyPageViews {
      * What a draft test or a stored result says about a row, found in the order the page needs it: the findings by listing, the stored audits, and the gate. The
      * rows that were tested (a draft) have their own findings; the others have their stored ones when those are of the text they have now.
      */
-    Page build(Actor actor, Family family, SellerAccount account, Typed typed, Map<UUID, DraftChecker.Item> drafts, String focus) {
+    public Page build(Actor actor, Family family, SellerAccount account, Typed typed, Map<UUID, DraftChecker.Item> drafts, String focus) {
         return build(actor, family, account, typed, drafts, focus, null);
     }
 
@@ -253,8 +255,8 @@ class FamilyPageViews {
      * Same, with the marks of the members when the caller read them already (ADR-070 reads them for its own chips): "needs to be exported again" is then known from them
      * and costs no statement of its own.
      */
-    Page build(Actor actor, Family family, SellerAccount account, Typed typed, Map<UUID, DraftChecker.Item> drafts, String focus,
-               Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks) {
+    public Page build(Actor actor, Family family, SellerAccount account, Typed typed, Map<UUID, DraftChecker.Item> drafts, String focus,
+                      Map<UUID, com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks> marks) {
         WorkspaceLabels labels = new WorkspaceLabels(messages);
         List<Listing> members = family.members();
         Shown layout = shown(actor, family, account);
@@ -461,8 +463,8 @@ class FamilyPageViews {
      * The same, and a finding of the template's requirements that sits in a column without a standard field ({@code col:<index of the template's column>}, ADR-071) is
      * the cell of that column.
      */
-    static Function<String, FindingsPanel.Binding> bindingsFor(int row, Listing member, List<ListingEditor.Field> shown, Map<UUID, Map<String, String>> typed,
-                                                               Template template) {
+    public static Function<String, FindingsPanel.Binding> bindingsFor(int row, Listing member, List<ListingEditor.Field> shown, Map<UUID, Map<String, String>> typed,
+                                                                      Template template) {
         Map<String, List<Integer>> colsOfTarget = new LinkedHashMap<>();
         for (int i = 0; i < shown.size(); i++) {
             String target = shown.get(i).target();

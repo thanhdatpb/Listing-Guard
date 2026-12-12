@@ -199,7 +199,7 @@ public class ReviewScreen {
                 grid, index < inGrid.size() ? index : null, comments,
                 store.templates(actor.clientId(), account.projectId()).stream().map(t -> option(t.id(), t.body())).toList(),
                 access.projects().can(actor, Operation.MANAGE_REVIEW, account.projectId(), null), next,
-                unit.family() ? "/console/workspace/families/" + unit.rootId() : "/console/workspace/listings/" + unit.rootId()));
+                AppWebRoutes.LISTINGS.path() + "/" + unit.rootId()));
     }
 
     private static int size(ReviewPageViews.PlainRow row) {
@@ -284,7 +284,7 @@ public class ReviewScreen {
             String who = n.actorId() == null ? messages.get("lrv.person.gone")
                     : emails.getOrDefault(n.actorId(), messages.get("lrv.person.gone"));
             return new ReviewViews.Notice(n.id(), messages.get("lrv.notice." + lower(n.kind()), who, n.rows(), n.comments()), n.sku(),
-                    n.accountName(), "/console/workspace/families/" + n.rootListingId(), ConsoleDates.dateTime(messages, n.createdAt()),
+                    n.accountName(), AppWebRoutes.LISTINGS.path() + "/" + n.rootListingId(), ConsoleDates.dateTime(messages, n.createdAt()),
                     n.readAt() == null);
         }).toList();
         var preference = store.preference(actor.clientId(), actor.accountId());

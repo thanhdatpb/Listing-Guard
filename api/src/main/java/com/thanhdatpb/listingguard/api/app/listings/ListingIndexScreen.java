@@ -28,7 +28,6 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Strip;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.StatusTab;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
-import com.thanhdatpb.listingguard.api.console.workspace.ListingLinks;
 import com.thanhdatpb.listingguard.api.trademark.CatalogActivations;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
@@ -122,7 +121,6 @@ public class ListingIndexScreen {
     private final ObjectProvider<WorkspaceFamilies> preferences;
     private final ObjectProvider<ProjectStore> projects;
     private final ConsoleMessages messages;
-    private final ObjectProvider<ListingLinks> links;
     private final ObjectProvider<CatalogActivations> catalogs;
     private final ObjectProvider<ReviewService> review;
     private final ObjectProvider<QueueProperties> queueProperties;
@@ -134,7 +132,7 @@ public class ListingIndexScreen {
 
     public ListingIndexScreen(ListingIndexStore store, ObjectProvider<QueueService> queue, WorkspaceAccess access,
                               ObjectProvider<WorkspaceFamilies> preferences, ObjectProvider<ProjectStore> projects, ConsoleMessages messages,
-                              ObjectProvider<ListingLinks> links, ObjectProvider<CatalogActivations> catalogs, ObjectProvider<ReviewService> review,
+                              ObjectProvider<CatalogActivations> catalogs, ObjectProvider<ReviewService> review,
                               ObjectProvider<QueueProperties> queueProperties, ScreenAccess screens, Environment environment, Clock clock) {
         this.store = store;
         this.queue = queue;
@@ -142,7 +140,6 @@ public class ListingIndexScreen {
         this.preferences = preferences;
         this.projects = projects;
         this.messages = messages;
-        this.links = links;
         this.catalogs = catalogs;
         this.review = review;
         this.queueProperties = queueProperties;
@@ -402,14 +399,7 @@ public class ListingIndexScreen {
     }
 
     private Coded status(ListingStatus status) {
-        return switch (status) {
-            case DRAFT -> new Coded("DRAFT", messages.get("app.ui.draft"));
-            case IN_REVIEW -> new Coded("IN_REVIEW", messages.get("app.ui.inreview"));
-            case CHANGES_REQUESTED -> new Coded("CHANGES_REQUESTED", messages.get("app.ui.changesrequested"));
-            case READY_TO_EXPORT, APPROVED -> new Coded("READY", messages.get("app.ui.ready"));
-            case EXPORTED -> new Coded("EXPORTED", messages.get("app.ui.exported"));
-            case LIVE -> new Coded("LIVE", messages.get("app.ui.live"));
-        };
+        return ListingLabels.status(messages, status);
     }
 
     private Issue issue(Item item) {
@@ -427,7 +417,7 @@ public class ListingIndexScreen {
 
     private Action action(ListingIndexStore.Row row, SetAttention attention) {
         String id = row.id().toString();
-        String edit = row.variants() > 0 ? "/console/workspace/families/" + id : open(row.id());
+        String edit = open(row.id());
         if (attention != null && attention.has(Cause.FEEDBACK)) {
             // the notes of a reviewer are read on the page of the set: the review page itself is only for who reviews it (ADR-072)
             return new Action("FEEDBACK", messages.get("app.listings.action.feedback"), edit);
@@ -441,9 +431,9 @@ public class ListingIndexScreen {
         return new Action("EDIT", messages.get("app.listings.action.edit"), edit);
     }
 
-    private String open(UUID listingId) {
-        ListingLinks open = links.getIfAvailable();
-        return open == null ? "/console/workspace/listings/" + listingId : open.open(listingId);
+    /** The page of a set or of a listing that stands alone: "Sửa listing" of the app, whichever listing of the set is named. */
+    private static String open(UUID listingId) {
+        return AppWebRoutes.LISTINGS.path() + "/" + listingId;
     }
 
     /**
@@ -483,12 +473,7 @@ public class ListingIndexScreen {
     }
 
     private String stripHref(Unit unit) {
-        String id = unit.rootId().toString();
-        if (unit.children() > 0 || unit.rows() > 1) {
-            return "/console/workspace/families/" + id;
-        }
-        String open = open(unit.rootId());
-        return open.startsWith("/console/workbench/") ? open + "#wb-audit" : open;
+        return open(unit.rootId());
     }
 
     private String fieldLabel(String path) {
