@@ -157,7 +157,10 @@ public class SettingsScreen {
         List<Tab> links = new ArrayList<>(List.of(new Tab(messages.get("nav.project.members"), PROJECTS + "/members?project=" + id, false),
                 new Tab(messages.get("nav.project.brands"), PROJECTS + "/brands?project=" + id, false)));
         if (skuPatterns.getIfAvailable() != null) {
-            links.add(new Tab(messages.get("sku.pattern.title"), "/console/projects/" + id + "/sku-patterns", false));
+            links.add(new Tab(messages.get("sku.pattern.title"), PROJECTS + "/sku-patterns?project=" + id, false));
+        }
+        if (environment.getProperty("listing-guard.trademark.noise-reduction.enabled", Boolean.class, false)) {
+            links.add(new Tab(messages.get("niceclass.title"), PROJECTS + "/nice-classes?project=" + id, false));
         }
         return Optional.of(new Page(project.name(), messages.get("project.detail.intro"), tabs(viewer, ScreenId.PROJECTS), id.toString(), List.of(), links,
                 List.of(Block.of("record", messages.get("project.record"), null).figures(List.of(
@@ -393,13 +396,13 @@ public class SettingsScreen {
     }
 
     /** The pages of the settings this person may open, and the ones of the Console that are not built here yet. */
-    private List<Tab> tabs(Viewer viewer, ScreenId current) {
+    List<Tab> tabs(Viewer viewer, ScreenId current) {
         List<Tab> tabs = new ArrayList<>();
         addTab(tabs, viewer, ScreenId.PROJECTS, PROJECTS, current);
         addTab(tabs, viewer, ScreenId.PROJECT_MEMBERS, PROJECTS + "/members", current);
         addTab(tabs, viewer, ScreenId.PROJECT_BRANDS, PROJECTS + "/brands", current);
         addTab(tabs, viewer, ScreenId.ACCOUNTS, ScreenId.ACCOUNTS.path(), current);
-        addTab(tabs, viewer, ScreenId.RULE_PROFILE, ScreenId.RULE_PROFILE.path(), current);
+        addTab(tabs, viewer, ScreenId.RULE_PROFILE, PROJECTS + "/rules", current);
         return tabs;
     }
 

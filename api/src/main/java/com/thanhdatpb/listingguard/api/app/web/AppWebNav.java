@@ -246,6 +246,7 @@ public class AppWebNav {
         String page = switch (tab.item().code()) {
             case "PROJECT_MEMBERS" -> "/members";
             case "PROJECT_BRANDS" -> "/brands";
+            case "RULE_PROFILE" -> "/rules";
             default -> null;
         };
         String href = route != null && route.enabled(environment) ? route.path() + scope

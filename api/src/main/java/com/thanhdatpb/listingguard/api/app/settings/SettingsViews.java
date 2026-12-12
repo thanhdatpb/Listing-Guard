@@ -41,9 +41,17 @@ public final class SettingsViews {
         }
     }
 
-    /** @param action the page and the action it is sent to, {@code members/add}; {@code confirm} is the question to answer first, or null */
+    /**
+     * @param action   the page and the action it is sent to, {@code members/add}; {@code confirm} is the question to answer first, or null
+     * @param alt      a second action the same fields can be sent to (a preview next to a save), or null
+     * @param altLabel the word of the button of {@code alt}
+     */
     @Schema(name = "SettingsForm")
-    public record Form(String id, String action, String title, String submit, String confirm, List<Field> fields) {
+    public record Form(String id, String action, String title, String submit, String confirm, List<Field> fields, String alt, String altLabel) {
+
+        public Form(String id, String action, String title, String submit, String confirm, List<Field> fields) {
+            this(id, action, title, submit, confirm, fields, null, null);
+        }
     }
 
     /** One line of a list that has actions of its own: who or what it is, a sentence, and the forms that act on it. */
