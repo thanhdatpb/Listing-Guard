@@ -247,6 +247,7 @@ public class AppWebNav {
             case "PROJECT_MEMBERS" -> "/members";
             case "PROJECT_BRANDS" -> "/brands";
             case "RULE_PROFILE" -> "/rules";
+            case "ACCOUNTS" -> "/accounts";
             default -> null;
         };
         String href = route != null && route.enabled(environment) ? route.path() + scope

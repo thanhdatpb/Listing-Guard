@@ -217,3 +217,13 @@ the allowlist, the copy from another project and the history follow. A change is
 The chips that put a token into a field and the impact preview of a level (a htmx call of the Console's work queue) are not ported: the table of tokens is on the page,
 and the impact preview comes back with the work queue in step 7.
 
+The seller accounts and the requirements of a template are the last two pages of this screen, built by `SettingsAccounts`: `/app/projects/accounts` (`GET
+/app-api/settings/accounts`) lists every account of the viewer's projects with its figures and its templates, and shows the form that adds one and the form that
+changes one only to those who manage the project (an OWNER, an ADMIN or its lead; a seller or reviewer reads). An Amazon account needs one brand of its project,
+as in the Console; the free-text brand follows the brand row. `/app/projects/requirements?template=ID` (`GET /app-api/settings/requirements`, only with
+`listing-guard.workspace.template-requirements.enabled`) is the coverage of what was read from the file, the marks waiting for confirmation, the table of columns
+filtered by level and paged by 50 (`level`, `page`), the form of one column (`column`, for those who manage the account) and the history; its forms are
+`requirements/filter|refresh|mark|clear|confirm`. The original file of a template is `GET /app-api/settings/templates/{id}/file`: bytes as stored, `no-store`,
+`attachment`, only for those who manage its account (403 for a seller who reads the account, 404 for one who may not see it). A block may now carry `links`
+(the upload of a template, the download, the pager), drawn under its forms. Everything of these two pages is ported.
+

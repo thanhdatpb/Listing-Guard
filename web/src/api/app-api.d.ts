@@ -580,6 +580,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/settings/templates/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsTemplateFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/sku-patterns": {
         parameters: {
             query?: never;
@@ -604,6 +620,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["settingsRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/settings/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsRequirements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -684,6 +716,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["settingsBrands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/settings/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsAccounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1868,6 +1916,7 @@ export interface components {
             tables: components["schemas"]["OverviewTable"][];
             forms: components["schemas"]["SettingsForm"][];
             items: components["schemas"]["SettingsItem"][];
+            links: components["schemas"]["SettingsTab"][];
         };
         SettingsChoice: {
             value: string;
@@ -3586,6 +3635,28 @@ export interface operations {
             };
         };
     };
+    settingsTemplateFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     settingsSkuPatterns: {
         parameters: {
             query?: {
@@ -3618,6 +3689,31 @@ export interface operations {
                 market?: string;
                 review?: string;
                 rule?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
+    settingsRequirements: {
+        parameters: {
+            query?: {
+                template?: string;
+                level?: string;
+                page?: number;
+                column?: string;
             };
             header?: never;
             path?: never;
@@ -3729,6 +3825,26 @@ export interface operations {
             query?: {
                 project?: string;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
+    settingsAccounts: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
