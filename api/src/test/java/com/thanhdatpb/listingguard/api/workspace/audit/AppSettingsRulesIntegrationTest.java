@@ -52,8 +52,9 @@ class AppSettingsRulesIntegrationTest extends VariationsBase {
     private MockHttpServletResponse act(ConsoleAccount who, String path, Map<String, String> values) throws Exception {
         nextRequest();
         MockHttpSession session = new MockHttpSession();
-        String token = json.readTree(mvc.perform(get("/app-api/nav").session(session).with(signedIn(userOf(who)))).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8)).path("csrfToken").asText();
+        MockHttpServletResponse nav = mvc.perform(get("/app-api/nav").session(session).with(signedIn(userOf(who)))).andReturn().getResponse();
+        String token = json.readTree(nav.getContentAsString(StandardCharsets.UTF_8)).path("csrfToken").asText();
+        assertThat(token).as("nav " + nav.getStatus() + " " + nav.getContentAsString(StandardCharsets.UTF_8)).isNotEmpty();
         nextRequest();
         return mvc.perform(post(path).session(session).with(signedIn(userOf(who))).header("X-XSRF-TOKEN", token).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("values", values)))).andReturn().getResponse();
