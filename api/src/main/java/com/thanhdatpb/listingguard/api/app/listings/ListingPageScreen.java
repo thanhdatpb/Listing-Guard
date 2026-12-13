@@ -31,6 +31,7 @@ import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.Marks;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceOverrides;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
@@ -38,8 +39,11 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges.RowChange;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyModels.Family;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyService;
+import com.thanhdatpb.listingguard.api.workspace.family.FamilyVariations;
 import com.thanhdatpb.listingguard.api.workspace.page.DraftChecker;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
@@ -80,12 +84,13 @@ public class ListingPageScreen {
     private final ObjectProvider<WorkspaceAuditViews> auditViews;
     private final ObjectProvider<DraftChecker> checker;
     private final ObjectProvider<EditorViews> editorViews;
+    private final ObjectProvider<FamilyVariations> variations;
     private final ConsoleMessages messages;
     private final Environment environment;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
-                      ObjectProvider<EditorViews> editorViews, ConsoleMessages messages, Environment environment) {
+                      ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ConsoleMessages messages, Environment environment) {
         this.access = access;
         this.families = families;
         this.views = views;
@@ -95,6 +100,7 @@ public class ListingPageScreen {
         this.auditViews = auditViews;
         this.checker = checker;
         this.editorViews = editorViews;
+        this.variations = variations;
         this.messages = messages;
         this.environment = environment;
     }
@@ -133,8 +139,13 @@ public class ListingPageScreen {
         Listing head = family.parent() != null ? family.parent() : family.children().get(0);
         UUID rootId = family.rootId();
         String focus = found.listing().id().equals(rootId) ? null : found.listing().id().toString();
-        FamilyPageViews.Page page = views.build(actor, family, found.account(), FamilyPageViews.Typed.none(), Map.of(), focus);
-        List<Row> rows = page.rows().stream().map(this::row).toList();
+        // the marks of the members say which children are new or stopped; they are read once and the page takes "needs to be exported again" from them
+        FamilyVariations adding = found.single() ? null : variations.getIfAvailable();
+        Map<UUID, Marks> marks = adding == null ? null : listings.marks(actor.clientId(), family.members().stream().map(Listing::id).toList());
+        boolean exported = marks != null && marks.values().stream().anyMatch(FamilyChanges::exportedBefore);
+        FamilyPageViews.Page page = views.build(actor, family, found.account(), FamilyPageViews.Typed.none(), Map.of(), focus, marks);
+        List<Row> rows = page.rows().stream().map(row -> marked(row(row), marks, exported)).toList();
+        int pending = exported ? (int) rows.stream().filter(row -> row.added() || pendingChange(marks, row)).count() : 0;
         EditorViews editor = editorViews.getIfAvailable();
         EditorLimits limits = editor == null ? null : editor.limits(found.account(), head);
         Map<String, String> targets = new java.util.HashMap<>();
@@ -152,12 +163,14 @@ public class ListingPageScreen {
         boolean mayStatus = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId());
         Can can = new Can(page.anyEditable(), mayStatus, access.canChangeOwner(actor, found.account().id()), access.canOpenGate(actor, found.account().id()),
                 access.can(actor, Operation.IMPORT, found.account().id(), null), access.can(actor, Operation.EXPORT, found.account().id(), owner),
-                page.anyEditable() && checker.getIfAvailable() != null && page.auditOn());
+                page.anyEditable() && checker.getIfAvailable() != null && page.auditOn(), adding != null && !family.orphan(),
+                adding != null && adding.mayAdd(actor, family),
+                adding != null && !family.orphan() && !family.children().isEmpty() && access.canEdit(actor, family.accountId(), parent.ownerAccountId()));
         String classic = found.single() ? "/console/workspace/listings/" + rootId : "/console/workspace/families/" + rootId;
-        Links links = new Links(AppWebRoutes.LISTINGS.path(), classic, exportAddress());
+        Links links = new Links(AppWebRoutes.LISTINGS.path(), classic, exportAddress(), changesAddress());
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,
-                new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked()), columns, rows,
+                new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked(), pending), columns, rows,
                 page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
                         rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
                 found.single() ? List.of() : choices(page));
@@ -216,7 +229,26 @@ public class ListingPageScreen {
         ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
         return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
                 row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), rules, cells,
-                row.findingsHref() != null);
+                row.findingsHref() != null, false, false);
+    }
+
+    /** A child nobody exported yet in a set that was exported is {@code added}; a child that was stopped is {@code stopped}, exported or not. */
+    private static Row marked(Row row, Map<UUID, Marks> marks, boolean exported) {
+        if (marks == null) {
+            return row;
+        }
+        Marks mark = marks.get(UUID.fromString(row.id()));
+        return row.marked(exported && FamilyChanges.classify(mark) == RowChange.NEW, mark != null && mark.discontinuedAt() != null);
+    }
+
+    /** Whether a row changed or was stopped since the last export of the set (a new row is counted by {@code added}). */
+    private static boolean pendingChange(Map<UUID, Marks> marks, Row row) {
+        RowChange change = FamilyChanges.classify(marks.get(UUID.fromString(row.id())));
+        return change == RowChange.CHANGED || change == RowChange.STOPPED;
+    }
+
+    private String changesAddress() {
+        return AppWebRoutes.EXPORT.enabled(environment) ? AppWebRoutes.EXPORT.path() + "/changes" : "/console/workspace/changes";
     }
 
     private String exportAddress() {

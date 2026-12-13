@@ -93,7 +93,13 @@ lưu riêng cho listing đứng một mình. Bước 7c thêm **công cụ của
 review của dự án và lý do mở chặn của quản trị giữ nguyên; cổng giữ lại thì trả `BLOCKED` và không ghi gì (lý do và hàng bị giữ đã nằm trong `gate` của trang).
 Người phụ trách là một người cho cả bộ (`FamilyService.changeOwner`) hoặc một listing (`version` của trang). Cột của lưới là lựa chọn riêng của từng người cho mẫu đó
 (`choices`; cột chuẩn luôn hiện). Thao tác trên cột (cùng một giá trị, chép một ô cho cả bộ, điền theo mẫu chữ) chỉ **xem trước** ở server (`FamilyOps`, trên chữ người dùng đang
-gõ); bấm "Đưa vào lưới" đặt các giá trị vào lưới như chữ đã gõ, chưa lưu, và lưu hoặc kiểm như mọi chữ khác. Chưa chuyển: lịch sử, ảnh, tùy biến, thêm biến thể, tạo mới,
+gõ); bấm "Đưa vào lưới" đặt các giá trị vào lưới như chữ đã gõ, chưa lưu, và lưu hoặc kiểm như mọi chữ khác. Bước 7d thêm **các biến thể của một bộ** (`ListingVariationsScreen`): `GET` và `POST /app-api/listings/{id}/customize` (xem các dòng Tùy biến, sao chép một dòng cho cả bộ
+hoặc cho các biến thể đã chọn; không có `apply` thì chỉ trả `CONFIRM` kèm số dòng sẽ ghi và số dòng bị thay), `GET /children?sample=`, `POST /children/plan` và `POST /children`
+(ba bước thêm biến thể: biến thể mẫu, cột và giá trị, xem trước từng biến thể với SKU theo mẫu của dự án, tiêu đề theo mẫu và kết quả kiểm chữ; bước ghi dựng lại kế hoạch dưới
+khóa của tài khoản và chỉ ghi đúng số biến thể người dùng đã thấy) và `POST /stop` (ngừng hoặc bỏ ngừng các biến thể đã chọn, không xóa gì). Trang của bộ có thêm `can.customize`,
+`can.add`, `can.stop`, `head.pending` (số dòng chưa xuất), `rows[].added` và `rows[].stopped`; Tùy biến và Thêm biến thể là hai route lazy riêng
+(`/app/listings/{id}/customize`, `/app/listings/{id}/add-children`, mỗi route khoảng 2 KB gzip), nên shell và Listing không nặng thêm đáng kể. Quyền, khóa, review và
+việc đưa cả bộ về bản nháp khi thêm biến thể là của `FamilyVariations` và `FamilyCustomize`, giữ nguyên như Console. Chưa chuyển: lịch sử, ảnh, tạo mới,
 nhân bản, sửa hàng loạt, thanh hàng loạt trên danh sách, phím j/k; trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
 
 ## Màn Trademark và Kiểm nhanh

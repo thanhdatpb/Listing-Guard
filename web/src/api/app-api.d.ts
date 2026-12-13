@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stopListingChildren"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/status": {
         parameters: {
             query?: never;
@@ -260,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/customize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readListingCustomize"];
+        put?: never;
+        post: operations["copyListingCustomize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/columns": {
         parameters: {
             query?: never;
@@ -270,6 +302,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["changeListingColumns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readListingChildren"];
+        put?: never;
+        post: operations["createListingChildren"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/children/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["planListingChildren"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1499,10 +1563,9 @@ export interface components {
             round: string;
             fingerprint: string;
         };
-        ListingStatusChange: {
+        ListingStopChange: {
+            children: string[];
             to: string;
-            open: boolean;
-            reason: string;
         };
         AppResponseListingAnswer: {
             data: components["schemas"]["ListingAnswer"];
@@ -1511,6 +1574,11 @@ export interface components {
         ListingAnswer: {
             outcome: string;
             notice: string;
+        };
+        ListingStatusChange: {
+            to: string;
+            open: boolean;
+            reason: string;
         };
         ListingEdit: {
             rows: components["schemas"]["ListingEditRow"][];
@@ -1589,8 +1657,92 @@ export interface components {
             storeName: string;
             liveStatus: string;
         };
+        ListingCustomizeChange: {
+            source: string;
+            to: string;
+            targets: string[];
+            apply: boolean;
+        };
+        AppResponseListingCustomizeAnswer: {
+            data: components["schemas"]["ListingCustomizeAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingCustomizeAnswer: {
+            outcome: string;
+            notice: string;
+            sku: string;
+            /** Format: int32 */
+            targets: number;
+            /** Format: int32 */
+            replaced: number;
+        };
         ListingColumnsChange: {
             columns: string[];
+        };
+        ListingChildrenBody: {
+            sample: string;
+            column: string;
+            pasted: string;
+            title: string;
+            skus: {
+                [key: string]: string;
+            };
+            test: boolean;
+            /** Format: int32 */
+            confirm: number;
+        };
+        AppResponseListingChildrenAnswer: {
+            data: components["schemas"]["ListingChildrenAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingChildrenAnswer: {
+            outcome: string;
+            notice: string;
+            focus: string;
+            /** Format: int32 */
+            added: number;
+        };
+        AppResponseListingChildrenPlan: {
+            data: components["schemas"]["ListingChildrenPlan"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingChildCounts: {
+            /** Format: int32 */
+            usable: number;
+            /** Format: int32 */
+            existing: number;
+            /** Format: int32 */
+            repeated: number;
+            /** Format: int32 */
+            blank: number;
+        };
+        ListingChildrenPlan: {
+            outcome: string;
+            notice: string;
+            /** Format: int32 */
+            retryAfter: number;
+            counts: components["schemas"]["ListingChildCounts"];
+            /** Format: int32 */
+            have: number;
+            /** Format: int32 */
+            max: number;
+            problems: string[];
+            titleProblems: string[];
+            patternSkus: boolean;
+            canCreate: boolean;
+            children: components["schemas"]["ListingNewChild"][];
+        };
+        ListingNewChild: {
+            /** Format: int32 */
+            index: number;
+            sku: string;
+            value: string;
+            title: string;
+            fromPattern: boolean;
+            problems: string[];
+            check: string;
+            /** Format: int32 */
+            findings: number;
         };
         AppResponseListingCheckAnswer: {
             data: components["schemas"]["ListingCheckAnswer"];
@@ -1675,6 +1827,8 @@ export interface components {
             rules: string[];
             cells: components["schemas"]["ListingPageCell"][];
             hasFindings: boolean;
+            added: boolean;
+            stopped: boolean;
         };
         SendRequest: {
             ids: string[];
@@ -2846,6 +3000,9 @@ export interface components {
             copy: boolean;
             export: boolean;
             check: boolean;
+            customize: boolean;
+            add: boolean;
+            stop: boolean;
         };
         ListingPageColumn: {
             key: string;
@@ -2884,6 +3041,8 @@ export interface components {
             fix: number;
             /** Format: int32 */
             unchecked: number;
+            /** Format: int32 */
+            pending: number;
         };
         ListingPageHeader: {
             account: string;
@@ -2901,6 +3060,7 @@ export interface components {
             back: string;
             classic: string;
             export: string;
+            changes: string;
         };
         ListingPageMarketplace: {
             itemId: string;
@@ -2921,6 +3081,55 @@ export interface components {
         AppResponseListingFindings: {
             data: components["schemas"]["ListingFindings"];
             meta: components["schemas"]["Meta"];
+        };
+        AppResponseListingCustomize: {
+            data: components["schemas"]["ListingCustomize"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingCustomize: {
+            id: string;
+            sku: string;
+            hasTemplate: boolean;
+            canApply: boolean;
+            /** Format: int32 */
+            customized: number;
+            rows: components["schemas"]["ListingCustomizeRow"][];
+        };
+        ListingCustomizeRow: {
+            id: string;
+            sku: string;
+            parent: boolean;
+            has: boolean;
+            cells: components["schemas"]["ListingPair"][];
+        };
+        ListingPair: {
+            header: string;
+            value: string;
+        };
+        AppResponseListingChildren: {
+            data: components["schemas"]["ListingChildren"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingChildColumn: {
+            key: string;
+            header: string;
+            sampleValue: string;
+        };
+        ListingChildSample: {
+            id: string;
+            sku: string;
+            cells: components["schemas"]["ListingPair"][];
+        };
+        ListingChildren: {
+            id: string;
+            sku: string;
+            /** Format: int32 */
+            have: number;
+            /** Format: int32 */
+            max: number;
+            samples: components["schemas"]["Coded"][];
+            sample: components["schemas"]["ListingChildSample"];
+            columns: components["schemas"]["ListingChildColumn"][];
         };
         AppResponseImportStart: {
             data: components["schemas"]["ImportStart"];
@@ -3475,6 +3684,32 @@ export interface operations {
             };
         };
     };
+    stopListingChildren: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingStopChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
     changeListingStatus: {
         parameters: {
             query?: never;
@@ -3605,6 +3840,54 @@ export interface operations {
             };
         };
     };
+    readListingCustomize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingCustomize"];
+                };
+            };
+        };
+    };
+    copyListingCustomize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingCustomizeChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingCustomizeAnswer"];
+                };
+            };
+        };
+    };
     changeListingColumns: {
         parameters: {
             query?: never;
@@ -3627,6 +3910,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
+    readListingChildren: {
+        parameters: {
+            query?: {
+                sample?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingChildren"];
+                };
+            };
+        };
+    };
+    createListingChildren: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingChildrenBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingChildrenAnswer"];
+                };
+            };
+        };
+    };
+    planListingChildren: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingChildrenBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingChildrenPlan"];
                 };
             };
         };

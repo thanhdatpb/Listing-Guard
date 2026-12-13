@@ -68,6 +68,16 @@ export function Columns({ page, busy, onSave, t }: { page: ListingPage; busy: bo
   </details>;
 }
 
+/** Stopping children: the ones chosen in the grid stay in the set with their history, nothing is deleted, and the next export of the set can say so. */
+export function Stop({ count, busy, dirty, onStop, t }: { count: number; busy: boolean; dirty: boolean; onStop: (to: 'stop' | 'resume') => void; t: Translate }) {
+  return <div className="listing-tool" role="group" aria-label={t('app.listing.stop.title')}>
+    <span className="files-note">{count === 0 ? t('app.listing.stop.hint') : fill(t('app.listing.stop.count'), count)}</span>
+    <button type="button" className={button} disabled={busy || dirty || count === 0} onClick={() => onStop('stop')}>{t('app.listing.stop.do')}</button>
+    <button type="button" className={button} disabled={busy || dirty || count === 0} onClick={() => onStop('resume')}>{t('app.listing.stop.resume')}</button>
+    {dirty && <span className="files-note">{t('app.listing.status.needsave')}</span>}
+  </div>;
+}
+
 type Op = ListingOperationBody['op'];
 
 /**

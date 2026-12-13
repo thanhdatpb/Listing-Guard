@@ -49,7 +49,7 @@ public record ListingPageView(String id, String kind, String sku, String title, 
 
     /** How many children are in each state of the check; all zero for a listing that stands alone. */
     @Schema(name = "ListingPageHead")
-    public record Head(int children, int ok, int watch, int fix, int unchecked) {
+    public record Head(int children, int ok, int watch, int fix, int unchecked, int pending) {
     }
 
     /**
@@ -65,12 +65,18 @@ public record ListingPageView(String id, String kind, String sku, String title, 
 
     /**
      * One row, a listing. {@code version} is the version the page was made from (a save sends it back). {@code rules} are the rules that found something in the
-     * row, the ids of {@link Rule}. {@code cells} are in the order of the columns.
+     * row, the ids of {@link Rule}. {@code cells} are in the order of the columns. {@code added} is a child nobody exported yet, in a set that was exported,
+     * and {@code stopped} a child that was stopped (it stays in the set; nothing is deleted).
      */
     @Schema(name = "ListingPageRow")
     public record Row(String id, String sku, boolean parent, String title, Coded status, Risk risk, long version, boolean editable, boolean divergent,
                       boolean stale, boolean otherTemplate, boolean needsExport, int errors, int warnings, List<String> rules, List<Cell> cells,
-                      boolean hasFindings) {
+                      boolean hasFindings, boolean added, boolean stopped) {
+
+        Row marked(boolean added, boolean stopped) {
+            return new Row(id, sku, parent, title, status, risk, version, editable, divergent, stale, otherTemplate, needsExport, errors, warnings, rules, cells,
+                    hasFindings, added, stopped);
+        }
     }
 
     /**
@@ -88,12 +94,13 @@ public record ListingPageView(String id, String kind, String sku, String title, 
 
     /** What the person may do on this page. */
     @Schema(name = "ListingPageCan")
-    public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check) {
+    public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check, boolean customize, boolean add,
+                      boolean stop) {
     }
 
     /** Where the buttons lead: the list the person came from, and the pages that are not built yet. */
     @Schema(name = "ListingPageLinks")
-    public record Links(String back, String classic, String export) {
+    public record Links(String back, String classic, String export, String changes) {
     }
 
     /** The findings of one row, from its stored result. {@code stale} says the text changed since it was checked. */
