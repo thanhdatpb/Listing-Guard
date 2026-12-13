@@ -47,6 +47,7 @@ export type TrademarkMark = components['schemas']['TrademarkMark'];
 export type TrademarkRow = components['schemas']['TrademarkRow'];
 export type TrademarkReportResult = components['schemas']['TrademarkReportResult'];
 export type QuickCheckListingContext = components['schemas']['QuickCheckListingContext'];
+export type QuickCheckListingMapping = components['schemas']['QuickCheckListingMapping'];
 export type QuickCheckListingScan = components['schemas']['QuickCheckListingScan'];
 export type QuickCheckListingRow = components['schemas']['QuickCheckListingRow'];
 export type QuickCheckListingPreview = components['schemas']['QuickCheckListingPreview'];

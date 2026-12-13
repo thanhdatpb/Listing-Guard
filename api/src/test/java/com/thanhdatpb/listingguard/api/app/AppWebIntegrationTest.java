@@ -211,7 +211,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                 "/app-api/listings/{id}/images", "/app-api/listings/{id}/images/{assetId}/file", "/app-api/listings/{id}/images/{assetId}/delete", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
                         "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/columns", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report",
                         "/app-api/check/listings", "/app-api/check/listings/sample", "/app-api/check/listings/scan",
-                        "/app-api/check/listings/preview-fix", "/app-api/check/listings/apply-fix",
+                        "/app-api/check/listings/mapping", "/app-api/check/listings/preview-fix", "/app-api/check/listings/apply-fix",
                         "/app-api/check/listings/fix-all-certain", "/app-api/check/listings/export",
                         "/app-api/check/listings/{id}/report", "/app-api/check/history", "/app-api/check/reaudit", "/app-api/check/reaudit/run", "/app-api/check/history/{pack}/{id}", "/app-api/false-positives", "/app-api/search", "/app-api/import",
                         "/app-api/import/files", "/app-api/import/files/{stage}", "/app-api/import/sheet", "/app-api/import/mapping",

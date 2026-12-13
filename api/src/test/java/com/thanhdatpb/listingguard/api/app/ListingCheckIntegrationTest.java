@@ -112,6 +112,42 @@ class ListingCheckIntegrationTest extends AppApiTestBase {
     }
 
     @Test
+    void aTableWithHeadersOfItsOwnIsMappedAndThenChecked() throws Exception {
+        var session = new MockHttpSession();
+        String csrf = token(session);
+        String data = "Mã;Tên bán;Mô tả ngắn\nA-1;Handmade ceramic mug;A ceramic mug for tea.\n";
+        MvcResult refused = scan(session, csrf, data);
+        assertThat(refused.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(refused).path("code").asText()).isEqualTo("columns");
+        String step = json.createObjectNode().put("marketplace", "ETSY").put("data", data).toString();
+        JsonNode mapping = body(mvc.perform(post("/app-api/check/listings/mapping").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", csrf).contentType("application/json").content(step)).andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(mapping.path("columns")).hasSize(3);
+        assertThat(mapping.path("targets").toString()).contains("title");
+        assertThat(mapping.path("problems")).isEmpty();
+        var choice = json.createObjectNode().put("marketplace", "ETSY").put("data", data);
+        choice.putObject("mapping").put("col.0", "sku").put("col.1", "title").put("col.2", "description");
+        JsonNode checked = body(mvc.perform(post("/app-api/check/listings/mapping").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", csrf).contentType("application/json").content(choice.toString())).andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(checked.path("problems")).isEmpty();
+        var nothing = json.createObjectNode().put("marketplace", "ETSY").put("data", data);
+        nothing.putObject("mapping").put("col.0", "sku").put("col.1", "sku");
+        JsonNode problems = body(mvc.perform(post("/app-api/check/listings/mapping").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", csrf).contentType("application/json").content(nothing.toString())).andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(problems.path("problems")).isNotEmpty();
+        var run = json.createObjectNode().put("marketplace", "ETSY").put("productType", "mug").put("data", data);
+        run.putObject("mapping").put("col.0", "sku").put("col.1", "title").put("col.2", "description");
+        MvcResult done = mvc.perform(post("/app-api/check/listings/scan").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", csrf).contentType("application/json").content(run.toString())).andReturn();
+        assertThat(done.getResponse().getStatus()).as(done.getResponse().getContentAsString()).isEqualTo(200);
+        assertThat(body(done).path("data").path("rows")).hasSize(1);
+        var bad = json.createObjectNode().put("marketplace", "ETSY").put("productType", "mug").put("data", data);
+        bad.putObject("mapping").put("col.0", "sku").put("col.1", "sku");
+        assertThat(mvc.perform(post("/app-api/check/listings/scan").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", csrf).contentType("application/json").content(bad.toString())).andReturn().getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
     void previewsAndAppliesOnlyVerifiedFixesAndRescanningTheOldTextRestoresItsLevel() throws Exception {
         var session = new MockHttpSession();
         String csrf = token(session);

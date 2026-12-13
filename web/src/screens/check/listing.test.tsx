@@ -24,11 +24,19 @@ const scan: QuickCheckListingScan = {
 };
 
 let calls: { url: string; body: unknown }[] = [];
+let needMapping = false;
+const step = {
+  header: true, rows: 1, problems: [], separators: [{ key: 'comma', label: 'Dấu phẩy' }], choices: [{ target: 'tags', label: 'Tags', separator: 'comma' }],
+  targets: [{ key: 'sku', label: 'SKU', separable: false }, { key: 'title', label: 'Tiêu đề', separable: false }],
+  columns: [{ index: 0, letter: 'A', label: 'Mã', samples: ['A-1'], target: '' }, { index: 1, letter: 'B', label: 'Tên bán', samples: ['Mug'], target: 'title' }],
+};
 function serve() {
   calls = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
     const ok = (data: unknown) => new Response(JSON.stringify({ data, meta: {} }), { status: 200 });
+    if (url.endsWith('/mapping')) return ok(step);
+    if (url.endsWith('/scan') && needMapping && !(init?.body && String(init.body).includes('mapping'))) return new Response(JSON.stringify({ code: 'columns' }), { status: 400 });
     if (url.endsWith('/scan')) return ok(scan);
     if (url.endsWith('/preview-fix')) return ok({ levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' }, applicable: true });
     if (url.endsWith('/apply-fix')) return ok({ applied: true, levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' } });
@@ -78,4 +86,20 @@ test('the explanation holds the sentences of the result and the disclaimer of th
   expect(await screen.findByText('app.check.explain.ok.text')).toBeTruthy();
   expect(screen.getByText('Bản dịch.')).toBeTruthy();
   expect(screen.getByText(/Chỉ tham khảo\./)).toBeTruthy();
+});
+
+test('a table whose header names nothing is mapped by the person and then checked with the mapping', async () => {
+  needMapping = true;
+  serve();
+  show();
+  fireEvent.change(await screen.findByLabelText('app.check.llabel'), { target: { value: 'Mã;Tên bán\nA-1;Mug' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.lrun' }));
+  const first = await screen.findByLabelText(/A · Mã/);
+  fireEvent.change(first, { target: { value: 'sku' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.map.run' }));
+  expect(await screen.findByText('app.check.lcounts')).toBeTruthy();
+  const sent = calls.filter(call => call.url.endsWith('/scan')).map(call => call.body as { mapping?: Record<string, string> });
+  expect(sent[0].mapping).toBeUndefined();
+  expect(sent[1].mapping).toEqual({ 'col.0': 'sku', 'col.1': 'title', 'sep.tags': 'comma' });
+  needMapping = false;
 });

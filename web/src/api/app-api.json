@@ -1762,6 +1762,34 @@
         }
       }
     },
+    "/app-api/check/listings/mapping" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "mapping",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingMappingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseQuickCheckListingMapping"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/listings/fix-all-certain" : {
       "post" : {
         "tags" : [ "app-api-check-listings-controller" ],
@@ -6896,6 +6924,12 @@
           },
           "data" : {
             "type" : "string"
+          },
+          "mapping" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -7127,6 +7161,139 @@
           }
         }
       },
+      "QuickCheckListingMappingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "marketplace" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "string"
+          },
+          "mapping" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "AppResponseQuickCheckListingMapping" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuickCheckListingMapping"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingColumn" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "letter" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "samples" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "target" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingMapping" : {
+        "type" : "object",
+        "properties" : {
+          "header" : {
+            "type" : "boolean"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingColumn"
+            }
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingTarget"
+            }
+          },
+          "separators" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingSeparator"
+            }
+          },
+          "choices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingSeparatorChoice"
+            }
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "QuickCheckListingSeparator" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingSeparatorChoice" : {
+        "type" : "object",
+        "properties" : {
+          "target" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "separator" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingTarget" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "separable" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "QuickCheckListingFixAllRequest" : {
         "type" : "object",
         "properties" : {
@@ -7138,6 +7305,12 @@
           },
           "data" : {
             "type" : "string"
+          },
+          "mapping" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
           }
         }
       },

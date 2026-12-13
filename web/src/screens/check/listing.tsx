@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, request, send } from '../../api/client';
-import type { QuickCheckListingApplied, QuickCheckListingContext, QuickCheckListingPreview, QuickCheckListingRow, QuickCheckListingScan, Translate } from '../../api/client';
+import type { QuickCheckListingApplied, QuickCheckListingContext, QuickCheckListingMapping, QuickCheckListingPreview, QuickCheckListingRow, QuickCheckListingScan, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { Toast } from '../../ui/Toast';
@@ -15,6 +15,7 @@ const errorKeys: Record<string, string> = {
   size: 'app.check.error.size',
   columns: 'app.check.lerror.columns',
   'fix-not-safe': 'app.check.lerror.unsafe',
+  mapping: 'app.check.lerror.mapping',
   'trademark-not-configured': 'app.check.error.nocatalog',
   expired: 'app.check.error.expired',
   quota: 'app.check.error.quota',
@@ -60,16 +61,35 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
   const [notice, setNotice] = useState('');
   const [reporting, setReporting] = useState<number | null>(null);
   const [reason, setReason] = useState('');
+  const [step, setStep] = useState<QuickCheckListingMapping | null>(null);
+  const [choice, setChoice] = useState<Record<string, string> | null>(null);
 
   const ctx = context.data;
   const refused = (error: unknown) => setProblem(error instanceof ApiError ? error.code : 'other');
-  const body = () => ({ data: text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '' });
+  const body = () => ({ data: text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '', ...(choice ? { mapping: choice } : {}) });
+  /** What the person chose, as the form of the server wants it: {@code col.<i>} and {@code sep.<target>}. */
+  const chosen = (from: QuickCheckListingMapping) => ({
+    ...Object.fromEntries(from.columns.map(column => ['col.' + column.index, column.target])),
+    ...Object.fromEntries(from.choices.map(item => ['sep.' + item.target, item.separator])),
+  });
+  const openStep = async (mapping?: Record<string, string>) => {
+    const answer = await post<QuickCheckListingMapping>('/check/listings/mapping', { data: text, marketplace: marketplace || ctx?.marketplace, ...(mapping ? { mapping } : {}) }, csrf);
+    setStep(answer);
+    setChoice(current => current ?? chosen(answer));
+  };
+  const columnsRefused = (error: unknown) => {
+    if (error instanceof ApiError && (error.code === 'columns' || error.code === 'mapping')) {
+      setProblem(error.code === 'mapping' ? 'mapping' : '');
+      openStep(error.code === 'mapping' ? choice ?? undefined : undefined).catch(refused);
+    } else refused(error);
+  };
+
 
   const run = useMutation({
     mutationFn: () => post<QuickCheckListingScan>('/check/listings/scan', body(), csrf),
     onMutate: () => { setProblem(''); setShown(null); },
-    onSuccess: answer => { setScan(answer); setRows(answer.rows); setOpen(answer.rows.find(row => row.findings.length > 0)?.index ?? null); },
-    onError: refused,
+    onSuccess: answer => { setStep(null); setScan(answer); setRows(answer.rows); setOpen(answer.rows.find(row => row.findings.length > 0)?.index ?? null); },
+    onError: columnsRefused,
   });
   const fixAll = useMutation({
     mutationFn: () => post<{ changed: number; rows: QuickCheckListingRow[] }>('/check/listings/fix-all-certain', body(), csrf),
@@ -171,7 +191,7 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
       <h2 className="m-0">{t('app.check.ltitle')}</h2>
       <p className="m-0 text-ink-muted">{fill(t('app.check.lhint'), ctx.maxRows)}</p>
       <label className="grid gap-1">{t('app.check.llabel')}
-        <textarea className={`${field} min-h-48 font-mono`} value={text} spellCheck={false} onChange={event => { setText(event.target.value); setFileName(''); }}
+        <textarea className={`${field} min-h-48 font-mono`} value={text} spellCheck={false} onChange={event => { setText(event.target.value); setFileName(''); setStep(null); setChoice(null); }}
           onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void readFile(event.dataTransfer.files[0]); }} />
       </label>
       <label className="grid gap-1">{t('app.check.lfile')}
@@ -190,9 +210,25 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
           {ctx.marketplaces.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
         </select>
       </label>
+      {step && <fieldset className="grid gap-2 rounded-md border border-border p-3"><legend>{t('app.check.map.title')}</legend>
+        <p className="m-0 text-ink-muted">{fill(t('app.check.map.intro'), step.rows, step.columns.length)}</p>
+        {step.problems.map(item => <p key={item} className="m-0 text-danger" role="alert">{item}</p>)}
+        {step.columns.map(column => <label key={column.index} className="grid gap-1">
+          <span>{column.letter} · {column.label}{column.samples.length > 0 && <span className="text-ink-muted"> ({column.samples.join(' · ')})</span>}</span>
+          <select className={field} value={choice?.['col.' + column.index] ?? column.target} onChange={event => setChoice(current => ({ ...(current ?? {}), ['col.' + column.index]: event.target.value }))}>
+            <option value="">{t('app.check.map.skip')}</option>
+            {step.targets.map(target => <option key={target.key} value={target.key}>{target.label}</option>)}
+          </select>
+        </label>)}
+        {step.choices.map(item => <label key={item.target} className="grid gap-1">{fill(t('app.check.map.separator'), item.label)}
+          <select className={field} value={choice?.['sep.' + item.target] ?? item.separator} onChange={event => setChoice(current => ({ ...(current ?? {}), ['sep.' + item.target]: event.target.value }))}>
+            {step.separators.map(separator => <option key={separator.key} value={separator.key}>{separator.label}</option>)}
+          </select>
+        </label>)}
+      </fieldset>}
       {problem && <p className="m-0 text-danger" role="alert">{t(errorKeys[problem] ?? 'app.check.error.other')}</p>}
       <div><button type="submit" className="primary" data-primary="true" disabled={text.trim() === '' || busy}>
-        {run.isPending ? t('app.check.run.busy') : t('app.check.lrun')}
+        {run.isPending ? t('app.check.run.busy') : t(step ? 'app.check.map.run' : 'app.check.lrun')}
       </button></div>
     </form>
     <div className="min-w-0 grid content-start gap-3">
