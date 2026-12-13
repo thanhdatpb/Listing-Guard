@@ -1893,6 +1893,176 @@
         }
       }
     },
+    "/app-api/bulk-fix/selection" : {
+      "post" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "bulkFixSelection",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BulkFixSelection"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixForm"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/runs/{id}/undo" : {
+      "post" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "undoBulkFix",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/preview" : {
+      "post" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "startBulkFixPreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BulkFixPreviewBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixStarted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/preview/{token}/select" : {
+      "post" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "selectBulkFixRows",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BulkFixSelectBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/preview/{token}/cancel" : {
+      "post" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "cancelBulkFixPreview",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/preview/{token}/apply" : {
+      "post" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "applyBulkFix",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixApplied"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/trademark" : {
       "get" : {
         "tags" : [ "app-api-trademark-controller" ],
@@ -3389,6 +3559,157 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix" : {
+      "get" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "bulkFixGroup",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "key",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scope",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "all"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixForm"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/runs" : {
+      "get" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "bulkFixRuns",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixRuns"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/runs/{id}" : {
+      "get" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "bulkFixRun",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/bulk-fix/preview/{token}" : {
+      "get" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "bulkFixPreview",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixPreview"
                 }
               }
             }
@@ -6581,6 +6902,286 @@
           }
         }
       },
+      "BulkFixSelection" : {
+        "type" : "object",
+        "properties" : {
+          "listings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "AppResponseBulkFixForm" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixForm"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixChoice" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "BulkFixForm" : {
+        "type" : "object",
+        "properties" : {
+          "project" : {
+            "type" : "string"
+          },
+          "projectName" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tooMany" : {
+            "type" : "boolean"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "groupTitle" : {
+            "type" : "string"
+          },
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixChoice"
+            }
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "fillColumns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "values" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          },
+          "suggestion" : {
+            "type" : "boolean"
+          },
+          "defaults" : {
+            "$ref" : "#/components/schemas/BulkFixValues"
+          },
+          "problem" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixValues" : {
+        "type" : "object",
+        "properties" : {
+          "operation" : {
+            "type" : "string"
+          },
+          "find" : {
+            "type" : "string"
+          },
+          "replacement" : {
+            "type" : "string"
+          },
+          "wholeWord" : {
+            "type" : "boolean"
+          },
+          "ignoreCase" : {
+            "type" : "boolean"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "column" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixPreviewBody" : {
+        "type" : "object",
+        "properties" : {
+          "project" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "operation" : {
+            "type" : "string"
+          },
+          "find" : {
+            "type" : "string"
+          },
+          "replacement" : {
+            "type" : "string"
+          },
+          "wholeWord" : {
+            "type" : "boolean"
+          },
+          "ignoreCase" : {
+            "type" : "boolean"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "fillColumn" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseBulkFixStarted" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixStarted"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixStarted" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixSelectBody" : {
+        "type" : "object",
+        "properties" : {
+          "shown" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "keep" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "set" : {
+            "type" : "string"
+          },
+          "include" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseBulkFixApplied" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixApplied"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixApplied" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "run" : {
+            "type" : "string"
+          }
+        }
+      },
       "AppResponseTrademarkData" : {
         "type" : "object",
         "properties" : {
@@ -8046,6 +8647,9 @@
             "type" : "boolean"
           },
           "copy" : {
+            "type" : "boolean"
+          },
+          "fix" : {
             "type" : "boolean"
           },
           "assignees" : {
@@ -9791,6 +10395,504 @@
           },
           "label" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseBulkFixRuns" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixRuns"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixRunLine" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string"
+          },
+          "who" : {
+            "type" : "string"
+          },
+          "operation" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "project" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixRuns" : {
+        "type" : "object",
+        "properties" : {
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixRunLine"
+            }
+          }
+        }
+      },
+      "AppResponseBulkFixRun" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixRun"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixExport" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixRun" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "operationText" : {
+            "type" : "string"
+          },
+          "projectName" : {
+            "type" : "string"
+          },
+          "who" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "undone" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clean" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "withFindings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "incomplete" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skippedReasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixSkipped"
+            }
+          },
+          "exports" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixExport"
+            }
+          },
+          "exportNotes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "auditPending" : {
+            "type" : "boolean"
+          },
+          "undoable" : {
+            "type" : "boolean"
+          },
+          "undoUntil" : {
+            "type" : "string"
+          },
+          "undoConfirm" : {
+            "type" : "string"
+          },
+          "shownText" : {
+            "type" : "string"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixRunRow"
+            }
+          }
+        }
+      },
+      "BulkFixRunRow" : {
+        "type" : "object",
+        "properties" : {
+          "sku" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "undo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixSkipped" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AppResponseBulkFixPreview" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixPreview"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixApply" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "children" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "confirm" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixCell" : {
+        "type" : "object",
+        "properties" : {
+          "header" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "after" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixFigure" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixImpact" : {
+        "type" : "object",
+        "properties" : {
+          "headline" : {
+            "type" : "string"
+          },
+          "figures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixFigure"
+            }
+          },
+          "statuses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixStatusLine"
+            }
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sample" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixSample"
+            }
+          }
+        }
+      },
+      "BulkFixNewLine" : {
+        "type" : "object",
+        "properties" : {
+          "severity" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixPreview" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/BulkFixProgress"
+          },
+          "failed" : {
+            "type" : "string"
+          },
+          "applied" : {
+            "type" : "string"
+          },
+          "operationText" : {
+            "type" : "string"
+          },
+          "shownText" : {
+            "type" : "string"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixSet"
+            }
+          },
+          "impact" : {
+            "$ref" : "#/components/schemas/BulkFixImpact"
+          },
+          "apply" : {
+            "$ref" : "#/components/schemas/BulkFixApply"
+          }
+        }
+      },
+      "BulkFixProgress" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "done" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "BulkFixRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "parent" : {
+            "type" : "boolean"
+          },
+          "result" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "chosen" : {
+            "type" : "boolean"
+          },
+          "selectable" : {
+            "type" : "boolean"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixCell"
+            }
+          },
+          "fresh" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixNewLine"
+            }
+          },
+          "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BulkFixSample" : {
+        "type" : "object",
+        "properties" : {
+          "sku" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixCell"
+            }
+          }
+        }
+      },
+      "BulkFixSet" : {
+        "type" : "object",
+        "properties" : {
+          "unit" : {
+            "type" : "string"
+          },
+          "family" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "chosen" : {
+            "type" : "boolean"
+          },
+          "selectable" : {
+            "type" : "boolean"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkFixRow"
+            }
+          }
+        }
+      },
+      "BulkFixStatusLine" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "sets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       }

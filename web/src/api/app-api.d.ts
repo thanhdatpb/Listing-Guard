@@ -836,6 +836,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/bulk-fix/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bulkFixSelection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/runs/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoBulkFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startBulkFixPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/preview/{token}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["selectBulkFixRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/preview/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelBulkFixPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/preview/{token}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyBulkFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/trademark": {
         parameters: {
             query?: never;
@@ -1500,6 +1596,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bulkFixGroup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bulkFixRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bulkFixRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/bulk-fix/preview/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bulkFixPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2626,6 +2786,95 @@ export interface components {
         KeywordCheckReported: {
             saved: boolean;
         };
+        BulkFixSelection: {
+            listings: string[];
+        };
+        AppResponseBulkFixForm: {
+            data: components["schemas"]["BulkFixForm"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixChoice: {
+            value: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+        };
+        BulkFixForm: {
+            project: string;
+            projectName: string;
+            kind: string;
+            key: string;
+            scope: string;
+            account: string;
+            listings: string[];
+            /** Format: int32 */
+            count: number;
+            tooMany: boolean;
+            /** Format: int32 */
+            limit: number;
+            groupTitle: string;
+            accounts: components["schemas"]["BulkFixChoice"][];
+            columns: string[];
+            fillColumns: string[];
+            values: {
+                [key: string]: string[];
+            };
+            suggestion: boolean;
+            defaults: components["schemas"]["BulkFixValues"];
+            problem: string;
+        };
+        BulkFixValues: {
+            operation: string;
+            find: string;
+            replacement: string;
+            wholeWord: boolean;
+            ignoreCase: boolean;
+            where: string;
+            columns: string[];
+            column: string;
+            value: string;
+        };
+        BulkFixPreviewBody: {
+            project: string;
+            kind: string;
+            key: string;
+            scope: string;
+            account: string;
+            listings: string[];
+            operation: string;
+            find: string;
+            replacement: string;
+            wholeWord: boolean;
+            ignoreCase: boolean;
+            where: string;
+            columns: string[];
+            fillColumn: string;
+            value: string;
+        };
+        AppResponseBulkFixStarted: {
+            data: components["schemas"]["BulkFixStarted"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixStarted: {
+            outcome: string;
+            token: string;
+            notice: string;
+        };
+        BulkFixSelectBody: {
+            shown: string[];
+            keep: string[];
+            set: string;
+            include: boolean;
+        };
+        AppResponseBulkFixApplied: {
+            data: components["schemas"]["BulkFixApplied"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixApplied: {
+            outcome: string;
+            notice: string;
+            run: string;
+        };
         AppResponseTrademarkData: {
             data: components["schemas"]["TrademarkData"];
             meta: components["schemas"]["Meta"];
@@ -3120,6 +3369,7 @@ export interface components {
             assign: boolean;
             export: boolean;
             copy: boolean;
+            fix: boolean;
             assignees: components["schemas"]["Option"][];
         };
         Empty: {
@@ -3752,6 +4002,178 @@ export interface components {
         KeywordCheckOption: {
             code: string;
             label: string;
+        };
+        AppResponseBulkFixRuns: {
+            data: components["schemas"]["BulkFixRuns"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixRunLine: {
+            id: string;
+            at: string;
+            who: string;
+            operation: string;
+            status: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            sets: number;
+            project: string;
+        };
+        BulkFixRuns: {
+            lines: components["schemas"]["BulkFixRunLine"][];
+        };
+        AppResponseBulkFixRun: {
+            data: components["schemas"]["BulkFixRun"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixExport: {
+            label: string;
+            href: string;
+        };
+        BulkFixRun: {
+            id: string;
+            operationText: string;
+            projectName: string;
+            who: string;
+            at: string;
+            status: string;
+            undone: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            sets: number;
+            /** Format: int32 */
+            clean: number;
+            /** Format: int32 */
+            withFindings: number;
+            /** Format: int32 */
+            incomplete: number;
+            /** Format: int32 */
+            skipped: number;
+            skippedReasons: components["schemas"]["BulkFixSkipped"][];
+            exports: components["schemas"]["BulkFixExport"][];
+            exportNotes: string[];
+            auditPending: boolean;
+            undoable: boolean;
+            undoUntil: string;
+            undoConfirm: string;
+            shownText: string;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            lines: components["schemas"]["BulkFixRunRow"][];
+        };
+        BulkFixRunRow: {
+            sku: string;
+            account: string;
+            href: string;
+            outcome: string;
+            severity: string;
+            detail: string;
+            undo: string;
+        };
+        BulkFixSkipped: {
+            reason: string;
+            /** Format: int64 */
+            count: number;
+        };
+        AppResponseBulkFixPreview: {
+            data: components["schemas"]["BulkFixPreview"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixApply: {
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            children: number;
+            /** Format: int32 */
+            sets: number;
+            label: string;
+            confirm: string;
+        };
+        BulkFixCell: {
+            header: string;
+            before: string;
+            after: string;
+        };
+        BulkFixFigure: {
+            code: string;
+            label: string;
+            value: string;
+            severity: string;
+        };
+        BulkFixImpact: {
+            headline: string;
+            figures: components["schemas"]["BulkFixFigure"][];
+            statuses: components["schemas"]["BulkFixStatusLine"][];
+            notes: string[];
+            sample: components["schemas"]["BulkFixSample"][];
+        };
+        BulkFixNewLine: {
+            severity: string;
+            level: string;
+            message: string;
+        };
+        BulkFixPreview: {
+            state: string;
+            progress: components["schemas"]["BulkFixProgress"];
+            failed: string;
+            applied: string;
+            operationText: string;
+            shownText: string;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            sets: components["schemas"]["BulkFixSet"][];
+            impact: components["schemas"]["BulkFixImpact"];
+            apply: components["schemas"]["BulkFixApply"];
+        };
+        BulkFixProgress: {
+            text: string;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
+        };
+        BulkFixRow: {
+            id: string;
+            sku: string;
+            account: string;
+            parent: boolean;
+            result: string;
+            severity: string;
+            reason: string;
+            chosen: boolean;
+            selectable: boolean;
+            cells: components["schemas"]["BulkFixCell"][];
+            fresh: components["schemas"]["BulkFixNewLine"][];
+            href: string;
+        };
+        BulkFixSample: {
+            sku: string;
+            account: string;
+            href: string;
+            result: string;
+            severity: string;
+            cells: components["schemas"]["BulkFixCell"][];
+        };
+        BulkFixSet: {
+            unit: string;
+            family: string;
+            account: string;
+            status: string;
+            chosen: boolean;
+            selectable: boolean;
+            rows: components["schemas"]["BulkFixRow"][];
+        };
+        BulkFixStatusLine: {
+            label: string;
+            /** Format: int32 */
+            sets: number;
+            /** Format: int32 */
+            rows: number;
         };
     };
     responses: never;
@@ -5200,6 +5622,146 @@ export interface operations {
             };
         };
     };
+    bulkFixSelection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkFixSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixForm"];
+                };
+            };
+        };
+    };
+    undoBulkFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
+    startBulkFixPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkFixPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixStarted"];
+                };
+            };
+        };
+    };
+    selectBulkFixRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkFixSelectBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
+    cancelBulkFixPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
+    applyBulkFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixApplied"];
+                };
+            };
+        };
+    };
     view: {
         parameters: {
             query?: {
@@ -6169,6 +6731,102 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    bulkFixGroup: {
+        parameters: {
+            query: {
+                project: string;
+                kind: string;
+                key: string;
+                scope?: string;
+                account?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixForm"];
+                };
+            };
+        };
+    };
+    bulkFixRuns: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixRuns"];
+                };
+            };
+        };
+    };
+    bulkFixRun: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixRun"];
+                };
+            };
+        };
+    };
+    bulkFixPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixPreview"];
                 };
             };
         };

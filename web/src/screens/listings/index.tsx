@@ -176,6 +176,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     ...(data.bulk.send ? [{ label: t('app.listings.bulk.send'), run: () => setSending(ids) }] : []),
     ...(data.bulk.export ? [{ label: t('app.listings.bulk.export'), run: go(data.links.export + '?' + ids.map(id => 'member=' + id).join('&')) }] : []),
     ...(data.bulk.copy ? [{ label: t('app.listings.bulk.clone'), run: () => navigate('/listings/clone?family=1&ids=' + ids.map(encodeURIComponent).join(',')) }] : []),
+    ...(data.bulk.fix ? [{ label: t('app.listings.bulk.fix'), run: () => navigate('/listings/bulk-fix', { state: { ids } }) }] : []),
     ...(data.bulk.assign ? [{ label: t('app.listings.bulk.assign'), run: () => setAssigning(open => !open) }] : []),
   ];
   const select = (name: string, label: string, value: string, options: readonly { code: string; label: string }[]): ReactNode =>

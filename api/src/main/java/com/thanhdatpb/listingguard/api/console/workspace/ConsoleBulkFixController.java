@@ -72,7 +72,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @QueueEnabled
 public class ConsoleBulkFixController {
 
-    static final int PAGE_ROWS = 50;
+    public static final int PAGE_ROWS = 50;
     private static final int SELECTION_MAX = 5_000;
     /** The keys of why a row of a preview is left as it is; any other reason is the code of a refusal. */
     private static final String ROW_REASONS = "bulk.fix.reason.";
@@ -189,11 +189,11 @@ public class ConsoleBulkFixController {
         return id;
     }
 
-    private String projectName(Actor actor, UUID projectId) {
+    public String projectName(Actor actor, UUID projectId) {
         return access.projects().visibleProjects(actor).stream().filter(p -> p.id().equals(projectId)).map(Project::name).findFirst().orElse("");
     }
 
-    private String error(String code) {
+    public String error(String code) {
         return messages.getOrDefault("workspace.error." + code, code);
     }
 
@@ -255,7 +255,7 @@ public class ConsoleBulkFixController {
                 Map.of("label", messages.get("bulk.step.apply")));
     }
 
-    private Values defaults(Form form, Kind kind, String key, Actor actor, UUID project) {
+    public Values defaults(Form form, Kind kind, String key, Actor actor, UUID project) {
         String find = "";
         if (kind == Kind.MARK) {
             find = queue.group(actor, project, kind, key, false).map(group -> {
@@ -270,7 +270,7 @@ public class ConsoleBulkFixController {
                 form.fillColumns().isEmpty() ? "" : form.fillColumns().get(0), "");
     }
 
-    private Form groupForm(Actor actor, UUID project, Kind kind, String key, boolean own, UUID account) {
+    public Form groupForm(Actor actor, UUID project, Kind kind, String key, boolean own, UUID account) {
         List<QueueStore.HitListing> hits = queue.targets(actor, project, kind, key, own);
         Map<UUID, UUID> accountOf = new LinkedHashMap<>();
         hits.forEach(hit -> accountOf.put(hit.listingId(), hit.accountId()));
@@ -300,7 +300,7 @@ public class ConsoleBulkFixController {
     }
 
     /** The listings of the chosen sets of the list; every set must be of one project. */
-    private Form selectionForm(Actor actor, List<UUID> ids) {
+    public Form selectionForm(Actor actor, List<UUID> ids) {
         if (ids.size() > SELECTION_MAX) {
             throw new WorkspaceException("bulk.too_many");
         }
@@ -540,7 +540,7 @@ public class ConsoleBulkFixController {
                 impact.rowsToExport()));
     }
 
-    private QueueViews.ImpactView impactView(BulkModels.Plan plan, BulkModels.Impact impact) {
+    public QueueViews.ImpactView impactView(BulkModels.Plan plan, BulkModels.Impact impact) {
         List<QueueViews.Figure> figures = new ArrayList<>(List.of(views.figure("sets", impact.sets(), "note"), views.figure("rows", impact.rows(), "note"),
                 views.figure("children", impact.children(), "note"), views.figure("clean", impact.clean(), "success"),
                 views.figure("findings", impact.withFindings(), impact.withFindings() > 0 ? "caution" : "note"),
@@ -576,7 +576,7 @@ public class ConsoleBulkFixController {
                 views.statusLines(impact.setsByExposure(), impact.rowsByExposure()), notes, sample);
     }
 
-    private String operationText(BulkModels.Spec spec) {
+    public String operationText(BulkModels.Spec spec) {
         return switch (spec.operation()) {
             case REPLACE -> messages.get("bulk.operation.replace.text", spec.find(), spec.replacement());
             case DELETE -> messages.get("bulk.operation.delete.text", spec.find());
@@ -585,7 +585,7 @@ public class ConsoleBulkFixController {
         };
     }
 
-    private Row row(PlanRow row, Set<UUID> excluded) {
+    public Row row(PlanRow row, Set<UUID> excluded) {
         String result;
         String severity;
         if (row.status() == RowStatus.CHANGE) {
@@ -695,12 +695,12 @@ public class ConsoleBulkFixController {
         return "console/workspace-bulk-runs";
     }
 
-    private static BulkModels.Spec spec(BulkRunStore.Run run) {
+    public static BulkModels.Spec spec(BulkRunStore.Run run) {
         return new BulkModels.Spec(Operation.valueOf(run.operation()), run.find(), run.replacement(), run.wholeWord(), run.ignoreCase(), List.of(), run.column(),
                 run.ruleId());
     }
 
-    private String status(BulkRunStore.Run run) {
+    public String status(BulkRunStore.Run run) {
         return messages.get(run.undone() ? "bulk.run.status.undone" : "bulk.run.status.applied");
     }
 
@@ -750,7 +750,7 @@ public class ConsoleBulkFixController {
         return "console/workspace-bulk-run";
     }
 
-    private RunRow runRow(BulkRunStore.Row row) {
+    public RunRow runRow(BulkRunStore.Row row) {
         String outcome;
         String severity;
         String detail;
@@ -770,14 +770,14 @@ public class ConsoleBulkFixController {
                 row.undoOutcome() == null ? null : messages.get("bulk.undo.outcome." + row.undoOutcome().toLowerCase(java.util.Locale.ROOT)));
     }
 
-    private record Exports(List<ExportLink> links, List<String> notes, boolean auditPending) {
+    public record Exports(List<ExportLink> links, List<String> notes, boolean auditPending) {
     }
 
     /**
      * The export of what the run changed (ADR-070 §6), for the sets that may go: every changed row passes the gate, and in a project that asks for a review is
      * approved as it is, else its set is ready, exported or live. A file is of one account, so one link for each account.
      */
-    private Exports exports(Actor actor, BulkRunStore.Run run, List<BulkRunStore.Row> rows) {
+    public Exports exports(Actor actor, BulkRunStore.Run run, List<BulkRunStore.Row> rows) {
         if (run.undone()) {
             return new Exports(List.of(), List.of(), false);
         }
