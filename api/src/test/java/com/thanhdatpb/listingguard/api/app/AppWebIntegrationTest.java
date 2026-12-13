@@ -204,7 +204,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/listings/{id}/save", "/app-api/listings/{id}/check",
                 "/app-api/listings/{id}/marketplace", "/app-api/listings/{id}/status", "/app-api/listings/{id}/owner",
                 "/app-api/listings/{id}/columns", "/app-api/listings/{id}/operation", "/app-api/listings/{id}/customize", "/app-api/listings/{id}/children",
-                "/app-api/listings/{id}/children/plan", "/app-api/listings/{id}/stop", "/app-api/listings/{id}/history", "/app-api/listings/{id}/restore", "/app-api/listings/new", "/app-api/listings/clone",
+                "/app-api/listings/{id}/children/plan", "/app-api/listings/{id}/stop", "/app-api/listings/{id}/history", "/app-api/listings/{id}/restore", "/app-api/listings/new", "/app-api/listings/clone", "/app-api/listings/{id}/delete",
                 "/app-api/listings/clone/preview",
                 "/app-api/listings/{id}/images", "/app-api/listings/{id}/images/{assetId}/file", "/app-api/listings/{id}/images/{assetId}/delete", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
                         "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report",

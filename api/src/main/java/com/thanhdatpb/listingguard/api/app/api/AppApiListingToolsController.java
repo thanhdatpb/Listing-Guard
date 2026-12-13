@@ -49,6 +49,13 @@ class AppApiListingToolsController {
         return support.ok(screen().owner(viewer, id, change).orElseThrow(support::missing), request);
     }
 
+    @PostMapping(path = "/{id}/delete", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingPageView.Answer>> deleteListing(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                      @PathVariable UUID id, @RequestBody ListingPageView.DeleteChange change) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().delete(viewer, id, change).orElseThrow(support::missing), request);
+    }
+
     @PostMapping(path = "/{id}/columns", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<ListingPageView.Answer>> changeListingColumns(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                              @PathVariable UUID id, @RequestBody ListingPageView.ColumnsChange change) {

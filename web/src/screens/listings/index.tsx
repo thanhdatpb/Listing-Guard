@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Eye, MessageSquare, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingActionResult, ListingIndex, Translate } from '../../api/client';
 import { AlertStrip } from '../../ui/AlertStrip';
@@ -58,6 +58,7 @@ function Issue({ row, t }: { row: ListingIndex['rows'][number]; t: Translate }) 
 
 export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const client = useQueryClient();
   const query = useMemo(() => {
     const next = new URLSearchParams();
@@ -72,7 +73,8 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     retry: false,
   });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const arrived = (useLocation().state as { notice?: string } | null)?.notice;
+  const [notice, setNotice] = useState<Notice | null>(arrived ? { message: arrived, lines: [] } : null);
   const [assigning, setAssigning] = useState(false);
   const [sending, setSending] = useState<string[] | null>(null);
   const [owner, setOwner] = useState('');
@@ -173,6 +175,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   const bulk = [
     ...(data.bulk.send ? [{ label: t('app.listings.bulk.send'), run: () => setSending(ids) }] : []),
     ...(data.bulk.export ? [{ label: t('app.listings.bulk.export'), run: go(data.links.export + '?' + ids.map(id => 'member=' + id).join('&')) }] : []),
+    ...(data.bulk.copy ? [{ label: t('app.listings.bulk.clone'), run: () => navigate('/listings/clone?family=1&ids=' + ids.map(encodeURIComponent).join(',')) }] : []),
     ...(data.bulk.assign ? [{ label: t('app.listings.bulk.assign'), run: () => setAssigning(open => !open) }] : []),
   ];
   const select = (name: string, label: string, value: string, options: readonly { code: string; label: string }[]): ReactNode =>

@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Answer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.ColumnsChange;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.DeleteChange;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Edit;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Operated;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Operation;
@@ -166,6 +167,28 @@ public class ListingToolsScreen {
         } catch (WorkspaceException e) {
             return Optional.of(rejected(e));
         }
+    }
+
+    // ------------------------------------------------------------------ delete
+
+    /**
+     * Deletes the listing that stands alone: it leaves the lists and its history and pictures stay with the client's data as the Console keeps them. The person must
+     * be one who may give the listing to someone else (the lead of the project or an administrator); a listing somebody saved meanwhile is a conflict and stays.
+     */
+    public Optional<Answer> delete(Viewer viewer, UUID id, DeleteChange change) {
+        Optional<Found> found = pages.find(viewer, id).filter(Found::single);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Actor actor = found.get().actor();
+        if (!access.canChangeOwner(actor, found.get().account().id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (change == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        boolean deleted = listings.softDelete(actor.clientId(), found.get().listing().id(), change.version(), actor.accountId());
+        return Optional.of(deleted ? new Answer("DONE", messages.get("workspace.detail.deleted")) : new Answer("CONFLICT", messages.get("workspace.detail.conflict")));
     }
 
     // ------------------------------------------------------------------ the columns of the grid

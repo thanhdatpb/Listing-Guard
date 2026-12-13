@@ -159,6 +159,7 @@
       "send" : true,
       "assign" : false,
       "export" : true,
+      "copy" : true,
       "assignees" : [ ]
     },
     "links" : {

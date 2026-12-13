@@ -92,10 +92,10 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Rule(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
     }
 
-    /** What the person may do on this page; {@code images} says the pictures of listings are kept, so the way to them is shown. */
+    /** What the person may do on this page; {@code images} says the pictures of listings are kept, so the way to them is shown, and {@code delete} that the person may delete this listing (one that stands alone). */
     @Schema(name = "ListingPageCan")
     public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check, boolean customize, boolean add,
-                      boolean stop, boolean images) {
+                      boolean stop, boolean images, boolean delete) {
     }
 
     /** Where the buttons lead: the list the person came from, and the pages that are not built yet. */
@@ -181,6 +181,11 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     /** Ready to export ({@code READY}) or back to a draft ({@code DRAFT}); {@code open} and {@code reason} are an administrator opening what the gate holds back. */
     @Schema(name = "ListingStatusChange")
     public record StatusChange(String to, boolean open, String reason) {
+    }
+
+    /** Delete the listing that stands alone, which the person saw at {@code version}. */
+    @Schema(name = "ListingDeleteChange")
+    public record DeleteChange(long version) {
     }
 
     /** Who is responsible: the id of a person, empty for nobody. {@code version} is the version of the listing that stands alone the page was made from. */

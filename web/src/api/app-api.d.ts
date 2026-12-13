@@ -324,6 +324,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/customize": {
         parameters: {
             query?: never;
@@ -1799,6 +1815,10 @@ export interface components {
             outcome: string;
             notice: string;
         };
+        ListingDeleteChange: {
+            /** Format: int64 */
+            version: number;
+        };
         ListingCustomizeChange: {
             source: string;
             to: string;
@@ -3099,6 +3119,7 @@ export interface components {
             send: boolean;
             assign: boolean;
             export: boolean;
+            copy: boolean;
             assignees: components["schemas"]["Option"][];
         };
         Empty: {
@@ -3225,6 +3246,7 @@ export interface components {
             add: boolean;
             stop: boolean;
             images: boolean;
+            delete: boolean;
         };
         ListingPageColumn: {
             key: string;
@@ -4268,6 +4290,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    deleteListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingDeleteChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
                 };
             };
         };

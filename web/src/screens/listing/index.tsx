@@ -10,7 +10,7 @@ import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
-import { Columns, Operations, Owner, Status, Stop } from './tools';
+import { Columns, Delete, Operations, Owner, Status, Stop } from './tools';
 import type { Move } from './tools';
 import './listing.css';
 
@@ -187,6 +187,17 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     mutationFn: (person: string) => post<ListingAnswer>(at('owner'), { owner: person, version: page?.rows[0]?.version ?? 0 }, csrf),
     onSuccess: answered, onError: refusal,
   });
+  const remove = useMutation({
+    mutationFn: () => post<ListingAnswer>(at('delete'), { version: page?.rows[0]?.version ?? 0 }, csrf),
+    onSuccess: async result => {
+      if (result.outcome === 'DONE') {
+        navigate('/listings', { state: { notice: result.notice } });
+        return;
+      }
+      await answered(result);
+    },
+    onError: refusal,
+  });
   const columns = useMutation({ mutationFn: (keys: string[]) => post<ListingAnswer>(at('columns'), { columns: keys }, csrf), onSuccess: answered, onError: refusal });
   const stop = useMutation({
     mutationFn: (to: 'stop' | 'resume') => post<ListingAnswer>(at('stop'), { children: picked, to }, csrf),
@@ -360,6 +371,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
       {page.can.status && <Status page={page} busy={status.isPending} dirty={dirty} t={t} onMove={move => status.mutate(move)} />}
       {page.can.owner && page.owners.length > 0 && <Owner key={page.header.ownerId ?? ''} page={page} busy={owner.isPending} t={t} onSave={person => owner.mutate(person)} />}
     </div>}
+    {single && page.can.delete && <Delete busy={remove.isPending} dirty={dirty} t={t} onDelete={() => remove.mutate()} />}
     {!single && page.choices.length > 0 && <Columns key={page.choices.map(choice => choice.shown ? choice.key : '').join('|')} page={page} busy={columns.isPending} t={t}
       onSave={keys => columns.mutate(keys)} />}
     {!single && page.can.stop && <Stop count={picked.length} busy={stop.isPending} dirty={dirty} t={t} onStop={to => stop.mutate(to)} />}

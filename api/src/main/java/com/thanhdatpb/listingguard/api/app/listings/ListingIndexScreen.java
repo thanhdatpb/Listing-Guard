@@ -504,7 +504,8 @@ public class ListingIndexScreen {
                         .map(member -> new Option(member.accountId().toString(), member.email())).toList()
                 : List.of();
         boolean export = access.projects() != null && access.projects().canAnywhere(actor, Operation.EXPORT);
-        return new Bulk(send, assign, export, assignees);
+        boolean copy = access.projects() != null && access.projects().canAnywhere(actor, Operation.IMPORT);
+        return new Bulk(send, assign, export, copy, assignees);
     }
 
     private Links links(Viewer viewer, Loaded loaded) {
