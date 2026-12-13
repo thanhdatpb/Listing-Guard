@@ -66,3 +66,13 @@
 .listing-market label { display: grid; gap: 2px; }
 .listing-wide { position: fixed; right: 0; bottom: 0; top: 20%; z-index: 5; width: min(36rem, 100%); display: grid; gap: var(--space-2); align-content: start; padding: var(--space-3); background: var(--surface-1); border: 1px solid var(--border); box-shadow: 0 0 24px rgb(0 0 0 / 0.2); overflow: auto; }
 .listing-wide-text { width: 100%; font: inherit; }
+
+/* the tools: ready to export, who is responsible, the columns of the grid and the operations on one of them */
+.listing-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.listing-tool { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.listing-tool label { display: grid; gap: 2px; }
+.listing-tool .listing-check { display: flex; align-items: center; gap: 4px; }
+.listing-columns summary, .listing-ops summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.listing-choices { margin: 0 0 var(--space-2); padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-1); }
+.listing-preview { margin-top: var(--space-2); }
+

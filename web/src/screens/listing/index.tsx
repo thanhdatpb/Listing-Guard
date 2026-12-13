@@ -3,13 +3,15 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
-import type { ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate } from '../../api/client';
+import type { ListingAnswer, ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingOperated, ListingOperationBody, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
+import { Columns, Operations, Owner, Status } from './tools';
+import type { Move } from './tools';
 import './listing.css';
 
 type Span = { start: number; end: number; severity: string };
@@ -105,6 +107,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null);
   const [conflict, setConflict] = useState<ListingConflictRow[] | null>(null);
   const [wide, setWide] = useState<{ row: string; column: string } | null>(null);
+  const [preview, setPreview] = useState<ListingOperated | null>(null);
 
   // any listing of a set names its page: the address becomes the one of the set, with that row in view
   useEffect(() => {
@@ -170,6 +173,34 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     void client.invalidateQueries({ queryKey: ['nav'] });
   };
   const refusal = () => setSaid({ text: t('app.listing.edit.failed'), error: true });
+  const at = (action: string) => '/listings/' + encodeURIComponent(id) + '/' + action;
+  // what a change of status, of who is responsible or of the columns said: the page is read again whatever it was, so a conflict shows what is there now
+  const answered = async (result: ListingAnswer) => {
+    setSaid({ text: result.notice, error: result.outcome !== 'DONE' });
+    await refresh();
+  };
+  const status = useMutation({ mutationFn: (move: Move) => post<ListingAnswer>(at('status'), move, csrf), onSuccess: answered, onError: refusal });
+  const owner = useMutation({
+    mutationFn: (person: string) => post<ListingAnswer>(at('owner'), { owner: person, version: page?.rows[0]?.version ?? 0 }, csrf),
+    onSuccess: answered, onError: refusal,
+  });
+  const columns = useMutation({ mutationFn: (keys: string[]) => post<ListingAnswer>(at('columns'), { columns: keys }, csrf), onSuccess: answered, onError: refusal });
+  const operate = useMutation({
+    mutationFn: (what: Omit<ListingOperationBody, 'edit'>) => post<ListingOperated>(at('operation'), { ...what, edit: body() }, csrf),
+    onSuccess: result => setPreview(result),
+    onError: refusal,
+  });
+  // the values of a preview go into the grid as typed text: nothing is written until a save, and a test or a save treat them as any other
+  const putInGrid = () => {
+    if (!preview || !page) return;
+    for (const change of preview.changes) {
+      const row = page.rows.find(line => line.id === change.row);
+      const index = page.columns.findIndex(column => column.key === change.column);
+      if (row && index >= 0) type(row, change.column, row.cells[index].value, change.after);
+    }
+    setSaid({ text: fill(t('app.listing.ops.applied'), preview.changes.length), error: false });
+    setPreview(null);
+  };
   const save = useMutation({
     mutationFn: (edit: ListingEditBody) => post<ListingSaved>('/listings/' + encodeURIComponent(id) + '/save', edit, csrf),
     onSuccess: async result => {
@@ -307,6 +338,15 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     {conflict && <Conflict rows={conflict} t={t}
       onTake={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); void refresh(); }}
       onKeep={() => { setConflict(null); setSaid(null); void refresh(); }} />}
+
+    {(page.can.status || (page.can.owner && page.owners.length > 0)) && <div className="listing-tools">
+      {page.can.status && <Status page={page} busy={status.isPending} dirty={dirty} t={t} onMove={move => status.mutate(move)} />}
+      {page.can.owner && page.owners.length > 0 && <Owner key={page.header.ownerId ?? ''} page={page} busy={owner.isPending} t={t} onSave={person => owner.mutate(person)} />}
+    </div>}
+    {!single && page.choices.length > 0 && <Columns key={page.choices.map(choice => choice.shown ? choice.key : '').join('|')} page={page} busy={columns.isPending} t={t}
+      onSave={keys => columns.mutate(keys)} />}
+    {!single && canEdit && page.rows.length > 1 && <Operations page={page} busy={operate.isPending} preview={preview} t={t}
+      onPreview={what => operate.mutate(what)} onApply={putInGrid} onCancel={() => setPreview(null)} />}
 
     {page.gate.active && page.gate.lines.length > 0 && <div className="files-warn">
       <p>{fill(t('app.listing.gate'), page.gate.lines.length)}</p>

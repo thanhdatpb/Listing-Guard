@@ -13,10 +13,13 @@ import java.util.List;
  * @param id    the id of the set's parent, or of the listing that stands alone: the address of the page, whichever member was asked for
  * @param kind  {@code SET} or {@code SINGLE}
  * @param focus the row to scroll to when the address named a child, else null
+ * @param owners the people the listing may be given to (empty when the person may not change who is responsible)
+ * @param choices the columns of the template a person may show in the grid of a set (empty for a listing that stands alone: it shows every field)
  */
 @Schema(name = "ListingPage")
 public record ListingPageView(String id, String kind, String sku, String title, Header header, Risk risk, Gate gate, Head head, List<Column> columns,
-                              List<Row> rows, List<Rule> rules, Can can, String focus, Links links, Marketplace marketplace) {
+                              List<Row> rows, List<Rule> rules, Can can, String focus, Links links, Marketplace marketplace, List<Coded> owners,
+                              List<ColumnChoice> choices) {
 
     /** The line under the title: where the listing is, who is responsible and when it changed last. */
     @Schema(name = "ListingPageHeader")
@@ -32,9 +35,12 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Risk(String code, String label) {
     }
 
-    /** Why the gate holds members back from "ready to export". {@code active} is false when the gate is off. */
+    /**
+     * Why the gate holds members back from "ready to export". {@code active} is false when the gate is off; {@code reasonMax} is the most characters of the
+     * reason an administrator gives to open it.
+     */
     @Schema(name = "ListingPageGate")
-    public record Gate(boolean active, List<GateLine> lines) {
+    public record Gate(boolean active, List<GateLine> lines, int reasonMax) {
     }
 
     @Schema(name = "ListingPageGateLine")
@@ -158,5 +164,58 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     /** The marketplace state of a listing that stands alone, typed. */
     @Schema(name = "ListingMarketplaceEdit")
     public record MarketplaceEdit(long version, String itemId, String storeName, String liveStatus) {
+    }
+
+    /** A column the person may show in the grid of a set. {@code fixed} is a column every grid shows, which cannot be left out. */
+    @Schema(name = "ListingColumnChoice")
+    public record ColumnChoice(String key, String label, String target, boolean shown, boolean fixed) {
+    }
+
+    /** Ready to export ({@code READY}) or back to a draft ({@code DRAFT}); {@code open} and {@code reason} are an administrator opening what the gate holds back. */
+    @Schema(name = "ListingStatusChange")
+    public record StatusChange(String to, boolean open, String reason) {
+    }
+
+    /** Who is responsible: the id of a person, empty for nobody. {@code version} is the version of the listing that stands alone the page was made from. */
+    @Schema(name = "ListingOwnerChange")
+    public record OwnerChange(String owner, long version) {
+    }
+
+    /** The columns the person wants in the grid of the set, besides the ones every grid has. */
+    @Schema(name = "ListingColumnsChange")
+    public record ColumnsChange(List<String> columns) {
+    }
+
+    /**
+     * What a change of status, of the person responsible or of the columns did: {@code DONE}, {@code BLOCKED} (the gate holds something back; nothing was
+     * written), {@code CONFLICT} (somebody saved meanwhile) or {@code REJECTED}; {@code notice} says it in words.
+     */
+    @Schema(name = "ListingAnswer")
+    public record Answer(String outcome, String notice) {
+    }
+
+    /**
+     * An operation on a column of the grid: {@code common} puts {@code value} into the column of every child, {@code cell} copies the cell of the row {@code row}
+     * into the family and {@code pattern} fills the children from {@code template} ({@code {base} - {color}}). {@code edit} is what was typed, so that the preview
+     * is of the text the grid shows.
+     */
+    @Schema(name = "ListingOperation")
+    public record Operation(String op, String column, String value, String template, String row, Edit edit) {
+    }
+
+    /**
+     * What an operation would do, nothing changed: {@code PREVIEW} with the cells it changes and the rows it could not fill, or {@code REJECTED}. {@code limit} is
+     * how many changes the person is shown one by one (they are all in the answer, and all of them are put in the grid).
+     */
+    @Schema(name = "ListingOperationAnswer")
+    public record Operated(String outcome, String notice, List<OperationChange> changes, List<OperationProblem> problems, int limit) {
+    }
+
+    @Schema(name = "ListingOperationChange")
+    public record OperationChange(String row, String sku, String column, String before, String after) {
+    }
+
+    @Schema(name = "ListingOperationProblem")
+    public record OperationProblem(String sku, String text) {
     }
 }

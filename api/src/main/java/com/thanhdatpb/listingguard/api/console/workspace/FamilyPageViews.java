@@ -186,6 +186,27 @@ public class FamilyPageViews {
     public record Shown(Template template, List<ListingEditor.Field> shown, List<ListingEditor.Field> choices, Set<String> chosen) {
     }
 
+    /** A column every grid shows: the standard fields of a listing, which a person cannot leave out. */
+    public static boolean fixedColumn(ListingEditor.Field field) {
+        return field.target() != null && DEFAULT_TARGETS.contains(field.target());
+    }
+
+    /**
+     * Keeps the columns a person chose to add to the grid of a family's template: only keys of the columns they may choose, each once. Returns how many were kept.
+     */
+    public int saveColumns(Actor actor, Family family, SellerAccount account, java.util.Collection<String> keys) {
+        Shown layout = shown(actor, family, account);
+        List<String> allowed = layout.choices().stream().map(ListingEditor.Field::key).toList();
+        List<String> keep = new ArrayList<>();
+        for (String key : keys) {
+            if (allowed.contains(key) && !keep.contains(key)) {
+                keep.add(key);
+            }
+        }
+        store.putPref(actor.clientId(), actor.accountId(), columnsKey(layout.template().id()), encode(keep));
+        return keep.size();
+    }
+
     public Shown shown(Actor actor, Family family, SellerAccount account) {
         Listing first = family.parent() != null ? family.parent() : family.children().get(0);
         Template template = templates.find(actor.clientId(), first.templateId()).orElseThrow();
@@ -203,7 +224,7 @@ public class FamilyPageViews {
     }
 
     /** The rows of the grid as the operations see them: the values they show now, by column key. */
-    static List<FamilyOps.Row> opRows(Family family, List<ListingEditor.Field> shown, Typed typed) {
+    public static List<FamilyOps.Row> opRows(Family family, List<ListingEditor.Field> shown, Typed typed) {
         List<FamilyOps.Row> rows = new ArrayList<>();
         for (Listing member : family.members()) {
             Map<String, String> values = new LinkedHashMap<>();

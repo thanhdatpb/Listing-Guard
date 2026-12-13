@@ -19,7 +19,7 @@ const page = (extra: object = {}) => ({
   id: 'p', kind: 'SET', sku: 'MUG-P', title: 'Plain mug',
   header: { account: 'Amazon Alpha', marketplace: 'Amazon', project: 'Alpha', brand: 'Zeta Brand', status: { code: 'DRAFT', label: 'Draft' }, owner: 'seller@example.test',
     ownerId: 'o', updatedLabel: '01/01 10:00', lastChange: null, divergent: false },
-  risk: risk('FIX', 'Fix now'), gate: { active: true, lines: [{ id: 'c1', sku: 'MUG-P-01', reasons: ['Not checked'], opened: false, openedReason: null }] },
+  risk: risk('FIX', 'Fix now'), gate: { active: true, lines: [{ id: 'c1', sku: 'MUG-P-01', reasons: ['Not checked'], opened: false, openedReason: null }], reasonMax: 500 },
   head: { children: 2, ok: 0, watch: 1, fix: 1, unchecked: 0 },
   columns: [{ key: 'item_name', label: 'Title', target: 'Title', multiline: false, extra: false, required: true, requiredTip: 'Template X', options: null, mode: 'chars', limit: 20 },
     { key: 'bullet_point1', label: 'Bullet 1', target: 'Bullet', multiline: true, extra: false, required: false, requiredTip: null, options: null, mode: null, limit: null }],
@@ -28,7 +28,7 @@ const page = (extra: object = {}) => ({
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
   can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false }, focus: null,
-  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets' }, marketplace: null, ...extra,
+  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets' }, marketplace: null, owners: [], choices: [], ...extra,
 });
 const findings = (extra: object = {}) => ({
   risk: risk('FIX', 'Fix now'), checkedAt: '01/01 10:05', stale: false, trademarkRan: true, total: 1,
@@ -199,3 +199,115 @@ it('saves the marketplace details of a listing that stands alone with the versio
   const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/marketplace'));
   expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ version: 4, itemId: '12345', storeName: '', liveStatus: 'LIVE' });
 });
+
+const body = (fetcher: ReturnType<typeof show>['fetcher'], action: string) => {
+  const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/' + action));
+  return call ? JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown> : null;
+};
+const done = (notice: string, outcome = 'DONE') => json({ outcome, notice });
+
+it('moves a set to ready to export and says what the server said, and back to a draft once it is not one', async () => {
+  const { fetcher, container } = show((path, init) => init?.method === 'POST' ? done('The whole set is ready.') : json(page(mine)));
+  await screen.findByRole('table');
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.status.ready' }));
+  expect(await screen.findByText('The whole set is ready.')).toBeDefined();
+  expect(body(fetcher, 'status')).toEqual({ to: 'READY', open: false, reason: '' });
+  expect(screen.queryByRole('checkbox', { name: /app\.listing\.status\.open/ })).toBeNull();
+});
+
+it('shows a refusal of the gate as an alert, and a draft with unsaved text cannot change its status', async () => {
+  show((path, init) => init?.method === 'POST' ? done('Held back.', 'BLOCKED') : json(page(mine)));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.status.ready' }));
+  expect((await screen.findByText('Held back.')).getAttribute('role')).toBe('alert');
+  typeInto('Title (MUG-P-01)', 'Typed');
+  expect((screen.getByRole('button', { name: 'app.listing.status.ready' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText('app.listing.status.needsave')).toBeDefined();
+});
+
+it('lets whoever may open the gate do it with a reason, and not without one', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? done('Opened.') : json(page({ can: { ...mine.can, openGate: true } })));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByRole('checkbox', { name: /app\.listing\.status\.open/ }));
+  const ready = screen.getByRole('button', { name: 'app.listing.status.ready' }) as HTMLButtonElement;
+  expect(ready.disabled).toBe(true);
+  fireEvent.change(screen.getByRole('textbox', { name: /app\.listing\.status\.reason/ }), { target: { value: 'The mark is ours' } });
+  expect(ready.disabled).toBe(false);
+  fireEvent.click(ready);
+  expect(await screen.findByText('Opened.')).toBeDefined();
+  expect(body(fetcher, 'status')).toEqual({ to: 'READY', open: true, reason: 'The mark is ours' });
+});
+
+it('offers the way back to a draft for a set that is not one', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? done('Back to a draft.') : json(page({ ...mine,
+    header: { ...page().header, status: { code: 'READY', label: 'Ready' } } })));
+  await screen.findByRole('table');
+  expect(screen.queryByRole('button', { name: 'app.listing.status.ready' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.status.draft' }));
+  expect(await screen.findByText('Back to a draft.')).toBeDefined();
+  expect(body(fetcher, 'status')).toEqual({ to: 'DRAFT', open: false, reason: '' });
+});
+
+it('changes who is responsible with the version of the listing and reads the page again', async () => {
+  const owners = [{ code: 'o', label: 'seller@example.test' }, { code: 'q', label: 'other@example.test' }];
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? done('Changed for 3.') : json(page({ can: { ...mine.can, owner: true }, owners })));
+  await screen.findByRole('table');
+  const save = screen.getByRole('button', { name: 'app.listing.owner.save' }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.change(screen.getByRole('combobox', { name: 'app.listing.owner.change' }), { target: { value: 'q' } });
+  fireEvent.click(save);
+  expect(await screen.findByText('Changed for 3.')).toBeDefined();
+  expect(body(fetcher, 'owner')).toEqual({ owner: 'q', version: 1 });
+  expect(fetcher.mock.calls.filter(call => String(call[0]).endsWith('/listings/p') && (call[1] as RequestInit | undefined)?.method !== 'POST').length).toBeGreaterThan(1);
+});
+
+it('keeps the columns a person adds, the ones every grid has cannot be left out', async () => {
+  const choices = [{ key: 'item_name', label: 'Title', target: 'title', shown: true, fixed: true }, { key: 'color_name', label: 'Colour', target: 'attribute', shown: false, fixed: false }];
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? done('Columns saved.') : json(page({ choices })));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByText('app.listing.columns.title'));
+  expect((screen.getByRole('checkbox', { name: /Title/ }) as HTMLInputElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox', { name: /Colour/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.columns.save' }));
+  expect(await screen.findByText('Columns saved.')).toBeDefined();
+  expect(body(fetcher, 'columns')).toEqual({ columns: ['color_name'] });
+});
+
+it('previews an operation on a column, puts the values in the grid as typed text and saves them with the rest', async () => {
+  const preview = { outcome: 'PREVIEW', notice: 'The same value in every child (2 children).', limit: 30, problems: [],
+    changes: [{ row: 'c1', sku: 'MUG-P-01', column: 'bullet_point1', before: 'Holds hot drinks', after: 'Dishwasher safe' },
+      { row: 'c2', sku: 'MUG-P-02', column: 'bullet_point1', before: 'Holds hot drinks', after: 'Dishwasher safe' }] };
+  const { fetcher, container } = show((path, init) => path.endsWith('/operation') ? json(preview) : init?.method === 'POST' ? saved() : json(page(mine)));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByText('app.listing.ops.title'));
+  fireEvent.change(screen.getByRole('combobox', { name: 'app.listing.ops.column' }), { target: { value: 'bullet_point1' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'app.listing.ops.value' }), { target: { value: 'Dishwasher safe' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.ops.preview' }));
+  expect(await screen.findByText(/The same value in every child \(2 children\)\./)).toBeDefined();
+  expect(body(fetcher, 'operation')).toMatchObject({ op: 'common', column: 'bullet_point1', value: 'Dishwasher safe', edit: { rows: [] } });
+  expect((await axe(container)).violations).toEqual([]);
+  // nothing is typed yet: the preview wrote nothing
+  expect((screen.getByRole('button', { name: 'app.listing.edit.save' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.ops.apply' }));
+  expect((screen.getByRole('textbox', { name: 'Bullet 1 (MUG-P-01)' }) as HTMLTextAreaElement).value).toBe('Dishwasher safe');
+  expect((screen.getByRole('textbox', { name: 'Bullet 1 (MUG-P-02)' }) as HTMLTextAreaElement).value).toBe('Dishwasher safe');
+  expect(screen.getByText('app.listing.ops.applied')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.save' }));
+  await waitFor(() => expect(posted(fetcher, 'save')).not.toBeNull());
+  expect(posted(fetcher, 'save')).toEqual({ rows: [{ id: 'c1', version: 1, values: { bullet_point1: 'Dishwasher safe' } }, { id: 'c2', version: 1, values: { bullet_point1: 'Dishwasher safe' } }] });
+});
+
+it('names what an operation could not fill and gives no way to apply what is empty', async () => {
+  const preview = { outcome: 'PREVIEW', notice: 'Each child filled from the template (2 children).', limit: 30, changes: [],
+    problems: [{ sku: '', text: 'No column is called colour. Nothing was filled.' }] };
+  show(path => path.endsWith('/operation') ? json(preview) : json(page(mine)));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByText('app.listing.ops.title'));
+  fireEvent.change(screen.getByRole('combobox', { name: 'app.listing.ops.how' }), { target: { value: 'pattern' } });
+  fireEvent.change(screen.getByRole('textbox', { name: /app\.listing\.ops\.template/ }), { target: { value: '{base} - {colour}' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.ops.preview' }));
+  expect(await screen.findByText('No column is called colour. Nothing was filled.')).toBeDefined();
+  expect((screen.getByRole('button', { name: 'app.listing.ops.apply' }) as HTMLButtonElement).disabled).toBe(true);
+});
+

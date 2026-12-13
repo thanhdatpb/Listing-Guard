@@ -88,8 +88,13 @@ bộ đếm theo code point (tiêu đề, bullet, mô tả) hoặc byte UTF-8 (s
 tối đa `check-per-minute` lần mỗi phút; quá thì trả `LIMITED` kèm số giây chờ), ô dài mở rộng ở khung bên. Lưu gửi `version` của hàng mà trang dựng; nếu
 người khác lưu trước thì trả `CONFLICT` với từng ô (lúc mở, của bạn, của họ), không ghi gì, và người dùng chọn lấy bản mới hoặc giữ phần mình sửa trên bản mới.
 Một bộ lưu trong một giao dịch (`FamilyService.save`), một listing đứng một mình qua `ListingEditor.save`; thông tin trên sàn (mã sản phẩm, cửa hàng, trạng thái)
-lưu riêng cho listing đứng một mình. Chưa chuyển: lịch sử, ảnh, thao tác lưới, trạng thái/chủ, tùy biến, thêm biến thể, tạo mới, nhân bản, sửa hàng loạt,
-phím j/k; trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
+lưu riêng cho listing đứng một mình. Bước 7c thêm **công cụ của trang** (`POST /app-api/listings/{id}/status`, `/owner`, `/columns`, `/operation`; `ListingToolsScreen`):
+"Sẵn sàng xuất" và "Về bản nháp" gọi đúng `FamilyService.markReady/markDraft` (cả bộ trong một giao dịch) hoặc `ListingStatusService` (listing đứng một mình), nên cổng kiểm,
+review của dự án và lý do mở chặn của quản trị giữ nguyên; cổng giữ lại thì trả `BLOCKED` và không ghi gì (lý do và hàng bị giữ đã nằm trong `gate` của trang).
+Người phụ trách là một người cho cả bộ (`FamilyService.changeOwner`) hoặc một listing (`version` của trang). Cột của lưới là lựa chọn riêng của từng người cho mẫu đó
+(`choices`; cột chuẩn luôn hiện). Thao tác trên cột (cùng một giá trị, chép một ô cho cả bộ, điền theo mẫu chữ) chỉ **xem trước** ở server (`FamilyOps`, trên chữ người dùng đang
+gõ); bấm "Đưa vào lưới" đặt các giá trị vào lưới như chữ đã gõ, chưa lưu, và lưu hoặc kiểm như mọi chữ khác. Chưa chuyển: lịch sử, ảnh, tùy biến, thêm biến thể, tạo mới,
+nhân bản, sửa hàng loạt, thanh hàng loạt trên danh sách, phím j/k; trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
 
 ## Màn Trademark và Kiểm nhanh
 

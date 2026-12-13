@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeListingStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/save": {
         parameters: {
             query?: never;
@@ -196,6 +212,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeListingOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/operation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewListingOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/marketplace": {
         parameters: {
             query?: never;
@@ -206,6 +254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["saveListingMarketplace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeListingColumns"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1435,6 +1499,19 @@ export interface components {
             round: string;
             fingerprint: string;
         };
+        ListingStatusChange: {
+            to: string;
+            open: boolean;
+            reason: string;
+        };
+        AppResponseListingAnswer: {
+            data: components["schemas"]["ListingAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingAnswer: {
+            outcome: string;
+            notice: string;
+        };
         ListingEdit: {
             rows: components["schemas"]["ListingEditRow"][];
         };
@@ -1469,12 +1546,51 @@ export interface components {
             notice: string;
             conflict: components["schemas"]["ListingConflictRow"][];
         };
+        ListingOwnerChange: {
+            owner: string;
+            /** Format: int64 */
+            version: number;
+        };
+        ListingOperation: {
+            op: string;
+            column: string;
+            value: string;
+            template: string;
+            row: string;
+            edit: components["schemas"]["ListingEdit"];
+        };
+        AppResponseListingOperationAnswer: {
+            data: components["schemas"]["ListingOperationAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingOperationAnswer: {
+            outcome: string;
+            notice: string;
+            changes: components["schemas"]["ListingOperationChange"][];
+            problems: components["schemas"]["ListingOperationProblem"][];
+            /** Format: int32 */
+            limit: number;
+        };
+        ListingOperationChange: {
+            row: string;
+            sku: string;
+            column: string;
+            before: string;
+            after: string;
+        };
+        ListingOperationProblem: {
+            sku: string;
+            text: string;
+        };
         ListingMarketplaceEdit: {
             /** Format: int64 */
             version: number;
             itemId: string;
             storeName: string;
             liveStatus: string;
+        };
+        ListingColumnsChange: {
+            columns: string[];
         };
         AppResponseListingCheckAnswer: {
             data: components["schemas"]["ListingCheckAnswer"];
@@ -2696,6 +2812,13 @@ export interface components {
             data: components["schemas"]["ListingPage"];
             meta: components["schemas"]["Meta"];
         };
+        ListingColumnChoice: {
+            key: string;
+            label: string;
+            target: string;
+            shown: boolean;
+            fixed: boolean;
+        };
         ListingPage: {
             id: string;
             kind: string;
@@ -2712,6 +2835,8 @@ export interface components {
             focus: string;
             links: components["schemas"]["ListingPageLinks"];
             marketplace: components["schemas"]["ListingPageMarketplace"];
+            owners: components["schemas"]["Coded"][];
+            choices: components["schemas"]["ListingColumnChoice"][];
         };
         ListingPageCan: {
             edit: boolean;
@@ -2738,6 +2863,8 @@ export interface components {
         ListingPageGate: {
             active: boolean;
             lines: components["schemas"]["ListingPageGateLine"][];
+            /** Format: int32 */
+            reasonMax: number;
         };
         ListingPageGateLine: {
             id: string;
@@ -3348,6 +3475,32 @@ export interface operations {
             };
         };
     };
+    changeListingStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingStatusChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
     saveListing: {
         parameters: {
             query?: never;
@@ -3374,6 +3527,58 @@ export interface operations {
             };
         };
     };
+    changeListingOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingOwnerChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
+    previewListingOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingOperation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingOperationAnswer"];
+                };
+            };
+        };
+    };
     saveListingMarketplace: {
         parameters: {
             query?: never;
@@ -3396,6 +3601,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingSaveAnswer"];
+                };
+            };
+        };
+    };
+    changeListingColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingColumnsChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
                 };
             };
         };
