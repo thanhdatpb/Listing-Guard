@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ShieldAlert, ShieldQuestion, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ApiError, request } from '../../api/client';
-import type { KeywordContext, KeywordLine, KeywordResult, Translate } from '../../api/client';
+import type { KeywordColumns, KeywordContext, KeywordLine, KeywordResult, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { Tabs } from '../../ui/Tabs';
@@ -20,6 +20,7 @@ const errorKeys: Record<string, string> = {
   'phrase-screening-budget': 'app.check.error.budget',
   'trademark-not-configured': 'app.check.error.nocatalog',
   expired: 'app.check.error.expired',
+  mapping: 'app.check.error.mapping',
   quota: 'app.check.error.quota',
   plan: 'app.check.error.plan',
 };
@@ -75,11 +76,28 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
   const [reporting, setReporting] = useState<KeywordLine | null>(null);
   const [reason, setReason] = useState('');
   const [reported, setReported] = useState<ReadonlySet<number>>(new Set());
+  const [probe, setProbe] = useState('');
+  const [phraseColumn, setPhraseColumn] = useState<string | null>(null);
+  const [volumeColumn, setVolumeColumn] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setProbe(/[,\t]/.test(text.split(/\r?\n/, 1)[0] ?? '') ? text : ''), 400);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const table = useQuery<KeywordColumns>({
+    queryKey: ['check-columns', probe],
+    queryFn: () => post<KeywordColumns>('/check/keywords/columns', { data: probe }, csrf),
+    enabled: probe !== '',
+    retry: false,
+  });
+  const columns = table.data && table.data.columns.length > 1 && probe === text ? table.data : null;
 
   const ctx = context.data;
   const n = countLines(text);
   const run = useMutation({
-    mutationFn: () => post<KeywordResult>('/check/keywords', { data: text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '' }, csrf),
+    mutationFn: () => post<KeywordResult>('/check/keywords', {
+      data: text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '',
+      ...(columns && (phraseColumn !== null || volumeColumn !== null) ? { phraseColumn: Number(phraseColumn ?? columns.phrase), volumeColumn: Number(volumeColumn ?? columns.volume) } : {}),
+    }, csrf),
     onMutate: () => setProblem(''),
     onSuccess: answer => {
       setResult(answer);
@@ -165,13 +183,27 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
       <h2 className="m-0">{t('app.check.list.title')}</h2>
       <p className="m-0 text-ink-muted">{t('app.check.list.hint')}</p>
       <label className="grid gap-1">{t('app.check.list.label')}
-        <textarea className={`${field} min-h-48 font-mono`} value={text} spellCheck={false} onChange={event => { setText(event.target.value); setFileName(''); }}
+        <textarea className={`${field} min-h-48 font-mono`} value={text} spellCheck={false} onChange={event => { setText(event.target.value); setFileName(''); setPhraseColumn(null); setVolumeColumn(null); }}
           onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void readFile(event.dataTransfer.files[0]); }} />
       </label>
       <label className="grid gap-1">{t('app.check.file')}
         <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" className={field} onChange={event => { void readFile(event.target.files?.[0]); event.target.value = ''; }} />
       </label>
       {fileName && <p className="m-0 text-ink-muted">{fill(t('app.check.file.read'), fileName)}</p>}
+      {columns && <fieldset className="grid gap-2 rounded-md border border-border p-3"><legend>{t('app.check.columns')}</legend>
+        <label className="grid gap-1">{t('app.check.columns.phrase')}
+          <select className={field} value={phraseColumn ?? String(columns.phrase)} onChange={event => setPhraseColumn(event.target.value)}>
+            {columns.phrase < 0 && <option value="-1">{t('app.check.columns.none')}</option>}
+            {columns.columns.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1">{t('app.check.columns.volume')}
+          <select className={field} value={volumeColumn ?? String(columns.volume)} onChange={event => setVolumeColumn(event.target.value)}>
+            <option value="-1">{t('app.check.columns.none')}</option>
+            {columns.columns.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+          </select>
+        </label>
+      </fieldset>}
       <label className="grid gap-1">{t('app.check.field.type')}
         <select className={field} value={productType ?? ctx.productType} onChange={event => setProductType(event.target.value)}>
           {ctx.productTypes.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}

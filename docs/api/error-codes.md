@@ -104,6 +104,7 @@ below are the ones `/app-api` answers with.
 | --- | --- | --- | --- | --- |
 | 400 | `bad-request` | The request shape is wrong (for example the export format is not `tsv` or `csv`). | Fix the format or the fields and send it again. | Yêu cầu sai định dạng; sửa rồi gửi lại. |
 | 400 | `columns` | The pasted table does not have the columns the check needs. | Fix the columns and paste again. | Thiếu cột; sửa cột rồi dán lại. |
+| 400 | `mapping` | The columns chosen for a table cannot be used (a column outside the table, one column given to two targets, or nothing mapped). | Choose the columns again. | Cách chọn cột không dùng được; chọn lại cột. |
 | 400 | `empty` | There is nothing to check. | Paste or type something first. | Chưa có gì để kiểm; nhập dữ liệu trước. |
 | 400 | `format` | The pasted data is not in a format the check reads. | Paste the data in a supported format. | Định dạng dữ liệu không đọc được; dán đúng định dạng. |
 | 400 | `marketplace` | The marketplace value is not recognised. | Send `ETSY` or `AMAZON`. | Sàn không rõ; dùng `ETSY` hoặc `AMAZON`. |

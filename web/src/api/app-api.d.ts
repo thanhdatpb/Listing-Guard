@@ -772,6 +772,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/check/listings/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/listings/fix-all-certain": {
         parameters: {
             query?: never;
@@ -846,6 +862,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["report_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/keywords/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["columns"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2756,6 +2788,9 @@ export interface components {
             marketplace: string;
             productType: string;
             data: string;
+            mapping: {
+                [key: string]: string;
+            };
         };
         AppResponseQuickCheckListingScan: {
             data: components["schemas"]["QuickCheckListingScan"];
@@ -2844,10 +2879,56 @@ export interface components {
             after: Record<string, never>;
             applicable: boolean;
         };
+        QuickCheckListingMappingRequest: {
+            marketplace: string;
+            data: string;
+            mapping: {
+                [key: string]: string;
+            };
+        };
+        AppResponseQuickCheckListingMapping: {
+            data: components["schemas"]["QuickCheckListingMapping"];
+            meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingColumn: {
+            /** Format: int32 */
+            index: number;
+            letter: string;
+            label: string;
+            samples: string[];
+            target: string;
+        };
+        QuickCheckListingMapping: {
+            header: boolean;
+            /** Format: int32 */
+            rows: number;
+            columns: components["schemas"]["QuickCheckListingColumn"][];
+            targets: components["schemas"]["QuickCheckListingTarget"][];
+            separators: components["schemas"]["QuickCheckListingSeparator"][];
+            choices: components["schemas"]["QuickCheckListingSeparatorChoice"][];
+            problems: string[];
+        };
+        QuickCheckListingSeparator: {
+            key: string;
+            label: string;
+        };
+        QuickCheckListingSeparatorChoice: {
+            target: string;
+            label: string;
+            separator: string;
+        };
+        QuickCheckListingTarget: {
+            key: string;
+            label: string;
+            separable: boolean;
+        };
         QuickCheckListingFixAllRequest: {
             marketplace: string;
             productType: string;
             data: string;
+            mapping: {
+                [key: string]: string;
+            };
         };
         AppResponseQuickCheckListingFixAll: {
             data: components["schemas"]["QuickCheckListingFixAll"];
@@ -2877,6 +2958,10 @@ export interface components {
             data: string;
             marketplace: string;
             productType: string;
+            /** Format: int32 */
+            phraseColumn: number;
+            /** Format: int32 */
+            volumeColumn: number;
         };
         AppResponseKeywordCheckResult: {
             data: components["schemas"]["KeywordCheckResult"];
@@ -2933,6 +3018,24 @@ export interface components {
         };
         KeywordCheckReported: {
             saved: boolean;
+        };
+        KeywordColumnsRequest: {
+            data: string;
+        };
+        AppResponseKeywordCheckColumns: {
+            data: components["schemas"]["KeywordCheckColumns"];
+            meta: components["schemas"]["Meta"];
+        };
+        KeywordCheckColumns: {
+            columns: components["schemas"]["KeywordCheckOption"][];
+            /** Format: int32 */
+            phrase: number;
+            /** Format: int32 */
+            volume: number;
+        };
+        KeywordCheckOption: {
+            code: string;
+            label: string;
         };
         BulkFixSelection: {
             listings: string[];
@@ -4162,6 +4265,8 @@ export interface components {
             estimateFormula: string;
             scanLink: string;
             sampleLink: string;
+            disclaimer: string;
+            disclaimerNote: string;
         };
         QuickCheckListingOption: {
             code: string;
@@ -4192,10 +4297,6 @@ export interface components {
             marketplaces: components["schemas"]["KeywordCheckOption"][];
             marketplace: string;
             runLink: string;
-        };
-        KeywordCheckOption: {
-            code: string;
-            label: string;
         };
         AppResponseCheckHistoryPage: {
             data: components["schemas"]["CheckHistoryPage"];
@@ -5776,6 +5877,30 @@ export interface operations {
             };
         };
     };
+    mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCheckListingMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseQuickCheckListingMapping"];
+                };
+            };
+        };
+    };
     fixAll: {
         parameters: {
             query?: never;
@@ -5917,6 +6042,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseKeywordCheckReported"];
+                };
+            };
+        };
+    };
+    columns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseKeywordCheckColumns"];
                 };
             };
         };

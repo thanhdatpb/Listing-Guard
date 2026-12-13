@@ -10,6 +10,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Estimate;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Finding;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Fix;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.FixAll;
+import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.MappingStep;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Preview;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Reported;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Row;
@@ -23,6 +24,7 @@ import com.thanhdatpb.listingguard.api.console.bulk.BulkProperties;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkResult;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkResult.Item;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkResult.Status;
+import com.thanhdatpb.listingguard.api.console.bulk.QuickCheckMapping;
 import com.thanhdatpb.listingguard.api.console.bulk.RowCheckService;
 import com.thanhdatpb.listingguard.api.console.editor.EditorMarketplace;
 import com.thanhdatpb.listingguard.api.feedback.FeedbackTarget;
@@ -95,6 +97,7 @@ public class ListingCheckScreen {
     }
 
     private final RowCheckService rows;
+    private final QuickCheckMapping mappings;
     private final ListingCheckResults results;
     private final ListingCheckMetrics metrics;
     private final FindingFeedbackService feedback;
@@ -107,12 +110,13 @@ public class ListingCheckScreen {
     private final int maxBytes;
     private final int maxRows;
 
-    public ListingCheckScreen(RowCheckService rows, ListingCheckResults results, ListingCheckMetrics metrics,
+    public ListingCheckScreen(RowCheckService rows, QuickCheckMapping mappings, ListingCheckResults results, ListingCheckMetrics metrics,
                               FindingFeedbackService feedback, TrademarkRulesets rulesets, CheckService checks,
                               ConsoleMessages messages, Environment environment, ObjectProvider<ListingRewriter> rewriters,
                               @Value("${listing-guard.quick-check.minutes-per-finding:2}") int minutesPerFinding,
                               BulkProperties bulkProperties) {
         this.rows = rows;
+        this.mappings = mappings;
         this.results = results;
         this.metrics = metrics;
         this.feedback = feedback;
@@ -151,7 +155,8 @@ public class ListingCheckScreen {
         return new Context(marketplaces, productTypes, "ETSY",
                 types.containsKey("mug") ? "mug" : types.keySet().stream().findFirst().orElse(""), maxRows, rewrite,
                 minutesPerFinding, "findings * minutesPerFinding", "/app-api/check/listings/scan",
-                "/app-api/check/listings/sample");
+                "/app-api/check/listings/sample", rulesets.ruleset().disclaimer(),
+                messages.disclaimerNote(rulesets.ruleset().disclaimer()));
     }
 
     public Sample sample(Viewer viewer) {
@@ -159,7 +164,7 @@ public class ListingCheckScreen {
         return new Sample("ETSY", "mug", "TSV", 8, SAMPLE_DATA.stripTrailing());
     }
 
-    public Scan scan(Viewer viewer, String session, String data, String marketplaceCode, String productType) {
+    public Scan scan(Viewer viewer, String session, String data, String marketplaceCode, String productType, Map<String, String> mapping) {
         requireRole(viewer);
         EditorMarketplace marketplace = marketplace(marketplaceCode);
         String type = productType == null ? "" : productType.strip();
@@ -170,15 +175,7 @@ public class ListingCheckScreen {
         if (data.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
             throw new Refusal(413, "size");
         }
-        RowCheckService.Prepared prepared;
-        try {
-            prepared = rows.prepareQuickCheck(data, marketplace);
-        } catch (RowCheckService.Refusal e) {
-            throw new Refusal(e.status(), e.code());
-        }
-        if (!rows.mappingProblems(prepared, marketplace).isEmpty()) {
-            throw new Refusal(400, "columns");
-        }
+        RowCheckService.Prepared prepared = prepare(data, marketplace, mapping);
         BulkResult result = run(viewer, marketplace, type, prepared);
         List<ListingCheckResults.RewriteOption> rewrites = rewriteOptions(viewer, marketplace, prepared, result);
         ListingCheckResults.Entry stored = results.store(owner(viewer, session), marketplace.code(), type, prepared, result,
@@ -225,7 +222,7 @@ public class ListingCheckScreen {
         return new Applied(true, preview.levelBefore(), preview.levelAfter(), preview.before(), preview.after());
     }
 
-    public FixAll fixAll(Viewer viewer, String session, String data, String marketplaceCode, String productType) {
+    public FixAll fixAll(Viewer viewer, String session, String data, String marketplaceCode, String productType, Map<String, String> mapping) {
         requireRole(viewer);
         EditorMarketplace marketplace = marketplace(marketplaceCode);
         String type = productType == null ? "" : productType.strip();
@@ -236,15 +233,7 @@ public class ListingCheckScreen {
         if (data.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
             throw new Refusal(413, "size");
         }
-        RowCheckService.Prepared prepared;
-        try {
-            prepared = rows.prepareQuickCheck(data, marketplace);
-        } catch (RowCheckService.Refusal e) {
-            throw new Refusal(e.status(), e.code());
-        }
-        if (!rows.mappingProblems(prepared, marketplace).isEmpty()) {
-            throw new Refusal(400, "columns");
-        }
+        RowCheckService.Prepared prepared = prepare(data, marketplace, mapping);
         BulkResult initial = run(viewer, marketplace, type, prepared);
         List<com.thanhdatpb.listingguard.api.console.bulk.BulkCheckService.Input> changed = new ArrayList<>(prepared.inputs());
         int applied = 0;
@@ -293,6 +282,53 @@ public class ListingCheckScreen {
                 .orElseThrow(() -> new Refusal(404, "finding"));
         feedback.record(viewer.clientId(), Reviewer.account(viewer.accountId()), target, FeedbackVerdict.FALSE_POSITIVE, note);
         return new Reported(true);
+    }
+
+    /**
+     * The table read for the check: with the mapping the person confirmed, or with the columns its header names. A header that names no listing field is a
+     * refusal {@code columns}, and the person is sent to the mapping step; a confirmed mapping that cannot be run is a refusal {@code mapping}.
+     */
+    private RowCheckService.Prepared prepare(String data, EditorMarketplace marketplace, Map<String, String> mapping) {
+        try {
+            if (mapping != null && !mapping.isEmpty()) {
+                QuickCheckMapping.Mapped mapped = mappings.mapped(data, marketplace, mapping);
+                if (!mapped.problems().isEmpty()) {
+                    throw new Refusal(400, "mapping");
+                }
+                return mapped.prepared();
+            }
+            RowCheckService.Prepared prepared = rows.prepareQuickCheck(data, marketplace);
+            if (!rows.mappingProblems(prepared, marketplace).isEmpty()) {
+                throw new Refusal(400, "columns");
+            }
+            return prepared;
+        } catch (RowCheckService.Refusal e) {
+            throw new Refusal(e.status(), e.code());
+        }
+    }
+
+    /** The mapping step of the table: what each column is, as the account remembers it or as its header names it; with {@code mapping}, the reasons it cannot be run. */
+    public MappingStep mapping(Viewer viewer, String data, String marketplaceCode, Map<String, String> mapping) {
+        requireRole(viewer);
+        EditorMarketplace marketplace = marketplace(marketplaceCode);
+        if (data == null || data.isBlank()) {
+            throw new Refusal(400, "empty");
+        }
+        if (data.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
+            throw new Refusal(413, "size");
+        }
+        try {
+            QuickCheckMapping.Step step;
+            if (mapping != null && !mapping.isEmpty()) {
+                QuickCheckMapping.Mapped mapped = mappings.mapped(data, marketplace, mapping);
+                step = mappings.again(mapped.prepared(), marketplace, mapped.problems());
+            } else {
+                step = mappings.step(data, marketplace, viewer.accountId());
+            }
+            return ListingCheckView.mappingStep(step);
+        } catch (RowCheckService.Refusal e) {
+            throw new Refusal(e.status(), e.code());
+        }
     }
 
     private BulkResult run(Viewer viewer, EditorMarketplace marketplace, String type, RowCheckService.Prepared prepared) {

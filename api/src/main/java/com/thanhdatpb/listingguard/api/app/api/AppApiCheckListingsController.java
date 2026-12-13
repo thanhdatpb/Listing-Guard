@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckScreen.Refusal;
+import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Applied;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Context;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.ExportRequest;
@@ -83,7 +84,15 @@ class AppApiCheckListingsController {
         ListingCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
         return support.ok(refusing(() -> screen.scan(viewer, request.getSession().getId(), body.data(),
-                body.marketplace(), body.productType())), request);
+                body.marketplace(), body.productType(), body.mapping())), request);
+    }
+
+    @PostMapping(path = "/mapping", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingCheckView.MappingStep>> mapping(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                      @RequestBody MappingRequest body) {
+        ListingCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(refusing(() -> screen.mapping(viewer, body.data(), body.marketplace(), body.mapping())), request);
     }
 
     @PostMapping(path = "/preview-fix", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -110,7 +119,7 @@ class AppApiCheckListingsController {
         ListingCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
         return support.ok(refusing(() -> screen.fixAll(viewer, request.getSession().getId(), body.data(),
-                body.marketplace(), body.productType())), request);
+                body.marketplace(), body.productType(), body.mapping())), request);
     }
 
     @PostMapping(path = "/export", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -178,6 +187,10 @@ class AppApiCheckListingsController {
     }
 
     @Schema(name = "QuickCheckListingScanRequest")
-    record ScanRequest(String marketplace, String productType, String data) {
+    record ScanRequest(String marketplace, String productType, String data, java.util.Map<String, String> mapping) {
+    }
+
+    @Schema(name = "QuickCheckListingMappingRequest")
+    record MappingRequest(String marketplace, String data, java.util.Map<String, String> mapping) {
     }
 }

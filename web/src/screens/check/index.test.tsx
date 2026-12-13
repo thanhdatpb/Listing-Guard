@@ -25,11 +25,13 @@ const result = (): KeywordResult => ({
 });
 
 let fetched: { url: string; init?: RequestInit }[] = [];
+let columns: { columns: { code: string; label: string }[]; phrase: number; volume: number } = { columns: [], phrase: -1, volume: -1 };
 
 function serve(ctx: KeywordContext, run?: () => Response, text = '') {
   fetched = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     fetched.push({ url, init });
+    if (init?.method === 'POST' && url.endsWith('/columns')) return new Response(JSON.stringify({ data: columns, meta: {} }), { status: 200 });
     if (init?.method === 'POST' && url.endsWith('/report')) return new Response(JSON.stringify({ data: { saved: true }, meta: {} }), { status: 200 });
     if (init?.method === 'POST') return run?.() ?? new Response(JSON.stringify({ data: result(), meta: {} }), { status: 200 });
     if (url.includes('/sheet')) return new Response(text, { status: 200 });
@@ -64,6 +66,23 @@ test('the count follows the typing and the button names it, with one primary but
   expect(screen.getByRole('button', { name: 'app.check.run' }).hasAttribute('disabled')).toBe(false);
   expect(container.querySelectorAll('[data-primary]').length).toBe(1);
   expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+});
+
+test('a table offers its columns and the chosen ones are sent with the run', async () => {
+  columns = { columns: [{ code: '0', label: 'Note' }, { code: '1', label: 'Keyword Phrase' }, { code: '2', label: 'Search Volume' }], phrase: 1, volume: 2 };
+  serve(context());
+  show();
+  await screen.findByText('app.check.list.title');
+  fireEvent.change(box(), { target: { value: 'Note,Keyword Phrase,Search Volume\nx,linen tumbler,10' } });
+  const phrase = await screen.findByLabelText('app.check.columns.phrase', undefined, { timeout: 3000 }) as HTMLSelectElement;
+  expect(phrase.value).toBe('1');
+  fireEvent.change(phrase, { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.run' }));
+  await waitFor(() => expect(fetched.some(call => call.url.endsWith('/check/keywords') && call.init?.method === 'POST')).toBe(true));
+  const sent = JSON.parse(String(fetched.find(call => call.url.endsWith('/check/keywords') && call.init?.method === 'POST')?.init?.body));
+  expect(sent.phraseColumn).toBe(0);
+  expect(sent.volumeColumn).toBe(2);
+  columns = { columns: [], phrase: -1, volume: -1 };
 });
 
 test('over the ceiling the button stays off and the sentence says what to do', async () => {

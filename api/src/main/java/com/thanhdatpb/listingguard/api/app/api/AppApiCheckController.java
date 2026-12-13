@@ -46,7 +46,11 @@ import org.springframework.web.bind.annotation.RestController;
 class AppApiCheckController {
 
     @Schema(name = "KeywordRunRequest")
-    record RunRequest(String data, String marketplace, String productType) {
+    record RunRequest(String data, String marketplace, String productType, Integer phraseColumn, Integer volumeColumn) {
+    }
+
+    @Schema(name = "KeywordColumnsRequest")
+    record ColumnsRequest(String data) {
     }
 
     @Schema(name = "KeywordReportRequest")
@@ -91,7 +95,15 @@ class AppApiCheckController {
     ResponseEntity<AppResponse<KeywordCheckView.Result>> run(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestBody RunRequest body) {
         KeywordCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
-        return support.ok(refusing(() -> screen.run(viewer, request.getSession().getId(), body.data(), body.marketplace(), body.productType())), request);
+        return support.ok(refusing(() -> screen.run(viewer, request.getSession().getId(), body.data(), body.marketplace(), body.productType(),
+                body.phraseColumn(), body.volumeColumn())), request);
+    }
+
+    @PostMapping(path = "/columns", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<KeywordCheckView.Columns>> columns(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestBody ColumnsRequest body) {
+        KeywordCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.columns(viewer, body.data()), request);
     }
 
     @GetMapping("/{id}/sheet")

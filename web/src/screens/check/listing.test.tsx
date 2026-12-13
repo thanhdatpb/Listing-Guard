@@ -11,7 +11,7 @@ const ID = '00000000-0000-4000-8000-0000000000bb';
 
 const context: QuickCheckListingContext = {
   marketplaces: [{ code: 'ETSY', label: 'Etsy' }], productTypes: [{ code: '', label: 'Chưa chọn' }], marketplace: 'ETSY', productType: '', maxRows: 500,
-  rewriteEnabled: false, minutesPerFinding: 2, estimateFormula: '', scanLink: '/app-api/check/listings/scan', sampleLink: '/app-api/check/listings/sample',
+  rewriteEnabled: false, minutesPerFinding: 2, estimateFormula: '', scanLink: '/app-api/check/listings/scan', sampleLink: '/app-api/check/listings/sample', disclaimer: 'Chỉ tham khảo.', disclaimerNote: 'Bản dịch.',
 };
 const scan: QuickCheckListingScan = {
   id: ID, marketplace: 'ETSY', productType: '', counts: { total: 2, ready: 1, warning: 0, blocked: 1, unreadable: 0 }, cachedRows: 0,
@@ -24,11 +24,19 @@ const scan: QuickCheckListingScan = {
 };
 
 let calls: { url: string; body: unknown }[] = [];
+let needMapping = false;
+const step = {
+  header: true, rows: 1, problems: [], separators: [{ key: 'comma', label: 'Dấu phẩy' }], choices: [{ target: 'tags', label: 'Tags', separator: 'comma' }],
+  targets: [{ key: 'sku', label: 'SKU', separable: false }, { key: 'title', label: 'Tiêu đề', separable: false }],
+  columns: [{ index: 0, letter: 'A', label: 'Mã', samples: ['A-1'], target: '' }, { index: 1, letter: 'B', label: 'Tên bán', samples: ['Mug'], target: 'title' }],
+};
 function serve() {
   calls = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
     const ok = (data: unknown) => new Response(JSON.stringify({ data, meta: {} }), { status: 200 });
+    if (url.endsWith('/mapping')) return ok(step);
+    if (url.endsWith('/scan') && needMapping && !(init?.body && String(init.body).includes('mapping'))) return new Response(JSON.stringify({ code: 'columns' }), { status: 400 });
     if (url.endsWith('/scan')) return ok(scan);
     if (url.endsWith('/preview-fix')) return ok({ levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' }, applicable: true });
     if (url.endsWith('/apply-fix')) return ok({ applied: true, levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' } });
@@ -70,4 +78,28 @@ test('a fix is previewed, then applied; the changed field is shown before and af
   expect(calls.find(call => call.url.endsWith('/preview-fix'))?.body).toEqual({ id: ID, row: 1, fixCode: 'F1' });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.lfix.apply' }));
   expect(await screen.findByText('app.check.lfix.applied')).toBeTruthy();
+});
+
+test('the explanation holds the sentences of the result and the disclaimer of the ruleset', async () => {
+  serve();
+  show();
+  expect(await screen.findByText('app.check.explain.ok.text')).toBeTruthy();
+  expect(screen.getByText('Bản dịch.')).toBeTruthy();
+  expect(screen.getByText(/Chỉ tham khảo\./)).toBeTruthy();
+});
+
+test('a table whose header names nothing is mapped by the person and then checked with the mapping', async () => {
+  needMapping = true;
+  serve();
+  show();
+  fireEvent.change(await screen.findByLabelText('app.check.llabel'), { target: { value: 'Mã;Tên bán\nA-1;Mug' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.lrun' }));
+  const first = await screen.findByLabelText(/A · Mã/);
+  fireEvent.change(first, { target: { value: 'sku' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.map.run' }));
+  expect(await screen.findByText('app.check.lcounts')).toBeTruthy();
+  const sent = calls.filter(call => call.url.endsWith('/scan')).map(call => call.body as { mapping?: Record<string, string> });
+  expect(sent[0].mapping).toBeUndefined();
+  expect(sent[1].mapping).toEqual({ 'col.0': 'sku', 'col.1': 'title', 'sep.tags': 'comma' });
+  needMapping = false;
 });

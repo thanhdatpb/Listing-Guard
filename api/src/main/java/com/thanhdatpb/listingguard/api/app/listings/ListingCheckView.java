@@ -19,7 +19,7 @@ public final class ListingCheckView {
     @Schema(name = "QuickCheckListingContext")
     public record Context(List<Option> marketplaces, List<Option> productTypes, String marketplace, String productType,
                          int maxRows, boolean rewriteEnabled, int minutesPerFinding, String estimateFormula,
-                         String scanLink, String sampleLink) {
+                         String scanLink, String sampleLink, String disclaimer, String disclaimerNote) {
         public Context {
             marketplaces = List.copyOf(marketplaces);
             productTypes = List.copyOf(productTypes);
@@ -79,7 +79,7 @@ public final class ListingCheckView {
     }
 
     @Schema(name = "QuickCheckListingFixAllRequest")
-    public record FixAllRequest(String marketplace, String productType, String data) {
+    public record FixAllRequest(String marketplace, String productType, String data, java.util.Map<String, String> mapping) {
     }
 
     @Schema(name = "QuickCheckListingFixAll")
@@ -99,5 +99,45 @@ public final class ListingCheckView {
 
     @Schema(name = "QuickCheckListingReported")
     public record Reported(boolean saved) {
+    }
+
+    @Schema(name = "QuickCheckListingColumn")
+    public record MappingColumn(int index, String letter, String label, List<String> samples, String target) {
+        public MappingColumn {
+            samples = List.copyOf(samples);
+        }
+    }
+
+    @Schema(name = "QuickCheckListingTarget")
+    public record MappingTarget(String key, String label, boolean separable) {
+    }
+
+    @Schema(name = "QuickCheckListingSeparator")
+    public record MappingSeparator(String key, String label) {
+    }
+
+    @Schema(name = "QuickCheckListingSeparatorChoice")
+    public record MappingChoice(String target, String label, String separator) {
+    }
+
+    /** The mapping step of a table whose header names no listing field: its columns, what each can be, and the reasons a confirmed mapping cannot be run. */
+    @Schema(name = "QuickCheckListingMapping")
+    public record MappingStep(boolean header, int rows, List<MappingColumn> columns, List<MappingTarget> targets, List<MappingSeparator> separators,
+                              List<MappingChoice> choices, List<String> problems) {
+        public MappingStep {
+            columns = List.copyOf(columns);
+            targets = List.copyOf(targets);
+            separators = List.copyOf(separators);
+            choices = List.copyOf(choices);
+            problems = List.copyOf(problems);
+        }
+    }
+
+    static MappingStep mappingStep(com.thanhdatpb.listingguard.api.console.bulk.QuickCheckMapping.Step step) {
+        return new MappingStep(step.header(), step.rows(),
+                step.columns().stream().map(c -> new MappingColumn(c.index(), c.letter(), c.label(), c.samples(), c.target())).toList(),
+                step.targets().stream().map(c -> new MappingTarget(c.key(), c.label(), c.separable())).toList(),
+                step.separators().stream().map(c -> new MappingSeparator(c.key(), c.label())).toList(),
+                step.choices().stream().map(c -> new MappingChoice(c.target(), c.label(), c.separator())).toList(), step.problems());
     }
 }
