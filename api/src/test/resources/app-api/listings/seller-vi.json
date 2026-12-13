@@ -162,7 +162,7 @@
       "assignees" : [ ]
     },
     "links" : {
-      "create" : "/console/workspace/new",
+      "create" : "/app/listings/new",
       "importFile" : null,
       "export" : "/app/export/sets",
       "sheet" : "/app-api/listings/export"
