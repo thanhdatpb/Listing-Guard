@@ -34,7 +34,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 // ---------------------------------------------------------------- history of a listing
 
-const version = (number: number, current = false, restorable = true) => ({ version: number, kind: 'Edit', status: 'Draft', by: 'seller@example.test', when: '01/12/2026 10:00', current, restorable });
+const version = (number: number, current = false, restorable = true) => ({ version: number, kind: 'Edit', status: 'Draft', by: 'seller@example.test', when: '01/12/2026 10:00', current, restorable, run: null as string | null });
 const single = (extra: object = {}) => ({
   id: 'l', kind: 'SINGLE', sku: 'ETSY-1', keep: 50, current: 3, canRestore: true, versions: [version(3, true, false), version(2), version(1)], from: 2, to: 3,
   compare: false, unknown: false, changes: [], saves: [], open: null, children: [], ...extra,
@@ -50,6 +50,12 @@ it('lists the versions of a listing, marks the current one and compares two of t
   fireEvent.click(screen.getByRole('button', { name: 'app.history.compare' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('?from=2&to=3'));
   await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/history?from=2&to=3'))).toBe(true));
+});
+
+it('links a version that a bulk fix wrote to the page of the run', async () => {
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history', () => json(single({ versions: [{ ...version(3, true, false), run: 'r9' }, version(2), version(1)] })));
+  const link = await screen.findByRole('link', { name: 'app.history.bulkrun' });
+  expect(link.getAttribute('href')).toBe('/listings/bulk-fix/runs/r9');
 });
 
 it('shows what differs between two versions, and says when a version is no longer kept', async () => {

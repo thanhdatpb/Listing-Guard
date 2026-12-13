@@ -330,7 +330,7 @@ public class TrademarkScreen {
         String key = first.watchlistEntry() != null ? "W:" + first.watchlistEntry() : "C:" + labelOf(first).toLowerCase(Locale.ROOT);
         String href = "/app/listings/bulk-fix?project=" + first.projectId() + "&kind=MARK&key=" + URLEncoder.encode(key, StandardCharsets.UTF_8)
                 + "&scope=" + (own ? "mine" : "all");
-        return new Fix(messages.get(locale, "app.trademark.fix", rows), href, rows);
+        return new Fix(messages.get(locale, "app.trademark.fix", rows), href, href.replace("/app/listings/bulk-fix?", "/app/listings/bulk-fix/impact?"), rows);
     }
 
     private List<Option> members(Viewer viewer, UUID project) {

@@ -66,6 +66,7 @@ function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
     </header>
     <div className="flex flex-wrap items-center gap-2">
       {mark.fix && <a className={first ? 'primary' : button} data-primary={first || undefined} href={mark.fix.href}>{mark.fix.label}</a>}
+      {mark.fix && <a className={button} href={mark.fix.impact}>{t('app.bulkfix.impact.link')}</a>}
       {mark.canReport && <ActionButton kind="text" action={{ label: t('app.trademark.report'), run: () => setReporting(open => !open) }} />}
       {lead && mark.assignees.length > 0 && <ActionButton action={{ label: t('app.trademark.assign'), run: () => setAssigning(open => !open) }} />}
       <ActionButton action={{ label: t('app.trademark.copy'), run: () => { void copy(); } }} />

@@ -38,7 +38,7 @@ public final class TrademarkView {
 
     /** What the main button of a group does: the preview of the bulk fix of ADR-073 for the rows of this mark. */
     @Schema(name = "TrademarkFix")
-    public record Fix(String label, String href, int rows) {
+    public record Fix(String label, String href, String impact, int rows) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

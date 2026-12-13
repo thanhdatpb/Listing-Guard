@@ -76,6 +76,8 @@
       "fix" : {
         "label" : "Xem trước và sửa 2 dòng",
         "href" : "/app/listings/bulk-fix?project=00000000-0000-4000-8000-00000000a000&kind=MARK&key=C%3Ademomark&scope=mine",
+
+        "impact" : "/app/listings/bulk-fix/impact?project=00000000-0000-4000-8000-00000000a000&kind=MARK&key=C%3Ademomark&scope=mine",
         "rows" : 2
       },
       "alertIds" : [ "00000000-0000-4000-8000-0000000e0001", "00000000-0000-4000-8000-0000000e0002" ],
@@ -114,6 +116,8 @@
       "fix" : {
         "label" : "Xem trước và sửa 1 dòng",
         "href" : "/app/listings/bulk-fix?project=00000000-0000-4000-8000-00000000a000&kind=MARK&key=C%3Aothermark&scope=mine",
+
+        "impact" : "/app/listings/bulk-fix/impact?project=00000000-0000-4000-8000-00000000a000&kind=MARK&key=C%3Aothermark&scope=mine",
         "rows" : 1
       },
       "alertIds" : [ "00000000-0000-4000-8000-0000000e0004" ],

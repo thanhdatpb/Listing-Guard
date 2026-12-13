@@ -93,6 +93,11 @@ public final class BulkFixView {
     public record Impact(String headline, List<Figure> figures, List<StatusLine> statuses, List<String> notes, List<Sample> sample) {
     }
 
+    /** What a group would touch before any operation is chosen, and where the fix of it starts (null when the person may not fix). */
+    @Schema(name = "BulkFixGroupImpact")
+    public record GroupImpact(Impact impact, String fix) {
+    }
+
     /** The button of the apply: how much it writes, and the sentence of its confirmation. */
     @Schema(name = "BulkFixApply")
     public record Apply(int rows, int children, int sets, String label, String confirm) {

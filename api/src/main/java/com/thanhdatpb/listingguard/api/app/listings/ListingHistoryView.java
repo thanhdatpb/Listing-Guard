@@ -23,9 +23,12 @@ public final class ListingHistoryView {
                           boolean compare, boolean unknown, List<Change> changes, List<Save> saves, String open, List<ChildChange> children) {
     }
 
-    /** A version of a listing; {@code restorable} is false for the current one and for a person who may not edit the listing. */
+    /**
+     * A version of a listing; {@code restorable} is false for the current one and for a person who may not edit the listing. {@code run} is the bulk fix that wrote
+     * it, when one did (the page of the run is {@code /app/listings/bulk-fix/runs/{run}}).
+     */
     @Schema(name = "ListingHistoryVersion")
-    public record Version(long version, String kind, String status, String by, String when, boolean current, boolean restorable) {
+    public record Version(long version, String kind, String status, String by, String when, boolean current, boolean restorable, String run) {
     }
 
     /** A column that differs: its header, the field of the product it is (empty when it has none), what it said and what it says. */

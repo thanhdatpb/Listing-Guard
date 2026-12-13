@@ -74,9 +74,10 @@ public class SettingsWatchlist {
     private final ConsoleMessages messages;
     private final SettingsScreen settings;
     private final ObjectProvider<QueueRescan> rescan;
+    private final SettingsImpact impact;
 
     SettingsWatchlist(ScreenAccess screens, WorkspaceAccess access, WatchlistService watchlists, ConsoleAccountRoles roles, ConsoleMessages messages, SettingsScreen settings,
-                      ObjectProvider<QueueRescan> rescan) {
+                      ObjectProvider<QueueRescan> rescan, SettingsImpact impact) {
         this.screens = screens;
         this.access = access;
         this.watchlists = watchlists;
@@ -84,6 +85,7 @@ public class SettingsWatchlist {
         this.messages = messages;
         this.settings = settings;
         this.rescan = rescan;
+        this.impact = impact;
     }
 
     /** Whether a form of this page is one of the forms of this class. */
@@ -190,7 +192,9 @@ public class SettingsWatchlist {
                 messages.get("watchlist.form.note.hint"), limits.maxNoteChars(), false));
         List<Form> forms = new ArrayList<>();
         forms.add(new Form("watchlist-save", "watchlist/save", editing == null ? messages.get("watchlist.form.add.heading") : messages.get("watchlist.form.edit.heading"),
-                messages.get(editing == null ? "watchlist.form.add.submit" : "watchlist.form.save.submit"), null, fields));
+                messages.get(editing == null ? "watchlist.form.add.submit" : "watchlist.form.save.submit"), null, fields,
+                editing == null && !CLIENT.equals(where) && impact.available() ? "watchlist/impact" : null,
+                editing == null && !CLIENT.equals(where) && impact.available() ? messages.get("impact.watch.button") : null));
         Block block = Block.of("entry", editing == null ? messages.get("watchlist.form.add.heading") : messages.get("watchlist.form.edit.heading"), null);
         if (editing != null) {
             List<Field> keys = List.of(Field.hidden("project", where), Field.hidden("revision", String.valueOf(view.revision())), Field.hidden("id", editing.id().toString()));
@@ -296,6 +300,7 @@ public class SettingsWatchlist {
                 case "toggle" -> toggle(actor, scope, values);
                 case "delete" -> delete(actor, scope, values);
                 case "preview" -> preview(actor, scope, text(values, "data"));
+                case "impact" -> scope == null ? missing() : impact.watchlist(viewer, scope.toString(), text(values, "account"), text(values, "mark"), text(values, "aliases"));
                 case "import" -> importRows(actor, scope, values);
                 default -> missing();
             };

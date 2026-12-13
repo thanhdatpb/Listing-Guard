@@ -1668,6 +1668,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/bulk-fix/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bulkFixGroupImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/import/files/{stage}": {
         parameters: {
             query?: never;
@@ -2905,6 +2921,7 @@ export interface components {
         TrademarkFix: {
             label: string;
             href: string;
+            impact: string;
             /** Format: int32 */
             rows: number;
         };
@@ -3660,6 +3677,7 @@ export interface components {
             when: string;
             current: boolean;
             restorable: boolean;
+            run: string;
         };
         AppResponseListingFindings: {
             data: components["schemas"]["ListingFindings"];
@@ -4174,6 +4192,14 @@ export interface components {
             sets: number;
             /** Format: int32 */
             rows: number;
+        };
+        AppResponseBulkFixGroupImpact: {
+            data: components["schemas"]["BulkFixGroupImpact"];
+            meta: components["schemas"]["Meta"];
+        };
+        BulkFixGroupImpact: {
+            impact: components["schemas"]["BulkFixImpact"];
+            fix: string;
         };
     };
     responses: never;
@@ -6827,6 +6853,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseBulkFixPreview"];
+                };
+            };
+        };
+    };
+    bulkFixGroupImpact: {
+        parameters: {
+            query: {
+                project: string;
+                kind: string;
+                key: string;
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseBulkFixGroupImpact"];
                 };
             };
         };

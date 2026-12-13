@@ -18,7 +18,7 @@ const row = (id: string, live: boolean): TrademarkMark['list'][number] => ({
 const mark = (id: string, label: string, live: boolean, extra: Partial<TrademarkMark> = {}): TrademarkMark => ({
   id, projectId: '00000000-0000-4000-8000-00000000a000', projectName: 'ALPHA', label, kind: 'GRANTED', title: `${label} · vừa được cấp, ảnh hưởng 1 dòng của 1 listing`,
   detail: 'Nhóm 25 · Cấp ngày 01/12/2026', usptoUrl: 'https://tsdr.uspto.gov/#caseNumber=99000001', rows: 1, listings: 1, live, list: [row(id, live)], moreRows: 0,
-  fix: { label: 'Xem trước và sửa 1 dòng', href: '/console/workspace/queue/bulk?kind=MARK', rows: 1 },
+  fix: { label: 'Xem trước và sửa 1 dòng', href: '/app/listings/bulk-fix?kind=MARK', impact: '/app/listings/bulk-fix/impact?kind=MARK', rows: 1 },
   alertIds: [`00000000-0000-4000-8000-0000000000${id}`], canReport: true, assignees: [{ code: 'a1', label: 'seller@example.test' }], ...extra,
 });
 

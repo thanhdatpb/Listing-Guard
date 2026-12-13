@@ -28,7 +28,18 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.workspace.ConsoleBulkFixController;
 import com.thanhdatpb.listingguard.api.console.workspace.QueueViews;
+import com.thanhdatpb.listingguard.api.workspace.CellLocator;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
+import com.thanhdatpb.listingguard.api.workspace.queue.QueueModels.Exposure;
+import com.thanhdatpb.listingguard.api.workspace.queue.QueueModels.Group;
+import com.thanhdatpb.listingguard.api.workspace.queue.QueueModels.Unit;
+import com.thanhdatpb.listingguard.api.workspace.queue.QueueStore;
+import java.util.EnumMap;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.bulk.BulkModels;
@@ -81,9 +92,13 @@ public class BulkFixScreen {
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
     private final Clock clock;
+    private final WorkspaceTemplates templates;
+    private final CellLocator cells;
+    private final WorkspaceListings listings;
 
     BulkFixScreen(WorkspaceAccess access, QueueService queue, QueueProperties properties, PreviewJobs jobs, BulkService bulk, BulkRunStore runStore,
-                  ConsoleBulkFixController console, QueueViews views, ConsoleAccountRoles roles, ConsoleMessages messages, Clock clock) {
+                  ConsoleBulkFixController console, QueueViews views, ConsoleAccountRoles roles, ConsoleMessages messages, Clock clock,
+                  WorkspaceTemplates templates, CellLocator cells, WorkspaceListings listings) {
         this.access = access;
         this.queue = queue;
         this.properties = properties;
@@ -95,6 +110,9 @@ public class BulkFixScreen {
         this.roles = roles;
         this.messages = messages;
         this.clock = clock;
+        this.templates = templates;
+        this.cells = cells;
+        this.listings = listings;
     }
 
     private static ResponseStatusException notFound() {
@@ -131,6 +149,91 @@ public class BulkFixScreen {
             throw notFound();
         }
         return id;
+    }
+
+    // ------------------------------------------------------------------ what a group would touch
+
+    /** The impact of the listings of a group before any operation is chosen: what is touched, what an edit would mean for the review and the exports. */
+    public Optional<BulkFixView.GroupImpact> impact(Viewer viewer, String projectText, String kindText, String key, String scope) {
+        Actor actor = viewer.actor();
+        UUID project = project(actor, projectText);
+        Kind kind = Kind.parse(kindText);
+        if (kind == null) {
+            throw notFound();
+        }
+        boolean own = "mine".equals(scope);
+        Group group = queue.group(actor, project, kind, text(key), own).orElse(null);
+        if (group == null) {
+            return Optional.empty();
+        }
+        Map<UUID, Unit> units = new LinkedHashMap<>();
+        group.units().forEach(unit -> units.putIfAbsent(unit.rootId(), unit));
+        Map<Exposure, Integer> sets = new EnumMap<>(Exposure.class);
+        Map<Exposure, Integer> rows = new EnumMap<>(Exposure.class);
+        boolean review = queue.reviewRequired(actor, project);
+        int back = 0;
+        int approve = 0;
+        for (Unit unit : units.values()) {
+            Exposure exposure = Exposure.of(unit.status());
+            sets.merge(exposure, 1, Integer::sum);
+            rows.merge(exposure, unit.rows(), Integer::sum);
+            if (unit.status() != null) {
+                switch (unit.status()) {
+                    case IN_REVIEW -> back += review ? 1 : 0;
+                    case READY_TO_EXPORT -> back += review ? 0 : 1;
+                    case APPROVED, EXPORTED, LIVE -> approve += review ? 1 : 0;
+                    default -> {
+                    }
+                }
+            }
+        }
+        Map<UUID, Set<String>> fields = new LinkedHashMap<>();
+        queue.targets(actor, project, kind, text(key), own).forEach(hit -> fields.computeIfAbsent(hit.listingId(), id -> new LinkedHashSet<>()).add(hit.field()));
+        List<UUID> sampleIds = fields.keySet().stream().limit(properties.sampleRows()).toList();
+        Map<UUID, Listing> found = access.listings(actor, sampleIds);
+        Map<UUID, SellerAccount> accounts = new LinkedHashMap<>();
+        access.accounts(actor).forEach(a -> accounts.put(a.id(), a));
+        Map<UUID, Template> templateOf = new LinkedHashMap<>();
+        List<Sample> sample = new ArrayList<>();
+        for (UUID id : sampleIds) {
+            Listing listing = found.get(id);
+            SellerAccount account = listing == null ? null : accounts.get(listing.accountId());
+            if (account == null) {
+                continue;
+            }
+            Template template = templateOf.computeIfAbsent(listing.templateId(), t -> templates.find(actor.clientId(), t).orElse(null));
+            List<Cell> shown = new ArrayList<>();
+            for (String field : fields.get(id)) {
+                if (field != null && template != null) {
+                    cells.locate(account.marketplace(), template, listing.data(), field).forEach(cell -> shown.add(new Cell(cell.header(), cell.textIn(listing.data()), "")));
+                }
+            }
+            sample.add(new Sample(listing.sku(), account.name(), "/app/listings/" + listing.id(), null, "note", shown.stream().distinct().toList()));
+        }
+        int exported = (int) listings.marks(actor.clientId(), fields.keySet()).values().stream().filter(mark -> mark.exportedHash() != null).count();
+        List<Figure> figures = List.of(figure("sets", units.size(), "note"), figure("rows", fields.size(), "note"), figure("children", group.children(), "note"),
+                figure("back", back, back > 0 ? "caution" : "note"), figure("approve", approve, approve > 0 ? "caution" : "note"),
+                figure("export", exported, exported > 0 ? "caution" : "note"));
+        List<String> notes = new ArrayList<>();
+        notes.add(messages.get("queue.impact.note.scope"));
+        if (back > 0) {
+            notes.add(messages.get("impact.note.back", back));
+        }
+        if (approve > 0) {
+            notes.add(messages.get("impact.note.approve", approve));
+        }
+        if (exported > 0) {
+            notes.add(messages.get("impact.note.export", exported));
+        }
+        List<StatusLine> lines = views.statusLines(sets, rows).stream().map(s -> new StatusLine(s.label(), s.sets(), s.rows())).toList();
+        String fix = kind.fixable() && queue.mayFix(actor, project, own)
+                ? "/app/listings/bulk-fix?" + QueueViews.query(project, kind, text(key), own) : null;
+        return Optional.of(new BulkFixView.GroupImpact(new Impact(messages.get("queue.impact.headline", group.children(), units.size()), figures, lines, notes, sample), fix));
+    }
+
+    private Figure figure(String code, long value, String severity) {
+        QueueViews.Figure made = views.figure(code, value, severity);
+        return new Figure(made.code(), made.label(), made.value(), made.severity());
     }
 
     // ------------------------------------------------------------------ step 1: choose

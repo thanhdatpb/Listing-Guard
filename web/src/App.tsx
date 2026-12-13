@@ -19,6 +19,7 @@ const ListingClone = lazy(() => import('./screens/listing/clone'));
 const ListingHistory = lazy(() => import('./screens/listing/versions'));
 const ListingImages = lazy(() => import('./screens/listing/images'));
 const BulkFixChoose = lazy(() => import('./screens/bulk-fix/form'));
+const BulkFixImpact = lazy(() => import('./screens/bulk-fix/impact'));
 const BulkFixPreview = lazy(() => import('./screens/bulk-fix/preview'));
 const BulkFixRuns = lazy(() => import('./screens/bulk-fix/runs').then(module => ({ default: module.Runs })));
 const BulkFixRun = lazy(() => import('./screens/bulk-fix/runs').then(module => ({ default: module.Run })));
@@ -253,6 +254,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             </Routes>}
             {fixing && <Routes>
               <Route path="/listings/bulk-fix" element={<BulkFixChoose t={t} csrf={frame.csrfToken} />} />
+              <Route path="/listings/bulk-fix/impact" element={<BulkFixImpact t={t} />} />
               <Route path="/listings/bulk-fix/preview/:token" element={<BulkFixPreview key={pathname} t={t} csrf={frame.csrfToken} />} />
               <Route path="/listings/bulk-fix/runs" element={<BulkFixRuns t={t} />} />
               <Route path="/listings/bulk-fix/runs/:id" element={<BulkFixRun key={pathname} t={t} csrf={frame.csrfToken} />} />

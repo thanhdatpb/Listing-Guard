@@ -3717,6 +3717,54 @@
         }
       }
     },
+    "/app-api/bulk-fix/impact" : {
+      "get" : {
+        "tags" : [ "app-api-bulk-fix-controller" ],
+        "operationId" : "bulkFixGroupImpact",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "key",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scope",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "all"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseBulkFixGroupImpact"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/import/files/{stage}" : {
       "delete" : {
         "tags" : [ "app-api-import-controller" ],
@@ -7273,6 +7321,9 @@
           "href" : {
             "type" : "string"
           },
+          "impact" : {
+            "type" : "string"
+          },
           "rows" : {
             "type" : "integer",
             "format" : "int32"
@@ -9493,6 +9544,9 @@
           },
           "restorable" : {
             "type" : "boolean"
+          },
+          "run" : {
+            "type" : "string"
           }
         }
       },
@@ -10893,6 +10947,28 @@
           "rows" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "AppResponseBulkFixGroupImpact" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BulkFixGroupImpact"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "BulkFixGroupImpact" : {
+        "type" : "object",
+        "properties" : {
+          "impact" : {
+            "$ref" : "#/components/schemas/BulkFixImpact"
+          },
+          "fix" : {
+            "type" : "string"
           }
         }
       }
