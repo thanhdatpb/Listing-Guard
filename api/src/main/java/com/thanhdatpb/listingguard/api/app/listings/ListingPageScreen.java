@@ -170,7 +170,7 @@ public class ListingPageScreen {
                 page.anyEditable() && checker.getIfAvailable() != null && page.auditOn(), adding != null && !family.orphan(),
                 adding != null && adding.mayAdd(actor, family),
                 adding != null && !family.orphan() && !family.children().isEmpty() && access.canEdit(actor, family.accountId(), parent.ownerAccountId()),
-                assets.getIfAvailable() != null);
+                assets.getIfAvailable() != null, found.single() && access.canChangeOwner(actor, found.account().id()));
         String classic = found.single() ? "/console/workspace/listings/" + rootId : "/console/workspace/families/" + rootId;
         Links links = new Links(AppWebRoutes.LISTINGS.path(), classic, exportAddress(), changesAddress());
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),

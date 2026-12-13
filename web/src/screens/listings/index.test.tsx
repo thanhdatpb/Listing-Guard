@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import type { ListingIndex } from '../../api/client';
@@ -23,7 +23,7 @@ const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
     issues: [{ code: 'all', label: 'Mọi vấn đề' }] },
   rows: [row('1'), row('2', { issue: { code: 'FEEDBACK', label: 'Có góp ý', severity: 'FEEDBACK' }, moreIssues: 0 })],
   page: { number: 1, size: 50, totalItems: 2, totalPages: 1 },
-  bulk: { send: true, assign: false, export: true, assignees: [] },
+  bulk: { send: true, assign: false, export: true, copy: true, assignees: [] },
   links: { create: '/app/listings/new', importFile: '/console/workspace/import', export: '/console/workspace/families/export', sheet: '/app-api/listings/export' },
   empty: { code: 'NONE' },
   ...extra,
@@ -147,4 +147,18 @@ test('a failed load says what happened and offers to try again', async () => {
   show();
   expect(await screen.findByText('app.web.failed')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'app.web.retry' })).toBeTruthy();
+});
+
+test('cloning the chosen sets goes to the clone page with their ids', async () => {
+  serve(() => view());
+  function Where() {
+    const location = useLocation();
+    return <output data-testid="where">{location.pathname + location.search}</output>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/listings']}><Listings t={t} csrf="masked" /><Where /></MemoryRouter></QueryClientProvider>);
+  await screen.findByText('SKU-1 có Demomark trong title');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'app.listings.col.select Listing 1' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'app.listings.col.select Listing 2' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.listings.bulk.clone' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/listings\/clone\?family=1&ids=[^,]+,[^,]+$/));
 });

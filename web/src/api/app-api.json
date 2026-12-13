@@ -741,6 +741,43 @@
         }
       }
     },
+    "/app-api/listings/{id}/delete" : {
+      "post" : {
+        "tags" : [ "app-api-listing-tools-controller" ],
+        "operationId" : "deleteListing",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingDeleteChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/customize" : {
       "get" : {
         "tags" : [ "app-api-listing-variations-controller" ],
@@ -4210,6 +4247,15 @@
           },
           "notice" : {
             "type" : "string"
+          }
+        }
+      },
+      "ListingDeleteChange" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -7999,6 +8045,9 @@
           "export" : {
             "type" : "boolean"
           },
+          "copy" : {
+            "type" : "boolean"
+          },
           "assignees" : {
             "type" : "array",
             "items" : {
@@ -8378,6 +8427,9 @@
             "type" : "boolean"
           },
           "images" : {
+            "type" : "boolean"
+          },
+          "delete" : {
             "type" : "boolean"
           }
         }

@@ -320,4 +320,22 @@ class AppListingToolsIntegrationTest extends FamilyBase {
         Listing etsy = etsyListing(w, w.seller(), w.alphaShop(), "ETSY-1", "Blue mug", "Plain.", "gift");
         assertThat(send(w.seller(), etsy, "operation", operation("common", "title", "X", "", "")).getStatus()).isEqualTo(400);
     }
+    @Test
+    void aListingThatStandsAloneIsDeletedOnlyByWhoMayGiveItAwayAndOnlyAtTheVersionTheyRead() throws Exception {
+        World w = world();
+        Listing etsy = etsyListing(w, w.seller(), w.alphaShop(), "ETSY-DEL", "Blue mug", "Plain.", "gift");
+        SellerAccount shop = amazonShop(w, "Amazon Alpha");
+        List<Listing> set = family(w, shop, "MUG-P", 2);
+        assertThat(page(w.seller(), etsy).path("can").path("delete").asBoolean()).isFalse();
+        assertThat(page(w.lead(), etsy).path("can").path("delete").asBoolean()).isTrue();
+        // a set is not deleted here
+        assertThat(page(w.lead(), set.get(0)).path("can").path("delete").asBoolean()).isFalse();
+        assertThat(send(w.lead(), set.get(0), "delete", Map.of("version", 1)).getStatus()).isEqualTo(404);
+        assertThat(send(w.seller(), etsy, "delete", Map.of("version", fresh(etsy).version())).getStatus()).isEqualTo(403);
+        assertThat(send(w.outsider(), etsy, "delete", Map.of("version", fresh(etsy).version())).getStatus()).isEqualTo(404);
+        // a listing somebody saved meanwhile is a conflict and stays
+        assertThat(answer(w.lead(), etsy, "delete", Map.of("version", fresh(etsy).version() - 1)).path("outcome").asText()).isEqualTo("CONFLICT");
+        assertThat(send(w.lead(), etsy, "delete", Map.of("version", fresh(etsy).version())).getStatus()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workspace_listing WHERE id = ? AND deleted_at IS NOT NULL", Long.class, etsy.id())).isEqualTo(1);
+    }
 }

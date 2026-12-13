@@ -78,6 +78,18 @@ export function Stop({ count, busy, dirty, onStop, t }: { count: number; busy: b
   </div>;
 }
 
+/** Deleting a listing that stands alone: it asks once more, because the listing leaves the lists. */
+export function Delete({ busy, dirty, onDelete, t }: { busy: boolean; dirty: boolean; onDelete: () => void; t: Translate }) {
+  const [asking, setAsking] = useState(false);
+  return <div className="listing-tool" role="group" aria-label={t('app.listing.delete.title')}>
+    {asking ? <>
+      <span role="alert">{t('app.listing.delete.ask')}</span>
+      <button type="button" className={button} data-primary="true" disabled={busy} onClick={onDelete}>{t('app.listing.delete.confirm')}</button>
+      <button type="button" className={button} onClick={() => setAsking(false)}>{t('app.listing.delete.cancel')}</button>
+    </> : <button type="button" className={button} disabled={busy || dirty} onClick={() => setAsking(true)}>{t('app.listing.delete.do')}</button>}
+  </div>;
+}
+
 type Op = ListingOperationBody['op'];
 
 /**

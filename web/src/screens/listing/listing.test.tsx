@@ -27,7 +27,7 @@ const page = (extra: object = {}) => ({
     row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), rules: ['r1'], cells: [cell('v.c1.item_name', 'Plain mug red', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
-  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false, images: false }, focus: null,
+  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false, images: false, delete: false }, focus: null,
   links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], ...extra,
 });
 const findings = (extra: object = {}) => ({
@@ -117,7 +117,7 @@ it('tells a person who may not see the listing, without the listing', async () =
   expect(screen.queryByRole('table')).toBeNull();
 });
 
-const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true, customize: false, add: false, stop: false, images: false } };
+const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true, customize: false, add: false, stop: false, images: false, delete: false } };
 const typeInto = (name: string | RegExp, text: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
 const posted = (fetcher: ReturnType<typeof show>['fetcher'], action: string) => {
   const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/' + action));
@@ -341,4 +341,21 @@ it('stops the children that were chosen, and takes the stop back, then reads the
   expect(JSON.parse(String((call![1] as RequestInit).body))).toEqual({ children: ['c1'], to: 'stop' });
   // the choice is gone with the answer
   await waitFor(() => expect((screen.getByRole('button', { name: 'app.listing.stop.do' }) as HTMLButtonElement).disabled).toBe(true));
+});
+
+it('deletes a listing that stands alone only after it asks again, with the version of its row, and goes to the list', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? done('The listing was deleted.') : path.includes('/findings/') ? json(findings())
+    : json(page({ kind: 'SINGLE', can: { ...mine.can, delete: true }, rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })), '/listings/p');
+  await screen.findByRole('heading', { level: 2, name: 'app.listing.fields' });
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.delete.do' }));
+  expect(body(fetcher, 'delete')).toBeNull();
+  expect((await screen.findByRole('alert')).textContent).toBe('app.listing.delete.ask');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.delete.confirm' }));
+  await waitFor(() => expect(body(fetcher, 'delete')).toEqual({ version: 1 }));
+});
+
+it('offers no delete for a set', async () => {
+  show(() => json(page({ can: { ...mine.can, delete: false } })));
+  await screen.findByRole('table');
+  expect(screen.queryByRole('button', { name: 'app.listing.delete.do' })).toBeNull();
 });
