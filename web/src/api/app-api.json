@@ -372,6 +372,43 @@
         }
       }
     },
+    "/app-api/listings/{id}/stop" : {
+      "post" : {
+        "tags" : [ "app-api-listing-variations-controller" ],
+        "operationId" : "stopListingChildren",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingStopChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/status" : {
       "post" : {
         "tags" : [ "app-api-listing-tools-controller" ],
@@ -557,6 +594,68 @@
         }
       }
     },
+    "/app-api/listings/{id}/customize" : {
+      "get" : {
+        "tags" : [ "app-api-listing-variations-controller" ],
+        "operationId" : "readListingCustomize",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingCustomize"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-listing-variations-controller" ],
+        "operationId" : "copyListingCustomize",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingCustomizeChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingCustomizeAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/columns" : {
       "post" : {
         "tags" : [ "app-api-listing-tools-controller" ],
@@ -587,6 +686,112 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/children" : {
+      "get" : {
+        "tags" : [ "app-api-listing-variations-controller" ],
+        "operationId" : "readListingChildren",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "sample",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingChildren"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-listing-variations-controller" ],
+        "operationId" : "createListingChildren",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingChildrenBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingChildrenAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/children/plan" : {
+      "post" : {
+        "tags" : [ "app-api-listing-variations-controller" ],
+        "operationId" : "planListingChildren",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingChildrenBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingChildrenPlan"
                 }
               }
             }
@@ -3359,16 +3564,16 @@
           }
         }
       },
-      "ListingStatusChange" : {
+      "ListingStopChange" : {
         "type" : "object",
         "properties" : {
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "to" : {
-            "type" : "string"
-          },
-          "open" : {
-            "type" : "boolean"
-          },
-          "reason" : {
             "type" : "string"
           }
         }
@@ -3391,6 +3596,20 @@
             "type" : "string"
           },
           "notice" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingStatusChange" : {
+        "type" : "object",
+        "properties" : {
+          "to" : {
+            "type" : "string"
+          },
+          "open" : {
+            "type" : "boolean"
+          },
+          "reason" : {
             "type" : "string"
           }
         }
@@ -3617,6 +3836,59 @@
           }
         }
       },
+      "ListingCustomizeChange" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "apply" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseListingCustomizeAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingCustomizeAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingCustomizeAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "targets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "replaced" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ListingColumnsChange" : {
         "type" : "object",
         "properties" : {
@@ -3625,6 +3897,181 @@
             "items" : {
               "type" : "string"
             }
+          }
+        }
+      },
+      "ListingChildrenBody" : {
+        "type" : "object",
+        "properties" : {
+          "sample" : {
+            "type" : "string"
+          },
+          "column" : {
+            "type" : "string"
+          },
+          "pasted" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "skus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "test" : {
+            "type" : "boolean"
+          },
+          "confirm" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseListingChildrenAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingChildrenAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingChildrenAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "focus" : {
+            "type" : "string"
+          },
+          "added" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseListingChildrenPlan" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingChildrenPlan"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingChildCounts" : {
+        "type" : "object",
+        "properties" : {
+          "usable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "existing" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "repeated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "blank" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ListingChildrenPlan" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "retryAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "counts" : {
+            "$ref" : "#/components/schemas/ListingChildCounts"
+          },
+          "have" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "titleProblems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "patternSkus" : {
+            "type" : "boolean"
+          },
+          "canCreate" : {
+            "type" : "boolean"
+          },
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingNewChild"
+            }
+          }
+        }
+      },
+      "ListingNewChild" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "fromPattern" : {
+            "type" : "boolean"
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "check" : {
+            "type" : "string"
+          },
+          "findings" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -3867,6 +4314,12 @@
             }
           },
           "hasFindings" : {
+            "type" : "boolean"
+          },
+          "added" : {
+            "type" : "boolean"
+          },
+          "stopped" : {
             "type" : "boolean"
           }
         }
@@ -7303,6 +7756,15 @@
           },
           "check" : {
             "type" : "boolean"
+          },
+          "customize" : {
+            "type" : "boolean"
+          },
+          "add" : {
+            "type" : "boolean"
+          },
+          "stop" : {
+            "type" : "boolean"
           }
         }
       },
@@ -7408,6 +7870,10 @@
           "unchecked" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -7456,6 +7922,9 @@
             "type" : "string"
           },
           "export" : {
+            "type" : "string"
+          },
+          "changes" : {
             "type" : "string"
           }
         }
@@ -7515,6 +7984,154 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AppResponseListingCustomize" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingCustomize"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingCustomize" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "hasTemplate" : {
+            "type" : "boolean"
+          },
+          "canApply" : {
+            "type" : "boolean"
+          },
+          "customized" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCustomizeRow"
+            }
+          }
+        }
+      },
+      "ListingCustomizeRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "parent" : {
+            "type" : "boolean"
+          },
+          "has" : {
+            "type" : "boolean"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPair"
+            }
+          }
+        }
+      },
+      "ListingPair" : {
+        "type" : "object",
+        "properties" : {
+          "header" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseListingChildren" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingChildren"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingChildColumn" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "header" : {
+            "type" : "string"
+          },
+          "sampleValue" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingChildSample" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPair"
+            }
+          }
+        }
+      },
+      "ListingChildren" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "have" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "samples" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Coded"
+            }
+          },
+          "sample" : {
+            "$ref" : "#/components/schemas/ListingChildSample"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingChildColumn"
+            }
           }
         }
       },

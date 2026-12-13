@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingAnswer, ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingOperated, ListingOperationBody, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
@@ -10,7 +10,7 @@ import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
-import { Columns, Operations, Owner, Status } from './tools';
+import { Columns, Operations, Owner, Status, Stop } from './tools';
 import type { Move } from './tools';
 import './listing.css';
 
@@ -104,7 +104,10 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   // what was typed (only what differs from what is stored), the tests of it, and what the last save or test said
   const [typed, setTyped] = useState<Typed>({});
   const [checked, setChecked] = useState<Record<string, ListingCheckedRow>>({});
-  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null);
+  // a page that was left after a write (children added) says what was done
+  const arrived = (useLocation().state as { notice?: string } | null)?.notice;
+  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(() => arrived ? { text: arrived, error: false } : null);
+  const [picked, setPicked] = useState<string[]>([]);
   const [conflict, setConflict] = useState<ListingConflictRow[] | null>(null);
   const [wide, setWide] = useState<{ row: string; column: string } | null>(null);
   const [preview, setPreview] = useState<ListingOperated | null>(null);
@@ -185,6 +188,14 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     onSuccess: answered, onError: refusal,
   });
   const columns = useMutation({ mutationFn: (keys: string[]) => post<ListingAnswer>(at('columns'), { columns: keys }, csrf), onSuccess: answered, onError: refusal });
+  const stop = useMutation({
+    mutationFn: (to: 'stop' | 'resume') => post<ListingAnswer>(at('stop'), { children: picked, to }, csrf),
+    onSuccess: async result => {
+      if (result.outcome === 'DONE') setPicked([]);
+      await answered(result);
+    },
+    onError: refusal,
+  });
   const operate = useMutation({
     mutationFn: (what: Omit<ListingOperationBody, 'edit'>) => post<ListingOperated>(at('operation'), { ...what, edit: body() }, csrf),
     onSuccess: result => setPreview(result),
@@ -319,7 +330,10 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         {' · '}{header.owner ? fill(t('app.listing.owner'), header.owner) : t('app.listing.owner.none')}
         {' · '}{fill(t('app.listing.updated'), header.updatedLabel)}{header.lastChange && <> · {header.lastChange}</>}
       </p>
+      {page.head.pending > 0 && <p className="files-note">{fill(t('app.listing.pending'), page.head.pending)} <Link to={page.links.changes.replace(/^\/app/, '')}>{t('app.listing.pending.open')}</Link></p>}
       <div className="files-actions">
+        {page.can.add && <Link className={button} to={'/listings/' + page.id + '/add-children'}>{t('app.listing.children.open')}</Link>}
+        {page.can.customize && <Link className={button} to={'/listings/' + page.id + '/customize'}>{t('app.listing.customize.open')}</Link>}
         {page.can.export && <a className={button} href={page.links.export + '?member=' + page.id}>{t('app.listing.export')}</a>}
         <a className={button} href={page.links.classic}>{t('app.listing.edit.classic')}</a>
       </div>
@@ -345,6 +359,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     </div>}
     {!single && page.choices.length > 0 && <Columns key={page.choices.map(choice => choice.shown ? choice.key : '').join('|')} page={page} busy={columns.isPending} t={t}
       onSave={keys => columns.mutate(keys)} />}
+    {!single && page.can.stop && <Stop count={picked.length} busy={stop.isPending} dirty={dirty} t={t} onStop={to => stop.mutate(to)} />}
     {!single && canEdit && page.rows.length > 1 && <Operations page={page} busy={operate.isPending} preview={preview} t={t}
       onPreview={what => operate.mutate(what)} onApply={putInGrid} onCancel={() => setPreview(null)} />}
 
@@ -394,7 +409,11 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
             const current = shownRow(row);
             return <tr key={row.id} id={'row-' + row.id} data-focus={focus === row.id || undefined} data-draft={checked[row.id] ? 'true' : undefined}>
               <th scope="row">
+                {page.can.stop && !row.parent && <input type="checkbox" checked={picked.includes(row.id)} aria-label={fill(t('app.listing.stop.row'), row.sku)}
+                  onChange={() => setPicked(current => current.includes(row.id) ? current.filter(item => item !== row.id) : [...current, row.id])} />}
                 <span className="listing-sku">{row.sku}</span>{row.parent && <> <span className="listing-chip">{t('app.listing.row.parent')}</span></>}
+                {row.added && <> <span className="listing-chip">{t('app.listing.row.added')}</span></>}
+                {row.stopped && <> <span className="listing-chip">{t('app.listing.row.stopped')}</span></>}
                 <span className="listing-row-chips"><span className="listing-chip">{row.status.label}</span> <Risk risk={current.risk} /></span>
                 {row.stale && !checked[row.id] && <span className="files-note">{t('app.listing.row.stale')}</span>}
                 {row.needsExport && <span className="files-note">{t('app.listing.row.reexport')}</span>}

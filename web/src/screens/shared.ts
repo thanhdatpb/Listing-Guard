@@ -8,6 +8,8 @@ export const field = 'min-h-9 min-w-0 rounded-md border border-border bg-surface
 
 export type Envelope<T> = { data: T };
 
+export const get = <T,>(path: string, signal: AbortSignal) => request<Envelope<T>>(path, { signal }).then(body => body.data);
+
 export const post = <T,>(path: string, body: unknown, csrf: string) => request<Envelope<T>>(path, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 }, csrf).then(result => result.data);

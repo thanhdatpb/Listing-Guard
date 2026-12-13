@@ -12,7 +12,7 @@ const risk = (code: string, label: string) => ({ code, label });
 const cell = (name: string, value: string, mark: string | null = null, editable = true) => ({ name, value, mark, markLabel: mark ? 'Mark ' + mark : null, editable });
 const row = (id: string, sku: string, extra: object = {}) => ({
   id, sku, parent: false, title: 'Mug ' + sku, status: { code: 'DRAFT', label: 'Draft' }, risk: risk('NONE', 'Not checked'), version: 1, editable: true, divergent: false,
-  stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, rules: [], hasFindings: true,
+  stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, rules: [], hasFindings: true, added: false, stopped: false,
   cells: [cell(`v.${id}.item_name`, 'Plain mug ' + sku), cell(`v.${id}.bullet_point1`, 'Holds hot drinks')], ...extra,
 });
 const page = (extra: object = {}) => ({
@@ -20,15 +20,15 @@ const page = (extra: object = {}) => ({
   header: { account: 'Amazon Alpha', marketplace: 'Amazon', project: 'Alpha', brand: 'Zeta Brand', status: { code: 'DRAFT', label: 'Draft' }, owner: 'seller@example.test',
     ownerId: 'o', updatedLabel: '01/01 10:00', lastChange: null, divergent: false },
   risk: risk('FIX', 'Fix now'), gate: { active: true, lines: [{ id: 'c1', sku: 'MUG-P-01', reasons: ['Not checked'], opened: false, openedReason: null }], reasonMax: 500 },
-  head: { children: 2, ok: 0, watch: 1, fix: 1, unchecked: 0 },
+  head: { children: 2, ok: 0, watch: 1, fix: 1, unchecked: 0, pending: 0 },
   columns: [{ key: 'item_name', label: 'Title', target: 'Title', multiline: false, extra: false, required: true, requiredTip: 'Template X', options: null, mode: 'chars', limit: 20 },
     { key: 'bullet_point1', label: 'Bullet 1', target: 'Bullet', multiline: true, extra: false, required: false, requiredTip: null, options: null, mode: null, limit: null }],
   rows: [row('p', 'MUG-P', { parent: true }),
     row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), rules: ['r1'], cells: [cell('v.c1.item_name', 'Plain mug red', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
-  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false }, focus: null,
-  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets' }, marketplace: null, owners: [], choices: [], ...extra,
+  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false }, focus: null,
+  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], ...extra,
 });
 const findings = (extra: object = {}) => ({
   risk: risk('FIX', 'Fix now'), checkedAt: '01/01 10:05', stale: false, trademarkRan: true, total: 1,
@@ -117,7 +117,7 @@ it('tells a person who may not see the listing, without the listing', async () =
   expect(screen.queryByRole('table')).toBeNull();
 });
 
-const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true } };
+const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true, customize: false, add: false, stop: false } };
 const typeInto = (name: string | RegExp, text: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
 const posted = (fetcher: ReturnType<typeof show>['fetcher'], action: string) => {
   const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/' + action));
@@ -311,3 +311,34 @@ it('names what an operation could not fill and gives no way to apply what is emp
   expect((screen.getByRole('button', { name: 'app.listing.ops.apply' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
+
+const children = { can: { ...mine.can, customize: true, add: true, stop: true }, head: { children: 2, ok: 0, watch: 1, fix: 1, unchecked: 0, pending: 2 } };
+const withChildren = () => page({ ...children, rows: [row('p', 'MUG-P', { parent: true }), row('c1', 'MUG-P-01', { added: true }), row('c2', 'MUG-P-02', { stopped: true })] });
+
+it('offers adding children, the Customize rows and the changes not exported yet, and marks what is new or stopped', async () => {
+  const { container } = show(() => json(withChildren()));
+  await screen.findByRole('table');
+  expect(screen.getByRole('link', { name: 'app.listing.children.open' }).getAttribute('href')).toBe('/listings/p/add-children');
+  expect(screen.getByRole('link', { name: 'app.listing.customize.open' }).getAttribute('href')).toBe('/listings/p/customize');
+  expect(screen.getByRole('link', { name: 'app.listing.pending.open' }).getAttribute('href')).toBe('/export/changes');
+  expect(within(screen.getByRole('row', { name: /MUG-P-01/ })).getByText('app.listing.row.added')).toBeDefined();
+  expect(within(screen.getByRole('row', { name: /MUG-P-02/ })).getByText('app.listing.row.stopped')).toBeDefined();
+  // the parent is not a child: it cannot be chosen to be stopped
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('stops the children that were chosen, and takes the stop back, then reads the page again', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? json({ outcome: 'DONE', notice: '1 children were stopped.' }) : json(withChildren()));
+  await screen.findByRole('table');
+  const stop = screen.getByRole('button', { name: 'app.listing.stop.do' }) as HTMLButtonElement;
+  expect(stop.disabled).toBe(true);
+  fireEvent.click(screen.getAllByRole('checkbox', { name: 'app.listing.stop.row' })[0]);
+  expect(stop.disabled).toBe(false);
+  fireEvent.click(stop);
+  expect(await screen.findByText('1 children were stopped.')).toBeDefined();
+  const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/stop'));
+  expect(JSON.parse(String((call![1] as RequestInit).body))).toEqual({ children: ['c1'], to: 'stop' });
+  // the choice is gone with the answer
+  await waitFor(() => expect((screen.getByRole('button', { name: 'app.listing.stop.do' }) as HTMLButtonElement).disabled).toBe(true));
+});

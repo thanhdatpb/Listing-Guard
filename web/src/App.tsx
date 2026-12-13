@@ -12,6 +12,8 @@ const StyleGuide = lazy(() => import('./screens/styleguide'));
 const Waiting = lazy(() => import('./screens/waiting'));
 const Listings = lazy(() => import('./screens/listings'));
 const ListingScreen = lazy(() => import('./screens/listing'));
+const ListingCustomize = lazy(() => import('./screens/listing/customize'));
+const ListingChildren = lazy(() => import('./screens/listing/children'));
 const Trademark = lazy(() => import('./screens/trademark'));
 const Check = lazy(() => import('./screens/check'));
 const Import = lazy(() => import('./screens/import'));
@@ -139,6 +141,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
   // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
   const listing = screen && /^\/listings\/([^/]+)$/.exec(pathname)?.[1];
+  // the Customize rows of a set and adding children to it are pages of the set, under its address
+  const children = screen && /^\/listings\/([^/]+)\/(customize|add-children)$/.exec(pathname)?.[1];
   const pages = groups.flatMap(group => group.tabs ?? [])
     .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
   // to the bar of the actions of the selection when there is one, else to the screen's one primary button
@@ -225,8 +229,12 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               : <ReviewQueue t={t} csrf={frame.csrfToken} />)}
             {notices && <Notices t={t} csrf={frame.csrfToken} />}
             {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} csrf={frame.csrfToken} />} /></Routes>}
+            {children && <Routes>
+              <Route path="/listings/:id/customize" element={<ListingCustomize key={children} t={t} csrf={frame.csrfToken} />} />
+              <Route path="/listings/:id/add-children" element={<ListingChildren key={children} t={t} csrf={frame.csrfToken} />} />
+            </Routes>}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!Screen && !reviewing && !listing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {!Screen && !reviewing && !listing && !children && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
           </Suspense>
