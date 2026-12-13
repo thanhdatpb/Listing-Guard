@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Eye, MessageSquare, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingActionResult, ListingIndex, Translate } from '../../api/client';
 import { AlertStrip } from '../../ui/AlertStrip';
@@ -25,6 +25,12 @@ const emptyKeys: Record<string, string> = {
 };
 
 /** What the address carries: the project, the tab, the page and the filters. A filter or a tab sends the page back to the first. */
+/** The way to the form of a new listing: a page of this app when the server says so, else the Console's. */
+function Create({ href, primary, children }: { href: string; primary?: boolean; children: ReactNode }) {
+  const props = primary ? { className: 'primary', 'data-primary': 'true' } : {};
+  return href.startsWith('/app/') ? <Link to={href.replace(/^\/app/, '')} {...props}>{children}</Link> : <a href={href} {...props}>{children}</a>;
+}
+
 const KEPT = ['project', 'tab', 'page', 'q', 'account', 'owner', 'issue'] as const;
 
 const fill = (text: string, ...values: (string | number)[]) => values.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), text);
@@ -203,7 +209,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     ? <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4">
       <h2>{t('app.listings.empty.first')}</h2><p>{t('app.listings.empty.first.detail')}</p>
       {data.links.importFile && <a className="primary" data-primary="true" href={data.links.importFile}>{t('app.listings.import')}</a>}
-      {data.links.create && <a href={data.links.create}>{t('app.listings.empty.first.create')}</a>}
+      {data.links.create && <Create href={data.links.create}>{t('app.listings.empty.first.create')}</Create>}
     </section>
     : <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4">
       <p>{data.empty?.code === 'FILTERED' ? t('app.listings.empty.filtered') : t(emptyKeys[data.tab] ?? 'app.listings.empty.all')}</p>
@@ -216,7 +222,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
       <div><h1>{t('app.listings.title')}</h1><p className="m-0 text-ink-muted">{data.header.subline}</p></div>
       {!first && <div className="flex flex-wrap gap-2">
         {data.links.importFile && <a className={button} href={data.links.importFile}>{t('app.listings.import')}</a>}
-        {data.links.create && <a className="primary" data-primary="true" href={data.links.create}>{t('app.listings.create')}</a>}
+        {data.links.create && <Create href={data.links.create} primary>{t('app.listings.create')}</Create>}
       </div>}
     </header>
     {sending && <ConfirmDialog title={fill(t('app.listings.send.confirm'), sending.length)} detail={t('app.listings.send.confirm.detail')}

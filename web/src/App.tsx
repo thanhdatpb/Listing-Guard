@@ -14,6 +14,8 @@ const Listings = lazy(() => import('./screens/listings'));
 const ListingScreen = lazy(() => import('./screens/listing'));
 const ListingCustomize = lazy(() => import('./screens/listing/customize'));
 const ListingChildren = lazy(() => import('./screens/listing/children'));
+const ListingCreate = lazy(() => import('./screens/listing/create'));
+const ListingClone = lazy(() => import('./screens/listing/clone'));
 const ListingHistory = lazy(() => import('./screens/listing/versions'));
 const ListingImages = lazy(() => import('./screens/listing/images'));
 const Trademark = lazy(() => import('./screens/trademark'));
@@ -142,9 +144,11 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const reviewing = !!nav.screens?.REVIEW && (pathname === '/review' || !!set);
   const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
   // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
-  const listing = screen && /^\/listings\/([^/]+)$/.exec(pathname)?.[1];
+  const listing = screen && /^\/listings\/(?!new$|clone$)([^/]+)$/.exec(pathname)?.[1];
   // the Customize rows of a set and adding children to it are pages of the set, under its address
   const children = screen && /^\/listings\/([^/]+)\/(customize|add-children|history|images)$/.exec(pathname)?.[1];
+  // a new listing and a clone are pages of the list too
+  const making = !!screen && /^\/listings\/(new|clone)$/.test(pathname);
   const pages = groups.flatMap(group => group.tabs ?? [])
     .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
   // to the bar of the actions of the selection when there is one, else to the screen's one primary button
@@ -237,8 +241,12 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               <Route path="/listings/:id/history" element={<ListingHistory key={children} t={t} csrf={frame.csrfToken} />} />
               <Route path="/listings/:id/images" element={<ListingImages key={children} t={t} csrf={frame.csrfToken} />} />
             </Routes>}
+            {making && <Routes>
+              <Route path="/listings/new" element={<ListingCreate t={t} csrf={frame.csrfToken} />} />
+              <Route path="/listings/clone" element={<ListingClone t={t} csrf={frame.csrfToken} />} />
+            </Routes>}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!Screen && !reviewing && !listing && !children && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {!Screen && !reviewing && !listing && !children && !making && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
           </Suspense>

@@ -420,6 +420,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readNewListing"];
+        put?: never;
+        post: operations["createListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cloneListings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/clone/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewListingClone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/assign": {
         parameters: {
             query?: never;
@@ -1943,6 +1991,85 @@ export interface components {
             rows: number;
             lines: components["schemas"]["Line"][];
         };
+        ListingNewBody: {
+            account: string;
+            values: {
+                [key: string]: string;
+            };
+        };
+        AppResponseListingMade: {
+            data: components["schemas"]["ListingMade"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingMade: {
+            outcome: string;
+            notice: string;
+            open: string;
+            account: string;
+            /** Format: int32 */
+            count: number;
+        };
+        ListingCloneBody: {
+            ids: string[];
+            target: string;
+            family: boolean;
+            custom: boolean;
+            skuMode: string;
+            prefix: string;
+            suffix: string;
+            find: string;
+            replace: string;
+            numberFrom: string;
+            numberWidth: string;
+            manual: {
+                [key: string]: string;
+            };
+            map: {
+                [key: string]: string;
+            };
+        };
+        AppResponseListingClonePreview: {
+            data: components["schemas"]["ListingClonePreview"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingCloneItem: {
+            id: string;
+            sku: string;
+            newSku: string;
+            title: string;
+            role: string;
+            problems: string[];
+            parent: string;
+        };
+        ListingClonePreview: {
+            source: string;
+            target: components["schemas"]["Coded"];
+            targets: components["schemas"]["Coded"][];
+            sameAccount: boolean;
+            amazon: boolean;
+            projectSku: boolean;
+            skuMode: string;
+            canWrite: boolean;
+            /** Format: int32 */
+            max: number;
+            /** Format: int32 */
+            pairs: number;
+            /** Format: int32 */
+            customizations: number;
+            items: components["schemas"]["ListingCloneItem"][];
+            unmapped: components["schemas"]["ListingCloneUnmapped"][];
+            free: components["schemas"]["Coded"][];
+            notices: string[];
+            problems: string[];
+        };
+        ListingCloneUnmapped: {
+            key: string;
+            header: string;
+            target: string;
+            /** Format: int32 */
+            filled: number;
+            chosen: string;
+        };
         AssignRequest: {
             ids: string[];
             /** Format: uuid */
@@ -3315,6 +3442,25 @@ export interface components {
             sample: components["schemas"]["ListingChildSample"];
             columns: components["schemas"]["ListingChildColumn"][];
         };
+        AppResponseListingNew: {
+            data: components["schemas"]["ListingNew"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingNew: {
+            accounts: components["schemas"]["Coded"][];
+            account: components["schemas"]["Coded"];
+            marketplace: string;
+            fields: components["schemas"]["ListingNewField"][];
+            extra: components["schemas"]["ListingNewField"][];
+            skuPattern: boolean;
+            problem: string;
+        };
+        ListingNewField: {
+            key: string;
+            header: string;
+            target: string;
+            multiline: boolean;
+        };
         AppResponseImportStart: {
             data: components["schemas"]["ImportStart"];
             meta: components["schemas"]["Meta"];
@@ -4322,6 +4468,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingActionResult"];
+                };
+            };
+        };
+    };
+    readNewListing: {
+        parameters: {
+            query?: {
+                account?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingNew"];
+                };
+            };
+        };
+    };
+    createListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingNewBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingMade"];
+                };
+            };
+        };
+    };
+    cloneListings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingCloneBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingMade"];
+                };
+            };
+        };
+    };
+    previewListingClone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingCloneBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingClonePreview"];
                 };
             };
         };
