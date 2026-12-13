@@ -271,6 +271,49 @@ public class ReviewScreen {
         return Optional.of(new ReviewViews.Said(messages.get("lrv.sentence.saved"), null));
     }
 
+    // ------------------------------------------------------------------ the review of a listing, for who sends it
+
+    /** The review of the set of this listing as its sender sees it; empty when the listing is not seen or its project asks for no review. */
+    public Optional<ReviewViews.Panel> panel(Actor actor, UUID id) {
+        Listing listing = access.listing(actor, id).orElse(null);
+        if (listing == null || !console.required(actor, listing.accountId())) {
+            return Optional.empty();
+        }
+        ReviewModels.Unit unit = transitions.unitOf(listing).orElse(null);
+        if (unit == null) {
+            return Optional.empty();
+        }
+        ReviewConsole.Panel panel = console.panel(actor, unit, console.read(actor, unit.members()), roles.emails(actor.clientId()), (member, column) -> column,
+                (member, column) -> null);
+        List<ReviewViews.Comment> comments = panel.comments().stream().map(c -> new ReviewViews.Comment(c.id(), c.place(), c.author(), c.at(), c.body(),
+                c.resolved(), c.resolvedBy(), null, null, c.mayResolve(),
+                c.replies().stream().map(r -> new ReviewViews.Reply(r.id(), r.author(), r.at(), r.body())).toList())).toList();
+        return Optional.of(new ReviewViews.Panel(unit.rootId(), panel.statusCode(), panel.waiting(), panel.sentBack(), panel.rowsNew(), panel.rowsChanged(),
+                panel.canSend(), panel.resend(), panel.canTakeBack(), panel.reviewHref(), panel.sentBy(), panel.sentAt(), comments, panel.open(), panel.mayComment()));
+    }
+
+    /** Takes the set back to a draft, by who may send it. */
+    public ReviewViews.Said withdraw(Actor actor, UUID id) {
+        return new ReviewViews.Said(messages.get("lrv.withdrawn", service.withdraw(actor, id)), null);
+    }
+
+    /** Sends the set again for review; what holds it back is the {@code problem}, nothing was written then. */
+    public ReviewViews.Said resend(Actor actor, UUID id) {
+        List<ReviewService.SubmitOutcome> outcomes = service.send(actor, List.of(id), false, null);
+        if (outcomes.size() == 1 && outcomes.get(0).result() == ReviewService.SubmitResult.UNKNOWN) {
+            return new ReviewViews.Said(null, messages.get("lrv.send.result.unknown"));
+        }
+        List<ReviewService.SubmitOutcome> sent = outcomes.stream().filter(ReviewService.SubmitOutcome::sent).toList();
+        if (!sent.isEmpty()) {
+            return new ReviewViews.Said(messages.get("lrv.send.done", sent.size(), sent.stream().mapToInt(ReviewService.SubmitOutcome::rows).sum()), null);
+        }
+        String left = outcomes.stream().map(o -> o.result() == ReviewService.SubmitResult.BLOCKED
+                ? o.sku() + ": " + o.blockers().stream().map(b -> b.sku() + " (" + b.verdict().blocks().stream()
+                        .map(block -> messages.get("workspace.block." + lower(block))).collect(Collectors.joining(", ")) + ")").collect(Collectors.joining("; "))
+                : o.sku() + ": " + messages.get("lrv.send.result." + o.result().name().toLowerCase(Locale.ROOT))).collect(Collectors.joining(" | "));
+        return new ReviewViews.Said(null, messages.get("lrv.send.left", outcomes.size(), left));
+    }
+
     // ------------------------------------------------------------------ what a person was told
 
     /** Empty where no project the person sees asks for a review. */

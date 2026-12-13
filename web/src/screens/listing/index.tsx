@@ -10,6 +10,7 @@ import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
+import ReviewPanelView from './review';
 import { Columns, Delete, Operations, Owner, Status, Stop } from './tools';
 import type { Move } from './tools';
 import './listing.css';
@@ -371,6 +372,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
       {page.can.status && <Status page={page} busy={status.isPending} dirty={dirty} t={t} onMove={move => status.mutate(move)} />}
       {page.can.owner && page.owners.length > 0 && <Owner key={page.header.ownerId ?? ''} page={page} busy={owner.isPending} t={t} onSave={person => owner.mutate(person)} />}
     </div>}
+    <ReviewPanelView id={page.id} csrf={csrf} t={t} onChanged={() => { void refresh(); }} />
     {single && page.can.delete && <Delete busy={remove.isPending} dirty={dirty} t={t} onDelete={() => remove.mutate()} />}
     {!single && page.choices.length > 0 && <Columns key={page.choices.map(choice => choice.shown ? choice.key : '').join('|')} page={page} busy={columns.isPending} t={t}
       onSave={keys => columns.mutate(keys)} />}

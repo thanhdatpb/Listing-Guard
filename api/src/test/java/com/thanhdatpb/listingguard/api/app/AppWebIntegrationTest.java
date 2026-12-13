@@ -219,7 +219,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/export/preview", "/app-api/export/file", "/app-api/export/paste", "/app-api/export/sets/preview",
                         "/app-api/export/sets/file", "/app-api/export/sets/paste", "/app-api/export/changes",
                         "/app-api/export/changes/{member}", "/app-api/export/posted", "/app-api/export/templates/{id}/file",
-                        "/app-api/review", "/app-api/review/approve", "/app-api/review/{id}", "/app-api/review/{id}/approve",
+                        "/app-api/review", "/app-api/review/approve", "/app-api/review/{id}", "/app-api/review/{id}/panel", "/app-api/review/{id}/withdraw", "/app-api/review/{id}/resend", "/app-api/review/{id}/approve",
                         "/app-api/review/{id}/changes", "/app-api/review/{id}/comments", "/app-api/review/{id}/comments/{comment}",
                         "/app-api/review/{id}/sentences", "/app-api/review/notices", "/app-api/review/notices/read",
                         "/app-api/review/notices/preference", "/app-api/overview", "/app-api/overview/report", "/app-api/overview/report/verdicts", "/app-api/overview/report.csv",

@@ -279,3 +279,5 @@ admin job makes, with the same audit lines and limit. The secret is in the answe
 (read-only, with a button that copies it), is `no-store`, and the screen forgets it with the next action; reading the page again lists the key by its id. A key of another client
 is a 404. The plan and use were a card of the Console's home; they are here and not on the overview because only the people who hold keys read them.
 
+
+Step 7j, review panel of the sender: the page of a listing shows the review of its set to the person who sent it (`GET /app-api/review/{id}/panel`, from the Console's `ReviewConsole.panel`): who sent it and when, the comments of the reviewers with the answer and close buttons (the same `/app-api/review/{id}/comments` endpoints as the review page), "Rút lại" while the set waits (`POST /app-api/review/{id}/withdraw`) and "Gửi lại" after changes were asked for (`POST /app-api/review/{id}/resend`). Outsiders get 404; the panel shows nothing when the project asks for no review.
