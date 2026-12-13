@@ -3566,6 +3566,107 @@
         }
       }
     },
+    "/app-api/check/history" : {
+      "get" : {
+        "tags" : [ "app-api-check-history-controller" ],
+        "operationId" : "page",
+        "parameters" : [ {
+          "name" : "period",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "checker",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "sku",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseCheckHistoryPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/history/{pack}/{id}" : {
+      "get" : {
+        "tags" : [ "app-api-check-history-controller" ],
+        "operationId" : "open",
+        "parameters" : [ {
+          "name" : "pack",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseCheckHistoryResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/bulk-fix" : {
       "get" : {
         "tags" : [ "app-api-bulk-fix-controller" ],
@@ -10449,6 +10550,189 @@
           },
           "label" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseCheckHistoryPage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CheckHistoryPage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "CheckHistoryFilters" : {
+        "type" : "object",
+        "properties" : {
+          "period" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "checker" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "CheckHistoryPage" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CheckHistoryRow"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "first" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "last" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "checkers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/CheckHistoryFilters"
+          }
+        }
+      },
+      "CheckHistoryRow" : {
+        "type" : "object",
+        "properties" : {
+          "pack" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "when" : {
+            "type" : "string"
+          },
+          "checker" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "trademarks" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "feedbackGiven" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "feedbackTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AppResponseCheckHistoryResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CheckHistoryResult"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "CheckHistoryFinding" : {
+        "type" : "object",
+        "properties" : {
+          "ruleId" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "suggestion" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CheckHistoryResult" : {
+        "type" : "object",
+        "properties" : {
+          "pack" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CheckHistoryFinding"
+            }
           }
         }
       },
