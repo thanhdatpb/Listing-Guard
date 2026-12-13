@@ -1619,6 +1619,56 @@
         }
       }
     },
+    "/app-api/check/reaudit/run" : {
+      "post" : {
+        "tags" : [ "app-api-check-reaudit-controller" ],
+        "operationId" : "reauditRun",
+        "parameters" : [ {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseReauditRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/listings/{id}/report" : {
       "post" : {
         "tags" : [ "app-api-check-listings-controller" ],
@@ -3479,6 +3529,41 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseExportDiff"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/reaudit" : {
+      "get" : {
+        "tags" : [ "app-api-check-reaudit-controller" ],
+        "operationId" : "reauditForm",
+        "parameters" : [ {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ETSY"
+          }
+        }, {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseReauditForm"
                 }
               }
             }
@@ -6532,6 +6617,211 @@
             "type" : "boolean"
           },
           "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseReauditRun" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ReauditRun"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ReauditChanges" : {
+        "type" : "object",
+        "properties" : {
+          "edited" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditListing"
+            }
+          },
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditListing"
+            }
+          },
+          "dropped" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditListing"
+            }
+          },
+          "unchanged" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unreadable" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ReauditListing" : {
+        "type" : "object",
+        "properties" : {
+          "sku" : {
+            "type" : "string"
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ReauditResult" : {
+        "type" : "object",
+        "properties" : {
+          "runId" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "adapter" : {
+            "type" : "string"
+          },
+          "when" : {
+            "type" : "string"
+          },
+          "catalogVersion" : {
+            "type" : "string"
+          },
+          "watchlistRevision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "previousWhen" : {
+            "type" : "string"
+          },
+          "previousCatalogVersion" : {
+            "type" : "string"
+          },
+          "catalogVersionMissing" : {
+            "type" : "boolean"
+          },
+          "rowsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rowsChecked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newRisks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditRisk"
+            }
+          },
+          "knownRisks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditRisk"
+            }
+          },
+          "weakMatches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditRisk"
+            }
+          },
+          "changes" : {
+            "$ref" : "#/components/schemas/ReauditChanges"
+          },
+          "skipped" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditSkipped"
+            }
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "csvHref" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReauditRisk" : {
+        "type" : "object",
+        "properties" : {
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "pack" : {
+            "type" : "string"
+          },
+          "ruleId" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "suggestion" : {
+            "type" : "string"
+          },
+          "fresh" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ReauditRun" : {
+        "type" : "object",
+        "properties" : {
+          "problem" : {
+            "type" : "string"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/ReauditResult"
+          }
+        }
+      },
+      "ReauditSkipped" : {
+        "type" : "object",
+        "properties" : {
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "reason" : {
             "type" : "string"
           }
         }
@@ -10398,6 +10688,132 @@
             "items" : {
               "$ref" : "#/components/schemas/ExportDiffField"
             }
+          }
+        }
+      },
+      "AppResponseReauditForm" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ReauditForm"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ReauditForm" : {
+        "type" : "object",
+        "properties" : {
+          "marketplaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditOption"
+            }
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "recent" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditRunLine"
+            }
+          },
+          "notice" : {
+            "$ref" : "#/components/schemas/ReauditNotice"
+          },
+          "maxRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ReauditNotice" : {
+        "type" : "object",
+        "properties" : {
+          "catalogVersion" : {
+            "type" : "string"
+          },
+          "stale" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReauditStale"
+            }
+          },
+          "more" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ReauditOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReauditRunLine" : {
+        "type" : "object",
+        "properties" : {
+          "when" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "catalog" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "findings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fresh" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ReauditStale" : {
+        "type" : "object",
+        "properties" : {
+          "marketplace" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "when" : {
+            "type" : "string"
+          },
+          "catalog" : {
+            "type" : "string"
           }
         }
       },

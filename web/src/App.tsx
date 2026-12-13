@@ -40,7 +40,7 @@ const Settings = lazy(() => import('./screens/settings'));
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
   '/overview': Overview, '/overview/report': OverviewReport, '/listings': Listings, '/import': Import, '/export': Export, '/export/sets': ExportSets, '/export/changes': ExportChanges,
-  '/export/posted': ExportPosted, '/trademark': Trademark, '/check': Check, '/check/keywords': Check, '/check/history': Check,
+  '/export/posted': ExportPosted, '/trademark': Trademark, '/check': Check, '/check/keywords': Check, '/check/history': Check, '/check/reaudit': Check,
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,
   '/projects/accounts': Settings, '/projects/requirements': Settings, '/projects/audit': Settings, '/projects/watchlist': Settings, '/projects/keys': Settings,

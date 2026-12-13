@@ -213,7 +213,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/check/listings", "/app-api/check/listings/sample", "/app-api/check/listings/scan",
                         "/app-api/check/listings/preview-fix", "/app-api/check/listings/apply-fix",
                         "/app-api/check/listings/fix-all-certain", "/app-api/check/listings/export",
-                        "/app-api/check/listings/{id}/report", "/app-api/check/history", "/app-api/check/history/{pack}/{id}", "/app-api/false-positives", "/app-api/search", "/app-api/import",
+                        "/app-api/check/listings/{id}/report", "/app-api/check/history", "/app-api/check/reaudit", "/app-api/check/reaudit/run", "/app-api/check/history/{pack}/{id}", "/app-api/false-positives", "/app-api/search", "/app-api/import",
                         "/app-api/import/files", "/app-api/import/files/{stage}", "/app-api/import/sheet", "/app-api/import/mapping",
                         "/app-api/import/preview", "/app-api/import/commit", "/app-api/import/template", "/app-api/export",
                         "/app-api/export/preview", "/app-api/export/file", "/app-api/export/paste", "/app-api/export/sets/preview",

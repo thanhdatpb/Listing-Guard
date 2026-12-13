@@ -368,7 +368,7 @@ public class ReauditService {
         }
     }
 
-    String quota(QuotaExceededException e) {
+    public String quota(QuotaExceededException e) {
         return messages.get("bulk.reason.quota", e.used(), e.quota(), EditorCost.resetDate(e.resetAt()));
     }
 
@@ -376,7 +376,7 @@ public class ReauditService {
         return messages.get("bulk.reason.plan", e.plan(), packName(e.pack()));
     }
 
-    String packName(Pack pack) {
+    public String packName(Pack pack) {
         return switch (pack) {
             case LISTING_RULES -> messages.get("bulk.pack.listingrules");
             case TRADEMARK_RISK -> messages.get("bulk.pack.trademarkrisk");
