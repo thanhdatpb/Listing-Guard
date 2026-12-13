@@ -1,0 +1,73 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import type { QuickCheckListingContext, QuickCheckListingScan } from '../../api/client';
+import Check from '.';
+
+const t = (key: string) => key;
+const ID = '00000000-0000-4000-8000-0000000000bb';
+
+const context: QuickCheckListingContext = {
+  marketplaces: [{ code: 'ETSY', label: 'Etsy' }], productTypes: [{ code: '', label: 'Chưa chọn' }], marketplace: 'ETSY', productType: '', maxRows: 500,
+  rewriteEnabled: false, minutesPerFinding: 2, estimateFormula: '', scanLink: '/app-api/check/listings/scan', sampleLink: '/app-api/check/listings/sample',
+};
+const scan: QuickCheckListingScan = {
+  id: ID, marketplace: 'ETSY', productType: '', counts: { total: 2, ready: 1, warning: 0, blocked: 1, unreadable: 0 }, cachedRows: 0,
+  estimate: { findings: 1, minutes: 2, formula: '' }, reportLink: '',
+  rows: [
+    { index: 1, line: 2, level: 'BLOCKED', findings: [{ position: 0, pack: 'rules', ruleId: 'R1', level: 'BLOCKED', field: 'title', start: 0, end: 4, message: 'Tiêu đề quá dài', evidence: 'Mug mug', explanation: 'Giải thích', explanationUrl: '' }],
+      fixes: [{ code: 'F1', source: 'rules', field: 'title', action: 'REPLACE', before: 'Mug mug', after: 'Mug', description: 'Bỏ từ lặp' }] },
+    { index: 2, line: 3, level: 'READY', findings: [], fixes: [] },
+  ],
+};
+
+let calls: { url: string; body: unknown }[] = [];
+function serve() {
+  calls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
+    const ok = (data: unknown) => new Response(JSON.stringify({ data, meta: {} }), { status: 200 });
+    if (url.endsWith('/scan')) return ok(scan);
+    if (url.endsWith('/preview-fix')) return ok({ levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' }, applicable: true });
+    if (url.endsWith('/apply-fix')) return ok({ applied: true, levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' } });
+    if (url.endsWith('/sample')) return ok({ marketplace: 'ETSY', productType: '', delimiter: 'TAB', rows: 1, data: 'SKU\tTitle\nA\tMug' });
+    return ok(context);
+  }));
+}
+function show() {
+  return render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={['/check']}><Check t={t} csrf="masked" /></MemoryRouter>
+  </QueryClientProvider>);
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test('the sample fills the box, the check shows the rows with the words of the levels and no axe violation', async () => {
+  serve();
+  const { container } = show();
+  fireEvent.click(await screen.findByRole('button', { name: 'app.check.lsample' }));
+  await waitFor(() => expect((screen.getByLabelText('app.check.llabel') as HTMLTextAreaElement).value).toContain('Mug'));
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.lrun' }));
+  expect(await screen.findByText('app.check.lcounts')).toBeTruthy();
+  expect(calls.find(call => call.url.endsWith('/scan'))?.body).toEqual({ data: 'SKU\tTitle\nA\tMug', marketplace: 'ETSY', productType: '' });
+  expect(screen.getByText(/Tiêu đề quá dài/)).toBeTruthy();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+test('a fix is previewed, then applied; the changed field is shown before and after', async () => {
+  serve();
+  show();
+  fireEvent.change(await screen.findByLabelText('app.check.llabel'), { target: { value: 'SKU\tTitle\nA\tMug mug' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.lrun' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.check.lfix.preview' }));
+  expect(await screen.findByRole('group', { name: 'app.check.lfix.result' })).toBeTruthy();
+  expect(calls.find(call => call.url.endsWith('/preview-fix'))?.body).toEqual({ id: ID, row: 1, fixCode: 'F1' });
+  fireEvent.click(screen.getByRole('button', { name: 'app.check.lfix.apply' }));
+  expect(await screen.findByText('app.check.lfix.applied')).toBeTruthy();
+});

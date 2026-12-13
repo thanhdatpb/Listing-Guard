@@ -1,0 +1,223 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ApiError, request, send } from '../../api/client';
+import type { QuickCheckListingApplied, QuickCheckListingContext, QuickCheckListingPreview, QuickCheckListingRow, QuickCheckListingScan, Translate } from '../../api/client';
+import { ErrorState } from '../../ui/ErrorState';
+import { Skeleton } from '../../ui/Skeleton';
+import { Toast } from '../../ui/Toast';
+import { ActionButton } from '../../ui/action';
+import { button, field, fill, post } from '../shared';
+import type { Envelope } from '../shared';
+
+// Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
+const errorKeys: Record<string, string> = {
+  empty: 'app.check.lerror.empty',
+  size: 'app.check.error.size',
+  columns: 'app.check.lerror.columns',
+  'fix-not-safe': 'app.check.lerror.unsafe',
+  'trademark-not-configured': 'app.check.error.nocatalog',
+  expired: 'app.check.error.expired',
+  quota: 'app.check.error.quota',
+  plan: 'app.check.error.plan',
+  reason: 'app.check.lerror.reason',
+};
+const MAX_FILE = 5 * 1024 * 1024;
+
+type Shown = { row: number; fix: string; preview: QuickCheckListingPreview; applied: QuickCheckListingApplied | null };
+type Record_ = Record<string, unknown>;
+
+function levelWord(level: string, t: Translate) {
+  switch (level) {
+    case 'READY': return t('app.check.level.ready');
+    case 'WARNING': return t('app.check.level.warning');
+    case 'BLOCKED': return t('app.check.level.blocked');
+    default: return t('app.check.level.unreadable');
+  }
+}
+
+/** The fields whose value is not the same before and after the fix: that is all a person needs to read. */
+function changes(before: Record_, after: Record_) {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map(key => ({ key, before: JSON.stringify(before[key] ?? ''), after: JSON.stringify(after[key] ?? '') }));
+}
+
+export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }) {
+  const context = useQuery<QuickCheckListingContext>({
+    queryKey: ['check-listing-context'],
+    queryFn: ({ signal }) => request<Envelope<QuickCheckListingContext>>('/check/listings', { signal }).then(body => body.data),
+    retry: false,
+  });
+  const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [marketplace, setMarketplace] = useState('');
+  const [productType, setProductType] = useState<string | null>(null);
+  const [scan, setScan] = useState<QuickCheckListingScan | null>(null);
+  const [rows, setRows] = useState<readonly QuickCheckListingRow[]>([]);
+  const [open, setOpen] = useState<number | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [problem, setProblem] = useState('');
+  const [notice, setNotice] = useState('');
+  const [reporting, setReporting] = useState<number | null>(null);
+  const [reason, setReason] = useState('');
+
+  const ctx = context.data;
+  const refused = (error: unknown) => setProblem(error instanceof ApiError ? error.code : 'other');
+  const body = () => ({ data: text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '' });
+
+  const run = useMutation({
+    mutationFn: () => post<QuickCheckListingScan>('/check/listings/scan', body(), csrf),
+    onMutate: () => { setProblem(''); setShown(null); },
+    onSuccess: answer => { setScan(answer); setRows(answer.rows); setOpen(answer.rows.find(row => row.findings.length > 0)?.index ?? null); },
+    onError: refused,
+  });
+  const fixAll = useMutation({
+    mutationFn: () => post<{ changed: number; rows: QuickCheckListingRow[] }>('/check/listings/fix-all-certain', body(), csrf),
+    onMutate: () => { setProblem(''); setShown(null); },
+    onSuccess: answer => { setRows(answer.rows); setScan(current => current && { ...current, id: '' }); setNotice(fill(t('app.check.lfixall.done'), answer.changed)); },
+    onError: refused,
+  });
+  const preview = useMutation({
+    mutationFn: (pick: { row: number; fix: string }) => post<QuickCheckListingPreview>('/check/listings/preview-fix', { id: scan?.id, row: pick.row, fixCode: pick.fix }, csrf)
+      .then(data => ({ ...pick, preview: data, applied: null }) as Shown),
+    onMutate: () => setProblem(''),
+    onSuccess: setShown,
+    onError: refused,
+  });
+  const apply = useMutation({
+    mutationFn: (pick: Shown) => post<QuickCheckListingApplied>('/check/listings/apply-fix', { id: scan?.id, row: pick.row, fixCode: pick.fix }, csrf)
+      .then(data => ({ ...pick, applied: data })),
+    onSuccess: setShown,
+    onError: refused,
+  });
+  const report = useMutation({
+    mutationFn: (position: number) => post<{ saved: boolean }>(`/check/listings/${scan?.id}/report`, { position, reason }, csrf),
+    onSuccess: () => { setReporting(null); setReason(''); setNotice(t('app.check.report.done')); },
+    onError: error => setNotice(t(errorKeys[error instanceof ApiError ? error.code : ''] ?? 'app.check.error.other')),
+  });
+
+  const readFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > MAX_FILE) { setProblem('size'); return; }
+    setProblem('');
+    setFileName(file.name);
+    setText(await file.text());
+  };
+  const useSample = async () => {
+    try {
+      const sample = await request<Envelope<{ data: string; marketplace: string; productType: string }>>('/check/listings/sample').then(answer => answer.data);
+      setText(sample.data);
+      setMarketplace(sample.marketplace);
+      setProductType(sample.productType);
+      setFileName('');
+    } catch (error) { refused(error); }
+  };
+  const save = async (format: string, part: string) => {
+    try {
+      const response = await send(`/check/listings/export?${new URLSearchParams({ format, part })}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: scan?.id }),
+      }, csrf);
+      const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? `listing-${part}.${format}`;
+      const address = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = address;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(address);
+    } catch (error) { refused(error); }
+  };
+
+  if (context.error && !ctx) {
+    return <ErrorState title={t('app.web.failed')} detail={t('app.web.failed.detail')} requestLabel={t('app.ui.demo.request')}
+      retry={{ label: t('app.web.retry'), run: () => { void context.refetch(); } }} />;
+  }
+  if (!ctx) return <Skeleton label={t('app.web.loading')} />;
+
+  const stored = scan != null && scan.id !== '';
+  const busy = run.isPending || fixAll.isPending;
+  const certain = rows.some(row => row.fixes.length > 0);
+
+  const detail = (row: QuickCheckListingRow) => <div className="grid gap-3 border-t border-border p-3">
+    {row.findings.map((finding, index) => <div key={index} className="grid gap-1">
+      <p className="m-0"><strong>{levelWord(finding.level, t)}</strong> · {finding.field} · {finding.message}</p>
+      {finding.evidence && <p className="m-0 text-ink-muted">{finding.evidence}</p>}
+      {finding.explanation && <p className="m-0 text-ink-muted">{finding.explanation}
+        {finding.explanationUrl && <> · <a href={finding.explanationUrl} target="_blank" rel="noreferrer noopener">{t('app.check.lmore')}</a></>}</p>}
+      {stored && finding.position >= 0 && <span><ActionButton kind="text" action={{ label: t('app.check.report'), run: () => { setReporting(finding.position); setReason(''); } }} /></span>}
+      {reporting === finding.position && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); report.mutate(finding.position); }}>
+        <label className="grid min-w-48 flex-1 gap-1">{fill(t('app.check.report.reason'), finding.message)}
+          <input className={field} value={reason} maxLength={200} required onChange={event => setReason(event.target.value)} />
+        </label>
+        <button type="submit" className={button} disabled={report.isPending || reason.trim() === ''}>{t('app.check.report.send')}</button>
+      </form>}
+    </div>)}
+    {row.fixes.map(fix => <div key={fix.code} className="grid gap-1 rounded-md border border-border p-2">
+      <p className="m-0">{fix.description}</p>
+      <p className="m-0 text-ink-muted"><span>{fix.field}: </span><del>{fix.before}</del> <ins>{fix.after}</ins></p>
+      {stored && <span><ActionButton action={{ label: t('app.check.lfix.preview'), run: () => preview.mutate({ row: row.index, fix: fix.code }) }} /></span>}
+      {shown && shown.row === row.index && shown.fix === fix.code && <div className="grid gap-2" role="group" aria-label={t('app.check.lfix.result')}>
+        <p className="m-0">{levelWord(shown.preview.levelBefore, t)} → {levelWord((shown.applied ?? shown.preview).levelAfter, t)}</p>
+        <ul className="m-0 grid gap-1 pl-4">{changes((shown.preview.before ?? {}) as Record_, (shown.applied?.after ?? shown.preview.after) as Record_).map(item =>
+          <li key={item.key}>{item.key}: <del>{item.before}</del> <ins>{item.after}</ins></li>)}</ul>
+        {shown.applied
+          ? <p className="m-0 text-ink-muted" role="status">{t('app.check.lfix.applied')}</p>
+          : <span><button type="button" className="primary" disabled={apply.isPending} onClick={() => apply.mutate(shown)}>{t('app.check.lfix.apply')}</button></span>}
+      </div>}
+    </div>)}
+  </div>;
+
+  return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" aria-busy={busy}>
+    <form className="grid min-w-0 content-start gap-3" onSubmit={event => { event.preventDefault(); if (text.trim() !== '') run.mutate(); }}>
+      <h2 className="m-0">{t('app.check.ltitle')}</h2>
+      <p className="m-0 text-ink-muted">{fill(t('app.check.lhint'), ctx.maxRows)}</p>
+      <label className="grid gap-1">{t('app.check.llabel')}
+        <textarea className={`${field} min-h-48 font-mono`} value={text} spellCheck={false} onChange={event => { setText(event.target.value); setFileName(''); }}
+          onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void readFile(event.dataTransfer.files[0]); }} />
+      </label>
+      <label className="grid gap-1">{t('app.check.lfile')}
+        <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" className={field}
+          onChange={event => { void readFile(event.target.files?.[0]); event.target.value = ''; }} />
+      </label>
+      {fileName && <p className="m-0 text-ink-muted">{fill(t('app.check.file.read'), fileName)}</p>}
+      <span><ActionButton kind="text" action={{ label: t('app.check.lsample'), run: () => { void useSample(); } }} /></span>
+      <label className="grid gap-1">{t('app.check.field.type')}
+        <select className={field} value={productType ?? ctx.productType} onChange={event => setProductType(event.target.value)}>
+          {ctx.productTypes.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1">{t('app.check.field.marketplace')}
+        <select className={field} value={marketplace || ctx.marketplace} onChange={event => setMarketplace(event.target.value)}>
+          {ctx.marketplaces.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+        </select>
+      </label>
+      {problem && <p className="m-0 text-danger" role="alert">{t(errorKeys[problem] ?? 'app.check.error.other')}</p>}
+      <div><button type="submit" className="primary" data-primary="true" disabled={text.trim() === '' || busy}>
+        {run.isPending ? t('app.check.run.busy') : t('app.check.lrun')}
+      </button></div>
+    </form>
+    <div className="min-w-0 grid content-start gap-3">
+      {notice && <Toast message={notice} dismiss={{ label: t('app.web.close'), run: () => setNotice('') }} />}
+      {scan
+        ? <>
+          <p className="m-0" role="status">{fill(t('app.check.lcounts'), rows.filter(row => row.level === 'BLOCKED').length, rows.filter(row => row.level === 'WARNING').length,
+            rows.filter(row => row.level === 'READY').length, rows.filter(row => row.level !== 'BLOCKED' && row.level !== 'WARNING' && row.level !== 'READY').length)}</p>
+          {scan.estimate.findings > 0 && <p className="m-0 text-ink-muted">{fill(t('app.check.lestimate'), scan.estimate.findings, scan.estimate.minutes)}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            {certain && <ActionButton action={{ label: t('app.check.lfixall'), run: () => fixAll.mutate() }} />}
+            {stored && <ActionButton action={{ label: t('app.check.lexport.clean'), run: () => { void save('csv', 'clean'); } }} />}
+            {stored && <ActionButton action={{ label: t('app.check.lexport.held'), run: () => { void save('csv', 'held'); } }} />}
+          </div>
+          {!stored && <p className="m-0 text-ink-muted">{t('app.check.lfixall.note')}</p>}
+          <ul className="m-0 grid list-none gap-2 p-0">{rows.map(row => <li key={row.index} className="rounded-md border border-border">
+            <button type="button" className="flex w-full flex-wrap justify-between gap-2 p-3 text-left" aria-expanded={open === row.index}
+              onClick={() => setOpen(open === row.index ? null : row.index)}>
+              <span>{fill(t('app.check.lrow'), row.line)}</span>
+              <span>{levelWord(row.level, t)}{row.findings.length > 0 && ` · ${fill(t('app.check.lfindings'), row.findings.length)}`}</span>
+            </button>
+            {open === row.index && detail(row)}
+          </li>)}</ul>
+        </>
+        : <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4"><h2>{t('app.check.waiting')}</h2><p>{t('app.check.lwaiting.detail')}</p></section>}
+    </div>
+  </div>;
+}

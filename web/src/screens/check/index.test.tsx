@@ -137,11 +137,7 @@ test('a refusal with a code shows the sentence for that code, not a generic fail
   expect((await screen.findByRole('alert')).textContent).toBe('app.check.error.daily');
 });
 
-test('the tab "Listing" is the placeholder with the way to the classic check; a feature that is off says so', async () => {
-  serve(context());
-  show('/check');
-  expect(await screen.findByRole('link', { name: 'app.check.listing.open' })).toBeTruthy();
-  cleanup();
+test('a feature that is off says so', async () => {
   serve(context({ state: 'DISABLED' }));
   show('/check/keywords');
   expect(await screen.findByText('app.check.state.disabled')).toBeTruthy();
