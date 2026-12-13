@@ -160,6 +160,7 @@
       "assign" : false,
       "export" : true,
       "copy" : true,
+      "fix" : true,
       "assignees" : [ ]
     },
     "links" : {

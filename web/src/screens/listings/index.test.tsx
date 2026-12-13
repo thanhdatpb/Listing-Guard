@@ -23,7 +23,7 @@ const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
     issues: [{ code: 'all', label: 'Mọi vấn đề' }] },
   rows: [row('1'), row('2', { issue: { code: 'FEEDBACK', label: 'Có góp ý', severity: 'FEEDBACK' }, moreIssues: 0 })],
   page: { number: 1, size: 50, totalItems: 2, totalPages: 1 },
-  bulk: { send: true, assign: false, export: true, copy: true, assignees: [] },
+  bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [] },
   links: { create: '/app/listings/new', importFile: '/console/workspace/import', export: '/console/workspace/families/export', sheet: '/app-api/listings/export' },
   empty: { code: 'NONE' },
   ...extra,

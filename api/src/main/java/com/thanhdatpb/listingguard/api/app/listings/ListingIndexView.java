@@ -56,7 +56,7 @@ public record ListingIndexView(String project, Header header, Strip strip, Strin
     }
 
     /** What the person may do with the sets they choose; a button the person may not use is not here, one that needs something first still answers. */
-    public record Bulk(boolean send, boolean assign, boolean export, boolean copy, List<Option> assignees) {
+    public record Bulk(boolean send, boolean assign, boolean export, boolean copy, boolean fix, List<Option> assignees) {
     }
 
     /** Where the buttons lead. {@code sheet} answers the rows of the filter as text ({@code ?format=tsv} or {@code csv}); {@code export} takes {@code member=id}. */

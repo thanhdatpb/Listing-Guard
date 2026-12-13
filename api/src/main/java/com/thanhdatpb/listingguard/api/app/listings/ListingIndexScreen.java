@@ -505,7 +505,8 @@ public class ListingIndexScreen {
                 : List.of();
         boolean export = access.projects() != null && access.projects().canAnywhere(actor, Operation.EXPORT);
         boolean copy = access.projects() != null && access.projects().canAnywhere(actor, Operation.IMPORT);
-        return new Bulk(send, assign, export, copy, assignees);
+        boolean fix = work != null && loaded.projectIds.stream().anyMatch(project -> work.mayFix(actor, project, true));
+        return new Bulk(send, assign, export, copy, fix, assignees);
     }
 
     private Links links(Viewer viewer, Loaded loaded) {

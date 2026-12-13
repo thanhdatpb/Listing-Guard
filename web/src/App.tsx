@@ -18,6 +18,10 @@ const ListingCreate = lazy(() => import('./screens/listing/create'));
 const ListingClone = lazy(() => import('./screens/listing/clone'));
 const ListingHistory = lazy(() => import('./screens/listing/versions'));
 const ListingImages = lazy(() => import('./screens/listing/images'));
+const BulkFixChoose = lazy(() => import('./screens/bulk-fix/form'));
+const BulkFixPreview = lazy(() => import('./screens/bulk-fix/preview'));
+const BulkFixRuns = lazy(() => import('./screens/bulk-fix/runs').then(module => ({ default: module.Runs })));
+const BulkFixRun = lazy(() => import('./screens/bulk-fix/runs').then(module => ({ default: module.Run })));
 const Trademark = lazy(() => import('./screens/trademark'));
 const Check = lazy(() => import('./screens/check'));
 const Import = lazy(() => import('./screens/import'));
@@ -144,11 +148,13 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const reviewing = !!nav.screens?.REVIEW && (pathname === '/review' || !!set);
   const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
   // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
-  const listing = screen && /^\/listings\/(?!new$|clone$)([^/]+)$/.exec(pathname)?.[1];
+  const listing = screen && /^\/listings\/(?!new$|clone$|bulk-fix$)([^/]+)$/.exec(pathname)?.[1];
   // the Customize rows of a set and adding children to it are pages of the set, under its address
   const children = screen && /^\/listings\/([^/]+)\/(customize|add-children|history|images)$/.exec(pathname)?.[1];
   // a new listing and a clone are pages of the list too
   const making = !!screen && /^\/listings\/(new|clone)$/.test(pathname);
+  // the bulk fix: its choice, its preview and its runs are pages of the list too
+  const fixing = !!screen && /^\/listings\/bulk-fix(\/.*)?$/.test(pathname);
   const pages = groups.flatMap(group => group.tabs ?? [])
     .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
   // to the bar of the actions of the selection when there is one, else to the screen's one primary button
@@ -245,8 +251,14 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               <Route path="/listings/new" element={<ListingCreate t={t} csrf={frame.csrfToken} />} />
               <Route path="/listings/clone" element={<ListingClone t={t} csrf={frame.csrfToken} />} />
             </Routes>}
+            {fixing && <Routes>
+              <Route path="/listings/bulk-fix" element={<BulkFixChoose t={t} csrf={frame.csrfToken} />} />
+              <Route path="/listings/bulk-fix/preview/:token" element={<BulkFixPreview key={pathname} t={t} csrf={frame.csrfToken} />} />
+              <Route path="/listings/bulk-fix/runs" element={<BulkFixRuns t={t} />} />
+              <Route path="/listings/bulk-fix/runs/:id" element={<BulkFixRun key={pathname} t={t} csrf={frame.csrfToken} />} />
+            </Routes>}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!Screen && !reviewing && !listing && !children && !making && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
+            {!Screen && !reviewing && !listing && !children && !making && !fixing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
           </Suspense>

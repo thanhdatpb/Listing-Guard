@@ -328,7 +328,7 @@ public class TrademarkScreen {
             return null;
         }
         String key = first.watchlistEntry() != null ? "W:" + first.watchlistEntry() : "C:" + labelOf(first).toLowerCase(Locale.ROOT);
-        String href = "/console/workspace/queue/bulk?project=" + first.projectId() + "&kind=MARK&key=" + URLEncoder.encode(key, StandardCharsets.UTF_8)
+        String href = "/app/listings/bulk-fix?project=" + first.projectId() + "&kind=MARK&key=" + URLEncoder.encode(key, StandardCharsets.UTF_8)
                 + "&scope=" + (own ? "mine" : "all");
         return new Fix(messages.get(locale, "app.trademark.fix", rows), href, rows);
     }
