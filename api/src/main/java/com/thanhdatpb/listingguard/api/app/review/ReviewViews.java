@@ -123,4 +123,17 @@ public final class ReviewViews {
     @Schema(name = "ReviewPreference")
     public record Preference(boolean email, boolean digest) {
     }
+
+    /**
+     * Where the review of a set stands, for the page of a listing of the person who sends it: the comments written about it with their answers, and the two things
+     * the sender may do, take it back (while it waits) and send it again (after changes were asked for). {@code reviewHref} leads to the page of the reviewers, for a
+     * person who reviews too.
+     */
+    @Schema(name = "ReviewPanel")
+    public record Panel(UUID id, String statusCode, boolean waiting, boolean sentBack, int rowsNew, int rowsChanged, boolean canSend, boolean resend,
+                        boolean canTakeBack, String reviewHref, String sentBy, String sentAt, List<Comment> comments, int open, boolean mayComment) {
+        public Panel {
+            comments = List.copyOf(comments);
+        }
+    }
 }

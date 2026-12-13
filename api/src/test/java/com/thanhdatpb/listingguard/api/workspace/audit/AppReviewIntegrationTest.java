@@ -133,6 +133,29 @@ class AppReviewIntegrationTest extends ReviewBase {
     }
 
     @Test
+    void theSenderSeesTheReviewOfTheSetAndTakesItBack() throws Exception {
+        Set_ s = cleanSet(2);
+        UUID round = sent(s).id();
+        JsonNode panel = data(s.w().seller(), get(path(s) + "/panel"));
+        assertThat(panel.path("waiting").asBoolean()).isTrue();
+        assertThat(panel.path("canTakeBack").asBoolean()).isTrue();
+        assertThat(panel.path("sentBack").asBoolean()).isFalse();
+        refused(s.w().outsider(), get(path(s) + "/panel"), 404, null);
+        refused(s.w().outsider(), send(path(s) + "/withdraw", map()), 404, null);
+
+        data(s.w().reviewer(), send(path(s) + "/comments", map("listing", s.child(1).id(), "column", "item_name", "body", "Name the size")));
+        JsonNode seen = data(s.w().seller(), get(path(s) + "/panel"));
+        assertThat(seen.path("comments")).hasSize(1);
+        assertThat(seen.path("open").asInt()).isEqualTo(1);
+
+        JsonNode said = data(s.w().seller(), send(path(s) + "/withdraw", map()));
+        assertThat(said.path("message").asText()).isNotBlank();
+        assertThat(statusesOf(s)).containsOnly("DRAFT");
+        assertThat(data(s.w().seller(), get(path(s) + "/panel")).path("waiting").asBoolean()).isFalse();
+        assertThat(round).isNotNull();
+    }
+
+    @Test
     void aRowThatChangedAfterThePageWasReadIsA409AndNothingIsApproved() throws Exception {
         Set_ s = cleanSet(2);
         UUID round = sent(s).id();

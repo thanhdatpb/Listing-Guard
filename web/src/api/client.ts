@@ -40,6 +40,7 @@ export type BulkFixApplied = components['schemas']['BulkFixApplied'];
 export type BulkFixImpact = components['schemas']['BulkFixImpact'];
 export type BulkFixRuns = components['schemas']['BulkFixRuns'];
 export type BulkFixRun = components['schemas']['BulkFixRun'];
+export type ReviewPanel = components['schemas']['ReviewPanel'];
 export type ListingImages = components['schemas']['ListingImages'];
 export type ListingImageAnswer = components['schemas']['ListingImageAnswer'];
 export type TrademarkData = components['schemas']['TrademarkData'];

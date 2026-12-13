@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/review/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewWithdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/review/{id}/sentences": {
         parameters: {
             query?: never;
@@ -62,6 +78,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["reviewSentence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/review/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reviewResend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1284,6 +1316,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/review/{id}/panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewPanel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/review/notices": {
         parameters: {
             query?: never;
@@ -1915,12 +1963,6 @@ export interface components {
             href: string;
             current: boolean;
         };
-        ReviewSentence: {
-            /** Format: uuid */
-            id: string;
-            body: string;
-            delete: boolean;
-        };
         AppResponseReviewSaid: {
             data: components["schemas"]["ReviewSaid"];
             meta: components["schemas"]["Meta"];
@@ -1928,6 +1970,12 @@ export interface components {
         ReviewSaid: {
             message: string;
             problem: string;
+        };
+        ReviewSentence: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            delete: boolean;
         };
         ReviewNewComment: {
             /** Format: uuid */
@@ -3417,6 +3465,31 @@ export interface components {
             nextSet: string;
             setHref: string;
         };
+        AppResponseReviewPanel: {
+            data: components["schemas"]["ReviewPanel"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReviewPanel: {
+            /** Format: uuid */
+            id: string;
+            statusCode: string;
+            waiting: boolean;
+            sentBack: boolean;
+            /** Format: int32 */
+            rowsNew: number;
+            /** Format: int32 */
+            rowsChanged: number;
+            canSend: boolean;
+            resend: boolean;
+            canTakeBack: boolean;
+            reviewHref: string;
+            sentBy: string;
+            sentAt: string;
+            comments: components["schemas"]["ReviewComment"][];
+            /** Format: int32 */
+            open: number;
+            mayComment: boolean;
+        };
         AppResponseReviewNotices: {
             data: components["schemas"]["ReviewNotices"];
             meta: components["schemas"]["Meta"];
@@ -4629,6 +4702,28 @@ export interface operations {
             };
         };
     };
+    reviewWithdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
     reviewSentence: {
         parameters: {
             query?: never;
@@ -4643,6 +4738,28 @@ export interface operations {
                 "application/json": components["schemas"]["ReviewSentence"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    reviewResend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -6647,6 +6764,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseReviewSet"];
+                };
+            };
+        };
+    };
+    reviewPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReviewPanel"];
                 };
             };
         };

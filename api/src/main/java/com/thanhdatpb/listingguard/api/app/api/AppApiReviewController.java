@@ -70,6 +70,21 @@ class AppApiReviewController {
                 screen.set(viewer.actor(), id, row, all, from).orElseThrow(support::missing)), request);
     }
 
+    @GetMapping(path = "/{id}/panel", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ReviewViews.Panel>> reviewPanel(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id) {
+        return support.ok(run(user, request, (screen, viewer) -> screen.panel(viewer.actor(), id).orElseThrow(support::missing)), request);
+    }
+
+    @PostMapping(path = "/{id}/withdraw", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ReviewViews.Said>> reviewWithdraw(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id) {
+        return support.ok(run(user, request, (screen, viewer) -> screen.withdraw(viewer.actor(), id)), request);
+    }
+
+    @PostMapping(path = "/{id}/resend", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ReviewViews.Said>> reviewResend(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id) {
+        return support.ok(run(user, request, (screen, viewer) -> screen.resend(viewer.actor(), id)), request);
+    }
+
     @PostMapping(path = "/{id}/approve", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<ReviewViews.Decision>> reviewApprove(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                     @PathVariable UUID id, @RequestBody ReviewViews.Approval approval) {
