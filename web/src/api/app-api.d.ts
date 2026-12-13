@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/check/reaudit/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reauditRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/listings/{id}/report": {
         parameters: {
             query?: never;
@@ -1548,6 +1564,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["exportChangeDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/reaudit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reauditForm"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2639,6 +2671,74 @@ export interface components {
         ExportMarked: {
             done: boolean;
             message: string;
+        };
+        AppResponseReauditRun: {
+            data: components["schemas"]["ReauditRun"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReauditChanges: {
+            edited: components["schemas"]["ReauditListing"][];
+            added: components["schemas"]["ReauditListing"][];
+            dropped: components["schemas"]["ReauditListing"][];
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            unreadable: number;
+        };
+        ReauditListing: {
+            sku: string;
+            /** Format: int32 */
+            position: number;
+        };
+        ReauditResult: {
+            runId: string;
+            marketplace: string;
+            account: string;
+            adapter: string;
+            when: string;
+            catalogVersion: string;
+            /** Format: int64 */
+            watchlistRevision: number;
+            previousWhen: string;
+            previousCatalogVersion: string;
+            catalogVersionMissing: boolean;
+            /** Format: int32 */
+            rowsTotal: number;
+            /** Format: int32 */
+            rowsChecked: number;
+            newRisks: components["schemas"]["ReauditRisk"][];
+            knownRisks: components["schemas"]["ReauditRisk"][];
+            weakMatches: components["schemas"]["ReauditRisk"][];
+            changes: components["schemas"]["ReauditChanges"];
+            skipped: components["schemas"]["ReauditSkipped"][];
+            notes: string[];
+            disclaimer: string;
+            csvHref: string;
+        };
+        ReauditRisk: {
+            /** Format: int32 */
+            line: number;
+            sku: string;
+            pack: string;
+            ruleId: string;
+            source: string;
+            field: string;
+            mark: string;
+            level: string;
+            levelLabel: string;
+            message: string;
+            suggestion: string;
+            fresh: boolean;
+        };
+        ReauditRun: {
+            problem: string;
+            result: components["schemas"]["ReauditResult"];
+        };
+        ReauditSkipped: {
+            /** Format: int32 */
+            line: number;
+            sku: string;
+            reason: string;
         };
         QuickCheckListingReportRequest: {
             /** Format: int32 */
@@ -4000,6 +4100,50 @@ export interface components {
             parent: boolean;
             kind: string;
             fields: components["schemas"]["ExportDiffField"][];
+        };
+        AppResponseReauditForm: {
+            data: components["schemas"]["ReauditForm"];
+            meta: components["schemas"]["Meta"];
+        };
+        ReauditForm: {
+            marketplaces: components["schemas"]["ReauditOption"][];
+            marketplace: string;
+            account: string;
+            labels: string[];
+            recent: components["schemas"]["ReauditRunLine"][];
+            notice: components["schemas"]["ReauditNotice"];
+            /** Format: int32 */
+            maxRows: number;
+            /** Format: int64 */
+            maxBytes: number;
+        };
+        ReauditNotice: {
+            catalogVersion: string;
+            stale: components["schemas"]["ReauditStale"][];
+            /** Format: int32 */
+            more: number;
+        };
+        ReauditOption: {
+            code: string;
+            label: string;
+        };
+        ReauditRunLine: {
+            when: string;
+            marketplace: string;
+            account: string;
+            catalog: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            findings: number;
+            /** Format: int32 */
+            fresh: number;
+        };
+        ReauditStale: {
+            marketplace: string;
+            account: string;
+            when: string;
+            catalog: string;
         };
         AppResponseQuickCheckListingContext: {
             data: components["schemas"]["QuickCheckListingContext"];
@@ -5528,6 +5672,36 @@ export interface operations {
             };
         };
     };
+    reauditRun: {
+        parameters: {
+            query?: {
+                marketplace?: string;
+                account?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReauditRun"];
+                };
+            };
+        };
+    };
     report_1: {
         parameters: {
             query?: never;
@@ -6791,6 +6965,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseExportDiff"];
+                };
+            };
+        };
+    };
+    reauditForm: {
+        parameters: {
+            query?: {
+                marketplace?: string;
+                account?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseReauditForm"];
                 };
             };
         };
