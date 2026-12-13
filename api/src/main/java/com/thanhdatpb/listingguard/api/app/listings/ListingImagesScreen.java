@@ -1,0 +1,171 @@
+package com.thanhdatpb.listingguard.api.app.listings;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Image;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ImageAnswer;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.assets.AssetProperties;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Asset;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.AssetException;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Content;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Kind;
+import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * "Ảnh" of a listing (ADR-094, step 7e): the mockups and designs kept with it, adding one and removing one. Every rule is the Console's, which this replaces
+ * ({@link ListingAssets}): who may see the listing may look, who may edit it adds and removes, a picture is judged by what it contains and not by its name, and
+ * a listing keeps a bounded number of them. A refusal a person can act on is an answer; a listing or a picture they may not see is a 404 and one they may not
+ * change a 403. The page needs {@code listing-guard.workspace.assets.enabled}: without it every call is a 404.
+ */
+@Service
+@ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.families.enabled:false} && ${listing-guard.workspace.listing-page.enabled:false}")
+public class ListingImagesScreen {
+
+    private final ListingPageScreen pages;
+    private final ObjectProvider<ListingAssets> assets;
+    private final ObjectProvider<AssetProperties> properties;
+    private final WorkspaceAccess access;
+    private final ConsoleMessages messages;
+
+    ListingImagesScreen(ListingPageScreen pages, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties, WorkspaceAccess access,
+                        ConsoleMessages messages) {
+        this.pages = pages;
+        this.assets = assets;
+        this.properties = properties;
+        this.access = access;
+        this.messages = messages;
+    }
+
+    /** Whether the pictures of listings are kept at all: the page shows the way in only then. */
+    public boolean available() {
+        return assets.getIfAvailable() != null;
+    }
+
+    private ListingAssets service() {
+        ListingAssets found = assets.getIfAvailable();
+        if (found == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return found;
+    }
+
+    private static long megabytes() {
+        return UploadedImage.MAX_BYTES / (1024 * 1024);
+    }
+
+    private static long megapixels() {
+        return UploadedImage.MAX_PIXELS / 1_000_000;
+    }
+
+    private boolean canEdit(Actor actor, Listing listing) {
+        return access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
+    }
+
+    /** The pictures of the listing; empty for a listing the person may not see. */
+    public Optional<Images> read(Viewer viewer, UUID id) {
+        ListingAssets service = service();
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Actor actor = found.get().actor();
+        Listing listing = found.get().listing();
+        List<Asset> kept = service.list(actor, listing.id());
+        int max = properties.getObject().maxPerListing();
+        boolean edit = canEdit(actor, listing);
+        return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(),
+                kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
+                        asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024))).toList()));
+    }
+
+    /** The bytes of one picture of a listing the person sees; empty when there is no such picture. */
+    public Optional<Content> file(Viewer viewer, UUID id, UUID assetId) {
+        ListingAssets service = service();
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        return service.read(found.get().actor(), found.get().listing(), assetId);
+    }
+
+    /**
+     * Keeps a picture with the listing. {@code size} is the size the request says, asked before the bytes are read into memory; {@code bytes} is null when the
+     * file could not be read.
+     */
+    public Optional<ImageAnswer> add(Viewer viewer, UUID id, String kind, long size, byte[] bytes) {
+        ListingAssets service = service();
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Kind chosen;
+        try {
+            chosen = Kind.valueOf(kind == null ? "MOCKUP" : kind.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        Actor actor = found.get().actor();
+        if (!canEdit(actor, found.get().listing())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (bytes == null || size <= 0) {
+            return Optional.of(refused("empty"));
+        }
+        if (size > UploadedImage.MAX_BYTES) {
+            return Optional.of(refused("too-large"));
+        }
+        try {
+            service.add(actor, found.get().listing().id(), chosen, bytes);
+        } catch (AssetException e) {
+            return Optional.of(switch (e.reason()) {
+                case NOT_FOUND -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                case FORBIDDEN -> throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+                case NOT_A_PICTURE -> refused("unsupported");
+                case TOO_MANY -> refused("limit-reached");
+                case BUSY -> refused("busy");
+            });
+        }
+        return Optional.of(new ImageAnswer("DONE", messages.get("workspace.asset.uploaded")));
+    }
+
+    /** Removes one picture. */
+    public Optional<ImageAnswer> remove(Viewer viewer, UUID id, UUID assetId) {
+        ListingAssets service = service();
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!canEdit(found.get().actor(), found.get().listing())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        try {
+            if (!service.remove(found.get().actor(), found.get().listing().id(), assetId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+        } catch (AssetException e) {
+            throw new ResponseStatusException(e.reason() == AssetException.Reason.FORBIDDEN ? HttpStatus.FORBIDDEN : HttpStatus.NOT_FOUND);
+        }
+        return Optional.of(new ImageAnswer("DONE", messages.get("workspace.asset.deleted")));
+    }
+
+    private ImageAnswer refused(String reason) {
+        return new ImageAnswer("REJECTED", messages.get("workspace.asset.error." + reason, Long.toString(megabytes()), Long.toString(megapixels()),
+                Integer.toString(properties.getObject().maxPerListing())));
+    }
+}

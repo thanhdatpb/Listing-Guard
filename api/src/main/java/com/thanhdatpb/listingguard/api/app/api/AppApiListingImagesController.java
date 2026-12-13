@@ -1,0 +1,97 @@
+package com.thanhdatpb.listingguard.api.app.api;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesScreen;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView;
+import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
+import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * The pictures of a listing (ADR-094, step 7e): the list, the picture itself, the upload and the removal. Without {@code listing-guard.workspace.assets.enabled}
+ * every path is a 404. A picture is served by the application, {@code no-store}, with the type found in its bytes and {@code nosniff}; the name of an uploaded
+ * file is never read, kept or logged. Internal like the rest of {@code /app-api}.
+ */
+@RestController
+@RequestMapping("/app-api/listings")
+@AppNavEnabled
+class AppApiListingImagesController {
+
+    private final AppApiSupport support;
+    private final ObjectProvider<ListingImagesScreen> screens;
+
+    AppApiListingImagesController(AppApiSupport support, ObjectProvider<ListingImagesScreen> screens) {
+        this.support = support;
+        this.screens = screens;
+    }
+
+    @GetMapping(path = "/{id}/images", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.Images>> readListingImages(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                            @PathVariable UUID id) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().read(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    @GetMapping(path = "/{id}/images/{assetId}/file")
+    ResponseEntity<byte[]> readListingImage(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id,
+                                            @PathVariable UUID assetId) {
+        Viewer viewer = support.viewer(user, request);
+        ListingAssets.Content content = screen().file(viewer, id, assetId).orElseThrow(support::missing);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(content.mime()))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .body(content.bytes());
+    }
+
+    @PostMapping(path = "/{id}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> addListingImage(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                               @PathVariable UUID id, @RequestParam(name = "file", required = false) MultipartFile file,
+                                                                               @RequestParam(name = "kind", defaultValue = "MOCKUP") String kind) {
+        Viewer viewer = support.viewer(user, request);
+        long size = file == null ? 0 : file.getSize();
+        byte[] bytes = null;
+        // the size is asked before the bytes are read into memory
+        if (file != null && !file.isEmpty() && size <= UploadedImage.MAX_BYTES) {
+            try {
+                bytes = file.getBytes();
+            } catch (IOException e) {
+                bytes = null;
+            }
+        }
+        return support.ok(screen().add(viewer, id, kind, size, bytes).orElseThrow(support::missing), request);
+    }
+
+    @PostMapping(path = "/{id}/images/{assetId}/delete", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> removeListingImage(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                  @PathVariable UUID id, @PathVariable UUID assetId) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().remove(viewer, id, assetId).orElseThrow(support::missing), request);
+    }
+
+    private ListingImagesScreen screen() {
+        ListingImagesScreen screen = screens.getIfAvailable();
+        if (screen == null) {
+            throw support.missing();
+        }
+        return screen;
+    }
+}

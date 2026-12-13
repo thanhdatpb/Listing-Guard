@@ -27,7 +27,7 @@ const page = (extra: object = {}) => ({
     row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), rules: ['r1'], cells: [cell('v.c1.item_name', 'Plain mug red', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
-  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false }, focus: null,
+  can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false, images: false }, focus: null,
   links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], ...extra,
 });
 const findings = (extra: object = {}) => ({
@@ -117,7 +117,7 @@ it('tells a person who may not see the listing, without the listing', async () =
   expect(screen.queryByRole('table')).toBeNull();
 });
 
-const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true, customize: false, add: false, stop: false } };
+const mine = { can: { edit: true, status: true, owner: false, openGate: false, copy: true, export: true, check: true, customize: false, add: false, stop: false, images: false } };
 const typeInto = (name: string | RegExp, text: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
 const posted = (fetcher: ReturnType<typeof show>['fetcher'], action: string) => {
   const call = fetcher.mock.calls.find(entry => String(entry[0]).endsWith('/' + action));

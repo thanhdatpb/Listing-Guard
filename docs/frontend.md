@@ -99,8 +99,14 @@ hoặc cho các biến thể đã chọn; không có `apply` thì chỉ trả `C
 khóa của tài khoản và chỉ ghi đúng số biến thể người dùng đã thấy) và `POST /stop` (ngừng hoặc bỏ ngừng các biến thể đã chọn, không xóa gì). Trang của bộ có thêm `can.customize`,
 `can.add`, `can.stop`, `head.pending` (số dòng chưa xuất), `rows[].added` và `rows[].stopped`; Tùy biến và Thêm biến thể là hai route lazy riêng
 (`/app/listings/{id}/customize`, `/app/listings/{id}/add-children`, mỗi route khoảng 2 KB gzip), nên shell và Listing không nặng thêm đáng kể. Quyền, khóa, review và
-việc đưa cả bộ về bản nháp khi thêm biến thể là của `FamilyVariations` và `FamilyCustomize`, giữ nguyên như Console. Chưa chuyển: lịch sử, ảnh, tạo mới,
-nhân bản, sửa hàng loạt, thanh hàng loạt trên danh sách, phím j/k; trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
+việc đưa cả bộ về bản nháp khi thêm biến thể là của `FamilyVariations` và `FamilyCustomize`, giữ nguyên như Console. Bước 7e thêm **lịch sử và ảnh**.
+`ListingHistoryScreen`: `GET /app-api/listings/{id}/history?from&to&save` trả các bản của listing đứng riêng (loại thay đổi, trạng thái, người, lúc, bản hiện tại; hai bản được
+so sánh từng cột theo mẫu, một bản không còn giữ thì `unknown` chứ không lỗi) hoặc các lần lưu của một bộ (mở một lần lưu để đọc nó đã ghi gì vào từng con), và
+`POST /restore` đặt một bản về thành bản mới, không ghi đè; trang đã đổi sau khi mở thì trả `CONFLICT` và không ghi gì, người chỉ xem được thì 403, bộ không có restore (404).
+`ListingImagesScreen`: `GET /images`, `GET /images/{asset}/file` (do ứng dụng phát, `no-store`, `nosniff`, kiểu lấy từ nội dung), `POST /images` (multipart, tên tệp không bao giờ được đọc
+hay giữ) và `POST /images/{asset}/delete`; chỉ có khi `listing-guard.workspace.assets.enabled` bật, trang báo bằng `can.images`. Hai route lazy riêng
+(`/app/listings/{id}/history`, `/app/listings/{id}/images`), nên shell và Listing không nặng thêm. Chưa chuyển: tạo mới, nhân bản, sửa hàng loạt (và liên kết "Lần chạy sửa hàng loạt" trong
+lịch sử, vì sửa hàng loạt chưa có), thanh hàng loạt trên danh sách, phím j/k; trang có một liên kết tạm "Sửa trong bản Console" (`links.classic`), bỏ ở bước 8.
 
 ## Màn Trademark và Kiểm nhanh
 

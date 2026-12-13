@@ -1,0 +1,190 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import HistoryScreen from './versions';
+import ImagesScreen from './images';
+
+const t = (key: string) => key;
+const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status, headers: { 'Content-Type': 'application/json' } });
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{location.pathname + location.search + '|' + ((location.state as { notice?: string } | null)?.notice ?? '')}</output>;
+}
+
+function show(element: ReactElement, path: string, answer: (path: string, init?: RequestInit) => Response) {
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => answer(String(input), init));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/listings/:id/history" element={element} />
+      <Route path="/listings/:id/images" element={element} />
+      <Route path="/listings/:id" element={<p>the listing</p>} />
+    </Routes><Where /></MemoryRouter></QueryClientProvider>) };
+}
+
+const posted = (fetcher: ReturnType<typeof show>['fetcher'], ending: string) =>
+  fetcher.mock.calls.filter(entry => String(entry[0]).endsWith(ending) && (entry[1] as RequestInit | undefined)?.method === 'POST').at(-1);
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+// ---------------------------------------------------------------- history of a listing
+
+const version = (number: number, current = false, restorable = true) => ({ version: number, kind: 'Edit', status: 'Draft', by: 'seller@example.test', when: '01/12/2026 10:00', current, restorable });
+const single = (extra: object = {}) => ({
+  id: 'l', kind: 'SINGLE', sku: 'ETSY-1', keep: 50, current: 3, canRestore: true, versions: [version(3, true, false), version(2), version(1)], from: 2, to: 3,
+  compare: false, unknown: false, changes: [], saves: [], open: null, children: [], ...extra,
+});
+
+it('lists the versions of a listing, marks the current one and compares two of them', async () => {
+  const { fetcher, container } = show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history', () => json(single()));
+  expect(await screen.findByRole('heading', { level: 1, name: 'app.history.heading' })).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+  // the current version cannot be restored
+  expect(screen.getAllByRole('button', { name: 'app.history.restore.aria' })).toHaveLength(2);
+  expect(screen.getByText('app.history.current')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'app.history.compare' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('?from=2&to=3'));
+  await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/history?from=2&to=3'))).toBe(true));
+});
+
+it('shows what differs between two versions, and says when a version is no longer kept', async () => {
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history?from=1&to=3', () => json(single({
+    compare: true, from: 1, to: 3, changes: [{ header: 'title', target: 'Title', before: 'Blue mug', after: null }],
+  })));
+  expect(await screen.findByText('Blue mug')).toBeDefined();
+  // a cell that was empty is said, not left blank
+  expect(screen.getByText('app.history.empty.value')).toBeDefined();
+  cleanup();
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history?from=99', () => json(single({ unknown: true })));
+  expect(await screen.findByRole('alert')).toBeDefined();
+  expect(screen.getByText('app.history.unknown')).toBeDefined();
+});
+
+it('puts a version back as a new one and goes to the listing with what the server said', async () => {
+  const { fetcher } = show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history', (path, init) => init?.method === 'POST'
+    ? json({ outcome: 'DONE', notice: 'Restored as a new version.' }) : json(single()));
+  fireEvent.click((await screen.findAllByRole('button', { name: 'app.history.restore.aria' }))[1]);
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/listings/l|Restored as a new version.'));
+  const call = posted(fetcher, '/restore');
+  expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ version: 1, expected: 3 });
+  expect(new Headers((call?.[1] as RequestInit).headers).get('X-XSRF-TOKEN')).toBe('token');
+});
+
+it('stays on the history and says so when somebody saved meanwhile', async () => {
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history', (path, init) => init?.method === 'POST'
+    ? json({ outcome: 'CONFLICT', notice: 'Somebody saved this listing meanwhile.' }) : json(single()));
+  fireEvent.click((await screen.findAllByRole('button', { name: 'app.history.restore.aria' }))[0]);
+  expect((await screen.findByRole('alert')).textContent).toBe('Somebody saved this listing meanwhile.');
+  expect(screen.getByTestId('where').textContent).toBe('/listings/l/history|');
+});
+
+it('offers no restore to a person who may not change the listing', async () => {
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history', () => json(single({ canRestore: false, versions: [version(3, true, false), version(2, false, false)] })));
+  await screen.findByRole('table');
+  expect(screen.queryByRole('button', { name: 'app.history.restore.aria' })).toBeNull();
+});
+
+it('says the listing is not there for a listing the person may not see', async () => {
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/l/history', () => json({}, 404));
+  expect(await screen.findByText('app.listing.missing')).toBeDefined();
+});
+
+// ---------------------------------------------------------------- history of a set
+
+const save = (id: string, changed: number) => ({ id, kind: 'Saved', detail: null, by: 'seller@example.test', when: '01/12/2026 10:00', changed, unchanged: 2 });
+const set = (extra: object = {}) => ({
+  id: 'p', kind: 'SET', sku: 'MUG-P', keep: 50, current: 0, canRestore: false, versions: [], from: 0, to: 0, compare: false, unknown: false, changes: [],
+  saves: [save('s1', 1), save('s2', 2)], open: null, children: [], ...extra,
+});
+
+it('lists the saves of a set and opens one to read what it wrote to each child', async () => {
+  const { fetcher } = show(<HistoryScreen t={t} csrf="token" />, '/listings/p/history', (path) => json(path.includes('save=s2') ? set({
+    open: 's2', children: [
+      { id: 'c1', sku: 'MUG-P-01', kind: 'Edit', status: 'Draft', gone: false, changes: [{ header: 'item_name', target: 'Title', before: 'Old', after: 'New name' }] },
+      { id: 'c2', sku: 'MUG-P-02', kind: 'Edit', status: null, gone: true, changes: [] },
+    ],
+  }) : set()));
+  expect(await screen.findAllByRole('button', { name: 'app.history.open' })).toHaveLength(2);
+  fireEvent.click(screen.getAllByRole('button', { name: 'app.history.open' })[1]);
+  expect(await screen.findByText('New name')).toBeDefined();
+  expect(screen.getByText('app.history.set.gone.child')).toBeDefined();
+  expect(screen.getByTestId('where').textContent).toContain('?save=s2');
+  expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/history?save=s2'))).toBe(true);
+});
+
+it('says there are no saves yet for a set that was never saved', async () => {
+  show(<HistoryScreen t={t} csrf="token" />, '/listings/p/history', () => json(set({ saves: [] })));
+  expect(await screen.findByText('app.history.set.empty.title')).toBeDefined();
+});
+
+// ---------------------------------------------------------------- images
+
+const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1 });
+const images = (extra: object = {}) => ({ id: 'l', sku: 'ETSY-1', canEdit: true, canAdd: true, max: 2, maxMegabytes: 10, maxMegapixels: 25, items: [image('a1', 'DESIGN')], ...extra });
+
+it('lists the pictures of a listing and shows each one from the server', async () => {
+  const { container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images()));
+  expect(await screen.findByRole('heading', { level: 1, name: 'app.images.heading' })).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+  const shown = screen.getByRole('img', { name: 'app.images.alt' });
+  expect(shown.getAttribute('src')).toBe('/app-api/listings/l/images/a1/file');
+  expect(screen.getByText('Design')).toBeDefined();
+});
+
+it('sends the chosen file to the server and reads the list again', async () => {
+  let items = [image('a1', 'DESIGN')];
+  const { fetcher, container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', (path, init) => {
+    if (init?.method !== 'POST') return json(images({ items }));
+    items = [...items, image('a2', 'MOCKUP')];
+    return json({ outcome: 'DONE', notice: 'The image was added.' });
+  });
+  await screen.findByRole('table');
+  const file = new File([new Uint8Array([137, 80, 78, 71])], 'mine.png', { type: 'image/png' });
+  fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
+  expect(await screen.findByText('The image was added.')).toBeDefined();
+  const call = posted(fetcher, '/images');
+  const body = (call?.[1] as RequestInit).body as FormData;
+  expect(body.get('kind')).toBe('MOCKUP');
+  expect((body.get('file') as File).size).toBe(4);
+  expect(new Headers((call?.[1] as RequestInit).headers).get('X-XSRF-TOKEN')).toBe('token');
+  await waitFor(() => expect(screen.getAllByRole('img', { name: 'app.images.alt' })).toHaveLength(2));
+});
+
+it('asks for a file before it sends anything, and says what the server refused', async () => {
+  const { fetcher, container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', (path, init) => init?.method === 'POST'
+    ? json({ outcome: 'REJECTED', notice: 'Only a readable PNG or JPEG is accepted.' }) : json(images()));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('app.images.pick');
+  expect(posted(fetcher, '/images')).toBeUndefined();
+  fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Only a readable PNG or JPEG is accepted.'));
+});
+
+it('removes a picture only after a second click', async () => {
+  const { fetcher } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', (path, init) => init?.method === 'POST'
+    ? json({ outcome: 'DONE', notice: 'The image was removed.' }) : json(images()));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.images.delete.aria' }));
+  expect(posted(fetcher, '/delete')).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.delete.confirm' }));
+  expect(await screen.findByText('The image was removed.')).toBeDefined();
+  expect(String(posted(fetcher, '/delete')?.[0])).toBe('/app-api/listings/l/images/a1/delete');
+});
+
+it('offers neither the upload nor the removal to a person who may only look, and says when the listing is full', async () => {
+  show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ canEdit: false, canAdd: false })));
+  await screen.findByRole('table');
+  expect(screen.queryByRole('button', { name: 'app.images.upload.submit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'app.images.delete.aria' })).toBeNull();
+  expect(screen.getByText('app.images.readonly')).toBeDefined();
+  cleanup();
+  show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ canAdd: false })));
+  expect(await screen.findByText('app.images.full')).toBeDefined();
+});

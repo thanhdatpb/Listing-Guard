@@ -334,6 +334,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
       <div className="files-actions">
         {page.can.add && <Link className={button} to={'/listings/' + page.id + '/add-children'}>{t('app.listing.children.open')}</Link>}
         {page.can.customize && <Link className={button} to={'/listings/' + page.id + '/customize'}>{t('app.listing.customize.open')}</Link>}
+        <Link className={button} to={'/listings/' + page.id + '/history'}>{t('app.listing.history.open')}</Link>
+        {page.can.images && <Link className={button} to={'/listings/' + page.id + '/images'}>{t('app.listing.images.open')}</Link>}
         {page.can.export && <a className={button} href={page.links.export + '?member=' + page.id}>{t('app.listing.export')}</a>}
         <a className={button} href={page.links.classic}>{t('app.listing.edit.classic')}</a>
       </div>
