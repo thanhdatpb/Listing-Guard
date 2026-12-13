@@ -131,6 +131,38 @@ public class KeywordCheckScreen {
     // ------------------------------------------------------------------ the run
 
     public Result run(Viewer viewer, String session, String data, String marketplace, String productType) {
+        return run(viewer, session, data, marketplace, productType, null, null);
+    }
+
+    /** The columns of a table in {@code data} and the ones taken when the person chose none; no column when the text is one phrase a line. */
+    public KeywordCheckView.Columns columns(Viewer viewer, String data) {
+        if (data == null || data.isBlank() || data.getBytes(StandardCharsets.UTF_8).length > INPUT_BYTES) {
+            return new KeywordCheckView.Columns(List.of(), -1, -1);
+        }
+        String first = data.lines().findFirst().orElse("");
+        if (first.indexOf(',') < 0 && first.indexOf('\t') < 0) {
+            return new KeywordCheckView.Columns(List.of(), -1, -1);
+        }
+        try {
+            PhraseInputTable table = PhraseInputTable.read(data);
+            List<Option> columns = new ArrayList<>();
+            for (int i = 0; i < table.headers().size(); i++) {
+                String header = table.headers().get(i);
+                columns.add(new Option(String.valueOf(i), header.isEmpty() ? messages.get(viewer.locale(), "app.check.column.n", i + 1) : header));
+            }
+            int phrase = table.guess(false);
+            int volume = table.guess(true);
+            return new KeywordCheckView.Columns(columns, phrase, volume == phrase ? -1 : volume);
+        } catch (DelimitedText.FormatException | IllegalArgumentException notATable) {
+            return new KeywordCheckView.Columns(List.of(), -1, -1);
+        }
+    }
+
+    /**
+     * The run with the columns the person chose ({@code null}: the ones the server guesses). A choice is read only when the text is a table; a column
+     * outside the table is a refusal, as it is in the Console.
+     */
+    public Result run(Viewer viewer, String session, String data, String marketplace, String productType, Integer phraseColumn, Integer volumeColumn) {
         if (data == null || data.isBlank()) {
             throw new Refusal(400, "empty");
         }
@@ -145,7 +177,7 @@ public class KeywordCheckScreen {
         if (type != null && !rulesets.ruleset().productClasses().types().containsKey(type)) {
             throw new Refusal(400, "type");
         }
-        List<PhraseInput> input = parse(data);
+        List<PhraseInput> input = phraseColumn == null && volumeColumn == null ? parse(data) : chosen(data, phraseColumn, volumeColumn);
         if (input.isEmpty()) {
             throw new Refusal(400, "empty");
         }
@@ -190,6 +222,22 @@ public class KeywordCheckScreen {
             }
         }
         return text.lines().map(String::strip).filter(line -> !line.isEmpty()).map(line -> new PhraseInput(line, null)).toList();
+    }
+
+    private static List<PhraseInput> chosen(String text, Integer phraseColumn, Integer volumeColumn) {
+        PhraseInputTable table;
+        try {
+            table = PhraseInputTable.read(text);
+        } catch (DelimitedText.FormatException | IllegalArgumentException notATable) {
+            throw new Refusal(400, "mapping");
+        }
+        int phrase = phraseColumn == null ? -1 : phraseColumn;
+        int volume = volumeColumn == null ? -1 : volumeColumn;
+        int size = table.headers().size();
+        if (phrase < 0 || phrase >= size || volume < -1 || volume >= size || phrase == volume) {
+            throw new Refusal(400, "mapping");
+        }
+        return table.values(phrase, volume);
     }
 
     private Set<Integer> classes(String type) {

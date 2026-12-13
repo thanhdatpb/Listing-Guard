@@ -11,7 +11,7 @@ const ID = '00000000-0000-4000-8000-0000000000bb';
 
 const context: QuickCheckListingContext = {
   marketplaces: [{ code: 'ETSY', label: 'Etsy' }], productTypes: [{ code: '', label: 'Chưa chọn' }], marketplace: 'ETSY', productType: '', maxRows: 500,
-  rewriteEnabled: false, minutesPerFinding: 2, estimateFormula: '', scanLink: '/app-api/check/listings/scan', sampleLink: '/app-api/check/listings/sample',
+  rewriteEnabled: false, minutesPerFinding: 2, estimateFormula: '', scanLink: '/app-api/check/listings/scan', sampleLink: '/app-api/check/listings/sample', disclaimer: 'Chỉ tham khảo.', disclaimerNote: 'Bản dịch.',
 };
 const scan: QuickCheckListingScan = {
   id: ID, marketplace: 'ETSY', productType: '', counts: { total: 2, ready: 1, warning: 0, blocked: 1, unreadable: 0 }, cachedRows: 0,
@@ -70,4 +70,12 @@ test('a fix is previewed, then applied; the changed field is shown before and af
   expect(calls.find(call => call.url.endsWith('/preview-fix'))?.body).toEqual({ id: ID, row: 1, fixCode: 'F1' });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.lfix.apply' }));
   expect(await screen.findByText('app.check.lfix.applied')).toBeTruthy();
+});
+
+test('the explanation holds the sentences of the result and the disclaimer of the ruleset', async () => {
+  serve();
+  show();
+  expect(await screen.findByText('app.check.explain.ok.text')).toBeTruthy();
+  expect(screen.getByText('Bản dịch.')).toBeTruthy();
+  expect(screen.getByText(/Chỉ tham khảo\./)).toBeTruthy();
 });

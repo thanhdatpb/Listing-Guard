@@ -151,7 +151,8 @@ public class ListingCheckScreen {
         return new Context(marketplaces, productTypes, "ETSY",
                 types.containsKey("mug") ? "mug" : types.keySet().stream().findFirst().orElse(""), maxRows, rewrite,
                 minutesPerFinding, "findings * minutesPerFinding", "/app-api/check/listings/scan",
-                "/app-api/check/listings/sample");
+                "/app-api/check/listings/sample", rulesets.ruleset().disclaimer(),
+                messages.disclaimerNote(rulesets.ruleset().disclaimer()));
     }
 
     public Sample sample(Viewer viewer) {

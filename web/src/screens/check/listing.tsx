@@ -218,6 +218,19 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
           </li>)}</ul>
         </>
         : <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4"><h2>{t('app.check.waiting')}</h2><p>{t('app.check.lwaiting.detail')}</p></section>}
+      <details className="rounded-md border border-border p-3">
+        <summary className="cursor-pointer font-semibold">{t('app.check.explain.title')}</summary>
+        <div className="grid gap-2 pt-2">
+          <h3 className="m-0">{t('app.check.explain.ok.heading')}</h3>
+          <p className="m-0">{t('app.check.explain.ok.text')}</p>
+          <p className="m-0">{t('app.check.explain.content')}</p>
+          <h3 className="m-0">{t('app.check.explain.trademark.heading')}</h3>
+          {ctx.disclaimerNote && <p className="m-0">{ctx.disclaimerNote}</p>}
+          <p className="m-0">{ctx.disclaimerNote && <>{t('app.check.explain.original')} </>}{ctx.disclaimer}</p>
+          <h3 className="m-0">{t('app.check.explain.readiness.heading')}</h3>
+          <p className="m-0">{t('app.check.explain.readiness.text')}</p>
+        </div>
+      </details>
     </div>
   </div>;
 }

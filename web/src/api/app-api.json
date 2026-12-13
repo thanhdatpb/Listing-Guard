@@ -1943,6 +1943,34 @@
         }
       }
     },
+    "/app-api/check/keywords/columns" : {
+      "post" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "columns",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KeywordColumnsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseKeywordCheckColumns"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/bulk-fix/selection" : {
       "post" : {
         "tags" : [ "app-api-bulk-fix-controller" ],
@@ -7190,6 +7218,14 @@
           },
           "productType" : {
             "type" : "string"
+          },
+          "phraseColumn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "volumeColumn" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -7338,6 +7374,55 @@
         "properties" : {
           "saved" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "KeywordColumnsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseKeywordCheckColumns" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/KeywordCheckColumns"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "KeywordCheckColumns" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckOption"
+            }
+          },
+          "phrase" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "volume" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "KeywordCheckOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
           }
         }
       },
@@ -10868,6 +10953,12 @@
           },
           "sampleLink" : {
             "type" : "string"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "disclaimerNote" : {
+            "type" : "string"
           }
         }
       },
@@ -10954,17 +11045,6 @@
             "type" : "string"
           },
           "runLink" : {
-            "type" : "string"
-          }
-        }
-      },
-      "KeywordCheckOption" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "label" : {
             "type" : "string"
           }
         }

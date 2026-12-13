@@ -19,7 +19,7 @@ public final class ListingCheckView {
     @Schema(name = "QuickCheckListingContext")
     public record Context(List<Option> marketplaces, List<Option> productTypes, String marketplace, String productType,
                          int maxRows, boolean rewriteEnabled, int minutesPerFinding, String estimateFormula,
-                         String scanLink, String sampleLink) {
+                         String scanLink, String sampleLink, String disclaimer, String disclaimerNote) {
         public Context {
             marketplaces = List.copyOf(marketplaces);
             productTypes = List.copyOf(productTypes);

@@ -134,6 +134,33 @@ class KeywordCheckIntegrationTest extends AppApiTestBase {
     }
 
     @Test
+    void aTableOffersItsColumnsAndTheChosenOnesAreTheOnesRead() throws Exception {
+        var session = new MockHttpSession();
+        String token = token(session);
+        String table = "Note,Search Volume,Keyword Phrase\nx,10,linen tumbler\ny,20,Northvale Baseball\n";
+        JsonNode columns = body(mvc.perform(post("/app-api/check/keywords/columns").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", token).contentType("application/json").content(json.createObjectNode().put("data", table).toString()))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(columns.path("columns")).hasSize(3);
+        assertThat(columns.path("phrase").asInt()).isEqualTo(2);
+        assertThat(columns.path("volume").asInt()).isEqualTo(1);
+        JsonNode plain = body(mvc.perform(post("/app-api/check/keywords/columns").session(session).with(signedIn(user("seller")))
+                .header("X-XSRF-TOKEN", token).contentType("application/json").content(json.createObjectNode().put("data", "linen tumbler\n").toString()))
+                .andReturn()).path("data");
+        assertThat(plain.path("columns")).isEmpty();
+        // the first column is chosen as the phrase: the notes are what is read
+        String request = json.createObjectNode().put("data", table).put("marketplace", "ETSY").put("productType", "").put("phraseColumn", 0).toString();
+        JsonNode result = body(mvc.perform(post("/app-api/check/keywords").session(session).with(signedIn(user("seller"))).header("X-XSRF-TOKEN", token)
+                .contentType("application/json").content(request)).andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(result.toString()).contains("\"x\"").doesNotContain("linen tumbler");
+        String outside = json.createObjectNode().put("data", table).put("marketplace", "ETSY").put("productType", "").put("phraseColumn", 9).toString();
+        MvcResult refused = mvc.perform(post("/app-api/check/keywords").session(session).with(signedIn(user("seller"))).header("X-XSRF-TOKEN", token)
+                .contentType("application/json").content(outside)).andReturn();
+        assertThat(refused.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(refused).path("code").asText()).isEqualTo("mapping");
+    }
+
+    @Test
     void theSheetsAreTsvAndCsvWithTheGroupAndTheReasonAndNoCellThatCouldRunAsAFormula() throws Exception {
         var session = new MockHttpSession();
         String token = token(session);

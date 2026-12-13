@@ -48,7 +48,9 @@
     "minutesPerFinding" : 2,
     "estimateFormula" : "findings * minutesPerFinding",
     "scanLink" : "/app-api/check/listings/scan",
-    "sampleLink" : "/app-api/check/listings/sample"
+    "sampleLink" : "/app-api/check/listings/sample",
+    "disclaimer" : "Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.",
+    "disclaimerNote" : null
   },
   "meta" : {
     "requestId" : "<masked>",

@@ -57,6 +57,7 @@ export type ReauditRisk = components['schemas']['ReauditRisk'];
 export type ReauditRun = components['schemas']['ReauditRun'];
 export type CheckHistoryPage = components['schemas']['CheckHistoryPage'];
 export type CheckHistoryResult = components['schemas']['CheckHistoryResult'];
+export type KeywordColumns = components['schemas']['KeywordCheckColumns'];
 export type KeywordContext = components['schemas']['KeywordCheckContext'];
 export type KeywordResult = components['schemas']['KeywordCheckResult'];
 export type KeywordLine = components['schemas']['KeywordCheckLine'];

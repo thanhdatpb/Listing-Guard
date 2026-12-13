@@ -66,4 +66,13 @@ public final class KeywordCheckView {
     @Schema(name = "KeywordCheckReported")
     public record Reported(boolean saved) {
     }
+
+    /** The columns of a pasted or chosen table, and the ones the server would take as the phrase and the search volume ({@code -1}: none). Empty when the text is one phrase a line. */
+    @Schema(name = "KeywordCheckColumns")
+    public record Columns(List<Option> columns, int phrase, int volume) {
+
+        public Columns {
+            columns = List.copyOf(columns);
+        }
+    }
 }
