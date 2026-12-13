@@ -1604,6 +1604,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/check/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/history/{pack}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["open"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/bulk-fix": {
         parameters: {
             query?: never;
@@ -4020,6 +4052,73 @@ export interface components {
         KeywordCheckOption: {
             code: string;
             label: string;
+        };
+        AppResponseCheckHistoryPage: {
+            data: components["schemas"]["CheckHistoryPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        CheckHistoryFilters: {
+            period: string;
+            status: string;
+            marketplace: string;
+            checker: string;
+            sku: string;
+            active: boolean;
+        };
+        CheckHistoryPage: {
+            rows: components["schemas"]["CheckHistoryRow"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int64 */
+            first: number;
+            /** Format: int64 */
+            last: number;
+            checkers: string[];
+            filters: components["schemas"]["CheckHistoryFilters"];
+        };
+        CheckHistoryRow: {
+            pack: string;
+            id: string;
+            when: string;
+            checker: string;
+            marketplace: string;
+            sku: string;
+            status: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: int64 */
+            trademarks: number;
+            /** Format: int64 */
+            feedbackGiven: number;
+            /** Format: int64 */
+            feedbackTotal: number;
+        };
+        AppResponseCheckHistoryResult: {
+            data: components["schemas"]["CheckHistoryResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        CheckHistoryFinding: {
+            ruleId: string;
+            level: string;
+            field: string;
+            message: string;
+            suggestion: string;
+            value: string;
+            mark: string;
+            source: string;
+        };
+        CheckHistoryResult: {
+            pack: string;
+            id: string;
+            marketplace: string;
+            status: string;
+            findings: components["schemas"]["CheckHistoryFinding"][];
         };
         AppResponseBulkFixRuns: {
             data: components["schemas"]["BulkFixRuns"];
@@ -6757,6 +6856,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    page: {
+        parameters: {
+            query?: {
+                period?: string;
+                status?: string;
+                marketplace?: string;
+                checker?: string;
+                sku?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseCheckHistoryPage"];
+                };
+            };
+        };
+    };
+    open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseCheckHistoryResult"];
                 };
             };
         };
