@@ -11,6 +11,7 @@ import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
 import ReviewPanelView from './review';
+import { neighbours } from './neighbours';
 import { Columns, Delete, Operations, Owner, Status, Stop } from './tools';
 import type { Move } from './tools';
 import './listing.css';
@@ -183,6 +184,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     setSaid({ text: result.notice, error: result.outcome !== 'DONE' });
     await refresh();
   };
+  const acknowledge = useMutation({ mutationFn: (rowId: string) => post<ListingAnswer>(at('findings/' + rowId + '/acknowledge'), {}, csrf), onSuccess: answered, onError: refusal });
   const status = useMutation({ mutationFn: (move: Move) => post<ListingAnswer>(at('status'), move, csrf), onSuccess: answered, onError: refusal });
   const owner = useMutation({
     mutationFn: (person: string) => post<ListingAnswer>(at('owner'), { owner: person, version: page?.rows[0]?.version ?? 0 }, csrf),
@@ -277,6 +279,24 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // j and k open the listing after and before this one in the list the person came from; never while somebody types, never over unsaved text
+  const walk = useRef<(key: string) => void>(() => undefined);
+  walk.current = key => {
+    const around = neighbours(page?.id ?? id);
+    const to = key === 'j' ? around?.next : around?.previous;
+    if (to && !dirty) navigate('/listings/' + to);
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.key !== 'j' && event.key !== 'k')) return;
+      const at = event.target;
+      if (at instanceof HTMLElement && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+      if (document.querySelector('dialog[open]')) return;
+      walk.current(event.key);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
     if (!dirty) return;
@@ -470,6 +490,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         {!entry.draft && result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
         {entry.data && <Findings findings={entry.data} columns={page.columns} draft={entry.draft} t={t}
           goTo={(column, start, end) => goTo(rowId, column, start, end)} />}
+        {!entry.draft && entry.data?.newRisk && <p className="files-warn">{t('app.listing.findings.new')} {row.editable && <button type="button" className={button} disabled={acknowledge.isPending}
+          onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}
       </section>;
     })}
   </div>;

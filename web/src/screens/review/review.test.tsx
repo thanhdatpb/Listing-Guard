@@ -185,3 +185,19 @@ test('lists the notifications and saves the choice of e-mails', async () => {
   expect(await screen.findByText('Saved.')).toBeTruthy();
   expect(posted('/preference')).toEqual({ email: false, digest: false });
 });
+
+test('n opens the next set that waits, and does nothing when there is none', async () => {
+  const following = '33333333-3333-4333-8333-333333333333';
+  serve({ ...set, nextSet: following });
+  show('/review/' + root);
+  await screen.findByText('New title SET-1-1');
+  press('n');
+  await waitFor(() => expect(calls.some(call => call.url.startsWith('/app-api/review/' + following))).toBe(true));
+  cleanup();
+  serve();
+  show('/review/' + root);
+  await screen.findByText('New title SET-1-1');
+  const before = calls.length;
+  press('n');
+  expect(calls.length).toBe(before);
+});

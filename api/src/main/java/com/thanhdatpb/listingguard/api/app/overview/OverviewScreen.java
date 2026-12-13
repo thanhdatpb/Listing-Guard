@@ -68,12 +68,22 @@ public class OverviewScreen {
         if (AppWebRoutes.EXPORT.enabled(environment)) {
             moved.put("/console/workspace/changes?", AppWebRoutes.EXPORT.path() + "/changes?");
         }
+        if (AppWebRoutes.LISTINGS.enabled(environment)) {
+            moved.put(BoardAddress.LIST, AppWebRoutes.LISTINGS.path() + "?");
+            moved.put(BoardAddress.QUEUE, AppWebRoutes.LISTINGS.path() + "?");
+        }
         return moved;
     }
 
     private static String address(String href, Map<String, String> moved) {
         if (href == null) {
             return null;
+        }
+        if (href.startsWith(BoardAddress.QUEUE) && moved.containsKey(BoardAddress.QUEUE)) {
+            return BoardAddress.queue(href, moved.get(BoardAddress.QUEUE).replace("?", ""));
+        }
+        if (href.startsWith(BoardAddress.LIST) && moved.containsKey(BoardAddress.LIST)) {
+            return BoardAddress.list(href, moved.get(BoardAddress.LIST).replace("?", ""));
         }
         return moved.entrySet().stream().filter(entry -> href.startsWith(entry.getKey())).findFirst()
                 .map(entry -> entry.getValue() + href.substring(entry.getKey().length())).orElse(href);

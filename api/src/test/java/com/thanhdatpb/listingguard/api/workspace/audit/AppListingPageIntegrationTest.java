@@ -2,7 +2,9 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -191,6 +193,32 @@ class AppListingPageIntegrationTest extends FamilyBase {
         assertThat(stale.path("groups").size()).isZero();
         // a row that is not in the set is not found
         assertThat(read(w.seller(), base + UUID.randomUUID()).getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    void whoMayChangeARowMarksItsNewRisksAsSeenAndTheOthersMayNot() throws Exception {
+        World w = world();
+        SellerAccount shop = amazonShop(w, "Amazon Alpha");
+        List<Listing> set = family(w, shop, "MUG-P", 2);
+        audit();
+        UUID row = set.get(1).id();
+        String base = "/app-api/listings/" + set.get(0).id() + "/findings/" + row;
+        jdbc.update("UPDATE workspace_listing_audit SET state = 'NEW_RISK', new_count = 1, error_count = 1 WHERE listing_id = ?", row);
+
+        assertThat(data(w.seller(), base).path("newRisk").asBoolean()).isTrue();
+        nextRequest();
+        assertThat(mvc.perform(post(base + "/acknowledge").with(signedIn(userOf(w.reviewer()))).with(csrf().asHeader())).andReturn().getResponse().getStatus()).isEqualTo(403);
+        nextRequest();
+        assertThat(mvc.perform(post(base + "/acknowledge").with(signedIn(userOf(w.outsider()))).with(csrf().asHeader())).andReturn().getResponse().getStatus()).isEqualTo(404);
+        nextRequest();
+        MockHttpServletResponse done = mvc.perform(post(base + "/acknowledge").with(signedIn(userOf(w.seller()))).with(csrf().asHeader())).andReturn().getResponse();
+        assertThat(done.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(done.getContentAsString(StandardCharsets.UTF_8)).path("data").path("outcome").asText()).isEqualTo("DONE");
+        assertThat(data(w.seller(), base).path("newRisk").asBoolean()).isFalse();
+        // nothing new is left to see: the second try says so
+        nextRequest();
+        MockHttpServletResponse again = mvc.perform(post(base + "/acknowledge").with(signedIn(userOf(w.seller()))).with(csrf().asHeader())).andReturn().getResponse();
+        assertThat(json.readTree(again.getContentAsString(StandardCharsets.UTF_8)).path("data").path("outcome").asText()).isEqualTo("REJECTED");
     }
 
     private static int countFindings(JsonNode findings) {

@@ -63,7 +63,7 @@ class AppOverviewIntegrationTest extends DashboardBase {
         String body = response.getContentAsString(StandardCharsets.UTF_8);
         assertThat(response.getContentAsByteArray().length).isLessThan(150_000);
         assertThat(body).doesNotContain("??").doesNotContain("/console/workspace/dashboard").doesNotContain("/console/workspace/review?")
-                .doesNotContain("/console/workspace/changes?");
+                .doesNotContain("/console/workspace/changes?").doesNotContain("/console/workspace?").doesNotContain("/console/workspace/queue?");
         JsonNode data = json.readTree(body).path("data");
         assertThat(data.path("title").asText()).isEqualTo("Portfolio dashboard");
         assertThat(data.path("days").asInt()).isEqualTo(7);

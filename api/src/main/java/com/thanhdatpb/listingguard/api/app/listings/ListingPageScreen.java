@@ -89,11 +89,12 @@ public class ListingPageScreen {
     private final ObjectProvider<ListingAssets> assets;
     private final ConsoleMessages messages;
     private final Environment environment;
+    private final ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
                       ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ObjectProvider<ListingAssets> assets, ConsoleMessages messages,
-                      Environment environment) {
+                      Environment environment, ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts) {
         this.access = access;
         this.families = families;
         this.views = views;
@@ -107,6 +108,7 @@ public class ListingPageScreen {
         this.assets = assets;
         this.messages = messages;
         this.environment = environment;
+        this.projectAlerts = projectAlerts;
     }
 
     /** The set a listing is in, or the listing that stands alone as a set of one: what the page is made of. */
@@ -309,7 +311,7 @@ public class ListingPageScreen {
         }
         Optional<AuditStore.AuditAndFindings> read = store.auditAndFindings(actor.clientId(), rowId);
         if (read.isEmpty() || !read.get().audit().inputHash().equals(statusService.inputHash(actor.clientId(), listing))) {
-            return Optional.of(new Findings(risk("none"), null, read.isPresent(), false, 0, List.of()));
+            return Optional.of(new Findings(risk("none"), null, read.isPresent(), false, 0, List.of(), false));
         }
         FamilyPageViews.Shown shown = views.shown(actor, family, found.get().account());
         int index = family.members().indexOf(listing);
@@ -318,11 +320,37 @@ public class ListingPageScreen {
         FindingsPanel panel = audit.panel(listing, found.get().account(), stored.inputHash(), read.get().findings(),
                 FamilyPageViews.bindingsFor(index, listing, shown.shown(), Map.of(), shown.template()), profile, false, false,
                 ConsoleDates.dateTime(messages, stored.auditedAt()), audit.state(stored.state()), stored.trademarkRan());
-        return Optional.of(findingsOf(panel, shown, risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt()));
+        return Optional.of(findingsOf(panel, shown, risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt(), stored.state().name().equals("NEW_RISK")));
+    }
+
+    /**
+     * The person has seen the new risks of a row: they stop being new and the row goes back to its error or warning state (the Console's rule). A row the
+     * person may not change is a 403, one that is not in the set a 404; with nothing new to see the answer is REJECTED.
+     */
+    public Optional<ListingPageView.Answer> acknowledge(Viewer viewer, UUID id, UUID rowId) {
+        Optional<Found> found = find(viewer, id);
+        AuditStore store = audits.getIfAvailable();
+        if (found.isEmpty() || store == null) {
+            return Optional.empty();
+        }
+        Actor actor = found.get().actor();
+        Listing listing = found.get().family().members().stream().filter(member -> member.id().equals(rowId)).findFirst().orElse(null);
+        if (listing == null) {
+            return Optional.empty();
+        }
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+        boolean seen = store.acknowledge(actor.clientId(), rowId);
+        if (seen) {
+            projectAlerts.ifAvailable(alerts -> alerts.seen(actor.clientId(), rowId));
+        }
+        return Optional.of(seen ? new ListingPageView.Answer("DONE", messages.get("workspace.audit.ack.saved"))
+                : new ListingPageView.Answer("REJECTED", messages.get("app.listing.ack.nothing")));
     }
 
     /** The findings of a panel (a stored result or the test of typed text) in the words and places the screen draws. */
-    Findings findingsOf(FindingsPanel panel, FamilyPageViews.Shown shown, Risk risk, String checkedAt) {
+    Findings findingsOf(FindingsPanel panel, FamilyPageViews.Shown shown, Risk risk, String checkedAt, boolean newRisk) {
         List<FindingGroup> groups = new ArrayList<>();
         for (FindingsPanel.Group group : panel.groups()) {
             String column = columnOf(group.inputId(), shown);
@@ -333,7 +361,7 @@ public class ListingPageScreen {
             }).toList();
             groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
         }
-        return new Findings(risk, checkedAt, false, panel.trademarkRan(), panel.total(), groups);
+        return new Findings(risk, checkedAt, false, panel.trademarkRan(), panel.total(), groups, newRisk);
     }
 
     /** The key of the column an input of the grid is in: the id of a cell is {@code c-<row>-<column>}. */

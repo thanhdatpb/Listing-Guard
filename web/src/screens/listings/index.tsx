@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { IndexTable, type IndexRow } from '../../ui/IndexTable';
 import { Skeleton } from '../../ui/Skeleton';
+import { remember } from '../listing/neighbours';
 import { StatusPill, type ListingStatus } from '../../ui/StatusPill';
 import { Toast } from '../../ui/Toast';
 import { ActionButton } from '../../ui/action';
@@ -132,6 +133,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   });
 
   const data = view.data;
+  useEffect(() => { if (data) remember(data.rows.map(row => row.id)); }, [data]);
   const sheet = (format: string) => '/app-api/listings/export?' + new URLSearchParams({
     ...Object.fromEntries(new URLSearchParams(query)), tab: data?.tab ?? 'ALL', q: data?.filters.q ?? '', account: data?.filters.account ?? '',
     owner: data?.filters.owner ?? 'all', issue: data?.filters.issue ?? 'all', format,

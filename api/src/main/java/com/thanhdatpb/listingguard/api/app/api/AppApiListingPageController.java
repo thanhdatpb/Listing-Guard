@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,6 +45,17 @@ class AppApiListingPageController {
     }
 
     /** The findings of one row of the page, read when a person opens them: a set of a hundred children does not carry a hundred panels. */
+    @PostMapping(path = "/{id}/findings/{rowId}/acknowledge", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingPageView.Answer>> acknowledgeNewRisks(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                            @PathVariable UUID id, @PathVariable UUID rowId) {
+        ListingPageScreen screen = screens.getIfAvailable();
+        if (screen == null) {
+            throw support.missing();
+        }
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.acknowledge(viewer, id, rowId).orElseThrow(support::missing), request);
+    }
+
     @GetMapping(path = "/{id}/findings/{rowId}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<ListingPageView.Findings>> listingFindings(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                           @PathVariable UUID id, @PathVariable UUID rowId) {

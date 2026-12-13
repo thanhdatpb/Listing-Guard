@@ -105,6 +105,36 @@ it('draws a listing that stands alone as its fields and reads its findings at on
   expect(fetcher.mock.calls.some(call => String(call[0]).includes('/findings/p'))).toBe(true);
 });
 
+it('marks the new risks of a row as seen, only where the person may change it', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'Marked.' })
+    : path.includes('/findings/') ? json(findings({ newRisk: true }))
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.listing.ack' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/findings/p/acknowledge'))).toBe(true));
+  expect(await screen.findByText('Marked.')).toBeDefined();
+});
+
+it('shows no button to mark the new risks of a row the person may not change', async () => {
+  show(path => path.includes('/findings/') ? json(findings({ newRisk: true }))
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, editable: false })], rules: [], gate: { active: false, lines: [] } })));
+  expect(await screen.findByText('app.listing.findings.new')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'app.listing.ack' })).toBeNull();
+});
+
+it('j and k open the next and the previous listing of the list the person came from, and nothing while typing', async () => {
+  sessionStorage.setItem('lg.list.ids', JSON.stringify(['a', 'p', 'z']));
+  show(path => path.includes('/findings/') ? json(findings()) : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })));
+  await screen.findByRole('heading', { level: 2, name: 'app.listing.fields' });
+  const typing = document.createElement('input');
+  document.body.appendChild(typing);
+  fireEvent.keyDown(typing, { key: 'j' });
+  expect(screen.getByTestId('where').textContent).not.toContain('/listings/z');
+  typing.remove();
+  fireEvent.keyDown(document.body, { key: 'j' });
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('/listings/z'));
+  sessionStorage.clear();
+});
+
 it('moves the address of a child to the address of its set, with the row in view', async () => {
   show(path => json(path.includes('/listings/c2') ? page({ id: 'p', focus: 'c2' }) : page()), '/listings/c2');
   await screen.findByRole('table');
