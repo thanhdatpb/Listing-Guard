@@ -173,6 +173,7 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
         comment(target.current);
       } else if (event.key === 'a') startApprove();
       else if (event.key === 'r') startChanges();
+      else if (event.key === 'n') { if (!set?.nextSet) return; navigate('/review/' + set.nextSet); }
       else if (event.key === '/') search.current?.focus();
       else if (event.key === '?') setOpen({ kind: 'keys' });
       else return;
@@ -285,6 +286,7 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
         <div><dt><kbd>k</kbd></dt><dd>{t('app.review.key.previous')}</dd></div>
         <div><dt><kbd>c</kbd></dt><dd>{t('app.review.key.comment')}</dd></div>
         <div><dt><kbd>a</kbd></dt><dd>{t('app.review.key.approve')}</dd></div>
+        <div><dt><kbd>n</kbd></dt><dd>{t('app.review.key.nextset')}</dd></div>
         <div><dt><kbd>r</kbd></dt><dd>{t('app.review.changes')}</dd></div>
         <div><dt><kbd>/</kbd></dt><dd>{t('app.review.rows.filter')}</dd></div>
         <div><dt><kbd>?</kbd></dt><dd>{t('app.review.keys')}</dd></div>

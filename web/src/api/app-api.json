@@ -795,6 +795,41 @@
         }
       }
     },
+    "/app-api/listings/{id}/findings/{rowId}/acknowledge" : {
+      "post" : {
+        "tags" : [ "app-api-listing-page-controller" ],
+        "operationId" : "acknowledgeNewRisks",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "rowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/delete" : {
       "post" : {
         "tags" : [ "app-api-listing-tools-controller" ],
@@ -5334,6 +5369,9 @@
             "items" : {
               "$ref" : "#/components/schemas/ListingFindingGroup"
             }
+          },
+          "newRisk" : {
+            "type" : "boolean"
           }
         }
       },

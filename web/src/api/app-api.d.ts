@@ -356,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/findings/{rowId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledgeNewRisks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/delete": {
         parameters: {
             query?: never;
@@ -2276,6 +2292,7 @@ export interface components {
             /** Format: int32 */
             total: number;
             groups: components["schemas"]["ListingFindingGroup"][];
+            newRisk: boolean;
         };
         ListingPageCell: {
             name: string;
@@ -5199,6 +5216,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    acknowledgeNewRisks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
                 };
             };
         };

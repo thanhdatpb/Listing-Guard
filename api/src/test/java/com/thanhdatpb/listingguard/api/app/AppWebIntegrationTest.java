@@ -202,7 +202,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
         assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages", "/app-api/listings", "/app-api/listings/export",
                         "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/listings/{id}/save", "/app-api/listings/{id}/check",
-                "/app-api/listings/{id}/marketplace", "/app-api/listings/{id}/status", "/app-api/listings/{id}/owner",
+                "/app-api/listings/{id}/marketplace", "/app-api/listings/{id}/findings/{rowId}/acknowledge", "/app-api/listings/{id}/status", "/app-api/listings/{id}/owner",
                 "/app-api/listings/{id}/columns", "/app-api/listings/{id}/operation", "/app-api/listings/{id}/customize", "/app-api/listings/{id}/children",
                 "/app-api/listings/{id}/children/plan", "/app-api/listings/{id}/stop", "/app-api/listings/{id}/history", "/app-api/listings/{id}/restore", "/app-api/listings/new", "/app-api/listings/clone", "/app-api/listings/{id}/delete",
                 "/app-api/listings/clone/preview", "/app-api/bulk-fix", "/app-api/bulk-fix/impact", "/app-api/bulk-fix/selection", "/app-api/bulk-fix/preview", "/app-api/bulk-fix/preview/{token}",

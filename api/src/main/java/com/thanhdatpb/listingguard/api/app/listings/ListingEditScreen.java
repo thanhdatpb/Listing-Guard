@@ -247,7 +247,7 @@ public class ListingEditScreen {
             }
             FindingsPanel panel = page.draftPanels().get(row.id());
             String error = item.valid() ? null : messages.get("workspace.error." + item.errorCode());
-            ListingPageView.Findings findings = panel == null ? null : pages.findingsOf(panel, shown, pages.risk(row.auditCode()), panel.checkedAt());
+            ListingPageView.Findings findings = panel == null ? null : pages.findingsOf(panel, shown, pages.risk(row.auditCode()), panel.checkedAt(), false);
             rows.add(new CheckedRow(pages.row(row), findings, item.valid(), error));
         }
         return Optional.of(new Checked("CHECKED", messages.get("workspace.family.check.done", rows.size()), null, rows));

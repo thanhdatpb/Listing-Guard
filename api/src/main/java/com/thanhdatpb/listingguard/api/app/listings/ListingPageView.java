@@ -105,7 +105,7 @@ public record ListingPageView(String id, String kind, String sku, String title, 
 
     /** The findings of one row, from its stored result. {@code stale} says the text changed since it was checked. */
     @Schema(name = "ListingFindings")
-    public record Findings(Risk risk, String checkedAt, boolean stale, boolean trademarkRan, int total, List<FindingGroup> groups) {
+    public record Findings(Risk risk, String checkedAt, boolean stale, boolean trademarkRan, int total, List<FindingGroup> groups, boolean newRisk) {
     }
 
     /** The findings of one field: {@code column} is the key of the column that holds it, null when no column shows the field. */
