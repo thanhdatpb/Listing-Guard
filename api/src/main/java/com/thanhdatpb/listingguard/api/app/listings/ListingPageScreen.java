@@ -37,6 +37,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges;
@@ -85,12 +86,14 @@ public class ListingPageScreen {
     private final ObjectProvider<DraftChecker> checker;
     private final ObjectProvider<EditorViews> editorViews;
     private final ObjectProvider<FamilyVariations> variations;
+    private final ObjectProvider<ListingAssets> assets;
     private final ConsoleMessages messages;
     private final Environment environment;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
-                      ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ConsoleMessages messages, Environment environment) {
+                      ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ObjectProvider<ListingAssets> assets, ConsoleMessages messages,
+                      Environment environment) {
         this.access = access;
         this.families = families;
         this.views = views;
@@ -101,6 +104,7 @@ public class ListingPageScreen {
         this.checker = checker;
         this.editorViews = editorViews;
         this.variations = variations;
+        this.assets = assets;
         this.messages = messages;
         this.environment = environment;
     }
@@ -165,7 +169,8 @@ public class ListingPageScreen {
                 access.can(actor, Operation.IMPORT, found.account().id(), null), access.can(actor, Operation.EXPORT, found.account().id(), owner),
                 page.anyEditable() && checker.getIfAvailable() != null && page.auditOn(), adding != null && !family.orphan(),
                 adding != null && adding.mayAdd(actor, family),
-                adding != null && !family.orphan() && !family.children().isEmpty() && access.canEdit(actor, family.accountId(), parent.ownerAccountId()));
+                adding != null && !family.orphan() && !family.children().isEmpty() && access.canEdit(actor, family.accountId(), parent.ownerAccountId()),
+                assets.getIfAvailable() != null);
         String classic = found.single() ? "/console/workspace/listings/" + rootId : "/console/workspace/families/" + rootId;
         Links links = new Links(AppWebRoutes.LISTINGS.path(), classic, exportAddress(), changesAddress());
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),

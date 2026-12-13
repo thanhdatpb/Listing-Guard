@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreListingVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/owner": {
         parameters: {
             query?: never;
@@ -270,6 +286,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["saveListingMarketplace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readListingImages"];
+        put?: never;
+        post: operations["addListingImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/images/{assetId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeListingImage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1188,6 +1236,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/images/{assetId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readListingImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readListingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/findings/{rowId}": {
         parameters: {
             query?: never;
@@ -1614,6 +1694,12 @@ export interface components {
             notice: string;
             conflict: components["schemas"]["ListingConflictRow"][];
         };
+        ListingRestore: {
+            /** Format: int64 */
+            version: number;
+            /** Format: int64 */
+            expected: number;
+        };
         ListingOwnerChange: {
             owner: string;
             /** Format: int64 */
@@ -1656,6 +1742,14 @@ export interface components {
             itemId: string;
             storeName: string;
             liveStatus: string;
+        };
+        AppResponseListingImageAnswer: {
+            data: components["schemas"]["ListingImageAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingImageAnswer: {
+            outcome: string;
+            notice: string;
         };
         ListingCustomizeChange: {
             source: string;
@@ -3003,6 +3097,7 @@ export interface components {
             customize: boolean;
             add: boolean;
             stop: boolean;
+            images: boolean;
         };
         ListingPageColumn: {
             key: string;
@@ -3077,6 +3172,95 @@ export interface components {
             rows: number;
             field: string;
             template: boolean;
+        };
+        AppResponseListingImages: {
+            data: components["schemas"]["ListingImages"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingImage: {
+            id: string;
+            kind: string;
+            kindLabel: string;
+            mime: string;
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            /** Format: int64 */
+            kilobytes: number;
+        };
+        ListingImages: {
+            id: string;
+            sku: string;
+            canEdit: boolean;
+            canAdd: boolean;
+            /** Format: int32 */
+            max: number;
+            /** Format: int64 */
+            maxMegabytes: number;
+            /** Format: int64 */
+            maxMegapixels: number;
+            items: components["schemas"]["ListingImage"][];
+        };
+        AppResponseListingHistory: {
+            data: components["schemas"]["ListingHistory"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingHistory: {
+            id: string;
+            kind: string;
+            sku: string;
+            /** Format: int32 */
+            keep: number;
+            /** Format: int64 */
+            current: number;
+            canRestore: boolean;
+            versions: components["schemas"]["ListingHistoryVersion"][];
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to: number;
+            compare: boolean;
+            unknown: boolean;
+            changes: components["schemas"]["ListingHistoryChange"][];
+            saves: components["schemas"]["ListingHistorySave"][];
+            open: string;
+            children: components["schemas"]["ListingHistoryChild"][];
+        };
+        ListingHistoryChange: {
+            header: string;
+            target: string;
+            before: string;
+            after: string;
+        };
+        ListingHistoryChild: {
+            id: string;
+            sku: string;
+            kind: string;
+            status: string;
+            gone: boolean;
+            changes: components["schemas"]["ListingHistoryChange"][];
+        };
+        ListingHistorySave: {
+            id: string;
+            kind: string;
+            detail: string;
+            by: string;
+            when: string;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int32 */
+            unchanged: number;
+        };
+        ListingHistoryVersion: {
+            /** Format: int64 */
+            version: number;
+            kind: string;
+            status: string;
+            by: string;
+            when: string;
+            current: boolean;
+            restorable: boolean;
         };
         AppResponseListingFindings: {
             data: components["schemas"]["ListingFindings"];
@@ -3762,6 +3946,32 @@ export interface operations {
             };
         };
     };
+    restoreListingVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingRestore"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
     changeListingOwner: {
         parameters: {
             query?: never;
@@ -3836,6 +4046,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingSaveAnswer"];
+                };
+            };
+        };
+    };
+    readListingImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImages"];
+                };
+            };
+        };
+    };
+    addListingImage: {
+        parameters: {
+            query?: {
+                kind?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    removeListingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
                 };
             };
         };
@@ -5295,6 +5581,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingPage"];
+                };
+            };
+        };
+    };
+    readListingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    readListingHistory: {
+        parameters: {
+            query?: {
+                from?: number;
+                to?: number;
+                save?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingHistory"];
                 };
             };
         };

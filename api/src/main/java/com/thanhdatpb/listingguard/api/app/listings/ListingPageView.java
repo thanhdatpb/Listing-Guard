@@ -92,10 +92,10 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Rule(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
     }
 
-    /** What the person may do on this page. */
+    /** What the person may do on this page; {@code images} says the pictures of listings are kept, so the way to them is shown. */
     @Schema(name = "ListingPageCan")
     public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check, boolean customize, boolean add,
-                      boolean stop) {
+                      boolean stop, boolean images) {
     }
 
     /** Where the buttons lead: the list the person came from, and the pages that are not built yet. */

@@ -483,6 +483,43 @@
         }
       }
     },
+    "/app-api/listings/{id}/restore" : {
+      "post" : {
+        "tags" : [ "app-api-listing-history-controller" ],
+        "operationId" : "restoreListingVersion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingRestore"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/owner" : {
       "post" : {
         "tags" : [ "app-api-listing-tools-controller" ],
@@ -587,6 +624,116 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseListingSaveAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/images" : {
+      "get" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "readListingImages",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImages"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "addListingImage",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "MOCKUP"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/images/{assetId}/delete" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "removeListingImage",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "assetId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
                 }
               }
             }
@@ -2642,6 +2789,93 @@
         }
       }
     },
+    "/app-api/listings/{id}/images/{assetId}/file" : {
+      "get" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "readListingImage",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "assetId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/history" : {
+      "get" : {
+        "tags" : [ "app-api-listing-history-controller" ],
+        "operationId" : "readListingHistory",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "save",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingHistory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/findings/{rowId}" : {
       "get" : {
         "tags" : [ "app-api-listing-page-controller" ],
@@ -3714,6 +3948,19 @@
           }
         }
       },
+      "ListingRestore" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expected" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ListingOwnerChange" : {
         "type" : "object",
         "properties" : {
@@ -3832,6 +4079,28 @@
             "type" : "string"
           },
           "liveStatus" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseListingImageAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingImageAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingImageAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
             "type" : "string"
           }
         }
@@ -7765,6 +8034,9 @@
           },
           "stop" : {
             "type" : "boolean"
+          },
+          "images" : {
+            "type" : "boolean"
           }
         }
       },
@@ -7972,6 +8244,256 @@
             "type" : "string"
           },
           "template" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseListingImages" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingImages"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingImage" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "kindLabel" : {
+            "type" : "string"
+          },
+          "mime" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kilobytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ListingImages" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "canEdit" : {
+            "type" : "boolean"
+          },
+          "canAdd" : {
+            "type" : "boolean"
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxMegabytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maxMegapixels" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingImage"
+            }
+          }
+        }
+      },
+      "AppResponseListingHistory" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingHistory"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingHistory" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "keep" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "current" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "canRestore" : {
+            "type" : "boolean"
+          },
+          "versions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingHistoryVersion"
+            }
+          },
+          "from" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "compare" : {
+            "type" : "boolean"
+          },
+          "unknown" : {
+            "type" : "boolean"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingHistoryChange"
+            }
+          },
+          "saves" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingHistorySave"
+            }
+          },
+          "open" : {
+            "type" : "string"
+          },
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingHistoryChild"
+            }
+          }
+        }
+      },
+      "ListingHistoryChange" : {
+        "type" : "object",
+        "properties" : {
+          "header" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "after" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingHistoryChild" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "gone" : {
+            "type" : "boolean"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingHistoryChange"
+            }
+          }
+        }
+      },
+      "ListingHistorySave" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "when" : {
+            "type" : "string"
+          },
+          "changed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unchanged" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ListingHistoryVersion" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "when" : {
+            "type" : "string"
+          },
+          "current" : {
+            "type" : "boolean"
+          },
+          "restorable" : {
             "type" : "boolean"
           }
         }

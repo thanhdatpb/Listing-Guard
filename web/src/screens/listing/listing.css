@@ -33,6 +33,7 @@
 .listing-grid th[scope="row"] { position: sticky; left: 0; background: var(--surface-1); z-index: 1; }
 .listing-grid th[scope="row"] > * { display: block; width: fit-content; }
 .listing-sku { font-weight: 600; }
+.listing-thumb { display: block; object-fit: contain; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-0); }
 .listing-row-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .listing-grid tr[data-focus] > * { background: var(--surface-0); }
 
