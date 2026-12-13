@@ -509,7 +509,10 @@ public class ListingIndexScreen {
 
     private Links links(Viewer viewer, Loaded loaded) {
         boolean mayWrite = access.projects() != null && access.projects().canAnywhere(loaded.actor, Operation.IMPORT);
-        String create = mayWrite && screens.open(viewer, ScreenId.LISTING_NEW) ? ScreenId.LISTING_NEW.path() : null;
+        // the form of a new listing is a page of /app once the page of a listing is (ADR-094, step 7f); until then it is the Console's
+        boolean here = environment.getProperty("listing-guard.workspace.families.enabled", Boolean.class, false)
+                && environment.getProperty("listing-guard.workspace.listing-page.enabled", Boolean.class, false);
+        String create = mayWrite && screens.open(viewer, ScreenId.LISTING_NEW) ? (here ? AppWebRoutes.LISTINGS.path() + "/new" : ScreenId.LISTING_NEW.path()) : null;
         String file = !screens.open(viewer, ScreenId.IMPORT) ? null
                 : AppWebRoutes.IMPORT.enabled(environment) ? AppWebRoutes.IMPORT.path() : ScreenId.IMPORT.path();
         return new Links(create, file, setExport(), "/app-api/listings/export");

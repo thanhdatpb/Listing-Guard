@@ -24,7 +24,7 @@ const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
   rows: [row('1'), row('2', { issue: { code: 'FEEDBACK', label: 'Có góp ý', severity: 'FEEDBACK' }, moreIssues: 0 })],
   page: { number: 1, size: 50, totalItems: 2, totalPages: 1 },
   bulk: { send: true, assign: false, export: true, assignees: [] },
-  links: { create: '/console/workspace/new', importFile: '/console/workspace/import', export: '/console/workspace/families/export', sheet: '/app-api/listings/export' },
+  links: { create: '/app/listings/new', importFile: '/console/workspace/import', export: '/console/workspace/families/export', sheet: '/app-api/listings/export' },
   empty: { code: 'NONE' },
   ...extra,
 });
@@ -131,7 +131,7 @@ test('the first time, there is an invitation to import and no other primary butt
   const { container } = show();
   expect(await screen.findByText('app.listings.empty.first')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'app.listings.import' }).getAttribute('href')).toBe('/console/workspace/import');
-  expect(screen.getByRole('link', { name: 'app.listings.empty.first.create' }).getAttribute('href')).toBe('/console/workspace/new');
+  expect(screen.getByRole('link', { name: 'app.listings.empty.first.create' }).getAttribute('href')).toBe('/listings/new');
   expect(container.querySelectorAll('[data-primary]').length).toBe(1);
 });
 
