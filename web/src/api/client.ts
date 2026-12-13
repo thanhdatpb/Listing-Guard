@@ -32,6 +32,7 @@ export type ListingMade = components['schemas']['ListingMade'];
 export type ListingCloneBody = components['schemas']['ListingCloneBody'];
 export type ListingClonePreview = components['schemas']['ListingClonePreview'];
 export type BulkFixForm = components['schemas']['BulkFixForm'];
+export type BulkFixGroupImpact = components['schemas']['BulkFixGroupImpact'];
 export type BulkFixPreview = components['schemas']['BulkFixPreview'];
 export type BulkFixPreviewBody = components['schemas']['BulkFixPreviewBody'];
 export type BulkFixStarted = components['schemas']['BulkFixStarted'];

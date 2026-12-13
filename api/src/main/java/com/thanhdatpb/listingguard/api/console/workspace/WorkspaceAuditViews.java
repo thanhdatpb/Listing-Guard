@@ -319,7 +319,7 @@ public class WorkspaceAuditViews {
     }
 
     /** {@code tags[2]} is "Tag 3" and {@code title} is "Title", in the language of the request. */
-    String fieldLabel(String path) {
+    public String fieldLabel(String path) {
         int bracket = path.indexOf('[');
         String base = bracket < 0 ? path : path.substring(0, bracket);
         String label = messages.getOrDefault("workspace.audit.field." + base, base);

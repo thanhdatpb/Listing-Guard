@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import Choose from './form';
+import GroupImpact from './impact';
 import Preview from './preview';
 import { Run, Runs } from './runs';
 
@@ -26,6 +27,7 @@ function show(entry: Entry, answer: (path: string, init?: RequestInit) => Respon
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry as never]}>
     <Routes>
       <Route path="/listings/bulk-fix" element={at(<Choose t={t} csrf="token" />)} />
+      <Route path="/listings/bulk-fix/impact" element={at(<GroupImpact t={t} />)} />
       <Route path="/listings/bulk-fix/preview/:token" element={at(<Preview t={t} csrf="token" />)} />
       <Route path="/listings/bulk-fix/runs" element={at(<Runs t={t} />)} />
       <Route path="/listings/bulk-fix/runs/:id" element={at(<Run t={t} csrf="token" />)} />
@@ -165,4 +167,21 @@ it('lists the runs, or says there is none', async () => {
   cleanup();
   show('/listings/bulk-fix/runs', () => json({ lines: [] }));
   expect(await screen.findByText('app.bulkfix.runs.empty')).toBeDefined();
+});
+
+it('says what a group touches and leads to the fix', async () => {
+  const { container } = show('/listings/bulk-fix/impact?project=p1&kind=MARK&key=C%3Azephyr', () => json({
+    impact: { headline: '5 rows in 2 sets', figures: [{ code: 'sets', label: 'Sets', value: '2', severity: 'note' }], statuses: [{ label: 'Draft', sets: 2, rows: 5 }], notes: ['Only a read.'],
+      sample: [{ sku: 'MUG-1', account: 'Alpha', href: '/app/listings/l1', result: null, severity: 'note', cells: [{ header: 'item_name', before: 'Zephyr mug', after: '' }] }] },
+    fix: '/app/listings/bulk-fix?project=p1&kind=MARK&key=C%3Azephyr&scope=all',
+  }));
+  expect(await screen.findByText('5 rows in 2 sets')).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+  expect(screen.getByRole('link', { name: 'app.bulkfix.impact.fix' }).getAttribute('href')).toBe('/listings/bulk-fix?project=p1&kind=MARK&key=C%3Azephyr&scope=all');
+  expect(screen.getByText('Only a read.')).toBeDefined();
+});
+
+it('says a group is not there, or that the person may not see it', async () => {
+  show('/listings/bulk-fix/impact', () => json({}));
+  expect(await screen.findByText('app.bulkfix.missing')).toBeDefined();
 });

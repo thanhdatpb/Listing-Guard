@@ -38,6 +38,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.thanhdatpb.listingguard.api.workspace.bulk.BulkRunStore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -63,10 +65,11 @@ public class ListingHistoryScreen {
     private final WorkspaceAccess access;
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
+    private final ObjectProvider<BulkRunStore> bulkRuns;
 
     ListingHistoryScreen(ListingPageScreen pages, ListingHistory history, WorkspaceListings listings, WorkspaceTemplates templates, WorkspaceFamilies saves,
                          FamilyProperties familyProperties, WorkspaceProperties properties, WorkspaceAccess access, ConsoleAccountRoles roles,
-                         ConsoleMessages messages) {
+                         ConsoleMessages messages, ObjectProvider<BulkRunStore> bulkRuns) {
         this.pages = pages;
         this.history = history;
         this.listings = listings;
@@ -77,6 +80,7 @@ public class ListingHistoryScreen {
         this.access = access;
         this.roles = roles;
         this.messages = messages;
+        this.bulkRuns = bulkRuns;
     }
 
     /**
@@ -99,10 +103,13 @@ public class ListingHistoryScreen {
         List<HistoryEntry> entries = history.versions(actor.clientId(), listing.id());
         boolean canEdit = access.canEdit(actor, listing.accountId(), listing.ownerAccountId());
         List<Version> versions = new ArrayList<>();
+        BulkRunStore runStore = bulkRuns.getIfAvailable();
+        Map<Long, UUID> runs = runStore == null ? Map.of() : runStore.runsByVersion(actor.clientId(), listing.id());
         for (HistoryEntry entry : entries) {
             boolean current = entry.version() == listing.version();
             versions.add(new Version(entry.version(), messages.get("workspace.change." + entry.kind().name().toLowerCase(Locale.ROOT)), status(entry.status()),
-                    entry.changedBy() == null ? null : emails.get(entry.changedBy()), ConsoleDates.dateTime(messages, entry.changedAt()), current, canEdit && !current));
+                    entry.changedBy() == null ? null : emails.get(entry.changedBy()), ConsoleDates.dateTime(messages, entry.changedAt()), current, canEdit && !current,
+                    runs.containsKey(entry.version()) ? runs.get(entry.version()).toString() : null));
         }
         long right = to != null ? to : listing.version();
         long left = from != null ? from : entries.size() > 1 ? entries.get(1).version() : listing.version();

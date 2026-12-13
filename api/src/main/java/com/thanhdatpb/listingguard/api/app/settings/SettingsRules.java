@@ -77,9 +77,11 @@ public class SettingsRules {
     private final FindingSources sources;
     private final ObjectProvider<SkuPatterns> skuPatterns;
     private final ObjectProvider<RuleProfileService> profiles;
+    private final SettingsImpact impact;
 
     SettingsRules(ScreenAccess screens, ProjectAccess rules, ProjectService projects, SettingsScreen settings, ConsoleAccountRoles roles, ConsoleMessages messages,
-                  Environment environment, FindingSources sources, ObjectProvider<SkuPatterns> skuPatterns, ObjectProvider<RuleProfileService> profiles) {
+                  Environment environment, FindingSources sources, ObjectProvider<SkuPatterns> skuPatterns, ObjectProvider<RuleProfileService> profiles,
+                  SettingsImpact impact) {
         this.screens = screens;
         this.rules = rules;
         this.projects = projects;
@@ -90,6 +92,7 @@ public class SettingsRules {
         this.sources = sources;
         this.skuPatterns = skuPatterns;
         this.profiles = profiles;
+        this.impact = impact;
     }
 
     /** Whether the page of the default Nice classes exists. */
@@ -269,7 +272,8 @@ public class SettingsRules {
                         messages.get("rules.change.submit"), null,
                         List.of(Field.hidden("project", projectText), Field.hidden("rule", key),
                                 Field.select("level", messages.get("rules.change.level"), effective.level().name(), null, choices),
-                                Field.text("reason", messages.get("rules.reason"), "", messages.get("rules.reason.hint"), RuleProfileService.REASON_MAX, true)))));
+                                Field.text("reason", messages.get("rules.reason"), "", messages.get("rules.reason.hint"), RuleProfileService.REASON_MAX, true)),
+                        impact.available() ? "rules/impact" : null, impact.available() ? messages.get("impact.rule.button") : null)));
             }
         }
         List<Block> blocks = new ArrayList<>();
@@ -426,6 +430,10 @@ public class SettingsRules {
                     UUID id = target(actor, values);
                     service().setLevel(actor, id, text(values, "rule"), text(values, "level"), text(values, "reason"));
                     yield Done.ok(messages.get("rules.saved"), PROJECTS + "/rules?project=" + id);
+                }
+                case "rules/impact" -> {
+                    UUID id = target(actor, values);
+                    yield impact.rule(viewer, id.toString(), text(values, "rule"), text(values, "level"));
                 }
                 case "rules/allow" -> {
                     UUID id = target(actor, values);

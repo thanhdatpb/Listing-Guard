@@ -156,6 +156,66 @@ class AppBulkFixIntegrationTest extends QueueBase {
     }
 
     @Test
+    void aGroupSaysWhatItTouchesBeforeAnythingIsChosen() throws Exception {
+        Marked m = marked();
+        var w = m.w();
+        Group group = markGroup(w.lead(), w);
+
+        JsonNode answer = data(getApi(w.lead(), "/app-api/bulk-fix/impact?" + groupQuery(w.alpha().id(), group, "all")));
+
+        assertThat(answer.path("impact").path("figures")).isNotEmpty();
+        assertThat(answer.path("impact").path("headline").asText()).isNotBlank();
+        assertThat(answer.path("impact").path("sample")).isNotEmpty();
+        assertThat(answer.path("impact").path("sample").get(0).path("href").asText()).startsWith("/app/listings/");
+        assertThat(answer.path("fix").asText()).startsWith("/app/listings/bulk-fix?");
+        assertThat(getApi(w.outsider(), "/app-api/bulk-fix/impact?" + groupQuery(w.alpha().id(), group, "all")).getStatus()).isEqualTo(404);
+        assertThat(data(getApi(w.seller(), "/app-api/bulk-fix/impact?" + groupQuery(w.alpha().id(), group, "all"))).path("fix").isNull()).isTrue();
+    }
+
+    @Test
+    void theHistoryOfARowWrittenByARunLinksToTheRun() throws Exception {
+        var w = world();
+        serve("queue", "Unrelatedmark");
+        var mug = etsyListing(w, w.seller(), w.alphaShop(), "ETSY-1", MARK + " mug", "Plain description.", "mug");
+        watch(w.team(), MARK);
+        audit();
+        nextRequest();
+        Group group = markGroup(w.lead(), w);
+        String token = started(w.lead(), replaceBody(w.alpha().id(), group, MARK, "Quillzeph"));
+        String run = data(postApi(w.lead(), "/app-api/bulk-fix/preview/" + token + "/apply", null)).path("run").asText();
+
+        JsonNode history = data(getApi(w.lead(), "/app-api/listings/" + mug.id() + "/history"));
+
+        assertThat(history.path("versions").get(0).path("run").asText()).isEqualTo(run);
+        assertThat(history.path("versions").get(history.path("versions").size() - 1).path("run").isNull()).isTrue();
+    }
+
+    @Test
+    void theFormsOfTheRuleAndTheWatchlistPreviewWhatTheyWouldMove() throws Exception {
+        Marked m = marked();
+        var w = m.w();
+        String project = w.alpha().id().toString();
+
+        JsonNode watch = data(getApi(w.owner(), "/app-api/settings/watchlist?project=" + project));
+        boolean offered = false;
+        for (JsonNode block : watch.path("blocks")) {
+            for (JsonNode form : block.path("forms")) {
+                offered |= "watchlist/impact".equals(form.path("alt").asText());
+            }
+        }
+        assertThat(offered).isTrue();
+
+        JsonNode impact = data(postApi(w.owner(), "/app-api/settings/watchlist/impact", Map.of("values", Map.of("project", project, "mark", "Brandnewmark", "aliases", ""))));
+        assertThat(impact.path("status").asText()).isEqualTo("ok");
+        assertThat(impact.path("blocks").get(0).path("figures")).isNotEmpty();
+        assertThat(postApi(w.outsider(), "/app-api/settings/watchlist/impact", Map.of("values", Map.of("project", project, "mark", "Brandnewmark"))).getStatus()).isNotEqualTo(500);
+
+        JsonNode unknown = data(postApi(w.owner(), "/app-api/settings/rules/impact", Map.of("values", Map.of("project", project, "rule", "no-such-rule", "level", "ERROR"))));
+        assertThat(unknown.path("status").asText()).isEqualTo("error");
+        assertThat(unknown.path("error").asText()).isNotBlank();
+    }
+
+    @Test
     void aSecondPreviewWhileOneIsAtWorkAndAGonePreviewAreAnswers() throws Exception {
         Marked m = marked();
         var w = m.w();

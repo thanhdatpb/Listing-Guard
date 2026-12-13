@@ -120,7 +120,7 @@ export default function HistoryScreen({ t, csrf }: { t: Translate; csrf: string 
               </tr></thead>
               <tbody>{page.versions.map(version => <tr key={version.version}>
                 <th scope="row">{version.version}{version.current && <> <span className="listing-chip">{t('app.history.current')}</span></>}</th>
-                <td>{version.kind}</td><td>{version.status}</td><td>{version.by}</td><td>{version.when}</td>
+                <td>{version.kind}{version.run && <> <Link className="listing-chip" to={'/listings/bulk-fix/runs/' + version.run}>{t('app.history.bulkrun')}</Link></>}</td><td>{version.status}</td><td>{version.by}</td><td>{version.when}</td>
                 <td>{version.restorable && <button type="button" className={button} disabled={restore.isPending}
                   aria-label={fill(t('app.history.restore.aria'), version.version)}
                   onClick={() => restore.mutate({ version: version.version, expected: page.current })}>{t('app.history.restore')}</button>}</td>

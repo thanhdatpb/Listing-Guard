@@ -63,6 +63,15 @@ class AppApiBulkFixController {
         return support.ok(screen().group(viewer, project, kind, key, scope, account), request);
     }
 
+    @GetMapping(path = "/impact", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<BulkFixView.GroupImpact>> bulkFixGroupImpact(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                           @RequestParam("project") String project, @RequestParam("kind") String kind,
+                                                                           @RequestParam("key") String key,
+                                                                           @RequestParam(name = "scope", defaultValue = "all") String scope) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().impact(viewer, project, kind, key, scope).orElseThrow(support::missing), request);
+    }
+
     @PostMapping(path = "/selection", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<BulkFixView.Form>> bulkFixSelection(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                    @RequestBody BulkFixView.Selection body) {
