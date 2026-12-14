@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('the role menu, project and fallback link come from nav', async () => {
+test('the role menu and project come from nav', async () => {
   const frame: Frame = {
     csrfToken: 'masked',
     nav: {
@@ -22,16 +22,16 @@ test('the role menu, project and fallback link come from nav', async () => {
       screens: { LISTINGS: true },
       viewer: { email: 'seller@example.test', accountId: 'sample', clientRole: { code: 'MEMBER', label: 'Thành viên' }, projects: [] },
       groups: [{ item: { code: 'LISTINGS', label: 'Listing' }, counts: [2],
-        tabs: [{ item: { code: 'LISTINGS', label: 'Listing' }, href: '/app/listings', classicHref: '/console/workspace' }] },
+        tabs: [{ item: { code: 'LISTINGS', label: 'Listing' }, href: '/app/listings' }] },
       // a screen that has no React version yet leads to its page of the console
       { item: { code: 'REVIEW', label: 'Duyệt' }, counts: [],
-        tabs: [{ item: { code: 'REVIEW', label: 'Duyệt' }, href: '/app/review', classicHref: '/console/workspace/review' }] }],
+        tabs: [{ item: { code: 'REVIEW', label: 'Duyệt' }, href: '/app/review' }] }],
     },
   };
   const words = {
     'app.web.skip': 'Đến nội dung', 'app.web.personal': 'Menu cá nhân', 'app.web.navigation': 'Điều hướng chính',
     'app.web.project': 'Project', 'app.web.all': 'Toàn bộ project', 'app.web.language': 'Ngôn ngữ',
-    'app.web.logout': 'Đăng xuất', 'app.web.loading': 'Đang tải', 'app.web.wait': 'Màn này đang được chuẩn bị.',
+    'app.web.logout': 'Đăng xuất', 'app.web.loading': 'Đang tải',
     'app.web.back': 'Về bản cũ', 'app.web.skip.actions': 'Đến thanh thao tác', 'app.web.search': 'Tìm nhanh', 'app.web.search.label': 'Tìm nhanh', 'app.web.close': 'Đóng',
   };
   const { container } = render(
@@ -39,8 +39,7 @@ test('the role menu, project and fallback link come from nav', async () => {
       <MemoryRouter basename="/app" initialEntries={['/app/review']}><FrameView frame={frame} t={translator(words)} /></MemoryRouter>
     </QueryClientProvider>,
   );
-  expect((await screen.findByRole('link', { name: 'Về bản cũ' })).getAttribute('href')).toBe('/console/workspace/review');
-  expect(screen.getByRole('navigation').textContent).toContain('Listing2');
+  expect((await screen.findByRole('navigation')).textContent).toContain('Listing2');
   // the button is the initial of the name the person goes by, not of the e-mail
   expect(screen.getByText('M', { selector: 'summary' }).getAttribute('aria-label')).toBe('Menu cá nhân');
   expect(screen.getByText('Minh Anh')).toBeTruthy();

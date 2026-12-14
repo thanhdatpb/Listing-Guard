@@ -133,10 +133,6 @@ public class ListingCheckScreen {
         this.maxRows = bulkProperties.maxRows();
     }
 
-    public boolean enabled() {
-        return environment.getProperty("listing-guard.app.quick-check.enabled", Boolean.class, false);
-    }
-
     public Context context(Viewer viewer) {
         requireRole(viewer);
         List<ListingCheckView.Option> marketplaces = MARKETS.stream()

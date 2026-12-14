@@ -32,10 +32,6 @@ public class OverviewScreen {
         this.environment = environment;
     }
 
-    public boolean enabled() {
-        return AppWebRoutes.OVERVIEW.enabled(environment);
-    }
-
     /** Empty: this person leads no project, or not the one named. */
     public Optional<OverviewViews.View> read(Actor actor, String project, String days) {
         return readings.read(actor, project, days).map(reading -> new OverviewViews.View(reading.title(), reading.scopeName(), reading.scope(),
@@ -62,16 +58,10 @@ public class OverviewScreen {
     private Map<String, String> moved() {
         Map<String, String> moved = new LinkedHashMap<>();
         moved.put("/console/workspace/dashboard?", AppWebRoutes.OVERVIEW.path() + "?");
-        if (AppWebRoutes.REVIEW.enabled(environment)) {
-            moved.put("/console/workspace/review?", AppWebRoutes.REVIEW.path() + "?");
-        }
-        if (AppWebRoutes.EXPORT.enabled(environment)) {
-            moved.put("/console/workspace/changes?", AppWebRoutes.EXPORT.path() + "/changes?");
-        }
-        if (AppWebRoutes.LISTINGS.enabled(environment)) {
-            moved.put(BoardAddress.LIST, AppWebRoutes.LISTINGS.path() + "?");
-            moved.put(BoardAddress.QUEUE, AppWebRoutes.LISTINGS.path() + "?");
-        }
+        moved.put("/console/workspace/review?", AppWebRoutes.REVIEW.path() + "?");
+        moved.put("/console/workspace/changes?", AppWebRoutes.EXPORT.path() + "/changes?");
+        moved.put(BoardAddress.LIST, AppWebRoutes.LISTINGS.path() + "?");
+        moved.put(BoardAddress.QUEUE, AppWebRoutes.LISTINGS.path() + "?");
         return moved;
     }
 

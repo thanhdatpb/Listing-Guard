@@ -70,11 +70,6 @@ public class ReviewScreen {
         this.environment = environment;
     }
 
-    /** The flag of the screen: with it off the page is the one of the console, and so is the answer here. */
-    public boolean enabled() {
-        return AppWebRoutes.REVIEW.enabled(environment);
-    }
-
     // ------------------------------------------------------------------ the queue
 
     /** The sets that wait, the oldest first. Empty for a person who reviews nothing anywhere. {@code page} counts from 1. */

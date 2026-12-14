@@ -27,13 +27,10 @@ class AppApiCheckHistoryController {
 
     private final AppApiSupport support;
     private final ObjectProvider<CheckHistoryScreen> screens;
-    private final boolean flag;
 
-    AppApiCheckHistoryController(AppApiSupport support, ObjectProvider<CheckHistoryScreen> screens,
-                                 @Value("${listing-guard.app.quick-check.enabled:false}") boolean flag) {
+    AppApiCheckHistoryController(AppApiSupport support, ObjectProvider<CheckHistoryScreen> screens) {
         this.support = support;
         this.screens = screens;
-        this.flag = flag;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -55,7 +52,7 @@ class AppApiCheckHistoryController {
     }
 
     private CheckHistoryScreen screen() {
-        CheckHistoryScreen screen = flag ? screens.getIfAvailable() : null;
+        CheckHistoryScreen screen = screens.getIfAvailable();
         if (screen == null) {
             throw support.missing();
         }

@@ -107,11 +107,6 @@ public class TrademarkScreen {
         this.clock = clock;
     }
 
-    /** The flag of the screen: with it off the page is the one of the console, and so is the answer here. */
-    public boolean enabled() {
-        return environment.getProperty("listing-guard.app.trademark.enabled", Boolean.class, false);
-    }
-
     /** What a reader may see: the projects of a lead or a seller in the scope they chose. Anybody else is shown nothing. */
     private Map<UUID, ProjectRole> visible(Viewer viewer, String project) {
         Set<UUID> scope = access.scope(viewer.actor(), project).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).effective();

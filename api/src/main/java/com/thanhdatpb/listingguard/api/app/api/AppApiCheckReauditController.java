@@ -28,13 +28,10 @@ class AppApiCheckReauditController {
 
     private final AppApiSupport support;
     private final ObjectProvider<ReauditScreen> screens;
-    private final boolean flag;
 
-    AppApiCheckReauditController(AppApiSupport support, ObjectProvider<ReauditScreen> screens,
-                                 @Value("${listing-guard.app.quick-check.enabled:false}") boolean flag) {
+    AppApiCheckReauditController(AppApiSupport support, ObjectProvider<ReauditScreen> screens) {
         this.support = support;
         this.screens = screens;
-        this.flag = flag;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -57,7 +54,7 @@ class AppApiCheckReauditController {
     }
 
     private ReauditScreen screen() {
-        ReauditScreen screen = flag ? screens.getIfAvailable() : null;
+        ReauditScreen screen = screens.getIfAvailable();
         if (screen == null) {
             throw support.missing();
         }

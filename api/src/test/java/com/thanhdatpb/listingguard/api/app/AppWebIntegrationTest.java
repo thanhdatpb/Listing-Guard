@@ -54,7 +54,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
         mvc.perform(get("/app/listings")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
         mvc.perform(get("/app/unknown/deep/path")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
         mvc.perform(get("/app/unknown.js")).andExpect(status().isNotFound());
-        mvc.perform(get("/app/import")).andExpect(redirectedUrl("/console/workspace/import"));
+        mvc.perform(get("/app/import")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
 
         var index = mvc.perform(get("/app/index.html")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-cache"))
@@ -94,8 +94,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                             .with(signedIn(user(entry.getKey()))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.nav.groups[*].item.code", org.hamcrest.Matchers.hasItem(entry.getValue())))
-                    .andExpect(jsonPath("$.nav.project").value(ALPHA.toString()))
-                    .andExpect(jsonPath("$.nav.screens.IMPORT").value(false)).andReturn());
+                    .andExpect(jsonPath("$.nav.project").value(ALPHA.toString())).andReturn());
             assertThat(frame.count()).as(entry.getKey() + "\n" + frame.describe()).isBetween(1, 15);
             assertThat(frame.result().getResponse().getContentAsByteArray()).hasSizeLessThan(150_000);
         }

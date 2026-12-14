@@ -278,14 +278,14 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
     }
 
     @Test
-    void theUserButtonUsesTheNameOfTheAccountAndTheTrademarkEntryIsAPageOfTheConsole() throws Exception {
+    void theUserButtonUsesTheNameOfTheAccountAndTheTrademarkEntryIsAScreenOfTheApp() throws Exception {
         jdbc.update("UPDATE account SET display_name = ? WHERE id = ?", "Minh Anh", account("seller"));
         try {
             JsonNode frame = nav("seller");
             assertThat(frame.path("nav").path("displayName").asText()).isEqualTo("Minh Anh");
             for (JsonNode group : frame.path("nav").path("groups")) {
                 if (group.path("item").path("code").asText().equals("TRADEMARK")) {
-                    assertThat(group.path("tabs").get(0).path("href").asText()).startsWith("/console/");
+                    assertThat(group.path("tabs").get(0).path("href").asText()).startsWith("/app/trademark");
                 }
             }
         } finally {

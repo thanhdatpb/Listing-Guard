@@ -109,11 +109,6 @@ public class KeywordCheckScreen {
         this.jdbc = jdbc;
     }
 
-    /** The flag of the screen ({@code listing-guard.app.quick-check.enabled}): with it off the page is the one of the console, and so is the answer here. */
-    public boolean enabled() {
-        return environment.getProperty("listing-guard.app.quick-check.enabled", Boolean.class, false);
-    }
-
     public Context context(Viewer viewer) {
         Locale locale = viewer.locale();
         var productTypes = rulesets.ruleset().productClasses().types();

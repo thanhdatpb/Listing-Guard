@@ -148,11 +148,6 @@ public class ListingIndexScreen {
         this.clock = clock;
     }
 
-    /** The flag of the screen ({@code listing-guard.app.listings.enabled}): with it off the page is the one of the console, and so is the answer here. */
-    public boolean enabled() {
-        return environment.getProperty("listing-guard.app.listings.enabled", Boolean.class, true);
-    }
-
     // ------------------------------------------------------------------ the page
 
     public ListingIndexView of(Viewer viewer, ListingIndexQuery query) {
@@ -516,13 +511,13 @@ public class ListingIndexScreen {
                 && environment.getProperty("listing-guard.workspace.listing-page.enabled", Boolean.class, false);
         String create = mayWrite && screens.open(viewer, ScreenId.LISTING_NEW) ? (here ? AppWebRoutes.LISTINGS.path() + "/new" : ScreenId.LISTING_NEW.path()) : null;
         String file = !screens.open(viewer, ScreenId.IMPORT) ? null
-                : AppWebRoutes.IMPORT.enabled(environment) ? AppWebRoutes.IMPORT.path() : ScreenId.IMPORT.path();
+                : AppWebRoutes.IMPORT.path();
         return new Links(create, file, setExport(), "/app-api/listings/export");
     }
 
-    /** Where chosen sets are exported: "Xuất file" of the app, or the console page while that screen is off. */
+    /** Where chosen sets are exported: "Xuất file" of the app. */
     private String setExport() {
-        return AppWebRoutes.EXPORT.enabled(environment) ? AppWebRoutes.EXPORT.path() + "/sets" : "/console/workspace/families/export";
+        return AppWebRoutes.EXPORT.path() + "/sets";
     }
 
     private Empty empty(Loaded loaded, long total) {

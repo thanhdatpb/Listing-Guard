@@ -135,7 +135,7 @@ class AppApiReviewController {
 
     private <T> T run(ConsoleUser user, HttpServletRequest request, BiFunction<ReviewScreen, Viewer, T> work) {
         ReviewScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         Viewer viewer = support.viewer(user, request);
