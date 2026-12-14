@@ -152,7 +152,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
 
   if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
     return <><h1>{t('app.listings.title')}</h1><section className="state"><p>{t('app.listings.forbidden')}</p>
-      <a className="primary" data-primary="true" href="/console">{t('app.web.back')}</a></section></>;
+      <Link className="primary" data-primary="true" to="/">{t('app.web.home')}</Link></section></>;
   }
   if (view.error && !data) {
     return <><h1>{t('app.listings.title')}</h1><ErrorState title={t('app.web.failed')} detail={t('app.web.failed.detail')} requestLabel={t('app.ui.demo.request')}

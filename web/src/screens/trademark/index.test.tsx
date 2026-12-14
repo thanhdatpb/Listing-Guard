@@ -113,7 +113,7 @@ test('a reader with no right to the page gets a sentence and the way back, not a
   serve(() => view(), () => new Response(JSON.stringify({ code: 'forbidden' }), { status: 403 }));
   show();
   expect(await screen.findByText('app.trademark.forbidden')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'app.web.back' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'app.web.home' })).toBeTruthy();
 });
 
 test('the tab goes to the server in the address; nothing is filtered here', async () => {

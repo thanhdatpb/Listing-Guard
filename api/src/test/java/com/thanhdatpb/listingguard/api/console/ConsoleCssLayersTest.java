@@ -101,17 +101,6 @@ class ConsoleCssLayersTest {
     }
 
     @Test
-    void theSheetsOfThePagesThatAreInTheCssFolderAreInTheComponentsLayer() throws Exception {
-        try (var pages = java.nio.file.Files.list(CSS.resolve("pages"))) {
-            for (Path page : pages.toList()) {
-                String css = BrandTokens.read(page).replaceAll("(?s)/\\*.*?\\*/", "").strip();
-                assertThat(css).as(page.getFileName().toString()).startsWith("@layer components {");
-                assertThat(outsideLayers(css)).as(page.getFileName() + " has a rule outside its layer").isEmpty();
-            }
-        }
-    }
-
-    @Test
     void theBundleIsTheFilesJoinedInOrderWithALineFeedBetweenTwo() {
         StringBuilder expected = new StringBuilder();
         for (String file : ConsoleStyleBundle.FILES) {

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleDot, Radio } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { TrademarkData, TrademarkMark, TrademarkReportResult, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
@@ -139,7 +139,7 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
 
   if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
     return <>{title}<section className="state"><p>{t('app.trademark.forbidden')}</p>
-      <a className="primary" data-primary="true" href="/console">{t('app.web.back')}</a></section></>;
+      <Link className="primary" data-primary="true" to="/">{t('app.web.home')}</Link></section></>;
   }
   if (view.error && !data) {
     return <>{title}<ErrorState title={t('app.web.failed')} detail={t('app.web.failed.detail')} requestLabel={t('app.ui.demo.request')}

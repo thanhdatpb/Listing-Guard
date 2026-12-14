@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ShieldAlert, ShieldQuestion, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { KeywordColumns, KeywordContext, KeywordLine, KeywordResult, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
@@ -143,7 +144,7 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
   }
   if (!ctx) return <Skeleton label={t('app.web.loading')} />;
   if (ctx.state === 'DISABLED') {
-    return <section className="state"><p>{t('app.check.state.disabled')}</p><a className="primary" data-primary="true" href="/console/phrase-screening">{t('app.web.back')}</a></section>;
+    return <section className="state"><p>{t('app.check.state.disabled')}</p><Link className="primary" data-primary="true" to="/">{t('app.web.home')}</Link></section>;
   }
 
   const over = n > ctx.maxPhrases;
