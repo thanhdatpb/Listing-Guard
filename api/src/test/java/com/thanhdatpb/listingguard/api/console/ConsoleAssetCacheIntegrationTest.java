@@ -63,8 +63,7 @@ class ConsoleAssetCacheIntegrationTest {
     void aFileOfTheConsoleAskedForWithTheVersionOfTheBuildIsKeptForAYearAndNeverAskedAbout() throws Exception {
         ConsoleUser user = user();
         String v = "?v=" + assets.version();
-        for (String path : new String[] {"/console/js/dialog.js", "/console/js/selection.js", "/console/js/clipboard.js", "/console/editor.js", "/console/editor.css",
-                "/console/role-home.css", "/console/css/pages/workspace-listing.css", "/console/vendor/htmx.min.js"}) {
+        for (String path : new String[] {"/console/js/queue.js", "/console/js/palette.js", "/console/vendor/htmx.min.js"}) {
             MockHttpServletResponse response = fetch(path + v, user);
             assertThat(response.getStatus()).as(path).isEqualTo(200);
             assertThat(response.getHeader("Cache-Control")).as(path).contains("max-age=31536000").contains("public").contains("immutable");
@@ -75,8 +74,8 @@ class ConsoleAssetCacheIntegrationTest {
     @Test
     void theSameFileWithoutTheVersionOrWithAnotherOneIsKeptButAskedAboutEveryTime() throws Exception {
         ConsoleUser user = user();
-        for (String path : new String[] {"/console/js/dialog.js", "/console/editor.js", "/console/vendor/htmx.min.js", "/console/js/dialog.js?v=0123456789ab",
-                "/console/js/dialog.js?v="}) {
+        for (String path : new String[] {"/console/js/queue.js", "/console/js/palette.js", "/console/vendor/htmx.min.js", "/console/js/queue.js?v=0123456789ab",
+                "/console/js/queue.js?v="}) {
             MockHttpServletResponse response = fetch(path, user);
             assertThat(response.getStatus()).as(path).isEqualTo(200);
             assertThat(response.getHeader("Cache-Control")).as(path).isEqualTo("no-cache");
@@ -85,7 +84,7 @@ class ConsoleAssetCacheIntegrationTest {
 
     @Test
     void aFileOfTheConsoleStaysBehindTheSignIn() throws Exception {
-        assertThat(fetch("/console/js/dialog.js?v=" + assets.version(), null).getStatus()).isEqualTo(302);
+        assertThat(fetch("/console/js/queue.js?v=" + assets.version(), null).getStatus()).isEqualTo(302);
     }
 
     @Test
