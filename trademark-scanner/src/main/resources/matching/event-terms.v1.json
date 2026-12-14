@@ -1,0 +1,272 @@
+{
+ "version": "v1",
+ "date": "2026-12-13",
+ "source": "DeepSeek prompt 14, reviewed; registration numbers intentionally omitted (unreliable) — confirm via USPTO data at integration.",
+ "items": [
+  {
+   "terms": [
+    "Olympic",
+    "Olympics",
+    "Olympiad",
+    "Paralympic",
+    "Paralympics",
+    "Paralympiad",
+    "Pan-American",
+    "Citius Altius Fortius"
+   ],
+   "event": "Olympic/Paralympic",
+   "owner": "USOPC",
+   "legal_basis": "statute 36 U.S.C. §220506",
+   "suggested_level": "Cần sửa ngay",
+   "note": "Statute protects regardless of class/registration",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Team USA"
+   ],
+   "event": "Olympic",
+   "owner": "USOPC",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Olympian"
+   ],
+   "event": "Olympic",
+   "owner": "USOPC",
+   "legal_basis": "trademark+statute",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Go for the Gold"
+   ],
+   "event": "Olympic",
+   "owner": "USOPC",
+   "legal_basis": "trademark",
+   "suggested_level": "Nên xem",
+   "note": "common cheer phrase; registration class 35 reported",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "LA28",
+    "LA 2028"
+   ],
+   "event": "Olympics 2028",
+   "owner": "USOPC",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Super Bowl"
+   ],
+   "event": "NFL",
+   "owner": "NFL Properties LLC",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Super Sunday"
+   ],
+   "event": "NFL",
+   "owner": "NFL Properties LLC",
+   "legal_basis": "trademark",
+   "suggested_level": "Nên xem",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Who Dey"
+   ],
+   "event": "Cincinnati Bengals",
+   "owner": "Cincinnati Bengals / NFL",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "team cheer slogan",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "The Big Game"
+   ],
+   "event": "Super Bowl substitute",
+   "owner": "not NFL (NFL application abandoned)",
+   "legal_basis": "none for NFL",
+   "suggested_level": "Ổn",
+   "note": "safe substitute phrase; other owners in unrelated classes",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "March Madness"
+   ],
+   "event": "NCAA basketball",
+   "owner": "NCAA",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Final Four"
+   ],
+   "event": "NCAA basketball",
+   "owner": "NCAA",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Elite Eight"
+   ],
+   "event": "NCAA basketball",
+   "owner": "NCAA",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Frozen Four"
+   ],
+   "event": "NCAA hockey",
+   "owner": "NCAA",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Sweet Sixteen"
+   ],
+   "event": "NCAA basketball",
+   "owner": "no NCAA registration found",
+   "legal_basis": "unverified",
+   "suggested_level": "Ổn",
+   "note": "also common birthday phrase; Nên xem only with basketball/NCAA cue",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "College World Series"
+   ],
+   "event": "NCAA baseball",
+   "owner": "reported: Office of the Commissioner of Baseball",
+   "legal_basis": "trademark (owner unverified)",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "World Cup",
+    "FIFA World Cup",
+    "FIFA World Cup 26",
+    "WE ARE 26"
+   ],
+   "event": "FIFA World Cup 2026",
+   "owner": "FIFA",
+   "legal_basis": "trademark + FIFA IP guidelines",
+   "suggested_level": "Cần sửa ngay",
+   "note": "'World Cup' alone with soccer/2026 cue; US reg numbers unverified",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Kentucky Derby"
+   ],
+   "event": "horse racing",
+   "owner": "Churchill Downs Inc.",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Boston Marathon"
+   ],
+   "event": "running",
+   "owner": "Boston Athletic Association",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Daytona 500"
+   ],
+   "event": "NASCAR",
+   "owner": "International Speedway Corp.",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "DeepSeek reg numbers unreliable",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Indy 500",
+    "Indianapolis 500"
+   ],
+   "event": "IndyCar",
+   "owner": "Indianapolis Motor Speedway / Brickyard Trademarks",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "DeepSeek reg numbers unreliable",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Coachella"
+   ],
+   "event": "music festival",
+   "owner": "Coachella Music Festival LLC",
+   "legal_basis": "trademark",
+   "suggested_level": "Cần sửa ngay",
+   "note": "",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Burning Man"
+   ],
+   "event": "festival",
+   "owner": "Burning Man Project",
+   "legal_basis": "trademark",
+   "suggested_level": "Nên xem",
+   "note": "some registrations cancelled",
+   "needs_lookup": true
+  },
+  {
+   "terms": [
+    "Mardi Gras"
+   ],
+   "event": "festival",
+   "owner": "multiple unrelated owners",
+   "legal_basis": "trademark (multi-owner)",
+   "suggested_level": "Ổn",
+   "note": "holiday name; Nên xem only if combined with a registered phrase",
+   "needs_lookup": true
+  }
+ ]
+}

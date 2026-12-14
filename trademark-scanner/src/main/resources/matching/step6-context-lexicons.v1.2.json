@@ -1,0 +1,1713 @@
+{
+  "version": "step6-context-lexicons v1.2",
+  "guideline": "labelling guideline v1.2 step 6",
+  "owner_policy": "No owner is named. Every entry: owner: unverified. famous_mark and apparel_risk are labelling assumptions for synthetic tests and must be replaced by a verified mark record before production use.",
+  "matching": "Match cues as whole words/phrases in normalised text (lowercase, punctuation as spaces), in the same field as the mark. A cue containing the mark itself is never used. Neutral words never count for either side, however many of them appear.",
+  "decision_rule": {
+    "owner_cue_present": "Can sua ngay if famous_mark, else Nen xem + needs_lookup (owner cue overrides any ordinary-meaning cue in the same text)",
+    "ordinary_cue_and_no_owner_cue": "On, needs_lookup=false",
+    "no_cue_either_way": "Nen xem + needs_lookup=true (mark alone, or mark + neutral words only)",
+    "apparel_risk": "Does not override an ordinary-meaning cue and does not by itself raise a neutral text above Nen xem; it prioritises the lookup when the product is apparel. A known apparel mark presented as a brand is caught by the owner-cue branch, not by apparel_risk alone.",
+    "levels_vi": {
+      "fix_now": "Cần sửa ngay",
+      "review": "Nên xem",
+      "ok": "Ổn"
+    },
+    "famous_in_apparel": "If famous_in_apparel is true (apparel brands and team nicknames known on apparel) and the product is apparel, an ordinary-meaning cue does NOT clear the text: Nên xem + needs_lookup."
+  },
+  "generic_neutral_cues": {
+    "gift_occasion": [
+      "gift",
+      "gifts",
+      "lover",
+      "lovers",
+      "mom",
+      "dad",
+      "mother",
+      "father",
+      "birthday",
+      "funny",
+      "vibes",
+      "vibe",
+      "cute",
+      "aesthetic",
+      "love",
+      "loved",
+      "happy",
+      "best",
+      "favorite",
+      "favourite",
+      "fan",
+      "obsessed",
+      "christmas",
+      "halloween",
+      "valentine",
+      "anniversary",
+      "wedding",
+      "baby shower",
+      "thank you"
+    ],
+    "product": [
+      "tote bag",
+      "jacket",
+      "mug",
+      "t-shirt",
+      "shirt",
+      "hoodie",
+      "poster",
+      "sticker",
+      "phone case",
+      "tumbler",
+      "bag",
+      "sweatshirt",
+      "tank top",
+      "hat",
+      "cap",
+      "notebook",
+      "pillow",
+      "blanket",
+      "socks",
+      "crewneck",
+      "pullover",
+      "canvas",
+      "print",
+      "design",
+      "graphic",
+      "artwork",
+      "illustration",
+      "apparel",
+      "clothing"
+    ],
+    "audience_size": [
+      "women",
+      "men",
+      "kids",
+      "unisex",
+      "girls",
+      "boys",
+      "ladies",
+      "adult",
+      "youth",
+      "small",
+      "large",
+      "oversized"
+    ],
+    "colour_season_style": [
+      "red",
+      "blue",
+      "green",
+      "pink",
+      "purple",
+      "black",
+      "white",
+      "gold",
+      "silver",
+      "winter",
+      "summer",
+      "spring",
+      "autumn",
+      "fall",
+      "vintage",
+      "retro",
+      "wild",
+      "nature",
+      "floral",
+      "beautiful",
+      "lovely",
+      "cool",
+      "awesome",
+      "trending",
+      "popular",
+      "premium",
+      "handmade",
+      "custom",
+      "personalized",
+      "new",
+      "sale",
+      "perfect",
+      "great",
+      "amazing",
+      "boho",
+      "minimalist",
+      "rustic"
+    ]
+  },
+  "generic_neutral_rule": "NEUTRAL for every word: never ordinary-meaning evidence, never owner evidence, however many appear. Includes gift/occasion words (gift, lover, mom, birthday, funny, vibes), product words (tote bag, jacket, mug), audience, colour, season and style words. 'fan' alone is neutral (an enthusiast); only 'fan club' / official merchandise phrasing is an owner cue.",
+  "generic_owner_cues": [
+    "official",
+    "logo",
+    "authentic",
+    "licensed",
+    "merchandise",
+    "merch",
+    "fan club",
+    "brand store",
+    "authorized retailer",
+    "trademark",
+    "team store",
+    "official store",
+    "sponsored by"
+  ],
+  "words": [
+    {
+      "mark": "delta",
+      "ordinary_sense": "river mouth / triangle / Greek letter",
+      "ordinary_meaning_cues": [
+        "river",
+        "riverbank",
+        "wetland",
+        "marsh",
+        "estuary",
+        "triangle",
+        "greek letter",
+        "sediment",
+        "alluvial",
+        "bayou"
+      ],
+      "owner_cues": [
+        "airline",
+        "flight crew",
+        "airport lounge",
+        "frequent flyer",
+        "boarding pass",
+        "aircraft livery"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "apple",
+      "ordinary_sense": "fruit / tree",
+      "ordinary_meaning_cues": [
+        "orchard",
+        "fruit",
+        "pie",
+        "cider",
+        "harvest",
+        "blossom",
+        "tree",
+        "seeds",
+        "crisp",
+        "gala"
+      ],
+      "owner_cues": [
+        "smartphone",
+        "laptop",
+        "tablet",
+        "app store",
+        "operating system",
+        "tech support",
+        "device repair"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "champion",
+      "ordinary_sense": "winner of a contest",
+      "ordinary_meaning_cues": [
+        "winner",
+        "trophy",
+        "medal",
+        "tournament",
+        "race winner",
+        "title holder",
+        "victory lap",
+        "podium",
+        "contest",
+        "defending"
+      ],
+      "owner_cues": [
+        "sportswear",
+        "sports brand",
+        "athletic brand",
+        "athletic wear",
+        "sportswear label"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "summit",
+      "ordinary_sense": "mountain top / meeting of leaders",
+      "ordinary_meaning_cues": [
+        "mountain",
+        "peak",
+        "climb",
+        "climbing",
+        "trailhead",
+        "altitude",
+        "ridge",
+        "hikers",
+        "leaders meeting",
+        "mountaineer"
+      ],
+      "owner_cues": [
+        "outdoor retailer",
+        "gear brand",
+        "outdoor gear store",
+        "climbing equipment brand"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "orchid",
+      "ordinary_sense": "flowering plant",
+      "ordinary_meaning_cues": [
+        "blooming",
+        "petals",
+        "greenhouse",
+        "botanical",
+        "lei",
+        "corsage",
+        "stem",
+        "roots",
+        "epiphyte",
+        "cultivar",
+        "flower",
+        "plant",
+        "flowering",
+        "flowers",
+        "garden",
+        "vase",
+        "buds",
+        "leaves",
+        "growing",
+        "jungle",
+        "rainforest",
+        "hybrid",
+        "shade",
+        "reserve",
+        "trail",
+        "wild orchid",
+        "bloom",
+        "blooms"
+      ],
+      "owner_cues": [
+        "maison",
+        "luxury fashion house",
+        "perfume line",
+        "fashion collection launch",
+        "haute couture"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "tundra",
+      "ordinary_sense": "treeless Arctic plain",
+      "ordinary_meaning_cues": [
+        "permafrost",
+        "arctic plain",
+        "caribou",
+        "lichen",
+        "biome",
+        "treeless",
+        "sedge",
+        "musk oxen",
+        "ptarmigan",
+        "ecosystem",
+        "arctic",
+        "alpine",
+        "plain",
+        "plains",
+        "frozen",
+        "snow",
+        "habitat",
+        "shrub",
+        "juniper",
+        "lupine",
+        "bears",
+        "wind",
+        "vast",
+        "siberia",
+        "norway",
+        "alaska",
+        "canada",
+        "iceland",
+        "finland",
+        "sweden",
+        "patagonia"
+      ],
+      "owner_cues": [
+        "streaming",
+        "original series",
+        "pickup truck",
+        "truck model",
+        "off road truck",
+        "tv series"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "pioneer",
+      "ordinary_sense": "early settler / trailblazer",
+      "ordinary_meaning_cues": [
+        "settler",
+        "wagon",
+        "frontier",
+        "homestead",
+        "trailblazer",
+        "expedition",
+        "prairie",
+        "covered wagon",
+        "homesteader"
+      ],
+      "owner_cues": [
+        "car audio",
+        "dj equipment",
+        "electronics brand",
+        "speaker system",
+        "head unit"
+      ],
+      "apparel_risk": false,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "atlas",
+      "ordinary_sense": "book of maps / mythological figure",
+      "ordinary_meaning_cues": [
+        "maps",
+        "map book",
+        "cartography",
+        "globe",
+        "geography",
+        "world maps",
+        "mythology",
+        "holding up the sky",
+        "continents"
+      ],
+      "owner_cues": [
+        "moving company",
+        "van lines",
+        "publishing house",
+        "travel guide publisher"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "eagle",
+      "ordinary_sense": "bird of prey",
+      "ordinary_meaning_cues": [
+        "bird",
+        "talons",
+        "nest",
+        "soaring",
+        "beak",
+        "feathers",
+        "raptor",
+        "eyrie",
+        "hunting",
+        "wings"
+      ],
+      "owner_cues": [
+        "football team",
+        "team mascot",
+        "stadium",
+        "quarterback",
+        "touchdown"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "falcon",
+      "ordinary_sense": "bird of prey",
+      "ordinary_meaning_cues": [
+        "bird",
+        "talons",
+        "stoop",
+        "prey",
+        "feathers",
+        "raptor",
+        "nesting",
+        "cliff nest",
+        "hunting"
+      ],
+      "owner_cues": [
+        "football team",
+        "team mascot",
+        "stadium",
+        "quarterback",
+        "touchdown"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "phoenix",
+      "ordinary_sense": "mythical bird rising from ashes / city name in plain geographic use",
+      "ordinary_meaning_cues": [
+        "ashes",
+        "rebirth",
+        "mythology",
+        "rising",
+        "flames",
+        "legendary bird",
+        "renewal",
+        "mythical"
+      ],
+      "owner_cues": [
+        "basketball team",
+        "team mascot",
+        "arena",
+        "point guard",
+        "slam dunk"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "titan",
+      "ordinary_sense": "mythological giant / very large thing",
+      "ordinary_meaning_cues": [
+        "mythology",
+        "giant",
+        "greek myth",
+        "colossal",
+        "olympus",
+        "ancient gods"
+      ],
+      "owner_cues": [
+        "football team",
+        "team mascot",
+        "stadium",
+        "linebacker",
+        "touchdown"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "mustang",
+      "ordinary_sense": "roaming",
+      "ordinary_meaning_cues": [
+        "roaming",
+        "horse",
+        "stallion",
+        "mare",
+        "herd",
+        "prairie",
+        "galloping",
+        "mane",
+        "foal"
+      ],
+      "owner_cues": [
+        "sports car",
+        "convertible",
+        "v8 engine",
+        "muscle car",
+        "car model",
+        "dealership"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "jaguar",
+      "ordinary_sense": "big cat",
+      "ordinary_meaning_cues": [
+        "big cat",
+        "rainforest",
+        "spots",
+        "jungle",
+        "predator",
+        "paws",
+        "wildlife",
+        "rosette"
+      ],
+      "owner_cues": [
+        "luxury car",
+        "sedan",
+        "car model",
+        "dealership",
+        "sports car"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "puma",
+      "ordinary_sense": "big cat / cougar",
+      "ordinary_meaning_cues": [
+        "big cat",
+        "cougar",
+        "mountain lion",
+        "predator",
+        "paws",
+        "wildlife",
+        "habitat",
+        "cub"
+      ],
+      "owner_cues": [
+        "sneakers",
+        "running shoes",
+        "sportswear",
+        "athletic shoes",
+        "shoe brand"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "polo",
+      "ordinary_sense": "horseback ball sport / collared shirt style",
+      "ordinary_meaning_cues": [
+        "horse",
+        "mallet",
+        "chukker",
+        "equestrian",
+        "pony",
+        "match",
+        "field",
+        "rider"
+      ],
+      "owner_cues": [
+        "luxury fashion",
+        "designer label",
+        "fashion house",
+        "runway label",
+        "fragrance line"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "coach",
+      "ordinary_sense": "trainer / horse-drawn carriage",
+      "ordinary_meaning_cues": [
+        "trainer",
+        "training",
+        "team practice",
+        "whistle",
+        "carriage",
+        "horses",
+        "mentor",
+        "sideline"
+      ],
+      "owner_cues": [
+        "handbag",
+        "leather handbag",
+        "designer label",
+        "leather goods",
+        "fashion house"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "target",
+      "ordinary_sense": "aim / mark to hit",
+      "ordinary_meaning_cues": [
+        "archery",
+        "bullseye",
+        "aim",
+        "arrow",
+        "shooting range",
+        "dartboard",
+        "marksmanship"
+      ],
+      "owner_cues": [
+        "retail store",
+        "department store",
+        "shopping cart",
+        "store pickup",
+        "retail chain"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "dove",
+      "ordinary_sense": "bird / symbol of peace",
+      "ordinary_meaning_cues": [
+        "bird",
+        "peace",
+        "olive branch",
+        "feathers",
+        "cooing",
+        "nest",
+        "wings",
+        "gentle bird"
+      ],
+      "owner_cues": [
+        "soap",
+        "body wash",
+        "skincare",
+        "beauty brand",
+        "shampoo"
+      ],
+      "apparel_risk": false,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "mango",
+      "ordinary_sense": "tropical fruit",
+      "ordinary_meaning_cues": [
+        "fruit",
+        "smoothie",
+        "tropical fruit",
+        "juice",
+        "ripe",
+        "orchard",
+        "salsa",
+        "sorbet"
+      ],
+      "owner_cues": [
+        "fashion retailer",
+        "fashion store",
+        "fashion label",
+        "retail chain"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "orange",
+      "ordinary_sense": "fruit / colour name in plain descriptive use",
+      "ordinary_meaning_cues": [
+        "fruit",
+        "juice",
+        "grove",
+        "citrus",
+        "peel",
+        "orchard",
+        "zest",
+        "marmalade"
+      ],
+      "owner_cues": [
+        "telecom",
+        "mobile network",
+        "phone carrier",
+        "broadband provider"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "crest",
+      "ordinary_sense": "top of a hill or wave / heraldic emblem",
+      "ordinary_meaning_cues": [
+        "hilltop",
+        "wave top",
+        "ridge",
+        "summit ridge",
+        "heraldic",
+        "coat of arms",
+        "feather tuft"
+      ],
+      "owner_cues": [
+        "toothpaste",
+        "dental care",
+        "mouthwash",
+        "oral care brand"
+      ],
+      "apparel_risk": false,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "crown",
+      "ordinary_sense": "royal headpiece / top part",
+      "ordinary_meaning_cues": [
+        "king",
+        "queen",
+        "royal",
+        "throne",
+        "jewels",
+        "monarchy",
+        "coronation",
+        "prince",
+        "princess"
+      ],
+      "owner_cues": [
+        "casino",
+        "gambling",
+        "betting",
+        "casino resort"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "liberty",
+      "ordinary_sense": "freedom / statue in plain civic use",
+      "ordinary_meaning_cues": [
+        "freedom",
+        "statue",
+        "independence",
+        "torch",
+        "harbor statue",
+        "civic",
+        "rights"
+      ],
+      "owner_cues": [
+        "insurance",
+        "insurance company",
+        "insurance policy",
+        "insurance agent"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "victory",
+      "ordinary_sense": "winning",
+      "ordinary_meaning_cues": [
+        "winning",
+        "triumph",
+        "battle won",
+        "celebration of winning",
+        "trophy",
+        "conquest"
+      ],
+      "owner_cues": [
+        "motorcycle",
+        "motorcycle brand",
+        "cruiser bike",
+        "dealership"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "legend",
+      "ordinary_sense": "traditional story / famous person in plain use",
+      "ordinary_meaning_cues": [
+        "folklore",
+        "myth",
+        "story",
+        "tale",
+        "storytelling",
+        "ancient tale",
+        "hero of story"
+      ],
+      "owner_cues": [
+        "car model",
+        "luxury sedan",
+        "dealership",
+        "automobile"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "hero",
+      "ordinary_sense": "admired brave person / sandwich in plain use",
+      "ordinary_meaning_cues": [
+        "brave",
+        "rescue",
+        "firefighter",
+        "courage",
+        "sandwich",
+        "lifesaver",
+        "bravery"
+      ],
+      "owner_cues": [
+        "motorcycle",
+        "motorcycle brand",
+        "scooter brand",
+        "dealership"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "warrior",
+      "ordinary_sense": "fighter",
+      "ordinary_meaning_cues": [
+        "fighter",
+        "battle",
+        "sword",
+        "shield",
+        "armor",
+        "ancient fighter",
+        "combat"
+      ],
+      "owner_cues": [
+        "basketball team",
+        "team mascot",
+        "arena",
+        "point guard"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "ranger",
+      "ordinary_sense": "park warden / soldier",
+      "ordinary_meaning_cues": [
+        "forest warden",
+        "forest",
+        "national park",
+        "trail patrol",
+        "warden",
+        "conservation officer"
+      ],
+      "owner_cues": [
+        "hockey team",
+        "baseball team",
+        "team mascot",
+        "stadium",
+        "arena"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "hunter",
+      "ordinary_sense": "person who hunts",
+      "ordinary_meaning_cues": [
+        "hunting",
+        "deer",
+        "bow",
+        "rifle",
+        "tracking",
+        "deer stand",
+        "woodsman",
+        "duck hunting"
+      ],
+      "owner_cues": [
+        "rain boots",
+        "wellington boots",
+        "boot brand",
+        "footwear brand"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "wolf",
+      "ordinary_sense": "wild canine",
+      "ordinary_meaning_cues": [
+        "pack",
+        "howling",
+        "forest",
+        "predator",
+        "den",
+        "pup",
+        "wildlife",
+        "alpha of the pack"
+      ],
+      "owner_cues": [
+        "basketball team",
+        "team mascot",
+        "arena",
+        "point guard"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "tiger",
+      "ordinary_sense": "big cat",
+      "ordinary_meaning_cues": [
+        "big cat",
+        "stripes",
+        "jungle",
+        "predator",
+        "cub",
+        "wildlife",
+        "safari animal",
+        "roar"
+      ],
+      "owner_cues": [
+        "baseball team",
+        "team mascot",
+        "stadium",
+        "home run"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "lion",
+      "ordinary_sense": "big cat",
+      "ordinary_meaning_cues": [
+        "big cat",
+        "mane",
+        "savanna",
+        "pride",
+        "roar",
+        "cub",
+        "wildlife",
+        "safari animal"
+      ],
+      "owner_cues": [
+        "football team",
+        "team mascot",
+        "stadium",
+        "touchdown"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "panther",
+      "ordinary_sense": "big cat",
+      "ordinary_meaning_cues": [
+        "big cat",
+        "jungle",
+        "predator",
+        "paws",
+        "wildlife",
+        "rainforest",
+        "cub"
+      ],
+      "owner_cues": [
+        "football team",
+        "hockey team",
+        "team mascot",
+        "stadium"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "raven",
+      "ordinary_sense": "black bird in plain descriptive use",
+      "ordinary_meaning_cues": [
+        "bird",
+        "feathers",
+        "cawing",
+        "nest",
+        "beak",
+        "wings",
+        "corvid"
+      ],
+      "owner_cues": [
+        "football team",
+        "team mascot",
+        "stadium",
+        "touchdown"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "cardinal",
+      "ordinary_sense": "songbird / church official / direction in plain use",
+      "ordinary_meaning_cues": [
+        "songbird",
+        "bird",
+        "feathers",
+        "nest",
+        "perched",
+        "bishop",
+        "church",
+        "directions"
+      ],
+      "owner_cues": [
+        "baseball team",
+        "football team",
+        "team mascot",
+        "stadium",
+        "home run"
+      ],
+      "apparel_risk": true,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": true
+    },
+    {
+      "mark": "kestrel",
+      "ordinary_sense": "small falcon",
+      "ordinary_meaning_cues": [
+        "falcon",
+        "hovering",
+        "meadow",
+        "talons",
+        "prey",
+        "nest",
+        "bird",
+        "feathers",
+        "voles",
+        "nesting",
+        "soaring",
+        "perched",
+        "chicks",
+        "flight",
+        "hunting",
+        "gliding",
+        "wings",
+        "branch",
+        "heathland",
+        "marshland",
+        "farmland",
+        "field",
+        "riverbank",
+        "seashore",
+        "barn",
+        "fence",
+        "gate",
+        "dawn",
+        "juvenile",
+        "adult"
+      ],
+      "owner_cues": [
+        "airline",
+        "flight crew",
+        "boarding pass",
+        "aircraft livery",
+        "frequent flyer"
+      ],
+      "apparel_risk": false,
+      "famous_mark": true,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "willow",
+      "ordinary_sense": "tree",
+      "ordinary_meaning_cues": [
+        "tree",
+        "branches",
+        "riverbank",
+        "weeping",
+        "leaves",
+        "shade tree",
+        "catkins"
+      ],
+      "owner_cues": [
+        "furniture brand",
+        "home goods retailer",
+        "furniture store"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "maple",
+      "ordinary_sense": "tree / syrup",
+      "ordinary_meaning_cues": [
+        "tree",
+        "leaves",
+        "syrup",
+        "sap",
+        "forest",
+        "fallen leaves",
+        "wood"
+      ],
+      "owner_cues": [
+        "furniture brand",
+        "flooring brand",
+        "lumber company"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "rose",
+      "ordinary_sense": "flower / plant",
+      "ordinary_meaning_cues": [
+        "flower",
+        "petals",
+        "garden",
+        "thorns",
+        "bouquet",
+        "stem",
+        "blooming",
+        "bush"
+      ],
+      "owner_cues": [
+        "wine brand",
+        "winery",
+        "wine label",
+        "vineyard"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "lily",
+      "ordinary_sense": "flower",
+      "ordinary_meaning_cues": [
+        "flower",
+        "petals",
+        "pond",
+        "blooming",
+        "garden",
+        "stem",
+        "bulb",
+        "fragrant flower"
+      ],
+      "owner_cues": [
+        "fashion label",
+        "fashion store",
+        "designer label"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "iris",
+      "ordinary_sense": "flower / part of the eye",
+      "ordinary_meaning_cues": [
+        "flower",
+        "petals",
+        "garden",
+        "blooming",
+        "eye",
+        "pupil",
+        "rhizome"
+      ],
+      "owner_cues": [
+        "camera brand",
+        "lens brand",
+        "optics brand",
+        "software brand"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "violet",
+      "ordinary_sense": "flower / colour name in plain descriptive use",
+      "ordinary_meaning_cues": [
+        "flower",
+        "petals",
+        "garden",
+        "blooming",
+        "woodland flower",
+        "leaves"
+      ],
+      "owner_cues": [
+        "fashion label",
+        "fashion store",
+        "designer label"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "jasmine",
+      "ordinary_sense": "fragrant flowering plant / rice",
+      "ordinary_meaning_cues": [
+        "flower",
+        "fragrant",
+        "vine",
+        "blooming",
+        "tea",
+        "rice",
+        "garden",
+        "petals"
+      ],
+      "owner_cues": [
+        "fashion label",
+        "fashion store",
+        "designer label"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "lotus",
+      "ordinary_sense": "aquatic flower",
+      "ordinary_meaning_cues": [
+        "flower",
+        "pond",
+        "petals",
+        "blooming",
+        "lily pad",
+        "aquatic plant",
+        "seed pod"
+      ],
+      "owner_cues": [
+        "yoga studio",
+        "fitness brand",
+        "activewear brand",
+        "yoga wear"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "pearl",
+      "ordinary_sense": "gem from an oyster",
+      "ordinary_meaning_cues": [
+        "oyster",
+        "necklace",
+        "gem",
+        "shell",
+        "diver",
+        "strand",
+        "jewelry making"
+      ],
+      "owner_cues": [
+        "jewelry brand",
+        "jewelry retailer",
+        "luxury jewelry"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "ruby",
+      "ordinary_sense": "red gemstone in plain descriptive use / programming language name in plain technical use",
+      "ordinary_meaning_cues": [
+        "gemstone",
+        "gem",
+        "jewel",
+        "mineral",
+        "crystal gem",
+        "cut gem",
+        "polished gem"
+      ],
+      "owner_cues": [
+        "jewelry brand",
+        "jewelry retailer",
+        "luxury jewelry"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "diamond",
+      "ordinary_sense": "gemstone / baseball field / card suit",
+      "ordinary_meaning_cues": [
+        "gemstone",
+        "gem",
+        "jewel",
+        "baseball field",
+        "card suit",
+        "mineral",
+        "sparkle gem"
+      ],
+      "owner_cues": [
+        "jewelry brand",
+        "jewelry retailer",
+        "luxury jewelry",
+        "baseball team"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "crystal",
+      "ordinary_sense": "mineral / glass",
+      "ordinary_meaning_cues": [
+        "mineral",
+        "quartz",
+        "geode",
+        "glassware",
+        "formation",
+        "gem",
+        "cave"
+      ],
+      "owner_cues": [
+        "cruise line",
+        "cruise ship",
+        "resort brand",
+        "hotel brand"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "amber",
+      "ordinary_sense": "fossilised resin / traffic-light colour in plain use",
+      "ordinary_meaning_cues": [
+        "resin",
+        "fossil",
+        "insect inclusion",
+        "gem",
+        "tree resin",
+        "traffic light"
+      ],
+      "owner_cues": [
+        "fashion label",
+        "fashion store",
+        "designer label"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "coral",
+      "ordinary_sense": "marine invertebrate / reef",
+      "ordinary_meaning_cues": [
+        "reef",
+        "ocean reef",
+        "marine",
+        "polyps",
+        "snorkeling",
+        "sea life",
+        "atoll"
+      ],
+      "owner_cues": [
+        "fashion label",
+        "fashion store",
+        "designer label"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "ocean",
+      "ordinary_sense": "sea",
+      "ordinary_meaning_cues": [
+        "sea",
+        "waves",
+        "tide",
+        "shore",
+        "marine life",
+        "deep sea",
+        "coast",
+        "surf"
+      ],
+      "owner_cues": [
+        "cruise line",
+        "airline",
+        "shipping company",
+        "resort brand"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "harbor",
+      "ordinary_sense": "sheltered port",
+      "ordinary_meaning_cues": [
+        "port",
+        "boats",
+        "dock",
+        "marina",
+        "ships",
+        "lighthouse",
+        "pier",
+        "anchorage"
+      ],
+      "owner_cues": [
+        "hotel brand",
+        "resort brand",
+        "property developer",
+        "real estate"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "canyon",
+      "ordinary_sense": "deep gorge",
+      "ordinary_meaning_cues": [
+        "gorge",
+        "cliffs",
+        "river gorge",
+        "rock walls",
+        "desert gorge",
+        "hiking trail",
+        "ravine"
+      ],
+      "owner_cues": [
+        "university",
+        "college team",
+        "campus store",
+        "university bookstore"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "glacier",
+      "ordinary_sense": "slow-moving ice mass",
+      "ordinary_meaning_cues": [
+        "ice",
+        "icefield",
+        "moraine",
+        "crevasse",
+        "iceberg calving",
+        "frozen valley",
+        "ice sheet"
+      ],
+      "owner_cues": [
+        "water brand",
+        "bottled water",
+        "beverage brand"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "aurora",
+      "ordinary_sense": "polar lights / dawn",
+      "ordinary_meaning_cues": [
+        "northern lights",
+        "polar lights",
+        "night sky",
+        "dawn",
+        "solar wind",
+        "sky lights"
+      ],
+      "owner_cues": [
+        "airline",
+        "hotel brand",
+        "cruise line",
+        "university"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "eclipse",
+      "ordinary_sense": "astronomical obscuring of sun or moon",
+      "ordinary_meaning_cues": [
+        "solar",
+        "lunar",
+        "moon shadow",
+        "sun shadow",
+        "astronomy",
+        "totality",
+        "corona"
+      ],
+      "owner_cues": [
+        "car model",
+        "sports car",
+        "dealership",
+        "automobile"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "comet",
+      "ordinary_sense": "icy solar-system body with a tail",
+      "ordinary_meaning_cues": [
+        "tail",
+        "orbit",
+        "astronomy",
+        "ice and dust",
+        "night sky",
+        "meteor shower"
+      ],
+      "owner_cues": [
+        "cleaner brand",
+        "cleaning powder",
+        "household cleaner"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "anchor",
+      "ordinary_sense": "ship's anchor / news presenter in plain use",
+      "ordinary_meaning_cues": [
+        "ship",
+        "boat",
+        "harbor",
+        "mooring",
+        "sailor",
+        "nautical",
+        "news presenter",
+        "chain"
+      ],
+      "owner_cues": [
+        "beer brand",
+        "brewery",
+        "beer label",
+        "craft brewery"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "compass",
+      "ordinary_sense": "navigation instrument / drawing tool",
+      "ordinary_meaning_cues": [
+        "navigation",
+        "north",
+        "directions",
+        "map reading",
+        "orienteering",
+        "drawing circles",
+        "bearing"
+      ],
+      "owner_cues": [
+        "bank",
+        "banking",
+        "financial services",
+        "real estate brokerage"
+      ],
+      "apparel_risk": false,
+      "famous_mark": false,
+      "owner": "owner: unverified",
+      "famous_in_apparel": false
+    },
+    {
+      "mark": "supreme",
+      "ordinary_sense": "highest in rank or authority; a pizza/burger with many toppings in plain food use",
+      "ordinary_meaning_cues": [
+        "pizza",
+        "burger",
+        "sandwich",
+        "topping",
+        "toppings",
+        "cheese",
+        "pepperoni",
+        "court",
+        "justice",
+        "leader",
+        "highest",
+        "authority",
+        "sacrifice",
+        "being"
+      ],
+      "owner_cues": [
+        "streetwear",
+        "box logo",
+        "skate brand",
+        "skate shop",
+        "fashion label",
+        "clothing drop",
+        "limited drop"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "famous_in_apparel": true,
+      "owner": "owner: unverified",
+      "supplement": "Added in v1.1: 'supreme pizza' is the task example and supreme was absent from the attached lexicons."
+    },
+    {
+      "mark": "maison",
+      "ordinary_sense": "house in French, in plain descriptive use",
+      "ordinary_meaning_cues": [
+        "provence",
+        "house",
+        "home",
+        "village",
+        "french",
+        "countryside",
+        "river",
+        "stone house"
+      ],
+      "owner_cues": [
+        "orchid",
+        "fashion house",
+        "luxury fashion",
+        "perfume line",
+        "haute couture"
+      ],
+      "apparel_risk": true,
+      "famous_mark": true,
+      "famous_in_apparel": true,
+      "owner": "owner: unverified",
+      "supplement": "Added in v1.1: maison is the second token of the invented Orchid Maison mark and was absent from the attached lexicons; it is not in the ENABLE English wordlist."
+    }
+  ],
+  "source_note": "Built from the attached step6-context-lexicons.json, which is version 'step6-context-lexicons v1' and has no famous_in_apparel field and no supreme/maison entries, despite the task naming step6-context-lexicons.v1.1.json. v1.1 adds famous_in_apparel to every entry (labelling assumption, owner unverified) and two documented supplement entries (supreme, maison). No v1 cue, apparel_risk or famous_mark value was changed."
+}
