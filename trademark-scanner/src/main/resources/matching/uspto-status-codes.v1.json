@@ -1,0 +1,20 @@
+{
+ "version":"v1","date":"2026-12-14",
+ "source":"DeepSeek p27: descriptions from USPTO TMDailyApp-Documentation-508.pdf Table 1 (2013, https://www.uspto.gov/sites/default/files/products/TMDailyApp-Documentation-508.pdf); LIVE/DEAD column from a 2019 copy at uspto.report (not uspto.gov). Not yet checked against the HF dataset or a real TSDR response.",
+ "rule":"status = DEAD if code in dead; INDIFFERENT codes and any code not listed → treat as LIVE for risk (do not drop) and log for review. A DEAD mark is an info note only (guideline).",
+ "dead":["400","401","402","403","404","405","406","411","412","414","415","416","417","600","601","602","603","604","605","606","607","608","609","612","614","618","626","632","709","710","711","712","713","714","716","900","901"],
+ "indifferent":["000","622","715","970"],
+ "registered":["624","625","700","701","702","703","704","705","706","707","708","717","739","778","780","790","800"],
+ "published_for_opposition":["686"],
+ "notice_of_allowance":["688"],
+ "watch_badges":{"686":"Đang công bố phản đối (30 ngày)","688":"Đã có Notice of Allowance","630-668":"Đơn mới / đang thẩm định","registered":"Đã đăng ký"},
+ "tsdr_api":{
+  "base":"https://tsdrapi.uspto.gov/ts/cd/",
+  "status_json":"casestatus/sn{serial}/info.json  | casestatus/rn{reg}/info.json",
+  "auth_header":"USPTO-API-KEY",
+  "rate_limit":"60 req/key/min (120 off-peak 22:00-05:00 ET); PDF/ZIP 4/min (12 off-peak)",
+  "key":"CHƯA XÁC MINH whether the ODP key works; DeepSeek says TSDR needs its own key from account.uspto.gov/api-manager. Test with one call before relying on it.",
+  "fields":"MarkVerbalElementText, MarkCurrentStatusCode, MarkCurrentStatusDate, owner name, goods/services per class, filing/registration dates - exact JSON paths to confirm on a real response",
+  "doc":"https://www.uspto.gov/sites/default/files/documents/tm-enterprise-api-user-guide-v2.pdf (Sept 2020)"
+ }
+}

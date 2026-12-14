@@ -1,0 +1,1428 @@
+{
+ "version": "v1",
+ "date": "2026-12-13",
+ "note": "From DeepSeek prompt 15 + corrections (Flash is DC, Stitch is Lilo & Stitch; added Lilo & Stitch, Grogu, Hogwarts). ambiguous = single token that is a dictionary word or common given name -> only flag with franchise cue.",
+ "items": [
+  {
+   "name": "Mickey Mouse",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Minnie Mouse",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Donald Duck",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Goofy",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Pluto",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Daisy Duck",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Pete",
+   "franchise": "Mickey Mouse & Friends",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Winnie the Pooh",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Piglet",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Tigger",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Eeyore",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Rabbit",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Owl",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Kanga",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Roo",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Christopher Robin",
+   "franchise": "Winnie the Pooh",
+   "owner": "Disney (Shepard/Disney designs protected; 1926/1928 books public domain)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Popeye",
+   "franchise": "Popeye",
+   "owner": "King Features (1929 comic public domain since 2025; name trademarked)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Olive Oyl",
+   "franchise": "Popeye",
+   "owner": "King Features (1929 comic public domain since 2025; name trademarked)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Bluto",
+   "franchise": "Popeye",
+   "owner": "King Features (1929 comic public domain since 2025; name trademarked)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Wimpy",
+   "franchise": "Popeye",
+   "owner": "King Features (1929 comic public domain since 2025; name trademarked)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Swee'Pea",
+   "franchise": "Popeye",
+   "owner": "King Features (1929 comic public domain since 2025; name trademarked)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Snow White",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Cinderella",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Aurora",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Ariel",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Belle",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Jasmine",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Pocahontas",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Mulan",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Tiana",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Rapunzel",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Merida",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Moana",
+   "franchise": "Disney Princess",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Stitch",
+   "franchise": "Lilo & Stitch",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Lilo",
+   "franchise": "Lilo & Stitch",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Experiment 626",
+   "franchise": "Lilo & Stitch",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Spider-Man",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Iron Man",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Captain America",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Thor",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Hulk",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Black Widow",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Black Panther",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Doctor Strange",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Wolverine",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Deadpool",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Groot",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Hawkeye",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Loki",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Scarlet Witch",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Venom",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Miles Morales",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Green Goblin",
+   "franchise": "Marvel",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Luke Skywalker",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Darth Vader",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Leia",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Han Solo",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Yoda",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Baby Yoda",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Grogu",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Obi-Wan Kenobi",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Kylo Ren",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Mandalorian",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Chewbacca",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Stormtrooper",
+   "franchise": "Star Wars",
+   "owner": "Lucasfilm (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Pokemon",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Pikachu",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Bulbasaur",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Charmander",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Squirtle",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Charizard",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Mewtwo",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Eevee",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Jigglypuff",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Meowth",
+   "franchise": "Pokémon",
+   "owner": "The Pokémon Company",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Hello Kitty",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "My Melody",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Kuromi",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Cinnamoroll",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Pompompurin",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Keroppi",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Badtz-Maru",
+   "franchise": "Sanrio",
+   "owner": "Sanrio",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Harry Potter",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Hermione",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Ron Weasley",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Dumbledore",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Snape",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Voldemort",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Hagrid",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Draco Malfoy",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Hogwarts",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Gryffindor",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Slytherin",
+   "franchise": "Harry Potter",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Barbie",
+   "franchise": "Barbie",
+   "owner": "Mattel",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Ken",
+   "franchise": "Barbie",
+   "owner": "Mattel",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Charlie Brown",
+   "franchise": "Peanuts",
+   "owner": "Peanuts Worldwide",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Snoopy",
+   "franchise": "Peanuts",
+   "owner": "Peanuts Worldwide",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Woodstock",
+   "franchise": "Peanuts",
+   "owner": "Peanuts Worldwide",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Lucy",
+   "franchise": "Peanuts",
+   "owner": "Peanuts Worldwide",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Linus",
+   "franchise": "Peanuts",
+   "owner": "Peanuts Worldwide",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Peppermint Patty",
+   "franchise": "Peanuts",
+   "owner": "Peanuts Worldwide",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "SpongeBob",
+   "franchise": "SpongeBob",
+   "owner": "Paramount",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Patrick Star",
+   "franchise": "SpongeBob",
+   "owner": "Paramount",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Squidward",
+   "franchise": "SpongeBob",
+   "owner": "Paramount",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Mr. Krabs",
+   "franchise": "SpongeBob",
+   "owner": "Paramount",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Plankton",
+   "franchise": "SpongeBob",
+   "owner": "Paramount",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Sonic the Hedgehog",
+   "franchise": "Sonic",
+   "owner": "SEGA",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Sonic",
+   "franchise": "Sonic",
+   "owner": "SEGA",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Tails",
+   "franchise": "Sonic",
+   "owner": "SEGA",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Knuckles",
+   "franchise": "Sonic",
+   "owner": "SEGA",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Shadow",
+   "franchise": "Sonic",
+   "owner": "SEGA",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Dr. Eggman",
+   "franchise": "Sonic",
+   "owner": "SEGA",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Super Mario",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Mario",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Luigi",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Princess Peach",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Bowser",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Yoshi",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Toad",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Donkey Kong",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Wario",
+   "franchise": "Super Mario",
+   "owner": "Nintendo",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Minecraft",
+   "franchise": "Minecraft",
+   "owner": "Microsoft",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Creeper",
+   "franchise": "Minecraft",
+   "owner": "Microsoft",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Enderman",
+   "franchise": "Minecraft",
+   "owner": "Microsoft",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Steve",
+   "franchise": "Minecraft",
+   "owner": "Microsoft",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Bluey",
+   "franchise": "Bluey",
+   "owner": "BBC Studios",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Bingo",
+   "franchise": "Bluey",
+   "owner": "BBC Studios",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Bandit",
+   "franchise": "Bluey",
+   "owner": "BBC Studios",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Chilli",
+   "franchise": "Bluey",
+   "owner": "BBC Studios",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Paw Patrol",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Chase",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Marshall",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Skye",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Rubble",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Rocky",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Zuma",
+   "franchise": "PAW Patrol",
+   "owner": "Spin Master",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Dragon Ball",
+   "franchise": "Dragon Ball",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Goku",
+   "franchise": "Dragon Ball",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Vegeta",
+   "franchise": "Dragon Ball",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Gohan",
+   "franchise": "Dragon Ball",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Piccolo",
+   "franchise": "Dragon Ball",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Frieza",
+   "franchise": "Dragon Ball",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "One Piece",
+   "franchise": "One Piece",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Luffy",
+   "franchise": "One Piece",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Zoro",
+   "franchise": "One Piece",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Sanji",
+   "franchise": "One Piece",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Chopper",
+   "franchise": "One Piece",
+   "owner": "Toei/Shueisha",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Naruto",
+   "franchise": "Naruto",
+   "owner": "Pierrot/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Sasuke",
+   "franchise": "Naruto",
+   "owner": "Pierrot/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Kakashi",
+   "franchise": "Naruto",
+   "owner": "Pierrot/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Itachi",
+   "franchise": "Naruto",
+   "owner": "Pierrot/Shueisha",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Demon Slayer",
+   "franchise": "Demon Slayer",
+   "owner": "Shueisha/Aniplex",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Tanjiro",
+   "franchise": "Demon Slayer",
+   "owner": "Shueisha/Aniplex",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Nezuko",
+   "franchise": "Demon Slayer",
+   "owner": "Shueisha/Aniplex",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Zenitsu",
+   "franchise": "Demon Slayer",
+   "owner": "Shueisha/Aniplex",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Inosuke",
+   "franchise": "Demon Slayer",
+   "owner": "Shueisha/Aniplex",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Rengoku",
+   "franchise": "Demon Slayer",
+   "owner": "Shueisha/Aniplex",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Toy Story",
+   "franchise": "Toy Story",
+   "owner": "Pixar (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Woody",
+   "franchise": "Toy Story",
+   "owner": "Pixar (Disney)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Buzz Lightyear",
+   "franchise": "Toy Story",
+   "owner": "Pixar (Disney)",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Jessie",
+   "franchise": "Toy Story",
+   "owner": "Pixar (Disney)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Forky",
+   "franchise": "Toy Story",
+   "owner": "Pixar (Disney)",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Elsa",
+   "franchise": "Frozen",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Anna",
+   "franchise": "Frozen",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Olaf",
+   "franchise": "Frozen",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Kristoff",
+   "franchise": "Frozen",
+   "owner": "Disney",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Batman",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Superman",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Wonder Woman",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Joker",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Harley Quinn",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Catwoman",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Gotham",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Flash",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Aquaman",
+   "franchise": "DC",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Looney Tunes",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Bugs Bunny",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Daffy Duck",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Porky Pig",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Tweety",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Road Runner",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Wile E. Coyote",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Taz",
+   "franchise": "Looney Tunes",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Scooby-Doo",
+   "franchise": "Scooby-Doo",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Shaggy",
+   "franchise": "Scooby-Doo",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Tom and Jerry",
+   "franchise": "Tom and Jerry",
+   "owner": "Warner Bros. Discovery",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Power Rangers",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Transformers",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Optimus Prime",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Bumblebee",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": true,
+   "rule": "needs franchise cue"
+  },
+  {
+   "name": "Megatron",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "My Little Pony",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Twilight Sparkle",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Pinkie Pie",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Rainbow Dash",
+   "franchise": "Hasbro",
+   "owner": "Hasbro",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Care Bears",
+   "franchise": "Care Bears",
+   "owner": "Cloudco",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Grumpy Bear",
+   "franchise": "Care Bears",
+   "owner": "Cloudco",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Cheer Bear",
+   "franchise": "Care Bears",
+   "owner": "Cloudco",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Teenage Mutant Ninja Turtles",
+   "franchise": "TMNT",
+   "owner": "Paramount",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Ninja Turtles",
+   "franchise": "TMNT",
+   "owner": "Paramount",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Simpsons",
+   "franchise": "The Simpsons",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Homer Simpson",
+   "franchise": "The Simpsons",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  },
+  {
+   "name": "Bart Simpson",
+   "franchise": "The Simpsons",
+   "owner": "Disney",
+   "ambiguous_common_word": false,
+   "rule": "distinctive"
+  }
+ ]
+}

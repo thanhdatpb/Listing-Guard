@@ -1,0 +1,1125 @@
+{
+  "meta": {
+    "generated": "2026-12-13",
+    "nice_version_in_force": "NCL 13-2026 (hiệu lực 01/01/2026)",
+    "upcoming_version": "NCL 13-2027 có hiệu lực 01/01/2027; trang thay đổi của WIPO cho nhóm 009, 016, 018, 020, 021, 024, 025, 028 không có mục chuyển nhóm nào",
+    "coordinated_us_classes_all": [
+      "A",
+      "B",
+      "200"
+    ],
+    "coordinated_note": "Bảng Coordinated Class của USPTO (cập nhật 30/11/2023) cũng liệt kê US class A, B, 200 cho mọi nhóm; không lặp lại ở từng dòng. Danh sách coordinated không đối xứng giữa các nhóm.",
+    "idm_note": "ID Manual không có link riêng cho từng mục; tra term ID tại trang ID Manual.",
+    "count": 30
+  },
+  "items": [
+    {
+      "product_type": "T-shirt",
+      "product_type_vi": "Áo thun",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-397",
+          "description": "T-shirts",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1320",
+          "description": "Graphic T-shirts",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1162",
+          "description": "T-shirts for {specify wearer}",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Dịch vụ in lên áo là nhóm 040 (040-726 Imprinting messages on T-shirts). Áo cho thú cưng là nhóm 018 (ghi chú của 025-1162). Chăn ghép từ áo thun là 024 (024-473).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Hoodie",
+      "product_type_vi": "Hoodie",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-689",
+          "description": "Hoodies",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1130",
+          "description": "Hooded sweatshirts",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Hoodie cho thú cưng là nhóm 018 (ghi chú của 025-1161).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Sweatshirt",
+      "product_type_vi": "Sweatshirt",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-1121",
+          "description": "Sweatshirts",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Không thấy trường hợp dễ nhầm trong các mục đã tra.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Tank top",
+      "product_type_vi": "Áo tank",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-790",
+          "description": "Tank tops",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Không thấy trường hợp dễ nhầm trong các mục đã tra.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Kids apparel / baby bodysuit",
+      "product_type_vi": "Áo trẻ em / bodysuit",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-854",
+          "description": "Baby bodysuits",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1451",
+          "description": "Bodysuits",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1162",
+          "description": "T-shirts for {specify wearer}",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Quần áo có đèn LED vẫn là 025 (025-1545), trừ loại chống tai nạn (009) và cho thú cưng (018).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Hat / cap",
+      "product_type_vi": "Mũ",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-408",
+          "description": "Baseball caps",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1056",
+          "description": "Baseball caps and hats",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Từ 'Headgear' (025-333) đã bị xóa năm 2017; ID Manual dùng 'Headwear, namely, {...}' nhóm 025. Mũ bảo hộ chưa tra.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Ceramic mug",
+      "product_type_vi": "Cốc sứ",
+      "primary_classes": [
+        "021"
+      ],
+      "coordinated_classes": [
+        "003",
+        "008",
+        "020",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "021-1389",
+          "description": "Coffee mugs",
+          "class": "021",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Không thấy trường hợp dễ nhầm trong các mục đã tra.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=21&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Tumbler",
+      "product_type_vi": "Ly giữ nhiệt (tumbler)",
+      "primary_classes": [
+        "021"
+      ],
+      "coordinated_classes": [
+        "003",
+        "008",
+        "020",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "021-3999",
+          "description": "Tumblers for use as drinking glasses",
+          "class": "021",
+          "status": "A"
+        },
+        {
+          "term_id": "021-4508",
+          "description": "Insulated mugs",
+          "class": "021",
+          "status": "A"
+        },
+        {
+          "term_id": "021-955",
+          "description": "Insulated flasks",
+          "class": "021",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Chữ 'tumbler' còn có nghĩa máy ướp thực phẩm nhóm 007 (007-940). Không tìm thấy mục đúng chữ 'insulated tumbler'; các mục gần nhất đều nhóm 021.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=21&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Poster",
+      "product_type_vi": "Poster",
+      "primary_classes": [
+        "016"
+      ],
+      "coordinated_classes": [
+        "009",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "016-114",
+          "description": "Printed posters",
+          "class": "016",
+          "status": "M"
+        },
+        {
+          "term_id": "016-1101",
+          "description": "Posters made of paper",
+          "class": "016",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Poster tải về là nhóm 009 (009-5898). Poster bằng vải là nhóm 024 (024-260 Textile wall hangings, namely, cloth posters).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=16&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Canvas print",
+      "product_type_vi": "Tranh canvas",
+      "primary_classes": [
+        "016"
+      ],
+      "coordinated_classes": [
+        "009",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "016-1740",
+          "description": "Art prints on canvas",
+          "class": "016",
+          "status": "A"
+        },
+        {
+          "term_id": "016-3371",
+          "description": "Murals in the nature of paintings on canvas",
+          "class": "016",
+          "status": "A"
+        },
+        {
+          "term_id": "016-2173",
+          "description": "Art pictures on canvas",
+          "class": "016",
+          "status": "X"
+        }
+      ],
+      "ambiguity_note": "Chưa tra khung tranh hoặc tranh có khung, nên nhóm của tranh kèm khung cần xác nhận.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=16&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Sticker",
+      "product_type_vi": "Sticker",
+      "primary_classes": [
+        "016"
+      ],
+      "coordinated_classes": [
+        "009",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "016-37",
+          "description": "Stickers",
+          "class": "016",
+          "status": "A"
+        },
+        {
+          "term_id": "016-2724",
+          "description": "Wall stickers",
+          "class": "016",
+          "status": "A"
+        },
+        {
+          "term_id": "016-951",
+          "description": "Bumper stickers",
+          "class": "016",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Sticker dán người là nhóm 003 (003-1519 Body art stickers), sticker dán móng là 003 (003-1545), sticker RFID là 009 (009-5734).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=16&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Phone case",
+      "product_type_vi": "Ốp điện thoại",
+      "primary_classes": [
+        "009"
+      ],
+      "coordinated_classes": [
+        "010",
+        "016",
+        "028",
+        "035",
+        "038",
+        "041",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "009-3729",
+          "description": "Cell phone cases",
+          "class": "009",
+          "status": "A"
+        },
+        {
+          "term_id": "009-6034",
+          "description": "Leather cases for mobile phones",
+          "class": "009",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Ốp bằng da vẫn là nhóm 009 (009-6034). Không tìm thấy mục ốp điện thoại nào ở nhóm 018. Mục ốp gắn xe đạp nhóm 012 (012-948) đã bị xóa từ 01/01/2022, chuyển sang 009.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=9&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Tote bag",
+      "product_type_vi": "Túi tote",
+      "primary_classes": [
+        "018"
+      ],
+      "coordinated_classes": [
+        "014",
+        "025",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "018-363",
+          "description": "Tote bags",
+          "class": "018",
+          "status": "A"
+        },
+        {
+          "term_id": "018-1083",
+          "description": "Drawstring tote bags",
+          "class": "018",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Theo ghi chú của 018-419, túi làm riêng để đựng một món hàng xếp theo nhóm của món đó (ví dụ túi giày trượt tuyết 025, túi bóng bowling 028).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=18&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Pillow",
+      "product_type_vi": "Gối",
+      "primary_classes": [
+        "020"
+      ],
+      "coordinated_classes": [
+        "006",
+        "021",
+        "028",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "020-1763",
+          "description": "Throw pillows",
+          "class": "020",
+          "status": "X"
+        }
+      ],
+      "ambiguity_note": "Ghi chú của 020-1763: 'Pillows' là cách ghi chấp nhận được. Vỏ/bao gối là nhóm 024 (024-1348).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=20&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Blanket",
+      "product_type_vi": "Chăn",
+      "primary_classes": [
+        "024"
+      ],
+      "coordinated_classes": [
+        "023",
+        "025",
+        "026",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "024-111",
+          "description": "Bed blankets",
+          "class": "024",
+          "status": "A"
+        },
+        {
+          "term_id": "024-314",
+          "description": "Lap rugs",
+          "class": "024",
+          "status": "A"
+        },
+        {
+          "term_id": "024-1613",
+          "description": "Traveling rugs",
+          "class": "024",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Tra đúng chữ 'Throw blankets' không ra kết quả. Bản Nice 13-2027 (hiệu lực 01/01/2027) thêm 'wearable blankets' vào nhóm 025. Chăn cho ngựa (horse rugs) là 018 (018-481).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=24&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Rug",
+      "product_type_vi": "Thảm",
+      "primary_classes": [
+        "027"
+      ],
+      "coordinated_classes": [
+        "019",
+        "024",
+        "035",
+        "037",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "027-18",
+          "description": "Rugs",
+          "class": "027",
+          "status": "A"
+        },
+        {
+          "term_id": "027-105",
+          "description": "Area rugs",
+          "class": "027",
+          "status": "A"
+        },
+        {
+          "term_id": "027-214",
+          "description": "Bathroom rugs",
+          "class": "027",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "'Lap rugs' (024-314) và 'Traveling rugs' (024-1613) là chăn, nhóm 024. 'Horse rugs' (018-481) là đồ cho động vật, nhóm 018. Thảm chùi chân (doormat) chưa tra.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search"
+      ]
+    },
+    {
+      "product_type": "Towel",
+      "product_type_vi": "Khăn",
+      "primary_classes": [
+        "024"
+      ],
+      "coordinated_classes": [
+        "023",
+        "025",
+        "026",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "024-321",
+          "description": "Beach towels",
+          "class": "024",
+          "status": "A"
+        },
+        {
+          "term_id": "024-69",
+          "description": "Kitchen towels",
+          "class": "024",
+          "status": "A"
+        },
+        {
+          "term_id": "024-1550",
+          "description": "Textile kitchen towels",
+          "class": "024",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Khăn giấy nhà bếp là nhóm 016 (016-2964).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=24&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Christmas ornament",
+      "product_type_vi": "Đồ trang trí Giáng sinh (ornament)",
+      "primary_classes": [
+        "028"
+      ],
+      "coordinated_classes": [
+        "009",
+        "016",
+        "020",
+        "025",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "028-4740",
+          "description": "Christmas tree ornaments",
+          "class": "028",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "028-4740 có hiệu lực 01/01/2026 (NCL 13-2026). Ornament không dùng cho cây thông xếp theo chất liệu: gốm 021 (021-670), sứ 021 (021-590), nhựa 020 (020-317), acrylic 020 (020-1355), giấy 016 (016-3423), kim loại thường 006 (006-947), kim loại quý 014 (014-110), vải 020 (020-2425). Ornament phát sáng cho cây thông vẫn 028; đèn cây thông 011, nến cây thông 004.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=28&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)",
+        "https://www.federalregister.gov/documents/2025/10/02/2025-19358/international-trademark-classification-changes"
+      ]
+    },
+    {
+      "product_type": "Keychain",
+      "product_type_vi": "Móc khóa",
+      "primary_classes": [
+        "014"
+      ],
+      "coordinated_classes": [
+        "025",
+        "026",
+        "035",
+        "037",
+        "040",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "014-679",
+          "description": "Key chains",
+          "class": "014",
+          "status": "A"
+        },
+        {
+          "term_id": "014-685",
+          "description": "Plastic key chains",
+          "class": "014",
+          "status": "M"
+        },
+        {
+          "term_id": "014-682",
+          "description": "Leather key chains",
+          "class": "014",
+          "status": "M"
+        },
+        {
+          "term_id": "014-680",
+          "description": "Metal key chains",
+          "class": "014",
+          "status": "M"
+        }
+      ],
+      "ambiguity_note": "Từ Nice 11-2017, móc khóa xếp nhóm 014 bất kể chất liệu; các mục nhựa (từ 020), da (từ 018), kim loại (từ 006) đã chuyển sang 014. Nhãn đăng ký trước 2017 có thể vẫn nằm ở 006/018/020.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search"
+      ]
+    },
+    {
+      "product_type": "Water bottle",
+      "product_type_vi": "Bình nước",
+      "primary_classes": [
+        "021"
+      ],
+      "coordinated_classes": [
+        "003",
+        "008",
+        "020",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "021-1574",
+          "description": "Water bottles sold empty",
+          "class": "021",
+          "status": "A"
+        },
+        {
+          "term_id": "021-1419",
+          "description": "Reusable stainless steel water bottles sold empty",
+          "class": "021",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Túi chườm nóng (hot water bottles) là nhóm 011 (ghi chú của 021-1574).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=21&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Apron",
+      "product_type_vi": "Tạp dề",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-11",
+          "description": "Aprons",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Tạp dề đựng dụng cụ là 008 (008-106), tạp dề bảo hộ chống tai nạn là 009 (009-5886), tạp dề y tế là 010 (010-1941).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Socks",
+      "product_type_vi": "Vớ",
+      "primary_classes": [
+        "025"
+      ],
+      "coordinated_classes": [
+        "014",
+        "018",
+        "024",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "025-769",
+          "description": "Socks",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-2054",
+          "description": "Electrically heated socks",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Vớ nén là 010 (010-2174), vớ cho người tiểu đường là 010 (010-988). Vớ sưởi điện chuyển từ 011 sang 025 từ 01/01/2026.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)",
+        "https://www.federalregister.gov/documents/2025/10/02/2025-19358/international-trademark-classification-changes"
+      ]
+    },
+    {
+      "product_type": "Mouse pad",
+      "product_type_vi": "Lót chuột",
+      "primary_classes": [
+        "009"
+      ],
+      "coordinated_classes": [
+        "010",
+        "016",
+        "028",
+        "035",
+        "038",
+        "041",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "009-7688",
+          "description": "Mouse pads",
+          "class": "009",
+          "status": "A"
+        },
+        {
+          "term_id": "009-7689",
+          "description": "Computer mouse pads",
+          "class": "009",
+          "status": "A"
+        },
+        {
+          "term_id": "009-5668",
+          "description": "Wireless charging mouse pads",
+          "class": "009",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "009-7688 có hiệu lực 01/01/2026 (NCL 13-2026), thay mục cũ 009-4102 đã bị xóa.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=9&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)",
+        "https://www.federalregister.gov/documents/2025/10/02/2025-19358/international-trademark-classification-changes"
+      ]
+    },
+    {
+      "product_type": "Notebook",
+      "product_type_vi": "Sổ tay",
+      "primary_classes": [
+        "016"
+      ],
+      "coordinated_classes": [
+        "009",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "016-1622",
+          "description": "Printed notebooks",
+          "class": "016",
+          "status": "M"
+        },
+        {
+          "term_id": "016-1621",
+          "description": "Paper notebooks",
+          "class": "016",
+          "status": "A"
+        },
+        {
+          "term_id": "016-1938",
+          "description": "Spiral-bound notebooks",
+          "class": "016",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Từ 01/01/2021, sổ nhóm 016 phải ghi 'printed'. 'Notebook computers' là nhóm 009.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=16&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Greeting card",
+      "product_type_vi": "Thiệp",
+      "primary_classes": [
+        "016"
+      ],
+      "coordinated_classes": [
+        "009",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "016-1520",
+          "description": "Printed greeting cards",
+          "class": "016",
+          "status": "M"
+        },
+        {
+          "term_id": "016-2031",
+          "description": "Printed greeting cards featuring {specify}",
+          "class": "016",
+          "status": "M"
+        }
+      ],
+      "ambiguity_note": "Thiệp in là 016; thiệp tải về là 009 (009-5525).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=16&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Calendar",
+      "product_type_vi": "Lịch",
+      "primary_classes": [
+        "016"
+      ],
+      "coordinated_classes": [
+        "009",
+        "035",
+        "041",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "016-1144",
+          "description": "Printed calendars",
+          "class": "016",
+          "status": "A"
+        },
+        {
+          "term_id": "016-1525",
+          "description": "Printed wall calendars",
+          "class": "016",
+          "status": "M"
+        },
+        {
+          "term_id": "016-507",
+          "description": "Printed desk calendars",
+          "class": "016",
+          "status": "M"
+        }
+      ],
+      "ambiguity_note": "Lịch tải về để in là 009 (009-5910). Mục 'Calendars' không ghi 'printed' (016-952) đã bị xóa từ 01/01/2021.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=16&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Pet apparel",
+      "product_type_vi": "Áo cho thú cưng",
+      "primary_classes": [
+        "018"
+      ],
+      "coordinated_classes": [
+        "014",
+        "025",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "018-709",
+          "description": "Clothing for pets",
+          "class": "018",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Dễ nhầm với quần áo người nhóm 025; ghi chú của 025-1161/025-1162 nói quần áo động vật là nhóm 018. Bản 13-2027 thêm 'shoes for pets' vào 018.",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=18&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Pillowcase / pillow cover",
+      "product_type_vi": "Bao gối",
+      "primary_classes": [
+        "024"
+      ],
+      "coordinated_classes": [
+        "023",
+        "025",
+        "026",
+        "035",
+        "042"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "024-1348",
+          "description": "Pillowcases",
+          "class": "024",
+          "status": "X"
+        },
+        {
+          "term_id": "024-1478",
+          "description": "Children's pillowcases",
+          "class": "024",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Ruột gối/gối là 020 (020-1763). Vỏ gối bằng giấy cũng là 024 (024-1324). Chưa tra riêng 'cushion covers' (vỏ gối tựa trang trí).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=24&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Face mask",
+      "product_type_vi": "Khẩu trang",
+      "primary_classes": [
+        "010",
+        "025"
+      ],
+      "coordinated_classes": [
+        "005",
+        "014",
+        "018",
+        "024",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "010-1988",
+          "description": "Fashion face masks being sanitary masks for protection against viral infection",
+          "class": "010",
+          "status": "A"
+        },
+        {
+          "term_id": "010-2228",
+          "description": "Face masks being sanitary masks for protection against viral infection",
+          "class": "010",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1618",
+          "description": "Face masks being headwear",
+          "class": "025",
+          "status": "A"
+        },
+        {
+          "term_id": "025-1931",
+          "description": "Knit face masks being clothing",
+          "class": "025",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Nhóm phụ thuộc mục đích: chống virus/y tế 010, mặc như quần áo/mũ 025, bảo hộ chống tai nạn 009 (009-5790), đồ chơi 028 (028-4361). Mục 'Paper face masks' (028-26) bị xóa năm 2020 vì không rõ mục đích. Listing cần nói rõ công dụng mới chọn được nhóm.",
+      "confidence": "cần xác nhận",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=25&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    },
+    {
+      "product_type": "Backpack",
+      "product_type_vi": "Ba lô",
+      "primary_classes": [
+        "018"
+      ],
+      "coordinated_classes": [
+        "014",
+        "025",
+        "035",
+        "042",
+        "044"
+      ],
+      "idm_examples": [
+        {
+          "term_id": "018-22",
+          "description": "Backpacks",
+          "class": "018",
+          "status": "A"
+        },
+        {
+          "term_id": "018-786",
+          "description": "School backpacks",
+          "class": "018",
+          "status": "A"
+        }
+      ],
+      "ambiguity_note": "Ba lô đựng laptop là 009 (009-2618). Ba lô tạ tập thể dục là 028 (028-4771, mới ở 13-2026). Ba lô cho thú cưng vẫn 018 (018-609).",
+      "confidence": "chắc chắn",
+      "sources": [
+        "https://idm-tmng.uspto.gov/id-master-list-public.html (tra theo term ID, NCL 13-2026)",
+        "https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search",
+        "https://nclpub.wipo.int/enfr/?class_number=18&lang=en&menulang=en&mode=flat&notion=modifications&version=20270101 (WIPO 13-2027, thay đổi từ 01/01/2027)"
+      ]
+    }
+  ]
+}

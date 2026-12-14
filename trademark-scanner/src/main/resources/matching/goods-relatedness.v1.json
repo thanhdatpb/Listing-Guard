@@ -1,0 +1,31 @@
+{
+  "version": "1.0",
+  "date": "2026-12-14",
+  "source": "DeepSeek prompt 37 reviewed + POD takedown practice. Screening heuristic, not legal advice. Values are weights for score = mark_similarity x relatedness.",
+  "nice_edition": "NCL 13-2026 (in force 2026-01-01)",
+  "product_types": {
+    "tshirt": [25], "hoodie": [25], "mug": [21], "poster": [16],
+    "sticker": [16], "phone_case": [9], "tote_bag": [18]
+  },
+  "rules": [
+    "R1 same class as product -> 1.0",
+    "R2 class 35 whose goods text names our product (e.g. 'retail store services featuring clothing') -> 0.85; other class 35 -> 0.4",
+    "R3 famous / strong mark list (characters, sports teams, celebrity, top brands) -> 1.0 regardless of class (dilution + merch licensing)",
+    "R4 POD merch group {9,14,16,18,21,24,25,26,28}: any mark live in this group -> at least 0.5 (owners license merch across all of them; Amazon takedowns do not check class)",
+    "R5 outside the merch group and no R2/R3 -> matrix value, default 0.15",
+    "R6 goods text beats class: if the record's goods text contains our product noun (shirt, mug, poster, sticker, phone case, tote) -> 1.0 even in another class"
+  ],
+  "matrix": {
+    "25": {"25": 1.0, "24": 0.8, "14": 0.75, "18": 0.75, "26": 0.7, "28": 0.6, "16": 0.55, "21": 0.55, "9": 0.5, "35": "R2"},
+    "21": {"21": 1.0, "25": 0.6, "18": 0.55, "16": 0.55, "20": 0.5, "8": 0.4, "3": 0.3, "9": 0.5, "35": "R2"},
+    "16": {"16": 1.0, "9": 0.7, "25": 0.6, "21": 0.55, "28": 0.55, "41": 0.5, "35": "R2"},
+    "9":  {"9": 1.0, "16": 0.6, "28": 0.6, "18": 0.55, "25": 0.5, "38": 0.3, "41": 0.4, "42": 0.3, "35": "R2"},
+    "18": {"18": 1.0, "25": 0.85, "14": 0.7, "16": 0.5, "21": 0.55, "35": "R2"}
+  },
+  "notes": [
+    "Coordinated-class list from DeepSeek NOT verified against https://www.uspto.gov/trademarks/search/using-coordinated-classes-your-federal-trademark-search (host not reachable from our sandbox). Check once in a browser.",
+    "ID Manual: page https://idm-tmng.uspto.gov/id-master-list-public.html shows 'Download Entire Manual' (Excel/HTML/XML). One manual download for goods-noun lists is fine; no scraping.",
+    "TTAB cases cited by DeepSeek (Zeta Tau Alpha 2022, AVR Realty 2023) are non-precedential; CAFC affirmance not verified. Do not cite them in the UI.",
+    "Calibrate all weights on the pilot back-test; freeze before the run."
+  ]
+}

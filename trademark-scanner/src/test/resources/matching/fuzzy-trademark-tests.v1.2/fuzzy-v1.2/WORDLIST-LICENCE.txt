@@ -1,0 +1,22 @@
+English wordlist bundled with fuzzy.v1.1.py
+============================================
+
+File: english-words-enable.txt (172,823 words, one per line)
+Source list: ENABLE (Enhanced North American Benchmark LExicon),
+compiled by Mendel Cooper with Alan Beale.
+Copy taken from: enable1.txt in github.com/dolph/dictionary
+File unchanged. SHA-256:
+3f16130220645692ed49c7134e24a18504c2ca55b3c012f7290e3e77c63b1a89
+
+Licence: public domain. The ENABLE package declaration states:
+
+  "The ENABLE master word list, WORD.LST, is herewith formally
+  released into the Public Domain. Anyone is free to use it or
+  distribute it in any manner they see fit. Game designers may
+  feel free to incorporate the WORD.LST into their games. Please
+  mention the source and credit us as originators of the list."
+
+Credit: Mendel Cooper and Alan Beale, originators of ENABLE.
+No warranty. Inclusion in this list is used only as evidence that
+a token is an ordinary English word; it is not a trademark
+clearance and says nothing about any mark's owner or fame.

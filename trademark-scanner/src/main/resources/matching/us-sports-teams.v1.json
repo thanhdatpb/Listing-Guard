@@ -1,0 +1,1302 @@
+{
+ "version": "v1",
+ "date": "2026-12-13",
+ "note": "Current US pro teams (2026 season names). Facts compiled from DeepSeek prompt 10 + corrections (Las Vegas Raiders added, Utah Mammoth, Denver Summit FC). common-word flag = every nickname token in ENABLE wordlist.",
+ "teams": [
+  {
+   "league": "NFL",
+   "full_name": "Arizona Cardinals",
+   "city": "Arizona",
+   "nickname": "Cardinals",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Atlanta Falcons",
+   "city": "Atlanta",
+   "nickname": "Falcons",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Baltimore Ravens",
+   "city": "Baltimore",
+   "nickname": "Ravens",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Buffalo Bills",
+   "city": "Buffalo",
+   "nickname": "Bills",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Carolina Panthers",
+   "city": "Carolina",
+   "nickname": "Panthers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Chicago Bears",
+   "city": "Chicago",
+   "nickname": "Bears",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Cincinnati Bengals",
+   "city": "Cincinnati",
+   "nickname": "Bengals",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NFL",
+   "full_name": "Cleveland Browns",
+   "city": "Cleveland",
+   "nickname": "Browns",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Dallas Cowboys",
+   "city": "Dallas",
+   "nickname": "Cowboys",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Denver Broncos",
+   "city": "Denver",
+   "nickname": "Broncos",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Detroit Lions",
+   "city": "Detroit",
+   "nickname": "Lions",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Green Bay Packers",
+   "city": "Green Bay",
+   "nickname": "Packers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Houston Texans",
+   "city": "Houston",
+   "nickname": "Texans",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NFL",
+   "full_name": "Indianapolis Colts",
+   "city": "Indianapolis",
+   "nickname": "Colts",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Jacksonville Jaguars",
+   "city": "Jacksonville",
+   "nickname": "Jaguars",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Kansas City Chiefs",
+   "city": "Kansas City",
+   "nickname": "Chiefs",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Las Vegas Raiders",
+   "city": "Las Vegas",
+   "nickname": "Raiders",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Los Angeles Chargers",
+   "city": "Los Angeles",
+   "nickname": "Chargers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Los Angeles Rams",
+   "city": "Los Angeles",
+   "nickname": "Rams",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Miami Dolphins",
+   "city": "Miami",
+   "nickname": "Dolphins",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Minnesota Vikings",
+   "city": "Minnesota",
+   "nickname": "Vikings",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "New England Patriots",
+   "city": "New England",
+   "nickname": "Patriots",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "New Orleans Saints",
+   "city": "New Orleans",
+   "nickname": "Saints",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "New York Giants",
+   "city": "New York",
+   "nickname": "Giants",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "New York Jets",
+   "city": "New York",
+   "nickname": "Jets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Philadelphia Eagles",
+   "city": "Philadelphia",
+   "nickname": "Eagles",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Pittsburgh Steelers",
+   "city": "Pittsburgh",
+   "nickname": "Steelers",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NFL",
+   "full_name": "San Francisco 49ers",
+   "city": "San Francisco",
+   "nickname": "49ers",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NFL",
+   "full_name": "Seattle Seahawks",
+   "city": "Seattle",
+   "nickname": "Seahawks",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NFL",
+   "full_name": "Tampa Bay Buccaneers",
+   "city": "Tampa Bay",
+   "nickname": "Buccaneers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Tennessee Titans",
+   "city": "Tennessee",
+   "nickname": "Titans",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NFL",
+   "full_name": "Washington Commanders",
+   "city": "Washington",
+   "nickname": "Commanders",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Atlanta Hawks",
+   "city": "Atlanta",
+   "nickname": "Hawks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Boston Celtics",
+   "city": "Boston",
+   "nickname": "Celtics",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NBA",
+   "full_name": "Brooklyn Nets",
+   "city": "Brooklyn",
+   "nickname": "Nets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Charlotte Hornets",
+   "city": "Charlotte",
+   "nickname": "Hornets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Chicago Bulls",
+   "city": "Chicago",
+   "nickname": "Bulls",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Cleveland Cavaliers",
+   "city": "Cleveland",
+   "nickname": "Cavaliers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Dallas Mavericks",
+   "city": "Dallas",
+   "nickname": "Mavericks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Denver Nuggets",
+   "city": "Denver",
+   "nickname": "Nuggets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Detroit Pistons",
+   "city": "Detroit",
+   "nickname": "Pistons",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Golden State Warriors",
+   "city": "Golden State",
+   "nickname": "Warriors",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Houston Rockets",
+   "city": "Houston",
+   "nickname": "Rockets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Indiana Pacers",
+   "city": "Indiana",
+   "nickname": "Pacers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Los Angeles Clippers",
+   "city": "Los Angeles",
+   "nickname": "Clippers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Los Angeles Lakers",
+   "city": "Los Angeles",
+   "nickname": "Lakers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Memphis Grizzlies",
+   "city": "Memphis",
+   "nickname": "Grizzlies",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Miami Heat",
+   "city": "Miami",
+   "nickname": "Heat",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Milwaukee Bucks",
+   "city": "Milwaukee",
+   "nickname": "Bucks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Minnesota Timberwolves",
+   "city": "Minnesota",
+   "nickname": "Timberwolves",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NBA",
+   "full_name": "New Orleans Pelicans",
+   "city": "New Orleans",
+   "nickname": "Pelicans",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "New York Knicks",
+   "city": "New York",
+   "nickname": "Knicks",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NBA",
+   "full_name": "Oklahoma City Thunder",
+   "city": "Oklahoma City",
+   "nickname": "Thunder",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Orlando Magic",
+   "city": "Orlando",
+   "nickname": "Magic",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Philadelphia 76ers",
+   "city": "Philadelphia",
+   "nickname": "76ers",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NBA",
+   "full_name": "Phoenix Suns",
+   "city": "Phoenix",
+   "nickname": "Suns",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Portland Trail Blazers",
+   "city": "Portland",
+   "nickname": "Trail Blazers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Sacramento Kings",
+   "city": "Sacramento",
+   "nickname": "Kings",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "San Antonio Spurs",
+   "city": "San Antonio",
+   "nickname": "Spurs",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Toronto Raptors",
+   "city": "Toronto",
+   "nickname": "Raptors",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Utah Jazz",
+   "city": "Utah",
+   "nickname": "Jazz",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NBA",
+   "full_name": "Washington Wizards",
+   "city": "Washington",
+   "nickname": "Wizards",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Arizona Diamondbacks",
+   "city": "Arizona",
+   "nickname": "Diamondbacks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Athletics",
+   "city": null,
+   "nickname": "Athletics",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Atlanta Braves",
+   "city": "Atlanta",
+   "nickname": "Braves",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Baltimore Orioles",
+   "city": "Baltimore",
+   "nickname": "Orioles",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Boston Red Sox",
+   "city": "Boston",
+   "nickname": "Red Sox",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Chicago Cubs",
+   "city": "Chicago",
+   "nickname": "Cubs",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Chicago White Sox",
+   "city": "Chicago",
+   "nickname": "White Sox",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Cincinnati Reds",
+   "city": "Cincinnati",
+   "nickname": "Reds",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Cleveland Guardians",
+   "city": "Cleveland",
+   "nickname": "Guardians",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Colorado Rockies",
+   "city": "Colorado",
+   "nickname": "Rockies",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLB",
+   "full_name": "Detroit Tigers",
+   "city": "Detroit",
+   "nickname": "Tigers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Houston Astros",
+   "city": "Houston",
+   "nickname": "Astros",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLB",
+   "full_name": "Kansas City Royals",
+   "city": "Kansas City",
+   "nickname": "Royals",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Los Angeles Angels",
+   "city": "Los Angeles",
+   "nickname": "Angels",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Los Angeles Dodgers",
+   "city": "Los Angeles",
+   "nickname": "Dodgers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Miami Marlins",
+   "city": "Miami",
+   "nickname": "Marlins",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Milwaukee Brewers",
+   "city": "Milwaukee",
+   "nickname": "Brewers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Minnesota Twins",
+   "city": "Minnesota",
+   "nickname": "Twins",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "New York Mets",
+   "city": "New York",
+   "nickname": "Mets",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLB",
+   "full_name": "New York Yankees",
+   "city": "New York",
+   "nickname": "Yankees",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLB",
+   "full_name": "Philadelphia Phillies",
+   "city": "Philadelphia",
+   "nickname": "Phillies",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLB",
+   "full_name": "Pittsburgh Pirates",
+   "city": "Pittsburgh",
+   "nickname": "Pirates",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "San Diego Padres",
+   "city": "San Diego",
+   "nickname": "Padres",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "San Francisco Giants",
+   "city": "San Francisco",
+   "nickname": "Giants",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Seattle Mariners",
+   "city": "Seattle",
+   "nickname": "Mariners",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "St. Louis Cardinals",
+   "city": "St. Louis",
+   "nickname": "Cardinals",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Tampa Bay Rays",
+   "city": "Tampa Bay",
+   "nickname": "Rays",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Texas Rangers",
+   "city": "Texas",
+   "nickname": "Rangers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Toronto Blue Jays",
+   "city": "Toronto",
+   "nickname": "Blue Jays",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLB",
+   "full_name": "Washington Nationals",
+   "city": "Washington",
+   "nickname": "Nationals",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Anaheim Ducks",
+   "city": "Anaheim",
+   "nickname": "Ducks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Boston Bruins",
+   "city": "Boston",
+   "nickname": "Bruins",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Buffalo Sabres",
+   "city": "Buffalo",
+   "nickname": "Sabres",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Calgary Flames",
+   "city": "Calgary",
+   "nickname": "Flames",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Carolina Hurricanes",
+   "city": "Carolina",
+   "nickname": "Hurricanes",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Chicago Blackhawks",
+   "city": "Chicago",
+   "nickname": "Blackhawks",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NHL",
+   "full_name": "Colorado Avalanche",
+   "city": "Colorado",
+   "nickname": "Avalanche",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Columbus Blue Jackets",
+   "city": "Columbus",
+   "nickname": "Blue Jackets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Dallas Stars",
+   "city": "Dallas",
+   "nickname": "Stars",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Detroit Red Wings",
+   "city": "Detroit",
+   "nickname": "Red Wings",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Edmonton Oilers",
+   "city": "Edmonton",
+   "nickname": "Oilers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Florida Panthers",
+   "city": "Florida",
+   "nickname": "Panthers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Los Angeles Kings",
+   "city": "Los Angeles",
+   "nickname": "Kings",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Minnesota Wild",
+   "city": "Minnesota",
+   "nickname": "Wild",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Montreal Canadiens",
+   "city": "Montreal",
+   "nickname": "Canadiens",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NHL",
+   "full_name": "Nashville Predators",
+   "city": "Nashville",
+   "nickname": "Predators",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "New Jersey Devils",
+   "city": "New Jersey",
+   "nickname": "Devils",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "New York Islanders",
+   "city": "New York",
+   "nickname": "Islanders",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "New York Rangers",
+   "city": "New York",
+   "nickname": "Rangers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Ottawa Senators",
+   "city": "Ottawa",
+   "nickname": "Senators",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Philadelphia Flyers",
+   "city": "Philadelphia",
+   "nickname": "Flyers",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Pittsburgh Penguins",
+   "city": "Pittsburgh",
+   "nickname": "Penguins",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "San Jose Sharks",
+   "city": "San Jose",
+   "nickname": "Sharks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Seattle Kraken",
+   "city": "Seattle",
+   "nickname": "Kraken",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "St. Louis Blues",
+   "city": "St. Louis",
+   "nickname": "Blues",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Tampa Bay Lightning",
+   "city": "Tampa Bay",
+   "nickname": "Lightning",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Toronto Maple Leafs",
+   "city": "Toronto",
+   "nickname": "Maple Leafs",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Utah Mammoth",
+   "city": "Utah",
+   "nickname": "Mammoth",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Vancouver Canucks",
+   "city": "Vancouver",
+   "nickname": "Canucks",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NHL",
+   "full_name": "Vegas Golden Knights",
+   "city": "Vegas",
+   "nickname": "Golden Knights",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Washington Capitals",
+   "city": "Washington",
+   "nickname": "Capitals",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NHL",
+   "full_name": "Winnipeg Jets",
+   "city": "Winnipeg",
+   "nickname": "Jets",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "Atlanta United",
+   "city": null,
+   "nickname": "Atlanta United",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Austin FC",
+   "city": null,
+   "nickname": "Austin FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Charlotte FC",
+   "city": null,
+   "nickname": "Charlotte FC",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "Chicago Fire",
+   "city": null,
+   "nickname": "Chicago Fire",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Colorado Rapids",
+   "city": null,
+   "nickname": "Colorado Rapids",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "Columbus Crew",
+   "city": null,
+   "nickname": "Columbus Crew",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "D.C. United",
+   "city": "D.C.",
+   "nickname": "United",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "FC Cincinnati",
+   "city": null,
+   "nickname": "FC Cincinnati",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "FC Dallas",
+   "city": null,
+   "nickname": "FC Dallas",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Houston Dynamo",
+   "city": null,
+   "nickname": "Houston Dynamo",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Sporting Kansas City",
+   "city": null,
+   "nickname": "Sporting Kansas City",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "LA Galaxy",
+   "city": null,
+   "nickname": "LA Galaxy",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "Los Angeles FC",
+   "city": "Los Angeles",
+   "nickname": "FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Inter Miami",
+   "city": null,
+   "nickname": "Inter Miami",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Minnesota United",
+   "city": null,
+   "nickname": "Minnesota United",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "CF Montreal",
+   "city": null,
+   "nickname": "CF Montreal",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Nashville SC",
+   "city": null,
+   "nickname": "Nashville SC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "New England Revolution",
+   "city": "New England",
+   "nickname": "Revolution",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "New York Red Bulls",
+   "city": "New York",
+   "nickname": "Red Bulls",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "New York City FC",
+   "city": "New York",
+   "nickname": "City FC",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "Orlando City",
+   "city": null,
+   "nickname": "Orlando City",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Philadelphia Union",
+   "city": null,
+   "nickname": "Philadelphia Union",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Portland Timbers",
+   "city": null,
+   "nickname": "Portland Timbers",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Real Salt Lake",
+   "city": null,
+   "nickname": "Real Salt Lake",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "San Jose Earthquakes",
+   "city": "San Jose",
+   "nickname": "Earthquakes",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "San Diego FC",
+   "city": "San Diego",
+   "nickname": "FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Seattle Sounders",
+   "city": null,
+   "nickname": "Seattle Sounders",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "St. Louis City",
+   "city": "St. Louis",
+   "nickname": "City",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "MLS",
+   "full_name": "Toronto FC",
+   "city": null,
+   "nickname": "Toronto FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "MLS",
+   "full_name": "Vancouver Whitecaps",
+   "city": null,
+   "nickname": "Vancouver Whitecaps",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Atlanta Dream",
+   "city": "Atlanta",
+   "nickname": "Dream",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Chicago Sky",
+   "city": "Chicago",
+   "nickname": "Sky",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Connecticut Sun",
+   "city": "Connecticut",
+   "nickname": "Sun",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Dallas Wings",
+   "city": "Dallas",
+   "nickname": "Wings",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Golden State Valkyries",
+   "city": "Golden State",
+   "nickname": "Valkyries",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Indiana Fever",
+   "city": "Indiana",
+   "nickname": "Fever",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Las Vegas Aces",
+   "city": "Las Vegas",
+   "nickname": "Aces",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Los Angeles Sparks",
+   "city": "Los Angeles",
+   "nickname": "Sparks",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Minnesota Lynx",
+   "city": "Minnesota",
+   "nickname": "Lynx",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "New York Liberty",
+   "city": "New York",
+   "nickname": "Liberty",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Phoenix Mercury",
+   "city": "Phoenix",
+   "nickname": "Mercury",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Portland Fire",
+   "city": "Portland",
+   "nickname": "Fire",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Seattle Storm",
+   "city": "Seattle",
+   "nickname": "Storm",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Toronto Tempo",
+   "city": "Toronto",
+   "nickname": "Tempo",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "WNBA",
+   "full_name": "Washington Mystics",
+   "city": "Washington",
+   "nickname": "Mystics",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Angel City FC",
+   "city": null,
+   "nickname": "Angel City FC",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Bay FC",
+   "city": "Bay",
+   "nickname": "FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Boston Legacy FC",
+   "city": null,
+   "nickname": "Boston Legacy FC",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Chicago Stars FC",
+   "city": null,
+   "nickname": "Chicago Stars FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Denver Summit FC",
+   "city": null,
+   "nickname": "Denver Summit FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Houston Dash",
+   "city": null,
+   "nickname": "Houston Dash",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Kansas City Current",
+   "city": "Kansas City",
+   "nickname": "Current",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Gotham FC",
+   "city": null,
+   "nickname": "Gotham FC",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "North Carolina Courage",
+   "city": "North Carolina",
+   "nickname": "Courage",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Orlando Pride",
+   "city": null,
+   "nickname": "Orlando Pride",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Portland Thorns",
+   "city": null,
+   "nickname": "Portland Thorns",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Racing Louisville",
+   "city": null,
+   "nickname": "Racing Louisville",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "San Diego Wave",
+   "city": "San Diego",
+   "nickname": "Wave",
+   "nickname_is_common_word": true
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Seattle Reign",
+   "city": null,
+   "nickname": "Seattle Reign",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Utah Royals",
+   "city": null,
+   "nickname": "Utah Royals",
+   "nickname_is_common_word": false
+  },
+  {
+   "league": "NWSL",
+   "full_name": "Washington Spirit",
+   "city": null,
+   "nickname": "Washington Spirit",
+   "nickname_is_common_word": false
+  }
+ ]
+}
