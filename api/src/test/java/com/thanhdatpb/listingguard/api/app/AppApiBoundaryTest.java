@@ -71,7 +71,7 @@ class AppApiBoundaryTest extends AppApiTestBase {
         refused(post("/app-api/me").with(signedIn(user("owner"))), 403, "csrf");
         refused(post("/app-api/me").with(signedIn(user("owner"))).with(csrf().useInvalidToken()), 403, "csrf");
         RequestContextHolder.resetRequestAttributes();
-        assertThat(mvc.perform(post("/app-api/me").with(signedIn(user("owner"))).with(csrf())).andReturn().getResponse().getStatus())
+        assertThat(mvc.perform(post("/app-api/me").with(signedIn(user("owner"))).with(csrf().asHeader())).andReturn().getResponse().getStatus())
                 .as("with the token the request reaches the endpoint, which only reads").isEqualTo(405);
         refused(get("/app-api/nothing-here").with(signedIn(user("owner"))), 404, "not-found");
     }

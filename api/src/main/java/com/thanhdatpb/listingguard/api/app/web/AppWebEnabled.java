@@ -9,6 +9,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@ConditionalOnExpression(AppNavEnabled.EXPRESSION)
+@ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.app.web.enabled:true}")
 public @interface AppWebEnabled {
 }

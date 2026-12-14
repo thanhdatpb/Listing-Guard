@@ -15,7 +15,7 @@
 ## Chạy trên máy phát triển
 
 Chạy API Spring ở cổng 8080 với hồ sơ `dev`, PostgreSQL 16 + pgvector, Console workspace,
-projects và app nav đã bật (`LISTING_GUARD_APP_NAV_ENABLED=true`). Không còn cờ riêng cho từng màn hay cho `app.web`. Trên máy dev HTTP, dùng `LISTING_GUARD_CONSOLE_COOKIE_SECURE=false`.
+projects và app nav đã bật (`LISTING_GUARD_APP_NAV_ENABLED=true`). Không còn cờ riêng cho từng màn; `LISTING_GUARD_APP_WEB_ENABLED` mặc định `true` và chỉ để tắt khẩn cấp. Trên máy dev HTTP, dùng `LISTING_GUARD_CONSOLE_COOKIE_SECURE=false`.
 Giữ cùng tên host (ví dụ `localhost`) khi mở Vite và link đăng nhập trong log dev.
 
 ```sh
@@ -184,7 +184,7 @@ nếu dùng Chromium của hệ thống. `web/e2e/baseline.spec.ts` đo mọi m�
 ## Bật trên VPS demo
 
 Trong `.env`, đặt `LISTING_GUARD_APP_NAV_ENABLED=true`. Giữ Console mode `workspace`, workspace và projects đang bật.
-Mọi màn (Listing, Nhập, Xuất, Duyệt, Tổng quan, Trademark, Kiểm nhanh, Cài đặt) luôn mở; các cờ `LISTING_GUARD_APP_<MÀN>_ENABLED` và `LISTING_GUARD_APP_WEB_ENABLED` không còn tác dụng.
+Mọi màn (Listing, Nhập, Xuất, Duyệt, Tổng quan, Trademark, Kiểm nhanh, Cài đặt) luôn mở; các cờ `LISTING_GUARD_APP_<MÀN>_ENABLED` không còn tác dụng.
 
 Trong Cloudflare Access, đưa cả `/app` và `/app/*` vào policy Console trên cùng hostname, bao gồm asset phía dưới.
 Áp dụng chính sách tương ứng cho `/app-api/*` để các GET phía giao diện nhận phiên cùng origin.
