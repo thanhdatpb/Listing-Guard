@@ -119,9 +119,14 @@ final class XlsxReader {
                 if (bytes.length <= IN_MEMORY_BYTES) {
                     pkg = OPCPackage.open(new ByteArrayInputStream(bytes));
                 } else {
-                    // a large file is opened by random access on a private temporary file, so its entries are not copied into memory
-                    temp = Files.createTempFile("lg-sheet-", ".zip",
-                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                    // a large file is opened by random access on a private temporary file, so its entries are not copied into memory.
+                    // POSIX permissions are only set where the filesystem supports them (Windows has none and must not be offered any).
+                    temp = Files.createTempFile("lg-sheet-", ".zip");
+                    try {
+                        Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-------"));
+                    } catch (UnsupportedOperationException ignored) {
+                        // Windows / a filesystem without POSIX permissions: default temp-file perms are fine.
+                    }
                     Files.write(temp, bytes);
                     pkg = OPCPackage.open(temp.toFile(), PackageAccess.READ);
                 }
