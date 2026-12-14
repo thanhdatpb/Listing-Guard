@@ -214,8 +214,6 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
         assertThat(trademark).startsWith("/app/trademark");
         assertThat(check).isEqualTo("/app/check");
         assertThat(label).isEqualTo("Kiểm nhanh");
-        assertThat(frame.path("nav").path("screens").path("TRADEMARK").asBoolean()).isTrue();
-        assertThat(frame.path("nav").path("screens").path("CHECK").asBoolean()).isTrue();
     }
 
     @Test

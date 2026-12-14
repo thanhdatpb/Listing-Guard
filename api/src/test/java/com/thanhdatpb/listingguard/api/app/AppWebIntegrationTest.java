@@ -54,7 +54,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
         mvc.perform(get("/app/listings")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
         mvc.perform(get("/app/unknown/deep/path")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
         mvc.perform(get("/app/unknown.js")).andExpect(status().isNotFound());
-        mvc.perform(get("/app/import")).andExpect(redirectedUrl("/console/workspace/import"));
+        mvc.perform(get("/app/import")).andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));
 
         var index = mvc.perform(get("/app/index.html")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-cache"))
