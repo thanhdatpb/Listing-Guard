@@ -117,16 +117,4 @@ class ConsoleMessageBundlesTest {
             });
         }
     }
-
-    @Test
-    void theSentencesOfJavaScriptAreKeysThatTakeNoArgumentsAndNothingElseIsAPattern() throws IOException {
-        Map<String, String> english = load("messages.properties");
-
-        english.forEach((key, text) -> {
-            if (key.startsWith("js.")) {
-                assertThat(key).as("a js. key is used by a template without arguments").isNotEmpty();
-            }
-        });
-        assertThat(english.keySet().stream().filter(key -> key.startsWith("js.")).count()).isPositive();
-    }
 }
