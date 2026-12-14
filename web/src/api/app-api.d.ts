@@ -3894,7 +3894,6 @@ export interface components {
         };
         ListingPageLinks: {
             back: string;
-            classic: string;
             export: string;
             changes: string;
         };

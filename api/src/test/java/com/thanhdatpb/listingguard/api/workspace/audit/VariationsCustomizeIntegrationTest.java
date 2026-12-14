@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.web.servlet.MvcResult;
 
 /** The customize (Amazon Custom) rows of a set (ADR-070 §6): what each child has, the copy of one row to the whole set or to the children chosen, who may, and the export by scope. */
 class VariationsCustomizeIntegrationTest extends VariationsBase {
@@ -95,29 +94,6 @@ class VariationsCustomizeIntegrationTest extends VariationsBase {
         assertThatThrownBy(() -> customize.apply(actorOf(s.w().outsider()), s.family().get(0).id(), s.family().get(1).id(), true, Set.of())).isInstanceOf(WorkspaceException.class)
                 .extracting(e -> ((WorkspaceException) e).code()).isEqualTo("listing.unknown");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workspace_customization WHERE account_id = ?", Long.class, s.shop().id())).isEqualTo(3);
-    }
-
-    @Test
-    void thePageAsksBeforeItWritesSaysHowManyRowsItReplacesAndAnswersInBothLanguages() throws Exception {
-        Setup s = setup();
-        String path = "/console/workspace/families/" + s.family().get(0).id() + "/customize";
-        assertThat(page(s.w().seller(), path + "?lang=en")).contains("id=\"customize-table\"").contains("Has a row").contains("id=\"customize-to-all\"").contains("id=\"customize-export\"");
-        MvcResult confirm = send(s.w().seller(), path + "?lang=en", "source", s.family().get(1).id().toString(), "to", "all");
-        String html = confirm.getResponse().getContentAsString();
-        assertThat(html).contains("id=\"customize-confirm\"").contains("Copy the customize of ZB-SET-01 to 2 rows?").contains("1 of them already have a customize row");
-        // nothing was written by the question
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workspace_customization WHERE account_id = ?", Long.class, s.shop().id())).isEqualTo(3);
-        MvcResult done = send(s.w().seller(), path, "step", "apply", "source", s.family().get(1).id().toString(), "to", "all", "target", s.family().get(2).id().toString(), "target",
-                s.family().get(3).id().toString());
-        assertThat(done.getResponse().getStatus()).isEqualTo(302);
-        assertThat(done.getFlashMap().get("notice").toString()).contains("2 rows written");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workspace_customization WHERE account_id = ?", Long.class, s.shop().id())).isEqualTo(4);
-        assertThat(page(s.w().seller(), path + "?lang=vi")).contains("Sao chép tới").contains("Áp dụng cho cả bộ").contains("Xuất customize");
-        // a person who may not change reads the page and has no button; a person outside the project has no page
-        assertThat(page(s.w().reviewer(), path + "?lang=en")).doesNotContain("id=\"customize-to-all\"").contains("can read the customize rows");
-        assertThat(send(s.w().reviewer(), path, "source", s.family().get(1).id().toString(), "to", "all").getResponse().getStatus()).isEqualTo(403);
-        assertThat(status(s.w().outsider(), path)).isEqualTo(404);
-        assertThat(send(s.w().seller(), path + "?lang=en", "to", "all").getResponse().getStatus()).isEqualTo(422);
     }
 
     @Test

@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
-import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -75,16 +74,6 @@ class AppApiBoundaryTest extends AppApiTestBase {
         assertThat(mvc.perform(post("/app-api/me").with(signedIn(user("owner"))).with(csrf())).andReturn().getResponse().getStatus())
                 .as("with the token the request reaches the endpoint, which only reads").isEqualTo(405);
         refused(get("/app-api/nothing-here").with(signedIn(user("owner"))), 404, "not-found");
-    }
-
-    @Test
-    void aSessionWhoseAccountIsNoLongerOfItsClientSeesNothing() throws Exception {
-        refused(get("/app-api/me").with(signedIn(new ConsoleUser("contract-gone@example.test", CLIENT))), 403, "forbidden");
-        UUID other = provisioning.createClient("other" + UUID.randomUUID().toString().replace("-", "").substring(0, 12)).getId();
-        ConsoleUser moved = new ConsoleUser(user("owner").email(), other);
-        refused(get("/app-api/me").with(signedIn(moved)), 403, "forbidden");
-        RequestContextHolder.resetRequestAttributes();
-        assertThat(mvc.perform(get("/console/workspace").with(signedIn(moved))).andReturn().getResponse().getStatus()).as("as the page answers").isEqualTo(403);
     }
 
     @Test

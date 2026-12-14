@@ -3,9 +3,7 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockingDetails;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
@@ -126,30 +124,6 @@ class WorkspaceAuditDisabledIntegrationTest {
         var result = mvc.perform(get(path).with(signedIn(user))).andReturn();
         assertThat(result.getResponse().getStatus()).as(path).isEqualTo(200);
         return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-    }
-
-    @Test
-    void theAuditPagesAreNotFoundAndTheWorkspacePagesAreWhatTheyWere() throws Exception {
-        ConsoleUser admin = admin();
-        Listing listing = listing(admin);
-
-        for (String path : List.of("/console/workspace/audit", "/console/workspace/audit/progress")) {
-            assertThat(mvc.perform(get(path).with(signedIn(admin))).andReturn().getResponse().getStatus()).as(path).isEqualTo(404);
-        }
-        for (String path : List.of("/console/workspace/audit/accounts/" + listing.accountId(), "/console/workspace/audit/email",
-                "/console/workspace/audit/listings/" + listing.id() + "/ack")) {
-            assertThat(mvc.perform(post(path).with(signedIn(admin)).with(csrf())).andReturn().getResponse().getStatus()).as(path).isEqualTo(404);
-        }
-        String list = html(admin, "/console/workspace?check=NEW_RISK");
-        String detail = html(admin, "/console/workspace/listings/" + listing.id());
-        String home = html(admin, "/console");
-        for (String page : List.of(list, detail, home)) {
-            assertThat(page).doesNotContain("lg-chip--audit").doesNotContain("/console/workspace/audit").doesNotContain("lg-i-risk")
-                    .doesNotContain("lg-i-audit").doesNotContain("audit-home-card").doesNotContain("audit-content");
-        }
-        // the filter parameter is ignored (no filter, no join): the listing is there, with the state of before
-        assertThat(list).contains("D-1").contains("lg-i-unchecked").contains("Not checked").doesNotContain("name=\"check\"");
-        assertThat(detail).contains("lg-i-unchecked").contains("Not checked");
     }
 
     @Test

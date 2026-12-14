@@ -72,30 +72,6 @@ class VariationsCloneIntegrationTest extends VariationsBase {
     }
 
     @Test
-    void theModesOfTheClonePageAreTheOnesOfBeforeWhenTheProjectHasNoPattern() throws Exception {
-        World w = world();
-        SellerAccount shop = amazonShop(w, "Amazon A");
-        List<Listing> family = family(w, shop, "OLD-SET", 2);
-        assertThatThrownBy(() -> cloner.preview(actorOf(w.seller()), project(shop, family.get(0)))).isInstanceOf(WorkspaceException.class)
-                .extracting(e -> ((WorkspaceException) e).code()).isEqualTo("sku.pattern.none");
-        String html = send(w.seller(), "/console/workspace/clone?lang=en", "listing", family.get(0).id().toString(), "family", "1").getResponse().getContentAsString();
-        assertThat(html).doesNotContain("value=\"project\"").contains("name=\"skuMode\" value=\"pattern\" checked");
-    }
-
-    @Test
-    void theClonePageOffersTheProjectPatternsAndStartsWithThemButKeepsAChoiceMadeByHand() throws Exception {
-        World w = world();
-        SellerAccount shop = amazonShop(w, "Amazon A");
-        examplePatterns(w);
-        List<Listing> family = family(w, shop, "OLD-SET", 2);
-        String html = send(w.seller(), "/console/workspace/clone?lang=en", "listing", family.get(0).id().toString(), "family", "1").getResponse().getContentAsString();
-        assertThat(html).contains("name=\"skuMode\" value=\"project\" checked").contains(stem() + "01N1");
-        String chosen = send(w.seller(), "/console/workspace/clone?lang=en", "listing", family.get(0).id().toString(), "family", "1", "skuMode", "pattern", "suffix", "-X")
-                .getResponse().getContentAsString();
-        assertThat(chosen).contains("OLD-SET-X").doesNotContain(stem() + "01N1");
-    }
-
-    @Test
     void aNewSetWhoseSkuWasLeftEmptyGetsTheNextOneAndATypedSkuIsKept() {
         World w = world();
         SellerAccount shop = amazonShop(w, "Amazon A");
@@ -117,19 +93,4 @@ class VariationsCloneIntegrationTest extends VariationsBase {
         assertThatThrownBy(() -> tx(() -> familyNew.create(actorOf(other.seller()), plain.id(), typed))).isInstanceOf(WorkspaceException.class);
     }
 
-    @Test
-    void theFamilyPageSaysWhichSkusAreOutsideThePatternAndStopsNothing() throws Exception {
-        World w = world();
-        SellerAccount shop = amazonShop(w, "Amazon A");
-        examplePatterns(w);
-        family(w, shop, stem() + "01", 1);
-        family(w, shop, "TYPED-BY-HAND", 1);
-        Listing fitting = bySku(w.team(), shop, stem() + "01");
-        String html = page(w.seller(), "/console/workspace/families/" + fitting.id() + "?lang=en");
-        // the parent fits the parent pattern; its child ZB..01-01 is not ZB..01N<number>
-        assertThat(html).contains("id=\"family-off-pattern\"").contains("SKU outside the pattern");
-        String typedByHand = page(w.seller(), "/console/workspace/families/" + bySku(w.team(), shop, "TYPED-BY-HAND").id() + "?lang=en");
-        assertThat(typedByHand).contains("id=\"family-off-pattern\"").contains("TYPED-BY-HAND");
-        assertThat(status(w.seller(), "/console/workspace/families/" + fitting.id())).isEqualTo(200);
-    }
 }

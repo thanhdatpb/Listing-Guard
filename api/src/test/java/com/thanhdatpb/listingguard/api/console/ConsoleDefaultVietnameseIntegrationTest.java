@@ -1,7 +1,5 @@
 package com.thanhdatpb.listingguard.api.console;
 
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.userOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,8 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
-import com.thanhdatpb.listingguard.api.plan.PlanCode;
-import com.thanhdatpb.listingguard.api.plan.PlanTestSupport;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,20 +50,6 @@ class ConsoleDefaultVietnameseIntegrationTest {
 
     private String body(MvcResult result) throws Exception {
         return result.getResponse().getContentAsString();
-    }
-
-    @Test
-    void withNoChoiceEveryPageIsVietnameseEvenForABrowserThatAsksForEnglish() throws Exception {
-        ConsoleUser user = userOf(PlanTestSupport.newClient(provisioning, clients, PlanCode.FREE));
-
-        String login = body(mvc.perform(get("/login").header(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9"))
-                .andExpect(status().isOk()).andReturn());
-        String dashboard = body(mvc.perform(get("/console").with(signedIn(user))).andExpect(status().isOk()).andReturn());
-        String editor = body(mvc.perform(get("/console/check").with(signedIn(user))).andExpect(status().isOk()).andReturn());
-
-        assertThat(login).contains("<html lang=\"vi\"").contains("<title>Đăng nhập - Listing Guard</title>").contains("Gửi link đăng nhập");
-        assertThat(dashboard).contains("<html lang=\"vi\"").contains("Trang chủ").contains("Khóa API").doesNotContain("Sign out");
-        assertThat(editor).contains("Kiểm tra listing").contains("Mô phỏng").doesNotContain("Simulation");
     }
 
     @Test

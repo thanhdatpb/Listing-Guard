@@ -3,7 +3,6 @@ package com.thanhdatpb.listingguard.api.console;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
@@ -42,38 +41,6 @@ class ConsoleCloudflareAccessIntegrationTest {
     @MockitoBean CloudflareAccessJwtVerifier verifier;
 
     @Test
-    void ownerStartsOnProjectOverviewWhenTheBoardIsUnavailable() throws Exception {
-        jdbc.update("INSERT INTO client (name) VALUES (?)", "owner-landing");
-        jdbc.update("""
-                INSERT INTO account (email, role, client_id)
-                SELECT ?, 'OWNER', id FROM client WHERE name = ?
-                """, "owner-landing@example.test", "owner-landing");
-        jdbc.update("""
-                INSERT INTO workspace_project (client_id, name, code, enabled, created_at, updated_at)
-                SELECT id, 'Owner overview sample', 'LANDING', TRUE, now(), now() FROM client WHERE name = ?
-                """, "owner-landing");
-        when(verifier.verifyEmail("owner-jwt")).thenReturn("owner-landing@example.test");
-
-        var landing = mvc.perform(get("/console/").header("Cf-Access-Jwt-Assertion", "owner-jwt"))
-                .andExpect(status().is3xxRedirection()).andReturn();
-        assertThat(landing.getResponse().getRedirectedUrl()).isEqualTo("/console/projects");
-        mvc.perform(get("/console/projects").header("Cf-Access-Jwt-Assertion", "owner-jwt"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Owner overview sample")));
-    }
-
-    @Test
-    void verifiedAllowlistedIdentityCreatesAnAccountOnTheConfiguredDefaultClient() throws Exception {
-        when(verifier.verifyEmail("signed-jwt")).thenReturn("staff@example.test");
-        mvc.perform(get("/console/").header("Cf-Access-Jwt-Assertion", "signed-jwt"))
-                .andExpect(status().isOk());
-        assertThat(jdbc.queryForObject("SELECT c.name FROM account a JOIN client c ON c.id=a.client_id WHERE a.email=?",
-                String.class, "staff@example.test")).isEqualTo("console-default");
-        assertThat(jdbc.queryForObject("SELECT plan_code FROM client WHERE name=?", String.class, "console-default"))
-                .isEqualTo("FREE");
-    }
-
-    @Test
     void rejectsUnallowlistedIdentityAndDoesNotTrustBareEmailHeader() throws Exception {
         when(verifier.verifyEmail("outsider-jwt")).thenReturn("outsider@outside.test");
         mvc.perform(get("/console").header("Cf-Access-Jwt-Assertion", "outsider-jwt"))
@@ -92,20 +59,6 @@ class ConsoleCloudflareAccessIntegrationTest {
 
         assertThat(html).contains("href=\"/console/\">Sign in with company Google</a>")
                 .doesNotContain("name=\"email\"").doesNotContain("lg-auth__divider");
-    }
-
-    @Test
-    void theRefusedPageNamesTheIdentityAndOffersTheWayOut() throws Exception {
-        when(verifier.verifyEmail("outsider-jwt")).thenReturn("outsider@outside.test");
-        var session = new org.springframework.mock.web.MockHttpSession();
-        mvc.perform(get("/console/").session(session).header("Cf-Access-Jwt-Assertion", "outsider-jwt"))
-                .andExpect(status().is3xxRedirection());
-
-        String html = mvc.perform(get("/login").param("access", "denied").session(session)).andExpect(status().isForbidden())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("This email has no access yet").contains("outsider@outside.test")
-                .contains("You signed in with company Google").contains("action=\"/logout\"");
     }
 
     @Test

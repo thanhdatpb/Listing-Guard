@@ -68,25 +68,4 @@ class FlatWorkflowIntegrationTest extends VariationsBase {
         assertThat(fresh(pink).data()).containsEntry("item_name", "Zeta Brand flat mug, pink");
     }
 
-    @Test
-    void theListingPageAndThePageOfASetSayWhoChangedThemLastAndWhen() throws Exception {
-        World w = world();
-        // a listing on its own: A made it, B changed it last
-        Listing mug = etsyListing(w, w.seller(), w.alphaShop(), "FLAT-MUG", "Zeta flat mug", "A mug for the flat test.", "mug,flat");
-        saveAs(w.otherSeller(), mug, Map.of("title", "Zeta flat mug, blue"));
-        String listingPage = page(w.lead(), "/console/workspace/listings/" + mug.id() + "?lang=vi");
-        assertThat(listingPage).contains("id=\"listing-last-change\"").contains("Sửa lần cuối: " + w.otherSeller().getEmail() + " · ");
-
-        // a set: A is responsible, B added a child and saved it last
-        SellerAccount shop = amazonShop(w, "Amazon Flat Page");
-        examplePatterns(w);
-        List<Listing> set = family(w, shop, "ZB-PAGE", 2);
-        variations.create(actorOf(w.otherSeller()), new FamilyVariations.Request(set.get(0).id(), set.get(1).id(), "color_name", "Pink", "", null), 1);
-        saveAs(w.otherSeller(), bySku(w.team(), shop, "ZB-PAGEN1"), Map.of("item_name", "Zeta Brand page mug, pink"));
-        String setPage = page(w.lead(), "/console/workspace/families/" + set.get(0).id() + "?lang=vi");
-        assertThat(setPage).contains("id=\"family-last-change\"").contains("Sửa lần cuối: " + w.otherSeller().getEmail() + " · ");
-
-        String english = page(w.lead(), "/console/workspace/families/" + set.get(0).id() + "?lang=en");
-        assertThat(english).contains("Last changed: " + w.otherSeller().getEmail() + " · ");
-    }
 }

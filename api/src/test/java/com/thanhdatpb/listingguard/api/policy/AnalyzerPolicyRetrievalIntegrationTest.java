@@ -3,8 +3,6 @@ package com.thanhdatpb.listingguard.api.policy;
 import static com.thanhdatpb.listingguard.api.ApiTestKeys.HEADER;
 import static com.thanhdatpb.listingguard.api.ApiTestKeys.KEY_1;
 import static com.thanhdatpb.listingguard.api.ApiTestKeys.KEY_2;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static com.thanhdatpb.listingguard.api.plan.PlanTestSupport.body;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,7 +20,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
-import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.plan.PlanTestClockConfig;
 import com.thanhdatpb.listingguard.api.plan.PlanTestSupport.MutableClock;
 import com.thanhdatpb.listingguard.rag.llm.LlmException;
@@ -41,7 +38,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -250,33 +246,6 @@ class AnalyzerPolicyRetrievalIntegrationTest {
                 .andExpect(jsonPath("$.analysis.status").value("INCOMPLETE"))
                 .andExpect(jsonPath("$.analysis.findings").isEmpty());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM policy_check WHERE cache_version IS NULL", Integer.class)).isEqualTo(3);
-    }
-
-    @Test
-    void consoleUsesSessionAndCsrfAndDisplaysOptInInBothLanguagesWithoutCallingProviderOnRecheck() throws Exception {
-        seedCorpus(true);
-        when(policyProvider.complete(any())).thenAnswer(call -> completion(call.getArgument(0), false));
-        UUID client = jdbc.queryForObject("SELECT id FROM client WHERE name='client-a'", UUID.class);
-        ConsoleUser user = new ConsoleUser("policy-workbench@example.test", client);
-        jdbc.update("INSERT INTO account (email, client_id) VALUES (?, ?) ON CONFLICT (email) DO NOTHING", user.email(), client);
-        String endpoint = "/console/check/edit/policy-checks";
-        mvc.perform(post(endpoint).with(signedIn(user)).contentType(MediaType.APPLICATION_JSON).content(body("Mug")))
-                .andExpect(status().isForbidden());
-        mvc.perform(post(endpoint).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("Mug")))
-                .andExpect(status().is3xxRedirection());
-        for (String language : List.of("en", "vi")) {
-            String html = mvc.perform(post("/console/check/edit").with(signedIn(user)).with(csrf())
-                    .param("marketplace", "ETSY").cookie(new jakarta.servlet.http.Cookie("lg_lang", language))
-                    .param("before", "{\"title\":\"Synthetic original title\"}")
-                    .param("after", "{\"title\":\"x\"}"))
-                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-            assertThat(html).contains("data-policy-explain", "role=\"status\"",
-                    language.equals("vi") ? "Giải thích cảnh báo bằng AI" : "Explain this warning with AI");
-        }
-        verify(policyProvider, never()).complete(any());
-        mvc.perform(post(endpoint).with(signedIn(user)).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(body("Mug")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.analysis.status").value("REVIEW_REQUIRED"));
     }
 
     private static LlmResponse completion(LlmRequest request, boolean badCitation) {

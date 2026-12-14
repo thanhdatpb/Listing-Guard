@@ -124,7 +124,7 @@ public class AlertService {
                         AlertExcerpt.of(text, row.spanStart(), row.spanEnd(), properties.excerptChars())));
             }
             AlertDigest.Digest digest = AlertDigest.compose(messages, locale, admin, items, properties.maxRows(),
-                    base.isEmpty() ? "" : base + "/console/workspace?check=NEW_RISK", base.isEmpty() ? "" : base + "/console/workspace/audit");
+                    base.isEmpty() ? "" : base + "/app/listings?tab=ALL&issue=ERROR", base.isEmpty() ? "" : base + "/app/projects/audit");
             try {
                 mailer.send(person.getEmail(), digest.subject(), digest.body());
             } catch (RuntimeException e) {

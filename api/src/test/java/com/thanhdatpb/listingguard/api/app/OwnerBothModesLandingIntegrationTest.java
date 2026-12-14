@@ -25,7 +25,7 @@ class OwnerBothModesLandingIntegrationTest extends OwnerMagicLinkLandingIntegrat
     void ownerOpensThePortfolioAfterAccessSignInInBothMode() throws Exception {
         when(verifier.verifyEmail("owner-jwt")).thenReturn(user("owner").email());
         var landing = mvc.perform(get("/console/").header("Cf-Access-Jwt-Assertion", "owner-jwt"))
-                .andExpect(redirectedUrl("/console/workspace/dashboard")).andReturn();
+                .andExpect(redirectedUrl("/app")).andReturn();
 
         assertOwnerPortfolio((MockHttpSession) landing.getRequest().getSession(false));
     }

@@ -10,7 +10,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -59,17 +58,6 @@ class AppFrameSourceTest {
     }
 
     @Test
-    void everyPageBelongsToExactlyOneEntryOfTheNewMenu() throws IOException {
-        Set<String> names = namesOfThePages();
-        assertThat(names).contains("workspace", "workspace-queue", "watchlist", "workspace-accounts", "workspace-import", "dashboard", "");
-        // one map from the name to one group: a name that is missing or left over fails here
-        assertThat(new TreeSet<>(NavPlaces.pages())).isEqualTo(names);
-        for (String name : names) {
-            assertThat(NavPlaces.groupOf(name, "listings")).as(name).isPresent();
-        }
-    }
-
-    @Test
     void thePagesNamedWorkspaceAreToldApartByTheirAddress() {
         assertThat(NavPlaces.section("/console/workspace")).isEqualTo("listings");
         assertThat(NavPlaces.section("/console/workspace/listings/x/edit")).isEqualTo("listings");
@@ -90,34 +78,6 @@ class AppFrameSourceTest {
             properties.load(reader);
         }
         return properties;
-    }
-
-    @Test
-    void everyTabTitleNamesTheProductWhileTheFrameIsOn() throws IOException {
-        Properties english = messages("messages.properties");
-        Properties vietnamese = messages("messages_vi.properties");
-        Pattern title = Pattern.compile("<head>.*?(<title[^>]*>)", Pattern.DOTALL);
-        List<String> without = new ArrayList<>();
-        int pages = 0;
-        for (Path template : files(TEMPLATES, ".html")) {
-            Matcher head = title.matcher(read(template));
-            if (!head.find()) {
-                continue;
-            }
-            pages++;
-            String element = head.group(1);
-            if (element.contains("pageTitle(")) {
-                continue;
-            }
-            Matcher key = Pattern.compile("#\\{([A-Za-z0-9._-]+)").matcher(element);
-            boolean named = key.find() && english.getProperty(key.group(1), "").contains("Listing Guard")
-                    && vietnamese.getProperty(key.group(1), "").contains("Listing Guard");
-            if (!named) {
-                without.add(template.getFileName() + " " + element);
-            }
-        }
-        assertThat(pages).isGreaterThan(60);
-        assertThat(without).as("pages whose title neither names the product nor uses layout :: pageTitle").isEmpty();
     }
 
     @Test

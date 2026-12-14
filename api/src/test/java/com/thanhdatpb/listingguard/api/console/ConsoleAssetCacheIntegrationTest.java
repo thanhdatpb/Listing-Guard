@@ -106,10 +106,4 @@ class ConsoleAssetCacheIntegrationTest {
         assertThat(fetch("/login", null).getHeader("Cache-Control")).containsAnyOf("no-store", "no-cache");
     }
 
-    @Test
-    void theVersionTheClassicConsoleWritesIsTheOneTheFilesAreKeptUnder() throws Exception {
-        ConsoleUser user = user();
-        String html = fetch("/console/api-keys", user).getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(html).contains("/brand/app.css?v=" + assets.version()).contains("/console/keys.js?v=" + assets.version());
-    }
 }

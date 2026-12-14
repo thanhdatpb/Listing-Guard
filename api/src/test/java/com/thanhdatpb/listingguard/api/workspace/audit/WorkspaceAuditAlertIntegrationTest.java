@@ -101,8 +101,8 @@ class WorkspaceAuditAlertIntegrationTest extends AuditIntegrationBase {
         // the admin is told of both, and of how many each seller account has
         assertThat(admin.body()).contains("H-1", "S-1", "Brimwick Otters", "By seller account:", "Shop A: 2 listing(s)");
         assertThat(admin.subject()).contains("2");
-        assertThat(admin.body()).contains("https://console.example.test/console/workspace?check=NEW_RISK")
-                .contains("https://console.example.test/console/workspace/audit");
+        assertThat(admin.body()).contains("https://console.example.test/app/listings?tab=ALL&issue=ERROR")
+                .contains("https://console.example.test/app/projects/audit");
         // what was told is marked, so a second send tells nobody again
         reset(mailer);
         assertThat(alerts.send(w.team().client().getId(), null)).isZero();

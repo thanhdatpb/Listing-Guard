@@ -10,7 +10,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -42,7 +41,8 @@ public class LegacyRedirectFilter {
         };
         FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>(filter);
         registration.addUrlPatterns("/console", "/console/*");
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 20);
+        // after the security chain (order -100): somebody who is not signed in meets the sign-in first and comes back to the address that was asked for
+        registration.setOrder(-99);
         return registration;
     }
 }

@@ -3,15 +3,10 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.reset;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
-import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.trademark.CommonWordList;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkNoiseProperties;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkProperties;
@@ -187,20 +182,6 @@ class NoiseReductionAuditIntegrationTest extends ProjectAlertsBase {
         // the generic save of settings does not know the key
         assertThatThrownBy(() -> projects.putSetting(actorOf(w.owner()), w.alpha().id(), ProjectSettings.DEFAULT_NICE_CLASSES, "25"))
                 .isInstanceOf(ProjectException.class).hasMessageContaining("setting.unknown");
-    }
-
-    @Test
-    void thePageIsReadBySellersAndSavedByLeads() throws Exception {
-        World w = world();
-        String page = "/console/projects/" + w.alpha().id() + "/nice-classes";
-        ConsoleUser lead = new ConsoleUser(w.leadA().getEmail(), w.client());
-        ConsoleUser seller = new ConsoleUser(w.sellerA().getEmail(), w.client());
-
-        mvc.perform(post(page).param("classes", "25").with(signedIn(lead)).with(csrf())).andExpect(status().is3xxRedirection());
-        mvc.perform(get(page).with(signedIn(seller))).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"25\"")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("nice-classes-save"))));
-        mvc.perform(post(page).param("classes", "9").with(signedIn(seller)).with(csrf())).andExpect(status().isForbidden());
-        mvc.perform(get(page).with(signedIn(new ConsoleUser(w.sellerB().getEmail(), w.client())))).andExpect(status().isNotFound());
     }
 
     @Test

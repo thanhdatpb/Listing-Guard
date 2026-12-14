@@ -11,7 +11,6 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRepository;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,15 +63,6 @@ class AppNavOffIntegrationTest {
     private MvcResult ask(ConsoleUser who, String path) throws Exception {
         RequestContextHolder.resetRequestAttributes();
         return mvc.perform(get(path).with(signedIn(who))).andReturn();
-    }
-
-    @Test
-    void thePagesAreWhatTheyWere() throws Exception {
-        assertThat(context.getBeanNamesForAnnotation(AppNavEnabled.class)).isEmpty();
-        assertThat(context.getBeansOfType(ScreenAccess.class)).isEmpty();
-        String html = ask(admin(), "/console/workspace?lang=en").getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("<title>Listing workspace</title>", "app-nav__more")
-                .doesNotContain("app-nav--role", "app-nav__tabs", "console-theme");
     }
 
     @Test

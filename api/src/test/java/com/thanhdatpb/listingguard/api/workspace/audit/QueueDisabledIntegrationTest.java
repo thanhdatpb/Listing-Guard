@@ -37,22 +37,6 @@ class QueueDisabledIntegrationTest extends ReviewBase {
     }
 
     @Test
-    void everyRouteOfTheChangeIsA404ForGetAndPost() throws Exception {
-        World w = world();
-        String queue = "/console/workspace/queue";
-        for (String path : List.of(queue, queue + "/badge", queue + "/progress", queue + "/sets?project=" + w.alpha().id() + "&kind=MARK&key=x",
-                queue + "/impact?project=" + w.alpha().id() + "&kind=MARK&key=x", queue + "/bulk?project=" + w.alpha().id() + "&kind=MARK&key=x",
-                queue + "/bulk/" + UUID.randomUUID(), queue + "/runs", queue + "/runs/" + UUID.randomUUID(),
-                "/console/workspace/evidence?listing=" + UUID.randomUUID() + "&position=0")) {
-            assertThat(status(w.owner(), path)).as("GET " + path).isEqualTo(404);
-        }
-        for (String path : List.of(queue + "/assign", queue + "/start-page", queue + "/watchlist-impact", queue + "/rule-impact", queue + "/bulk",
-                queue + "/bulk/preview", queue + "/bulk/" + UUID.randomUUID() + "/apply", queue + "/runs/" + UUID.randomUUID() + "/undo")) {
-            assertThat(send(w.owner(), path).getResponse().getStatus()).as("POST " + path).isEqualTo(404);
-        }
-    }
-
-    @Test
     void thePagesSayNothingOfItAndWhatItAddedToTheDatabaseStaysEmpty() throws Exception {
         World w = world();
         SellerAccount shop = amazonShop(w, "Amazon A");

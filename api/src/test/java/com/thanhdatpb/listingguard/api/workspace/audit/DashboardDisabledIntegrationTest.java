@@ -39,24 +39,6 @@ class DashboardDisabledIntegrationTest extends QueueBase {
     }
 
     @Test
-    void theRoutesAreA404AndNoPageSaysAnythingOfThem() throws Exception {
-        World w = world();
-        for (String path : List.of("/console/workspace/dashboard", "/console/workspace/dashboard?project=" + w.alpha().id(),
-                "/console/workspace/dashboard/report")) {
-            nextRequest();
-            assertThat(status(w.owner(), path)).as(path).isEqualTo(404);
-        }
-        for (String path : List.of("/console/workspace?lang=vi", "/console/projects/" + w.alpha().id() + "?lang=vi")) {
-            assertThat(body(w.owner(), path)).as(path).doesNotContain("/console/workspace/dashboard").doesNotContain("Bảng điều hành")
-                    .doesNotContain("dashboard.show-people").doesNotContain("value=\"BLOCKED\"");
-        }
-        // the word the dashboards filter by is no filter of the list without them, as any word it does not know
-        SellerAccount shop = amazonShop(w, "Amazon A");
-        family(w, shop, "ZB-SET", 2);
-        assertThat(body(w.lead(), "/console/workspace?view=family&check=BLOCKED&lang=vi")).contains("ZB-SET").doesNotContain("value=\"BLOCKED\"");
-    }
-
-    @Test
     void whatTheChangeAddedToTheDatabaseStaysEmpty() {
         World w = world();
         SellerAccount shop = amazonShop(w, "Amazon A");

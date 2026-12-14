@@ -184,65 +184,6 @@ class AppNavIntegrationTest extends DashboardBase {
     }
 
     @Test
-    void thePagePrintsTheMenuOfTheRoleWithoutTheFoldedList() throws Exception {
-        var w = world();
-        String seller = htmlOf(w.seller(), "/console/workspace?lang=vi");
-        assertThat(entries(menuOf(seller))).containsExactly("Việc của tôi", "Listing", "Xuất file");
-        assertThat(entries(menuOf(htmlOf(w.lead(), "/console/workspace?lang=vi"))))
-                .containsExactly("Việc của tôi", "Listing", "Xuất file", "Duyệt", "Tình hình project", "Cài đặt");
-        assertThat(entries(menuOf(htmlOf(w.reviewer(), "/console/workspace?lang=vi")))).containsExactly("Duyệt", "Listing");
-        assertThat(entries(menuOf(htmlOf(w.owner(), "/console/workspace?lang=en")))).containsExactly("Project status", "Settings");
-        assertThat(entries(menuOf(htmlOf(w.team().adminAccount(), "/console/workspace?lang=vi")))).containsExactly("Quản trị");
-        assertThat(seller).containsPattern("<title>[^<]+ - Listing Guard</title>")
-                .doesNotContain("app-nav__more", "??", "console-theme");
-        assertThat(Pattern.compile("<a [^>]*>(?:(?!</a>).)*<a ", Pattern.DOTALL).matcher(seller).find()).as("no link inside a link").isFalse();
-        assertThat(seller).contains("data-queue-badge=\"/console/workspace/queue/badge\"", "/console/js/queue.js");
-    }
-
-    @Test
-    void thePageBeingReadIsMarkedOnceWhereTheReaderFindsIt() throws Exception {
-        var w = world();
-        String list = menuOf(htmlOf(w.lead(), "/console/workspace"));
-        assertThat(here(list)).containsExactly("/console/workspace");
-        String export = menuOf(htmlOf(w.lead(), "/console/workspace/export"));
-        assertThat(openEntries(export)).containsExactly("/console/workspace/export");
-        assertThat(here(export)).containsExactly("/console/workspace/export");
-        String changes = menuOf(htmlOf(w.lead(), "/console/workspace/changes"));
-        assertThat(openEntries(changes)).containsExactly("/console/workspace/export");
-        assertThat(here(changes)).containsExactly("/console/workspace/changes");
-        // a seller's menu has no entry for reviews: the notices stand under their work, and are marked there
-        String notices = menuOf(htmlOf(w.seller(), "/console/workspace/notifications"));
-        assertThat(openEntries(notices)).containsExactly("/console/workspace/queue");
-        assertThat(here(notices)).containsExactly("/console/workspace/notifications");
-        String board = menuOf(htmlOf(w.owner(), "/console/workspace/dashboard"));
-        assertThat(here(board)).containsExactly("/console/workspace/dashboard");
-        String watchlist = menuOf(htmlOf(w.team().adminAccount(), "/console/watchlist"));
-        assertThat(openEntries(watchlist)).containsExactly("/console/projects");
-        assertThat(here(watchlist)).containsExactly("/console/watchlist");
-    }
-
-    @Test
-    void aChosenProjectStaysInTheAddressesOfTheWorkPages() throws Exception {
-        var w = world();
-        assertThat(menuOf(htmlOf(w.lead(), "/console/workspace?project=" + w.alpha().id())))
-                .contains("href=\"/console/workspace/queue?project=" + w.alpha().id() + "\"")
-                .doesNotContain("href=\"/console/workspace/export?project=");
-    }
-
-    @Test
-    void everyPageOfEveryMenuOpensWithTheProductInItsTitle() throws Exception {
-        var w = world();
-        for (ConsoleAccount who : List.of(w.seller(), w.lead(), w.reviewer(), w.owner(), w.team().adminAccount(), w.outsider())) {
-            for (var group : navOf(who).groups()) {
-                for (var tab : group.tabs()) {
-                    String html = htmlOf(who, tab.href());
-                    assertThat(Pattern.compile("<title>[^<]*Listing Guard[^<]*</title>").matcher(html).find()).as(who.getEmail() + " " + tab.href()).isTrue();
-                }
-            }
-        }
-    }
-
-    @Test
     void theSignInPageNamesTheProduct() throws Exception {
         String login = mvc.perform(get("/login?lang=vi")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(login).contains("<title>Đăng nhập - Listing Guard</title>", "alt=\"Listing Guard\"").doesNotContain("console-theme", "??");
