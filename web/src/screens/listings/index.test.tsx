@@ -139,7 +139,7 @@ test('no permission is a sentence and a way back, not an empty list', async () =
   serve(() => view(), () => new Response(null, { status: 404 }));
   show();
   expect(await screen.findByText('app.listings.forbidden')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'app.web.back' }).getAttribute('href')).toBe('/console');
+  expect(screen.getByRole('link', { name: 'app.web.home' })).toBeTruthy();
 });
 
 test('a failed load says what happened and offers to try again', async () => {

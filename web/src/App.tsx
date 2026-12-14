@@ -73,9 +73,7 @@ function Status({ kind, t, retry }: { kind: keyof typeof statusKeys; t: Translat
       <p>{t(statusKeys[kind].detail)}</p>
       {retry
         ? <button className="primary" data-primary="true" type="button" onClick={retry}>{t('app.web.retry')}</button>
-        : kind === 'forbidden'
-          ? <a className="primary" data-primary="true" href="/console">{t('app.web.back')}</a>
-          : <Link className="primary" data-primary="true" to="/">{t('app.web.home')}</Link>}
+        : <Link className="primary" data-primary="true" to="/">{t('app.web.home')}</Link>}
     </section>
   );
 }
@@ -88,7 +86,6 @@ const startupMessages: Record<string, string> = {
   'app.web.failed.detail': 'Kiểm tra kết nối rồi thử lại.',
   'app.web.retry': 'Thử lại',
   'app.web.home': 'Về trang mở đầu',
-  'app.web.back': 'Về bản cũ',
 };
 export const startup = translator(startupMessages);
 

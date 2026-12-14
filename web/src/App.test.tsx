@@ -32,7 +32,7 @@ test('the role menu and project come from nav', async () => {
     'app.web.skip': 'Đến nội dung', 'app.web.personal': 'Menu cá nhân', 'app.web.navigation': 'Điều hướng chính',
     'app.web.project': 'Project', 'app.web.all': 'Toàn bộ project', 'app.web.language': 'Ngôn ngữ',
     'app.web.logout': 'Đăng xuất', 'app.web.loading': 'Đang tải',
-    'app.web.back': 'Về bản cũ', 'app.web.skip.actions': 'Đến thanh thao tác', 'app.web.search': 'Tìm nhanh', 'app.web.search.label': 'Tìm nhanh', 'app.web.close': 'Đóng',
+    'app.web.skip.actions': 'Đến thanh thao tác', 'app.web.search': 'Tìm nhanh', 'app.web.search.label': 'Tìm nhanh', 'app.web.close': 'Đóng',
   };
   const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
