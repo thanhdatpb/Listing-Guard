@@ -386,7 +386,14 @@ machine are in [deploy-readiness](deploy-readiness.md#windows--docker-desktop-s�
 - No test calls the network.
 - Do not run Maven with `-DforkCount=0` (it changes the working directory that `rag-analyzer`'s relative paths rely on).
 
-## Mốc chất lượng giao diện UX-0
+## Mốc giao diện chỉ còn /app
+
+`scripts/ui-journeys/react-baseline.sh <thư mục ra>` (Linux; cần JAR đã build, Java 21, Node từ 22.12 và Chromium cho Playwright) cài PostgreSQL qua
+`scripts/test-db-local.sh`, bật `log_statement = all`, nạp fixture tổng hợp rồi chạy `web/e2e/baseline.spec.ts` cho SELLER, LEAD và OWNER trên mọi màn
+được liệt kê trong spec. Nó ghi `baseline.json` và `baseline.md`; sao chép hai file vào `docs/ui-baseline/`. Spec thất bại khi có phát hiện axe mức serious hoặc critical,
+trang tràn ngang, hoặc request `/app-api` quá 15 câu SQL (ngoại lệ: báo cáo công ty, 25).
+
+## Mốc chất lượng giao diện UX-0 (Console cũ)
 
 Dùng JAR của revision cần đo, Java 21, Python Playwright, Pillow, openpyxl và axe-core.
 Fixture dùng dữ liệu tổng hợp và tài khoản `@example.test`. Chạy trên các DB mới.

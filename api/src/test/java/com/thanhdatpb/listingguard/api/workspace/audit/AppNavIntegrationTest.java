@@ -186,6 +186,7 @@ class AppNavIntegrationTest extends DashboardBase {
     @Test
     void theSignInPageNamesTheProduct() throws Exception {
         String login = mvc.perform(get("/login?lang=vi")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(login).contains("<title>Đăng nhập - Listing Guard</title>", "alt=\"Listing Guard\"").doesNotContain("console-theme", "??");
+        // the page is the shell of /app with its view model in a meta element; the words come from the bundle through /app-api/messages
+        assertThat(login).contains("lg-sign-in").doesNotContain("console-theme", "??");
     }
 }

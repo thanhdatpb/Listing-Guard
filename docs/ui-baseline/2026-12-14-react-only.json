@@ -1,0 +1,427 @@
+{
+  "generated": "2026-12-14T03:55:43.204Z",
+  "timing": [
+    {
+      "role": "SELLER",
+      "route": "/app/listings",
+      "p50": 892,
+      "p95": 972,
+      "runs": [
+        972,
+        888,
+        892,
+        886,
+        910
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/review",
+      "p50": 874,
+      "p95": 902,
+      "runs": [
+        902,
+        878,
+        874,
+        867,
+        870
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview",
+      "p50": 559,
+      "p95": 566,
+      "runs": [
+        558,
+        559,
+        566,
+        554,
+        561
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/trademark",
+      "p50": 870,
+      "p95": 880,
+      "runs": [
+        880,
+        871,
+        870,
+        865,
+        867
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check",
+      "p50": 556,
+      "p95": 562,
+      "runs": [
+        562,
+        557,
+        556,
+        555,
+        552
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export",
+      "p50": 871,
+      "p95": 887,
+      "runs": [
+        887,
+        866,
+        869,
+        886,
+        871
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects",
+      "p50": 556,
+      "p95": 563,
+      "runs": [
+        556,
+        563,
+        553,
+        561,
+        554
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/keys",
+      "p50": 556,
+      "p95": 559,
+      "runs": [
+        555,
+        559,
+        557,
+        551,
+        556
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/listings",
+      "p50": 880,
+      "p95": 910,
+      "runs": [
+        910,
+        878,
+        886,
+        872,
+        880
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/review",
+      "p50": 868,
+      "p95": 882,
+      "runs": [
+        882,
+        868,
+        868,
+        870,
+        860
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview",
+      "p50": 887,
+      "p95": 931,
+      "runs": [
+        931,
+        890,
+        883,
+        887,
+        887
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/trademark",
+      "p50": 869,
+      "p95": 901,
+      "runs": [
+        869,
+        869,
+        864,
+        901,
+        863
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check",
+      "p50": 552,
+      "p95": 556,
+      "runs": [
+        551,
+        552,
+        555,
+        551,
+        556
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export",
+      "p50": 556,
+      "p95": 561,
+      "runs": [
+        556,
+        553,
+        553,
+        558,
+        561
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects",
+      "p50": 553,
+      "p95": 560,
+      "runs": [
+        556,
+        553,
+        560,
+        550,
+        553
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/keys",
+      "p50": 559,
+      "p95": 560,
+      "runs": [
+        556,
+        553,
+        560,
+        559,
+        559
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/listings",
+      "p50": 553,
+      "p95": 566,
+      "runs": [
+        566,
+        555,
+        553,
+        552,
+        551
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/review",
+      "p50": 869,
+      "p95": 880,
+      "runs": [
+        879,
+        880,
+        864,
+        866,
+        869
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview",
+      "p50": 887,
+      "p95": 910,
+      "runs": [
+        889,
+        910,
+        887,
+        885,
+        885
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/trademark",
+      "p50": 865,
+      "p95": 875,
+      "runs": [
+        875,
+        864,
+        872,
+        865,
+        865
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check",
+      "p50": 556,
+      "p95": 559,
+      "runs": [
+        556,
+        559,
+        557,
+        555,
+        551
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export",
+      "p50": 559,
+      "p95": 577,
+      "runs": [
+        559,
+        560,
+        577,
+        556,
+        555
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects",
+      "p50": 555,
+      "p95": 557,
+      "runs": [
+        557,
+        555,
+        555,
+        545,
+        549
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/keys",
+      "p50": 554,
+      "p95": 557,
+      "runs": [
+        554,
+        554,
+        557,
+        553,
+        549
+      ]
+    }
+  ],
+  "sql": [
+    {
+      "role": "SELLER",
+      "request": "/app-api/nav",
+      "statements": 6
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/listings",
+      "statements": 12
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/review",
+      "statements": 3
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/trademark",
+      "statements": 1
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/export",
+      "statements": 4
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/export/changes",
+      "statements": 8
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/export/posted",
+      "statements": 3
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/nav",
+      "statements": 6
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/listings",
+      "statements": 13
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/review",
+      "statements": 7
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/overview",
+      "statements": 12
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/trademark",
+      "statements": 2
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/overview/report",
+      "statements": 23
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/overview/report/verdicts",
+      "statements": 13
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/settings/members",
+      "statements": 10
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/nav",
+      "statements": 5
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/review",
+      "statements": 8
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/overview",
+      "statements": 8
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/trademark",
+      "statements": 2
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/overview/report",
+      "statements": 23
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/overview/report/verdicts",
+      "statements": 14
+    }
+  ],
+  "axe": [],
+  "overflow": [],
+  "pages": 300
+}
