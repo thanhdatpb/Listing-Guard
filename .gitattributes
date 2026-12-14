@@ -15,6 +15,8 @@ api/src/main/resources/pod/*.json text eol=lf
 # The brand assets of the console (ADR-040): the CSS is compared line by line with the design pack; the binaries are never touched
 docs/design/tokens.css text eol=lf
 api/src/main/resources/static/brand/tokens.css text eol=lf
+# The console sheets are joined into one served bundle (ConsoleStyleBundle); keep LF on every checkout so the bundle is byte-identical on Windows and Linux
+api/src/main/resources/static/console/css/*.css text eol=lf
 api/src/main/resources/static/brand/fonts/*.woff2 binary
 api/src/main/resources/static/brand/icons/*.png binary
 api/src/main/resources/static/brand/favicon.ico binary
