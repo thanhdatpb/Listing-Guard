@@ -65,6 +65,8 @@ for (const { role, email } of ROLES) {
     test.setTimeout(30 * 60_000);
 
     test(`${role}: time, SQL per request, axe and overflow`, async ({ page }) => {
+      // an init script is not an inline script of the page: the Content-Security-Policy of /app lets it run
+      await page.addInitScript({ path: axePath });
       await page.setViewportSize(SIZES[0]);
       await page.emulateMedia({ colorScheme: 'light' });
       await signIn(page, email);
@@ -93,7 +95,6 @@ for (const { role, email } of ROLES) {
             results.pages++;
             const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
             if (scrollWidth > size.width) results.overflow.push({ role, route, width: size.width, scheme, scrollWidth });
-            await page.addScriptTag({ path: axePath });
             const found = await page.evaluate(async () =>
               (await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })).violations);
             const serious = found.filter(v => v.impact === 'serious' || v.impact === 'critical')
