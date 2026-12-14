@@ -2,7 +2,6 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thanhdatpb.listingguard.api.console.BoardNavAdvice;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
@@ -29,7 +28,7 @@ class DashboardDisabledIntegrationTest extends QueueBase {
 
     @Test
     void noBeanOfTheChangeExists() {
-        for (Class<?> type : List.of(DashboardRollupStore.class, DashboardRefresher.class, DashboardReader.class, BoardNavAdvice.class)) {
+        for (Class<?> type : List.of(DashboardRollupStore.class, DashboardRefresher.class, DashboardReader.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
     }

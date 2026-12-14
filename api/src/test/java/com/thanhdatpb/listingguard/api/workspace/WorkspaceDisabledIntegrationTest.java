@@ -77,10 +77,7 @@ class WorkspaceDisabledIntegrationTest {
                 ListingImportService.class, TemplateService.class, WorkspaceAccess.class, StandardTargets.class, EtsyFields.class,
                 // ADR-062: the editor, the clone, the history, the status and the conflicts of an import
                 ListingContent.class, ListingEditor.class, ListingCloner.class, ListingHistory.class, ListingComparison.class,
-                ListingStatusService.class, WorkspaceOverrides.class,
-                com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceEditorController.class,
-                com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceController.class,
-                com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceImportController.class}) {
+                ListingStatusService.class, WorkspaceOverrides.class}) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
     }

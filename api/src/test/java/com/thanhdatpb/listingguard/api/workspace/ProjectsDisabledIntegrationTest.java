@@ -92,8 +92,6 @@ class ProjectsDisabledIntegrationTest {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
         assertThat(context.getBeanNamesForType(com.thanhdatpb.listingguard.api.workspace.project.ProjectDataCommands.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(com.thanhdatpb.listingguard.api.console.project.ConsoleProjectController.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(com.thanhdatpb.listingguard.api.console.project.ProjectNavAdvice.class)).isEmpty();
         assertThat(context.getBean(com.thanhdatpb.listingguard.api.workspace.project.ProjectProperties.class).enabled()).isFalse();
         assertThat(context.getBean(WorkspaceAccess.class).projects()).isNull();
     }

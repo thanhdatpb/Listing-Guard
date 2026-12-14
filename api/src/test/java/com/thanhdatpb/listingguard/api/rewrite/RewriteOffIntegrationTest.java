@@ -56,7 +56,6 @@ class RewriteOffIntegrationTest {
         assertThat(context.getBeansOfType(ListingRewriter.class)).isEmpty();
         assertThat(context.getBeansOfType(RewriteRunStore.class)).isEmpty();
         assertThat(context.getBeansOfType(ListingEvaluator.class)).isEmpty();
-        assertThat(context.getBeansOfType(com.thanhdatpb.listingguard.api.console.editor.ConsoleRewriteController.class)).isEmpty();
     }
 
     @Test

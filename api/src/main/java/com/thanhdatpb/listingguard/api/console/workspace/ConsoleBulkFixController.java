@@ -43,32 +43,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.stereotype.Controller;
+import org.springframework.stereotype.Service;
 import org.springframework.ui.Model;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * The bulk fix in three steps (ADR-073 §6): choose the operation (from a group of the queue, or from a selection of the list by family), look at what it would do
  * to each cell and each set, with the test of the new text, and take rows or sets out; apply. Then the page of the run: what was written and what was left alone,
  * the export of what changed where the sets may go, and the undo of the whole run. Nothing is written before "apply"; every page is {@code no-store}.
  */
-@Controller
-@RequestMapping("/console/workspace/queue")
+@Service
 @QueueEnabled
 public class ConsoleBulkFixController {
 
@@ -195,59 +184,6 @@ public class ConsoleBulkFixController {
 
     public String error(String code) {
         return messages.getOrDefault("workspace.error." + code, code);
-    }
-
-    // ------------------------------------------------------------------ step 1: choose
-
-    @GetMapping("/bulk")
-    public String choose(@AuthenticationPrincipal ConsoleUser user, @RequestParam("project") String projectText, @RequestParam("kind") String kindText,
-                         @RequestParam("key") String key, @RequestParam(name = "scope", defaultValue = "all") String scope,
-                         @RequestParam(name = "account", required = false) String account, Model model, HttpServletResponse response) {
-        noStore(response);
-        Actor actor = actor(user);
-        UUID project = project(actor, projectText);
-        Kind kind = Kind.parse(kindText);
-        if (kind == null || !kind.fixable()) {
-            throw notFound();
-        }
-        boolean own = "mine".equals(scope);
-        if (!queue.mayFix(actor, project, own)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        Form form = groupForm(actor, project, kind, key, own, uuid(account));
-        return step1(model, form, defaults(form, kind, key, actor, project), null);
-    }
-
-    /** From a selection of the list by family: the chosen sets, every member of each. */
-    @PostMapping("/bulk")
-    public String chooseSelection(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "listing", required = false) List<String> chosen, Model model,
-                                  HttpServletResponse response, RedirectAttributes redirect) {
-        noStore(response);
-        Actor actor = actor(user);
-        List<UUID> ids = uuids(chosen);
-        if (ids.isEmpty()) {
-            redirect.addFlashAttribute("error", error(BulkModels.EMPTY));
-            return "redirect:/console/workspace";
-        }
-        try {
-            Form form = selectionForm(actor, ids);
-            return step1(model, form, new Values(Operation.REPLACE.name(), "", "", true, true, "columns", List.of(), "", ""), null);
-        } catch (WorkspaceException e) {
-            if (WorkspaceException.UNKNOWN_LISTING.equals(e.code())) {
-                throw notFound();
-            }
-            redirect.addFlashAttribute("error", error(e.code()));
-            return "redirect:/console/workspace";
-        }
-    }
-
-    private String step1(Model model, Form form, Values values, String problem) {
-        model.addAttribute("title", messages.get("bulk.fix.title"));
-        model.addAttribute("form", form);
-        model.addAttribute("values", values);
-        model.addAttribute("problem", problem);
-        model.addAttribute("steps", steps());
-        return "console/workspace-bulk";
     }
 
     private List<Map<String, String>> steps() {
@@ -377,99 +313,8 @@ public class ConsoleBulkFixController {
         return new Columns(List.copyOf(editable), required.stream().filter(editable::contains).toList(), listed);
     }
 
-    // ------------------------------------------------------------------ step 2: preview
-
-    @PostMapping("/bulk/preview")
-    public String preview(@AuthenticationPrincipal ConsoleUser user, @RequestParam MultiValueMap<String, String> params, Model model,
-                          HttpServletResponse response) {
-        noStore(response);
-        Actor actor = actor(user);
-        UUID project = project(actor, params.getFirst("project"));
-        Kind kind = Kind.parse(params.getFirst("kind"));
-        String key = Objects.toString(params.getFirst("key"), "");
-        boolean own = "mine".equals(params.getFirst("scope"));
-        UUID account = uuid(params.getFirst("account"));
-        List<UUID> selection = uuids(params.get("listing"));
-        if (kind != null && !queue.mayFix(actor, project, own)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        Values values = new Values(Objects.toString(params.getFirst("operation"), ""), Objects.toString(params.getFirst("find"), ""),
-                Objects.toString(params.getFirst("replacement"), ""), params.containsKey("wholeWord"), params.containsKey("ignoreCase"),
-                Objects.toString(params.getFirst("where"), "cells"), params.getOrDefault("column", List.of()), Objects.toString(params.getFirst("fillColumn"), ""),
-                Objects.toString(params.getFirst("value"), ""));
-        Operation operation = Operation.parse(values.operation());
-        List<BulkModels.Target> targets;
-        Form form;
-        if (kind != null) {
-            if (!kind.fixable()) {
-                throw notFound();
-            }
-            form = groupForm(actor, project, kind, key, own, account);
-            Map<UUID, Set<String>> fields = new LinkedHashMap<>();
-            queue.targets(actor, project, kind, key, own).stream().filter(hit -> account == null || account.equals(hit.accountId()))
-                    .forEach(hit -> fields.computeIfAbsent(hit.listingId(), id -> new LinkedHashSet<>()).add(Objects.toString(hit.field(), "")));
-            targets = fields.entrySet().stream().map(e -> new BulkModels.Target(e.getKey(), e.getValue().stream().filter(f -> !f.isEmpty())
-                    .collect(Collectors.toCollection(LinkedHashSet::new)))).toList();
-        } else {
-            try {
-                form = selectionForm(actor, selection);
-            } catch (WorkspaceException e) {
-                throw WorkspaceException.UNKNOWN_LISTING.equals(e.code()) ? notFound() : new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, e.code());
-            }
-            if (!project.toString().equals(form.projectId())) {
-                throw notFound();
-            }
-            targets = form.listings().stream().map(id -> new BulkModels.Target(id, Set.of())).toList();
-        }
-        String[] parts = key.split(":", 3);
-        BulkModels.Spec spec = new BulkModels.Spec(operation, values.find(),
-                operation == Operation.FILL ? values.value() : values.replacement(), values.wholeWord(), values.ignoreCase(),
-                "columns".equals(values.where()) || kind == null ? values.columns() : List.of(), operation == Operation.FILL ? values.column() : null,
-                operation == Operation.SUGGESTION && parts.length == 3 ? parts[2] : null);
-        try {
-            PreviewJobs.Job job = jobs.start(actor, new BulkModels.Request(project, kind, kind == null ? null : key, targets, spec));
-            return "redirect:/console/workspace/queue/bulk/" + job.token();
-        } catch (PreviewJobs.Busy busy) {
-            model.addAttribute("busyToken", busy.token());
-            response.setStatus(HttpStatus.CONFLICT.value());
-            return step1(model, form, values, error(BulkModels.BUSY));
-        } catch (WorkspaceException e) {
-            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
-            return step1(model, form, values, error(e.code()));
-        }
-    }
-
     private PreviewJobs.Job job(Actor actor, UUID token) {
         return jobs.find(actor, token).orElse(null);
-    }
-
-    @GetMapping("/bulk/{token}")
-    public String show(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID token, @RequestParam(name = "page", defaultValue = "0") int page,
-                       Model model, HttpServletResponse response) {
-        noStore(response);
-        Actor actor = actor(user);
-        PreviewJobs.Job job = job(actor, token);
-        model.addAttribute("title", messages.get("bulk.fix.title"));
-        model.addAttribute("steps", steps());
-        model.addAttribute("token", token);
-        if (job == null) {
-            response.setStatus(HttpStatus.NOT_FOUND.value());
-            model.addAttribute("gone", true);
-            model.addAttribute("running", false);
-            model.addAttribute("failed", null);
-            model.addAttribute("preview", null);
-            return "console/workspace-bulk-preview";
-        }
-        model.addAttribute("gone", false);
-        model.addAttribute("running", job.state() == PreviewJobs.State.RUNNING);
-        model.addAttribute("failed", job.state() == PreviewJobs.State.FAILED ? error(job.error()) : null);
-        model.addAttribute("progress", progress(job));
-        model.addAttribute("applied", job.appliedRun());
-        model.addAttribute("preview", null);
-        if (job.state() == PreviewJobs.State.DONE) {
-            fillPreview(model, actor, job, page);
-        }
-        return "console/workspace-bulk-preview";
     }
 
     public record ProgressText(String text, int done, int total) {
@@ -477,54 +322,6 @@ public class ConsoleBulkFixController {
 
     private ProgressText progress(PreviewJobs.Job job) {
         return new ProgressText(messages.get("bulk.progress", job.done(), job.total()), job.done(), Math.max(1, job.total()));
-    }
-
-    @GetMapping("/bulk/{token}/progress")
-    public String progress(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID token, Model model, HttpServletResponse response) {
-        noStore(response);
-        PreviewJobs.Job job = job(actor(user), token);
-        if (job == null || job.state() != PreviewJobs.State.RUNNING) {
-            // the page is read again: the plan, or why there is none
-            response.setHeader("HX-Redirect", "/console/workspace/queue/bulk/" + token);
-        }
-        model.addAttribute("token", token);
-        model.addAttribute("progress", job == null ? new ProgressText("", 1, 1) : progress(job));
-        return "console/queue-fragments :: bulkProgress";
-    }
-
-    @PostMapping("/bulk/{token}/cancel")
-    public String cancel(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID token, RedirectAttributes redirect) {
-        jobs.cancel(actor(user), token);
-        redirect.addFlashAttribute("notice", messages.get("bulk.cancelled"));
-        return "redirect:/console/workspace/queue";
-    }
-
-    private void fillPreview(Model model, Actor actor, PreviewJobs.Job job, int page) {
-        BulkModels.Plan plan = job.plan();
-        Set<UUID> excluded = job.excluded();
-        int pages = Math.max(1, (plan.rows().size() + PAGE_ROWS - 1) / PAGE_ROWS);
-        int at = Math.max(0, Math.min(page, pages - 1));
-        List<PlanRow> slice = plan.rows().subList(at * PAGE_ROWS, Math.min(plan.rows().size(), (at + 1) * PAGE_ROWS));
-        Map<String, List<Row>> byUnit = new LinkedHashMap<>();
-        Map<String, PlanRow> firstOfUnit = new LinkedHashMap<>();
-        for (PlanRow row : slice) {
-            firstOfUnit.putIfAbsent(row.unit(), row);
-            byUnit.computeIfAbsent(row.unit(), k -> new ArrayList<>()).add(row(row, excluded));
-        }
-        Set<String> unitsIn = plan.chosen(excluded).stream().map(PlanRow::unit).collect(Collectors.toSet());
-        List<SetRows> sets = byUnit.entrySet().stream().map(e -> {
-            PlanRow first = firstOfUnit.get(e.getKey());
-            boolean selectable = plan.rows().stream().anyMatch(r -> r.unit().equals(e.getKey()) && r.changes());
-            return new SetRows(e.getKey(), first.family(), first.accountName(), first.rootStatus() == null ? "—"
-                    : messages.get("workspace.status." + first.rootStatus().name().toLowerCase(java.util.Locale.ROOT)), unitsIn.contains(e.getKey()), selectable,
-                    e.getValue());
-        }).toList();
-        model.addAttribute("preview", sets);
-        model.addAttribute("page", at);
-        model.addAttribute("pages", pages);
-        model.addAttribute("shownText", messages.get("bulk.pager.shown", slice.size(), plan.rows().size()));
-        model.addAttribute("operationText", operationText(plan.request().spec()));
-        fillApply(model, job);
     }
 
     /** What stands above the button: the impact of the chosen rows, and the button that says how much it writes. */
@@ -609,90 +406,7 @@ public class ConsoleBulkFixController {
         return new NewLine(severity, messages.get("reaudit.level." + f.level().code()), auditViews.text(stored));
     }
 
-    /**
-     * Keeps what a person chose: of the rows shown ({@code shown}), those still checked ({@code keep}); or a whole set taken out or put back ({@code set},
-     * {@code include}). With htmx the answer is what stands above the button.
-     */
-    @PostMapping("/bulk/{token}/select")
-    public String select(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID token, @RequestParam(name = "shown", required = false) List<String> shown,
-                         @RequestParam(name = "keep", required = false) List<String> keep, @RequestParam(name = "set", required = false) String set,
-                         @RequestParam(name = "include", required = false) Boolean include, @RequestParam(name = "page", defaultValue = "0") int page,
-                         @RequestHeader(name = "HX-Request", required = false) String htmx, Model model, HttpServletResponse response) {
-        noStore(response);
-        Actor actor = actor(user);
-        PreviewJobs.Job job = job(actor, token);
-        if (job == null || job.plan() == null) {
-            throw notFound();
-        }
-        if (set != null && include != null) {
-            job.plan().rows().stream().filter(r -> r.unit().equals(set) && r.changes()).forEach(r -> {
-                if (include) {
-                    job.excluded().remove(r.listingId());
-                } else {
-                    job.excluded().add(r.listingId());
-                }
-            });
-        } else {
-            Set<UUID> kept = new LinkedHashSet<>(uuids(keep));
-            for (UUID id : uuids(shown)) {
-                if (kept.contains(id)) {
-                    job.excluded().remove(id);
-                } else {
-                    job.excluded().add(id);
-                }
-            }
-        }
-        if (htmx != null && set == null) {
-            model.addAttribute("token", token);
-            fillApply(model, job);
-            return "console/queue-fragments :: apply";
-        }
-        return "redirect:/console/workspace/queue/bulk/" + token + "?page=" + Math.max(0, page);
-    }
-
-    // ------------------------------------------------------------------ step 3: apply, the run, the undo
-
-    @PostMapping("/bulk/{token}/apply")
-    public String apply(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID token, RedirectAttributes redirect) {
-        Actor actor = actor(user);
-        PreviewJobs.Job job = job(actor, token);
-        if (job == null) {
-            redirect.addFlashAttribute("error", error(BulkModels.GONE));
-            return "redirect:/console/workspace/queue";
-        }
-        try {
-            UUID run = bulk.apply(actor, job);
-            BulkRunStore.Run done = bulk.run(actor, run);
-            redirect.addFlashAttribute("notice", messages.get("bulk.applied.notice", done.rows(), done.sets(), done.skipped()));
-            return "redirect:/console/workspace/queue/runs/" + run;
-        } catch (WorkspaceException e) {
-            if (BulkModels.APPLIED.equals(e.code()) && job.appliedRun() != null) {
-                return "redirect:/console/workspace/queue/runs/" + job.appliedRun();
-            }
-            if (WorkspaceException.UNKNOWN_LISTING.equals(e.code())) {
-                throw notFound();
-            }
-            redirect.addFlashAttribute("error", error(e.code()));
-            return "redirect:/console/workspace/queue/bulk/" + token;
-        }
-    }
-
     public record RunLine(UUID id, String at, String who, String operation, String status, int rows, int sets, String project) {
-    }
-
-    @GetMapping("/runs")
-    public String runs(@AuthenticationPrincipal ConsoleUser user, @RequestParam(name = "project", required = false) String requested, Model model,
-                       HttpServletResponse response) {
-        noStore(response);
-        Actor actor = actor(user);
-        var picked = access.scope(actor, requested).orElseThrow(ConsoleBulkFixController::notFound);
-        Map<UUID, String> emails = roles.emails(actor.clientId());
-        Map<UUID, String> projects = access.projects().visibleProjects(actor).stream().collect(Collectors.toMap(Project::id, Project::name, (a, b) -> a));
-        model.addAttribute("title", messages.get("bulk.runs.title"));
-        model.addAttribute("lines", runStore.recent(actor.clientId(), picked.effective(), 50).stream().map(run -> new RunLine(run.id(), views.date(run.createdAt()),
-                run.createdBy() == null ? "—" : emails.getOrDefault(run.createdBy(), "—"), operationText(spec(run)), status(run), run.rows(), run.sets(),
-                projects.getOrDefault(run.projectId(), "—"))).toList());
-        return "console/workspace-bulk-runs";
     }
 
     public static BulkModels.Spec spec(BulkRunStore.Run run) {
@@ -702,52 +416,6 @@ public class ConsoleBulkFixController {
 
     public String status(BulkRunStore.Run run) {
         return messages.get(run.undone() ? "bulk.run.status.undone" : "bulk.run.status.applied");
-    }
-
-    @GetMapping("/runs/{id}")
-    public String run(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, @RequestParam(name = "page", defaultValue = "0") int page,
-                      Model model, HttpServletResponse response) {
-        noStore(response);
-        Actor actor = actor(user);
-        BulkRunStore.Run run;
-        try {
-            run = bulk.run(actor, id);
-        } catch (WorkspaceException e) {
-            throw notFound();
-        }
-        List<BulkRunStore.Row> rows = runStore.rows(actor.clientId(), id);
-        Map<UUID, String> emails = roles.emails(actor.clientId());
-        // a run can be of thousands of rows: the page shows them a page at a time, and its figures and its exports are of all of them
-        int pages = Math.max(1, (rows.size() + PAGE_ROWS - 1) / PAGE_ROWS);
-        int at = Math.max(0, Math.min(page, pages - 1));
-        List<RunRow> lines = rows.subList(at * PAGE_ROWS, Math.min(rows.size(), (at + 1) * PAGE_ROWS)).stream().map(this::runRow).toList();
-        model.addAttribute("page", at);
-        model.addAttribute("pages", pages);
-        model.addAttribute("shownText", messages.get("bulk.pager.shown", lines.size(), rows.size()));
-        Map<String, Long> skipped = rows.stream().filter(r -> BulkRunStore.SKIPPED.equals(r.outcome()))
-                .collect(Collectors.groupingBy(r -> messages.get("bulk.skip." + r.skipReason().toLowerCase(java.util.Locale.ROOT)), LinkedHashMap::new,
-                        Collectors.counting()));
-        boolean undoable = bulk.undoable(run, clock.instant());
-        model.addAttribute("title", messages.get("bulk.run.title"));
-        model.addAttribute("steps", steps());
-        model.addAttribute("run", run);
-        model.addAttribute("operationText", operationText(spec(run)));
-        model.addAttribute("projectName", projectName(actor, run.projectId()));
-        model.addAttribute("who", run.createdBy() == null ? "—" : emails.getOrDefault(run.createdBy(), "—"));
-        model.addAttribute("at", views.date(run.createdAt()));
-        model.addAttribute("statusText", status(run));
-        model.addAttribute("undone", run.undone() ? messages.get("bulk.run.undone.line", run.undoneBy() == null ? "—" : emails.getOrDefault(run.undoneBy(), "—"),
-                views.date(run.undoneAt()), run.restored(), rows.stream().filter(r -> r.undoOutcome() != null && !"RESTORED".equals(r.undoOutcome())).count()) : null);
-        model.addAttribute("lines", lines);
-        model.addAttribute("skippedReasons", skipped);
-        model.addAttribute("undoable", undoable && bulk.mayUndo(actor, run));
-        model.addAttribute("undoUntil", views.date(run.undoUntil()));
-        model.addAttribute("undoConfirm", messages.get("bulk.undo.confirm", run.rows()));
-        Exports exports = exports(actor, run, rows);
-        model.addAttribute("exports", exports.links());
-        model.addAttribute("exportNotes", exports.notes());
-        model.addAttribute("auditPending", exports.auditPending());
-        return "console/workspace-bulk-run";
     }
 
     public RunRow runRow(BulkRunStore.Row row) {
@@ -836,23 +504,5 @@ public class ConsoleBulkFixController {
             notes.add(messages.get("bulk.export.blocked", held));
         }
         return new Exports(links, notes, pending);
-    }
-
-    @PostMapping("/runs/{id}/undo")
-    public String undo(@AuthenticationPrincipal ConsoleUser user, @PathVariable UUID id, RedirectAttributes redirect) {
-        Actor actor = actor(user);
-        try {
-            BulkRunStore.Run done = bulk.undo(actor, id);
-            redirect.addFlashAttribute("notice", messages.get("bulk.undo.done", done.restored(), done.rows() - done.restored()));
-        } catch (WorkspaceException e) {
-            if (WorkspaceException.UNKNOWN_LISTING.equals(e.code())) {
-                throw notFound();
-            }
-            if ("forbidden".equals(e.code())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-            }
-            redirect.addFlashAttribute("error", error(e.code()));
-        }
-        return "redirect:/console/workspace/queue/runs/" + id;
     }
 }

@@ -2,7 +2,6 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thanhdatpb.listingguard.api.console.QueueNavAdvice;
 import com.thanhdatpb.listingguard.api.workspace.CellLocator;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
@@ -32,7 +31,7 @@ class QueueDisabledIntegrationTest extends ReviewBase {
     @Test
     void noBeanOfTheChangeExists() {
         for (Class<?> type : List.of(QueueService.class, QueueStore.class, QueueRescan.class, EvidenceService.class, PreviewJobs.class, BulkService.class,
-                CellLocator.class, QueueNavAdvice.class)) {
+                CellLocator.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
     }

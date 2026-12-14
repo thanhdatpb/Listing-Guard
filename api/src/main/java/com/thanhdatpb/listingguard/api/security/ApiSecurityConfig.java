@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -102,23 +103,24 @@ public class ApiSecurityConfig {
             uploads.put("/api/v1/image-checks", images.maxRequestSize().toBytes());
         }
         if (console.enabled()) {
-            uploads.put("/console/bulk/prepare", bulk.requestLimitBytes());
-            uploads.put("/console/bulk/run", bulk.requestLimitBytes());
-            uploads.put("/console/reaudit/run", bulk.requestLimitBytes());
-        }
-        if (console.enabled() && phrases.enabled()) {
-            uploads.put("/console/phrase-screening/preview",
-                    com.thanhdatpb.listingguard.api.console.phrase.PhraseConsoleController.REQUEST_BYTES);
-            uploads.put("/console/phrase-screening/run",
-                    com.thanhdatpb.listingguard.api.console.phrase.PhraseConsoleController.REQUEST_BYTES);
+            // the periodic re-audit of the app reads a file the person chose (ADR-029, ADR-035)
+            uploads.put("/app-api/check/reaudit/run", bulk.requestLimitBytes());
         }
         if (console.enabled() && workspace.enabled()) {
             // the workspace's upload step takes a file or pasted cells up to the larger of its two limits (ADR-059)
-            uploads.put("/console/workspace/import/upload", workspace.requestLimitBytes());
             uploads.put("/app-api/import/files", workspace.requestLimitBytes());
         }
-        Map<String, Long> jsonLimits = phrases.enabled()
-                ? Map.of("/api/v1/phrase-screenings", PhraseScreeningProperties.MAX_BODY_BYTES) : Map.of();
+        Map<String, Long> jsonLimits = new LinkedHashMap<>();
+        if (phrases.enabled()) {
+            jsonLimits.put("/api/v1/phrase-screenings", PhraseScreeningProperties.MAX_BODY_BYTES);
+        }
+        if (console.enabled()) {
+            // the quick check sends the rows of the table the browser read, as the bulk check of the old console did
+            for (String path : List.of("/app-api/check", "/app-api/check/columns", "/app-api/check/listings/scan", "/app-api/check/listings/mapping",
+                    "/app-api/check/listings/fix-all-certain", "/app-api/check/listings/export")) {
+                jsonLimits.put(path, bulk.requestLimitBytes());
+            }
+        }
         return register(new BodyLimitFilter(properties.maxBodyBytes(), mapper, uploads, jsonLimits),
                 Ordered.HIGHEST_PRECEDENCE + 10);
     }

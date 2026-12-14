@@ -47,8 +47,7 @@ class RuleProfilesDisabledIntegrationTest extends AuditIntegrationBase {
 
     @Test
     void noBeanAndNoPathOfTheProfilesExistAndNoTableIsWritten() throws Exception {
-        for (Class<?> type : List.of(RuleProfiles.class, RuleProfileService.class, RuleProfileStore.class, RuleCatalog.class,
-                com.thanhdatpb.listingguard.api.console.project.ConsoleRuleProfileController.class)) {
+        for (Class<?> type : List.of(RuleProfiles.class, RuleProfileService.class, RuleProfileStore.class, RuleCatalog.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
         Team team = team();

@@ -96,7 +96,6 @@ class WorkspaceAuditDisabledIntegrationTest {
     void noBeanOfTheAuditExistsEvenWithTheMailFlagSet() {
         for (Class<?> type : List.of(AuditStore.class, AuditWorker.class, AuditRunner.class, AuditTriggers.class, AuditContexts.class,
                 ListingAuditor.class, WorkspaceAudit.class, AlertService.class, AlertMailer.class, AuditProperties.class,
-                com.thanhdatpb.listingguard.api.console.workspace.ConsoleWorkspaceAuditController.class,
                 com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews.class,
                 com.thanhdatpb.listingguard.api.console.workspace.AuditHomeCard.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();

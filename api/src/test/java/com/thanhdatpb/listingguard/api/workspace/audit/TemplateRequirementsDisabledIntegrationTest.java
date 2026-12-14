@@ -67,8 +67,7 @@ class TemplateRequirementsDisabledIntegrationTest extends AuditIntegrationBase {
 
     @Test
     void noBeanNoRouteNoTableAndTheAuditAndTheGateAreWhatTheyWere() throws Exception {
-        for (Class<?> type : List.of(TemplateRequirementService.class, TemplateRequirementStore.class,
-                com.thanhdatpb.listingguard.api.console.workspace.ConsoleTemplateRequirementsController.class)) {
+        for (Class<?> type : List.of(TemplateRequirementService.class, TemplateRequirementStore.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
         Team team = team();
