@@ -14,10 +14,10 @@ for service boundaries and [the release notes](docs/releases/v0.11.0.md) for dep
 | `trademark-scanner` | Catalog and trademark risk analysis. |
 | `variation-checks`, `personalization-screening`, `image-checker` | Independent checks with their own rulesets and fingerprints. |
 | `rag-analyzer` | Policy retrieval, LLM port and fail-closed citation verification. |
-| `api` | Spring Boot API, Thymeleaf/htmx Console, tenant-scoped persistence, quotas, jobs and migrations. |
+| `api` | Spring Boot API, the sign-in (magic link), `/app-api` view models for the React app, tenant-scoped persistence, quotas, jobs and migrations. `/console` answers 301 to `/app` (ADR-094). |
 | `client`, `mcp-server` | Java SDK and read-only MCP tools. |
 | `contract-tools`, `hf-convert` | Contract comparison and an isolated catalog conversion job. |
-| `web/` | React/TypeScript shell for `/app` (ADR-083), bundled into the API JAR. See [frontend commands and flags](docs/frontend.md). |
+| `web/` | React/TypeScript app for `/app`, the only UI (ADR-083, ADR-094), bundled into the API JAR. See [frontend commands and flags](docs/frontend.md). |
 | `ai-sidecar/` | Optional Python service (OCR, embeddings; ADR-081), not a Maven module: Compose profile `ai`, internal network only, off unless `listing-guard.ai.sidecar.base-url` is set. No business rule, database or client in it. See [its README](ai-sidecar/README.md). |
 
 ## Stack
@@ -62,13 +62,12 @@ Do not use `-DforkCount=0` in this repository: it can change the test working-di
   Keep scanner severity unchanged when enriching catalogs.
 - Maintain additive `/api/v1` contracts and RFC 7807 errors. Follow the OpenAPI refresh, compatibility report and release-baseline
   sequence in [ADR-022](docs/adr/ADR-022-api-contract-and-compatibility.md) and the detailed conventions.
-- Keep the Console in Spring MVC with Thymeleaf, htmx, shared design tokens and VI/EN messages.
-- A new Console page is built from the component library in `templates/console/components/` (page header, filter bar, data table, selection bar, status chip, empty state, dialog, ...) and its sheet of
-  `static/console/css/` (layers, ADR-065); it writes no markup of its own for what a component does, and what is missing is added to the library and to `/console/_components`, not to the page.
-  Scripts are small ES modules of `static/console/js/`, linked with `?v=${assetVersion}`. See [the design pack](docs/design/README.md#thư-viện-component).
-- Performance budget of a Console request (ADR-065, measured in [docs/deploy-readiness.md](docs/deploy-readiness.md)): server p95 < 500 ms for the list of 100,000 listings, < 400 ms for a listing page, < 800 ms for
-  the home page, HTML < 150 KB, JavaScript < 30 KB per page (transferred), at most 15 SQL statements and no N+1. `api/src/test/.../perf/` counts the statements of the home page, the list and a listing page: a new
-  page or a new query that raises them fails there. A search over listing text needs a trigram index (V62), never a new `ILIKE '%...%'` without one.
+- The UI is the React app in `web/` (`/app`); the server keeps business logic and permissions and `/app-api` returns finished view models. Every message key exists in VI and EN
+  (`messages.properties`, `messages_vi.properties`); a literal `app.*` key in `web/src` must exist and every key must be used (`ConsoleTextInTemplatesTest`). Regenerate the OpenAPI
+  contract and types after a change to a view model (`-Dapp.openapi.update=true`, then `npm run gen:api` in `web/`).
+- Budgets of a screen (measured by `web/e2e/baseline.spec.ts`, report in `docs/ui-baseline/`): shell + Listing at most 120 KB JavaScript gzip, any other route at most 60 KB, JSON under 150 KB,
+  at most 15 SQL statements per `/app-api` request (the report of the company has its own limit), axe with no serious finding at 1440 and 390 px in light and dark, and no horizontal overflow.
+  A search over listing text needs a trigram index (V62), never a new `ILIKE '%...%'` without one.
 - Follow every rule in the [detailed engineering conventions](docs/agent/conventions.md), including artifacts, evidence and release gates.
 
 ## Document map

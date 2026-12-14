@@ -1,7 +1,8 @@
 # Frontend theo vai trò
 
 [ADR-083](adr/ADR-083-react-frontend-for-role-based-app.md) áp dụng cho bản 3 ở `/app`.
-FE-0 có khung và các trang chờ. Đăng nhập, quản trị, Thử nghiệm và giao diện cũ vẫn dùng Console Thymeleaf.
+[ADR-094](adr/ADR-094-react-only-ui.md): `/app` là giao diện duy nhất. Console Thymeleaf đã bị xóa; `/console` và `/console/**` trả 301 về `/app`
+(bảng ở `LegacyRedirects`). Còn lại phía server: đăng nhập magic link và các trang lỗi.
 
 | Vị trí | Nội dung |
 | --- | --- |
@@ -14,7 +15,7 @@ FE-0 có khung và các trang chờ. Đăng nhập, quản trị, Thử nghiệm
 ## Chạy trên máy phát triển
 
 Chạy API Spring ở cổng 8080 với hồ sơ `dev`, PostgreSQL 16 + pgvector, Console workspace,
-projects, app nav và app web đã bật. Trên máy dev HTTP, dùng `LISTING_GUARD_CONSOLE_COOKIE_SECURE=false`.
+projects và app nav đã bật (`LISTING_GUARD_APP_NAV_ENABLED=true`). Không còn cờ riêng cho từng màn hay cho `app.web`. Trên máy dev HTTP, dùng `LISTING_GUARD_CONSOLE_COOKIE_SECURE=false`.
 Giữ cùng tên host (ví dụ `localhost`) khi mở Vite và link đăng nhập trong log dev.
 
 ```sh
@@ -171,22 +172,19 @@ trang đọc hết các phần rồi mới cho duyệt, và gửi lại hash c�
 `/login`, `/login/verify` và `/console/start` vẫn do controller Java xử lý (magic link, giới hạn gửi, địa chỉ quay lại không đổi). Khi `/app` bật,
 `SignInPages` trả `index.html` của `/app` kèm view model trong thẻ `meta name="lg-sign-in"` (chữ đã dịch, CSRF token); `main.tsx` thấy thẻ này thì
 chỉ tải `screens/sign-in`, không gọi `/app-api`. Form gửi thẳng (không fetch). Kiểu TypeScript `SignInView` viết tay theo `SignInView.java`: sửa một
-bên phải sửa bên kia. Khi `/app` tắt hoặc bản build không có bundle, trang Thymeleaf cũ được vẽ như trước (bỏ ở bước xóa Console, ADR-094).
+bên phải sửa bên kia. Khi bản build không có bundle hoặc app nav tắt, trang Thymeleaf đăng nhập dự phòng còn được vẽ (còn lại đến khi `/app` luôn bật).
 
 ## Kiểm khói
 
-Dùng `scripts/ui-journeys/serve.sh` và `scripts/ui-journeys/seed.sh` với DB tổng hợp riêng, đặt
-`LISTING_GUARD_APP_WEB_ENABLED=true` trước khi chạy serve. Từ `web/` chạy `npm run e2e` với
+Dùng `scripts/ui-journeys/serve.sh` và `scripts/ui-journeys/seed.sh` với DB tổng hợp riêng. Từ `web/` chạy `npm run e2e` với
 `LG_WEB_E2E_LOG` trỏ tới log dev. Đặt `LG_WEB_E2E_URL` nếu đổi cổng 8099 và `LG_CHROMIUM_PATH`
-nếu dùng Chromium của hệ thống. Để đo bằng UX-0, chạy hành trình app với `--app-shell` và hai fixture
-chuột/bàn phím như trong [UI audit](ui-audit.md).
+nếu dùng Chromium của hệ thống. `web/e2e/baseline.spec.ts` đo mọi màn của `/app` cho ba vai trò (thời gian p50/p95, số câu SQL mỗi request, axe, tràn ngang ở 1440 và 390 px, sáng và tối);
+`scripts/ui-journeys/react-baseline.sh <thư mục ra>` dựng DB, server và chạy nó trên Linux. Mốc hiện tại: [docs/ui-baseline/2026-12-14-react-only.md](ui-baseline/2026-12-14-react-only.md).
 
 ## Bật trên VPS demo
 
-Trong `.env`, đặt `LISTING_GUARD_APP_WEB_ENABLED=true` và `LISTING_GUARD_APP_NAV_ENABLED=true`. Giữ
-Console mode `workspace`, workspace và projects đang bật. Các route chờ `LISTINGS`, `IMPORT`, `EXPORT`,
-`REVIEW`, `OVERVIEW`, `PROJECTS` mặc định mở khi cờ chung bật. Đặt
-`LISTING_GUARD_APP_<MÀN>_ENABLED=false` để đi thẳng về màn tương ứng ở Console.
+Trong `.env`, đặt `LISTING_GUARD_APP_NAV_ENABLED=true`. Giữ Console mode `workspace`, workspace và projects đang bật.
+Mọi màn (Listing, Nhập, Xuất, Duyệt, Tổng quan, Trademark, Kiểm nhanh, Cài đặt) luôn mở; các cờ `LISTING_GUARD_APP_<MÀN>_ENABLED` và `LISTING_GUARD_APP_WEB_ENABLED` không còn tác dụng.
 
 Trong Cloudflare Access, đưa cả `/app` và `/app/*` vào policy Console trên cùng hostname, bao gồm asset phía dưới.
 Áp dụng chính sách tương ứng cho `/app-api/*` để các GET phía giao diện nhận phiên cùng origin.
@@ -194,11 +192,10 @@ Giữ cơ chế đăng nhập VPS ở `CLOUDFLARE_ACCESS`.
 
 Sau khi tạo lại container API, dùng `curl -fsS http://127.0.0.1:8080/health` trên VPS
 (đổi cổng theo `API_PORT`). Mở `/app` qua Cloudflare bằng phiên demo, kiểm menu theo vai,
-đổi project và bấm **Về bản cũ**. Trong Network, kiểm `/app` trả 200, `/app-api/nav` trả
+đổi project, rồi mở `/console` để thấy 301 về `/app`. Trong Network, kiểm `/app` trả 200, `/app-api/nav` trả
 JSON 200 và asset có hash trả `Cache-Control: public, max-age=31536000, immutable`.
 
-Màn Trademark và Kiểm nhanh (ADR-086/087) bật bằng `LISTING_GUARD_APP_TRADEMARK_ENABLED=true` và `LISTING_GUARD_APP_QUICK_CHECK_ENABLED=true` (cùng
-`LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true`). Policy Cloudflare Access của `/app/*` và `/app-api/*` đã bao các địa chỉ
+Màn Trademark và Kiểm nhanh (ADR-086/087) luôn mở; chúng cần `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true` để có dữ liệu. Policy Cloudflare Access của `/app/*` và `/app-api/*` đã bao các địa chỉ
 mới (`/app/trademark`, `/app/check`, `/app/check/keywords`, `/app-api/trademark*`, `/app-api/check/*`), nên không cần thêm đường dẫn. Gọi thử API bằng phiên đã đăng nhập và cookie jar của trình duyệt:
 
 ```bash
