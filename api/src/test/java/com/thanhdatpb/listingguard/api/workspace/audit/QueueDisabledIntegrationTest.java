@@ -2,7 +2,6 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thanhdatpb.listingguard.api.console.QueueNavAdvice;
 import com.thanhdatpb.listingguard.api.workspace.CellLocator;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
@@ -32,24 +31,8 @@ class QueueDisabledIntegrationTest extends ReviewBase {
     @Test
     void noBeanOfTheChangeExists() {
         for (Class<?> type : List.of(QueueService.class, QueueStore.class, QueueRescan.class, EvidenceService.class, PreviewJobs.class, BulkService.class,
-                CellLocator.class, QueueNavAdvice.class)) {
+                CellLocator.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
-        }
-    }
-
-    @Test
-    void everyRouteOfTheChangeIsA404ForGetAndPost() throws Exception {
-        World w = world();
-        String queue = "/console/workspace/queue";
-        for (String path : List.of(queue, queue + "/badge", queue + "/progress", queue + "/sets?project=" + w.alpha().id() + "&kind=MARK&key=x",
-                queue + "/impact?project=" + w.alpha().id() + "&kind=MARK&key=x", queue + "/bulk?project=" + w.alpha().id() + "&kind=MARK&key=x",
-                queue + "/bulk/" + UUID.randomUUID(), queue + "/runs", queue + "/runs/" + UUID.randomUUID(),
-                "/console/workspace/evidence?listing=" + UUID.randomUUID() + "&position=0")) {
-            assertThat(status(w.owner(), path)).as("GET " + path).isEqualTo(404);
-        }
-        for (String path : List.of(queue + "/assign", queue + "/start-page", queue + "/watchlist-impact", queue + "/rule-impact", queue + "/bulk",
-                queue + "/bulk/preview", queue + "/bulk/" + UUID.randomUUID() + "/apply", queue + "/runs/" + UUID.randomUUID() + "/undo")) {
-            assertThat(send(w.owner(), path).getResponse().getStatus()).as("POST " + path).isEqualTo(404);
         }
     }
 

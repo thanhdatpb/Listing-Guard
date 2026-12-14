@@ -52,7 +52,7 @@ class ConsoleMessagesTest {
 
     @Test
     void anArgumentIsPrintedAsItIsEvenWhenItLooksLikeAPlaceholderOrAQuote() {
-        assertThat(messages.get(Locale.ENGLISH, "editor.apply.tag.removed", "x{1}y'z")).isEqualTo("Removed the tag \"x{1}y'z\".");
+        assertThat(messages.get(Locale.ENGLISH, "login.footer.version", "x{1}y'z")).isEqualTo("Listing Guard x{1}y'z");
     }
 
     @Test

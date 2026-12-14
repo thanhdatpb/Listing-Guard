@@ -91,31 +91,6 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
     }
 
     @Test
-    void aMemberOfTwoProjectsIsAskedWhereToStart() throws Exception {
-        java.util.UUID client = java.util.UUID.randomUUID();
-        java.util.UUID account = java.util.UUID.randomUUID();
-        String email = "two-" + account + "@example.test";
-        jdbc.update("INSERT INTO client (id, name) VALUES (?, ?)", client, "start-" + client.toString().substring(0, 8));
-        jdbc.update("INSERT INTO account (id, email, client_id, role) VALUES (?, ?, ?, 'MEMBER')", account, email, client);
-        for (String name : java.util.List.of("North", "South")) {
-            java.util.UUID project = java.util.UUID.randomUUID();
-            jdbc.update("INSERT INTO workspace_project (id, client_id, name, code, description, enabled, created_at, updated_at) "
-                    + "VALUES (?, ?, ?, ?, NULL, TRUE, now(), now())", project, client, name, name.toUpperCase(java.util.Locale.ROOT));
-            jdbc.update("INSERT INTO workspace_project_member (client_id, project_id, account_id, role, created_at, created_by) "
-                    + "VALUES (?, ?, ?, 'SELLER', now(), NULL)", client, project, account);
-        }
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/login").session(session).with(csrf()).param("email", email)).andExpect(status().isOk());
-        var signedIn = mvc.perform(post("/login/verify").session(session).with(csrf()).param("token", mailedToken())).andReturn();
-
-        JsonNode view = view(mvc.perform(get("/console/start").session((MockHttpSession) signedIn.getRequest().getSession(false)))
-                .andExpect(status().isOk()).andReturn());
-
-        assertThat(view.path("kind").asText()).isEqualTo("PROJECT");
-        assertThat(view.path("projects").findValuesAsText("name")).containsExactlyInAnyOrder("North", "South");
-    }
-
-    @Test
     void aPostWithoutTheTokenIsRefused() throws Exception {
         mvc.perform(post("/login").param("email", user("owner").email())).andExpect(status().isForbidden());
         verify(mailSender, never()).send(any(SimpleMailMessage.class));

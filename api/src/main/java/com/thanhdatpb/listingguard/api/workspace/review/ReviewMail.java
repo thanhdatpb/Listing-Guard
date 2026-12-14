@@ -88,7 +88,7 @@ public class ReviewMail {
                 long approved = notices.stream().filter(n -> n.kind() == NoticeKind.APPROVED).count();
                 long back = notices.stream().filter(n -> n.kind() == NoticeKind.CHANGES_REQUESTED).count();
                 String body = notices.stream().map(n -> messages.get("lrv.mail.line." + n.kind().name().toLowerCase(Locale.ROOT), n.sku(), n.accountName(), n.comments()))
-                        .collect(Collectors.joining("\n")) + link("/console/workspace/notifications");
+                        .collect(Collectors.joining("\n")) + link("/app/review");
                 return deliver(person, messages.get("lrv.mail.subject", approved, back), body);
             });
             if (done) {
@@ -116,7 +116,7 @@ public class ReviewMail {
             }
             boolean done = inDefaultLocale(() -> deliver(person, messages.get("lrv.mail.digest.subject", waiting.values().stream().mapToInt(ReviewStore.Waiting::units).sum()),
                     waiting.entrySet().stream().map(e -> messages.get("lrv.mail.digest.line", reviewed.get(e.getKey()), e.getValue().units(),
-                            ConsoleDates.dateTime(messages, e.getValue().oldest()))).collect(Collectors.joining("\n")) + link("/console/workspace/review")));
+                            ConsoleDates.dateTime(messages, e.getValue().oldest()))).collect(Collectors.joining("\n")) + link("/app/review")));
             if (done) {
                 store.digestSent(wanted.clientId(), wanted.recipientId(), today);
                 sent++;

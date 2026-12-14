@@ -14,7 +14,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ReauditView.Run;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkProperties;
-import com.thanhdatpb.listingguard.api.console.bulk.ConsoleBulkController;
+import com.thanhdatpb.listingguard.api.console.bulk.CsvAdapters;
 import com.thanhdatpb.listingguard.api.console.editor.EditorMarketplace;
 import com.thanhdatpb.listingguard.api.console.reaudit.ReauditResult;
 import com.thanhdatpb.listingguard.api.console.reaudit.ReauditService;
@@ -96,7 +96,7 @@ public class ReauditScreen {
             }
             checkFile(filename, size, bytes);
             String text = decode(bytes);
-            ConfiguredCsvAdapter adapter = ConsoleBulkController.adapterFor(text).orElseThrow(() -> new Refusal(messages.get("reaudit.error.noadapter", adapterIds())));
+            ConfiguredCsvAdapter adapter = CsvAdapters.adapterFor(text).orElseThrow(() -> new Refusal(messages.get("reaudit.error.noadapter", adapterIds())));
             if (!adapter.marketplace().equals(marketplace.code())) {
                 throw new Refusal(messages.get("bulk.error.adapter.marketplace", adapter.id(), adapter.marketplace(), marketplace.label()));
             }

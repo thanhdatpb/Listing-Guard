@@ -1,7 +1,6 @@
 package com.thanhdatpb.listingguard.api.rewrite;
 
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.etsyForm;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.section;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static com.thanhdatpb.listingguard.api.plan.PlanTestSupport.newClient;
 import static com.thanhdatpb.listingguard.api.rewrite.StubLlm.answer;
@@ -21,9 +20,6 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccountRepository;
 import com.thanhdatpb.listingguard.api.console.ConsoleLocaleResolver;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
-import com.thanhdatpb.listingguard.api.console.editor.EditorForm;
-import com.thanhdatpb.listingguard.api.console.editor.EditorListingMapper;
-import com.thanhdatpb.listingguard.api.console.editor.EditorMarketplace;
 import com.thanhdatpb.listingguard.api.plan.PlanCode;
 import com.thanhdatpb.listingguard.api.plan.PlanTestSupport.TestClient;
 import com.thanhdatpb.listingguard.api.rewrite.RewriteOutcome.Status;
@@ -98,9 +94,17 @@ class RewriteRoundsIntegrationTest {
     }
 
     private static ObjectNode listing(String title) {
-        EditorForm form = new EditorForm("ETSY", title, "mug\nceramic", "SECRET-DESCRIPTION-9", "", "19.99", "5", "Home", "i_did",
-                "made_to_order", "SECRET-BRAND-7", "", "");
-        return EditorListingMapper.map(EditorMarketplace.ETSY, form).listing();
+        ObjectNode raw = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        raw.put("title", title);
+        raw.putArray("tags").add("mug").add("ceramic");
+        raw.put("description", "SECRET-DESCRIPTION-9");
+        raw.put("price", "19.99");
+        raw.put("quantity", 5L);
+        raw.put("category", "Home");
+        raw.put("who_made", "i_did");
+        raw.put("when_made", "made_to_order");
+        raw.put("brand", "SECRET-BRAND-7");
+        return com.thanhdatpb.listingguard.input.StandardListingAdapter.toStandardInput("ETSY", raw);
     }
 
     private TestClient client() {
@@ -328,27 +332,6 @@ class RewriteRoundsIntegrationTest {
         assertThat(theirs.safeInRoundOne()).isEqualTo(1);
         assertThat(theirs.reachedLaterRound()).isZero();
         assertThat(theirs.laterRoundRate()).isNull();
-    }
-
-    @Test
-    void thePanelSaysHowManyRoundsWereTriedInEnglishAndVietnameseAndTheStatsPageSplitsTheRates() throws Exception {
-        ConsoleUser seller = seller();
-        String m = marker();
-        String title = tooLong(m);
-        scripted.when(round(m, 1), answer(candidate(cut(title, 5))));
-        scripted.when(round(m, 2), answer(candidate(SAFE)));
-
-        String english = panel(seller, title, null);
-        String vietnamese = panel(seller, title, "vi");
-
-        assertThat(english).contains("id=\"rewrite-rounds\"").contains("Tried 2 of up to 3 rounds.")
-                .contains("A round produced a suggestion that passed every check.").contains(SAFE);
-        assertThat(vietnamese).contains("id=\"rewrite-rounds\"").contains("Đã thử 2 trên tối đa 3 vòng.")
-                .contains("Một vòng đã cho gợi ý vượt qua mọi kiểm tra.");
-
-        String stats = body(get("/console/stats").with(signedIn(seller)));
-        assertThat(section(stats, "stats-rewrite")).contains("Safe suggestion in round 1").contains("Safe suggestion in round 2 or later")
-                .contains("Round 1: 0 of 2 runs").contains("2 of the 2 runs that needed another round");
     }
 
     private String panel(ConsoleUser seller, String title, String language) throws Exception {

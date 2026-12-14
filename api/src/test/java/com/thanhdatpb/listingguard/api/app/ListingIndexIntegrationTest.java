@@ -182,19 +182,6 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
     }
 
     @Test
-    void theAppApiShowsWhatTheClassicListShows() throws Exception {
-        for (String who : List.of("seller", "lead")) {
-            JsonNode view = list(user(who), "?tab=ALL&owner=all");
-            MvcResult classic = mvc.perform(get("/console/workspace").with(signedIn(user(who)))).andExpect(status().isOk()).andReturn();
-            String page = classic.getResponse().getContentAsString(StandardCharsets.UTF_8);
-            for (String sku : skus(view)) {
-                assertThat(page).as(who + " sees " + sku + " in the old list").contains(sku);
-            }
-            assertThat(page).as(who + " does not see the other project").doesNotContain("T-008");
-        }
-    }
-
-    @Test
     void theSheetIsTheFilteredRowsAsTextAndNoCellIsAFormula() throws Exception {
         RequestContextHolder.resetRequestAttributes();
         MvcResult tsv = mvc.perform(get("/app-api/listings/export?format=tsv&tab=ALL&owner=all&account=" + SHOP_TWO).with(signedIn(user("lead"))))

@@ -49,7 +49,7 @@ class ProjectAlertsIntegrationTest extends ProjectAlertsBase {
         assertThat(recipients(elsewhere)).as("another client").isEmpty();
         assertThat(mails(w)).noneSatisfy(mail -> assertThat(mail.body()).contains("B-1"));
         assertThat(bodyFor(w, w.sellerA())).contains("A-1", "Zorvex", "Rủi ro cao", "Cần sửa ngay", "Listing của bạn",
-                "https://console.example.test/console/workspace/listings/" + one.id());
+                "https://console.example.test/app/listings/" + one.id());
         assertThat(bodyFor(w, w.leadA())).contains("A-1", "Project Alpha", w.sellerA().getEmail());
         assertThat(bodyFor(w, w.owner())).as("the owner counts by project and quotes no listing").contains("Alpha: 1 cảnh báo mới, 1 cần sửa ngay")
                 .doesNotContain("A-1", "hoodie", "Beta");
@@ -146,7 +146,7 @@ class ProjectAlertsIntegrationTest extends ProjectAlertsBase {
         assertThat(recipients(w)).containsExactlyInAnyOrder(w.leadA().getEmail(), w.owner().getEmail());
         assertThat(mails(w)).hasSize(2);
         assertThat(bodyFor(w, w.leadA())).contains("Nhãn “Zorvex” chạm 21 listing của project Alpha",
-                "https://console.example.test/console/workspace?project=" + w.alpha().id() + "&q=Zorvex").doesNotContain("G-1 ");
+                "https://console.example.test/app/listings?tab=ALL&project=" + w.alpha().id() + "&q=Zorvex").doesNotContain("G-1 ");
         dispatcher.sendSummary(w.client());
         assertThat(bodyFor(w, w.sellerA())).as("the seller gets no e-mail of their own for this mark").isEmpty();
         assertThat(alertOf(many.get(0))).containsEntry("status", "NEW");

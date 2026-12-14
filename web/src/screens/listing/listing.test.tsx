@@ -28,7 +28,7 @@ const page = (extra: object = {}) => ({
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
   can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false, images: false, delete: false }, focus: null,
-  links: { back: '/app/listings', classic: '/console/workspace/families/p', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], ...extra,
+  links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], ...extra,
 });
 const findings = (extra: object = {}) => ({
   risk: risk('FIX', 'Fix now'), checkedAt: '01/01 10:05', stale: false, trademarkRan: true, total: 1,
@@ -62,7 +62,6 @@ it('draws a set as a grid with the words of the checks and no "OK" for what was 
   expect(within(parent).getByText('Not checked')).toBeDefined();
   expect(within(parent).queryByText('OK')).toBeNull();
   expect(screen.getAllByText('Fix now').length).toBeGreaterThan(0);
-  expect(screen.getByRole('link', { name: 'app.listing.edit.classic' }).getAttribute('href')).toBe('/console/workspace/families/p');
   expect((await axe(container)).violations).toEqual([]);
 });
 

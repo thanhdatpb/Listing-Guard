@@ -70,10 +70,4 @@ class QuickCheckFlagsOffIntegrationTest extends AppApiTestBase {
         assertThat(frame.path("nav").path("screens").path("CHECK").asBoolean()).isFalse();
     }
 
-    @Test
-    void theOldPagesAnswerAsBefore() throws Exception {
-        RequestContextHolder.resetRequestAttributes();
-        mvc.perform(get("/console/phrase-screening").with(signedIn(user("seller")))).andExpect(status().isOk());
-        mvc.perform(get("/console/workspace?check=NEW_RISK").with(signedIn(user("seller")))).andExpect(status().isOk());
-    }
 }

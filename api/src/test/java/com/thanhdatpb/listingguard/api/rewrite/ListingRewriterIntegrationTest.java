@@ -8,11 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
+import com.thanhdatpb.listingguard.input.StandardListingAdapter;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
-import com.thanhdatpb.listingguard.api.console.editor.EditorForm;
-import com.thanhdatpb.listingguard.api.console.editor.EditorListingMapper;
-import com.thanhdatpb.listingguard.api.console.editor.EditorMarketplace;
 import com.thanhdatpb.listingguard.api.feedback.FeedbackTarget;
 import com.thanhdatpb.listingguard.api.plan.PlanCode;
 import com.thanhdatpb.listingguard.api.plan.PlanTestSupport.TestClient;
@@ -64,9 +62,19 @@ class ListingRewriterIntegrationTest {
     }
 
     private static ObjectNode listing(String title, String tags) {
-        EditorForm form = new EditorForm("ETSY", title, tags, "A synthetic mug.", "", "19.99", "5", "Home", "i_did",
-                "made_to_order", "", "", "");
-        return EditorListingMapper.map(EditorMarketplace.ETSY, form).listing();
+        ObjectNode raw = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        raw.put("title", title);
+        var array = raw.putArray("tags");
+        for (String tag : tags.split("\\R", -1)) {
+            array.add(tag);
+        }
+        raw.put("description", "A synthetic mug.");
+        raw.put("price", "19.99");
+        raw.put("quantity", 5L);
+        raw.put("category", "Home");
+        raw.put("who_made", "i_did");
+        raw.put("when_made", "made_to_order");
+        return StandardListingAdapter.toStandardInput("ETSY", raw);
     }
 
     private TestClient client() {

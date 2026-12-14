@@ -1,9 +1,7 @@
 package com.thanhdatpb.listingguard.api.edit;
 
 import static com.thanhdatpb.listingguard.api.plan.PlanTestSupport.newClient;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,13 +11,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
-import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRepository;
-import com.thanhdatpb.listingguard.api.console.ConsoleRole;
-import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.history.CheckHistoryService;
 import com.thanhdatpb.listingguard.api.plan.PlanCode;
-import com.thanhdatpb.listingguard.api.plan.PlanTestSupport;
 import com.thanhdatpb.listingguard.api.plan.PlanTestSupport.TestClient;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkReadyTestConfig;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistModels.EntryInput;
@@ -119,28 +113,6 @@ class ListingEditAndHistoryIntegrationTest {
         assertThat(second.rows()).hasSize(2);
         assertThat(isolated.total()).isEqualTo(1);
         assertThat(first.rows()).allSatisfy(row -> assertThat(row.marketplace()).isEqualTo("ETSY"));
-    }
-
-    @Test
-    void editModeFeedbackWidgetTargetsTheStoredFindingOnTheAfterSide() throws Exception {
-        TestClient client = newClient(provisioning, clients, PlanCode.PRO);
-        String email = "edit-" + UUID.randomUUID() + "@example.test";
-        accounts.saveAndFlush(new ConsoleAccount(email, client.id(), ConsoleRole.MEMBER));
-        String tooLong = "shirt " + "length ".repeat(30);
-        ObjectNode before = listing("Plain shirt");
-        ObjectNode after = listing(tooLong);
-
-        String html = mvc.perform(post("/console/check/edit").with(signedIn(new ConsoleUser(email, client.id()))).with(csrf())
-                        .param("marketplace", "ETSY").param("before", mapper.writeValueAsString(before))
-                        .param("after", mapper.writeValueAsString(after)))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        JsonNode compared = edit(client, before, after);
-        JsonNode newFinding = find(compared.path("newFindings"), "title_length");
-        String afterCheckId = compared.path("after").path("listingRules").path("checkId").asText();
-        assertThat(newFinding.path("feedbackTarget").path("checkId").asText()).isEqualTo(afterCheckId);
-        assertThat(html).contains("data-draft-fix", "data-field=\"title\"", "Check completed")
-                .contains("name=\"pack\" value=\"listing-rules\"")
-                .contains("name=\"checkId\" value=\"" + afterCheckId + "\"");
     }
 
     private static JsonNode find(JsonNode findings, String ruleId) {

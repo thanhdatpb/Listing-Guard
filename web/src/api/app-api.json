@@ -10075,9 +10075,6 @@
           "back" : {
             "type" : "string"
           },
-          "classic" : {
-            "type" : "string"
-          },
           "export" : {
             "type" : "string"
           },

@@ -32,9 +32,6 @@ class OwnerMagicLinkLandingIntegrationTest extends AppApiTestBase {
 
     void assertOwnerPortfolio(MockHttpSession session) throws Exception {
         mvc.perform(get("/console/").session(session))
-                .andExpect(redirectedUrl("/console/workspace/dashboard"));
-        mvc.perform(get("/console/workspace/dashboard").session(session)).andExpect(status().isOk())
-                .andExpect(result -> assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
-                        .contains("id=\"workspace-board\"", "Alpha", "Beta").doesNotContain("id=\"workspace-listings\""));
+                .andExpect(redirectedUrl("/app"));
     }
 }

@@ -100,7 +100,7 @@ public record ListingPageView(String id, String kind, String sku, String title, 
 
     /** Where the buttons lead: the list the person came from, and the pages that are not built yet. */
     @Schema(name = "ListingPageLinks")
-    public record Links(String back, String classic, String export, String changes) {
+    public record Links(String back, String export, String changes) {
     }
 
     /** The findings of one row, from its stored result. {@code stale} says the text changed since it was checked. */

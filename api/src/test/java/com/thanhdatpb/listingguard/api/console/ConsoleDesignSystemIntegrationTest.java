@@ -1,7 +1,5 @@
 package com.thanhdatpb.listingguard.api.console;
 
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.userOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,9 +10,6 @@ import com.thanhdatpb.listingguard.api.TestcontainersConfig;
 import com.thanhdatpb.listingguard.api.brand.BrandAssets;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
-import com.thanhdatpb.listingguard.api.plan.PlanCode;
-import com.thanhdatpb.listingguard.api.plan.PlanTestSupport;
-import com.thanhdatpb.listingguard.api.plan.PlanTestSupport.TestClient;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -97,13 +92,6 @@ class ConsoleDesignSystemIntegrationTest {
     }
 
     @Test
-    void theOtherConsoleFilesStayBehindTheSignIn() throws Exception {
-        for (String path : new String[] {"/console/app.css", "/console/editor.css", "/console/bulk.css", "/console/vendor/htmx.min.js", "/console"}) {
-            mvc.perform(get(path)).andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/login"));
-        }
-    }
-
-    @Test
     void theSignInPageUsesTheBrandAndKeepsItsFormAndItsCsrfField() throws Exception {
         String html = body(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn());
 
@@ -138,74 +126,6 @@ class ConsoleDesignSystemIntegrationTest {
 
         assertThat(html).contains("/brand/app.css?v=" + assets.version()).contains("lg-auth__card")
                 .contains("This link has expired or been used").doesNotContain("app-side").doesNotContain("style=\"");
-    }
-
-    @Test
-    void everyConsolePageRendersInTheShellWithTheRightPageMarked() throws Exception {
-        TestClient client = PlanTestSupport.newClient(provisioning, clients, PlanCode.FREE);
-        ConsoleUser user = userOf(client);
-        accounts.save(new ConsoleAccount(user.email(), user.clientId()));
-        String clientName = clients.findById(client.id()).orElseThrow().getName();
-        String[][] pages = {
-                {"/console", "Dashboard"}, {"/console/check", "Check listing"}, {"/console/bulk", "Bulk check"},
-                {"/console/check/edit", "Compare a listing edit"}, {"/console/history", "History"}, {"/console/reaudit", "Re-audit"}, {"/console/watchlist", "Watchlist"},
-                {"/console/stats", "Statistics"}, {"/console/report", "Report"}, {"/console/api-keys", "API keys"},
-                {"/console/policy-changes", "Policy changes"}, {"/console/pod-readiness", "POD readiness"}};
-
-        for (String[] page : pages) {
-            String html = body(mvc.perform(get(page[0]).with(signedIn(user))).andExpect(status().isOk()).andReturn());
-            String as = page[0] + " (" + page[1] + ")";
-
-            assertThat(html).as(as).contains("class=\"app-side\"").contains("href=\"#main\"").contains("id=\"main\"")
-                    .contains("/brand/tokens.css?v=" + assets.version()).contains("/brand/app.css?v=" + assets.version())
-                    .contains("rel=\"icon\"").contains("action=\"/logout\"").contains("app-account__avatar")
-                    .contains(user.email()).contains(clientName).contains(">Check<", ">Monitor<", ">Manage<", ">Experimental<");
-            assertThat(html.indexOf("/brand/tokens.css")).as(as + ": tokens before app.css").isLessThan(html.indexOf("/brand/app.css"));
-            assertThat(countOf(html, "class=\"app-nav__link\"[^>]*aria-current=\"page\"")).as(as + ": one marked link").isEqualTo(1);
-            assertThat(html).as(as).containsPattern("aria-current=\"page\"[^>]*>" + Pattern.quote(page[1]) + "<");
-            assertThat(html).as(as).doesNotContain("href=\"/console/review-queue\"");
-        }
-    }
-
-    @Test
-    void theNavigationGroupsThePagesAsTheDesignDoes() throws Exception {
-        ConsoleUser user = userOf(PlanTestSupport.newClient(provisioning, clients, PlanCode.FREE));
-        String html = body(mvc.perform(get("/console").with(signedIn(user))).andReturn());
-
-        int check = html.indexOf(">Check<");
-        int monitor = html.indexOf(">Monitor<");
-        int manage = html.indexOf(">Manage<");
-        int experimental = html.indexOf(">Experimental<");
-        assertThat(check).isPositive();
-        assertThat(monitor).isGreaterThan(check);
-        assertThat(manage).isGreaterThan(monitor);
-        assertThat(experimental).isGreaterThan(manage);
-        for (String label : new String[] {">Check listing<", ">Bulk check<", ">Compare a listing edit<"}) {
-            assertThat(html.indexOf(label)).as(label).isBetween(check, monitor);
-        }
-        for (String label : new String[] {">History<", ">Re-audit<"}) {
-            assertThat(html.indexOf(label)).as(label).isBetween(monitor, manage);
-        }
-        for (String label : new String[] {">Watchlist<", ">Statistics<", ">Report<", ">API keys<"}) {
-            assertThat(html.indexOf(label)).as(label).isBetween(manage, experimental);
-        }
-        for (String label : new String[] {">Policy changes<", ">POD readiness<"}) {
-            assertThat(html.indexOf(label)).as(label).isGreaterThan(experimental);
-        }
-        assertThat(html.indexOf(">Sign out<")).isGreaterThan(html.indexOf(">API keys<"));
-    }
-
-    @Test
-    void everyPageLoadsOnlyTheSheetsItNeedsAndSetsNoInlineColor() throws Exception {
-        ConsoleUser user = userOf(PlanTestSupport.newClient(provisioning, clients, PlanCode.FREE));
-        String editor = body(mvc.perform(get("/console/check").with(signedIn(user))).andReturn());
-        String keys = body(mvc.perform(get("/console/api-keys").with(signedIn(user))).andReturn());
-
-        assertThat(editor).contains("/console/editor.css").contains("/console/editor.js");
-        assertThat(keys).contains("/brand/app.css").doesNotContain("/console/console.css").doesNotContain("/console/editor.css");
-        assertThat(editor).doesNotContain("/console/console.css").doesNotContain("/console/bulk.css");
-        assertThat(editor.indexOf("/brand/app.css")).isLessThan(editor.indexOf("/console/editor.css"));
-        assertThat(editor).doesNotContain("style=\"");
     }
 
     private static int countOf(String text, String regex) {

@@ -1,6 +1,5 @@
 package com.thanhdatpb.listingguard.api.console.bulk;
 
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.userOf;
 import static com.thanhdatpb.listingguard.api.console.bulk.BulkPages.prepareRequest;
 import static com.thanhdatpb.listingguard.api.console.bulk.BulkPages.resultRows;
 import static com.thanhdatpb.listingguard.api.console.bulk.BulkPages.runRequest;
@@ -13,9 +12,7 @@ import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.client.ClientRepository;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkPages.ResultRow;
-import com.thanhdatpb.listingguard.api.plan.PlanCode;
 import com.thanhdatpb.listingguard.api.plan.PlanTestClockConfig;
-import com.thanhdatpb.listingguard.api.plan.PlanTestSupport;
 import com.thanhdatpb.listingguard.api.plan.PlanTestSupport.MutableClock;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkReadyTestConfig;
 import java.nio.charset.StandardCharsets;
@@ -35,7 +32,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
-import org.springframework.web.util.HtmlUtils;
 
 /**
  * The synthetic Sheet of {@code docs/samples/sheet-content-sample.tsv} (eight invented listings with SKU, title, description and tags,
@@ -101,26 +97,4 @@ class SheetContentSampleIntegrationTest {
         assertThat(lines).allSatisfy(line -> assertThat(line.split("\t", -1)).hasSize(4));
     }
 
-    @Test
-    void theFullCheckCallsEveryRowAnErrorForTheMissingFieldsAndTheContentCheckOnlyTheRowsWithARealProblem() throws Exception {
-        ConsoleUser seller = userOf(PlanTestSupport.newClient(provisioning, clients, PlanCode.SELLER));
-
-        String full = run(seller, "full");
-        String content = run(seller, "content");
-
-        assertThat(statuses(full)).as("before: the scope of the old check").containsExactly(Map.entry("Lỗi", 8L));
-        assertThat(statuses(content)).as("after: the content scope")
-                .containsOnly(Map.entry("Lỗi", 3L), Map.entry("Cảnh báo", 2L), Map.entry("Đạt (nội dung)", 3L));
-        assertThat(resultRows(content)).filteredOn(row -> row.status().equals("Lỗi")).extracting(ResultRow::sku)
-                .containsExactly("HC-003", "HC-004", "HC-006");
-        assertThat(resultRows(content)).filteredOn(row -> row.status().equals("Cảnh báo")).extracting(ResultRow::sku)
-                .containsExactly("HC-001", "HC-005");
-        assertThat(content).contains("title_length").contains("tag_length").contains("duplicate_tags")
-                .contains("title_promotional_terms");
-        assertThat(HtmlUtils.htmlUnescape(content))
-                .as("a column that is in the Sheet and empty is still an error: HC-006 has no description")
-                .contains("Thiếu trường bắt buộc 'description'");
-        assertThat(HtmlUtils.htmlUnescape(full)).contains("Thiếu trường bắt buộc 'category'");
-        assertThat(content).doesNotContain("Thiếu trường bắt buộc 'category'");
-    }
 }

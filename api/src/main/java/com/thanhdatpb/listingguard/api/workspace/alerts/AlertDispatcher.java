@@ -316,7 +316,7 @@ public class AlertDispatcher {
                 List<GroupLine> groupLines = plan.groups.stream().map(g -> {
                     List<OpenAlert> members = inGroup.getOrDefault(g.id(), List.of());
                     return new GroupLine(members.isEmpty() ? "" : members.get(0).projectName(), g.markLabel(), members.size(), base.isEmpty() ? ""
-                            : base + "/console/workspace?project=" + g.projectId() + "&q=" + URLEncoder.encode(g.markLabel(), StandardCharsets.UTF_8));
+                            : base + "/app/listings?tab=ALL&project=" + g.projectId() + "&q=" + URLEncoder.encode(g.markLabel(), StandardCharsets.UTF_8));
                 }).toList();
                 List<Line> lines = plan.lines.stream().map(a -> line(a, id, people, texts, base)).toList();
                 List<Line> reminders = plan.reminders.stream().map(a -> line(a, id, people, Map.of(), base)).toList();
@@ -324,7 +324,7 @@ public class AlertDispatcher {
                 Content content = new Content(summary ? today : null, groupLines, lines, reminders, counts, properties.reminderDays(),
                         properties.overdueDays());
                 Mail mail = ProjectAlertMail.compose(messages, locale, content, email.maxRows(),
-                        base.isEmpty() ? "" : base + "/console/workspace/audit");
+                        base.isEmpty() ? "" : base + "/app/projects/audit");
                 try {
                     sender.send(plan.person.getEmail(), mail.subject(), mail.body());
                 } catch (RuntimeException e) {
@@ -376,7 +376,7 @@ public class AlertDispatcher {
         return new Line(reader.equals(responsible), a.projectName(), seller == null ? null : seller.getEmail(), a.sku(), a.accountName(), alert.phrase(),
                 alert.markLabel(), alert.subjectKind(), alert.level(), alert.urgency(),
                 AlertExcerpt.of(text, alert.spanStart(), alert.spanEnd(), email.excerptChars()), a.falsePositiveAsked(),
-                base.isEmpty() ? "" : base + "/console/workspace/listings/" + alert.listingId());
+                base.isEmpty() ? "" : base + "/app/listings/" + alert.listingId());
     }
 
     /** The owner's summary: one row for each project with something new or overdue, counts only. */
@@ -398,7 +398,7 @@ public class AlertDispatcher {
         List<ProjectCount> counts = new ArrayList<>();
         names.entrySet().stream().sorted(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER)).forEach(entry -> {
             int[] n = numbers.get(entry.getKey());
-            counts.add(new ProjectCount(entry.getValue(), n[0], n[1], n[2], base.isEmpty() ? "" : base + "/console/workspace?project=" + entry.getKey()));
+            counts.add(new ProjectCount(entry.getValue(), n[0], n[1], n[2], base.isEmpty() ? "" : base + "/app/listings?tab=ALL&project=" + entry.getKey()));
         });
         return counts;
     }

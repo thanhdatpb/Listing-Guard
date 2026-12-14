@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
-import com.thanhdatpb.listingguard.api.console.ConsoleHomeService;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import java.time.LocalDate;
@@ -50,7 +49,6 @@ class DemoWorkspaceIntegrationTest {
     @Autowired DemoWorkspaceCommands demo;
     @Autowired ClientProvisioning provisioning;
     @Autowired JdbcTemplate jdbc;
-    @Autowired ConsoleHomeService home;
     @Autowired MockMvc mvc;
     @Autowired TrademarkCatalogRuntime catalog;
 
@@ -80,27 +78,6 @@ class DemoWorkspaceIntegrationTest {
         assertThat(count("phrase_screening_run", demoId)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT sum(rechecked) FROM seller_pilot_daily WHERE client_id = ?", Long.class, demoId))
                 .isPositive();
-        LocalDate monday = home.home(demoId).weekFrom();
-        assertThat(home.home(demoId).empty()).isFalse();
-        assertThat(home.home(realId).empty()).isTrue();
-        assertThat(home.home(demoId).checked()).isEqualTo(jdbc.queryForObject("""
-                SELECT count(*) FROM listing_check WHERE client_id = ? AND created_at >= ?
-                """, Long.class, demoId, monday.atStartOfDay().atOffset(ZoneOffset.UTC)));
-
-        var user = new ConsoleUser(EMAIL, demoId);
-        for (String path : List.of("/console/", "/console/stats", "/console/stats/pilot", "/console/history",
-                "/console/reaudit", "/console/watchlist", "/console/api-keys")) {
-            mvc.perform(get(path).with(signedIn(user)).param("lang", "vi"))
-                    .andExpect(status().isOk()).andExpect(content().string(containsString("DỮ LIỆU DEMO")));
-        }
-        mvc.perform(get("/console/api-keys").with(signedIn(user)).param("lang", "en"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("DEMO DATA")))
-                .andExpect(content().string(not(containsString("id=\"create-form\""))));
-        mvc.perform(post("/console/api-keys").with(signedIn(user)).with(csrf()).param("label", "demo"))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/console/").with(signedIn(new ConsoleUser(realEmail, realId))))
-                .andExpect(status().isOk()).andExpect(content().string(not(containsString("id=\"demo-banner\""))));
-
         var dates = jdbc.queryForList("""
                 SELECT check_day, checked, high, medium, low, rechecked FROM seller_pilot_daily
                 WHERE client_id = ? ORDER BY check_day, marketplace_code

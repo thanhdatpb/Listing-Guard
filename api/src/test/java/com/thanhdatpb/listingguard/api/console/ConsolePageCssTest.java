@@ -120,18 +120,4 @@ class ConsolePageCssTest {
         }
     }
 
-    @Test
-    void noPageLoadsASheetThatWasRetired() throws IOException {
-        Path templates = Path.of("src/main/resources/templates/console");
-        try (Stream<Path> files = Files.list(templates)) {
-            for (Path page : files.filter(path -> path.getFileName().toString().endsWith(".html")).sorted().toList()) {
-                assertThat(BrandTokens.read(page)).as(page.getFileName().toString()).doesNotContain("/console/rewrite.css")
-                        .doesNotContain("/console/console.css").doesNotContain("/console/watchlist.css");
-            }
-        }
-        assertThat(Files.exists(CONSOLE.resolve("console.css"))).as("console.css has no page left").isFalse();
-        assertThat(Files.exists(CONSOLE.resolve("watchlist.css"))).as("watchlist.css has no page left").isFalse();
-        assertThat(BrandTokens.read(templates.resolve("bulk.html"))).doesNotContain("/console/editor.css");
-        assertThat(BrandTokens.read(templates.resolve("reaudit.html"))).doesNotContain("/console/bulk.css");
-    }
 }

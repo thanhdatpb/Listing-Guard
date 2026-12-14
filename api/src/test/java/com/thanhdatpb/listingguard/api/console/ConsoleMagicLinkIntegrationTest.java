@@ -127,12 +127,6 @@ class ConsoleMagicLinkIntegrationTest {
         String normalizedEmail = email.toLowerCase(java.util.Locale.ROOT);
         UUID clientId = jdbc.queryForObject("SELECT client_id FROM account WHERE email = ?", UUID.class, normalizedEmail);
         assertThat(jdbc.queryForObject("SELECT plan_code FROM client WHERE id = ?", String.class, clientId)).isEqualTo("FREE");
-        mvc.perform(get("/console").session(authenticatedSession))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(normalizedEmail)))
-                // the client the sign-in made up is an identifier, not a name: the page never shows it
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.matchesRegex("(?s).*web-[0-9a-f]{24}.*"))));
-
         assertThat(words(mvc.perform(post("/login").with(csrf()).param("email", email))
                 .andExpect(status().isOk()).andReturn())).contains(sent(email));
 

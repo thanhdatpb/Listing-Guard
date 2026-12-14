@@ -1,12 +1,9 @@
 package com.thanhdatpb.listingguard.api.rewrite;
 
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.checkPost;
-import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.etsyForm;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static com.thanhdatpb.listingguard.api.plan.PlanTestSupport.newClient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,7 +14,6 @@ import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.console.ConsoleTestSupport;
 import com.thanhdatpb.listingguard.api.plan.PlanCode;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkReadyTestConfig;
-import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,16 +52,6 @@ class RewriteOffIntegrationTest {
         assertThat(context.getBeansOfType(ListingRewriter.class)).isEmpty();
         assertThat(context.getBeansOfType(RewriteRunStore.class)).isEmpty();
         assertThat(context.getBeansOfType(ListingEvaluator.class)).isEmpty();
-        assertThat(context.getBeansOfType(com.thanhdatpb.listingguard.api.console.editor.ConsoleRewriteController.class)).isEmpty();
-    }
-
-    @Test
-    void theEditorOfAListingWithAnErrorHasNoButtonAndNoScriptOfTheFeature() throws Exception {
-        String page = mvc.perform(checkPost(seller(), etsyForm(TOO_LONG))).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
-
-        assertThat(page).contains("title_length");
-        assertThat(page).doesNotContain("/console/rewrite").doesNotContain("id=\"rewrite\"").doesNotContain("rewrite.js");
     }
 
     @Test
@@ -82,11 +68,4 @@ class RewriteOffIntegrationTest {
         assertThat(llm.requests()).isEmpty();
     }
 
-    @Test
-    void theStatisticsPageHasNoSectionForIt() throws Exception {
-        String page = mvc.perform(get("/console/stats").with(signedIn(seller()))).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
-
-        assertThat(page).doesNotContain("stats-rewrite");
-    }
 }
