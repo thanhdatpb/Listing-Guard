@@ -5,12 +5,9 @@ import com.thanhdatpb.listingguard.api.app.ViewerResolver;
 import com.thanhdatpb.listingguard.api.app.nav.AppMenu;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService;
 import com.thanhdatpb.listingguard.api.app.nav.NavPlaces;
-import com.thanhdatpb.listingguard.api.app.web.AppWebBanner;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.servlet.support.RequestContextUtils;
@@ -27,12 +24,9 @@ public class AppNavAdvice {
     private final ViewerResolver viewers;
     private final AppNavService nav;
 
-    private final ObjectProvider<AppWebBanner> web;
-
-    public AppNavAdvice(ViewerResolver viewers, AppNavService nav, ObjectProvider<AppWebBanner> web) {
+    public AppNavAdvice(ViewerResolver viewers, AppNavService nav) {
         this.viewers = viewers;
         this.nav = nav;
-        this.web = web;
     }
 
     @ModelAttribute("appShell")
@@ -41,16 +35,14 @@ public class AppNavAdvice {
     }
 
     @ModelAttribute("appMenu")
-    public AppMenu appMenu(HttpServletRequest request, Model model) {
+    public AppMenu appMenu(HttpServletRequest request) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof ConsoleUser user)) {
             return null;
         }
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return viewers.of(user, RequestContextUtils.getLocale(request)).map(viewer -> {
-            var menu = new AppMenu(nav.of(viewer, AppNavService.NavQuery.of(request.getParameter("project"))), NavPlaces.section(path));
-            web.ifAvailable(banner -> model.addAttribute("appWebLink", banner.link(request, menu)));
-            return menu;
-        }).orElse(null);
+        return viewers.of(user, RequestContextUtils.getLocale(request))
+                .map(viewer -> new AppMenu(nav.of(viewer, AppNavService.NavQuery.of(request.getParameter("project"))), NavPlaces.section(path)))
+                .orElse(null);
     }
 }

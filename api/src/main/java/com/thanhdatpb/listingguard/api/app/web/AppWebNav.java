@@ -18,7 +18,6 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRo
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewStore;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +25,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.MessageSource;
 import org.springframework.core.env.Environment;
@@ -41,7 +39,7 @@ import org.springframework.stereotype.Service;
 @AppWebEnabled
 public class AppWebNav {
 
-    public record Link(Coded item, String href, String classicHref) {
+    public record Link(Coded item, String href) {
     }
 
     public record Group(Coded item, List<Link> tabs, List<Long> counts) {
@@ -110,12 +108,12 @@ public class AppWebNav {
                 : view.viewer().projects().stream().filter(p -> p.id().toString().equals(project)).map(MeView.Project::role)
                 .filter(Objects::nonNull).map(role -> messages.getMessage("app.web.role." + role.code().toLowerCase(Locale.ROOT), null, viewer.locale()))
                 .findFirst().orElseGet(() -> roleLabel(viewer, view));
-        var flags = Arrays.stream(AppWebRoutes.values()).collect(Collectors.toMap(AppWebRoutes::code, route -> route.enabled(environment)));
+        Map<String, Boolean> flags = new java.util.HashMap<>();
         flags.put("PREVIEW_STUDIO", false);
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
         // The notices of the review are for whoever sends as much as for whoever reviews: no tab of a role leads there, the personal menu does.
         ReviewConsole reviewing = review.getIfAvailable();
-        flags.put("NOTIFICATIONS", reviewing != null && AppWebRoutes.REVIEW.enabled(environment) && reviewing.anyRequired(viewer.actor()));
+        flags.put("NOTIFICATIONS", reviewing != null && reviewing.anyRequired(viewer.actor()));
         var names = clients.consoleNames(viewer.clientId(), viewer.email());
         String clientDisplayName = names.map(ClientRepository.ConsoleNames::getClientName).orElse("");
         String displayName = names.map(ClientRepository.ConsoleNames::getAccountName).filter(name -> !name.isBlank()).orElse("");
@@ -213,29 +211,23 @@ public class AppWebNav {
         return null;
     }
 
-    /** The alerts by mark when the screen is built and on; else the listings with a new trademark finding, as before (ADR-086). */
+    /** The alerts by mark (ADR-086). */
     private Link trademark(Viewer viewer, String project) {
-        String classic = scoped("/console/workspace?check=NEW_RISK", project);
         String label = messages.getMessage("app.nav.trademark", null, viewer.locale());
-        TrademarkScreen screen = trademarks.getIfAvailable();
-        boolean own = screen != null && screen.enabled() && AppWebRoutes.TRADEMARK.enabled(environment);
-        String href = own ? AppWebRoutes.TRADEMARK.path() + ("all".equals(project) ? "" : "?project=" + project) : classic;
-        return new Link(new Coded(TRADEMARK, label), href, classic);
+        String href = AppWebRoutes.TRADEMARK.path() + ("all".equals(project) ? "" : "?project=" + project);
+        return new Link(new Coded(TRADEMARK, label), href);
     }
 
-    /** "Kiểm nhanh" (ADR-086) when its screen is on; the phrase screening of the console otherwise, under its old name. */
+    /** "Kiểm nhanh" (ADR-086). */
     private Link quickCheck(Viewer viewer) {
-        boolean own = AppWebRoutes.CHECK.enabled(environment);
-        String classic = ScreenId.PHRASES.path();
-        String label = messages.getMessage(own ? "app.nav.quickcheck" : "app.nav.keywordcheck", null, viewer.locale());
-        return new Link(new Coded(PHRASES, label), own ? AppWebRoutes.CHECK.path() : classic, classic);
+        String label = messages.getMessage("app.nav.quickcheck", null, viewer.locale());
+        return new Link(new Coded(PHRASES, label), AppWebRoutes.CHECK.path());
     }
 
-    /** The report of the company is a page of "Tổng quan" (ADR-084) when that screen is on; the console report otherwise. */
+    /** The report of the company is a page of "Tổng quan" (ADR-084). */
     private Link report(Viewer viewer, String code) {
-        String classic = ScreenId.REPORT.path();
-        String href = AppWebRoutes.OVERVIEW.enabled(environment) ? AppWebRoutes.OVERVIEW.path() + "/report" : classic;
-        return new Link(new Coded(code, messages.getMessage("app.nav.companyreports", null, viewer.locale())), href, classic);
+        return new Link(new Coded(code, messages.getMessage("app.nav.companyreports", null, viewer.locale())),
+                AppWebRoutes.OVERVIEW.path() + "/report");
     }
 
     private Link link(Viewer viewer, AppNav.Tab tab, String project, String key) {
@@ -252,9 +244,9 @@ public class AppWebNav {
             case "ACCOUNTS" -> "/accounts";
             default -> null;
         };
-        String href = route != null && route.enabled(environment) ? route.path() + scope
-                : page != null && AppWebRoutes.PROJECTS.enabled(environment) ? AppWebRoutes.PROJECTS.path() + page + scope : tab.href();
-        return new Link(new Coded(tab.item().code(), messages.getMessage(key, null, tab.item().label(), viewer.locale())), href, tab.href());
+        String href = route != null ? route.path() + scope
+                : page != null ? AppWebRoutes.PROJECTS.path() + page + scope : tab.href();
+        return new Link(new Coded(tab.item().code(), messages.getMessage(key, null, tab.item().label(), viewer.locale())), href);
     }
 
     private List<Long> counts(Viewer viewer, String entry, MeView view) {
@@ -265,7 +257,7 @@ public class AppWebNav {
                 counts.add(open);
             }
         } else if (TRADEMARK.equals(entry)) {
-            Long now = with(trademarks, screen -> screen.enabled() ? (long) screen.fixNowCount(viewer) : null);
+            Long now = with(trademarks, screen -> (long) screen.fixNowCount(viewer));
             if (now != null) {
                 counts.add(now);
             }
@@ -281,13 +273,13 @@ public class AppWebNav {
             AppWebRoutes route = AppWebRoutes.forScreen(tab.item().code());
             String href = tab.href();
             Coded item = label(viewer, tab.item());
-            if (route != null && route.enabled(environment)) {
+            if (route != null) {
                 href = route.path() + ("all".equals(project) ? "" : "?project=" + project);
-            } else if (AppWebRoutes.PROJECTS.enabled(environment) && SETTINGS_PAGES.containsKey(tab.item().code())) {
+            } else if (SETTINGS_PAGES.containsKey(tab.item().code())) {
                 // the watchlist, the background audit and the API keys are pages of "Cài đặt"; each has its own scope, so the menu's project is not put on them
                 href = AppWebRoutes.PROJECTS.path() + SETTINGS_PAGES.get(tab.item().code());
             }
-            return new Link(item, href, tab.href());
+            return new Link(item, href);
         }).toList();
         List<Long> counts = group.badges().stream().map(badge -> count(viewer, badge)).filter(Objects::nonNull).toList();
         return new Group(label(viewer, group.item()), tabs, counts);

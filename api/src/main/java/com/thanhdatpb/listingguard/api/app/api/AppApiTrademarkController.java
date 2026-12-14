@@ -58,7 +58,7 @@ class AppApiTrademarkController {
 
     private TrademarkScreen screen() {
         TrademarkScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         return screen;

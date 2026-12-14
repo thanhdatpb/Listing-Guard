@@ -119,9 +119,6 @@ class AppApiListingsController {
     }
 
     private Viewer viewer(ConsoleUser user, HttpServletRequest request) {
-        if (!screen.enabled()) {
-            throw missing();
-        }
         Locale locale = RequestContextUtils.getLocale(request);
         return viewers.of(user, locale).orElseThrow(() -> new ErrorResponseException(HttpStatus.FORBIDDEN,
                 Problems.of(HttpStatus.FORBIDDEN, "forbidden", "This account has no access to the console."), null));

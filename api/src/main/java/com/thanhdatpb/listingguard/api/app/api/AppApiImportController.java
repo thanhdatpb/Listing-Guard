@@ -111,7 +111,7 @@ class AppApiImportController {
     private <T> ResponseEntity<AppResponse<T>> step(ConsoleUser user, HttpServletRequest request, String mode,
                                                     BiFunction<ImportScreen, Viewer, T> work) {
         ImportScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         Viewer viewer = support.viewer(user, request);

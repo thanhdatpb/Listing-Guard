@@ -9306,9 +9306,6 @@
           },
           "href" : {
             "type" : "string"
-          },
-          "classicHref" : {
-            "type" : "string"
           }
         }
       },

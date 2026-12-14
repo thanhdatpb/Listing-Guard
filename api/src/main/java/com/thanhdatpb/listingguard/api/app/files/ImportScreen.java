@@ -89,11 +89,6 @@ public class ImportScreen {
         this.environment = environment;
     }
 
-    /** The flag of the screen: with it off the page is the one of the console, and so is the answer here. */
-    public boolean enabled() {
-        return AppWebRoutes.IMPORT.enabled(environment);
-    }
-
     private static boolean template(String mode) {
         return TEMPLATE.equals(mode);
     }

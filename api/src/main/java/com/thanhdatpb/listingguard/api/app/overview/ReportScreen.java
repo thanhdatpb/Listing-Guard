@@ -77,10 +77,6 @@ public class ReportScreen {
         this.rewrites = rewrites;
     }
 
-    public boolean enabled() {
-        return AppWebRoutes.OVERVIEW.enabled(environment);
-    }
-
     /** The file of the statistics for a period; {@code ok} is false when the period was refused and the body then says why, as text. */
     public record Download(boolean ok, String name, byte[] body) {
     }

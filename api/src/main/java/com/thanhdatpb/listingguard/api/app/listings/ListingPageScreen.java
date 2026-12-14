@@ -254,11 +254,11 @@ public class ListingPageScreen {
     }
 
     private String changesAddress() {
-        return AppWebRoutes.EXPORT.enabled(environment) ? AppWebRoutes.EXPORT.path() + "/changes" : "/console/workspace/changes";
+        return AppWebRoutes.EXPORT.path() + "/changes";
     }
 
     private String exportAddress() {
-        return AppWebRoutes.EXPORT.enabled(environment) ? AppWebRoutes.EXPORT.path() + "/sets" : "/console/workspace/families/export";
+        return AppWebRoutes.EXPORT.path() + "/sets";
     }
 
     // ------------------------------------------------------------------ what the checks say

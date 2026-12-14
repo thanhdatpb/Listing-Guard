@@ -94,8 +94,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                             .with(signedIn(user(entry.getKey()))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.nav.groups[*].item.code", org.hamcrest.Matchers.hasItem(entry.getValue())))
-                    .andExpect(jsonPath("$.nav.project").value(ALPHA.toString()))
-                    .andExpect(jsonPath("$.nav.screens.IMPORT").value(false)).andReturn());
+                    .andExpect(jsonPath("$.nav.project").value(ALPHA.toString())).andReturn());
             assertThat(frame.count()).as(entry.getKey() + "\n" + frame.describe()).isBetween(1, 15);
             assertThat(frame.result().getResponse().getContentAsByteArray()).hasSizeLessThan(150_000);
         }

@@ -9,7 +9,6 @@ import { Search } from './Search';
 import { Skeleton } from './ui/Skeleton';
 
 const StyleGuide = lazy(() => import('./screens/styleguide'));
-const Waiting = lazy(() => import('./screens/waiting'));
 const Listings = lazy(() => import('./screens/listings'));
 const ListingScreen = lazy(() => import('./screens/listing'));
 const ListingCustomize = lazy(() => import('./screens/listing/customize'));
@@ -146,7 +145,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const Screen = pathname in SCREENS ? SCREENS[pathname as keyof typeof SCREENS] : null;
   // "Duyệt" is open to whoever may review, with or without a tab for it, and the notices have no tab: the server refuses who may not read them
   const set = /^\/review\/([^/]+)$/.exec(pathname)?.[1];
-  const reviewing = !!nav.screens?.REVIEW && (pathname === '/review' || !!set);
+  const reviewing = (pathname === '/review' || !!set);
   const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
   // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
   const listing = screen && /^\/listings\/(?!new$|clone$|bulk-fix$)([^/]+)$/.exec(pathname)?.[1];
@@ -260,7 +259,6 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               <Route path="/listings/bulk-fix/runs/:id" element={<BulkFixRun key={pathname} t={t} csrf={frame.csrfToken} />} />
             </Routes>}
             {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {!Screen && !reviewing && !listing && !children && !making && !fixing && screen?.classicHref && <Waiting title={screen.item?.label ?? ''} classicHref={screen.classicHref} t={t} />}
             {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
             {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
           </Suspense>

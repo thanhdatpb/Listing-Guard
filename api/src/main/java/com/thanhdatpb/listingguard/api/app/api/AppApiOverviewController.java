@@ -44,7 +44,7 @@ class AppApiOverviewController {
                                                              @RequestParam(required = false) String project,
                                                              @RequestParam(required = false) String days) {
         OverviewScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         Viewer viewer = support.viewer(user, request);
@@ -56,9 +56,6 @@ class AppApiOverviewController {
     ResponseEntity<AppResponse<OverviewViews.Report>> overviewReport(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                      @RequestParam(required = false) String from, @RequestParam(required = false) String to,
                                                                      @RequestParam(required = false) String marketplace) {
-        if (!reports.enabled()) {
-            throw support.missing();
-        }
         Viewer viewer = support.viewer(user, request);
         return support.ok(reports.read(viewer, from, to, marketplace).orElseThrow(support::missing), request);
     }
@@ -68,9 +65,6 @@ class AppApiOverviewController {
     ResponseEntity<AppResponse<OverviewViews.Report>> overviewVerdicts(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                        @RequestParam(required = false) String from, @RequestParam(required = false) String to,
                                                                        @RequestParam(required = false) String marketplace) {
-        if (!reports.enabled()) {
-            throw support.missing();
-        }
         Viewer viewer = support.viewer(user, request);
         return support.ok(reports.readVerdicts(viewer, from, to, marketplace).orElseThrow(support::missing), request);
     }
@@ -80,9 +74,6 @@ class AppApiOverviewController {
     ResponseEntity<byte[]> overviewReportCsv(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                              @RequestParam(required = false) String from, @RequestParam(required = false) String to,
                                              @RequestParam(required = false) String marketplace) {
-        if (!reports.enabled()) {
-            throw support.missing();
-        }
         Viewer viewer = support.viewer(user, request);
         ReportScreen.Download file = reports.csv(viewer, from, to, marketplace).orElseThrow(support::missing);
         if (!file.ok()) {

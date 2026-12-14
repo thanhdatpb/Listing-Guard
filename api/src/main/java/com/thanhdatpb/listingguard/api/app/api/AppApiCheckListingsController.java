@@ -52,20 +52,14 @@ class AppApiCheckListingsController {
 
     private final AppApiSupport support;
     private final ObjectProvider<ListingCheckScreen> screens;
-    private final boolean flag;
 
-    AppApiCheckListingsController(AppApiSupport support, ObjectProvider<ListingCheckScreen> screens,
-                                  @Value("${listing-guard.app.quick-check.enabled:false}") boolean flag) {
+    AppApiCheckListingsController(AppApiSupport support, ObjectProvider<ListingCheckScreen> screens) {
         this.support = support;
         this.screens = screens;
-        this.flag = flag;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<Context>> context(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
-        if (!flag) {
-            throw support.missing();
-        }
         Viewer viewer = support.viewer(user, request);
         ListingCheckScreen screen = screen();
         return support.ok(refusing(() -> screen.context(viewer)), request);
@@ -149,18 +143,12 @@ class AppApiCheckListingsController {
     }
 
     private Viewer viewer(ConsoleUser user, HttpServletRequest request) {
-        if (!flag) {
-            throw support.missing();
-        }
         return support.viewer(user, request);
     }
 
     private ListingCheckScreen screen() {
-        if (!flag) {
-            throw support.missing();
-        }
         ListingCheckScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         return screen;

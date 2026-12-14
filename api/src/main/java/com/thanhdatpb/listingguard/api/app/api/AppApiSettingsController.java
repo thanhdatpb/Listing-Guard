@@ -108,7 +108,7 @@ class AppApiSettingsController {
 
     private SettingsScreen screen() {
         SettingsScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         return screen;

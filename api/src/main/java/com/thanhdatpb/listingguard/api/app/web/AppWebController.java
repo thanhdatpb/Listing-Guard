@@ -3,7 +3,6 @@ package com.thanhdatpb.listingguard.api.app.web;
 import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.ViewerResolver;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
-import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -65,12 +64,6 @@ class AppWebController {
             // the old name of the keyword check: its tab in "Kiểm nhanh" (ADR-086)
             String query = request.getQueryString();
             return "redirect:/app/check/keywords" + (query == null ? "" : "?" + query);
-        }
-        var route = AppWebRoutes.forPath(path);
-        if (route != null && !route.enabled(environment)) {
-            var project = NavQuery.of(request.getParameter("project")).project();
-            String classic = route.classicPath();
-            return "redirect:" + classic + (project == null ? "" : (classic.contains("?") ? "&" : "?") + "project=" + project);
         }
         response.setHeader("Cache-Control", "no-cache");
         response.setHeader("Content-Security-Policy", POLICY);

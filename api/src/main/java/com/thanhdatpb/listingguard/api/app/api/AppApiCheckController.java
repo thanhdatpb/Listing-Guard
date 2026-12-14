@@ -59,22 +59,15 @@ class AppApiCheckController {
 
     private final AppApiSupport support;
     private final ObjectProvider<KeywordCheckScreen> screens;
-    private final boolean flag;
 
-    AppApiCheckController(AppApiSupport support, ObjectProvider<KeywordCheckScreen> screens,
-            @Value("${listing-guard.app.quick-check.enabled:false}") boolean flag) {
+    AppApiCheckController(AppApiSupport support, ObjectProvider<KeywordCheckScreen> screens) {
         this.support = support;
         this.screens = screens;
-        this.flag = flag;
-    }
-
-    private boolean flag() {
-        return flag;
     }
 
     private KeywordCheckScreen screen() {
         KeywordCheckScreen screen = screens.getIfAvailable();
-        if (screen == null || !screen.enabled()) {
+        if (screen == null) {
             throw support.missing();
         }
         return screen;
@@ -82,9 +75,6 @@ class AppApiCheckController {
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<KeywordCheckView.Context>> context(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
-        if (!flag()) {
-            throw support.missing();
-        }
         Viewer viewer = support.viewer(user, request);
         KeywordCheckScreen screen = screens.getIfAvailable();
         return support.ok(screen == null ? new KeywordCheckView.Context("DISABLED", 0, List.of(), "", List.of(), "", "/app-api/check/keywords")

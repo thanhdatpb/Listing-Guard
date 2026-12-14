@@ -88,10 +88,6 @@ public class SettingsScreen {
         this.skuPatterns = skuPatterns;
     }
 
-    public boolean enabled() {
-        return AppWebRoutes.PROJECTS.enabled(environment);
-    }
-
     // ------------------------------------------------------------------ the pages
 
     /** The projects of the client and the form that makes one. Empty: this person may not open the page. */

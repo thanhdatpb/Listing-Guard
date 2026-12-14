@@ -3630,7 +3630,6 @@ export interface components {
         Link: {
             item: components["schemas"]["Coded"];
             href: string;
-            classicHref: string;
         };
         Nav: {
             home: string;

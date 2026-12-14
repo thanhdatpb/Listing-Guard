@@ -83,11 +83,6 @@ public class ExportScreen {
         this.sets = sets;
     }
 
-    /** The flag of the screen: with it off the page is the one of the console, and so is the answer here. */
-    public boolean enabled() {
-        return AppWebRoutes.EXPORT.enabled(environment);
-    }
-
     public Optional<ExportViews.Form> form(Actor actor, UUID accountId, String status) {
         SellerAccount selected = null;
         if (accountId != null) {
