@@ -107,7 +107,9 @@ class ConsoleCssLayersTest {
             String text = BrandTokens.read(Path.of("src/main/resources/static/console").resolve(file));
             expected.append(text).append(text.endsWith("\n") ? "" : "\n");
         }
-        assertThat(new String(ConsoleStyleBundle.read(), StandardCharsets.UTF_8)).isEqualTo(expected.toString());
+        // the served bundle keeps the bytes of the checkout; normalize line endings so the test is the same on a CRLF and an LF checkout
+        String actual = new String(ConsoleStyleBundle.read(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        assertThat(actual).isEqualTo(expected.toString());
     }
 
     @Test
