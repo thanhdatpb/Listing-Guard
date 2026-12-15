@@ -13,8 +13,9 @@ import org.apache.commons.codec.language.DoubleMetaphone;
  *   <li>Double Metaphone equal (primary or alternate on either side), max code length 8. The blended
  *       score of the design note is not used: it fails its own examples.</li>
  *   <li>Edit distance on the visual skeleton ({@code ph -> f}, {@code ck -> k}, {@code x -> ks},
- *       {@code qu -> kw}) at most {@code max(2, len(mark) / 3)}. The phonetic rewrites {@code z -> s} and
- *       {@code v -> f} are deliberately absent: they belong to Double Metaphone, not to the skeleton.</li>
+ *       {@code qu -> kw}) at most {@code max(2, len(mark token) / 3)}. The phonetic rewrites
+ *       {@code z -> s} and {@code v -> f} are deliberately absent: they belong to Double Metaphone, not
+ *       to the skeleton.</li>
  *   <li>The listing token is not a common English word ({@link CommonWordFilter}). This is what rejects
  *       Love/Live and Bland/Blend.</li>
  *   <li>The mark is at least four characters long. A three-letter mark ("AIR") is exact or leetspeak
@@ -56,7 +57,8 @@ public final class SoundAlikeMatcher {
      * Whether the listing token is a sound-alike of a mark token when the whole mark is
      * {@code markLength} characters long (spaces excluded). The minimum length is a rule about the mark,
      * not about one of its tokens: a three-letter token inside "KESTREL AIR" can be a sound-alike
-     * ("aur"), while a three-letter mark ("AIR") cannot.
+     * ("aur"), while a three-letter mark ("AIR") cannot. The skeleton budget still uses the mark token's
+     * own length.
      */
     public boolean isSoundAlike(String listingToken, String markToken, int markLength) {
         if (listingToken == null || markToken == null) {
@@ -73,7 +75,7 @@ public final class SoundAlikeMatcher {
         if (!metaphoneEqual(token, mark)) {
             return false;
         }
-        int budget = Math.max(2, markLength / 3);
+        int budget = Math.max(2, mark.length() / 3);
         return distance(skeleton(token), skeleton(mark)) <= budget;
     }
 
