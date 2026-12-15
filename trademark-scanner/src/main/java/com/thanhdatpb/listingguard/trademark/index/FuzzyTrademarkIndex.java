@@ -11,77 +11,96 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.zip.CRC32C;
+
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 /**
- * Immutable fuzzy trademark index with weekly delta overlay.
- * 
- * Structure:
- * - KeyArena: all token strings
- * - OpenAddressingIntMap: exact token lookup (hash -> tokenId)
- * - CSRPostings: tokenId -> recordIds (exact match)
- * - SymmetricDeleteFuzzy: fuzzy token index (deletes of tokens)
- * - DeltaOverlay: weekly updates (fastutil maps + tombstones)
- * 
- * Immutable base + weekly delta overlay, atomic swap on rebuild.
- * Snapshot: binary file with magic, version, import_id, CRC32C.
+ * Immutable fuzzy trademark index with weekly delta overlay (ADR-095, Step 3).
+ *
+ * <p>Structure (in-memory-index-design.v1.md):
+ * <ul>
+ *   <li>KeyArena: all keys - single-token keys first (tokenIds {@code 0..numTokens-1}), then multi-token
+ *       phrase keys, stored as UTF-8 in one byte array.</li>
+ *   <li>OpenAddressingIntMap: exact key lookup (FNV-1a hash -> keyIds; collisions verified by arena bytes).</li>
+ *   <li>CSRPostings: keyId -> sorted recordIds.</li>
+ *   <li>SymmetricDeleteFuzzy: fuzzy token index over the single-token keys only, with real
+ *       Damerau-Levenshtein verification.</li>
+ *   <li>DeltaOverlay: weekly updates by import_id (fastutil maps + tombstones).</li>
+ * </ul>
+ *
+ * <p>Immutable base + weekly delta overlay; queries are base + overlay - tombstones. Rebuild the base and
+ * swap the snapshot off-peak after each weekly import. The snapshot file has a magic, a format version,
+ * the data version (last import_id) and a CRC32C over the payload.
  */
 public final class FuzzyTrademarkIndex {
 
-    private final KeyArena tokenArena;
-    private final OpenAddressingIntMap exactMap;      // token hash -> tokenId
-    private final CSRPostings exactPostings;          // tokenId -> recordIds (exact match)
-    private final SymmetricDeleteFuzzy fuzzyIndex;    // fuzzy token index
+    private static final int SNAPSHOT_MAGIC = 0x4C475449; // "LGTI"
+    private static final int SNAPSHOT_FORMAT_VERSION = 2;
+
+    private final KeyArena keyArena;
+    private final OpenAddressingIntMap exactMap;      // key hash -> keyIds
+    private final CSRPostings exactPostings;          // keyId -> recordIds (exact match)
+    private final SymmetricDeleteFuzzy fuzzyIndex;    // fuzzy token index (token keys only)
     private final int numRecords;
-    private final int numTokens;
+    private final int numTokens;                      // keys 0..numTokens-1 are single tokens
+    private final int numKeys;                        // tokens + phrase keys
     private final long importId;
     private final int version;
 
-    public FuzzyTrademarkIndex(KeyArena tokenArena, OpenAddressingIntMap exactMap,
+    public FuzzyTrademarkIndex(KeyArena keyArena, OpenAddressingIntMap exactMap,
                                 CSRPostings exactPostings, SymmetricDeleteFuzzy fuzzyIndex,
                                 int numRecords, int numTokens, long importId, int version) {
-        this.tokenArena = tokenArena;
+        this.keyArena = keyArena;
         this.exactMap = exactMap;
         this.exactPostings = exactPostings;
         this.fuzzyIndex = fuzzyIndex;
         this.numRecords = numRecords;
         this.numTokens = numTokens;
+        this.numKeys = keyArena.size();
         this.importId = importId;
         this.version = version;
     }
 
-    public KeyArena tokenArena() { return tokenArena; }
+    public KeyArena keyArena() { return keyArena; }
     public OpenAddressingIntMap exactMap() { return exactMap; }
     public CSRPostings exactPostings() { return exactPostings; }
     public SymmetricDeleteFuzzy fuzzyIndex() { return fuzzyIndex; }
     public int numRecords() { return numRecords; }
     public int numTokens() { return numTokens; }
+    public int numKeys() { return numKeys; }
     public long importId() { return importId; }
     public int version() { return version; }
 
     /**
-     * Exact token lookup: returns recordIds for exact token match.
+     * Exact key lookup: the recordIds of every mark whose token or phrase key equals this key.
+     * The query is lowercased first; keys are stored lowercase.
      */
-    public int[] exactLookup(String token) {
-        if (token == null || exactMap == null || tokenArena == null || exactPostings == null) {
+    public int[] exactLookup(String key) {
+        if (key == null || exactMap == null || keyArena == null || exactPostings == null) {
             return new int[0];
         }
-        String normalized = token.toLowerCase(Locale.ROOT);
-        int hash = OpenAddressingIntMap.fnv1a(normalized.getBytes(StandardCharsets.UTF_8));
-        int tokenId = exactMap.getKeyId(hash);
-        if (tokenId >= 0) {
-            // Verify the token matches (hash collision check)
-            String actual = tokenArena.getKey(tokenId);
-            if (actual.equalsIgnoreCase(normalized)) {
-                return exactPostings.getPostings(tokenId);
+        byte[] utf8 = key.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        int hash = OpenAddressingIntMap.fnv1a(utf8);
+        for (int keyId : exactMap.getAllKeyIds(hash)) {
+            if (keyArena.keyEquals(keyId, utf8)) {
+                return exactPostings.getPostings(keyId);
             }
         }
         return new int[0];
     }
 
     /**
-     * Fuzzy token lookup: returns tokenIds within edit distance.
+     * Fuzzy token lookup: the token keyIds within the length-adaptive Damerau-Levenshtein distance
+     * (&le;4 exact, 5-8 d=1, &ge;9 d=2) of the query token.
      */
     public List<Integer> fuzzyTokenLookup(String token) {
         if (fuzzyIndex == null) {
@@ -90,16 +109,129 @@ public final class FuzzyTrademarkIndex {
         return fuzzyIndex.fuzzyLookup(token);
     }
 
-    // Serialization
+    /**
+     * Exact key lookup over base + delta overlay - tombstones.
+     */
+    public int[] exactLookup(String key, DeltaOverlay delta) {
+        int[] base = exactLookup(key);
+        if (delta == null) {
+            return base;
+        }
+        IntOpenHashSet result = new IntOpenHashSet();
+        for (int recordId : base) {
+            if (!delta.isTombstoned(recordId)) {
+                result.add(recordId);
+            }
+        }
+        for (int recordId : delta.addedRecordIds(key)) {
+            if (!delta.isTombstoned(recordId)) {
+                result.add(recordId);
+            }
+        }
+        return toSorted(result);
+    }
+
+    /**
+     * Fuzzy token lookup over base + delta overlay - tombstones. The overlay is small (one weekly
+     * import), so its added tokens are scanned directly with the real Damerau-Levenshtein distance.
+     * Overlay token ids continue after the base token ids ({@code numTokens + i}).
+     */
+    public List<Integer> fuzzyTokenLookup(String token, DeltaOverlay delta) {
+        List<Integer> ids = new ArrayList<>(fuzzyTokenLookup(token));
+        if (delta == null) {
+            return ids;
+        }
+        String q = token == null ? "" : token.toLowerCase(Locale.ROOT);
+        int maxDist = SymmetricDeleteFuzzy.maxDistanceForLength(q.length());
+        List<String> added = delta.addedTokens();
+        for (int i = 0; i < added.size(); i++) {
+            if (SymmetricDeleteFuzzy.withinDistance(q, added.get(i), maxDist)) {
+                ids.add(numTokens + i);
+            }
+        }
+        Collections.sort(ids);
+        return ids;
+    }
+
+    /**
+     * The recordIds behind a token id from {@link #fuzzyTokenLookup(String, DeltaOverlay)}:
+     * base postings for base token ids, overlay postings for overlay token ids, minus tombstones.
+     */
+    public int[] postingsFor(int tokenId, DeltaOverlay delta) {
+        if (tokenId < numTokens) {
+            int[] base = exactPostings.getPostings(tokenId);
+            if (delta == null) {
+                return base;
+            }
+            IntOpenHashSet result = new IntOpenHashSet();
+            for (int recordId : base) {
+                if (!delta.isTombstoned(recordId)) {
+                    result.add(recordId);
+                }
+            }
+            return toSorted(result);
+        }
+        if (delta == null) {
+            return new int[0];
+        }
+        return delta.addedRecordIds(delta.addedTokens().get(tokenId - numTokens));
+    }
+
+    /**
+     * The key text of a token id from {@link #fuzzyTokenLookup(String, DeltaOverlay)} (base arena or
+     * overlay token).
+     */
+    public String tokenString(int tokenId, DeltaOverlay delta) {
+        if (tokenId < numTokens) {
+            return keyArena.getKey(tokenId);
+        }
+        if (delta == null) {
+            throw new IndexOutOfBoundsException("token id " + tokenId + " is not in the base index");
+        }
+        return delta.addedTokens().get(tokenId - numTokens);
+    }
+
+    private static int[] toSorted(IntOpenHashSet set) {
+        int[] result = set.toIntArray();
+        Arrays.sort(result);
+        return result;
+    }
+
+    /**
+     * The index keys of one mark: a single-token mark is its token key; a multi-token mark is its
+     * phrase key (the tokens joined by one space, the window form) plus every token key. The index
+     * stays recall-complete; the phrase-only decision (weak-mark rule W1) belongs to the scoring step.
+     */
+    public static List<String> keysForMark(List<String> tokens) {
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        if (tokens.size() == 1) {
+            return List.of(tokens.get(0));
+        }
+        List<String> keys = new ArrayList<>(tokens.size() + 1);
+        keys.add(String.join(" ", tokens));
+        keys.addAll(tokens);
+        return keys;
+    }
+
+    // Serialization ------------------------------------------------------------
+
     public void writeTo(DataOutput out) throws IOException {
         out.writeInt(version);
         out.writeLong(importId);
         out.writeInt(numRecords);
         out.writeInt(numTokens);
-        tokenArena.writeTo(out);
+        out.writeInt(numKeys);
+        keyArena.writeTo(out);
         exactMap.writeTo(out);
         exactPostings.writeTo(out);
-        // TODO: serialize fuzzy index
+        if (fuzzyIndex == null) {
+            out.writeInt(-1);
+        } else {
+            out.writeInt(1);
+            fuzzyIndex.writeTo(out);
+        }
     }
 
     public static FuzzyTrademarkIndex readFrom(DataInput in) throws IOException {
@@ -107,103 +239,253 @@ public final class FuzzyTrademarkIndex {
         long importId = in.readLong();
         int numRecords = in.readInt();
         int numTokens = in.readInt();
-        KeyArena tokenArena = KeyArena.readFrom(in);
+        in.readInt(); // numKeys, kept for format compatibility; the arena carries it
+        KeyArena keyArena = KeyArena.readFrom(in);
         OpenAddressingIntMap exactMap = OpenAddressingIntMap.readFrom(in);
         CSRPostings exactPostings = CSRPostings.readFrom(in);
-        // TODO: read fuzzy index
-        return new FuzzyTrademarkIndex(tokenArena, exactMap, exactPostings, null, numRecords, numTokens, importId, version);
+        int fuzzyMarker = in.readInt();
+        SymmetricDeleteFuzzy fuzzyIndex = fuzzyMarker >= 0 ? SymmetricDeleteFuzzy.readFrom(in, keyArena) : null;
+        return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex,
+                numRecords, numTokens, importId, version);
     }
 
+    /**
+     * Snapshot with magic, format version and CRC32C. Writes to a temp file, then renames atomically.
+     */
     public void writeSnapshot(Path path) throws IOException {
         Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+        java.io.ByteArrayOutputStream payload = new java.io.ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(payload)) {
+            writeTo(out);
+        }
+        CRC32C crc = new CRC32C();
+        byte[] bytes = payload.toByteArray();
+        crc.update(bytes, 0, bytes.length);
         try (var out = Files.newOutputStream(tmp)) {
-            writeTo(new DataOutputStream(new BufferedOutputStream(out)));
+            var buffered = new BufferedOutputStream(out);
+            try (DataOutputStream head = new DataOutputStream(buffered)) {
+                head.writeInt(SNAPSHOT_MAGIC);
+                head.writeInt(SNAPSHOT_FORMAT_VERSION);
+                head.writeLong(crc.getValue());
+                head.writeInt(bytes.length);
+                head.write(bytes);
+                head.flush();
+            }
         }
         Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE);
     }
 
+    /**
+     * Loads a snapshot written by {@link #writeSnapshot(Path)}; fails on a wrong magic, format version
+     * or CRC32C.
+     */
     public static FuzzyTrademarkIndex loadSnapshot(Path path) throws IOException {
         try (var in = Files.newInputStream(path)) {
-            return readFrom(new DataInputStream(in));
+            DataInputStream head = new DataInputStream(new BufferedInputStream(in));
+            int magic = head.readInt();
+            if (magic != SNAPSHOT_MAGIC) {
+                throw new IOException("not a Listing Guard index snapshot: bad magic " + magic);
+            }
+            int formatVersion = head.readInt();
+            if (formatVersion != SNAPSHOT_FORMAT_VERSION) {
+                throw new IOException("index snapshot format version " + formatVersion
+                        + " is not supported (expected " + SNAPSHOT_FORMAT_VERSION + ")");
+            }
+            long expectedCrc = head.readLong();
+            int len = head.readInt();
+            byte[] bytes = new byte[len];
+            head.readFully(bytes);
+            CRC32C crc = new CRC32C();
+            crc.update(bytes, 0, len);
+            if (crc.getValue() != expectedCrc) {
+                throw new IOException("index snapshot CRC32C mismatch: file is corrupt");
+            }
+            return readFrom(new DataInputStream(new java.io.ByteArrayInputStream(bytes)));
         }
     }
 
     /**
-     * Builder for constructing the index from token -> recordId mappings.
+     * Builder for constructing the index from keys and record postings.
+     * Single-token keys ({@link #addToken(String)}) take part in exact and fuzzy lookup; phrase keys
+     * ({@link #addPhraseKey(String)}) only in exact lookup, per the design (fuzzy is on tokens).
      */
     public static class Builder {
         private final Map<String, Integer> tokenToId = new HashMap<>();
-        private final List<int[]> recordPostings = new ArrayList<>();
+        private final Map<String, Integer> phraseToId = new HashMap<>();
+        private int[] postingKeys = new int[64];
+        private int[] postingVals = new int[64];
+        private int postingCount;
+        private int numKeys;
+        private final IntOpenHashSet records = new IntOpenHashSet();
 
         public Builder() {}
 
+        /**
+         * Adds a single-token key and returns its keyId (tokens come first in the arena).
+         */
         public int addToken(String token) {
-            String norm = token.toLowerCase(Locale.ROOT);
+            String norm = token == null ? "" : token.toLowerCase(Locale.ROOT);
             Integer id = tokenToId.get(norm);
             if (id != null) return id;
-            int newId = tokenToId.size();
+            int newId = numKeys++;
             tokenToId.put(norm, newId);
             return newId;
         }
 
-        public void addPosting(int tokenId, int recordId) {
-            while (recordPostings.size() <= tokenId) {
-                recordPostings.add(new int[0]);
+        /**
+         * Adds a multi-token phrase key and returns its keyId (phrase keys follow the tokens).
+         */
+        public int addPhraseKey(String phraseKey) {
+            String norm = phraseKey == null ? "" : phraseKey.toLowerCase(Locale.ROOT);
+            Integer id = phraseToId.get(norm);
+            if (id != null) return id;
+            int newId = numKeys++;
+            phraseToId.put(norm, newId);
+            return newId;
+        }
+
+        /**
+         * Links a keyId (token or phrase) to a recordId.
+         */
+        public void addPosting(int keyId, int recordId) {
+            if (keyId < 0) {
+                throw new IllegalArgumentException("negative keyId");
             }
-            int[] existing = recordPostings.get(tokenId);
-            int[] newArr = Arrays.copyOf(existing, existing.length + 1);
-            newArr[existing.length] = recordId;
-            recordPostings.set(tokenId, newArr);
+            if (postingCount == postingKeys.length) {
+                postingKeys = Arrays.copyOf(postingKeys, postingKeys.length * 2);
+                postingVals = Arrays.copyOf(postingVals, postingVals.length * 2);
+            }
+            postingKeys[postingCount] = keyId;
+            postingVals[postingCount] = recordId;
+            postingCount++;
+            records.add(recordId);
+        }
+
+        /**
+         * Indexes one mark by its normalized tokens, using {@link #keysForMark(List)}.
+         */
+        public void addMark(int recordId, List<String> tokens) {
+            for (String key : keysForMark(tokens)) {
+                int keyId = key.indexOf(' ') < 0 ? addToken(key) : addPhraseKey(key);
+                addPosting(keyId, recordId);
+            }
         }
 
         public FuzzyTrademarkIndex build(long importId) {
             int numTokens = tokenToId.size();
-            String[] idToToken = new String[numTokens];
-            for (Map.Entry<String, Integer> entry : tokenToId.entrySet()) {
-                idToToken[entry.getValue()] = entry.getKey();
+            String[] idToKey = new String[numKeys];
+            for (Map.Entry<String, Integer> e : tokenToId.entrySet()) {
+                idToKey[e.getValue()] = e.getKey();
+            }
+            for (Map.Entry<String, Integer> e : phraseToId.entrySet()) {
+                idToKey[e.getValue()] = e.getKey();
             }
 
-            // Build token arena
             KeyArena.Builder arenaBuilder = new KeyArena.Builder();
-            for (String token : idToToken) {
-                arenaBuilder.addKey(token);
+            for (String key : idToKey) {
+                arenaBuilder.addKey(key);
             }
-            KeyArena tokenArena = arenaBuilder.build();
+            KeyArena keyArena = arenaBuilder.build();
 
-            // Build exact map
-            OpenAddressingIntMap.Builder exactBuilder = new OpenAddressingIntMap.Builder(numTokens);
-            for (Map.Entry<String, Integer> entry : tokenToId.entrySet()) {
-                String token = entry.getKey();
-                int id = entry.getValue();
-                int hash = OpenAddressingIntMap.fnv1a(token.getBytes(StandardCharsets.UTF_8));
-                exactBuilder.put(hash, id);
+            OpenAddressingIntMap.Builder exactBuilder = new OpenAddressingIntMap.Builder(Math.max(1, numKeys));
+            for (int keyId = 0; keyId < numKeys; keyId++) {
+                exactBuilder.put(OpenAddressingIntMap.fnv1a(idToKey[keyId].getBytes(StandardCharsets.UTF_8)), keyId);
             }
             OpenAddressingIntMap exactMap = exactBuilder.build();
 
-            // Build exact postings (CSR)
-            CSRPostings.Builder postingsBuilder = new CSRPostings.Builder(tokenToId.size());
-            for (int tokenId = 0; tokenId < recordPostings.size(); tokenId++) {
-                int[] postings = recordPostings.get(tokenId);
-                if (postings != null) {
-                    for (int recordId : postings) {
-                        postingsBuilder.add(tokenId, recordId);
-                    }
-                }
+            CSRPostings.Builder csr = new CSRPostings.Builder(numKeys);
+            for (int i = 0; i < postingCount; i++) {
+                csr.add(postingKeys[i], postingVals[i]);
             }
-            CSRPostings exactPostings = postingsBuilder.build();
+            CSRPostings exactPostings = csr.build();
 
-            // Build fuzzy index (simplified)
-            SymmetricDeleteFuzzy fuzzyIndex = null; // TODO: build fuzzy index
+            SymmetricDeleteFuzzy fuzzyIndex = SymmetricDeleteFuzzy.build(keyArena, numTokens);
 
-            return new FuzzyTrademarkIndex(
-                new KeyArena(new byte[0], new int[]{0}), // placeholder
-                null, null, null, 0, 0, 0, 1);
+            return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex,
+                    records.size(), numTokens, importId, 1);
         }
     }
 
-    // Delta overlay for weekly updates
-    public static class DeltaOverlay {
-        // TODO: fastutil maps for insertions, deletions, updates
-        // Tombstone bitset for deleted records
+    /**
+     * Weekly delta overlay by import_id (in-memory-index-design.v1.md): fastutil maps for the added
+     * marks plus a tombstone set for the removed and replaced records. Queries combine
+     * base + overlay - tombstones. Not thread-safe; the weekly import rebuilds it before the swap.
+     */
+    public static final class DeltaOverlay {
+        private final long importId;
+        private final IntOpenHashSet tombstones = new IntOpenHashSet();
+        private final List<String> addedTokens = new ArrayList<>();
+        private final Object2ObjectOpenHashMap<String, IntOpenHashSet> addedByKey =
+                new Object2ObjectOpenHashMap<>();
+
+        public DeltaOverlay(long importId) {
+            this.importId = importId;
+        }
+
+        public long importId() { return importId; }
+
+        /**
+         * Adds (or re-adds) a mark: every key of the mark points at its record id. Single-token keys
+         * are also appended to {@link #addedTokens()} once so fuzzy lookup can scan them.
+         */
+        public void addMark(int recordId, List<String> keys) {
+            for (String key : keys) {
+                String norm = key.toLowerCase(Locale.ROOT);
+                if (norm.indexOf(' ') < 0 && !addedByKey.containsKey(norm)) {
+                    addedTokens.add(norm);
+                }
+                addedByKey.computeIfAbsent(norm, k -> new IntOpenHashSet()).add(recordId);
+            }
+        }
+
+        /**
+         * Removes a record (or the old version of a changed one) via a tombstone.
+         */
+        public void removeMark(int recordId) {
+            tombstones.add(recordId);
+        }
+
+        /**
+         * A changed mark is the old record tombstoned plus the new keys added under the new record id.
+         */
+        public void changeMark(int oldRecordId, int newRecordId, List<String> newTokens) {
+            removeMark(oldRecordId);
+            addMarkTokens(newRecordId, newTokens);
+        }
+
+        /**
+         * Adds a mark by its normalized tokens, using {@link #keysForMark(List)} (same key policy as
+         * the base index builder, so base and overlay lookups compose).
+         */
+        public void addMarkTokens(int recordId, List<String> tokens) {
+            addMark(recordId, keysForMark(tokens));
+        }
+
+        public boolean isTombstoned(int recordId) {
+            return tombstones.contains(recordId);
+        }
+
+        public int tombstoneCount() {
+            return tombstones.size();
+        }
+
+        /**
+         * The recordIds added for this exact key (empty when the overlay does not add it).
+         */
+        public int[] addedRecordIds(String key) {
+            IntOpenHashSet ids = addedByKey.get(key == null ? "" : key.toLowerCase(Locale.ROOT));
+            return ids == null ? new int[0] : ids.toIntArray();
+        }
+
+        /**
+         * The single-token keys added by this overlay, in first-seen order.
+         */
+        public List<String> addedTokens() {
+            return addedTokens;
+        }
+
+        public int addedKeyCount() {
+            return addedByKey.size();
+        }
     }
 }

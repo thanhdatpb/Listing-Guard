@@ -4,163 +4,180 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Collections;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * Unit tests for FuzzyTrademarkIndex.
+ * Unit tests for FuzzyTrademarkIndex and its Builder (the Builder.build() path is the real one:
+ * arena + exact map + CSR postings + symmetric-delete fuzzy index).
  */
 class FuzzyTrademarkIndexTest {
 
-    @Test
-    void exactLookup_existing_token() {
-        String[] tokens = {"apple", "google", "microsoft"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        int[] result = index.exactLookup("apple");
-        assertThat(result).hasSize(100); // 100 postings per token in test setup
+    private FuzzyTrademarkIndex.Builder builderWith(String... tokens) {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        for (String token : tokens) {
+            builder.addToken(token);
+        }
+        return builder;
     }
 
     @Test
-    void exactLookup_case_insensitive() {
-        String[] tokens = {"Apple", "Google"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
+    void builder_build_exact_lookup() {
+        FuzzyTrademarkIndex.Builder builder = builderWith("apple", "google", "microsoft");
+        for (int i = 0; i < 3; i++) {
+            builder.addPosting(i, 100 + i);
+        }
+        FuzzyTrademarkIndex index = builder.build(1);
 
-        int[] result = index.exactLookup("apple");
-        assertThat(result).hasSize(100);
+        assertThat(index.exactLookup("apple")).containsExactly(100);
+        assertThat(index.exactLookup("google")).containsExactly(101);
+        assertThat(index.exactLookup("microsoft")).containsExactly(102);
+        assertThat(index.numTokens()).isEqualTo(3);
+        assertThat(index.numKeys()).isEqualTo(3);
+        assertThat(index.numRecords()).isEqualTo(3);
     }
 
     @Test
-    void exactLookup_missing_token_returns_empty() {
-        String[] tokens = {"apple", "google"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
+    void builder_build_fuzzy_index_is_not_null_and_lookups_work() {
+        FuzzyTrademarkIndex.Builder builder = builderWith("apple", "google", "microsoft");
+        builder.addPosting(0, 10);
+        FuzzyTrademarkIndex index = builder.build(1);
 
-        int[] result = index.exactLookup("nonexistent");
-        assertThat(result).isEmpty();
+        assertThat(index.fuzzyIndex()).isNotNull();
+        // "apple" is 5 letters -> d=1 budget, so "applx" (substitution) finds it
+        assertThat(index.fuzzyTokenLookup("applx")).containsExactly(0);
+        // 4-letter queries are exact-only
+        assertThat(index.fuzzyTokenLookup("goog")).isEmpty();
     }
 
     @Test
-    void exactLookup_empty_string() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
+    void builder_tokens_are_deduplicated_and_ids_reused() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        int id1 = builder.addToken("apple");
+        int id2 = builder.addToken("APPLE");
+        assertThat(id2).isEqualTo(id1);
 
-        int[] result = index.exactLookup("");
-        assertThat(result).isEmpty();
+        builder.addPosting(id1, 42);
+        FuzzyTrademarkIndex index = builder.build(1);
+
+        assertThat(index.numTokens()).isEqualTo(1);
+        assertThat(index.numKeys()).isEqualTo(1);
+        assertThat(index.exactLookup("apple")).containsExactly(42);
     }
 
     @Test
-    void exactLookup_null() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        int[] result = index.exactLookup(null);
-        assertThat(result).isEmpty();
-    }
-
-    @Test
-    void fuzzyTokenLookup_returns_empty_when_no_fuzzy_index() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        List<Integer> result = index.fuzzyTokenLookup("applx");
-        assertThat(result).isEmpty();
-    }
-
-    @Test
-    void numRecords_and_numTokens() {
-        String[] tokens = {"apple", "google"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
+    void builder_phrase_keys_are_exact_only() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        int kestrel = builder.addToken("kestrel");
+        int air = builder.addToken("air");
+        int phrase = builder.addPhraseKey("kestrel air");
+        builder.addPosting(kestrel, 7);
+        builder.addPosting(air, 7);
+        builder.addPosting(phrase, 7);
+        FuzzyTrademarkIndex index = builder.build(1);
 
         assertThat(index.numTokens()).isEqualTo(2);
-        assertThat(index.numRecords()).isEqualTo(0); // no records added in simple builder
+        assertThat(index.numKeys()).isEqualTo(3);
+        assertThat(index.exactLookup("kestrel air")).containsExactly(7);
+        // fuzzy lookup only covers the token keys
+        assertThat(index.fuzzyTokenLookup("kestrel air")).isEmpty();
+        assertThat(index.fuzzyTokenLookup("kestreel")).containsExactly(kestrel);
     }
 
     @Test
-    void importId_and_version() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
+    void addMark_single_token_mark_indexes_token_key() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        builder.addMark(5, List.of("tundra"));
+        FuzzyTrademarkIndex index = builder.build(1);
 
-        assertThat(index.importId()).isEqualTo(1);
+        assertThat(index.exactLookup("tundra")).containsExactly(5);
+        assertThat(index.numRecords()).isEqualTo(1);
+    }
+
+    @Test
+    void addMark_multi_token_mark_indexes_phrase_and_tokens() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        builder.addMark(9, List.of("kestrel", "air"));
+        FuzzyTrademarkIndex index = builder.build(1);
+
+        assertThat(index.exactLookup("kestrel air")).containsExactly(9);
+        assertThat(index.exactLookup("kestrel")).containsExactly(9);
+        assertThat(index.exactLookup("air")).containsExactly(9);
+        assertThat(index.numTokens()).isEqualTo(2);
+        assertThat(index.numKeys()).isEqualTo(3);
+    }
+
+    @Test
+    void keysForMark_policy() {
+        assertThat(FuzzyTrademarkIndex.keysForMark(List.of("tundra")))
+                .containsExactly("tundra");
+        assertThat(FuzzyTrademarkIndex.keysForMark(List.of("kestrel", "air")))
+                .containsExactly("kestrel air", "kestrel", "air");
+        assertThat(FuzzyTrademarkIndex.keysForMark(List.of())).isEmpty();
+    }
+
+    @Test
+    void exact_lookup_missing_empty_and_null() {
+        FuzzyTrademarkIndex index = builderWith("apple").build(1);
+
+        assertThat(index.exactLookup("nonexistent")).isEmpty();
+        assertThat(index.exactLookup("")).isEmpty();
+        assertThat(index.exactLookup(null)).isEmpty();
+    }
+
+    @Test
+    void fuzzy_lookup_null_and_empty() {
+        FuzzyTrademarkIndex index = builderWith("apple").build(1);
+
+        assertThat(index.fuzzyTokenLookup(null)).isEmpty();
+        assertThat(index.fuzzyTokenLookup("")).isEmpty();
+    }
+
+    @Test
+    void accessors() {
+        FuzzyTrademarkIndex.Builder builder = builderWith("apple", "google");
+        builder.addPosting(0, 1);
+        builder.addPosting(1, 1);
+        FuzzyTrademarkIndex index = builder.build(42);
+
+        assertThat(index.importId()).isEqualTo(42);
         assertThat(index.version()).isEqualTo(1);
+        assertThat(index.keyArena().size()).isEqualTo(2);
+        assertThat(index.exactMap().size()).isEqualTo(2);
+        assertThat(index.exactPostings().totalPostings()).isEqualTo(2);
+        assertThat(index.numRecords()).isEqualTo(1); // the same record under two tokens
     }
 
     @Test
-    void tokenArena_access() {
-        String[] tokens = {"apple", "google"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
+    void serialization_roundtrip_including_fuzzy() throws IOException {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        builder.addMark(7, List.of("kestrel", "air"));
+        builder.addMark(8, List.of("tundra"));
+        FuzzyTrademarkIndex original = builder.build(3);
 
-        assertThat(index.tokenArena().size()).isEqualTo(2);
-    }
-
-    @Test
-    void exactPostings_access() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        assertThat(index.exactPostings().numKeys()).isEqualTo(1);
-    }
-
-    @Test
-    void exactMap_access() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        assertThat(index.exactMap().size()).isEqualTo(1);
-    }
-
-    @Test
-    void fuzzyIndex_access() {
-        String[] tokens = {"apple"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        assertThat(index.fuzzyIndex()).isNull(); // not built in simple test
-    }
-
-    @Test
-    void multiple_exact_lookups() {
-        String[] tokens = {"apple", "google", "microsoft"};
-        FuzzyTrademarkIndex index = buildTestIndex(tokens);
-
-        int[] r1 = index.exactLookup("apple");
-        int[] r2 = index.exactLookup("google");
-        int[] r3 = index.exactLookup("microsoft");
-
-        assertThat(r1).hasSize(100);
-        assertThat(r2).hasSize(100);
-        assertThat(r3).hasSize(100);
-    }
-
-    private FuzzyTrademarkIndex buildTestIndex(String[] tokens) {
-        // Normalize tokens to lowercase for the index
-        String[] normalizedTokens = new String[tokens.length];
-        for (int i = 0; i < tokens.length; i++) {
-            normalizedTokens[i] = tokens[i].toLowerCase(Locale.ROOT);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(baos)) {
+            original.writeTo(out);
         }
 
-        KeyArena.Builder arenaBuilder = new KeyArena.Builder();
-        for (String token : normalizedTokens) {
-            arenaBuilder.addKey(token);
+        FuzzyTrademarkIndex read;
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
+            read = FuzzyTrademarkIndex.readFrom(in);
         }
-        KeyArena tokenArena = arenaBuilder.build();
 
-        OpenAddressingIntMap.Builder exactBuilder = new OpenAddressingIntMap.Builder(normalizedTokens.length);
-        for (int i = 0; i < normalizedTokens.length; i++) {
-            int hash = OpenAddressingIntMap.fnv1a(normalizedTokens[i].getBytes(StandardCharsets.UTF_8));
-            exactBuilder.put(hash, i);
-        }
-        OpenAddressingIntMap exactMap = exactBuilder.build();
-
-        CSRPostings.Builder postingsBuilder = new CSRPostings.Builder(normalizedTokens.length);
-        for (int i = 0; i < normalizedTokens.length; i++) {
-            for (int j = 0; j < 100; j++) {
-                postingsBuilder.add(i, j);
-            }
-        }
-        CSRPostings exactPostings = postingsBuilder.build();
-
-        return new FuzzyTrademarkIndex(
-            tokenArena, exactMap, exactPostings, null, 0, normalizedTokens.length, 1, 1);
+        assertThat(read.importId()).isEqualTo(3);
+        assertThat(read.numTokens()).isEqualTo(original.numTokens());
+        assertThat(read.numKeys()).isEqualTo(original.numKeys());
+        assertThat(read.numRecords()).isEqualTo(original.numRecords());
+        assertThat(read.exactLookup("kestrel air")).containsExactly(7);
+        assertThat(read.exactLookup("tundra")).containsExactly(8);
+        // the fuzzy part survives the round trip
+        assertThat(read.fuzzyIndex()).isNotNull();
+        assertThat(read.fuzzyTokenLookup("tuntra")).isEqualTo(original.fuzzyTokenLookup("tuntra"));
+        assertThat(read.fuzzyTokenLookup("tundra")).isEqualTo(original.fuzzyTokenLookup("tundra"));
     }
 }

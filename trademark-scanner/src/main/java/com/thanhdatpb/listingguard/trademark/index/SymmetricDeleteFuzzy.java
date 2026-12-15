@@ -1,39 +1,52 @@
 package com.thanhdatpb.listingguard.trademark.index;
 
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+
 /**
  * Symmetric-delete fuzzy index on tokens (not whole phrases).
- * 
- * Design (per in-memory-index-design.v1.md):
- * - Index deletes of TOKENS (distinct words), not whole phrases.
- * - Length-adaptive distance: len <=4 -> exact only; 5-8 -> d=1; >=9 -> d=2.
- * - Store deletes as 64-bit hash -> CSR postings of token ids.
- * - Always verify candidates with real Damerau-Levenshtein.
- * 
- * Memory: postings cost = total generated deletes x 4 B + unique hashes x ~17 B.
- * Budget target <= 1 GB for fuzzy.
+ *
+ * <p>Design (per in-memory-index-design.v1.md):
+ * <ul>
+ *   <li>Index deletes of TOKENS (distinct words), not whole phrases; phrase match is assembled from token hits.</li>
+ *   <li>Length-adaptive distance: len &le;4 -> exact only; 5-8 -> d=1; &ge;9 -> d=2.</li>
+ *   <li>Delete keys are stored as packed 64-bit entries {@code (hash32 << 32) | tokenId} in one sorted
+ *       primitive array (8 bytes per delete, no object per hash), with CSR row starts per distinct hash.
+ *       A 32-bit collision between two different delete keys only merges their candidate rows; the real
+ *       Damerau-Levenshtein verification removes such false candidates.</li>
+ *   <li>Always verify candidates with real Damerau-Levenshtein (optimal string alignment).</li>
+ * </ul>
+ *
+ * <p>Completeness: a query token q matches an indexed token t iff OSA(q, t) &le; maxDistanceForLength(len(q)).
+ * For every such pair the symmetric-delete invariant (each edit deletes at most one character from each
+ * side) guarantees a common delete key in the two distance budgets, so the candidate set produced here is
+ * never missing a pair that the brute-force distance scan would return; the verification step removes
+ * every candidate that is not really within the budget.
  */
 public final class SymmetricDeleteFuzzy {
 
-    private final OpenAddressingIntMap deleteMap; // hash -> tokenId (via CSRPostings)
-    private final CSRPostings deletePostings;     // hash -> tokenIds
-    private final KeyArena tokenArena;             // token strings
-    private final int maxDistance;                 // max edit distance for fuzzy (2)
+    private final long[] packed;     // sorted: (hash32 << 32) | tokenId, signed long order groups equal hash32
+    private final int numRows;       // distinct delete-key hashes
+    private final int[] rowStarts;   // numRows + 1 entries into packed
+    private final KeyArena tokenArena;
 
-    private SymmetricDeleteFuzzy(OpenAddressingIntMap deleteMap, CSRPostings deletePostings,
-                                 KeyArena tokenArena, int maxDistance) {
-        this.deleteMap = deleteMap;
-        this.deletePostings = deletePostings;
+    private SymmetricDeleteFuzzy(long[] packed, int numRows, int[] rowStarts, KeyArena tokenArena) {
+        this.packed = packed;
+        this.numRows = numRows;
+        this.rowStarts = rowStarts;
         this.tokenArena = tokenArena;
-        this.maxDistance = maxDistance;
     }
 
     /**
-     * Distance function: len <=4 -> 0 (exact only), 5-8 -> 1, >=9 -> 2.
+     * Distance function: len &le;4 -> 0 (exact only), 5-8 -> 1, &ge;9 -> 2.
      */
     public static int maxDistanceForLength(int len) {
         if (len <= 4) return 0;
@@ -44,7 +57,7 @@ public final class SymmetricDeleteFuzzy {
     /**
      * Generates all deletes for a token up to max distance.
      * For distance 1: all strings with one char removed.
-     * For distance 2: all strings with two chars removed (combination of two positions).
+     * For distance 2: also all strings with two chars removed (duplicates included, e.g. repeated letters).
      */
     public static List<String> generateDeletes(String token, int maxDist) {
         List<String> deletes = new ArrayList<>();
@@ -52,11 +65,9 @@ public final class SymmetricDeleteFuzzy {
         if (maxDist <= 0 || len <= 1) {
             return deletes;
         }
-        // Distance 1: remove one char at each position
         for (int i = 0; i < len; i++) {
             deletes.add(token.substring(0, i) + token.substring(i + 1));
         }
-        // Distance 2: remove two chars (all combinations of two positions)
         if (maxDist >= 2) {
             for (int i = 0; i < len; i++) {
                 for (int j = i + 1; j < len; j++) {
@@ -68,7 +79,7 @@ public final class SymmetricDeleteFuzzy {
     }
 
     /**
-     * FNV-1a 64-bit hash for deletes.
+     * FNV-1a 64-bit hash over the UTF-16 code units.
      */
     public static long hash64(String s) {
         long hash = 0xCBF29CE484222325L;
@@ -80,25 +91,31 @@ public final class SymmetricDeleteFuzzy {
     }
 
     /**
+     * Mixed 32-bit projection of {@link #hash64(String)} used as the delete-row key.
+     */
+    static int hash32(String s) {
+        long h = hash64(s);
+        return (int) (h ^ (h >>> 32));
+    }
+
+    /**
      * Damerau-Levenshtein distance (optimal string alignment).
-     * Returns true if distance <= maxDist.
+     * Returns true if distance <= maxDist. Case-insensitive.
      */
     public static boolean withinDistance(String a, String b, int maxDist) {
         if (a == null || b == null) return false;
-        // Case-insensitive comparison for trademark matching
         String lowerA = a.toLowerCase(Locale.ROOT);
         String lowerB = b.toLowerCase(Locale.ROOT);
         if (lowerA.equals(lowerB)) return true;
         int lenA = lowerA.length();
         int lenB = lowerB.length();
         if (Math.abs(lenA - lenB) > maxDist) return false;
-        if (maxDist == 0) return lowerA.equals(lowerB);
-        
-        // Optimal string alignment distance (restricted Damerau-Levenshtein)
+        if (maxDist == 0) return false; // not equal and no edits allowed
+
         int[][] dp = new int[lenA + 1][lenB + 1];
         for (int i = 0; i <= lenA; i++) dp[i][0] = i;
         for (int j = 0; j <= lenB; j++) dp[0][j] = j;
-        
+
         for (int i = 1; i <= lenA; i++) {
             for (int j = 1; j <= lenB; j++) {
                 int cost = (lowerA.charAt(i - 1) == lowerB.charAt(j - 1)) ? 0 : 1;
@@ -116,47 +133,161 @@ public final class SymmetricDeleteFuzzy {
     }
 
     /**
-     * Fuzzy lookup: finds token ids in the index that are within maxDist of the query token.
-     * Returns list of tokenIds (from the main index) that match.
+     * Builds the fuzzy index over the first {@code numTokens} keys of the arena (the phrase keys that may
+     * follow in the arena are never fuzzy-indexed).
      */
-    public List<Integer> fuzzyLookup(String queryToken) {
-        int maxDist = maxDistanceForLength(queryToken.length());
-        if (maxDist == 0) {
-            // Exact only
-            long hash = hash64(queryToken);
-            int tokenId = deleteMap.getKeyId((int) hash);
-            if (tokenId >= 0) {
-                return List.of(tokenId);
+    public static SymmetricDeleteFuzzy build(KeyArena tokenArena, int numTokens) {
+        long[] entries = new long[Math.max(16, numTokens * 2)];
+        int n = 0;
+        for (int tokenId = 0; tokenId < numTokens; tokenId++) {
+            String token = tokenArena.getKey(tokenId);
+            int maxDist = maxDistanceForLength(token.length());
+            if (n == entries.length) {
+                entries = Arrays.copyOf(entries, entries.length * 2);
             }
-            return Collections.emptyList();
-        }
-
-        // Generate deletes for query token
-        List<String> deletes = generateDeletes(queryToken, maxDist);
-        List<Integer> candidateTokenIds = new ArrayList<>();
-
-        for (String del : deletes) {
-            long hash = hash64(del);
-            int idx = deleteMap.getKeyId((int) (hash & 0xFFFFFFFF));
-            if (idx >= 0) {
-                int[] postings = deletePostings.getPostings(idx);
-                for (int tokenId : postings) {
-                    if (!candidateTokenIds.contains(tokenId)) {
-                        candidateTokenIds.add(tokenId);
+            entries[n++] = pack(hash32(token), tokenId);
+            if (maxDist > 0) {
+                List<String> deletes = generateDeletes(token, maxDist);
+                for (String del : deletes) {
+                    if (n == entries.length) {
+                        entries = Arrays.copyOf(entries, entries.length * 2);
                     }
+                    entries[n++] = pack(hash32(del), tokenId);
                 }
             }
         }
+        long[] packed = Arrays.copyOf(entries, n);
+        Arrays.sort(packed);
+        int[] rowStarts = rowStarts(packed);
+        return new SymmetricDeleteFuzzy(packed, rowStarts.length - 1, rowStarts, tokenArena);
+    }
 
-        // Verify with real Damerau-Levenshtein
-        String query = queryToken.toLowerCase(java.util.Locale.ROOT);
-        List<Integer> verified = new ArrayList<>();
-        for (int tokenId : candidateTokenIds) {
-            String token = tokenArena.getKey(tokenId);
-            if (withinDistance(query, token, maxDistanceForLength(query.length()))) {
-                verified.add(tokenId);
+    private static long pack(int hash32, int tokenId) {
+        return (((long) hash32) << 32) | (tokenId & 0xFFFFFFFFL);
+    }
+
+    /** Row starts: one row per distinct hash32 in the sorted packed array. */
+    private static int[] rowStarts(long[] packed) {
+        if (packed.length == 0) {
+            return new int[]{0};
+        }
+        int[] starts = new int[16];
+        int rows = 0;
+        starts[rows++] = 0;
+        for (int i = 1; i < packed.length; i++) {
+            if (hashOf(packed[i]) != hashOf(packed[i - 1])) {
+                if (rows == starts.length) {
+                    starts = Arrays.copyOf(starts, starts.length * 2);
+                }
+                starts[rows++] = i;
             }
         }
-        return verified;
+        if (rows == starts.length) {
+            starts = Arrays.copyOf(starts, starts.length + 1);
+        }
+        starts[rows] = packed.length;
+        return Arrays.copyOf(starts, rows + 1);
+    }
+
+    private static int hashOf(long packedEntry) {
+        return (int) (packedEntry >> 32);
+    }
+
+    /**
+     * Fuzzy lookup: all token ids of the index within the length-adaptive Damerau-Levenshtein
+     * distance of the query token. The list is sorted by token id.
+     */
+    public List<Integer> fuzzyLookup(String queryToken) {
+        if (queryToken == null) {
+            return Collections.emptyList();
+        }
+        String q = queryToken.toLowerCase(Locale.ROOT);
+        int maxDist = maxDistanceForLength(q.length());
+
+        IntOpenHashSet candidates = new IntOpenHashSet();
+        collectRow(candidates, q);
+        if (maxDist > 0) {
+            List<String> deletes = generateDeletes(q, maxDist);
+            for (String del : deletes) {
+                collectRow(candidates, del);
+            }
+        }
+
+        int[] verified = new int[candidates.size()];
+        int count = 0;
+        for (int tokenId : candidates) {
+            if (withinDistance(q, tokenArena.getKey(tokenId), maxDist)) {
+                verified[count++] = tokenId;
+            }
+        }
+        int[] result = Arrays.copyOf(verified, count);
+        Arrays.sort(result);
+        List<Integer> ids = new ArrayList<>(result.length);
+        for (int id : result) {
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private void collectRow(IntOpenHashSet candidates, String deleteKey) {
+        int row = rowOf(hash32(deleteKey));
+        if (row < 0) {
+            return;
+        }
+        for (int i = rowStarts[row]; i < rowStarts[row + 1]; i++) {
+            candidates.add((int) packed[i]);
+        }
+    }
+
+    /** Index of the row for a hash, or -1 when no delete key has that hash. Binary search over the rows. */
+    private int rowOf(int hash) {
+        long h32s = hash; // sign-extended, matches the packed layout
+        int low = 0;
+        int high = numRows - 1;
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            int midHash = hashOf(packed[rowStarts[mid]]);
+            if (midHash < hash) {
+                low = mid + 1;
+            } else if (midHash > hash) {
+                high = mid - 1;
+            } else {
+                return mid;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Number of distinct delete-key rows (including exact token rows).
+     */
+    public int numRows() {
+        return numRows;
+    }
+
+    /**
+     * Total delete postings (entries in the packed array).
+     */
+    public int totalDeletePostings() {
+        return packed.length;
+    }
+
+    // Serialization: the token arena is written by the owning index and passed back on read.
+
+    public void writeTo(DataOutput out) throws IOException {
+        out.writeInt(packed.length);
+        for (long entry : packed) {
+            out.writeLong(entry);
+        }
+    }
+
+    public static SymmetricDeleteFuzzy readFrom(DataInput in, KeyArena tokenArena) throws IOException {
+        int len = in.readInt();
+        long[] packed = new long[len];
+        for (int i = 0; i < len; i++) {
+            packed[i] = in.readLong();
+        }
+        int[] rowStarts = rowStarts(packed);
+        return new SymmetricDeleteFuzzy(packed, rowStarts.length - 1, rowStarts, tokenArena);
     }
 }

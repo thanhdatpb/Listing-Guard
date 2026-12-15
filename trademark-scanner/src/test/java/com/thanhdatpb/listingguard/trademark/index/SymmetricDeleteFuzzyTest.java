@@ -4,21 +4,32 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Collections;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Unit tests for SymmetricDeleteFuzzy.
  */
 class SymmetricDeleteFuzzyTest {
 
+    private static KeyArena arenaOf(String... keys) {
+        KeyArena.Builder builder = new KeyArena.Builder();
+        for (String key : keys) {
+            builder.addKey(key);
+        }
+        return builder.build();
+    }
+
     @Test
     void maxDistanceForLength_exact_only_for_short() {
-        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(1)).isEqualTo(0);
-        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(2)).isEqualTo(0);
-        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(3)).isEqualTo(0);
-        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(4)).isEqualTo(0);
+        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(1)).isZero();
+        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(2)).isZero();
+        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(3)).isZero();
+        assertThat(SymmetricDeleteFuzzy.maxDistanceForLength(4)).isZero();
     }
 
     @Test
@@ -40,10 +51,6 @@ class SymmetricDeleteFuzzyTest {
     @Test
     void generateDeletes_distance_1() {
         List<String> deletes = SymmetricDeleteFuzzy.generateDeletes("apple", 1);
-        
-        // Distance 1: remove one char at each position
-        // "apple" -> remove index 0: "pple", index 1: "aple", index 2: "aple", index 3: "appe", index 4: "appl"
-        // Note: removing first 'p' (idx 1) and second 'p' (idx 2) both give "aple"
         assertThat(deletes).hasSize(5);
         assertThat(deletes).containsExactlyInAnyOrder("pple", "aple", "aple", "appe", "appl");
     }
@@ -51,9 +58,6 @@ class SymmetricDeleteFuzzyTest {
     @Test
     void generateDeletes_distance_2() {
         List<String> deletes = SymmetricDeleteFuzzy.generateDeletes("abc", 2);
-        
-        // Distance 1: "bc", "ac", "ab" (3)
-        // Distance 2: "c", "b", "a" (3)
         assertThat(deletes).hasSize(6);
         assertThat(deletes).contains("bc", "ac", "ab", "c", "b", "a");
     }
@@ -102,15 +106,14 @@ class SymmetricDeleteFuzzyTest {
 
     @Test
     void withinDistance_transposition() {
-        // Transposition: "apple" -> "aplpe" (swap p and l)
         assertThat(SymmetricDeleteFuzzy.withinDistance("apple", "aplpe", 1)).isTrue();
         assertThat(SymmetricDeleteFuzzy.withinDistance("apple", "aplpe", 0)).isFalse();
     }
 
     @Test
     void withinDistance_length_difference_exceeds_max() {
-        assertThat(SymmetricDeleteFuzzy.withinDistance("a", "abcde", 2)).isFalse(); // diff 4 > 2
-        assertThat(SymmetricDeleteFuzzy.withinDistance("a", "abcde", 4)).isTrue(); // diff 4 <= 4
+        assertThat(SymmetricDeleteFuzzy.withinDistance("a", "abcde", 2)).isFalse();
+        assertThat(SymmetricDeleteFuzzy.withinDistance("a", "abcde", 4)).isTrue();
     }
 
     @Test
@@ -121,35 +124,120 @@ class SymmetricDeleteFuzzyTest {
     }
 
     @Test
-    void hash64_consistency() {
-        long h1 = SymmetricDeleteFuzzy.hash64("test");
-        long h2 = SymmetricDeleteFuzzy.hash64("test");
-        assertThat(h1).isEqualTo(h2);
-    }
-
-    @Test
-    void hash64_different_inputs() {
-        long h1 = SymmetricDeleteFuzzy.hash64("apple");
-        long h2 = SymmetricDeleteFuzzy.hash64("google");
-        assertThat(h1).isNotEqualTo(h2);
-    }
-
-    @Test
-    void generateDeletes_maxDist_1() {
-        List<String> deletes = SymmetricDeleteFuzzy.generateDeletes("abcde", 1);
-        assertThat(deletes).hasSize(5); // 5 positions to delete
-    }
-
-    @Test
-    void generateDeletes_maxDist_2() {
-        List<String> deletes = SymmetricDeleteFuzzy.generateDeletes("abcde", 2);
-        // d=1: 5 deletes, d=2: C(5,2)=10 deletes = 15 total
-        assertThat(deletes).hasSize(15);
-    }
-
-    @Test
     void withinDistance_case_insensitive() {
         assertThat(SymmetricDeleteFuzzy.withinDistance("Apple", "apple", 0)).isTrue();
         assertThat(SymmetricDeleteFuzzy.withinDistance("APPLE", "apple", 0)).isTrue();
+    }
+
+    @Test
+    void hash64_consistency() {
+        assertThat(SymmetricDeleteFuzzy.hash64("test")).isEqualTo(SymmetricDeleteFuzzy.hash64("test"));
+        assertThat(SymmetricDeleteFuzzy.hash64("apple")).isNotEqualTo(SymmetricDeleteFuzzy.hash64("google"));
+    }
+
+    @Test
+    void build_and_fuzzyLookup_finds_d1_token() {
+        KeyArena arena = arenaOf("tundra", "amazon", "warrior");
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 3);
+
+        // "tuntra" (6 letters -> d=1) must find "tundra"
+        assertThat(fuzzy.fuzzyLookup("tuntra")).containsExactly(0);
+        assertThat(fuzzy.fuzzyLookup("TUNTRA")).containsExactly(0);
+    }
+
+    @Test
+    void build_and_fuzzyLookup_finds_d2_token() {
+        KeyArena arena = arenaOf("poloberry", "google");
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 2);
+
+        // "pollobery" vs "poloberry": one extra letter, within d=2 for a 9-letter query
+        assertThat(fuzzy.fuzzyLookup("pollobery")).containsExactly(0);
+    }
+
+    @Test
+    void fuzzyLookup_short_query_is_exact_only() {
+        KeyArena arena = arenaOf("nike", "mike");
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 2);
+
+        // 4-letter queries have no edit budget: exact only
+        assertThat(fuzzy.fuzzyLookup("nike")).containsExactly(0);
+        assertThat(fuzzy.fuzzyLookup("mike")).containsExactly(1);
+        assertThat(fuzzy.fuzzyLookup("bike")).isEmpty();
+    }
+
+    @Test
+    void fuzzyLookup_verifies_and_rejects_far_candidates() {
+        // "kbestrl" and "kestral" share the d1 delete "kestrl", but their own distance is 2:
+        // the candidate is found by the delete index and must then be rejected by the verification.
+        KeyArena arena = arenaOf("kbestrl");
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 1);
+
+        assertThat(fuzzy.fuzzyLookup("kestral")).isEmpty();
+    }
+
+    @Test
+    void fuzzyLookup_finds_near_candidates_and_dedupes() {
+        KeyArena arena = arenaOf("tundra", "tundras", "trauma");
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 3);
+
+        // "tundraa" (7 -> d1): tundra is one insertion away, tundras one substitution away
+        assertThat(fuzzy.fuzzyLookup("tundraa")).containsExactly(0, 1);
+        // "tundrass" (8 -> d1): tundra is d2 (rejected), tundras is d1 (kept)
+        assertThat(fuzzy.fuzzyLookup("tundrass")).containsExactly(1);
+        // "tundraxz" (8 -> d1): no candidate is within budget
+        assertThat(fuzzy.fuzzyLookup("tundraxz")).isEmpty();
+    }
+
+    @Test
+    void fuzzyLookup_null_and_empty() {
+        KeyArena arena = arenaOf("tundra");
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 1);
+
+        assertThat(fuzzy.fuzzyLookup(null)).isEmpty();
+        assertThat(fuzzy.fuzzyLookup("")).isEmpty();
+    }
+
+    @Test
+    void build_distinguishes_phrase_keys_from_tokens() {
+        KeyArena arena = arenaOf("kestrel", "air", "kestrel air");
+        // only the first two keys are fuzzy-indexed tokens
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 2);
+
+        assertThat(fuzzy.fuzzyLookup("kestrel")).containsExactly(0);
+        assertThat(fuzzy.fuzzyLookup("keestrel")).containsExactly(0);
+        assertThat(fuzzy.fuzzyLookup("kestrel air")).isEmpty(); // phrase key is not fuzzy-indexed
+    }
+
+    @Test
+    void serialization_roundtrip_keeps_lookups() throws IOException {
+        KeyArena arena = arenaOf("tundra", "poloberry", "nike", "kestrel air");
+        SymmetricDeleteFuzzy original = SymmetricDeleteFuzzy.build(arena, 3);
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(baos)) {
+            original.writeTo(out);
+        }
+
+        SymmetricDeleteFuzzy read;
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
+            read = SymmetricDeleteFuzzy.readFrom(in, arena);
+        }
+
+        assertThat(read.numRows()).isEqualTo(original.numRows());
+        assertThat(read.totalDeletePostings()).isEqualTo(original.totalDeletePostings());
+        assertThat(read.fuzzyLookup("tuntra")).containsExactly(0);
+        assertThat(read.fuzzyLookup("pollobery")).containsExactly(1);
+        assertThat(read.fuzzyLookup("nike")).containsExactly(2);
+        assertThat(read.fuzzyLookup("bike")).isEmpty();
+    }
+
+    @Test
+    void empty_index() {
+        KeyArena arena = arenaOf();
+        SymmetricDeleteFuzzy fuzzy = SymmetricDeleteFuzzy.build(arena, 0);
+
+        assertThat(fuzzy.numRows()).isZero();
+        assertThat(fuzzy.totalDeletePostings()).isZero();
+        assertThat(fuzzy.fuzzyLookup("anything")).isEmpty();
     }
 }

@@ -7,8 +7,9 @@ import java.util.Arrays;
 
 /**
  * CSR (Compressed Sparse Row) postings: keyId -> sorted int[] of recordIds.
- * Built in two passes: count per key -> prefix sum -> fill.
- * Memory: int[] starts (numKeys + 1) + int[] postings (total hits).
+ * Built in two passes as the design requires (in-memory-index-design.v1.md): the pairs are collected
+ * first, then pass 1 counts per key, prefix-sums the starts, and pass 2 fills the postings array.
+ * Memory: int[] starts (numKeys + 1) + int[] postings (total hits) + the collected pairs until build.
  */
 public final class CSRPostings {
 
@@ -55,56 +56,52 @@ public final class CSRPostings {
     }
 
     /**
-     * Builder for two-pass CSR construction.
+     * Builder that collects (keyId, recordId) pairs and builds the CSR structure in two passes.
      */
     public static class Builder {
         private final int numKeys;
-        private final int[] counts;      // pass 1: count per key
-        private final int[][] buckets;   // temporary storage per key (use ArrayList internally)
+        private int[] keyBuf;   // growable parallel array of keyIds
+        private int[] valBuf;   // growable parallel array of recordIds
+        private int count;
 
         public Builder(int numKeys) {
             this.numKeys = numKeys;
-            this.counts = new int[numKeys];
-            this.buckets = new int[numKeys][];
-            for (int i = 0; i < numKeys; i++) {
-                buckets[i] = new int[0];
-            }
+            this.keyBuf = new int[64];
+            this.valBuf = new int[64];
         }
 
         /**
-         * Adds a posting for a key. Called during first pass.
+         * Adds a posting for a key.
          */
         public void add(int keyId, int recordId) {
-            counts[keyId]++;
-            int[] bucket = buckets[keyId];
-            int[] newBucket = Arrays.copyOf(bucket, bucket.length + 1);
-            newBucket[bucket.length] = recordId;
-            buckets[keyId] = newBucket;
+            if (count == keyBuf.length) {
+                keyBuf = Arrays.copyOf(keyBuf, keyBuf.length * 2);
+                valBuf = Arrays.copyOf(valBuf, valBuf.length * 2);
+            }
+            keyBuf[count] = keyId;
+            valBuf[count] = recordId;
+            count++;
         }
 
         /**
-         * Builds the CSR postings from collected data.
+         * Builds the CSR postings from the collected pairs.
          */
         public CSRPostings build() {
             int[] starts = new int[numKeys + 1];
+            // pass 1: count per key, then prefix sum
+            for (int i = 0; i < count; i++) {
+                starts[keyBuf[i] + 1]++;
+            }
             for (int i = 0; i < numKeys; i++) {
-                starts[i + 1] = starts[i] + buckets[i].length;
+                starts[i + 1] += starts[i];
             }
-            int total = starts[numKeys];
-            int[] postings = new int[total];
-
-            // Fill postings
-            int[] pos = new int[numKeys];
-            System.arraycopy(starts, 0, pos, 0, numKeys);
-
-            for (int keyId = 0; keyId < numKeys; keyId++) {
-                int[] bucket = buckets[keyId];
-                for (int recordId : bucket) {
-                    postings[pos[keyId]++] = recordId;
-                }
+            int[] postings = new int[count];
+            // pass 2: fill
+            int[] cursor = Arrays.copyOf(starts, numKeys);
+            for (int i = 0; i < count; i++) {
+                postings[cursor[keyBuf[i]]++] = valBuf[i];
             }
-
-            // Sort each key's postings
+            // sort each key's range
             for (int i = 0; i < numKeys; i++) {
                 int start = starts[i];
                 int end = starts[i + 1];
@@ -112,7 +109,6 @@ public final class CSRPostings {
                     Arrays.sort(postings, start, end);
                 }
             }
-
             return new CSRPostings(starts, postings, numKeys);
         }
     }

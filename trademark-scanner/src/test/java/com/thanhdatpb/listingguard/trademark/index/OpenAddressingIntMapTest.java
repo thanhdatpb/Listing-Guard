@@ -144,16 +144,43 @@ class OpenAddressingIntMapTest {
     }
 
     @Test
-    void put_duplicate_hash_overwrites() {
+    void put_same_hash_different_key_ids_keeps_both() {
+        // Two different keys can share one 32-bit hash; the map must not lose either of them.
         OpenAddressingIntMap.Builder builder = new OpenAddressingIntMap.Builder(10);
         builder.put(100, 0);
-        // Putting same hash - implementation overwrites the existing entry
         builder.put(100, 1);
         OpenAddressingIntMap map = builder.build();
-        
-        // Same hash overwrites, size remains 1
+
+        assertThat(map.size()).isEqualTo(2);
+        assertThat(map.getKeyId(100)).isEqualTo(0); // first stored
+        assertThat(map.getAllKeyIds(100)).containsExactlyInAnyOrder(0, 1);
+    }
+
+    @Test
+    void put_same_pair_twice_is_stored_once() {
+        OpenAddressingIntMap.Builder builder = new OpenAddressingIntMap.Builder(10);
+        builder.put(100, 0);
+        builder.put(100, 0);
+        OpenAddressingIntMap map = builder.build();
+
         assertThat(map.size()).isEqualTo(1);
-        // Last write wins
-        assertThat(map.getKeyId(100)).isEqualTo(1);
+        assertThat(map.getAllKeyIds(100)).containsExactly(0);
+    }
+
+    @Test
+    void getAllKeyIds_missing_hash_is_empty() {
+        OpenAddressingIntMap map = new OpenAddressingIntMap.Builder(10).build();
+        assertThat(map.getAllKeyIds(42)).isEmpty();
+    }
+
+    @Test
+    void getAllKeyIds_finds_every_entry_despite_probe_collisions() {
+        OpenAddressingIntMap.Builder builder = new OpenAddressingIntMap.Builder(2);
+        for (int i = 0; i < 40; i++) {
+            builder.put(7, i); // one hash, forty key ids, forced probing
+        }
+        OpenAddressingIntMap map = builder.build();
+
+        assertThat(map.getAllKeyIds(7)).hasSize(40);
     }
 }

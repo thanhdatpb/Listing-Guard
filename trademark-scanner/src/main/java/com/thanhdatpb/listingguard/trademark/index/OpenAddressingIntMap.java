@@ -6,11 +6,16 @@ import java.io.IOException;
 
 /**
  * Open-addressing hash map: key (int hash) -> value (int keyId).
- * Uses FNV-1a hash of the key bytes, linear probing, load factor 0.7.
- * Slot value (long): high 32 bits = hash, low 32 bits = keyId + 1.
+ * Uses linear probing, load factor 0.7. Slot value (long): high 32 bits = hash, low 32 bits = keyId + 1.
  * 0 = empty, -1 = tombstone.
- * 
- * Not thread-safe; build once, then read-only.
+ *
+ * <p>Two different keys can share one 32-bit hash (a real event over a million tokens). Such entries are
+ * <em>both</em> kept as separate slots: {@link #getKeyId(int)} returns only the first one, so callers that
+ * must be exact (the index's exact lookup) use {@link #getAllKeyIds(int)} and verify the key bytes
+ * themselves. No entry is ever removed, so the probe chain from the home slot up to the first empty slot
+ * always contains every entry of a hash.
+ *
+ * <p>Not thread-safe; build once, then read-only.
  */
 public final class OpenAddressingIntMap {
 
@@ -37,31 +42,56 @@ public final class OpenAddressingIntMap {
     }
 
     /**
-     * Returns the keyId for a given hash, or -1 if not found.
-     * Verifies the stored hash matches the query hash.
+     * Returns the first keyId for a given hash, or -1 if not found. Callers that cannot tolerate
+     * 32-bit hash collisions must use {@link #getAllKeyIds(int)} instead.
      */
     public int getKeyId(int hash) {
         int idx = (hash & 0x7FFFFFFF) % capacity;
         int start = idx;
-        long targetSlot = ((long) hash << 32) | 1L; // we only care about hash match
         while (true) {
             long slot = slots[idx];
             if (slot == EMPTY) {
                 return -1;
             }
             if (slot != TOMBSTONE) {
-                // Verify hash matches
                 int storedHash = (int) (slot >>> 32);
                 if (storedHash == hash) {
                     return (int) (slot & 0xFFFFFFFFL) - 1;
                 }
-                // Hash collision - continue probing
             }
             idx = (idx + 1) % capacity;
             if (idx == start) {
                 return -1;
             }
         }
+    }
+
+    /**
+     * Returns every keyId stored under this hash (there can be more than one when a different key
+     * produces the same 32-bit hash), or an empty array.
+     */
+    public int[] getAllKeyIds(int hash) {
+        int[] found = new int[4];
+        int count = 0;
+        int idx = (hash & 0x7FFFFFFF) % capacity;
+        int start = idx;
+        while (true) {
+            long slot = slots[idx];
+            if (slot == EMPTY) {
+                break;
+            }
+            if (slot != TOMBSTONE && (int) (slot >>> 32) == hash) {
+                if (count == found.length) {
+                    found = java.util.Arrays.copyOf(found, found.length * 2);
+                }
+                found[count++] = (int) (slot & 0xFFFFFFFFL) - 1;
+            }
+            idx = (idx + 1) % capacity;
+            if (idx == start) {
+                break;
+            }
+        }
+        return java.util.Arrays.copyOf(found, count);
     }
 
     /**
@@ -110,15 +140,15 @@ public final class OpenAddressingIntMap {
         }
 
         /**
-         * Puts a hash -> keyId mapping. Returns false if hash already exists with different keyId.
+         * Puts a hash -> keyId mapping. The same (hash, keyId) pair is stored once. A different keyId
+         * under the same hash (a 32-bit collision between two keys) is stored as its own slot so that
+         * no key is silently lost.
          */
         public boolean put(int hash, int keyId) {
             if (size >= capacity * MAX_LOAD_FACTOR) {
                 rehash();
             }
-            long encoded = ((long) hash << 32) | ((long) keyId + 1);
             int idx = (hash & 0x7FFFFFFF) % capacity;
-            int start = idx;
             while (true) {
                 long slot = slots[idx];
                 if (slot == EMPTY || slot == TOMBSTONE) {
@@ -126,14 +156,11 @@ public final class OpenAddressingIntMap {
                     size++;
                     return true;
                 }
-                // Check if same hash already exists
                 int storedHash = (int) (slots[idx] >>> 32);
-                if (storedHash == hash) {
-                    // Same hash - update keyId (should be same)
-                    slots[idx] = ((long) hash << 32) | ((long) keyId + 1);
-                    return true;
+                int storedKeyId = (int) (slots[idx] & 0xFFFFFFFFL) - 1;
+                if (storedHash == hash && storedKeyId == keyId) {
+                    return true; // already present
                 }
-                // Different hash - collision, probe next
                 idx = (idx + 1) % capacity;
             }
         }
@@ -160,7 +187,7 @@ public final class OpenAddressingIntMap {
     }
 
     // Serialization
-    public void writeTo(java.io.DataOutput out) throws IOException {
+    public void writeTo(DataOutput out) throws IOException {
         out.writeInt(capacity);
         out.writeInt(size);
         for (long slot : slots) {
@@ -168,7 +195,7 @@ public final class OpenAddressingIntMap {
         }
     }
 
-    public static OpenAddressingIntMap readFrom(java.io.DataInput in) throws IOException {
+    public static OpenAddressingIntMap readFrom(DataInput in) throws IOException {
         int capacity = in.readInt();
         int size = in.readInt();
         long[] slots = new long[capacity];

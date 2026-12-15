@@ -7,9 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Key arena: stores all normalized keys (tokens) in a single byte[] with int[] offsets.
+ * Key arena: stores all normalized keys (tokens and phrase keys) in a single byte[] with int[] offsets.
  * KeyId = index in offsets array (0 to n-1).
- * Memory: 1 byte per char + 4 bytes per key for offset.
+ * Memory: 1 byte per UTF-8 byte + 4 bytes per key for offset.
  */
 public final class KeyArena {
 
@@ -44,6 +44,23 @@ public final class KeyArena {
         int start = offsets[keyId];
         int end = offsets[keyId + 1];
         return new String(bytes, start, end - start, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * True when the key with the given keyId is exactly the given UTF-8 bytes. No String allocation.
+     */
+    public boolean keyEquals(int keyId, byte[] utf8) {
+        int start = offsets[keyId];
+        int end = offsets[keyId + 1];
+        if (end - start != utf8.length) {
+            return false;
+        }
+        for (int i = 0; i < utf8.length; i++) {
+            if (bytes[start + i] != utf8[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -88,46 +105,44 @@ public final class KeyArena {
     }
 
     /**
-     * Builder for constructing a KeyArena.
+     * Builder for constructing a KeyArena. Growable primitive arrays; keys are added in keyId order.
      */
     public static class Builder {
-        private final java.util.ArrayList<Byte> bytes = new java.util.ArrayList<>();
-        private final java.util.ArrayList<Integer> offsets = new java.util.ArrayList<>();
+        private byte[] bytes = new byte[1024];
+        private int byteLen;
+        private int[] offsets = new int[16];
+        private int offsetLen = 1; // first offset is 0
 
         public Builder() {
-            offsets.add(0); // first offset is 0
+            offsets[0] = 0;
         }
 
         public int addKey(String key) {
-            int start = bytes.size();
-            for (int i = 0; i < key.length(); ) {
-                int cp = key.codePointAt(i);
-                i += Character.charCount(cp);
-                if (cp <= 0x7F) {
-                    bytes.add((byte) cp);
-                } else {
-                    // Non-ASCII: encode as UTF-8
-                    byte[] utf8 = new String(Character.toChars(cp)).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                    for (byte b : utf8) {
-                        bytes.add(b);
-                    }
-                }
+            byte[] utf8 = key.getBytes(StandardCharsets.UTF_8);
+            ensureBytes(byteLen + utf8.length);
+            System.arraycopy(utf8, 0, bytes, byteLen, utf8.length);
+            byteLen += utf8.length;
+            if (offsetLen == offsets.length) {
+                offsets = Arrays.copyOf(offsets, offsets.length * 2);
             }
-            int end = bytes.size();
-            offsets.add(end);
-            return offsets.size() - 2; // keyId = offsets.size() - 2
+            offsets[offsetLen++] = byteLen;
+            return offsetLen - 2; // keyId = offsetLen - 2
         }
 
         public KeyArena build() {
-            byte[] byteArray = new byte[bytes.size()];
-            for (int i = 0; i < bytes.size(); i++) {
-                byteArray[i] = bytes.get(i);
-            }
-            int[] offsetArray = new int[offsets.size()];
-            for (int i = 0; i < offsets.size(); i++) {
-                offsetArray[i] = offsets.get(i);
-            }
+            byte[] byteArray = Arrays.copyOf(bytes, byteLen);
+            int[] offsetArray = Arrays.copyOf(offsets, offsetLen);
             return new KeyArena(byteArray, offsetArray);
+        }
+
+        private void ensureBytes(int needed) {
+            if (needed > bytes.length) {
+                int cap = bytes.length;
+                while (cap < needed) {
+                    cap *= 2;
+                }
+                bytes = Arrays.copyOf(bytes, cap);
+            }
         }
     }
 }
