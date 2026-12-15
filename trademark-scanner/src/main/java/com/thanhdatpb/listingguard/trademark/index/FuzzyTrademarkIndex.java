@@ -64,6 +64,9 @@ public final class FuzzyTrademarkIndex {
      * Exact token lookup: returns recordIds for exact token match.
      */
     public int[] exactLookup(String token) {
+        if (token == null || exactMap == null || tokenArena == null || exactPostings == null) {
+            return new int[0];
+        }
         String normalized = token.toLowerCase(Locale.ROOT);
         int hash = OpenAddressingIntMap.fnv1a(normalized.getBytes(StandardCharsets.UTF_8));
         int tokenId = exactMap.getKeyId(hash);

@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.trademark.index;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Symmetric-delete fuzzy index on tokens (not whole phrases).
@@ -84,11 +85,14 @@ public final class SymmetricDeleteFuzzy {
      */
     public static boolean withinDistance(String a, String b, int maxDist) {
         if (a == null || b == null) return false;
-        if (a.equals(b)) return true;
-        int lenA = a.length();
-        int lenB = b.length();
+        // Case-insensitive comparison for trademark matching
+        String lowerA = a.toLowerCase(Locale.ROOT);
+        String lowerB = b.toLowerCase(Locale.ROOT);
+        if (lowerA.equals(lowerB)) return true;
+        int lenA = lowerA.length();
+        int lenB = lowerB.length();
         if (Math.abs(lenA - lenB) > maxDist) return false;
-        if (maxDist == 0) return a.equals(b);
+        if (maxDist == 0) return lowerA.equals(lowerB);
         
         // Optimal string alignment distance (restricted Damerau-Levenshtein)
         int[][] dp = new int[lenA + 1][lenB + 1];
@@ -97,13 +101,13 @@ public final class SymmetricDeleteFuzzy {
         
         for (int i = 1; i <= lenA; i++) {
             for (int j = 1; j <= lenB; j++) {
-                int cost = (a.charAt(i - 1) == b.charAt(j - 1)) ? 0 : 1;
+                int cost = (lowerA.charAt(i - 1) == lowerB.charAt(j - 1)) ? 0 : 1;
                 dp[i][j] = Math.min(
                     Math.min(dp[i - 1][j] + 1,      // deletion
                              dp[i][j - 1] + 1),     // insertion
                     dp[i - 1][j - 1] + cost);       // substitution
-                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2)
-                        && a.charAt(i - 2) == b.charAt(j - 1)) {
+                if (i > 1 && j > 1 && lowerA.charAt(i - 1) == lowerB.charAt(j - 2)
+                        && lowerA.charAt(i - 2) == lowerB.charAt(j - 1)) {
                     dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1); // transposition
                 }
             }

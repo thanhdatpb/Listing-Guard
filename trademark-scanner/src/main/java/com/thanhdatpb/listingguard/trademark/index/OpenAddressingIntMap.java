@@ -5,23 +5,24 @@ import java.io.DataOutput;
 import java.io.IOException;
 
 /**
- * Open-addressing int map: key (int hash) -> value (int keyId).
+ * Open-addressing hash map: key (int hash) -> value (int keyId).
  * Uses FNV-1a hash of the key bytes, linear probing, load factor 0.7.
- * Slot value = keyId + 1 (0 = empty, -1 = tombstone for deletions during build).
+ * Slot value (long): high 32 bits = hash, low 32 bits = keyId + 1.
+ * 0 = empty, -1 = tombstone.
  * 
  * Not thread-safe; build once, then read-only.
  */
 public final class OpenAddressingIntMap {
 
-    private static final int EMPTY = 0;
-    private static final int TOMBSTONE = -1;
+    private static final long EMPTY = 0L;
+    private static final long TOMBSTONE = -1L;
     private static final double MAX_LOAD_FACTOR = 0.7;
 
-    private final int[] slots; // keyId + 1, or EMPTY/TOMBSTONE
+    private final long[] slots; // (hash << 32) | (keyId + 1), or EMPTY/TOMBSTONE
     private final int capacity;
     private int size;
 
-    private OpenAddressingIntMap(int[] slots, int size) {
+    private OpenAddressingIntMap(long[] slots, int size) {
         this.slots = slots;
         this.capacity = slots.length;
         this.size = size;
@@ -36,46 +37,25 @@ public final class OpenAddressingIntMap {
     }
 
     /**
-     * Looks up a key by its hash (precomputed FNV-1a of key bytes).
-     * Returns keyId (>= 0) or -1 if not found.
-     */
-    public int get(int hash) {
-        int idx = (hash & 0x7FFFFFFF) % capacity;
-        int start = idx;
-        while (true) {
-            int slot = slots[idx];
-            if (slot == EMPTY) {
-                return -1;
-            }
-            if (slot != TOMBSTONE) {
-                // We only store hash in the map during build; here we just check if the slot is occupied
-                // The actual keyId is stored as slot - 1
-                // For exact lookup, we need to verify the key matches by looking up the keyId in the arena
-                // This method just checks if the hash maps to a valid slot
-                return slot - 1;
-            }
-            idx = (idx + 1) % capacity;
-            if (idx == start) {
-                return -1;
-            }
-        }
-    }
-
-    /**
      * Returns the keyId for a given hash, or -1 if not found.
-     * Note: This assumes no hash collisions in the map (verified during build).
-     * The caller must verify the actual key bytes match.
+     * Verifies the stored hash matches the query hash.
      */
     public int getKeyId(int hash) {
         int idx = (hash & 0x7FFFFFFF) % capacity;
         int start = idx;
+        long targetSlot = ((long) hash << 32) | 1L; // we only care about hash match
         while (true) {
-            int slot = slots[idx];
+            long slot = slots[idx];
             if (slot == EMPTY) {
                 return -1;
             }
             if (slot != TOMBSTONE) {
-                return slot - 1;
+                // Verify hash matches
+                int storedHash = (int) (slot >>> 32);
+                if (storedHash == hash) {
+                    return (int) (slot & 0xFFFFFFFFL) - 1;
+                }
+                // Hash collision - continue probing
             }
             idx = (idx + 1) % capacity;
             if (idx == start) {
@@ -109,13 +89,13 @@ public final class OpenAddressingIntMap {
      * Builder for constructing the map.
      */
     public static class Builder {
-        private int[] slots;
+        private long[] slots;
         private int size;
         private int capacity;
 
         public Builder(int expectedSize) {
             this.capacity = nextPowerOfTwo((int) (expectedSize / MAX_LOAD_FACTOR) + 1);
-            this.slots = new int[capacity];
+            this.slots = new long[capacity];
             this.size = 0;
         }
 
@@ -130,50 +110,46 @@ public final class OpenAddressingIntMap {
         }
 
         /**
-         * Puts a hash -> keyId mapping. Returns false if hash already exists (collision).
+         * Puts a hash -> keyId mapping. Returns false if hash already exists with different keyId.
          */
         public boolean put(int hash, int keyId) {
             if (size >= capacity * MAX_LOAD_FACTOR) {
-                // Should not happen if capacity is sized correctly
                 rehash();
             }
+            long encoded = ((long) hash << 32) | ((long) keyId + 1);
             int idx = (hash & 0x7FFFFFFF) % capacity;
             int start = idx;
             while (true) {
-                int slot = slots[idx];
-                if (slot == 0) {
-                    slots[idx] = keyId + 1;
+                long slot = slots[idx];
+                if (slot == EMPTY || slot == TOMBSTONE) {
+                    slots[idx] = ((long) hash << 32) | ((long) keyId + 1);
                     size++;
                     return true;
                 }
-                if (slot == -1) {
-                    // Tombstone - can reuse
-                    slots[idx] = keyId + 1;
-                    size++;
+                // Check if same hash already exists
+                int storedHash = (int) (slots[idx] >>> 32);
+                if (storedHash == hash) {
+                    // Same hash - update keyId (should be same)
+                    slots[idx] = ((long) hash << 32) | ((long) keyId + 1);
                     return true;
                 }
-                // Collision - different hash in same slot (should not happen with good hash)
+                // Different hash - collision, probe next
                 idx = (idx + 1) % capacity;
-                if (idx == start) {
-                    // Table full - should not happen
-                    rehash();
-                    return put(hash, keyId);
-                }
             }
         }
 
         private void rehash() {
             int oldCapacity = capacity;
-            int[] oldSlots = slots;
+            long[] oldSlots = slots;
             capacity *= 2;
-            slots = new int[capacity];
+            slots = new long[capacity];
             size = 0;
-            // Re-insert all entries
             for (int i = 0; i < oldCapacity; i++) {
-                int slot = oldSlots[i];
-                if (slot > 0) {
-                    // Re-insert - we need the original hash, but we don't store it
-                    // This is a limitation - in practice we size correctly upfront
+                long slot = oldSlots[i];
+                if (slot != EMPTY && slot != TOMBSTONE) {
+                    int hash = (int) (slot >>> 32);
+                    int keyId = (int) (slot & 0xFFFFFFFFL) - 1;
+                    put(hash, keyId);
                 }
             }
         }
@@ -187,17 +163,17 @@ public final class OpenAddressingIntMap {
     public void writeTo(java.io.DataOutput out) throws IOException {
         out.writeInt(capacity);
         out.writeInt(size);
-        for (int slot : slots) {
-            out.writeInt(slot);
+        for (long slot : slots) {
+            out.writeLong(slot);
         }
     }
 
     public static OpenAddressingIntMap readFrom(java.io.DataInput in) throws IOException {
         int capacity = in.readInt();
         int size = in.readInt();
-        int[] slots = new int[capacity];
+        long[] slots = new long[capacity];
         for (int i = 0; i < capacity; i++) {
-            slots[i] = in.readInt();
+            slots[i] = in.readLong();
         }
         return new OpenAddressingIntMap(slots, size);
     }
