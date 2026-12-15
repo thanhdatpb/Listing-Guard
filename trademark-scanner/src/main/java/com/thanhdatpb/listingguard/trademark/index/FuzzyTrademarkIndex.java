@@ -45,7 +45,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 public final class FuzzyTrademarkIndex {
 
     private static final int SNAPSHOT_MAGIC = 0x4C475449; // "LGTI"
-    private static final int SNAPSHOT_FORMAT_VERSION = 3;
+    private static final int SNAPSHOT_FORMAT_VERSION = 4;
 
     private final KeyArena keyArena;
     private final OpenAddressingIntMap exactMap;      // key hash -> keyIds
@@ -182,8 +182,15 @@ public final class FuzzyTrademarkIndex {
         }
         String[] keys = phoneticKeys == null ? PhoneticIndex.keysArray(token) : phoneticKeys;
         if (stats != null) stats.phoneticLookups++;
-        for (int recordId : phoneticIndex.lookup(keys, maxPhoneticPostings, stats)) {
+        for (int recordId : phoneticIndex.lookup(keys, token, maxPhoneticPostings, stats)) {
             result.add(recordId);
+        }
+        if (delta != null) {
+            for (int recordId : delta.addedPhoneticRecordIds(token)) {
+                if (!delta.isTombstoned(recordId)) {
+                    result.add(recordId);
+                }
+            }
         }
         return toSorted(result);
     }
@@ -195,7 +202,9 @@ public final class FuzzyTrademarkIndex {
         long fuzzyCandidates;
         long phoneticCandidates;
         long phoneticLookups;
-        long phoneticKeysCapped;
+        long phoneticKeysOverCap;
+        long phoneticKeysDropped;
+        long phoneticDirectVerifications;
         long phoneticSkippedExact;
         long phoneticSkippedShort;
         long phoneticSkippedCommon;
@@ -205,7 +214,13 @@ public final class FuzzyTrademarkIndex {
         public long fuzzyCandidates() { return fuzzyCandidates; }
         public long phoneticCandidates() { return phoneticCandidates; }
         public long phoneticLookups() { return phoneticLookups; }
-        public long phoneticKeysCapped() { return phoneticKeysCapped; }
+        /** Number of sub-key rows that used direct verification because they exceeded the cap. */
+        public long phoneticKeysOverCap() { return phoneticKeysOverCap; }
+        /** Compatibility name for callers that reported capped rows before direct verification. */
+        public long phoneticKeysCapped() { return phoneticKeysOverCap; }
+        /** Number of sub-key rows dropped; this must remain zero for a lossless index. */
+        public long phoneticKeysDropped() { return phoneticKeysDropped; }
+        public long phoneticDirectVerifications() { return phoneticDirectVerifications; }
         public long phoneticSkippedExact() { return phoneticSkippedExact; }
         public long phoneticSkippedShort() { return phoneticSkippedShort; }
         public long phoneticSkippedCommon() { return phoneticSkippedCommon; }
@@ -372,7 +387,7 @@ public final class FuzzyTrademarkIndex {
         int fuzzyMarker = in.readInt();
         SymmetricDeleteFuzzy fuzzyIndex = fuzzyMarker >= 0 ? SymmetricDeleteFuzzy.readFrom(in, keyArena) : null;
         int phoneticMarker = in.readInt();
-        PhoneticIndex phoneticIndex = phoneticMarker >= 0 ? PhoneticIndex.readFrom(in) : null;
+        PhoneticIndex phoneticIndex = phoneticMarker >= 0 ? PhoneticIndex.readFrom(in, keyArena) : null;
         return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex, phoneticIndex,
                 numRecords, numTokens, importId, version);
     }

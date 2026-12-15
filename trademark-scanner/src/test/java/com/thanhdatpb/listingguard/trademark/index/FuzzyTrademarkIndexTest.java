@@ -92,7 +92,7 @@ class FuzzyTrademarkIndexTest {
     }
 
     @Test
-    void optimized_candidate_plan_caps_large_phonetic_postings() {
+    void optimized_candidate_plan_verifies_large_phonetic_postings() {
         FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
         builder.addMark(10, List.of("phone"));
         builder.addMark(11, List.of("phone"));
@@ -100,9 +100,11 @@ class FuzzyTrademarkIndexTest {
         FuzzyTrademarkIndex.CandidateStats stats = new FuzzyTrademarkIndex.CandidateStats();
 
         assertThat(index.candidateRecordIds("fone", null, PhoneticIndex.keysArray("fone"), null,
-                4, 0, stats)).isEmpty();
-        assertThat(stats.phoneticKeysCapped()).isGreaterThan(0);
-        assertThat(stats.phoneticCandidates()).isZero();
+                4, 0, stats)).containsExactly(10, 11);
+        assertThat(stats.phoneticKeysOverCap()).isGreaterThan(0);
+        assertThat(stats.phoneticDirectVerifications()).isGreaterThanOrEqualTo(2);
+        assertThat(stats.phoneticKeysDropped()).isZero();
+        assertThat(stats.phoneticCandidates()).isGreaterThanOrEqualTo(2);
     }
 
     @Test

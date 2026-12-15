@@ -4,10 +4,15 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+
+import com.thanhdatpb.listingguard.trademark.match.SoundAlikeMatcher;
+import com.thanhdatpb.listingguard.trademark.normalize.EnhancedNormalizer;
 
 import org.apache.commons.codec.language.DoubleMetaphone;
 
@@ -16,17 +21,23 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 /**
  * Double Metaphone lookup from a listing token to mark record ids.
  *
- * <p>The code keys have their own arena and hash map because they are not exact mark keys. Their
- * record postings are CSR, just like the exact-key postings, so phonetic lookup remains a compact
- * read-only operation after the index is built.
+ * <p>Each primary and alternate code is split into sub-keys by the Step 2 skeleton length and its
+ * first skeleton letter. A query searches the exact length plus its adjacent buckets and the small
+ * phonetic-equivalent first-letter family. This keeps popular short codes bounded without dropping
+ * a code. If a sub-key is still larger than the caller's cap, its token-aligned postings are checked
+ * with {@link SoundAlikeMatcher} directly.</p>
  */
 final class PhoneticIndex {
 
     static final int MAX_CODE_LENGTH = 8;
+    private static final char SUB_KEY_SEPARATOR = '\u001f';
 
+    private final KeyArena tokenArena;
     private final KeyArena keyArena;
     private final OpenAddressingIntMap keyMap;
-    private final CSRPostings postings;
+    private final PhoneticPostings postings;
+    private static final SoundAlikeMatcher DIRECT_MATCHER =
+            new SoundAlikeMatcher(com.thanhdatpb.listingguard.trademark.match.CommonWordFilter.shipped());
 
     private static final ThreadLocal<DoubleMetaphone> METAPHONE = ThreadLocal.withInitial(() -> {
         DoubleMetaphone metaphone = new DoubleMetaphone();
@@ -34,55 +45,61 @@ final class PhoneticIndex {
         return metaphone;
     });
 
-    private PhoneticIndex(KeyArena keyArena, OpenAddressingIntMap keyMap, CSRPostings postings) {
+    private PhoneticIndex(KeyArena tokenArena, KeyArena keyArena, OpenAddressingIntMap keyMap,
+                          PhoneticPostings postings) {
+        this.tokenArena = tokenArena;
         this.keyArena = keyArena;
         this.keyMap = keyMap;
         this.postings = postings;
     }
 
     static PhoneticIndex build(KeyArena tokenArena, int numTokens, CSRPostings tokenPostings) {
-        java.util.Map<String, Integer> codeToId = new java.util.HashMap<>();
-        String[] codeById = new String[Math.max(1, numTokens * 2)];
-        int codeCount = 0;
-        int[] postingKeys = new int[Math.max(16, tokenPostings.totalPostings() * 2)];
-        int[] postingValues = new int[postingKeys.length];
-        int postingCount = 0;
+        Map<String, Integer> subKeyToId = new HashMap<>();
+        List<String> subKeys = new ArrayList<>();
+        int expectedPostings = tokenPostings.totalPostings() > Integer.MAX_VALUE / 2
+                ? Integer.MAX_VALUE - 8
+                : Math.max(16, tokenPostings.totalPostings() * 2);
+        PhoneticPostings.Builder postingBuilder = new PhoneticPostings.Builder(expectedPostings);
+        int[] tokenPostingStarts = tokenPostings.starts();
+        int[] tokenPostingValues = tokenPostings.postings();
 
         for (int tokenId = 0; tokenId < numTokens; tokenId++) {
             String token = tokenArena.getKey(tokenId);
-            int[] codeIds = codeIds(token, codeToId, codeById, codeCount);
-            codeCount = Math.max(codeCount, codeToId.size());
-            int start = tokenPostings.starts()[tokenId];
-            int end = tokenPostings.starts()[tokenId + 1];
-            for (int codeId : codeIds) {
+            String skeleton = EnhancedNormalizer.skeleton(token);
+            if (skeleton.isEmpty()) {
+                continue;
+            }
+            String[] codes = keysArray(token);
+            int start = tokenPostingStarts[tokenId];
+            int end = tokenPostingStarts[tokenId + 1];
+            for (String code : codes) {
+                int codeLength = skeleton.length();
+                char firstLetter = skeleton.charAt(0);
+                String subKey = subKey(code, codeLength, firstLetter);
+                Integer subKeyId = subKeyToId.get(subKey);
+                if (subKeyId == null) {
+                    subKeyId = subKeys.size();
+                    subKeyToId.put(subKey, subKeyId);
+                    subKeys.add(subKey);
+                }
                 for (int i = start; i < end; i++) {
-                    if (postingCount == postingKeys.length) {
-                        postingKeys = Arrays.copyOf(postingKeys, postingKeys.length * 2);
-                        postingValues = Arrays.copyOf(postingValues, postingValues.length * 2);
-                    }
-                    postingKeys[postingCount] = codeId;
-                    postingValues[postingCount++] = tokenPostings.postings()[i];
+                    postingBuilder.add(subKeyId, tokenPostingValues[i], tokenId);
                 }
             }
         }
 
-        String[] codes = Arrays.copyOf(codeById, codeCount);
         KeyArena.Builder arenaBuilder = new KeyArena.Builder();
-        for (String code : codes) {
-            arenaBuilder.addKey(code);
+        for (String subKey : subKeys) {
+            arenaBuilder.addKey(subKey);
         }
-        KeyArena arena = arenaBuilder.build();
-
-        OpenAddressingIntMap.Builder mapBuilder = new OpenAddressingIntMap.Builder(Math.max(1, codeCount));
-        for (int codeId = 0; codeId < codeCount; codeId++) {
-            mapBuilder.put(OpenAddressingIntMap.fnv1a(codes[codeId].getBytes(StandardCharsets.UTF_8)), codeId);
+        KeyArena subKeyArena = arenaBuilder.build();
+        OpenAddressingIntMap.Builder mapBuilder = new OpenAddressingIntMap.Builder(Math.max(1, subKeys.size()));
+        for (int subKeyId = 0; subKeyId < subKeys.size(); subKeyId++) {
+            mapBuilder.put(OpenAddressingIntMap.fnv1a(
+                    subKeys.get(subKeyId).getBytes(StandardCharsets.UTF_8)), subKeyId);
         }
-
-        CSRPostings.Builder csr = new CSRPostings.Builder(codeCount);
-        for (int i = 0; i < postingCount; i++) {
-            csr.add(postingKeys[i], postingValues[i]);
-        }
-        return new PhoneticIndex(arena, mapBuilder.build(), csr.build());
+        return new PhoneticIndex(tokenArena, subKeyArena, mapBuilder.build(),
+                postingBuilder.build(subKeys.size()));
     }
 
     /** Returns primary and alternate Double Metaphone codes, with duplicate codes removed. */
@@ -108,59 +125,86 @@ final class PhoneticIndex {
         return new String[]{primary, alternate};
     }
 
-    private static int[] codeIds(String token, java.util.Map<String, Integer> codeToId,
-            String[] codeById, int codeCount) {
-        int[] ids = new int[2];
-        int count = 0;
-        for (String code : keys(token)) {
-            Integer id = codeToId.get(code);
-            if (id == null) {
-                id = codeCount++;
-                codeToId.put(code, id);
-                if (id == codeById.length) {
-                    codeById = Arrays.copyOf(codeById, codeById.length * 2);
-                }
-                // The array is grown by the caller's initial bound in normal data; this assignment
-                // is retained below through the map and is only needed for the common path.
-                codeById[id] = code;
-            }
-            ids[count++] = id;
-        }
-        return Arrays.copyOf(ids, count);
-    }
-
     int[] lookup(String token) {
-        return lookup(keysArray(token), Integer.MAX_VALUE, null);
+        return lookup(keysArray(token), token, Integer.MAX_VALUE, null);
     }
 
     int[] lookup(String[] codes, int maxPostingCount, FuzzyTrademarkIndex.CandidateStats stats) {
-        if (keyMap == null || postings == null) {
+        return lookup(codes, null, maxPostingCount, stats);
+    }
+
+    int[] lookup(String[] codes, String queryToken, int maxPostingCount,
+                 FuzzyTrademarkIndex.CandidateStats stats) {
+        if (keyMap == null || postings == null || codes == null || codes.length == 0) {
+            return new int[0];
+        }
+        String skeleton = queryToken == null ? "" : EnhancedNormalizer.skeleton(queryToken);
+        if (skeleton.isEmpty()) {
             return new int[0];
         }
         IntOpenHashSet records = new IntOpenHashSet();
-        int[] starts = postings.starts();
-        int[] values = postings.postings();
         for (String code : codes) {
-            byte[] bytes = code.getBytes(StandardCharsets.UTF_8);
-            int hash = OpenAddressingIntMap.fnv1a(bytes);
-            for (int keyId : keyMap.getAllKeyIds(hash)) {
-                if (keyArena.keyEquals(keyId, bytes)) {
-                    int start = starts[keyId];
-                    int end = starts[keyId + 1];
-                    if (end - start > maxPostingCount) {
-                        if (stats != null) stats.phoneticKeysCapped++;
-                        continue;
-                    }
-                    if (stats != null) stats.phoneticCandidates += end - start;
-                    for (int i = start; i < end; i++) {
-                        records.add(values[i]);
-                    }
+            for (int length = Math.max(0, skeleton.length() - 1);
+                    length <= skeleton.length() + 1; length++) {
+                for (char firstLetter : firstLetterFamilies(skeleton.charAt(0))) {
+                    lookupSubKey(subKey(code, length, firstLetter), queryToken,
+                            maxPostingCount, stats, records);
                 }
             }
         }
         int[] result = records.toIntArray();
         Arrays.sort(result);
         return result;
+    }
+
+    private void lookupSubKey(String subKey, String queryToken, int maxPostingCount,
+                              FuzzyTrademarkIndex.CandidateStats stats, IntOpenHashSet records) {
+        byte[] bytes = subKey.getBytes(StandardCharsets.UTF_8);
+        int hash = OpenAddressingIntMap.fnv1a(bytes);
+        for (int keyId : keyMap.getAllKeyIds(hash)) {
+            if (!keyArena.keyEquals(keyId, bytes)) {
+                continue;
+            }
+            int start = postings.start(keyId);
+            int end = postings.end(keyId);
+            int rowLength = end - start;
+            if (stats != null) {
+                stats.phoneticCandidates += rowLength;
+            }
+            if (rowLength <= maxPostingCount || queryToken == null) {
+                for (int i = start; i < end; i++) {
+                    records.add(postings.recordId(i));
+                }
+                continue;
+            }
+
+            if (stats != null) {
+                stats.phoneticKeysOverCap++;
+                stats.phoneticDirectVerifications += rowLength;
+            }
+            for (int i = start; i < end; i++) {
+                String markToken = tokenArena.getKey(postings.tokenId(i));
+                if (DIRECT_MATCHER.isSoundAlike(queryToken, markToken)) {
+                    records.add(postings.recordId(i));
+                }
+            }
+        }
+    }
+
+    private static String subKey(String code, int skeletonLength, char firstLetter) {
+        return code + SUB_KEY_SEPARATOR + skeletonLength + SUB_KEY_SEPARATOR + firstLetter;
+    }
+
+    private static char[] firstLetterFamilies(char firstLetter) {
+        return switch (firstLetter) {
+            case 'f' -> new char[]{'f', 'p'};
+            case 'p' -> new char[]{'p', 'f'};
+            case 'c' -> new char[]{'c', 'k'};
+            case 'k' -> new char[]{'k', 'c'};
+            case 's' -> new char[]{'s', 'z'};
+            case 'z' -> new char[]{'z', 's'};
+            default -> new char[]{firstLetter};
+        };
     }
 
     int keyCount() {
@@ -177,8 +221,8 @@ final class PhoneticIndex {
         postings.writeTo(out);
     }
 
-    static PhoneticIndex readFrom(DataInput in) throws IOException {
-        return new PhoneticIndex(KeyArena.readFrom(in), OpenAddressingIntMap.readFrom(in),
-                CSRPostings.readFrom(in));
+    static PhoneticIndex readFrom(DataInput in, KeyArena tokenArena) throws IOException {
+        return new PhoneticIndex(tokenArena, KeyArena.readFrom(in), OpenAddressingIntMap.readFrom(in),
+                PhoneticPostings.readFrom(in));
     }
 }
