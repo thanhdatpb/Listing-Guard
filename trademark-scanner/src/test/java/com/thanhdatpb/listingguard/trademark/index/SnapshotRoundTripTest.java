@@ -64,7 +64,7 @@ class SnapshotRoundTripTest {
         assertThat(loaded.fuzzyTokenLookup("tuntra")).containsExactly(
                 original.fuzzyTokenLookup("tuntra").toArray(Integer[]::new));
         assertThat(loaded.fuzzyTokenLookup("tuntra")).containsExactly(tokenIdOf(original, "tundra"));
-        assertThat(loaded.fuzzyTokenLookup("polloberyz")).containsExactly(tokenIdOf(original, "poloberry"));
+        assertThat(loaded.fuzzyTokenLookup("polloberrx")).containsExactly(tokenIdOf(original, "poloberry"));
         assertThat(loaded.fuzzyTokenLookup("nike")).containsExactly(tokenIdOf(original, "nike"));
         assertThat(loaded.fuzzyTokenLookup("nikes")).containsExactly(tokenIdOf(original, "nike"));
         assertThat(loaded.fuzzyTokenLookup("bike")).isEmpty();

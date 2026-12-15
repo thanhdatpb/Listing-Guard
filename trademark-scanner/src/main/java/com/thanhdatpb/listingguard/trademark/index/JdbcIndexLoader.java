@@ -73,8 +73,8 @@ public final class JdbcIndexLoader {
      * Loads the weekly delta after {@code afterImportId}: added marks and tombstones (removed or
      * replaced records). The overlay's import id is the highest import_id seen in the delta.
      */
-    public static FuzzyTrademarkIndex.DeltaOverlay loadDelta(Connection connection, long afterImportId,
-                                                              TextNormalizer normalizer) throws SQLException {
+    public static DeltaOverlay loadDelta(Connection connection, long afterImportId,
+                                         TextNormalizer normalizer) throws SQLException {
         List<Integer> tombstoned = new ArrayList<>();
         List<int[]> added = new ArrayList<>();       // {recordId}
         List<List<String>> addedTokens = new ArrayList<>();
@@ -109,7 +109,7 @@ public final class JdbcIndexLoader {
             }
         }
 
-        FuzzyTrademarkIndex.DeltaOverlay delta = new FuzzyTrademarkIndex.DeltaOverlay(maxImportId);
+        DeltaOverlay delta = new DeltaOverlay(maxImportId);
         for (int recordId : tombstoned) {
             delta.removeMark(recordId);
         }

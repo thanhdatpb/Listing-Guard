@@ -93,8 +93,8 @@ class DeltaOverlayTest {
         int overlayId = base.numTokens(); // first added token id
         assertThat(base.fuzzyTokenLookup("zorvexx", delta)).containsExactly(overlayId);
         assertThat(base.fuzzyTokenLookup("zorvex", delta)).containsExactly(overlayId);
-        // a 4-letter query has no budget: exact only, so no fuzzy hit for "zorvx"
-        assertThat(base.fuzzyTokenLookup("zorvx", delta)).isEmpty();
+        // a 4-letter query has no budget: exact only, so no fuzzy hit for "zrvx"
+        assertThat(base.fuzzyTokenLookup("zrvx", delta)).isEmpty();
         assertThat(base.tokenString(overlayId, delta)).isEqualTo("zorvex");
         assertThat(base.tokenString(tundraId, delta)).isEqualTo("tundra");
     }

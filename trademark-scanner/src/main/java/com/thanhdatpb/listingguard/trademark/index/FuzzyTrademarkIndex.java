@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.zip.CRC32C;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 /**
  * Immutable fuzzy trademark index with weekly delta overlay (ADR-095, Step 3).
@@ -373,12 +372,35 @@ public final class FuzzyTrademarkIndex {
 
         public FuzzyTrademarkIndex build(long importId) {
             int numTokens = tokenToId.size();
-            String[] idToKey = new String[numKeys];
+            String[] keyByOldId = new String[numKeys];
+            boolean[] tokenKey = new boolean[numKeys];
             for (Map.Entry<String, Integer> e : tokenToId.entrySet()) {
-                idToKey[e.getValue()] = e.getKey();
+                keyByOldId[e.getValue()] = e.getKey();
+                tokenKey[e.getValue()] = true;
             }
             for (Map.Entry<String, Integer> e : phraseToId.entrySet()) {
-                idToKey[e.getValue()] = e.getKey();
+                keyByOldId[e.getValue()] = e.getKey();
+            }
+
+            // Renumber keys so the single-token keys occupy 0..numTokens-1. The fuzzy index only
+            // sees that leading range; phrase keys follow it and stay exact-only. Without this,
+            // addMark would interleave phrase ids with token ids and the fuzzy index would index
+            // phrase keys while missing real tokens.
+            int[] newId = new int[numKeys];
+            int next = 0;
+            for (int oldId = 0; oldId < numKeys; oldId++) {
+                if (tokenKey[oldId]) {
+                    newId[oldId] = next++;
+                }
+            }
+            for (int oldId = 0; oldId < numKeys; oldId++) {
+                if (!tokenKey[oldId]) {
+                    newId[oldId] = next++;
+                }
+            }
+            String[] idToKey = new String[numKeys];
+            for (int oldId = 0; oldId < numKeys; oldId++) {
+                idToKey[newId[oldId]] = keyByOldId[oldId];
             }
 
             KeyArena.Builder arenaBuilder = new KeyArena.Builder();
@@ -395,7 +417,7 @@ public final class FuzzyTrademarkIndex {
 
             CSRPostings.Builder csr = new CSRPostings.Builder(numKeys);
             for (int i = 0; i < postingCount; i++) {
-                csr.add(postingKeys[i], postingVals[i]);
+                csr.add(newId[postingKeys[i]], postingVals[i]);
             }
             CSRPostings exactPostings = csr.build();
 
@@ -403,89 +425,6 @@ public final class FuzzyTrademarkIndex {
 
             return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex,
                     records.size(), numTokens, importId, 1);
-        }
-    }
-
-    /**
-     * Weekly delta overlay by import_id (in-memory-index-design.v1.md): fastutil maps for the added
-     * marks plus a tombstone set for the removed and replaced records. Queries combine
-     * base + overlay - tombstones. Not thread-safe; the weekly import rebuilds it before the swap.
-     */
-    public static final class DeltaOverlay {
-        private final long importId;
-        private final IntOpenHashSet tombstones = new IntOpenHashSet();
-        private final List<String> addedTokens = new ArrayList<>();
-        private final Object2ObjectOpenHashMap<String, IntOpenHashSet> addedByKey =
-                new Object2ObjectOpenHashMap<>();
-
-        public DeltaOverlay(long importId) {
-            this.importId = importId;
-        }
-
-        public long importId() { return importId; }
-
-        /**
-         * Adds (or re-adds) a mark: every key of the mark points at its record id. Single-token keys
-         * are also appended to {@link #addedTokens()} once so fuzzy lookup can scan them.
-         */
-        public void addMark(int recordId, List<String> keys) {
-            for (String key : keys) {
-                String norm = key.toLowerCase(Locale.ROOT);
-                if (norm.indexOf(' ') < 0 && !addedByKey.containsKey(norm)) {
-                    addedTokens.add(norm);
-                }
-                addedByKey.computeIfAbsent(norm, k -> new IntOpenHashSet()).add(recordId);
-            }
-        }
-
-        /**
-         * Removes a record (or the old version of a changed one) via a tombstone.
-         */
-        public void removeMark(int recordId) {
-            tombstones.add(recordId);
-        }
-
-        /**
-         * A changed mark is the old record tombstoned plus the new keys added under the new record id.
-         */
-        public void changeMark(int oldRecordId, int newRecordId, List<String> newTokens) {
-            removeMark(oldRecordId);
-            addMarkTokens(newRecordId, newTokens);
-        }
-
-        /**
-         * Adds a mark by its normalized tokens, using {@link #keysForMark(List)} (same key policy as
-         * the base index builder, so base and overlay lookups compose).
-         */
-        public void addMarkTokens(int recordId, List<String> tokens) {
-            addMark(recordId, keysForMark(tokens));
-        }
-
-        public boolean isTombstoned(int recordId) {
-            return tombstones.contains(recordId);
-        }
-
-        public int tombstoneCount() {
-            return tombstones.size();
-        }
-
-        /**
-         * The recordIds added for this exact key (empty when the overlay does not add it).
-         */
-        public int[] addedRecordIds(String key) {
-            IntOpenHashSet ids = addedByKey.get(key == null ? "" : key.toLowerCase(Locale.ROOT));
-            return ids == null ? new int[0] : ids.toIntArray();
-        }
-
-        /**
-         * The single-token keys added by this overlay, in first-seen order.
-         */
-        public List<String> addedTokens() {
-            return addedTokens;
-        }
-
-        public int addedKeyCount() {
-            return addedByKey.size();
         }
     }
 }
