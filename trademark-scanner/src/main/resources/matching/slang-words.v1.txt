@@ -1,0 +1,30 @@
+# Slang supplement of the common-word filter (common-word-filter.v1.md, "Choice").
+# SCOWL is a dictionary and misses current slang; without this list a listing token such as "sus"
+# could be called a sound-alike of a mark. One normalized lowercase token per line, no apostrophes
+# (the normalizer splits "y'all" into "y" and "all", and the medials are stored without it).
+# Hand-curated, small on purpose: no third-party slang list is used.
+bruh
+sus
+yall
+lowkey
+finna
+gonna
+wanna
+gotta
+cuz
+coz
+tho
+nah
+yeah
+yeet
+rizz
+gyatt
+skibidi
+drip
+flex
+shawty
+homie
+simp
+stan
+ghosting
+cringe

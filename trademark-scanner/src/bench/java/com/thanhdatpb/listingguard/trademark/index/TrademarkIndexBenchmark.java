@@ -1,0 +1,157 @@
+package com.thanhdatpb.listingguard.trademark.index;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import org.openjdk.jmh.annotations.Benchmark;
+import org.openjdk.jmh.annotations.BenchmarkMode;
+import org.openjdk.jmh.annotations.Fork;
+import org.openjdk.jmh.annotations.Level;
+import org.openjdk.jmh.annotations.Measurement;
+import org.openjdk.jmh.annotations.Mode;
+import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.Setup;
+import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.Warmup;
+
+/**
+ * Index benchmark on 3,000,000 synthetic marks (ADR-095, Step 3).
+ *
+ * <p>Compiled and run only by the {@code bench} profile, never by a normal test run. One mark in 20 is a
+ * multi-token mark (2 to 6 tokens); the others are single tokens. The listing scan is the full path a scan
+ * takes over one listing text: every 1- to 6-token window is looked up exactly, then every token is looked
+ * up in the fuzzy index. {@link #fullListingScan()} samples one scan, so the JMH JSON result carries the
+ * p50/p95 written to {@code docs/matching/baseline.md}.
+ *
+ * <p>Exact and fuzzy lookups are average-time benchmarks: a single lookup is too short to sample.
+ */
+@BenchmarkMode(Mode.AverageTime)
+@OutputTimeUnit(TimeUnit.MICROSECONDS)
+@Warmup(iterations = 1, time = 1)
+@Measurement(iterations = 3, time = 1)
+@Fork(value = 1, jvmArgs = {"-Xms4g", "-Xmx4g", "-XX:+AlwaysPreTouch"})
+@State(Scope.Benchmark)
+public class TrademarkIndexBenchmark {
+
+    private static final int MARKS = 3_000_000;
+    private static final int LISTING_TOKENS = 60;
+    private static final int POW26_4 = 26 * 26 * 26 * 26;
+    private static final int POW26_3 = 26 * 26 * 26;
+    private static final int POW26_2 = 26 * 26;
+    private static final int POW26_1 = 26;
+
+    private FuzzyTrademarkIndex index;
+    private String exactToken;
+    private String fuzzyToken;
+    private String[] listing;
+
+    @Setup(Level.Trial)
+    public void setUp() {
+        long started = System.nanoTime();
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        int extraToken = 0;
+        for (int id = 0; id < MARKS; id++) {
+            if (id % 20 == 0) {
+                int width = 2 + (id / 20) % 5; // 2..6 tokens
+                List<String> tokens = new ArrayList<>(width);
+                for (int i = 0; i < width; i++) {
+                    tokens.add(syntheticToken(MARKS + extraToken++));
+                }
+                builder.addMark(id, tokens);
+            } else {
+                builder.addMark(id, List.of(syntheticToken(id)));
+            }
+        }
+        index = builder.build(1);
+        builder = null; // measured heap below is the index, not the build scaffolding
+        System.gc();
+
+        exactToken = syntheticToken(1);
+        fuzzyToken = mutate(syntheticToken(2));
+        listing = listing();
+
+        Runtime runtime = Runtime.getRuntime();
+        long buildMillis = (System.nanoTime() - started) / 1_000_000;
+        System.out.printf("%n[bench] marks=%d tokens=%d keys=%d records=%d buildMs=%d%n",
+                MARKS, index.numTokens(), index.numKeys(), index.numRecords(), buildMillis);
+        System.out.printf("[bench] heap max=%d MB usedAfterBuild=%d MB%n",
+                runtime.maxMemory() / (1024 * 1024),
+                (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024));
+        System.out.printf("[bench] exactToken hits=%d fuzzyToken hits=%d listingTokens=%d%n",
+                index.exactLookup(exactToken).length, index.fuzzyTokenLookup(fuzzyToken).size(),
+                listing.length);
+    }
+
+    @Benchmark
+    public int exactLookup() {
+        return index.exactLookup(exactToken).length;
+    }
+
+    @Benchmark
+    public int fuzzyLookup() {
+        return index.fuzzyTokenLookup(fuzzyToken).size();
+    }
+
+    /**
+     * One listing: every 1- to 6-token window looked up exactly, then every token looked up fuzzily.
+     * Sampled so the result has p50/p95 per listing.
+     */
+    @Benchmark
+    @BenchmarkMode(Mode.SampleTime)
+    public long fullListingScan() {
+        long found = 0;
+        for (int width = 1; width <= 6; width++) {
+            for (int start = 0; start + width <= listing.length; start++) {
+                StringBuilder key = new StringBuilder(48);
+                for (int i = 0; i < width; i++) {
+                    if (i > 0) {
+                        key.append(' ');
+                    }
+                    key.append(listing[start + i]);
+                }
+                found += index.exactLookup(key.toString()).length;
+            }
+        }
+        for (String token : listing) {
+            found += index.fuzzyTokenLookup(token).size();
+        }
+        return found;
+    }
+
+    /** A listing with exact marks, one-edit evasions and filler tokens, in a fixed order. */
+    private static String[] listing() {
+        List<String> tokens = new ArrayList<>(LISTING_TOKENS);
+        for (int i = 0; i < 20; i++) {
+            tokens.add(syntheticToken((long) i * 1000));
+        }
+        for (int i = 0; i < 20; i++) {
+            tokens.add(mutate(syntheticToken((long) i * 1000 + 7)));
+        }
+        while (tokens.size() < LISTING_TOKENS) {
+            tokens.add(tokens.size() % 2 == 0 ? "zzzzzzzz" : "yyyyyyyy");
+        }
+        return tokens.toArray(new String[0]);
+    }
+
+    /**
+     * The token of a synthetic mark: {@code k} plus the five base-26 digits of {@code id}, so the token
+     * is unique for {@code id < 26^5}. Six letters: fuzzy distance 1.
+     */
+    static String syntheticToken(long id) {
+        long value = id % (POW26_4 * 26L);
+        StringBuilder token = new StringBuilder(6).append('k');
+        token.append((char) ('a' + (int) (value / POW26_4) % 26));
+        token.append((char) ('a' + (int) (value / POW26_3) % 26));
+        token.append((char) ('a' + (int) (value / POW26_2) % 26));
+        token.append((char) ('a' + (int) (value / POW26_1) % 26));
+        token.append((char) ('a' + (int) (value % 26)));
+        return token.toString();
+    }
+
+    /** A one-insertion evasion of a token; the index holds no seven-letter token, so it cannot be exact. */
+    static String mutate(String token) {
+        return token + "q";
+    }
+}

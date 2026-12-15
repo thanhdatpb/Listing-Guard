@@ -28,6 +28,14 @@
             <artifactId>slf4j-api</artifactId>
         </dependency>
 
+        <!-- Double Metaphone is the gate of the sound-alike matcher; the version is the one tested in
+             docs/matching/design/phonetic-matching.v1.md (the latest on Maven Central) -->
+        <dependency>
+            <groupId>commons-codec</groupId>
+            <artifactId>commons-codec</artifactId>
+            <version>1.23.0</version>
+        </dependency>
+
         <!-- ICU4J for TR39 skeleton (SpoofChecker) -->
         <dependency>
             <groupId>com.ibm.icu</groupId>
@@ -79,18 +87,61 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- JMH for benchmarking (nightly profile) -->
-        <dependency>
-            <groupId>org.openjdk.jmh</groupId>
-            <artifactId>jmh-core</artifactId>
-            <version>1.37</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.openjdk.jmh</groupId>
-            <artifactId>jmh-generator-annprocess</artifactId>
-            <version>1.37</version>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
+
+    <!--
+        The index benchmark lives in src/bench/java and is compiled only by this profile, so a normal
+        `./mvnw test` neither compiles nor runs it. Run it with:
+          ./mvnw -B -pl trademark-scanner -Pbench test-compile exec:java \
+              -Dexec.mainClass=org.openjdk.jmh.Main -Dexec.classpathScope=test \
+              -Dexec.args="-rf json -rff target/jmh-result.json"
+        docs/matching/baseline.md records the heap and the p50/p95 of one listing scan.
+    -->
+    <profiles>
+        <profile>
+            <id>bench</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.openjdk.jmh</groupId>
+                    <artifactId>jmh-core</artifactId>
+                    <version>1.37</version>
+                    <scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>org.openjdk.jmh</groupId>
+                    <artifactId>jmh-generator-annprocess</artifactId>
+                    <version>1.37</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.6.1</version>
+                        <executions>
+                            <execution>
+                                <id>add-bench-source</id>
+                                <phase>generate-test-sources</phase>
+                                <goals>
+                                    <goal>add-test-source</goal>
+                                </goals>
+                                <configuration>
+                                    <sources>
+                                        <source>src/bench/java</source>
+                                    </sources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.1</version>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

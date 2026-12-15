@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.TestRulesets;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
+import com.thanhdatpb.listingguard.trademark.match.SoundAlikeMatcher;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 
 import java.io.IOException;
@@ -28,15 +30,16 @@ import org.junit.jupiter.api.Test;
  * <p>Scope of this layer: RETRIEVAL. The index must find, for every row the reference flags
  * ({@code should_flag=true}, 149 rows), the candidate mark from the row's raw listing text through
  * token windows: position-aligned windows of the text where each text token retrieves the
- * corresponding mark token by exact match, plural strip, or fuzzy match within the length-adaptive
- * Damerau-Levenshtein budget of the index. The dictionary-word gate, Jaro-Winkler floor and the
- * step-6 context levels belong to the later scoring steps and are NOT asserted here.
+ * corresponding mark token by exact match, plural strip, fuzzy match within the length-adaptive
+ * Damerau-Levenshtein budget of the index, or the Step 4 sound-alike gate when the token is not a
+ * common English word. The dictionary-word gate on its own, the Jaro-Winkler floor and the step-6
+ * context levels belong to the later scoring steps and are NOT asserted here.
  *
  * <p>{@code fuzzy-known-gaps.jsonl} holds the flagged rows this index cannot retrieve today (for
  * example rows the python reference v1.1 catches only through its Jaro-Winkler 0.80 floor, which the
  * Java index does not implement). It may only shrink: a gap row that starts retrieving fails the
  * test, and so does a flagged-row miss that is not in the file. CI checks both gap files against
- * origin/main ({@code scripts/check-known-gaps.sh}).
+ * origin/main ({@code KnownGapsShrinkTest}).
  */
 class FuzzyGoldenDataTest {
 
@@ -47,6 +50,10 @@ class FuzzyGoldenDataTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TrademarkRuleset RULESET = TestRulesets.shipped();
     private static final TextNormalizer NORMALIZER = new TextNormalizer(RULESET.normalization());
+    private static final CommonWordFilter COMMON_WORDS = CommonWordFilter.shipped();
+    private static final SoundAlikeMatcher SOUND_ALIKE = new SoundAlikeMatcher(COMMON_WORDS);
+    /** Span-aligned retrieval on flagged rows before the Step 4 signals; the gate only lets it grow. */
+    private static final int SPAN_ALIGNED_BEFORE_SIGNALS = 142;
 
     private static FuzzyTrademarkIndex INDEX;
     private static List<String> MARKS;                 // normalized token lists, one per distinct mark
@@ -141,18 +148,18 @@ class FuzzyGoldenDataTest {
         }
 
         System.out.println("=== FUZZY DATA-DRIVEN REPORT (fuzzy-tests.v1.1.jsonl) ===");
-        System.out.printf("Total rows: %d%n", total);
-        System.out.printf("Flagged rows (should_flag=true): %d -> retrieved %d, known gaps %d, unexpected misses %d%n",
-                flaggedTotal, retrieved, knownGapMiss, unexpectedMiss);
-        System.out.printf("Unflagged rows: %d (no retrieval requirement at the index layer); retrieved anyway: %d%n",
-                unflagged, unflaggedRetrievedAnyway);
-        System.out.printf("Span-aligned window retrieval on flagged rows: %d/%d (informational; phonetic evasions like"
-                        + " \"aur\"->\"air\" are sound-alike work of the scoring steps)%n",
-                spanAlignedRetrieved, flaggedTotal);
+        System.out.printf("Flagged retrieved: %d/%d%n", retrieved, flaggedTotal);
+        System.out.printf("  known gaps: %d, unexpected misses: %d%n", knownGapMiss, unexpectedMiss);
+        System.out.printf("Span-aligned window retrieval on flagged rows: %d/%d%n", spanAlignedRetrieved, flaggedTotal);
+        System.out.printf("Rows: total %d, flagged %d, unflagged %d (retrieved anyway: %d)%n",
+                total, flaggedTotal, unflagged, unflaggedRetrievedAnyway);
         System.out.printf("Distinct marks indexed: %d, tokens: %d, keys: %d%n",
                 MARKS.size(), INDEX.numTokens(), INDEX.numKeys());
-        int pass = total - unexpectedMiss - shrinkViolations.size();
-        System.out.printf("Pass count: %d/%d%n", pass, total);
+
+        assertThat(spanAlignedRetrieved)
+                .as("span-aligned retrieval on flagged rows: %d before the Step 4 signals, must grow",
+                        SPAN_ALIGNED_BEFORE_SIGNALS)
+                .isGreaterThan(SPAN_ALIGNED_BEFORE_SIGNALS);
 
         if (!shrinkViolations.isEmpty()) {
             fail("fuzzy-known-gaps.jsonl must only shrink - these ids retrieve now: " + String.join("; ", shrinkViolations));
@@ -191,7 +198,9 @@ class FuzzyGoldenDataTest {
 
     /**
      * Informational: a position-aligned window of the text in which every token retrieves the mark
-     * token at the same position (the full multi-word window of the reference).
+     * token at the same position (the full multi-word window of the reference). The window is the whole
+     * mark phrase (W1); the signals are exact, plural strip, fuzzy and sound-alike, with the common-word
+     * filter on the fuzzy/sound-alike branches only.
      */
     private boolean spanAlignedWindowRetrieved(String text, String candidateMark) {
         List<String> tokens = NORMALIZER.tokenTexts(text);
@@ -200,11 +209,12 @@ class FuzzyGoldenDataTest {
         if (recordId == null || markTokens.isEmpty() || tokens.size() < markTokens.size()) {
             return false;
         }
-        int width = Math.min(markTokens.size(), 6);
+        int width = markTokens.size();
+        int markLength = markTokens.stream().mapToInt(String::length).sum();
         for (int start = 0; start + width <= tokens.size(); start++) {
             boolean all = true;
             for (int j = 0; j < width && all; j++) {
-                if (!tokenRetrieves(tokens.get(start + j), markTokens.get(j), recordId,
+                if (!signalRetrieves(tokens.get(start + j), markTokens.get(j), markLength, recordId,
                         TOKEN_TO_ID.get(markTokens.get(j)))) {
                     all = false;
                 }
@@ -214,6 +224,32 @@ class FuzzyGoldenDataTest {
             }
         }
         return false;
+    }
+
+    /**
+     * The signal path of a span-aligned window. Exact and plural retrieval is never filtered; the
+     * common-word filter applies only to the fuzzy and sound-alike branches (common-word-filter.v1.md
+     * rule 4). Sound-alike adds the phonetic evasions the index's Damerau-Levenshtein budget cannot reach.
+     */
+    private boolean signalRetrieves(String queryToken, String markToken, int markLength, int recordId,
+            Integer markTokenId) {
+        if (containsRecord(INDEX.exactLookup(queryToken), recordId)) {
+            return true;
+        }
+        if (!queryToken.equals(markToken)) {
+            for (String base : pluralStripCandidates(queryToken)) {
+                if (!base.equals(queryToken) && containsRecord(INDEX.exactLookup(base), recordId)) {
+                    return true;
+                }
+            }
+        }
+        if (COMMON_WORDS.isCommonWord(queryToken)) {
+            return false;
+        }
+        if (markTokenId != null && INDEX.fuzzyTokenLookup(queryToken).contains(markTokenId)) {
+            return true;
+        }
+        return SOUND_ALIKE.isSoundAlike(queryToken, markToken, markLength);
     }
 
     private boolean tokenRetrieves(String queryToken, String markToken, int recordId, Integer markTokenId) {
