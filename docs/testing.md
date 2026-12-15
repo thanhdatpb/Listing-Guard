@@ -57,6 +57,9 @@ everything passes except the tests below, which **were not changed**. Run them i
   are not affected.
 - **Heap tests in `trademark-scanner`** (`UsptoCatalogConverterTest`, `CatalogImportStreamingTest`, one failure each in the fast
   command below): they depend on the JVM heap of the machine and fail here with no database at all.
+- **`trademark-scanner`'s `JdbcIndexLoaderTest`** starts its own `pgvector/pgvector:pg16` container and loads a 400-mark
+  index and an import-2 delta with added, removed and changed marks; without Docker it fails with "Could not find a valid Docker
+  environment" like the container tests above. The module's other tests need no database.
 
 ## The fast command (no Docker, no database)
 
