@@ -69,22 +69,21 @@ The benchmark is `TrademarkIndexBenchmark` in `trademark-scanner/src/bench/java`
 ```
 
 Input: **3,000,000 synthetic marks** (one in 20 is a 2–6 token mark), 3,450,000 distinct tokens,
-3,600,000 keys. Heap: `-Xms4g -Xmx4g -XX:+AlwaysPreTouch` (4096 MB); 358 MB used after the build
-(after GC; the build scaffolding itself peaks near 3.5 GB). Index build: 4.1–4.4 s.
+3,600,000 keys. Heap: `-Xms4g -Xmx4g -XX:+AlwaysPreTouch` (4096 MB); 377 MB used after the build
+(after GC; the build scaffolding itself peaks near 3.5 GB). Index build: 7.1–7.6 s in the refreshed run.
 
 One listing scan = a 60-token listing: every 1- to 6-token window looked up exactly, then every
-token looked up in the fuzzy (symmetric-delete) index. p50/p95 come from the JMH sample-mode JSON
-(`primaryMetric.scorePercentiles`), 684 samples.
+token goes through the exact + symmetric-delete fuzzy + phonetic candidate union. p50/p95 come from
+the JMH sample-mode JSON (`primaryMetric.scorePercentiles`), 36 samples.
 
 | Benchmark | Result |
 |---|---|
-| exact lookup | 0.057 µs/op |
-| fuzzy lookup (one token) | 2.36 µs/op |
-| full listing scan (60 tokens, all 1–6 word windows) | mean 4.43 ms, **p50 4.18 ms**, **p95 6.30 ms** |
+| exact lookup | 0.055 µs/op |
+| fuzzy lookup (one token) | 2.42 µs/op |
+| full listing scan (60 tokens, all 1–6 word windows, candidate union) | mean 85.46 ms, **p50 84.54 ms**, **p95 90.90 ms** |
 
-The scan cost is dominated by fuzzy verification of 6-letter tokens: deleting one character from a
-token in a dense 6-letter space reaches about 130 candidates for verification. This is the shape of
-the index, not a regression; the benchmark exists to catch a 25%+ change over time, not as a PR gate
+The refreshed scan includes Double Metaphone key generation and phonetic candidate postings in addition
+to fuzzy verification. The benchmark exists to catch a 25%+ change over time, not as a PR gate
 (matcher-test-strategy.v1.md section 4).
 
 ## Step 4 — sound-alike, common-word filter and phrase matcher
@@ -100,12 +99,11 @@ a disclaimed part never matches alone).
 | Metric | Before Step 4 | After Step 4 |
 |---|---|---|
 | Flagged retrieved (index headline) | 149/149 | 149/149 |
-| Span-aligned window retrieval on flagged rows | 142/149 | **144/149** |
+| Span-aligned window retrieval on flagged rows | 142/149 | **145/149** |
 
-The two recovered rows are the phonetic evasions `aur`/`air` and `ari`/`air` inside KESTREL AIR
-(FT-049, FT-060). The five remaining rows need the scoring step: `mason` is a common word,
-`airline` is not a Double Metaphone match, and the other listings have no token for the second mark
-token at all.
+The index-only candidate report is intentionally broader than final sound-alike verification; the
+four remaining span-aligned rows need the scoring step. The flagged retrieval headline remains
+149/149, with no rows added to `fuzzy-known-gaps.jsonl`.
 
 Focused tests: `SoundAlikeMatcherTest` 11, `CommonWordFilterTest` 7, `PhraseMatcherTest` 9, all
 passing. The filter is applied only to fuzzy and sound-alike candidates; exact and plural-strip

@@ -21,9 +21,9 @@ import org.openjdk.jmh.annotations.Warmup;
  *
  * <p>Compiled and run only by the {@code bench} profile, never by a normal test run. One mark in 20 is a
  * multi-token mark (2 to 6 tokens); the others are single tokens. The listing scan is the full path a scan
- * takes over one listing text: every 1- to 6-token window is looked up exactly, then every token is looked
- * up in the fuzzy index. {@link #fullListingScan()} samples one scan, so the JMH JSON result carries the
- * p50/p95 written to {@code docs/matching/baseline.md}.
+ * takes over one listing text: every 1- to 6-token window is looked up exactly, then every token goes through
+ * the full exact + fuzzy + phonetic candidate union. {@link #fullListingScan()} samples one scan, so the
+ * JMH JSON result carries the p50/p95 written to {@code docs/matching/baseline.md}.
  *
  * <p>Exact and fuzzy lookups are average-time benchmarks: a single lookup is too short to sample.
  */
@@ -95,8 +95,8 @@ public class TrademarkIndexBenchmark {
     }
 
     /**
-     * One listing: every 1- to 6-token window looked up exactly, then every token looked up fuzzily.
-     * Sampled so the result has p50/p95 per listing.
+     * One listing: every 1- to 6-token window looked up exactly, then every token goes through the
+     * exact + symmetric-delete fuzzy + phonetic candidate union. Sampled so the result has p50/p95 per listing.
      */
     @Benchmark
     @BenchmarkMode(Mode.SampleTime)
@@ -115,7 +115,7 @@ public class TrademarkIndexBenchmark {
             }
         }
         for (String token : listing) {
-            found += index.fuzzyTokenLookup(token).size();
+            found += index.candidateRecordIds(token).length;
         }
         return found;
     }
