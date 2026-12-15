@@ -40,11 +40,6 @@ public class TrademarkIndexBenchmark {
     private static final int MARKS = 3_000_000;
     private static final int LISTING_TOKENS = 60;
     private static final int PHONETIC_POSTINGS_CAP = 128;
-    private static final int POW26_4 = 26 * 26 * 26 * 26;
-    private static final int POW26_3 = 26 * 26 * 26;
-    private static final int POW26_2 = 26 * 26;
-    private static final int POW26_1 = 26;
-
     private FuzzyTrademarkIndex index;
     private String exactToken;
     private String fuzzyToken;
@@ -58,7 +53,10 @@ public class TrademarkIndexBenchmark {
         FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
         int extraToken = 0;
         for (int id = 0; id < MARKS; id++) {
-            if (id % 20 == 0) {
+            int plantedIndex = PhoneticRecallFixtures.plantedIndexForId(id, MARKS);
+            if (plantedIndex >= 0) {
+                builder.addMark(id, List.of(PhoneticRecallFixtures.MARKS[plantedIndex]));
+            } else if (id % 20 == 0) {
                 int width = 2 + (id / 20) % 5; // 2..6 tokens
                 List<String> tokens = new ArrayList<>(width);
                 for (int i = 0; i < width; i++) {
@@ -90,6 +88,7 @@ public class TrademarkIndexBenchmark {
             index.candidateRecordIds(listing[i], null, listingPhoneticKeys[i], commonWords,
                     4, PHONETIC_POSTINGS_CAP, cappedStats);
         }
+        verifyPlantedRecall(cappedStats);
 
         Runtime runtime = Runtime.getRuntime();
         long buildMillis = (System.nanoTime() - started) / 1_000_000;
@@ -148,12 +147,42 @@ public class TrademarkIndexBenchmark {
 
     private static void printCandidateStats(String label, FuzzyTrademarkIndex.CandidateStats stats) {
         System.out.printf("[bench] candidates/token %s exact=%d/%d=%.2f fuzzy=%d/%d=%.2f phonetic=%d/%d=%.2f "
-                        + "phoneticLookups=%d cappedKeys=%d skippedExact=%d skippedShort=%d skippedCommon=%d%n",
+                        + "phoneticLookups=%d overCapSubKeys=%d droppedKeys=%d directVerifications=%d "
+                        + "skippedExact=%d skippedShort=%d skippedCommon=%d%n",
                 label, stats.exactCandidates(), stats.tokens(), perToken(stats.exactCandidates(), stats.tokens()),
                 stats.fuzzyCandidates(), stats.tokens(), perToken(stats.fuzzyCandidates(), stats.tokens()),
                 stats.phoneticCandidates(), stats.tokens(), perToken(stats.phoneticCandidates(), stats.tokens()),
-                stats.phoneticLookups(), stats.phoneticKeysCapped(), stats.phoneticSkippedExact(),
-                stats.phoneticSkippedShort(), stats.phoneticSkippedCommon());
+                stats.phoneticLookups(), stats.phoneticKeysOverCap(), stats.phoneticKeysDropped(),
+                stats.phoneticDirectVerifications(), stats.phoneticSkippedExact(), stats.phoneticSkippedShort(),
+                stats.phoneticSkippedCommon());
+    }
+
+    private void verifyPlantedRecall(FuzzyTrademarkIndex.CandidateStats stats) {
+        int retrieved = 0;
+        for (int i = 0; i < PhoneticRecallFixtures.COUNT; i++) {
+            String query = PhoneticRecallFixtures.QUERIES[i];
+            int recordId = PhoneticRecallFixtures.plantedRecordId(i, MARKS);
+            int[] candidates = index.candidateRecordIds(query, null, PhoneticIndex.keysArray(query), commonWords,
+                    4, PHONETIC_POSTINGS_CAP, stats);
+            if (contains(candidates, recordId)) {
+                retrieved++;
+            } else {
+                throw new IllegalStateException("planted phonetic recall miss for " + query
+                        + " expected record " + recordId);
+            }
+        }
+        System.out.printf("[bench] plantedRecall=%d/%d droppedKeys=%d overCapSubKeys=%d directVerifications=%d%n",
+                retrieved, PhoneticRecallFixtures.COUNT, stats.phoneticKeysDropped(),
+                stats.phoneticKeysOverCap(), stats.phoneticDirectVerifications());
+    }
+
+    private static boolean contains(int[] values, int expected) {
+        for (int value : values) {
+            if (value == expected) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A listing with exact marks, one-edit evasions and filler tokens, in a fixed order. */
@@ -176,14 +205,7 @@ public class TrademarkIndexBenchmark {
      * is unique for {@code id < 26^5}. Six letters: fuzzy distance 1.
      */
     static String syntheticToken(long id) {
-        long value = id % (POW26_4 * 26L);
-        StringBuilder token = new StringBuilder(6).append('k');
-        token.append((char) ('a' + (int) (value / POW26_4) % 26));
-        token.append((char) ('a' + (int) (value / POW26_3) % 26));
-        token.append((char) ('a' + (int) (value / POW26_2) % 26));
-        token.append((char) ('a' + (int) (value / POW26_1) % 26));
-        token.append((char) ('a' + (int) (value % 26)));
-        return token.toString();
+        return PhoneticRecallFixtures.syntheticToken(id);
     }
 
     /** A one-insertion evasion of a token; the index holds no seven-letter token, so it cannot be exact. */
