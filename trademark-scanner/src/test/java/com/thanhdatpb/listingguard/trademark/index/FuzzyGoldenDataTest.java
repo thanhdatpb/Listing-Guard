@@ -141,18 +141,13 @@ class FuzzyGoldenDataTest {
         }
 
         System.out.println("=== FUZZY DATA-DRIVEN REPORT (fuzzy-tests.v1.1.jsonl) ===");
-        System.out.printf("Total rows: %d%n", total);
-        System.out.printf("Flagged rows (should_flag=true): %d -> retrieved %d, known gaps %d, unexpected misses %d%n",
-                flaggedTotal, retrieved, knownGapMiss, unexpectedMiss);
-        System.out.printf("Unflagged rows: %d (no retrieval requirement at the index layer); retrieved anyway: %d%n",
-                unflagged, unflaggedRetrievedAnyway);
-        System.out.printf("Span-aligned window retrieval on flagged rows: %d/%d (informational; phonetic evasions like"
-                        + " \"aur\"->\"air\" are sound-alike work of the scoring steps)%n",
-                spanAlignedRetrieved, flaggedTotal);
+        System.out.printf("Flagged retrieved: %d/%d%n", retrieved, flaggedTotal);
+        System.out.printf("  known gaps: %d, unexpected misses: %d%n", knownGapMiss, unexpectedMiss);
+        System.out.printf("Span-aligned window retrieval on flagged rows: %d/%d%n", spanAlignedRetrieved, flaggedTotal);
+        System.out.printf("Rows: total %d, flagged %d, unflagged %d (retrieved anyway: %d)%n",
+                total, flaggedTotal, unflagged, unflaggedRetrievedAnyway);
         System.out.printf("Distinct marks indexed: %d, tokens: %d, keys: %d%n",
                 MARKS.size(), INDEX.numTokens(), INDEX.numKeys());
-        int pass = total - unexpectedMiss - shrinkViolations.size();
-        System.out.printf("Pass count: %d/%d%n", pass, total);
 
         if (!shrinkViolations.isEmpty()) {
             fail("fuzzy-known-gaps.jsonl must only shrink - these ids retrieve now: " + String.join("; ", shrinkViolations));
