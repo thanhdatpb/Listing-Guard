@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
  * example rows the python reference v1.1 catches only through its Jaro-Winkler 0.80 floor, which the
  * Java index does not implement). It may only shrink: a gap row that starts retrieving fails the
  * test, and so does a flagged-row miss that is not in the file. CI checks both gap files against
- * origin/main ({@code scripts/check-known-gaps.sh}).
+ * origin/main ({@code KnownGapsShrinkTest}).
  */
 class FuzzyGoldenDataTest {
 
