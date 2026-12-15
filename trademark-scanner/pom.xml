@@ -53,6 +53,24 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- Testcontainers and the JDBC driver: JdbcIndexLoaderTest loads the index from a real
+             PostgreSQL 16 with pgvector (Docker; docs/testing.md lists it) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- jqwik for property-based testing -->
         <dependency>
             <groupId>net.jqwik</groupId>
