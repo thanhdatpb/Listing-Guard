@@ -2,6 +2,8 @@ package com.thanhdatpb.listingguard.trademark.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -64,6 +66,43 @@ class FuzzyTrademarkIndexTest {
         assertThat(index.hasPhoneticIndex()).isTrue();
         assertThat(index.phoneticLookup("nyke")).contains(10);
         assertThat(index.candidateRecordIds("fone")).contains(11);
+    }
+
+    @Test
+    void optimized_candidate_plan_skips_exact_short_and_common_phonetic_queries() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        builder.addMark(10, List.of("nike"));
+        builder.addMark(11, List.of("air"));
+        builder.addMark(12, List.of("blend"));
+        FuzzyTrademarkIndex index = builder.build(1);
+        CommonWordFilter commonWords = new CommonWordFilter(List.of("bland"));
+        FuzzyTrademarkIndex.CandidateStats stats = new FuzzyTrademarkIndex.CandidateStats();
+
+        assertThat(index.candidateRecordIds("nike", null, PhoneticIndex.keysArray("nike"), commonWords,
+                4, 128, stats)).contains(10);
+        assertThat(index.candidateRecordIds("aur", null, PhoneticIndex.keysArray("aur"), commonWords,
+                4, 128, stats)).doesNotContain(11);
+        assertThat(index.candidateRecordIds("bland", null, PhoneticIndex.keysArray("bland"), commonWords,
+                4, 128, stats)).contains(12);
+
+        assertThat(stats.phoneticSkippedExact()).isEqualTo(1);
+        assertThat(stats.phoneticSkippedShort()).isEqualTo(1);
+        assertThat(stats.phoneticSkippedCommon()).isEqualTo(1);
+        assertThat(stats.phoneticLookups()).isEqualTo(0);
+    }
+
+    @Test
+    void optimized_candidate_plan_caps_large_phonetic_postings() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        builder.addMark(10, List.of("phone"));
+        builder.addMark(11, List.of("phone"));
+        FuzzyTrademarkIndex index = builder.build(1);
+        FuzzyTrademarkIndex.CandidateStats stats = new FuzzyTrademarkIndex.CandidateStats();
+
+        assertThat(index.candidateRecordIds("fone", null, PhoneticIndex.keysArray("fone"), null,
+                4, 0, stats)).isEmpty();
+        assertThat(stats.phoneticKeysCapped()).isGreaterThan(0);
+        assertThat(stats.phoneticCandidates()).isZero();
     }
 
     @Test

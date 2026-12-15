@@ -28,6 +28,12 @@ final class PhoneticIndex {
     private final OpenAddressingIntMap keyMap;
     private final CSRPostings postings;
 
+    private static final ThreadLocal<DoubleMetaphone> METAPHONE = ThreadLocal.withInitial(() -> {
+        DoubleMetaphone metaphone = new DoubleMetaphone();
+        metaphone.setMaxCodeLen(MAX_CODE_LENGTH);
+        return metaphone;
+    });
+
     private PhoneticIndex(KeyArena keyArena, OpenAddressingIntMap keyMap, CSRPostings postings) {
         this.keyArena = keyArena;
         this.keyMap = keyMap;
@@ -81,21 +87,25 @@ final class PhoneticIndex {
 
     /** Returns primary and alternate Double Metaphone codes, with duplicate codes removed. */
     static List<String> keys(String token) {
+        return Arrays.asList(keysArray(token));
+    }
+
+    /** Returns the primary and alternate codes as a compact query array. */
+    static String[] keysArray(String token) {
         if (token == null || token.isBlank()) {
-            return Collections.emptyList();
+            return new String[0];
         }
-        DoubleMetaphone metaphone = new DoubleMetaphone();
-        metaphone.setMaxCodeLen(MAX_CODE_LENGTH);
+        DoubleMetaphone metaphone = METAPHONE.get();
         String lower = token.toLowerCase(Locale.ROOT);
         String primary = metaphone.doubleMetaphone(lower, false);
         String alternate = metaphone.doubleMetaphone(lower, true);
         if (primary == null || primary.isEmpty()) {
-            return alternate == null || alternate.isEmpty() ? Collections.emptyList() : List.of(alternate);
+            return alternate == null || alternate.isEmpty() ? new String[0] : new String[]{alternate};
         }
         if (alternate == null || alternate.isEmpty() || primary.equals(alternate)) {
-            return List.of(primary);
+            return new String[]{primary};
         }
-        return List.of(primary, alternate);
+        return new String[]{primary, alternate};
     }
 
     private static int[] codeIds(String token, java.util.Map<String, Integer> codeToId,
@@ -120,17 +130,30 @@ final class PhoneticIndex {
     }
 
     int[] lookup(String token) {
+        return lookup(keysArray(token), Integer.MAX_VALUE, null);
+    }
+
+    int[] lookup(String[] codes, int maxPostingCount, FuzzyTrademarkIndex.CandidateStats stats) {
         if (keyMap == null || postings == null) {
             return new int[0];
         }
         IntOpenHashSet records = new IntOpenHashSet();
-        for (String code : keys(token)) {
+        int[] starts = postings.starts();
+        int[] values = postings.postings();
+        for (String code : codes) {
             byte[] bytes = code.getBytes(StandardCharsets.UTF_8);
             int hash = OpenAddressingIntMap.fnv1a(bytes);
             for (int keyId : keyMap.getAllKeyIds(hash)) {
                 if (keyArena.keyEquals(keyId, bytes)) {
-                    for (int recordId : postings.getPostings(keyId)) {
-                        records.add(recordId);
+                    int start = starts[keyId];
+                    int end = starts[keyId + 1];
+                    if (end - start > maxPostingCount) {
+                        if (stats != null) stats.phoneticKeysCapped++;
+                        continue;
+                    }
+                    if (stats != null) stats.phoneticCandidates += end - start;
+                    for (int i = start; i < end; i++) {
+                        records.add(values[i]);
                     }
                 }
             }

@@ -83,8 +83,34 @@ the JMH sample-mode JSON (`primaryMetric.scorePercentiles`), 36 samples.
 | full listing scan (60 tokens, all 1–6 word windows, candidate union) | mean 85.46 ms, **p50 84.54 ms**, **p95 90.90 ms** |
 
 The refreshed scan includes Double Metaphone key generation and phonetic candidate postings in addition
-to fuzzy verification. The benchmark exists to catch a 25%+ change over time, not as a PR gate
-(matcher-test-strategy.v1.md section 4).
+to fuzzy verification. These values are the pre-optimization phonetic regression baseline. The benchmark
+exists to catch a 25%+ change over time, not as a PR gate (matcher-test-strategy.v1.md section 4).
+
+### Step 4 — phonetic candidate scan regression and fix
+
+Recorded on 2026-12-15 with the same 3,000,000-mark benchmark, JDK 21.0.12.1, 4 GB heap and one fork.
+The optimization precomputes each listing token's Double Metaphone keys once, skips phonetic lookup for
+exact/common/short tokens, reads phonetic CSR rows without copying them, and caps rows above 128 postings.
+
+| Metric | Before optimization | After optimization |
+|---|---:|---:|
+| Heap used after build | 377 MB | 412 MB |
+| Full listing mean | 85.46 ms | 4.466564 ms |
+| Full listing p50 | 84.54 ms | **4.390912 ms** |
+| Full listing p95 | 90.90 ms | **5.350195 ms** |
+
+Candidate postings per listing token came from the final run's 60-token diagnostic. The uncapped column
+shows the phonetic fan-out that caused the regression; the capped column is the measured scan path.
+
+| Candidate path | Uncapped | Capped at 128 |
+|---|---:|---:|
+| Exact | 0.00/token | 0.00/token |
+| Symmetric-delete fuzzy | 33.48/token | 33.48/token |
+| Phonetic | 6,304.52/token | 2.83/token |
+
+The run performed 60 phonetic lookups, capped 40 keys, and skipped 0 exact-hit, 0 short and 0 common-word
+phonetic lookups because this synthetic listing contained none of those cases. The 128-posting cap is
+covered by `FuzzyTrademarkIndexTest.optimized_candidate_plan_caps_large_phonetic_postings`.
 
 ## Step 4 — sound-alike, common-word filter and phrase matcher
 

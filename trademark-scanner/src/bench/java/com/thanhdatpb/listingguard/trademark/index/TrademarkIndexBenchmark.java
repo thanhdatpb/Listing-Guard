@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
+
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -37,6 +39,7 @@ public class TrademarkIndexBenchmark {
 
     private static final int MARKS = 3_000_000;
     private static final int LISTING_TOKENS = 60;
+    private static final int PHONETIC_POSTINGS_CAP = 128;
     private static final int POW26_4 = 26 * 26 * 26 * 26;
     private static final int POW26_3 = 26 * 26 * 26;
     private static final int POW26_2 = 26 * 26;
@@ -46,6 +49,8 @@ public class TrademarkIndexBenchmark {
     private String exactToken;
     private String fuzzyToken;
     private String[] listing;
+    private String[][] listingPhoneticKeys;
+    private CommonWordFilter commonWords;
 
     @Setup(Level.Trial)
     public void setUp() {
@@ -71,6 +76,20 @@ public class TrademarkIndexBenchmark {
         exactToken = syntheticToken(1);
         fuzzyToken = mutate(syntheticToken(2));
         listing = listing();
+        listingPhoneticKeys = new String[listing.length][];
+        for (int i = 0; i < listing.length; i++) {
+            listingPhoneticKeys[i] = PhoneticIndex.keysArray(listing[i]);
+        }
+        commonWords = CommonWordFilter.shipped();
+
+        FuzzyTrademarkIndex.CandidateStats uncappedStats = new FuzzyTrademarkIndex.CandidateStats();
+        FuzzyTrademarkIndex.CandidateStats cappedStats = new FuzzyTrademarkIndex.CandidateStats();
+        for (int i = 0; i < listing.length; i++) {
+            index.candidateRecordIds(listing[i], null, listingPhoneticKeys[i], commonWords,
+                    4, Integer.MAX_VALUE, uncappedStats);
+            index.candidateRecordIds(listing[i], null, listingPhoneticKeys[i], commonWords,
+                    4, PHONETIC_POSTINGS_CAP, cappedStats);
+        }
 
         Runtime runtime = Runtime.getRuntime();
         long buildMillis = (System.nanoTime() - started) / 1_000_000;
@@ -82,6 +101,8 @@ public class TrademarkIndexBenchmark {
         System.out.printf("[bench] exactToken hits=%d fuzzyToken hits=%d listingTokens=%d%n",
                 index.exactLookup(exactToken).length, index.fuzzyTokenLookup(fuzzyToken).size(),
                 listing.length);
+        printCandidateStats("uncapped", uncappedStats);
+        printCandidateStats("capped", cappedStats);
     }
 
     @Benchmark
@@ -114,10 +135,25 @@ public class TrademarkIndexBenchmark {
                 found += index.exactLookup(key.toString()).length;
             }
         }
-        for (String token : listing) {
-            found += index.candidateRecordIds(token).length;
+        for (int i = 0; i < listing.length; i++) {
+            found += index.candidateRecordIds(listing[i], null, listingPhoneticKeys[i], commonWords,
+                    4, PHONETIC_POSTINGS_CAP, null).length;
         }
         return found;
+    }
+
+    private static double perToken(long count, long tokens) {
+        return tokens == 0 ? 0.0 : (double) count / tokens;
+    }
+
+    private static void printCandidateStats(String label, FuzzyTrademarkIndex.CandidateStats stats) {
+        System.out.printf("[bench] candidates/token %s exact=%d/%d=%.2f fuzzy=%d/%d=%.2f phonetic=%d/%d=%.2f "
+                        + "phoneticLookups=%d cappedKeys=%d skippedExact=%d skippedShort=%d skippedCommon=%d%n",
+                label, stats.exactCandidates(), stats.tokens(), perToken(stats.exactCandidates(), stats.tokens()),
+                stats.fuzzyCandidates(), stats.tokens(), perToken(stats.fuzzyCandidates(), stats.tokens()),
+                stats.phoneticCandidates(), stats.tokens(), perToken(stats.phoneticCandidates(), stats.tokens()),
+                stats.phoneticLookups(), stats.phoneticKeysCapped(), stats.phoneticSkippedExact(),
+                stats.phoneticSkippedShort(), stats.phoneticSkippedCommon());
     }
 
     /** A listing with exact marks, one-edit evasions and filler tokens, in a fixed order. */

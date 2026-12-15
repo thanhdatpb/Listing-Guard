@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.zip.CRC32C;
 
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
+
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 /**
@@ -135,19 +137,78 @@ public final class FuzzyTrademarkIndex {
 
     /** Candidate generation over base plus delta overlay, excluding tombstoned records. */
     public int[] candidateRecordIds(String token, DeltaOverlay delta) {
+        return candidateRecordIds(token, delta, null, null, 0, Integer.MAX_VALUE, null);
+    }
+
+    /**
+     * Candidate generation with a caller-owned listing query plan. The plan may precompute the
+     * Double Metaphone keys once per listing token, skip phonetic lookup for common/short tokens,
+     * and cap large phonetic posting lists. The no-options overload above remains recall-complete
+     * for the golden retrieval gate.
+     */
+    int[] candidateRecordIds(String token, DeltaOverlay delta, String[] phoneticKeys,
+                             CommonWordFilter commonWords, int minimumPhoneticLength,
+                             int maxPhoneticPostings, CandidateStats stats) {
         IntOpenHashSet result = new IntOpenHashSet();
-        for (int recordId : exactLookup(token, delta)) {
+        int[] exact = exactLookup(token, delta);
+        if (stats != null) {
+            stats.tokens++;
+            stats.exactCandidates += exact.length;
+        }
+        for (int recordId : exact) {
             result.add(recordId);
         }
         for (int tokenId : fuzzyTokenLookup(token, delta)) {
-            for (int recordId : postingsFor(tokenId, delta)) {
+            int[] fuzzy = postingsFor(tokenId, delta);
+            if (stats != null) {
+                stats.fuzzyCandidates += fuzzy.length;
+            }
+            for (int recordId : fuzzy) {
                 result.add(recordId);
             }
         }
-        for (int recordId : phoneticLookup(token, delta)) {
+        boolean skipPhonetic = exact.length > 0;
+        if (skipPhonetic) {
+            if (stats != null) stats.phoneticSkippedExact++;
+        } else if (token == null || token.length() < minimumPhoneticLength) {
+            skipPhonetic = true;
+            if (stats != null) stats.phoneticSkippedShort++;
+        } else if (commonWords != null && commonWords.isCommonWord(token)) {
+            skipPhonetic = true;
+            if (stats != null) stats.phoneticSkippedCommon++;
+        }
+        if (skipPhonetic || phoneticIndex == null) {
+            return toSorted(result);
+        }
+        String[] keys = phoneticKeys == null ? PhoneticIndex.keysArray(token) : phoneticKeys;
+        if (stats != null) stats.phoneticLookups++;
+        for (int recordId : phoneticIndex.lookup(keys, maxPhoneticPostings, stats)) {
             result.add(recordId);
         }
         return toSorted(result);
+    }
+
+    /** Counters for one listing's candidate paths; intended for benchmark/evaluation evidence. */
+    public static final class CandidateStats {
+        long tokens;
+        long exactCandidates;
+        long fuzzyCandidates;
+        long phoneticCandidates;
+        long phoneticLookups;
+        long phoneticKeysCapped;
+        long phoneticSkippedExact;
+        long phoneticSkippedShort;
+        long phoneticSkippedCommon;
+
+        public long tokens() { return tokens; }
+        public long exactCandidates() { return exactCandidates; }
+        public long fuzzyCandidates() { return fuzzyCandidates; }
+        public long phoneticCandidates() { return phoneticCandidates; }
+        public long phoneticLookups() { return phoneticLookups; }
+        public long phoneticKeysCapped() { return phoneticKeysCapped; }
+        public long phoneticSkippedExact() { return phoneticSkippedExact; }
+        public long phoneticSkippedShort() { return phoneticSkippedShort; }
+        public long phoneticSkippedCommon() { return phoneticSkippedCommon; }
     }
 
     /**
