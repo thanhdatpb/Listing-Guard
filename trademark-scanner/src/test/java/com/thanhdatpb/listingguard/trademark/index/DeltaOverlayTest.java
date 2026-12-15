@@ -100,6 +100,15 @@ class DeltaOverlayTest {
     }
 
     @Test
+    void phonetic_lookup_covers_overlay_tokens_and_tombstones() {
+        DeltaOverlay delta = weeklyDelta();
+
+        assertThat(base.phoneticLookup("zorvex", delta)).contains(20);
+        assertThat(base.candidateRecordIds("zorvex", delta)).contains(20);
+        assertThat(base.phoneticLookup("tundra", delta)).isEmpty();
+    }
+
+    @Test
     void postings_for_token_respect_tombstones() {
         DeltaOverlay delta = weeklyDelta();
 

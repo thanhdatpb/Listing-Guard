@@ -53,6 +53,9 @@ class SnapshotRoundTripTest {
         assertThat(loaded.fuzzyIndex().numRows()).isEqualTo(original.fuzzyIndex().numRows());
         assertThat(loaded.fuzzyIndex().totalDeletePostings())
                 .isEqualTo(original.fuzzyIndex().totalDeletePostings());
+        assertThat(loaded.hasPhoneticIndex()).isTrue();
+        assertThat(loaded.phoneticKeyCount()).isEqualTo(original.phoneticKeyCount());
+        assertThat(loaded.phoneticLookup("nyke")).contains(13);
 
         // exact lookups (tokens and phrase keys)
         assertThat(loaded.exactLookup("tundra")).containsExactly(10);

@@ -55,6 +55,18 @@ class FuzzyTrademarkIndexTest {
     }
 
     @Test
+    void phonetic_lookup_returns_records_for_primary_and_alternate_codes() {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        builder.addMark(10, List.of("nike"));
+        builder.addMark(11, List.of("phone"));
+        FuzzyTrademarkIndex index = builder.build(1);
+
+        assertThat(index.hasPhoneticIndex()).isTrue();
+        assertThat(index.phoneticLookup("nyke")).contains(10);
+        assertThat(index.candidateRecordIds("fone")).contains(11);
+    }
+
+    @Test
     void builder_tokens_are_deduplicated_and_ids_reused() {
         FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
         int id1 = builder.addToken("apple");
