@@ -1,0 +1,63 @@
+# Famous single-token marks subtracted from the common-word filter (common-word-filter.v1.md, rule 3).
+# A word here is never treated as a common English word by the sound-alike matcher, so the filter can
+# never hide a famous mark. Multi-word marks are matched as whole phrases (weak-mark-rules.v1.md W1),
+# so their tokens are not listed here: subtracting "louis" alone would weaken the filter for no gain.
+#
+# This is a curated screening list, not a register: a name here is not a statement about any
+# registration, owner or status.
+nike
+adidas
+pepsi
+apple
+samsung
+gucci
+chanel
+rolex
+disney
+ferrari
+lego
+starbucks
+puma
+nintendo
+spotify
+netflix
+tesla
+pokemon
+batman
+superman
+marvel
+snoopy
+garfield
+spongebob
+iphone
+magsafe
+stanley
+yeti
+mustang
+polo
+delta
+titan
+patriot
+eagle
+falcon
+cobra
+jaguar
+mango
+dove
+shell
+coach
+crest
+everest
+boss
+target
+orange
+champion
+pioneer
+summit
+atlas
+phoenix
+ranger
+liberty
+supreme
+reebok
+hermes
