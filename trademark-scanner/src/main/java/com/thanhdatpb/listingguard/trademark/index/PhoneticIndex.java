@@ -36,6 +36,9 @@ final class PhoneticIndex {
     private final KeyArena keyArena;
     private final OpenAddressingIntMap keyMap;
     private final PhoneticPostings postings;
+    private final String[] tokenSkeletons;
+    private final long[] tokenBigramMasks;
+    private final OverflowSearchIndex[] overflowIndexes;
     private static final SoundAlikeMatcher DIRECT_MATCHER =
             new SoundAlikeMatcher(com.thanhdatpb.listingguard.trademark.match.CommonWordFilter.shipped());
 
@@ -51,6 +54,9 @@ final class PhoneticIndex {
         this.keyArena = keyArena;
         this.keyMap = keyMap;
         this.postings = postings;
+        this.tokenSkeletons = new String[tokenArena.size()];
+        this.tokenBigramMasks = new long[tokenArena.size()];
+        this.overflowIndexes = new OverflowSearchIndex[keyArena.size()];
     }
 
     static PhoneticIndex build(KeyArena tokenArena, int numTokens, CSRPostings tokenPostings) {
@@ -142,13 +148,15 @@ final class PhoneticIndex {
         if (skeleton.isEmpty()) {
             return new int[0];
         }
+        boolean queryIsCommon = DIRECT_MATCHER.isCommonWord(queryToken);
+        long queryBigramMask = SoundAlikeMatcher.bigramMask(skeleton);
         IntOpenHashSet records = new IntOpenHashSet();
         for (String code : codes) {
             for (int length = Math.max(0, skeleton.length() - 1);
                     length <= skeleton.length() + 1; length++) {
                 for (char firstLetter : firstLetterFamilies(skeleton.charAt(0))) {
                     lookupSubKey(subKey(code, length, firstLetter), queryToken,
-                            maxPostingCount, stats, records);
+                            skeleton, queryIsCommon, queryBigramMask, maxPostingCount, stats, records);
                 }
             }
         }
@@ -157,7 +165,8 @@ final class PhoneticIndex {
         return result;
     }
 
-    private void lookupSubKey(String subKey, String queryToken, int maxPostingCount,
+    private void lookupSubKey(String subKey, String queryToken, String querySkeleton,
+                              boolean queryIsCommon, long queryBigramMask, int maxPostingCount,
                               FuzzyTrademarkIndex.CandidateStats stats, IntOpenHashSet records) {
         byte[] bytes = subKey.getBytes(StandardCharsets.UTF_8);
         int hash = OpenAddressingIntMap.fnv1a(bytes);
@@ -180,13 +189,238 @@ final class PhoneticIndex {
 
             if (stats != null) {
                 stats.phoneticKeysOverCap++;
-                stats.phoneticDirectVerifications += rowLength;
             }
-            for (int i = start; i < end; i++) {
-                String markToken = tokenArena.getKey(postings.tokenId(i));
-                if (DIRECT_MATCHER.isSoundAlike(queryToken, markToken)) {
-                    records.add(postings.recordId(i));
+            int[] directPostingIndexes = directPostingIndexes(keyId, querySkeleton, start, end);
+            if (directPostingIndexes == null) {
+                directPostingIndexes = new int[rowLength];
+                for (int i = 0; i < rowLength; i++) {
+                    directPostingIndexes[i] = start + i;
                 }
+            }
+            if (stats != null) {
+                stats.phoneticDirectVerifications += directPostingIndexes.length;
+            }
+            for (int postingIndex : directPostingIndexes) {
+                int tokenId = postings.tokenId(postingIndex);
+                String markToken = tokenArena.getKey(tokenId);
+                if (DIRECT_MATCHER.isSoundAlikeWithKnownMetaphone(queryToken, markToken, querySkeleton,
+                        tokenSkeleton(tokenId), queryIsCommon, queryBigramMask, tokenBigramMask(tokenId))) {
+                    records.add(postings.recordId(postingIndex));
+                }
+            }
+        }
+    }
+
+    /** Returns a lossless plausible-posting subset, or null when the q-gram bound cannot prune. */
+    private int[] directPostingIndexes(int keyId, String querySkeleton, int start, int end) {
+        OverflowSearchIndex index = overflowIndexes[keyId];
+        if (index == null) {
+            synchronized (overflowIndexes) {
+                index = overflowIndexes[keyId];
+                if (index == null) {
+                    index = OverflowSearchIndex.build(this, start, end);
+                    overflowIndexes[keyId] = index;
+                }
+            }
+        }
+        return index.candidates(querySkeleton);
+    }
+
+    private String tokenSkeleton(int tokenId) {
+        String skeleton = tokenSkeletons[tokenId];
+        if (skeleton == null) {
+            skeleton = EnhancedNormalizer.skeleton(tokenArena.getKey(tokenId));
+            tokenSkeletons[tokenId] = skeleton;
+        }
+        return skeleton;
+    }
+
+    private long tokenBigramMask(int tokenId) {
+        long mask = tokenBigramMasks[tokenId];
+        if (mask == 0L) {
+            mask = SoundAlikeMatcher.bigramMask(tokenSkeleton(tokenId));
+            tokenBigramMasks[tokenId] = mask;
+        }
+        return mask;
+    }
+
+    private static final class OverflowSearchIndex {
+        private final int maximumBudget;
+        private final int maxDepth;
+        private final int[] firstEdges;
+        private final int[] terminalHeads;
+        private final int[] edgeChildren;
+        private final char[] edgeCharacters;
+        private final int[] edgeNext;
+        private final int[] terminalPostingIndexes;
+        private final int[] terminalNext;
+        private final int root;
+
+        private OverflowSearchIndex(int maximumBudget, int maxDepth, int[] firstEdges,
+                                    int[] terminalHeads, int[] edgeChildren, char[] edgeCharacters,
+                                    int[] edgeNext, int[] terminalPostingIndexes, int[] terminalNext,
+                                    int root) {
+            this.maximumBudget = maximumBudget;
+            this.maxDepth = maxDepth;
+            this.firstEdges = firstEdges;
+            this.terminalHeads = terminalHeads;
+            this.edgeChildren = edgeChildren;
+            this.edgeCharacters = edgeCharacters;
+            this.edgeNext = edgeNext;
+            this.terminalPostingIndexes = terminalPostingIndexes;
+            this.terminalNext = terminalNext;
+            this.root = root;
+        }
+
+        static OverflowSearchIndex build(PhoneticIndex owner, int start, int end) {
+            int maximumBudget = 0;
+            for (int postingIndex = start; postingIndex < end; postingIndex++) {
+                int tokenId = owner.postings.tokenId(postingIndex);
+                maximumBudget = Math.max(maximumBudget,
+                        Math.max(2, owner.tokenArena.getKey(tokenId).length() / 3));
+            }
+            Builder builder = new Builder(end - start, maximumBudget);
+            for (int postingIndex = start; postingIndex < end; postingIndex++) {
+                int tokenId = owner.postings.tokenId(postingIndex);
+                String skeleton = owner.tokenSkeleton(tokenId);
+                builder.add(skeleton, postingIndex);
+            }
+            return builder.build();
+        }
+
+        int[] candidates(String querySkeleton) {
+            IntOpenHashSet candidates = new IntOpenHashSet();
+            int[][] rows = new int[maxDepth + 1][querySkeleton.length() + 1];
+            int[] initial = rows[0];
+            for (int i = 0; i < initial.length; i++) {
+                initial[i] = i;
+            }
+            collect(root, 0, initial, querySkeleton, rows, candidates);
+            return candidates.toIntArray();
+        }
+
+        private void collect(int node, int depth, int[] previous, String query, int[][] rows,
+                             IntOpenHashSet candidates) {
+            for (int edge = firstEdges[node]; edge >= 0; edge = edgeNext[edge]) {
+                int child = edgeChildren[edge];
+                int[] current = rows[depth + 1];
+                current[0] = depth + 1;
+                int rowMinimum = current[0];
+                char character = edgeCharacters[edge];
+                for (int j = 1; j < current.length; j++) {
+                    int cost = character == query.charAt(j - 1) ? 0 : 1;
+                    int value = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1),
+                            previous[j - 1] + cost);
+                    current[j] = value;
+                    rowMinimum = Math.min(rowMinimum, value);
+                }
+                if (rowMinimum <= maximumBudget) {
+                    if (current[query.length()] <= maximumBudget) {
+                        for (int posting = terminalHeads[child]; posting >= 0; posting = terminalNext[posting]) {
+                            candidates.add(terminalPostingIndexes[posting]);
+                        }
+                    }
+                    if (depth + 1 < maxDepth) {
+                        collect(child, depth + 1, current, query, rows, candidates);
+                    }
+                }
+            }
+        }
+
+        private static final class Builder {
+            private final int maximumBudget;
+            private int maxDepth;
+            private int[] firstEdges;
+            private int[] terminalHeads;
+            private int[] edgeChildren;
+            private char[] edgeCharacters;
+            private int[] edgeNext;
+            private int[] terminalPostingIndexes;
+            private int[] terminalNext;
+            private int nodeCount;
+            private int edgeCount;
+            private int terminalCount;
+            private int root = -1;
+
+            Builder(int capacity, int maximumBudget) {
+                this.maximumBudget = maximumBudget;
+                int size = Math.max(1, capacity);
+                this.firstEdges = new int[size];
+                this.terminalHeads = new int[size];
+                Arrays.fill(this.firstEdges, -1);
+                Arrays.fill(this.terminalHeads, -1);
+                this.edgeChildren = new int[size];
+                this.edgeCharacters = new char[size];
+                this.edgeNext = new int[size];
+                this.terminalPostingIndexes = new int[size];
+                this.terminalNext = new int[size];
+            }
+
+            void add(String skeleton, int postingIndex) {
+                maxDepth = Math.max(maxDepth, skeleton.length());
+                if (root < 0) {
+                    root = addNode();
+                }
+                int current = root;
+                for (int i = 0; i < skeleton.length(); i++) {
+                    char character = skeleton.charAt(i);
+                    int edge = firstEdges[current];
+                    while (edge >= 0 && edgeCharacters[edge] != character) {
+                        edge = edgeNext[edge];
+                    }
+                    if (edge < 0) {
+                        int child = addNode();
+                        edge = addEdge(current, character, child);
+                    }
+                    current = edgeChildren[edge];
+                }
+                addTerminal(current, postingIndex);
+            }
+
+            private int addNode() {
+                if (nodeCount == firstEdges.length) {
+                    int nextLength = firstEdges.length * 2;
+                    firstEdges = Arrays.copyOf(firstEdges, nextLength);
+                    terminalHeads = Arrays.copyOf(terminalHeads, nextLength);
+                    Arrays.fill(firstEdges, nodeCount, nextLength, -1);
+                    Arrays.fill(terminalHeads, nodeCount, nextLength, -1);
+                }
+                firstEdges[nodeCount] = -1;
+                terminalHeads[nodeCount] = -1;
+                return nodeCount++;
+            }
+
+            private int addEdge(int parent, char character, int child) {
+                if (edgeCount == edgeChildren.length) {
+                    int nextLength = edgeChildren.length * 2;
+                    edgeChildren = Arrays.copyOf(edgeChildren, nextLength);
+                    edgeCharacters = Arrays.copyOf(edgeCharacters, nextLength);
+                    edgeNext = Arrays.copyOf(edgeNext, nextLength);
+                }
+                edgeChildren[edgeCount] = child;
+                edgeCharacters[edgeCount] = character;
+                edgeNext[edgeCount] = firstEdges[parent];
+                firstEdges[parent] = edgeCount;
+                return edgeCount++;
+            }
+
+            private void addTerminal(int node, int postingIndex) {
+                if (terminalCount == terminalPostingIndexes.length) {
+                    int nextLength = terminalPostingIndexes.length * 2;
+                    terminalPostingIndexes = Arrays.copyOf(terminalPostingIndexes, nextLength);
+                    terminalNext = Arrays.copyOf(terminalNext, nextLength);
+                }
+                terminalPostingIndexes[terminalCount] = postingIndex;
+                terminalNext[terminalCount] = terminalHeads[node];
+                terminalHeads[node] = terminalCount++;
+            }
+
+            OverflowSearchIndex build() {
+                return new OverflowSearchIndex(maximumBudget,
+                        maxDepth, Arrays.copyOf(firstEdges, nodeCount), Arrays.copyOf(terminalHeads, nodeCount),
+                        Arrays.copyOf(edgeChildren, edgeCount), Arrays.copyOf(edgeCharacters, edgeCount),
+                        Arrays.copyOf(edgeNext, edgeCount), Arrays.copyOf(terminalPostingIndexes, terminalCount),
+                        Arrays.copyOf(terminalNext, terminalCount), root);
             }
         }
     }

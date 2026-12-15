@@ -88,29 +88,34 @@ exists to catch a 25%+ change over time, not as a PR gate (matcher-test-strategy
 
 ### Step 4 — phonetic candidate scan regression and fix
 
-Recorded on 2026-12-15 with the same 3,000,000-mark benchmark, JDK 21.0.12.1, 4 GB heap and one fork.
-The optimization precomputes each listing token's Double Metaphone keys once, skips phonetic lookup for
-exact/common/short tokens, reads phonetic CSR rows without copying them, and caps rows above 128 postings.
+Recorded on 2026-12-15 with the same 3,000,000-mark index, JDK 21.0.12.1, 4 GB heap and one fork.
+The final path precomputes each listing token's Double Metaphone keys once, partitions phonetic rows by
+code/skeleton-length/first-letter sub-key, skips exact/common/short tokens, and directly verifies
+oversized sub-keys without dropping them. The final listing has 20 exact-hit tokens, 20 one-edit tokens,
+10 short tokens (`the`) and 10 common tokens (`market`); this makes the required skip paths measurable.
+The index remains 3,000,000 records, 3,450,000 tokens and 3,600,000 keys.
 
-| Metric | Before optimization | After optimization |
-|---|---:|---:|
-| Heap used after build | 377 MB | 412 MB |
-| Full listing mean | 85.46 ms | 4.466564 ms |
-| Full listing p50 | 84.54 ms | **4.390912 ms** |
-| Full listing p95 | 90.90 ms | **5.350195 ms** |
+| Metric | Before optimization | Capped-skip optimization | Final lossless path |
+|---|---:|---:|---:|
+| Heap used after build | 377 MB | 412 MB | 477 MB |
+| Full listing mean | 85.46 ms | 4.466564 ms | 3.883904 ms |
+| Full listing p50 | 84.54 ms | **4.390912 ms** | **3.641344 ms** |
+| Full listing p95 | 90.90 ms | **5.350195 ms** | **5.111808 ms** |
 
-Candidate postings per listing token came from the final run's 60-token diagnostic. The uncapped column
-shows the phonetic fan-out that caused the regression; the capped column is the measured scan path.
+Candidate postings per listing token came from the final run's 60-token diagnostic. The capped path is
+the measured scan path; its candidate union is lossless even when an individual phonetic sub-key is over
+128 postings.
 
 | Candidate path | Uncapped | Capped at 128 |
 |---|---:|---:|
-| Exact | 0.00/token | 0.00/token |
-| Symmetric-delete fuzzy | 33.48/token | 33.48/token |
-| Phonetic | 6,304.52/token | 2.83/token |
+| Exact | 20/60 = 0.33/token | 20/60 = 0.33/token |
+| Symmetric-delete fuzzy | 2,176/60 = 36.27/token | 2,176/60 = 36.27/token |
+| Phonetic | 26,767/60 = 446.12/token | 26,767/60 = 446.12/token |
 
-The run performed 60 phonetic lookups, capped 40 keys, and skipped 0 exact-hit, 0 short and 0 common-word
-phonetic lookups because this synthetic listing contained none of those cases. The 128-posting cap is
-covered by `FuzzyTrademarkIndexTest.optimized_candidate_plan_caps_large_phonetic_postings`.
+The final run performed 20 phonetic lookups, encountered 30 over-cap sub-keys, directly verified 2,689
+postings, and dropped **0 keys**. It skipped 20 exact-hit, 10 short and 10 common-word phonetic lookups.
+The 3M setup planted 50 real-shaped marks and reported planted recall **50/50**, with 0 dropped keys.
+`PhoneticCappedRecallTest` repeats the 50-query recall gate at 300,000 marks.
 
 ## Step 4 — sound-alike, common-word filter and phrase matcher
 

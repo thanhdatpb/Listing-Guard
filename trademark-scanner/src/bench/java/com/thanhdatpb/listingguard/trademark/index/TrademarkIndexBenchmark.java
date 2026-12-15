@@ -88,7 +88,7 @@ public class TrademarkIndexBenchmark {
             index.candidateRecordIds(listing[i], null, listingPhoneticKeys[i], commonWords,
                     4, PHONETIC_POSTINGS_CAP, cappedStats);
         }
-        verifyPlantedRecall(cappedStats);
+        verifyPlantedRecall();
 
         Runtime runtime = Runtime.getRuntime();
         long buildMillis = (System.nanoTime() - started) / 1_000_000;
@@ -157,7 +157,8 @@ public class TrademarkIndexBenchmark {
                 stats.phoneticSkippedCommon());
     }
 
-    private void verifyPlantedRecall(FuzzyTrademarkIndex.CandidateStats stats) {
+    private void verifyPlantedRecall() {
+        FuzzyTrademarkIndex.CandidateStats stats = new FuzzyTrademarkIndex.CandidateStats();
         int retrieved = 0;
         for (int i = 0; i < PhoneticRecallFixtures.COUNT; i++) {
             String query = PhoneticRecallFixtures.QUERIES[i];
@@ -185,17 +186,24 @@ public class TrademarkIndexBenchmark {
         return false;
     }
 
-    /** A listing with exact marks, one-edit evasions and filler tokens, in a fixed order. */
+    /** A listing with exact hits, one-edit evasions, short/common words and filler tokens. */
     private static String[] listing() {
         List<String> tokens = new ArrayList<>(LISTING_TOKENS);
-        for (int i = 0; i < 20; i++) {
-            tokens.add(syntheticToken((long) i * 1000));
+        for (int id = 1; tokens.size() < 20; id++) {
+            if (id % 20 != 0) {
+                tokens.add(syntheticToken(id));
+            }
         }
-        for (int i = 0; i < 20; i++) {
-            tokens.add(mutate(syntheticToken((long) i * 1000 + 7)));
+        for (int id = 1001; tokens.size() < 40; id++) {
+            if (id % 20 != 0) {
+                tokens.add(mutate(syntheticToken(id)));
+            }
+        }
+        while (tokens.size() < 50) {
+            tokens.add("the");
         }
         while (tokens.size() < LISTING_TOKENS) {
-            tokens.add(tokens.size() % 2 == 0 ? "zzzzzzzz" : "yyyyyyyy");
+            tokens.add("market");
         }
         return tokens.toArray(new String[0]);
     }
