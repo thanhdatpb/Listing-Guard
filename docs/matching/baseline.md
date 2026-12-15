@@ -86,3 +86,28 @@ The scan cost is dominated by fuzzy verification of 6-letter tokens: deleting on
 token in a dense 6-letter space reaches about 130 candidates for verification. This is the shape of
 the index, not a regression; the benchmark exists to catch a 25%+ change over time, not as a PR gate
 (matcher-test-strategy.v1.md section 4).
+
+## Step 4 — sound-alike, common-word filter and phrase matcher
+
+Recorded on 2026-12-15. The signals are `SoundAlikeMatcher` (Double Metaphone max code length 8,
+visual-skeleton edit distance, common-word gate, mark length at least 4), `CommonWordFilter` (SCOWL
+2020.12.07 size 60, lower-case entries only, famous single-token marks subtracted, slang added) and
+`PhraseMatcher` (whole phrase only; a word-order variant is a separate match type at lower confidence;
+a disclaimed part never matches alone).
+
+`FuzzyGoldenDataTest` with the signals on the span-aligned path:
+
+| Metric | Before Step 4 | After Step 4 |
+|---|---|---|
+| Flagged retrieved (index headline) | 149/149 | 149/149 |
+| Span-aligned window retrieval on flagged rows | 142/149 | **144/149** |
+
+The two recovered rows are the phonetic evasions `aur`/`air` and `ari`/`air` inside KESTREL AIR
+(FT-049, FT-060). The five remaining rows need the scoring step: `mason` is a common word,
+`airline` is not a Double Metaphone match, and the other listings have no token for the second mark
+token at all.
+
+Focused tests: `SoundAlikeMatcherTest` 11, `CommonWordFilterTest` 7, `PhraseMatcherTest` 9, all
+passing. The filter is applied only to fuzzy and sound-alike candidates; exact and plural-strip
+retrieval run before it.
+
