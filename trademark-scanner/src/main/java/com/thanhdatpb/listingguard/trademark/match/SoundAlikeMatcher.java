@@ -2,6 +2,8 @@ package com.thanhdatpb.listingguard.trademark.match;
 
 import java.util.Locale;
 
+import com.thanhdatpb.listingguard.trademark.normalize.EnhancedNormalizer;
+
 import org.apache.commons.codec.language.DoubleMetaphone;
 
 /**
@@ -12,10 +14,8 @@ import org.apache.commons.codec.language.DoubleMetaphone;
  * <ol>
  *   <li>Double Metaphone equal (primary or alternate on either side), max code length 8. The blended
  *       score of the design note is not used: it fails its own examples.</li>
- *   <li>Edit distance on the visual skeleton ({@code ph -> f}, {@code ck -> k}, {@code x -> ks},
- *       {@code qu -> kw}) at most {@code max(2, len(mark token) / 3)}. The phonetic rewrites
- *       {@code z -> s} and {@code v -> f} are deliberately absent: they belong to Double Metaphone, not
- *       to the skeleton.</li>
+ *   <li>Edit distance on the Step 2 EnhancedNormalizer skeleton (TR39 plus its leet map) at most
+ *       {@code max(2, len(mark token) / 3)}.</li>
  *   <li>The listing token is not a common English word ({@link CommonWordFilter}). This is what rejects
  *       Love/Live and Bland/Blend.</li>
  *   <li>The mark is at least four characters long. A three-letter mark ("AIR") is exact or leetspeak
@@ -79,12 +79,9 @@ public final class SoundAlikeMatcher {
         return distance(skeleton(token), skeleton(mark)) <= budget;
     }
 
-    /** The visual skeleton of a token, in the order of the design note. */
+    /** The Step 2 TR39 + leet skeleton shared by all fuzzy matching signals. */
     static String skeleton(String token) {
-        return token.replace("ph", "f")
-                .replace("ck", "k")
-                .replace("qu", "kw")
-                .replace("x", "ks");
+        return EnhancedNormalizer.skeleton(token);
     }
 
     /**
