@@ -10,6 +10,8 @@ import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -515,10 +517,74 @@ class GoldenHarnessTest {
         }
         FamousEntityLookup famousLookup = shadowFamousLookup(famousMarks);
         Step5bExtension extension = new Step5bExtension(normalizer, records, Step5bExtension.AS_OF,
-                KnownEnforcerLookup.EMPTY, famousLookup);
+                KnownEnforcerLookup.EMPTY, famousLookup, shadowLyricLookup());
         return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer),
                 new GoodsRelatedness(), new UsptoStatusCodes(),
                 List.of(extension), famousLookup);
+    }
+
+    /**
+     * No lyric database exists in this repository (ADR-095 extension point only). This is a small
+     * synthetic song list for the shadow run, mirroring the golden set's quote_lyric fixtures.
+     */
+    private SongLyricLookup shadowLyricLookup() {
+        Map<String, List<SongLyricEntry>> index = new LinkedHashMap<>();
+        Object[][] titles = {
+                {"Born in the USA", "Bruce Springsteen"}, {"Walking on sunshine", "Katrina and the Waves"},
+                {"Girls just want to have fun", "Cyndi Lauper"}, {"Eye of the tiger", "Survivor"},
+                {"Take on me", "a-ha"}, {"Do not worry be happy", "Bobby McFerrin"},
+                {"Every breath you take", "The Police"}, {"Livin on a prayer", "Bon Jovi"},
+                {"Sweet child o mine", "Guns N' Roses"}, {"I wanna dance with somebody", "Whitney Houston"},
+                {"Careless whisper", "George Michael"}, {"Rolling in the deep", "Adele"},
+                {"Thriller night", "Michael Jackson"}, {"What a wonderful world", "Louis Armstrong"},
+                {"Hello is it me you are looking for", "Lionel Richie"}, {"Oops I did it again", "Britney Spears"},
+                {"Stairway to heaven", "Led Zeppelin"}, {"Smells like teen spirit", "Nirvana"},
+        };
+        for (Object[] title : titles) {
+            addLyric(index, (String) title[0], (String) title[1], SongLyricEntry.Kind.TITLE, (String) title[0]);
+        }
+        Object[][] lines = {
+                {"Shape of You", "Ed Sheeran", "Shape of you, I am in love with the shape of you"},
+                {"Bohemian Rhapsody", "Queen", "Bohemian rhapsody, is this the real life"},
+                {"Bohemian Rhapsody", "Queen", "Mama, just killed a man"},
+                {"Here Comes the Sun", "The Beatles", "Here comes the sun, doo-doo-doo-doo"},
+                {"Let It Be", "The Beatles", "Let it be, let it be"},
+                {"Dancing Queen", "ABBA", "Dancing queen, young and sweet"},
+                {"We Will Rock You", "Queen", "We will, we will rock you"},
+                {"Imagine", "John Lennon", "Imagine all the people living life in peace"},
+                {"Wonderwall", "Oasis", "Wonderwall, you are my wonderwall"},
+                {"Yesterday", "The Beatles", "Yesterday, all my troubles seemed so far away"},
+                {"Don't Stop Believin'", "Journey", "Do not stop believin, hold on to that feelin"},
+                {"I Will Survive", "Gloria Gaynor", "I will survive, hey hey"},
+                {"Purple Rain", "Prince", "Purple rain, purple rain"},
+                {"Hotel California", "Eagles", "Hotel California, such a lovely place"},
+                {"Billie Jean", "Michael Jackson", "Billie Jean is not my lover"},
+                {"Sweet Caroline", "Neil Diamond", "Sweet Caroline, good times never seemed so good"},
+                {"Hey Jude", "The Beatles", "Hey Jude, do not make it bad"},
+                {"We Are the Champions", "Queen", "We are the champions, my friends"},
+        };
+        for (Object[] line : lines) {
+            addLyric(index, (String) line[0], (String) line[1], SongLyricEntry.Kind.LYRIC_LINE, (String) line[2]);
+        }
+        return forms -> {
+            Map<String, List<SongLyricEntry>> found = new LinkedHashMap<>();
+            if (forms == null) {
+                return found;
+            }
+            for (String form : forms) {
+                List<SongLyricEntry> hits = index.get(form);
+                if (hits != null) {
+                    found.put(form, hits);
+                }
+            }
+            return found;
+        };
+    }
+
+    private void addLyric(Map<String, List<SongLyricEntry>> index, String song, String artist,
+                          SongLyricEntry.Kind kind, String phrase) {
+        String normalized = normalizer.normalizeMark(phrase);
+        index.computeIfAbsent(normalized, ignored -> new ArrayList<>()).add(new SongLyricEntry(song, artist, kind));
     }
 
     /** The shadow fixture feeds its synthetic register through the same lookup port as V87. */

@@ -5,6 +5,8 @@ import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
 import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.time.LocalDate;
@@ -54,7 +56,9 @@ public final class Step5bExtension implements Step5Extension {
     private static final int TEAM_FINDING_BASE = -10_000;
     private static final int EVENT_FINDING_BASE = -20_000;
     private static final int PERSON_FINDING_BASE = -30_000;
+    private static final int LYRIC_FINDING_BASE = -40_000;
     private static final int PERSON_NAME_MAX_TOKENS = 4;
+    private static final int LYRIC_MAX_TOKENS = 12;
 
     /** Image/likeness or official-endorsement cues that raise a celebrity name to Cần sửa ngay. */
     private static final Set<String> PERSON_LIKENESS_CUES = Set.of(
@@ -69,6 +73,7 @@ public final class Step5bExtension implements Step5Extension {
     private final UsptoStatusCodes statusCodes;
     private final KnownEnforcerLookup knownEnforcerLookup;
     private final FamousEntityLookup famousEntityLookup;
+    private final SongLyricLookup songLyricLookup;
     private final Map<String, Integer> crowdedness;
     private final LocalDate asOf;
 
@@ -92,12 +97,19 @@ public final class Step5bExtension implements Step5Extension {
     public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
                            LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
                            FamousEntityLookup famousEntityLookup) {
+        this(normalizer, records, asOf, knownEnforcerLookup, famousEntityLookup, SongLyricLookup.EMPTY);
+    }
+
+    public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
+                           LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
+                           FamousEntityLookup famousEntityLookup, SongLyricLookup songLyricLookup) {
         this.normalizer = normalizer;
         this.lexicons = Step6Lexicons.shipped(normalizer);
         this.teams = SportsTeams.shipped(normalizer);
         this.events = EventTerms.shipped(normalizer);
         this.statusCodes = new UsptoStatusCodes();
         this.knownEnforcerLookup = knownEnforcerLookup == null ? KnownEnforcerLookup.EMPTY : knownEnforcerLookup;
+        this.songLyricLookup = songLyricLookup == null ? SongLyricLookup.EMPTY : songLyricLookup;
         this.famousEntityLookup = famousEntityLookup == null ? FamousEntityLookup.EMPTY : famousEntityLookup;
         this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
         this.asOf = asOf;
@@ -228,6 +240,9 @@ public final class Step5bExtension implements Step5Extension {
         for (PersonMatch match : findCelebrities(tokens)) {
             findings.add(personFinding(match, tokens, index++));
         }
+        for (LyricMatch match : findLyrics(tokens)) {
+            findings.add(lyricFinding(match, index++));
+        }
         return List.copyOf(findings);
     }
 
@@ -303,6 +318,68 @@ public final class Step5bExtension implements Step5Extension {
         return new Step5Finding(PERSON_FINDING_BASE - index, matchType, entity.label(),
                 "PERSON:" + entity.wikidataId(), entity.label(), List.of(), "LIVE", asOf,
                 1.0, 1.0, 1.0, level.vietnamese(), reason, !cue);
+    }
+
+    private record LyricMatch(SongLyricEntry entry, int start, int endExclusive) {
+    }
+
+    /**
+     * Scans every 1- to {@value #LYRIC_MAX_TOKENS}-token window against the injected song-lyric
+     * port, longest span first. A song title alone and a verbatim lyric line from the same song can
+     * both be registered for the same text; the longer lyric-line match wins over its title prefix.
+     */
+    private List<LyricMatch> findLyrics(List<String> tokens) {
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        int maxLen = Math.min(LYRIC_MAX_TOKENS, tokens.size());
+        record Window(int start, int endExclusive, String normalized) {
+        }
+        List<Window> windows = new ArrayList<>();
+        Set<String> probes = new LinkedHashSet<>();
+        for (int len = maxLen; len >= 1; len--) {
+            for (int start = 0; start + len <= tokens.size(); start++) {
+                String normalized = String.join(" ", tokens.subList(start, start + len));
+                windows.add(new Window(start, start + len, normalized));
+                probes.add(normalized);
+            }
+        }
+        Map<String, List<SongLyricEntry>> found = songLyricLookup.findByNormalizedForms(probes);
+        if (found == null || found.isEmpty()) {
+            return List.of();
+        }
+        List<LyricMatch> candidates = new ArrayList<>();
+        for (Window window : windows) {
+            for (SongLyricEntry entry : found.getOrDefault(window.normalized(), List.of())) {
+                if (entry != null) {
+                    candidates.add(new LyricMatch(entry, window.start(), window.endExclusive()));
+                }
+            }
+        }
+        candidates.sort(Comparator.comparingInt(LyricMatch::start)
+                .thenComparing(candidate -> candidate.endExclusive() - candidate.start(), Comparator.reverseOrder()));
+        List<LyricMatch> accepted = new ArrayList<>();
+        for (LyricMatch candidate : candidates) {
+            boolean overlaps = accepted.stream().anyMatch(existing ->
+                    candidate.start() < existing.endExclusive() && existing.start() < candidate.endExclusive());
+            if (!overlaps) {
+                accepted.add(candidate);
+            }
+        }
+        return List.copyOf(accepted);
+    }
+
+    private Step5Finding lyricFinding(LyricMatch match, int index) {
+        SongLyricEntry entry = match.entry();
+        boolean isLyricLine = entry.kind() == SongLyricEntry.Kind.LYRIC_LINE;
+        Step5Level level = isLyricLine ? Step5Level.FIX_NOW : Step5Level.REVIEW;
+        String reason = isLyricLine
+                ? "Dòng lời bài hát '" + entry.song() + "' (" + entry.artist() + ") được dùng nguyên văn làm nội dung chính; rủi ro bản quyền."
+                : "Tên bài hát '" + entry.song() + "' (" + entry.artist() + ") đứng một mình; tên bài hát không có bản quyền riêng "
+                        + "nhưng có thể đã đăng ký nhãn hiệu, cần kiểm tra.";
+        return new Step5Finding(LYRIC_FINDING_BASE - index, MatchType.PHRASE, entry.song(),
+                "SONG:" + entry.song(), entry.artist(), List.of(), "LIVE", asOf,
+                1.0, 1.0, 1.0, level.vietnamese(), reason, !isLyricLine);
     }
 
     private Step5Finding teamFinding(SportsTeams.TeamMatch match, int index) {

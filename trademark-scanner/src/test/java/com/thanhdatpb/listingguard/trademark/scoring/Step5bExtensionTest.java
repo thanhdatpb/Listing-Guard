@@ -8,6 +8,8 @@ import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.time.LocalDate;
@@ -258,6 +260,57 @@ class Step5bExtensionTest {
         List<Step5Finding> findings = scorer.score("john smith coffee mug", "mug");
 
         assertThat(findings).isEmpty();
+    }
+
+    @Test
+    void songTitleAloneIsReview() {
+        SongLyricLookup lookup = lyricLookupFor(
+                new SongLyricEntry("Midnight Static", "The Lowlights", SongLyricEntry.Kind.TITLE));
+        Step5Scorer scorer = lyricScorer(lookup);
+
+        List<Step5Finding> findings = scorer.score("midnight static coffee mug", "mug");
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).level()).isEqualTo("Nên xem");
+        assertThat(findings.get(0).needsLookup()).isTrue();
+    }
+
+    @Test
+    void verbatimLyricLineIsFixNow() {
+        SongLyricLookup lookup = lyricLookupFor(
+                new SongLyricEntry("Midnight Static", "The Lowlights", SongLyricEntry.Kind.LYRIC_LINE));
+        Step5Scorer scorer = lyricScorer(lookup);
+
+        List<Step5Finding> findings = scorer.score(
+                "we are the midnight static burning bright tonight t-shirt", "t-shirt");
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).level()).isEqualTo("Cần sửa ngay");
+        assertThat(findings.get(0).needsLookup()).isFalse();
+    }
+
+    private SongLyricLookup lyricLookupFor(SongLyricEntry entry) {
+        String normalized = entry.kind() == SongLyricEntry.Kind.TITLE
+                ? normalizer.normalizeMark("midnight static")
+                : normalizer.normalizeMark("we are the midnight static burning bright tonight");
+        Map<String, List<SongLyricEntry>> entities = Map.of(normalized, List.of(entry));
+        return forms -> {
+            Map<String, List<SongLyricEntry>> result = new LinkedHashMap<>();
+            if (forms != null) {
+                for (String form : forms) {
+                    if (entities.containsKey(form)) {
+                        result.put(form, entities.get(form));
+                    }
+                }
+            }
+            return result;
+        };
+    }
+
+    private Step5Scorer lyricScorer(SongLyricLookup lyricLookup) {
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, lyricLookup);
+        return scorer(List.of(), FamousEntityLookup.EMPTY, List.of(extension));
     }
 
     private Step5Finding finding(Step5Scorer scorer, String listing, String productType) {
