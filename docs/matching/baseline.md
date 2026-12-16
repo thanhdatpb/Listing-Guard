@@ -232,3 +232,93 @@ and new `Step5Scorer` ran side by side; the default scorer was not changed.
 The working `known-gaps.jsonl` contains 23 IDs; no IDs were added and nine IDs
 were removed after passing.
 
+## Step 5c — three weak spots (new scorer only)
+
+Recorded on 2026-12-16 from `GoldenHarnessTest` after three targeted fixes. The default scorer
+was not changed; `newScorerMissesNoIdOldScorerCatches` kept passing throughout.
+
+1. **generic_word_trap** (FP 100% → target ≤20%): the step-6 lexicon's "no cue either way" default
+   forced `Nên xem` for every lexicon-covered mark, which ran ahead of W3 for common dictionary
+   words that also carry a step-6 entry (Target, Delta, Coach, Jaguar, Puma, ...) — most of the 66
+   false positives. Both the step-6 no-cue branch and the plain single-SCOWL-word branch now share
+   one W3 outcome: a known enforcer or a recent class-25 filing keeps `Nên xem`, otherwise `Ổn`.
+2. **person_name** (recall 11.4% → target: correct tiering): `Step5bExtension` now accepts the
+   existing `FamousEntityLookup` and scans every 1-4 token window of the listing for a
+   `FamousEntity.Kind.CELEBRITY` hit, independent of any catalog match (a name is a publicity
+   right, never a trademark registration). A bare celebrity name is at least `Nên xem`; an
+   image/likeness or official/signature cue raises it to `Cần sửa ngay`. An ordinary non-famous
+   name stays `Ổn`.
+3. **quote_lyric** (recall 11.1% → target: correct tiering): no lyric database exists in this
+   repository, so this adds an extension point only — `SongLyricLookup` (read-only port, `EMPTY`
+   default) and `SongLyricEntry` (`TITLE` or `LYRIC_LINE`). `Step5bExtension` scans every 1-12
+   token window: a bare song title is `Nên xem` (titles are not copyrightable but often
+   registered); a verbatim lyric line is `Cần sửa ngay`, with the longer lyric-line span winning
+   over an embedded title prefix. The shadow harness backs this with a small synthetic song list
+   (18 titles, 18 lyric lines) that mirrors the golden set's fixtures — this is test-only data, not
+   a shipped catalog.
+
+### Layer 1 — must-catch shadow (unchanged by Step 5c)
+
+| Metric | Old | New |
+|---|---:|---:|
+| Total must-catch | 191 | 191 |
+| Passing (not in known-gaps) | 136 | 168 |
+| Known gaps | 23 | 23 |
+| Unexpected fails | 0 | 0 |
+
+| case_type | Old pass | New pass | Known gaps |
+|---|---:|---:|---:|
+| character_or_franchise | 31 | 32 | 11 |
+| famous_mark_direct | 39 | 40 | 5 |
+| famous_mark_hidden | 43 | 43 | 0 |
+| lookalike_spelling | 16 | 38 | 4 |
+| sports_college | 7 | 15 | 3 |
+
+None of the three fixes touch a must-catch id: the known-gaps count and the old/new pass counts
+per case_type are identical to the Step 5b baseline.
+
+### Layer 2 — per-case_type shadow
+
+| case_type | Recall Cần sửa ngay old | new | FP Ổn old | new | Must-catch old/new | Known gaps |
+|---|---:|---:|---:|---:|---:|---:|
+| blank | 43.8% | 54.7% | 28.1% | 0.0% | 0/0 | 0 |
+| character_or_franchise | 72.1% | 74.4% | n/a | n/a | 31/32 | 11 |
+| clean_original | n/a | n/a | 17.6% | 2.3% | 0/0 | 0 |
+| common_phrase_registered | 100.0% | 100.0% | 33.3% | 0.0% | 0/0 | 0 |
+| descriptive_use | n/a | n/a | n/a | n/a | 0/0 | 0 |
+| famous_mark_direct | 86.7% | 88.9% | n/a | n/a | 39/40 | 5 |
+| famous_mark_hidden | 100.0% | 100.0% | n/a | n/a | 43/43 | 0 |
+| generic_word_trap | n/a | n/a | 100.0% | **14.9%** | 0/0 | 0 |
+| lookalike_spelling | 38.1% | 90.5% | n/a | n/a | 16/38 | 4 |
+| person_name | 8.6% | **100.0%** | 6.3% | **0.0%** | 0/0 | 0 |
+| quote_lyric | 11.1% | **100.0%** | n/a | n/a | 0/0 | 0 |
+| sports_college | 34.9% | 60.5% | n/a | n/a | 7/15 | 3 |
+| **aggregate** | **54.0%** | **80.5%** | **38.5%** | **5.0%** | **136/168** | **23** |
+
+`generic_word_trap` FP landed at 14.9% (target ≤20%, down from 100%); the 10 remaining false
+positives are famous-mark-floor and merch-group-floor rows (`R3_FAMOUS_MARK/W7`,
+`R4_MERCH_GROUP`), not SCOWL/no-cue rows, and are outside this item's scope.
+
+One pre-existing non-must-catch regression surfaced by this diagnostic: `HARD-052`
+(`amazon-us-pod-hard-150.v1.1.jsonl`, group `4_multi_owner_word`, mark "ATLAS", expected
+`Nên xem`) now scores `Ổn`. Its old `Nên xem` came from the same blanket step-6/W3 "no cue"
+default that generic_word_trap item 1 narrowed; its stated rationale is multi-owner ambiguity
+alone (no known enforcer, no recent filing, no owner cue), which W3 as specified does not treat
+as an exception. Flagged here rather than special-cased, since `HARD-052` is not in
+`must-catch.jsonl` or `known-gaps.jsonl` and fixing it would mean re-widening the exact default
+generic_word_trap needed narrowed.
+
+### Remaining known gaps by case_type (unchanged — Step 5c did not touch these)
+
+| case_type | Count | One-line reason |
+|---|---:|---|
+| character_or_franchise | 11 | Bare character/franchise names and catchphrases (Charizard, Darth Vader, Peter Parker, Baby Yoda Grogu, Gotta Catch Em All, Iron Throne, Hogwarts School, Beatles Yellow Submarine, Doh Simpsons) are not in the shipped step-6/franchise lexicon or the shadow famous-phrase list, so no signal fires. |
+| famous_mark_direct | 5 | Brand slogans and nicknames (Just Do It, Taste the Feeling, Swoosh Life, Ice Cold Coke, Big Mac) are not in the shadow famous-phrase list; this is lexicon breadth, not a scoring rule gap. |
+| lookalike_spelling | 4 | Misspelled or letter-spaced variants of a famous mark (Harrry Potter, N I K E) fall outside the fuzzy/symmetric-delete index's retrieval distance, so the candidate is never generated for scoring. |
+| sports_college | 3 | Colloquial team nicknames (Barca, Dub Nation, Man United) are not in the shipped `SportsTeams` lexicon. |
+
+All four rows are retrieval/lexicon-coverage gaps (which specific names were curated into the
+shipped lists), not the three weak spots this session targeted. They are candidates for the next
+session (5d: lexicon/retrieval breadth), alongside W1–W7 extension, step-6 context lexicons and
+sports teams already noted as out of scope for 5c.
+
