@@ -63,7 +63,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.6.3</version>
+                        <version>3.8.0</version>
                         <configuration>
                             <skip>${skip.web}</skip>
                             <environmentVariables><npm_config_cache>${web.npm.cache}</npm_config_cache></environmentVariables>

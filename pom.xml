@@ -41,7 +41,7 @@
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spring-boot.version>4.1.2</spring-boot.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
         <!--
             Jackson 2 (com.fasterxml.jackson). Its BOM is imported before the Spring Boot BOM so that it wins over the
             Boot BOM's jackson-2-bom (2.21.7 in Boot 4.1.2). Pinned to 2.21.8 for a security reason: the Trivy scan of the
@@ -49,7 +49,7 @@
             Jackson 3 (tools.jackson) and is not touched here. Drop this pin when the Boot BOM reaches 2.21.8 or the
             repository moves to Jackson 3 (ADR-020).
         -->
-        <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
+        <jackson-2-bom.version>2.23.1</jackson-2-bom.version>
         <!--
             The release version of this build, sent by the API as X-Listing-Guard-Version (ADR-022). `dev` unless the build
             names one: the release workflow builds the image with -Dlisting-guard.release=<tag without the v> (Dockerfile
