@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.TestRulesets;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -43,6 +44,30 @@ class Step5bExtensionTest {
         assertThat(finding.level()).isEqualTo("Ổn");
         assertThat(finding.needsLookup()).isFalse();
         assertThat(finding.reason()).contains("Từ thông dụng");
+    }
+
+    @Test
+    void w3ClearsAScowlWordOnItsOrdinaryMeaning() {
+        TrademarkRecord record = record(17, "Boss", List.of(25), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "boss poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Ổn");
+        assertThat(finding.needsLookup()).isFalse();
+        assertThat(finding.reason()).contains("Từ thông dụng");
+    }
+
+    @Test
+    void w3DoesNotClearAKnownEnforcer() {
+        TrademarkRecord record = record(18, "Boss", List.of(25), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY,
+                        (owner, mark) -> true),
+                "boss poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Nên xem");
+        assertThat(finding.needsLookup()).isTrue();
     }
 
     @Test
@@ -119,7 +144,7 @@ class Step5bExtensionTest {
     void famousInApparelIsNeverClearedByAnOrdinaryCue() {
         TrademarkRecord record = record(10, "Champion", List.of(1), "LIVE", false);
 
-        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+        Step5Finding finding = finding(scorer(List.of(record), lookupFor("Champion")),
                 "champion winner tshirt", "tshirt");
 
         assertThat(finding.level()).isEqualTo("Nên xem");
@@ -211,6 +236,12 @@ class Step5bExtensionTest {
 
     private Step5Scorer scorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup) {
         return scorer(records, famousLookup, List.of(new Step5bExtension(normalizer, records)));
+    }
+
+    private Step5Scorer scorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup,
+                               KnownEnforcerLookup enforcerLookup) {
+        return scorer(records, famousLookup,
+                List.of(new Step5bExtension(normalizer, records, Step5bExtension.AS_OF, enforcerLookup)));
     }
 
     private Step5Scorer coreScorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup) {

@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.trademark.scoring;
 
 import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -55,6 +56,7 @@ public final class Step5bExtension implements Step5Extension {
     private final SportsTeams teams;
     private final EventTerms events;
     private final UsptoStatusCodes statusCodes;
+    private final KnownEnforcerLookup knownEnforcerLookup;
     private final Map<String, Integer> crowdedness;
     private final LocalDate asOf;
 
@@ -67,11 +69,17 @@ public final class Step5bExtension implements Step5Extension {
     }
 
     public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records, LocalDate asOf) {
+        this(normalizer, records, asOf, KnownEnforcerLookup.EMPTY);
+    }
+
+    public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
+                           LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup) {
         this.normalizer = normalizer;
         this.lexicons = Step6Lexicons.shipped(normalizer);
         this.teams = SportsTeams.shipped(normalizer);
         this.events = EventTerms.shipped(normalizer);
         this.statusCodes = new UsptoStatusCodes();
+        this.knownEnforcerLookup = knownEnforcerLookup == null ? KnownEnforcerLookup.EMPTY : knownEnforcerLookup;
         this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
         this.asOf = asOf;
     }
@@ -130,7 +138,7 @@ public final class Step5bExtension implements Step5Extension {
                         ? "Ngữ cảnh nhắc tới chủ sở hữu/nhãn hiệu nổi bật."
                         : "Ngữ cảnh nhắc tới chủ sở hữu; cần kiểm tra đăng ký.");
             } else if (ordinaryCue.isPresent()) {
-                if (entry.famousInApparel() && isApparel(context.productType())) {
+                if (entry.famousInApparel() && context.famous() && isApparel(context.productType())) {
                     level = Step5Level.REVIEW;
                     lookup = true;
                     notes.add("Nhãn hiệu nổi bật trong ngành may mặc; không bỏ qua theo nghĩa thường.");
@@ -166,8 +174,12 @@ public final class Step5bExtension implements Step5Extension {
                 notes.add("Tên đội đứng một mình; cần kiểm tra.");
             }
         } else if (markTokens.size() == 1 && !context.famous()
-                && CommonWordFilter.shipped().isCommonWord(markTokens.get(0))) {
-            if (recentClass25(record)) {
+                && CommonWordFilter.shipped().isScowlWord(markTokens.get(0))) {
+            if (knownEnforcerLookup.isKnownEnforcer(record.owner(), record.mark())) {
+                level = atLeast(level, Step5Level.REVIEW);
+                lookup = true;
+                notes.add("Chủ sở hữu thuộc danh sách cần theo dõi.");
+            } else if (recentClass25(record)) {
                 level = Step5Level.REVIEW;
                 lookup = true;
                 notes.add("Từ thông dụng nhưng có đơn mới trong nhóm 25.");

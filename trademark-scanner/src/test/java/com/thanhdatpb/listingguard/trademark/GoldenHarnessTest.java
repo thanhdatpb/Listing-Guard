@@ -203,9 +203,11 @@ class GoldenHarnessTest {
         long hitNow = 0, fpOk = 0;
         Map<String, CaseMetrics> metricsByCase = new TreeMap<>();
         Set<String> allOldPassNewFails = new LinkedHashSet<>();
+        List<Outcome> allOutcomes = new ArrayList<>();
 
         for (Map.Entry<String, List<Listing>> entry : all.entrySet()) {
             List<Outcome> outcomes = scan(scanner, newScorer, entry.getValue());
+            allOutcomes.addAll(outcomes);
 
             for (Outcome o : outcomes) {
                 if (o.actual().equals(o.listing().expected()) && !o.newActual().equals(o.listing().expected())) {
@@ -262,6 +264,7 @@ class GoldenHarnessTest {
                 mustCatch.oldPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
                 mustCatch.newPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
                 mustCatch.knownGapByCase().values().stream().mapToInt(Integer::intValue).sum());
+        printGenericWordTrapFalsePositives(allOutcomes);
 
         if (!mustCatch.oldPassingGaps().isEmpty()) {
             fail("The following old known-gap ids now pass - they must be removed from known-gaps.jsonl: "
@@ -274,6 +277,46 @@ class GoldenHarnessTest {
 
         // Write report for review
         writeGoldenReport(recallNow, fpRateOk, newRecallNow, newFpRateOk);
+    }
+
+    private void printGenericWordTrapFalsePositives(List<Outcome> outcomes) {
+        System.out.println("\n=== GENERIC_WORD_TRAP NEW-SCORER FALSE POSITIVES ===");
+        System.out.println("id | mark matched | rule path | level");
+        int rows = 0;
+        for (Outcome outcome : outcomes) {
+            Listing listing = outcome.listing();
+            if (!"generic_word_trap".equals(listing.caseType()) || !OK.equals(listing.expected())
+                    || OK.equals(outcome.newActual())) {
+                continue;
+            }
+            rows++;
+            List<Step5Finding> offenders = outcome.newFindings().stream()
+                    .filter(finding -> !OK.equals(finding.level()))
+                    .toList();
+            if (offenders.isEmpty()) {
+                System.out.printf("%s | (no finding) | aggregate level | %s%n", listing.id(), outcome.newActual());
+            } else {
+                for (Step5Finding finding : offenders) {
+                    System.out.printf("%s | %s | %s | %s%n", listing.id(), finding.mark(),
+                            rulePath(finding), finding.level());
+                }
+            }
+        }
+        System.out.println("Rows: " + rows);
+    }
+
+    private String rulePath(Step5Finding finding) {
+        String reason = finding.reason();
+        if (reason.contains("Từ thông dụng")) return "W3_SCOWL_COMMON_WORD";
+        if (reason.contains("nghĩa thường")) return "STEP6_ORDINARY_CUE";
+        if (reason.contains("chủ sở hữu")) return "STEP6_OWNER_CUE";
+        if (reason.contains("nổi bật")) return "R3_FAMOUS_MARK/W7";
+        if (reason.contains("trùng nhóm hàng")) return "R1_SAME_CLASS";
+        if (reason.contains("nêu sản phẩm")) return "R2_GOODS_TEXT";
+        if (reason.contains("nhóm hàng POD")) return "R4_MERCH_GROUP";
+        if (reason.contains("Dịch vụ nhóm 35")) return "R5_CLASS_35_FEATURING";
+        if (reason.contains("không trùng nhóm hàng")) return "R6_DEFAULT";
+        return "CORE_" + finding.matchType().name();
     }
 
     @Test
