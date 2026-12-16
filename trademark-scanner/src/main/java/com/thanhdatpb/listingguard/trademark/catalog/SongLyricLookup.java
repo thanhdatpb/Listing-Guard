@@ -7,9 +7,9 @@ import java.util.Map;
 /**
  * Read-only extension point for a song title/lyric reference source.
  *
- * <p>No real catalog is shipped yet: there is no lyric database in this repository. Production
- * callers may plug one in later behind this port; until then {@link #EMPTY} keeps the quote_lyric
- * rule silent.</p>
+ * <p>No lawful bulk source for lyric lines is available, and no song catalog ships in this
+ * repository. Production therefore uses {@link #EMPTY}; only a title list may be loaded, and a
+ * title match is a review signal rather than a copyright finding.</p>
  */
 public interface SongLyricLookup {
 

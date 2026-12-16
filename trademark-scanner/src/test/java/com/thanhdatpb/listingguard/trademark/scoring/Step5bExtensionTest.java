@@ -10,8 +10,11 @@ import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.SongTitleListLoader;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.io.IOException;
+import java.io.StringReader;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -263,12 +266,18 @@ class Step5bExtensionTest {
     }
 
     @Test
-    void songTitleAloneIsReview() {
-        SongLyricLookup lookup = lyricLookupFor(
-                new SongLyricEntry("Midnight Static", "The Lowlights", SongLyricEntry.Kind.TITLE));
+    void loadedSongTitleAloneIsReview() throws IOException {
+        SongLyricLookup lookup = SongTitleListLoader.load(
+                new StringReader(TestRulesets.text("matching/synthetic-song-titles.csv")), normalizer);
         Step5Scorer scorer = lyricScorer(lookup);
 
-        List<Step5Finding> findings = scorer.score("midnight static coffee mug", "mug");
+        String normalizedTitle = normalizer.normalizeMark("A Map, Unfolding");
+        SongLyricEntry loaded = lookup.findByNormalizedForms(List.of(normalizedTitle)).get(normalizedTitle).get(0);
+        assertThat(loaded.artist()).isEqualTo("The Quiet Comets");
+        assertThat(loaded.source()).isEqualTo("synthetic-fixture-v1");
+        assertThat(loaded.kind()).isEqualTo(SongLyricEntry.Kind.TITLE);
+
+        List<Step5Finding> findings = scorer.score("a map unfolding coffee mug", "mug");
 
         assertThat(findings).hasSize(1);
         assertThat(findings.get(0).level()).isEqualTo("Nên xem");
