@@ -1,6 +1,8 @@
 package com.thanhdatpb.listingguard.trademark.scoring;
 
 import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
@@ -8,6 +10,7 @@ import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -50,6 +53,14 @@ public final class Step5bExtension implements Step5Extension {
 
     private static final int TEAM_FINDING_BASE = -10_000;
     private static final int EVENT_FINDING_BASE = -20_000;
+    private static final int PERSON_FINDING_BASE = -30_000;
+    private static final int PERSON_NAME_MAX_TOKENS = 4;
+
+    /** Image/likeness or official-endorsement cues that raise a celebrity name to Cần sửa ngay. */
+    private static final Set<String> PERSON_LIKENESS_CUES = Set.of(
+            "artwork", "design", "graphic", "print", "printed", "poster", "image", "photo",
+            "photograph", "picture", "portrait", "likeness", "face", "caricature",
+            "official", "officially", "signature", "signed", "autograph", "autographed");
 
     private final TextNormalizer normalizer;
     private final Step6Lexicons lexicons;
@@ -57,6 +68,7 @@ public final class Step5bExtension implements Step5Extension {
     private final EventTerms events;
     private final UsptoStatusCodes statusCodes;
     private final KnownEnforcerLookup knownEnforcerLookup;
+    private final FamousEntityLookup famousEntityLookup;
     private final Map<String, Integer> crowdedness;
     private final LocalDate asOf;
 
@@ -74,12 +86,19 @@ public final class Step5bExtension implements Step5Extension {
 
     public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
                            LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup) {
+        this(normalizer, records, asOf, knownEnforcerLookup, FamousEntityLookup.EMPTY);
+    }
+
+    public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
+                           LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
+                           FamousEntityLookup famousEntityLookup) {
         this.normalizer = normalizer;
         this.lexicons = Step6Lexicons.shipped(normalizer);
         this.teams = SportsTeams.shipped(normalizer);
         this.events = EventTerms.shipped(normalizer);
         this.statusCodes = new UsptoStatusCodes();
         this.knownEnforcerLookup = knownEnforcerLookup == null ? KnownEnforcerLookup.EMPTY : knownEnforcerLookup;
+        this.famousEntityLookup = famousEntityLookup == null ? FamousEntityLookup.EMPTY : famousEntityLookup;
         this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
         this.asOf = asOf;
     }
@@ -206,7 +225,84 @@ public final class Step5bExtension implements Step5Extension {
         for (EventTerms.EventMatch match : events.find(tokens)) {
             findings.add(eventFinding(match, index++));
         }
+        for (PersonMatch match : findCelebrities(tokens)) {
+            findings.add(personFinding(match, tokens, index++));
+        }
         return List.copyOf(findings);
+    }
+
+    private record PersonMatch(FamousEntity entity, int start, int endExclusive) {
+    }
+
+    /**
+     * Scans every 1- to {@value #PERSON_NAME_MAX_TOKENS}-token window against the injected famous-
+     * entity port and keeps only {@link FamousEntity.Kind#CELEBRITY} hits, longest span first. This
+     * is independent of any catalog match: a person's name is a publicity right, never a trademark
+     * registration.
+     */
+    private List<PersonMatch> findCelebrities(List<String> tokens) {
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        int maxLen = Math.min(PERSON_NAME_MAX_TOKENS, tokens.size());
+        record Window(int start, int endExclusive, String normalized) {
+        }
+        List<Window> windows = new ArrayList<>();
+        Set<String> probes = new LinkedHashSet<>();
+        for (int len = maxLen; len >= 1; len--) {
+            for (int start = 0; start + len <= tokens.size(); start++) {
+                String normalized = String.join(" ", tokens.subList(start, start + len));
+                windows.add(new Window(start, start + len, normalized));
+                probes.add(normalized);
+            }
+        }
+        Map<String, List<FamousEntity>> found = famousEntityLookup.findByNormalizedForms(probes);
+        if (found == null || found.isEmpty()) {
+            return List.of();
+        }
+        List<PersonMatch> candidates = new ArrayList<>();
+        for (Window window : windows) {
+            for (FamousEntity entity : found.getOrDefault(window.normalized(), List.of())) {
+                if (entity != null && entity.kind() == FamousEntity.Kind.CELEBRITY
+                        && entity.matchesNormalized(window.normalized())) {
+                    candidates.add(new PersonMatch(entity, window.start(), window.endExclusive()));
+                }
+            }
+        }
+        candidates.sort(Comparator.comparingInt(PersonMatch::start)
+                .thenComparing(candidate -> candidate.endExclusive() - candidate.start(), Comparator.reverseOrder()));
+        List<PersonMatch> accepted = new ArrayList<>();
+        for (PersonMatch candidate : candidates) {
+            boolean overlaps = accepted.stream().anyMatch(existing ->
+                    candidate.start() < existing.endExclusive() && existing.start() < candidate.endExclusive());
+            if (!overlaps) {
+                accepted.add(candidate);
+            }
+        }
+        return List.copyOf(accepted);
+    }
+
+    private static boolean hasPersonLikenessCue(List<String> tokens) {
+        for (String token : tokens) {
+            if (PERSON_LIKENESS_CUES.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Step5Finding personFinding(PersonMatch match, List<String> tokens, int index) {
+        FamousEntity entity = match.entity();
+        boolean cue = hasPersonLikenessCue(tokens);
+        Step5Level level = cue ? Step5Level.FIX_NOW : Step5Level.REVIEW;
+        String reason = cue
+                ? "Tên người nổi tiếng '" + entity.label() + "' xuất hiện cùng hình ảnh/chữ ký trên sản phẩm; "
+                        + "có thể vi phạm quyền nhân thân/hình ảnh."
+                : "Tên người nổi tiếng '" + entity.label() + "' xuất hiện trên sản phẩm; cần kiểm tra quyền nhân thân/hình ảnh.";
+        MatchType matchType = match.endExclusive() - match.start() > 1 ? MatchType.PHRASE : MatchType.EXACT;
+        return new Step5Finding(PERSON_FINDING_BASE - index, matchType, entity.label(),
+                "PERSON:" + entity.wikidataId(), entity.label(), List.of(), "LIVE", asOf,
+                1.0, 1.0, 1.0, level.vietnamese(), reason, !cue);
     }
 
     private Step5Finding teamFinding(SportsTeams.TeamMatch match, int index) {

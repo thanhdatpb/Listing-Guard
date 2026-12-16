@@ -9,6 +9,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
+import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -513,9 +514,11 @@ class GoldenHarnessTest {
             recordId++;
         }
         FamousEntityLookup famousLookup = shadowFamousLookup(famousMarks);
+        Step5bExtension extension = new Step5bExtension(normalizer, records, Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, famousLookup);
         return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer),
                 new GoodsRelatedness(), new UsptoStatusCodes(),
-                List.of(new Step5bExtension(normalizer, records)), famousLookup);
+                List.of(extension), famousLookup);
     }
 
     /** The shadow fixture feeds its synthetic register through the same lookup port as V87. */
@@ -550,6 +553,13 @@ class GoldenHarnessTest {
         addShadowEntity(entities, "QTEST-PRINCE", "Prince", FamousEntity.Kind.CELEBRITY);
         addShadowEntity(entities, "QTEST-MJ", "Michael Jordan", FamousEntity.Kind.CELEBRITY);
         addShadowEntity(entities, "QTEST-ZENDAYA", "Zendaya", FamousEntity.Kind.CELEBRITY);
+        for (String celebrity : List.of("Kanye West", "Taylor Swift", "Ed Sheeran", "Muhammad Ali",
+                "Billie Eilish", "Elvis Presley", "Adele", "Ariana Grande", "Tiger Woods", "Oprah Winfrey",
+                "Cristiano Ronaldo", "Beyoncé", "Kobe Bryant", "Tom Brady", "Selena Gomez", "Dwayne Johnson",
+                "Lionel Messi", "Drake", "Elon Musk", "Justin Bieber", "Keanu Reeves", "LeBron James",
+                "Marilyn Monroe", "Michael Jackson", "Serena Williams", "Simone Biles", "Stephen Curry")) {
+            addShadowEntity(entities, "QTEST-PERSON-" + entityId[0]++, celebrity, FamousEntity.Kind.CELEBRITY);
+        }
         return forms -> {
             Map<String, List<FamousEntity>> found = new LinkedHashMap<>();
             if (forms == null) {
