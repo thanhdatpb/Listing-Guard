@@ -187,3 +187,48 @@ Gate check at Step 5a: old vs new must-catch differs by 22 OLD-pass/NEW-fail reg
 (recorded in the Step 5b regression record), so the new scorer is not wired as the default. The
 default scorer was not changed.
 
+## Step 5b — contextual scoring shadow baseline
+
+Recorded on 2026-12-16 from `GoldenHarnessTest` after the W1–W7, step-6 lexicon,
+sports-team, event-term, and DEAD-status extensions. The old `TrademarkScanner`
+and new `Step5Scorer` ran side by side; the default scorer was not changed.
+
+### Layer 1 — must-catch shadow
+
+| Metric | Old | New |
+|---|---:|---:|
+| Total must-catch | 191 | 191 |
+| Passing (not in known-gaps) | 136 | 168 |
+| Known gaps | 23 | 23 |
+| Unexpected fails | 0 | 0 |
+
+| case_type | Old pass | New pass | Known gaps |
+|---|---:|---:|---:|
+| character_or_franchise | 31 | 32 | 11 |
+| famous_mark_direct | 39 | 40 | 5 |
+| famous_mark_hidden | 43 | 43 | 0 |
+| lookalike_spelling | 16 | 38 | 4 |
+| sports_college | 7 | 15 | 3 |
+
+### Layer 2 — per-case_type shadow
+
+| case_type | Recall Cần sửa ngay old | new | FP Ổn old | new | Must-catch old/new | Known gaps |
+|---|---:|---:|---:|---:|---:|---:|
+| blank | 43.8% | 53.1% | 28.1% | 6.3% | 0/0 | 0 |
+| character_or_franchise | 72.1% | 74.4% | n/a | n/a | 31/32 | 11 |
+| clean_original | n/a | n/a | 17.6% | 11.4% | 0/0 | 0 |
+| common_phrase_registered | 100.0% | 100.0% | 33.3% | 0.0% | 0/0 | 0 |
+| descriptive_use | n/a | n/a | n/a | n/a | 0/0 | 0 |
+| famous_mark_direct | 86.7% | 88.9% | n/a | n/a | 39/40 | 5 |
+| famous_mark_hidden | 100.0% | 100.0% | n/a | n/a | 43/43 | 0 |
+| generic_word_trap | n/a | n/a | 100.0% | 100.0% | 0/0 | 0 |
+| lookalike_spelling | 38.1% | 90.5% | n/a | n/a | 16/38 | 4 |
+| person_name | 8.6% | 11.4% | 6.3% | 6.3% | 0/0 | 0 |
+| quote_lyric | 11.1% | 11.1% | n/a | n/a | 0/0 | 0 |
+| sports_college | 34.9% | 60.5% | n/a | n/a | 7/15 | 3 |
+| **aggregate** | **54.0%** | **66.4%** | **38.5%** | **32.2%** | **136/168** | **23** |
+
+`newScorerMissesNoIdOldScorerCatches` passed: there were no old-pass/new-fail IDs.
+The working `known-gaps.jsonl` contains 23 IDs; no IDs were added and nine IDs
+were removed after passing.
+
