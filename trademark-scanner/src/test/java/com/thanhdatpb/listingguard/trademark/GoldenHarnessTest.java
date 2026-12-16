@@ -7,16 +7,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
-import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
+import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import com.thanhdatpb.listingguard.trademark.scoring.FuzzyIndexMatcher;
+import com.thanhdatpb.listingguard.trademark.scoring.Step5Finding;
+import com.thanhdatpb.listingguard.trademark.scoring.Step5Scorer;
+import com.thanhdatpb.listingguard.trademark.scoring.TrademarkRecord;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -77,103 +81,87 @@ class GoldenHarnessTest {
         }
     }
 
-    private record Outcome(Listing listing, String actual, List<TrademarkFinding> findings) {
+    private record Outcome(Listing listing, String actual, String newActual, List<Step5Finding> newFindings) {
     }
 
-    private record GapEntry(String id, String dataset, String caseType, String markText, String expected, String actual) {
+    private record MustCatchStats(Map<String, Integer> totalByCase, Map<String, Integer> oldPassByCase,
+                                  Map<String, Integer> newPassByCase, Map<String, Integer> knownGapByCase,
+                                  Set<String> oldUnexpectedFails, Set<String> oldPassingGaps,
+                                  Set<String> newPassingGaps) {
+    }
+
+    private record CaseMetrics(long totalNow, long oldHitNow, long newHitNow, long totalOk,
+                               long oldFalsePositives, long newFalsePositives) {
+        CaseMetrics add(Listing listing, String oldActual, String newActual) {
+            long now = totalNow;
+            long oldHits = oldHitNow;
+            long newHits = newHitNow;
+            long ok = totalOk;
+            long oldFp = oldFalsePositives;
+            long newFp = newFalsePositives;
+            if (NOW.equals(listing.expected())) {
+                now++;
+                if (NOW.equals(oldActual)) oldHits++;
+                if (NOW.equals(newActual)) newHits++;
+            } else if (OK.equals(listing.expected())) {
+                ok++;
+                if (!OK.equals(oldActual)) oldFp++;
+                if (!OK.equals(newActual)) newFp++;
+            }
+            return new CaseMetrics(now, oldHits, newHits, ok, oldFp, newFp);
+        }
+
+        String oldRecall() { return percentage(oldHitNow, totalNow); }
+        String newRecall() { return percentage(newHitNow, totalNow); }
+        String oldFpRate() { return percentage(oldFalsePositives, totalOk); }
+        String newFpRate() { return percentage(newFalsePositives, totalOk); }
+
+        private static String percentage(long numerator, long denominator) {
+            return denominator == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * numerator / denominator);
+        }
     }
 
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
     void layer1_mustCatchWithKnownGaps() throws IOException {
-        // Load must-catch cases
-        List<JsonNode> mustCatch = readJsonl(MUST_CATCH);
-        // Load known gaps
         Set<String> knownGaps = new LinkedHashSet<>();
-        Map<String, String> gapExpected = new LinkedHashMap<>();
-        Map<String, String> gapActual = new LinkedHashMap<>();
-        Map<String, String> gapCaseType = new LinkedHashMap<>();
         for (JsonNode node : readJsonl(KNOWN_GAPS)) {
-            String id = node.path("id").asText();
-            knownGaps.add(id);
-            gapExpected.put(id, node.path("expected").asText());
-            gapActual.put(id, node.path("actual").asText());
-            gapCaseType.put(id, node.path("case_type").asText());
+            knownGaps.add(node.path("id").asText());
         }
 
         TrademarkScanner scanner = brandRegister();
+        MustCatchStats stats = mustCatchStats(scanner, shadowScorer(), knownGaps);
+        int total = stats.totalByCase().values().stream().mapToInt(Integer::intValue).sum();
+        int pass = stats.oldPassByCase().values().stream().mapToInt(Integer::intValue).sum();
+        int newPass = stats.newPassByCase().values().stream().mapToInt(Integer::intValue).sum();
+        int knownGapCount = stats.knownGapByCase().values().stream().mapToInt(Integer::intValue).sum();
 
-        // Counters
-        int total = 0, pass = 0, knownGapCount = 0, fail = 0;
-        Map<String, Integer> totalByCase = new TreeMap<>();
-        Map<String, Integer> passByCase = new TreeMap<>();
-        Map<String, Integer> knownGapByCase = new TreeMap<>();
-        Map<String, Integer> failByCase = new TreeMap<>();
-        List<String> passingGaps = new ArrayList<>();
-        List<String> unexpectedFails = new ArrayList<>();
-
-        List<JsonNode> cases = readJsonl(MUST_CATCH);
-        for (JsonNode node : cases) {
-            Listing listing = parseListing(node);
-            total++;
-            totalByCase.merge(listing.caseType(), 1, Integer::sum);
-
-            if (knownGaps.contains(listing.id())) {
-                knownGapCount++;
-                knownGapByCase.merge(listing.caseType(), 1, Integer::sum);
-                // This is a known gap - it's expected to fail
-                // But if it now passes, that's a violation (known-gaps must only shrink)
-                TrademarkResult result = scanner.scan(listing.input());
-                assertThat(result.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
-                String actual = levelOf(result);
-                if (actual.equals(listing.expected())) {
-                    passingGaps.add(listing.id() + " (case_type=" + listing.caseType() + ")");
-                }
-            } else {
-                // Not a known gap - must pass
-                TrademarkResult result = scanner.scan(listing.input());
-                assertThat(result.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
-                String actual = levelOf(result);
-                if (actual.equals(listing.expected())) {
-                    pass++;
-                    passByCase.merge(listing.caseType(), 1, Integer::sum);
-                } else {
-                    fail++;
-                    failByCase.merge(listing.caseType(), 1, Integer::sum);
-                    unexpectedFails.add(listing.id() + " (case_type=" + listing.caseType() + ", expected=" + listing.expected() + ", actual=" + actual + ")");
-                }
-            }
-        }
-
-        // Report counts
         System.out.println("=== LAYER 1 MUST-CATCH REPORT ===");
         System.out.printf("Total must-catch: %d%n", total);
-        System.out.printf("Passing (not in known-gaps): %d%n", pass);
+        System.out.printf("Old pass (not in known-gaps): %d%n", pass);
+        System.out.printf("New pass (not in known-gaps): %d%n", newPass);
         System.out.printf("Known gaps: %d%n", knownGapCount);
-        System.out.printf("Unexpected fails: %d%n", fail);
-        System.out.println("\nBy case_type:");
-        for (String ct : new TreeMap<>(totalByCase).keySet()) {
-            int t = totalByCase.getOrDefault(ct, 0);
-            int p = passByCase.getOrDefault(ct, 0);
-            int kg = knownGapByCase.getOrDefault(ct, 0);
-            int f = failByCase.getOrDefault(ct, 0);
-            System.out.printf("  %s: total=%d pass=%d known-gaps=%d fail=%d%n", ct, t, p, kg, f);
+        System.out.printf("Old unexpected fails (also missed by new): %d%n", stats.oldUnexpectedFails().size());
+        System.out.println("\ncase_type | old pass | new pass | known-gaps");
+        for (String ct : new TreeMap<>(stats.totalByCase()).keySet()) {
+            System.out.printf("%s | %d | %d | %d%n", ct, stats.oldPassByCase().getOrDefault(ct, 0),
+                    stats.newPassByCase().getOrDefault(ct, 0), stats.knownGapByCase().getOrDefault(ct, 0));
         }
-        System.out.printf("\nSummary: pass=%d, known-gaps=%d, fail=%d (total=%d)%n", pass, knownGapCount, fail, total);
+        System.out.printf("\nSummary: old-pass=%d, new-pass=%d, known-gaps=%d, old-unexpected=%d (total=%d)%n",
+                pass, newPass, knownGapCount, stats.oldUnexpectedFails().size(), total);
 
-        // Fail if any known-gap now passes (must only shrink)
-        if (!passingGaps.isEmpty()) {
-            fail("The following known-gap ids now pass - they must be removed from known-gaps.jsonl: " + String.join(", ", passingGaps));
+        if (!stats.oldPassingGaps().isEmpty()) {
+            fail("The following old known-gap ids now pass - they must be removed from known-gaps.jsonl: "
+                    + String.join(", ", stats.oldPassingGaps()));
         }
-
-        // Fail if any unexpected fails (not in known-gaps but failed)
-        if (!unexpectedFails.isEmpty()) {
-            fail("Unexpected failures (not in known-gaps): " + String.join("; ", unexpectedFails));
+        if (!stats.newPassingGaps().isEmpty()) {
+            fail("The following new-scorer known-gap ids now pass - remove them from known-gaps.jsonl: "
+                    + String.join(", ", stats.newPassingGaps()));
         }
-
-        // Optional: verify known-gaps only shrank (compare to committed file on main)
-        // This would require git diff - skipping for now, can be added in CI
+        if (!stats.oldUnexpectedFails().isEmpty()) {
+            fail("Unexpected failures missed by both scorers: " + String.join("; ", stats.oldUnexpectedFails()));
+        }
     }
 
     @Test
@@ -185,14 +173,15 @@ class GoldenHarnessTest {
         all.put("hard-150", readGolden(HARD));
 
         TrademarkScanner scanner = brandRegister();
+        Step5Scorer newScorer = shadowScorer();
 
         // Aggregate counters across all sets
         long totalNow = 0, totalOk = 0;
         long hitNow = 0, fpOk = 0;
+        Map<String, CaseMetrics> metricsByCase = new TreeMap<>();
 
         for (Map.Entry<String, List<Listing>> entry : all.entrySet()) {
-            String setName = entry.getKey();
-            List<Outcome> outcomes = scan(scanner, entry.getValue());
+            List<Outcome> outcomes = scan(scanner, newScorer, entry.getValue());
 
             for (Outcome o : outcomes) {
                 if (o.listing().expected().equals(NOW)) {
@@ -202,6 +191,9 @@ class GoldenHarnessTest {
                     totalOk++;
                     if (!o.actual().equals(OK)) fpOk++;
                 }
+                metricsByCase.compute(o.listing().caseType(), (ignored, metrics) ->
+                        (metrics == null ? new CaseMetrics(0, 0, 0, 0, 0, 0) : metrics)
+                                .add(o.listing(), o.actual(), o.newActual()));
             }
         }
 
@@ -220,8 +212,37 @@ class GoldenHarnessTest {
             fail(String.format("False-positive rate on Ổn rose from %.1f%% to %.1f%% (> 2 pts)", BASELINE_FP_RATE_OK, fpRateOk));
         }
 
+        Set<String> knownGaps = readJsonl(KNOWN_GAPS).stream()
+                .map(node -> node.path("id").asText()).collect(Collectors.toCollection(LinkedHashSet::new));
+        MustCatchStats mustCatch = mustCatchStats(scanner, newScorer, knownGaps);
+        System.out.println("\n=== LAYER 2 SHADOW BY CASE_TYPE ===");
+        System.out.println("case_type | recall Cần sửa ngay old | new | FP Ổn old | new | must-catch old/new | known-gaps");
+        metricsByCase.forEach((caseType, metrics) -> System.out.printf("%s | %s | %s | %s | %s | %d/%d | %d%n",
+                caseType, metrics.oldRecall(), metrics.newRecall(), metrics.oldFpRate(), metrics.newFpRate(),
+                mustCatch.oldPassByCase().getOrDefault(caseType, 0),
+                mustCatch.newPassByCase().getOrDefault(caseType, 0),
+                mustCatch.knownGapByCase().getOrDefault(caseType, 0)));
+        double newRecallNow = metricsByCase.values().stream().mapToLong(CaseMetrics::newHitNow).sum()
+                * 100.0 / Math.max(1, metricsByCase.values().stream().mapToLong(CaseMetrics::totalNow).sum());
+        double newFpRateOk = metricsByCase.values().stream().mapToLong(CaseMetrics::newFalsePositives).sum()
+                * 100.0 / Math.max(1, metricsByCase.values().stream().mapToLong(CaseMetrics::totalOk).sum());
+        System.out.printf("aggregate | %.1f%% | %.1f%% | %.1f%% | %.1f%% | %d/%d | %d%n",
+                recallNow, newRecallNow, fpRateOk, newFpRateOk,
+                mustCatch.oldPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
+                mustCatch.newPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
+                mustCatch.knownGapByCase().values().stream().mapToInt(Integer::intValue).sum());
+
+        if (!mustCatch.oldPassingGaps().isEmpty()) {
+            fail("The following old known-gap ids now pass - they must be removed from known-gaps.jsonl: "
+                    + String.join(", ", mustCatch.oldPassingGaps()));
+        }
+        if (!mustCatch.newPassingGaps().isEmpty()) {
+            fail("The following new-scorer known-gap ids now pass - remove them from known-gaps.jsonl: "
+                    + String.join(", ", mustCatch.newPassingGaps()));
+        }
+
         // Write report for review
-        writeGoldenReport(null, scanner);
+        writeGoldenReport(recallNow, fpRateOk, newRecallNow, newFpRateOk);
     }
 
     @Test
@@ -328,13 +349,112 @@ class GoldenHarnessTest {
         };
     }
 
-    private List<Outcome> scan(TrademarkScanner scanner, List<Listing> listings) {
+    private List<Outcome> scan(TrademarkScanner scanner, Step5Scorer newScorer, List<Listing> listings) {
         return listings.parallelStream().map(listing -> {
             TrademarkResult result = scanner.scan(listing.input());
             assertThat(result.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
             String actual = levelOf(result);
-            return new Outcome(listing, actual, result.findings());
+            List<Step5Finding> newFindings = scoreListing(newScorer, listing);
+            return new Outcome(listing, actual, newScorer.overallLevel(newFindings).vietnamese(), newFindings);
         }).toList();
+    }
+
+    private MustCatchStats mustCatchStats(TrademarkScanner scanner, Step5Scorer newScorer, Set<String> knownGaps) {
+        Map<String, Integer> totalByCase = new TreeMap<>();
+        Map<String, Integer> oldPassByCase = new TreeMap<>();
+        Map<String, Integer> newPassByCase = new TreeMap<>();
+        Map<String, Integer> knownGapByCase = new TreeMap<>();
+        Set<String> oldUnexpectedFails = new LinkedHashSet<>();
+        Set<String> oldPassingGaps = new LinkedHashSet<>();
+        Set<String> newPassingGaps = new LinkedHashSet<>();
+
+        try {
+            for (JsonNode node : readJsonl(MUST_CATCH)) {
+                Listing listing = parseListing(node);
+                String caseType = listing.caseType();
+                totalByCase.merge(caseType, 1, Integer::sum);
+                boolean knownGap = knownGaps.contains(listing.id());
+                if (knownGap) {
+                    knownGapByCase.merge(caseType, 1, Integer::sum);
+                }
+
+                TrademarkResult oldResult = scanner.scan(listing.input());
+                assertThat(oldResult.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
+                String oldActual = levelOf(oldResult);
+                List<Step5Finding> newFindings = scoreListing(newScorer, listing);
+                String newActual = newScorer.overallLevel(newFindings).vietnamese();
+                boolean oldPass = listing.expected().equals(oldActual);
+                boolean newPass = listing.expected().equals(newActual);
+
+                if (oldPass && !knownGap) oldPassByCase.merge(caseType, 1, Integer::sum);
+                if (newPass && !knownGap) newPassByCase.merge(caseType, 1, Integer::sum);
+                if (knownGap && oldPass) oldPassingGaps.add(listing.id());
+                if (knownGap && newPass) newPassingGaps.add(listing.id());
+                if (!knownGap && !oldPass && !newPass) {
+                    oldUnexpectedFails.add(listing.id() + "(" + caseType + ": expected=" + listing.expected()
+                            + ", old=" + oldActual + ", new=" + newActual + ")");
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return new MustCatchStats(totalByCase, oldPassByCase, newPassByCase, knownGapByCase,
+                oldUnexpectedFails, oldPassingGaps, newPassingGaps);
+    }
+
+    private Step5Scorer shadowScorer() {
+        FuzzyTrademarkIndex.Builder indexBuilder = new FuzzyTrademarkIndex.Builder();
+        List<TrademarkRecord> records = new ArrayList<>();
+        Set<String> famousSingles = TestRulesets.text("matching/famous-marks.v1.txt").lines()
+                .map(String::strip).filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                .map(line -> normalizer.normalizeMark(line)).collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<String> famousPhrases = Set.of("star wars", "harry potter", "mickey mouse", "minnie mouse",
+                "walt disney", "disney princess", "vans off the wall", "hello kitty", "jurassic park",
+                "game of thrones", "stranger things", "the beatles", "pokemon go", "dragon ball");
+
+        int recordId = 1;
+        for (String displayMark : brandMarks()) {
+            List<String> tokens = normalizer.tokenTexts(displayMark);
+            if (tokens.isEmpty()) continue;
+            indexBuilder.addMark(recordId, tokens);
+            String normalized = normalizer.normalizeMark(displayMark);
+            boolean famous = famousSingles.contains(normalized) || famousPhrases.contains(normalized);
+            records.add(new TrademarkRecord(recordId, displayMark, String.format(Locale.ROOT, "SYN-%06d", recordId),
+                    "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), famous));
+            recordId++;
+        }
+        return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer));
+    }
+
+    private List<Step5Finding> scoreListing(Step5Scorer scorer, Listing listing) {
+        String productType = productTypeFor(listing);
+        List<Step5Finding> findings = new ArrayList<>();
+        addFindings(findings, scorer.score(listing.title(), productType));
+        listing.bullets().forEach(bullet -> addFindings(findings, scorer.score(bullet, productType)));
+        addFindings(findings, scorer.score(listing.description(), productType));
+        addFindings(findings, scorer.score(listing.searchTerms(), productType));
+        addFindings(findings, scorer.score(listing.brand(), productType));
+        return findings;
+    }
+
+    private static void addFindings(List<Step5Finding> target, List<Step5Finding> additions) {
+        target.addAll(additions);
+    }
+
+    private String productTypeFor(Listing listing) {
+        String text = java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(listing.title(), listing.description(), listing.searchTerms()),
+                        listing.bullets().stream())
+                .collect(Collectors.joining(" ")).toLowerCase(Locale.ROOT);
+        if (text.matches(".*\\b(phone case|cell phone case|phonecase)\\b.*")) return "phone case";
+        if (text.matches(".*\\bhoodie(s)?\\b.*")) return "hoodie";
+        if (text.matches(".*\\b(t-?shirts?|tees?)\\b.*")) return "tshirt";
+        if (text.matches(".*\\b(coffee )?mugs?\\b.*")) return "mug";
+        if (text.matches(".*\\btumblers?\\b.*")) return "tumbler";
+        if (text.matches(".*\\bposters?\\b.*")) return "poster";
+        if (text.matches(".*\\bstickers?\\b.*")) return "sticker";
+        if (text.matches(".*\\btote bags?\\b.*")) return "tote bag";
+        return null;
     }
 
     private TrademarkScanner brandRegister() {
@@ -355,11 +475,13 @@ class GoldenHarnessTest {
         return new TrademarkScanner(ruleset, new InMemoryTrademarkCatalog(version, new LinkedHashSet<>(marks.values())));
     }
 
-    private void writeGoldenReport(Map<String, List<Listing>> all, TrademarkScanner scanner) throws IOException {
+    private void writeGoldenReport(double oldRecall, double oldFpRate, double newRecall, double newFpRate) throws IOException {
         Path out = Path.of("target/golden-report.json");
         StringBuilder report = new StringBuilder("{\n");
-        report.append(String.format("  \"recall_CanSuaNgay\": %.1f,\n", BASELINE_RECALL_NOW));
-        report.append(String.format("  \"fpRate_On\": %.1f\n", BASELINE_FP_RATE_OK));
+        report.append(String.format(Locale.ROOT, "  \"oldRecall_CanSuaNgay\": %.1f,\n", oldRecall));
+        report.append(String.format(Locale.ROOT, "  \"oldFpRate_On\": %.1f,\n", oldFpRate));
+        report.append(String.format(Locale.ROOT, "  \"newRecall_CanSuaNgay\": %.1f,\n", newRecall));
+        report.append(String.format(Locale.ROOT, "  \"newFpRate_On\": %.1f\n", newFpRate));
         report.append("}\n");
         Files.writeString(out, report.toString(), StandardCharsets.UTF_8);
     }

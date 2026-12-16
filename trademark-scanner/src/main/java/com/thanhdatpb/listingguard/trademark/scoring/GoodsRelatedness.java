@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
 public final class GoodsRelatedness {
 
     public static final String RESOURCE = "/matching/goods-relatedness.v1.json";
+    public static final String NICE_RESOURCE = "/matching/nice-class-pod.v1.json";
     public static final double SAME_CLASS = 1.0;
     public static final double GOODS_TEXT = 1.0;
     public static final double FAMOUS_MARK = 1.0;
@@ -64,16 +65,21 @@ public final class GoodsRelatedness {
 
     /** Loads the immutable package-B catalog from the application classpath. */
     public GoodsRelatedness() {
-        this(readResource());
+        this(readResource(), readResource(NICE_RESOURCE));
     }
 
     /** Parses the catalog file; useful for deterministic fixture tests and import validation. */
     public GoodsRelatedness(String jsonText) {
+        this(jsonText, readResource(NICE_RESOURCE));
+    }
+
+    private GoodsRelatedness(String goodsJson, String niceClassJson) {
         try {
-            JsonNode root = JSON.readTree(jsonText);
-            productClasses = parseProductClasses(root.path("product_types"));
-            productTerms = parseProductTerms(root.path("items"), productClasses.keySet());
-            matrix = parseMatrix(root.path("matrix"));
+            JsonNode goodsRoot = JSON.readTree(goodsJson);
+            JsonNode niceRoot = JSON.readTree(niceClassJson);
+            productClasses = parseNiceProductClasses(niceRoot.path("items"));
+            productTerms = parseProductTerms(niceRoot.path("items"), productClasses.keySet());
+            matrix = parseMatrix(goodsRoot.path("matrix"));
         } catch (IOException | RuntimeException e) {
             throw new IllegalArgumentException("Invalid goods-relatedness catalog", e);
         }
@@ -186,13 +192,20 @@ public final class GoodsRelatedness {
         return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").replaceAll("\\s+", " ").strip();
     }
 
-    private static Map<String, Set<Integer>> parseProductClasses(JsonNode node) {
+    private static Map<String, Set<Integer>> parseNiceProductClasses(JsonNode items) {
         Map<String, Set<Integer>> result = new LinkedHashMap<>();
-        node.fields().forEachRemaining(entry -> {
+        for (JsonNode item : items) {
+            String key = catalogKey(item.path("product_type").asText());
             Set<Integer> classes = new LinkedHashSet<>();
-            entry.getValue().forEach(value -> classes.add(parseClass(value.asText())));
-            result.put(entry.getKey(), Set.copyOf(classes));
-        });
+            item.path("primary_classes").forEach(value -> classes.add(parseClass(value.asText())));
+            if (!classes.isEmpty()) {
+                result.merge(key, Set.copyOf(classes), (left, right) -> {
+                    Set<Integer> merged = new LinkedHashSet<>(left);
+                    merged.addAll(right);
+                    return Set.copyOf(merged);
+                });
+            }
+        }
         return Map.copyOf(result);
     }
 
@@ -265,13 +278,17 @@ public final class GoodsRelatedness {
     }
 
     private static String readResource() {
-        try (InputStream in = GoodsRelatedness.class.getResourceAsStream(RESOURCE)) {
+        return readResource(RESOURCE);
+    }
+
+    private static String readResource(String resource) {
+        try (InputStream in = GoodsRelatedness.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException("Missing goods-relatedness resource: " + RESOURCE);
+                throw new IllegalStateException("Missing goods-relatedness resource: " + resource);
             }
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read " + RESOURCE, e);
+            throw new UncheckedIOException("Cannot read " + resource, e);
         }
     }
 }
