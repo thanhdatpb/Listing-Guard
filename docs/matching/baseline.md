@@ -140,3 +140,50 @@ Focused tests: `SoundAlikeMatcherTest` 11, `CommonWordFilterTest` 7, `PhraseMatc
 passing. The filter is applied only to fuzzy and sound-alike candidates; exact and plural-strip
 retrieval run before it.
 
+## Step 5a — shadow baseline before Step 5b rules
+
+Recorded on 2026-12-16 on branch `feature/package-b-step5-scoring` with `GoldenHarnessTest`
+(`.\mvnw.cmd -B -pl trademark-scanner -Dtest=GoldenHarnessTest test`) using the brand register and
+default Step 5 scorer (no Step 5b rules yet). Shadow comparison old `TrademarkScanner` vs new
+`Step5Scorer`.
+
+### Layer 1 — must-catch shadow
+
+| Metric | Value |
+|---|---:|
+| Total must-catch | 191 |
+| Old pass (not in known-gaps) | 136 |
+| New pass (not in known-gaps) | 135 |
+| Known gaps | 34 |
+| Old unexpected fails (missed by both) | 0 |
+
+| case_type | Old pass | New pass | Known gaps |
+|---|---:|---:|---:|
+| character_or_franchise | 31 | 25 | 12 |
+| famous_mark_direct | 39 | 36 | 5 |
+| famous_mark_hidden | 43 | 36 | 0 |
+| lookalike_spelling | 16 | 35 | 6 |
+| sports_college | 7 | 3 | 11 |
+
+### Layer 2 — per-case_type shadow
+
+| case_type | Recall Cần sửa ngay old | new | FP Ổn old | new | Must-catch old/new | Known gaps |
+|---|---:|---:|---:|---:|---:|---:|
+| blank | 43.8% | 46.9% | 28.1% | 28.1% | 0/0 | 0 |
+| character_or_franchise | 72.1% | 58.1% | n/a | n/a | 31/25 | 12 |
+| clean_original | n/a | n/a | 17.6% | 11.4% | 0/0 | 0 |
+| common_phrase_registered | 100.0% | 50.0% | 33.3% | 0.0% | 0/0 | 0 |
+| descriptive_use | n/a | n/a | n/a | n/a | 0/0 | 0 |
+| famous_mark_direct | 86.7% | 80.0% | n/a | n/a | 39/36 | 5 |
+| famous_mark_hidden | 100.0% | 83.7% | n/a | n/a | 43/36 | 0 |
+| generic_word_trap | n/a | n/a | 100.0% | 100.0% | 0/0 | 0 |
+| lookalike_spelling | 38.1% | 83.3% | n/a | n/a | 16/35 | 6 |
+| person_name | 8.6% | 8.6% | 6.3% | 6.3% | 0/0 | 0 |
+| quote_lyric | 11.1% | 11.1% | n/a | n/a | 0/0 | 0 |
+| sports_college | 34.9% | 20.9% | n/a | n/a | 7/3 | 11 |
+| **aggregate** | **54.0%** | **52.8%** | **38.5%** | **34.6%** | **136/135** | **34** |
+
+Gate check at Step 5a: old vs new must-catch differs by 22 OLD-pass/NEW-fail regressions
+(recorded in the Step 5b regression record), so the new scorer is not wired as the default. The
+default scorer was not changed.
+
