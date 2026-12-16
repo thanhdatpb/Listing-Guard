@@ -1,31 +1,22 @@
 {"id":"TM-0033","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Barca","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0036","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Yankees Nation","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0041","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Bulls Basketball","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0044","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Charizard","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0069","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Doh Simpsons","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0084","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Beatles Yellow Submarine","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0109","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Ice Cold Coke","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0124","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Baby Yoda Grogu","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0126","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Packers Nation","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0131","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Yankees Baseball","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0148","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"lookalike_spelling","mark_text":"Harrry Potter","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0191","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Red Sox Nation","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0194","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Swoosh Life","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0200","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Dub Nation","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0203","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Hogwarts School","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0205","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"lookalike_spelling","mark_text":"N I K E","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0208","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Peter Parker","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0225","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Chiefs Football","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0240","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Big Mac","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0250","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Taste the Feeling","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0297","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Darth Vader","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0315","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Cowboys Nation","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0318","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Man United","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0331","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Gotta Catch Em All","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0336","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"lookalike_spelling","mark_text":"Harrry Potter","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0349","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Lakers Basketball","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0360","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Just Do It","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0378","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Expecto Patronum","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0384","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Iron Throne","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"PM-0047","dataset":"amazon-us-pod-300-precision.v4.jsonl","case_type":"character_or_franchise","mark_text":"Darth Vader","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"PM-0077","dataset":"amazon-us-pod-300-precision.v4.jsonl","case_type":"lookalike_spelling","mark_text":"N I K E","expected":"Cần sửa ngay","actual":"Ổn"}

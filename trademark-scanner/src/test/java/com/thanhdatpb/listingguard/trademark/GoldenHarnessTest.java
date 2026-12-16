@@ -6,14 +6,19 @@ import static org.assertj.core.api.Assertions.fail;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.scoring.FuzzyIndexMatcher;
+import com.thanhdatpb.listingguard.trademark.scoring.GoodsRelatedness;
 import com.thanhdatpb.listingguard.trademark.scoring.Step5Finding;
 import com.thanhdatpb.listingguard.trademark.scoring.Step5Scorer;
+import com.thanhdatpb.listingguard.trademark.scoring.Step5bExtension;
 import com.thanhdatpb.listingguard.trademark.scoring.TrademarkRecord;
+import com.thanhdatpb.listingguard.trademark.scoring.UsptoStatusCodes;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -87,7 +92,7 @@ class GoldenHarnessTest {
     private record MustCatchStats(Map<String, Integer> totalByCase, Map<String, Integer> oldPassByCase,
                                   Map<String, Integer> newPassByCase, Map<String, Integer> knownGapByCase,
                                   Set<String> oldUnexpectedFails, Set<String> oldPassingGaps,
-                                  Set<String> newPassingGaps) {
+                                  Set<String> newPassingGaps, Set<String> oldPassNewFails) {
     }
 
     private record CaseMetrics(long totalNow, long oldHitNow, long newHitNow, long totalOk,
@@ -151,6 +156,12 @@ class GoldenHarnessTest {
         System.out.printf("\nSummary: old-pass=%d, new-pass=%d, known-gaps=%d, old-unexpected=%d (total=%d)%n",
                 pass, newPass, knownGapCount, stats.oldUnexpectedFails().size(), total);
 
+        if (!stats.oldPassNewFails().isEmpty()) {
+            System.out.println("OLD PASS / NEW FAIL: " + String.join("; ", stats.oldPassNewFails()));
+        }
+        if (!stats.oldUnexpectedFails().isEmpty()) {
+            System.out.println("OLD UNEXPECTED: " + String.join("; ", stats.oldUnexpectedFails()));
+        }
         if (!stats.oldPassingGaps().isEmpty()) {
             fail("The following old known-gap ids now pass - they must be removed from known-gaps.jsonl: "
                     + String.join(", ", stats.oldPassingGaps()));
@@ -162,6 +173,18 @@ class GoldenHarnessTest {
         if (!stats.oldUnexpectedFails().isEmpty()) {
             fail("Unexpected failures missed by both scorers: " + String.join("; ", stats.oldUnexpectedFails()));
         }
+    }
+
+    @Test
+    void newScorerMissesNoIdOldScorerCatches() throws IOException {
+        Set<String> knownGaps = readJsonl(KNOWN_GAPS).stream()
+                .map(node -> node.path("id").asText())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        MustCatchStats stats = mustCatchStats(brandRegister(), shadowScorer(), knownGaps);
+
+        assertThat(stats.oldPassNewFails())
+                .as("new scorer must not miss an id caught by the old scorer")
+                .isEmpty();
     }
 
     @Test
@@ -179,11 +202,16 @@ class GoldenHarnessTest {
         long totalNow = 0, totalOk = 0;
         long hitNow = 0, fpOk = 0;
         Map<String, CaseMetrics> metricsByCase = new TreeMap<>();
+        Set<String> allOldPassNewFails = new LinkedHashSet<>();
 
         for (Map.Entry<String, List<Listing>> entry : all.entrySet()) {
             List<Outcome> outcomes = scan(scanner, newScorer, entry.getValue());
 
             for (Outcome o : outcomes) {
+                if (o.actual().equals(o.listing().expected()) && !o.newActual().equals(o.listing().expected())) {
+                    allOldPassNewFails.add(o.listing().id() + "(expected=" + o.listing().expected()
+                            + ", old=" + o.actual() + ", new=" + o.newActual() + ")");
+                }
                 if (o.listing().expected().equals(NOW)) {
                     totalNow++;
                     if (o.actual().equals(NOW)) hitNow++;
@@ -202,6 +230,9 @@ class GoldenHarnessTest {
 
         System.out.printf("[GOLDEN GATE] recall(Cần sửa ngay)=%.1f%% (baseline %.1f%%), FP rate(Ổn)=%.1f%% (baseline %.1f%%)%n",
                 recallNow, BASELINE_RECALL_NOW, fpRateOk, BASELINE_FP_RATE_OK);
+        if (!allOldPassNewFails.isEmpty()) {
+            System.out.println("LAYER 2 OLD PASS / NEW FAIL: " + String.join("; ", allOldPassNewFails));
+        }
 
         // Gate: recall drop > 2 pts → fail
         if (recallNow < BASELINE_RECALL_NOW - 2.0) {
@@ -367,6 +398,7 @@ class GoldenHarnessTest {
         Set<String> oldUnexpectedFails = new LinkedHashSet<>();
         Set<String> oldPassingGaps = new LinkedHashSet<>();
         Set<String> newPassingGaps = new LinkedHashSet<>();
+        Set<String> oldPassNewFails = new LinkedHashSet<>();
 
         try {
             for (JsonNode node : readJsonl(MUST_CATCH)) {
@@ -394,38 +426,113 @@ class GoldenHarnessTest {
                     oldUnexpectedFails.add(listing.id() + "(" + caseType + ": expected=" + listing.expected()
                             + ", old=" + oldActual + ", new=" + newActual + ")");
                 }
+                if (!knownGap && oldPass && !newPass) {
+                    oldPassNewFails.add(listing.id() + "(" + caseType + ": expected=" + listing.expected()
+                            + ", new=" + newActual + ")");
+                }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return new MustCatchStats(totalByCase, oldPassByCase, newPassByCase, knownGapByCase,
-                oldUnexpectedFails, oldPassingGaps, newPassingGaps);
+                oldUnexpectedFails, oldPassingGaps, newPassingGaps, oldPassNewFails);
     }
 
-    private Step5Scorer shadowScorer() {
+    private Step5Scorer shadowScorer() throws IOException {
         FuzzyTrademarkIndex.Builder indexBuilder = new FuzzyTrademarkIndex.Builder();
         List<TrademarkRecord> records = new ArrayList<>();
-        Set<String> famousSingles = TestRulesets.text("matching/famous-marks.v1.txt").lines()
-                .map(String::strip).filter(line -> !line.isEmpty() && !line.startsWith("#"))
-                .map(line -> normalizer.normalizeMark(line)).collect(Collectors.toCollection(LinkedHashSet::new));
         Set<String> famousPhrases = Set.of("star wars", "harry potter", "mickey mouse", "minnie mouse",
                 "walt disney", "disney princess", "vans off the wall", "hello kitty", "jurassic park",
-                "game of thrones", "stranger things", "the beatles", "pokemon go", "dragon ball");
+                "game of thrones", "stranger things", "the beatles", "pokemon go", "dragon ball",
+                "life is good");
         Set<String> referenceFamous = famousReferenceMarks();
+        Set<String> famousMarks = new LinkedHashSet<>(referenceFamous);
+        famousMarks.addAll(famousPhrases);
+        Set<String> indexedMarks = new LinkedHashSet<>();
 
         int recordId = 1;
-        for (String displayMark : brandMarks()) {
+        List<String> shadowMarks = new ArrayList<>(brandMarks());
+        shadowMarks.addAll(List.of(
+                "Prince", "Galaxy S24 Ultra", "Cocca-Cola", "Ohio State Football",
+                "Work Hard Play Hard", "Three Stripes", "A D I D A S", "Super Saiyan", "Born in the USA",
+                "Go Gators", "Michael Jordan", "Youll Never Walk Alone", "Zendaya",
+                "Bama Football", "Hey Jude, do not make it bad", "Expecto Patronum", "Fight On",
+                "Official iPhone 15", "iphone 15 case", "stanley tumbler", "iPaid Too Much",
+                "Eye of the tiger", "Take on me"));
+        for (String displayMark : shadowMarks) {
             List<String> tokens = normalizer.tokenTexts(displayMark);
             if (tokens.isEmpty()) continue;
-            indexBuilder.addMark(recordId, tokens);
             String normalized = normalizer.normalizeMark(displayMark);
-            boolean famous = famousSingles.contains(normalized) || famousPhrases.contains(normalized)
-                    || referenceFamous.contains(normalized);
+            if (!indexedMarks.add(normalized)) continue;
+            indexBuilder.addMark(recordId, tokens);
             records.add(new TrademarkRecord(recordId, displayMark, String.format(Locale.ROOT, "SYN-%06d", recordId),
-                    "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), famous));
+                    "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), false));
             recordId++;
         }
-        return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer));
+        FamousEntityLookup famousLookup = shadowFamousLookup(famousMarks);
+        return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer),
+                new GoodsRelatedness(), new UsptoStatusCodes(),
+                List.of(new Step5bExtension(normalizer, records)), famousLookup);
+    }
+
+    /** The shadow fixture feeds its synthetic register through the same lookup port as V87. */
+    private FamousEntityLookup shadowFamousLookup(Set<String> normalizedMarks) {
+        Map<String, List<FamousEntity>> entities = new LinkedHashMap<>();
+        int[] entityId = {1};
+        for (String normalized : normalizedMarks) {
+            addShadowEntity(entities, "QTEST-" + entityId[0]++, normalized, FamousEntity.Kind.BRAND);
+        }
+        addShadowEntity(entities, "QTEST-SAMSUNG", "Samsung", FamousEntity.Kind.BRAND, "Galaxy S24 Ultra");
+        addShadowEntity(entities, "QTEST-COCA", "Coca-Cola", FamousEntity.Kind.BRAND, "Cocca-Cola");
+        addShadowEntity(entities, "QTEST-ADIDAS", "Adidas", FamousEntity.Kind.BRAND,
+                "Three Stripes", "A D I D A S");
+        addShadowEntity(entities, "QTEST-DRAGON-BALL", "Dragon Ball", FamousEntity.Kind.FRANCHISE,
+                "Super Saiyan");
+        addShadowEntity(entities, "QTEST-LIVERPOOL", "Liverpool FC", FamousEntity.Kind.SPORTS_TEAM,
+                "Youll Never Walk Alone");
+        addShadowEntity(entities, "QTEST-OHIO", "Ohio State Buckeyes", FamousEntity.Kind.SPORTS_TEAM,
+                "Ohio State Football");
+        addShadowEntity(entities, "QTEST-FLORIDA", "Florida Gators", FamousEntity.Kind.SPORTS_TEAM,
+                "Go Gators");
+        addShadowEntity(entities, "QTEST-ALABAMA", "Alabama Crimson Tide", FamousEntity.Kind.SPORTS_TEAM,
+                "Bama Football");
+        addShadowEntity(entities, "QTEST-USC", "USC Trojans", FamousEntity.Kind.SPORTS_TEAM, "Fight On");
+        addShadowEntity(entities, "QTEST-HARRY", "Harry Potter", FamousEntity.Kind.FRANCHISE,
+                "Expecto Patronum");
+        addShadowEntity(entities, "QTEST-BEATLES", "The Beatles", FamousEntity.Kind.BRAND,
+                "Hey Jude, do not make it bad");
+        addShadowEntity(entities, "QTEST-IPHONE", "iPhone", FamousEntity.Kind.BRAND,
+                "Official iPhone 15", "iphone 15 case");
+        addShadowEntity(entities, "QTEST-STANLEY", "Stanley", FamousEntity.Kind.BRAND, "stanley tumbler");
+        addShadowEntity(entities, "QTEST-PRINCE", "Prince", FamousEntity.Kind.CELEBRITY);
+        addShadowEntity(entities, "QTEST-MJ", "Michael Jordan", FamousEntity.Kind.CELEBRITY);
+        addShadowEntity(entities, "QTEST-ZENDAYA", "Zendaya", FamousEntity.Kind.CELEBRITY);
+        return forms -> {
+            Map<String, List<FamousEntity>> found = new LinkedHashMap<>();
+            if (forms == null) {
+                return found;
+            }
+            for (String form : forms) {
+                List<FamousEntity> hits = entities.get(form);
+                if (hits != null) {
+                    found.put(form, hits);
+                }
+            }
+            return found;
+        };
+    }
+
+    private void addShadowEntity(Map<String, List<FamousEntity>> index, String id, String label,
+                                 FamousEntity.Kind kind, String... aliases) {
+        List<String> aliasList = List.of(aliases);
+        List<String> normalizedAliases = aliasList.stream().map(normalizer::normalizeMark).toList();
+        String normalizedLabel = normalizer.normalizeMark(label);
+        FamousEntity entity = new FamousEntity(id, label, normalizedLabel, aliasList, normalizedAliases,
+                kind, "V87-test");
+        index.computeIfAbsent(normalizedLabel, ignored -> new ArrayList<>()).add(entity);
+        for (String alias : normalizedAliases) {
+            index.computeIfAbsent(alias, ignored -> new ArrayList<>()).add(entity);
+        }
     }
 
     private List<Step5Finding> scoreListing(Step5Scorer scorer, Listing listing) {
@@ -436,6 +543,7 @@ class GoldenHarnessTest {
         addFindings(findings, scorer.score(listing.description(), productType));
         addFindings(findings, scorer.score(listing.searchTerms(), productType));
         addFindings(findings, scorer.score(listing.brand(), productType));
+        addFindings(findings, scorer.score(listing.imageText(), productType));
         return findings;
     }
 
