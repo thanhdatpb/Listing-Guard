@@ -411,6 +411,7 @@ class GoldenHarnessTest {
         Set<String> famousPhrases = Set.of("star wars", "harry potter", "mickey mouse", "minnie mouse",
                 "walt disney", "disney princess", "vans off the wall", "hello kitty", "jurassic park",
                 "game of thrones", "stranger things", "the beatles", "pokemon go", "dragon ball");
+        Set<String> referenceFamous = famousReferenceMarks();
 
         int recordId = 1;
         for (String displayMark : brandMarks()) {
@@ -418,7 +419,8 @@ class GoldenHarnessTest {
             if (tokens.isEmpty()) continue;
             indexBuilder.addMark(recordId, tokens);
             String normalized = normalizer.normalizeMark(displayMark);
-            boolean famous = famousSingles.contains(normalized) || famousPhrases.contains(normalized);
+            boolean famous = famousSingles.contains(normalized) || famousPhrases.contains(normalized)
+                    || referenceFamous.contains(normalized);
             records.add(new TrademarkRecord(recordId, displayMark, String.format(Locale.ROOT, "SYN-%06d", recordId),
                     "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), famous));
             recordId++;
@@ -464,6 +466,35 @@ class GoldenHarnessTest {
     private List<String> brandMarks() {
         return TestRulesets.text(REFERENCE_REGISTER).lines()
                 .map(String::strip).filter(line -> !line.isEmpty() && !line.startsWith("#")).toList();
+    }
+
+    /**
+     * Marks of the reference register that stand for famous brands, franchises/characters/bands and
+     * sports teams (the categories R3 covers). Ordinary-word traps and the slogan stay non-famous unless
+     * they are in the curated famous single-token list; marking those famous would erase the generic
+     * word trap evaluation. The register's section comments are the only classification available in
+     * the synthetic fixture.
+     */
+    private Set<String> famousReferenceMarks() {
+        Set<String> famous = new LinkedHashSet<>();
+        boolean famousSection = false;
+        for (String raw : TestRulesets.text(REFERENCE_REGISTER).lines().toList()) {
+            String line = raw.strip();
+            if (line.isEmpty()) {
+                continue;
+            }
+            if (line.startsWith("#")) {
+                famousSection = line.startsWith("# Brands")
+                        || line.startsWith("# Franchises")
+                        || line.startsWith("# Professional teams")
+                        || line.startsWith("# College teams");
+                continue;
+            }
+            if (famousSection) {
+                famous.add(normalizer.normalizeMark(line));
+            }
+        }
+        return famous;
     }
 
     private TrademarkScanner register(String version, List<String> displayMarks) {

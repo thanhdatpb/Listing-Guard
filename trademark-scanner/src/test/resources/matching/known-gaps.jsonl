@@ -4,8 +4,6 @@
 {"id":"TM-0044","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Charizard","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0069","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Doh Simpsons","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0084","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Beatles Yellow Submarine","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0092","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"lookalike_spelling","mark_text":"Levi'Z","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0104","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"lookalike_spelling","mark_text":"Vanz","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0109","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Ice Cold Coke","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0124","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Baby Yoda Grogu","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0126","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Packers Nation","expected":"Cần sửa ngay","actual":"Ổn"}
