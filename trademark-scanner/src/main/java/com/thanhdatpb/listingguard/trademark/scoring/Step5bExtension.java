@@ -151,6 +151,11 @@ public final class Step5bExtension implements Step5Extension {
                 level = atLeast(level, Step5Level.REVIEW);
                 lookup = level != Step5Level.FIX_NOW;
                 notes.add("Nhãn hiệu nổi bật đứng một mình.");
+            } else if (isSingleScowlWord(markTokens)) {
+                W3Outcome w3 = w3SingleCommonWordOutcome(record);
+                level = w3.level();
+                lookup = w3.lookup();
+                notes.add(w3.note());
             } else {
                 level = Step5Level.REVIEW;
                 lookup = true;
@@ -173,21 +178,11 @@ public final class Step5bExtension implements Step5Extension {
                 lookup = true;
                 notes.add("Tên đội đứng một mình; cần kiểm tra.");
             }
-        } else if (markTokens.size() == 1 && !context.famous()
-                && CommonWordFilter.shipped().isScowlWord(markTokens.get(0))) {
-            if (knownEnforcerLookup.isKnownEnforcer(record.owner(), record.mark())) {
-                level = atLeast(level, Step5Level.REVIEW);
-                lookup = true;
-                notes.add("Chủ sở hữu thuộc danh sách cần theo dõi.");
-            } else if (recentClass25(record)) {
-                level = Step5Level.REVIEW;
-                lookup = true;
-                notes.add("Từ thông dụng nhưng có đơn mới trong nhóm 25.");
-            } else {
-                level = Step5Level.OK;
-                lookup = false;
-                notes.add("Từ thông dụng, chưa có dấu hiệu chủ sở hữu.");
-            }
+        } else if (!context.famous() && isSingleScowlWord(markTokens)) {
+            W3Outcome w3 = w3SingleCommonWordOutcome(record);
+            level = w3.level();
+            lookup = w3.lookup();
+            notes.add(w3.note());
         } else if (context.famous()) {
             level = atLeast(level, Step5Level.REVIEW);
             lookup = level != Step5Level.FIX_NOW;
@@ -239,6 +234,24 @@ public final class Step5bExtension implements Step5Extension {
     private boolean recentClass25(TrademarkRecord record) {
         return record.filingDate() != null && record.niceClasses().contains(25)
                 && !record.filingDate().isBefore(asOf.minusMonths(24));
+    }
+
+    private static boolean isSingleScowlWord(List<String> markTokens) {
+        return markTokens.size() == 1 && CommonWordFilter.shipped().isScowlWord(markTokens.get(0));
+    }
+
+    /** W3: a single SCOWL word clears to Ổn unless a known enforcer owns it or a recent class-25 filing exists. */
+    private W3Outcome w3SingleCommonWordOutcome(TrademarkRecord record) {
+        if (knownEnforcerLookup.isKnownEnforcer(record.owner(), record.mark())) {
+            return new W3Outcome(Step5Level.REVIEW, true, "Chủ sở hữu thuộc danh sách cần theo dõi.");
+        }
+        if (recentClass25(record)) {
+            return new W3Outcome(Step5Level.REVIEW, true, "Từ thông dụng nhưng có đơn mới trong nhóm 25.");
+        }
+        return new W3Outcome(Step5Level.OK, false, "Từ thông dụng, chưa có dấu hiệu chủ sở hữu.");
+    }
+
+    private record W3Outcome(Step5Level level, boolean lookup, String note) {
     }
 
     private static boolean standardCharacters(TrademarkRecord record) {
