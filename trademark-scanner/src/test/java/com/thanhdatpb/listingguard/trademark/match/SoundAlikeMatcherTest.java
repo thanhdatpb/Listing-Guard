@@ -85,14 +85,14 @@ class SoundAlikeMatcherTest {
     }
 
     @Test
-    void skeletonUsesTheVisualRewritesOnly() {
-        assertThat(SoundAlikeMatcher.skeleton("phone")).isEqualTo("fone");
-        assertThat(SoundAlikeMatcher.skeleton("kick")).isEqualTo("kik");
-        assertThat(SoundAlikeMatcher.skeleton("quiz")).isEqualTo("kwiz");
-        assertThat(SoundAlikeMatcher.skeleton("xbox")).isEqualTo("ksboks");
-        // z -> s and v -> f are phonetic, not visual: the skeleton keeps them
+    void skeletonReusesEnhancedNormalizerTr39AndLeetMap() {
+        assertThat(SoundAlikeMatcher.skeleton("phone")).isEqualTo("phone");
+        assertThat(SoundAlikeMatcher.skeleton("kick")).isEqualTo("kick");
+        assertThat(SoundAlikeMatcher.skeleton("quiz")).isEqualTo("quiz");
+        assertThat(SoundAlikeMatcher.skeleton("xbox")).isEqualTo("xbox");
+        assertThat(SoundAlikeMatcher.skeleton("n1ke")).isEqualTo("nlke");
+        // z -> s and v -> f are phonetic, not in the EnhancedNormalizer skeleton
         assertThat(SoundAlikeMatcher.skeleton("zebra")).isEqualTo("zebra");
-        // x -> ks still applies, so the "v" stays as it is (no v -> f)
-        assertThat(SoundAlikeMatcher.skeleton("vexlor")).isEqualTo("vekslor");
+        assertThat(SoundAlikeMatcher.skeleton("vexlor")).isEqualTo("vexlor");
     }
 }

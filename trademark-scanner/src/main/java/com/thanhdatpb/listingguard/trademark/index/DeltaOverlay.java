@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.trademark.index;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -18,6 +19,8 @@ public final class DeltaOverlay {
     private final IntOpenHashSet tombstones = new IntOpenHashSet();
     private final List<String> addedTokens = new ArrayList<>();
     private final Object2ObjectOpenHashMap<String, IntOpenHashSet> addedByKey =
+            new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<String, IntOpenHashSet> addedByPhoneticKey =
             new Object2ObjectOpenHashMap<>();
 
     public DeltaOverlay(long importId) {
@@ -37,6 +40,11 @@ public final class DeltaOverlay {
                 addedTokens.add(norm);
             }
             addedByKey.computeIfAbsent(norm, k -> new IntOpenHashSet()).add(recordId);
+            if (norm.indexOf(' ') < 0) {
+                for (String phoneticKey : PhoneticIndex.keys(norm)) {
+                    addedByPhoneticKey.computeIfAbsent(phoneticKey, k -> new IntOpenHashSet()).add(recordId);
+                }
+            }
         }
     }
 
@@ -77,6 +85,20 @@ public final class DeltaOverlay {
     public int[] addedRecordIds(String key) {
         IntOpenHashSet ids = addedByKey.get(key == null ? "" : key.toLowerCase(Locale.ROOT));
         return ids == null ? new int[0] : ids.toIntArray();
+    }
+
+    /** The record ids added under either Double Metaphone code of a single token. */
+    public int[] addedPhoneticRecordIds(String token) {
+        IntOpenHashSet ids = new IntOpenHashSet();
+        for (String key : PhoneticIndex.keys(token)) {
+            IntOpenHashSet records = addedByPhoneticKey.get(key);
+            if (records != null) {
+                ids.addAll(records);
+            }
+        }
+        int[] result = ids.toIntArray();
+        Arrays.sort(result);
+        return result;
     }
 
     /**

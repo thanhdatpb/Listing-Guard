@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.api.perf.CountingDataSourceConfig;
 import com.thanhdatpb.listingguard.api.perf.QueryCounter;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;

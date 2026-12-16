@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.zip.CRC32C;
 
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
+
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 /**
@@ -43,12 +45,13 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 public final class FuzzyTrademarkIndex {
 
     private static final int SNAPSHOT_MAGIC = 0x4C475449; // "LGTI"
-    private static final int SNAPSHOT_FORMAT_VERSION = 2;
+    private static final int SNAPSHOT_FORMAT_VERSION = 4;
 
     private final KeyArena keyArena;
     private final OpenAddressingIntMap exactMap;      // key hash -> keyIds
     private final CSRPostings exactPostings;          // keyId -> recordIds (exact match)
     private final SymmetricDeleteFuzzy fuzzyIndex;    // fuzzy token index (token keys only)
+    private final PhoneticIndex phoneticIndex;        // Double Metaphone key -> recordIds
     private final int numRecords;
     private final int numTokens;                      // keys 0..numTokens-1 are single tokens
     private final int numKeys;                        // tokens + phrase keys
@@ -58,10 +61,18 @@ public final class FuzzyTrademarkIndex {
     public FuzzyTrademarkIndex(KeyArena keyArena, OpenAddressingIntMap exactMap,
                                 CSRPostings exactPostings, SymmetricDeleteFuzzy fuzzyIndex,
                                 int numRecords, int numTokens, long importId, int version) {
+        this(keyArena, exactMap, exactPostings, fuzzyIndex, null, numRecords, numTokens, importId, version);
+    }
+
+    private FuzzyTrademarkIndex(KeyArena keyArena, OpenAddressingIntMap exactMap,
+                                CSRPostings exactPostings, SymmetricDeleteFuzzy fuzzyIndex,
+                                PhoneticIndex phoneticIndex, int numRecords, int numTokens,
+                                long importId, int version) {
         this.keyArena = keyArena;
         this.exactMap = exactMap;
         this.exactPostings = exactPostings;
         this.fuzzyIndex = fuzzyIndex;
+        this.phoneticIndex = phoneticIndex;
         this.numRecords = numRecords;
         this.numTokens = numTokens;
         this.numKeys = keyArena.size();
@@ -73,6 +84,9 @@ public final class FuzzyTrademarkIndex {
     public OpenAddressingIntMap exactMap() { return exactMap; }
     public CSRPostings exactPostings() { return exactPostings; }
     public SymmetricDeleteFuzzy fuzzyIndex() { return fuzzyIndex; }
+    public boolean hasPhoneticIndex() { return phoneticIndex != null; }
+    public int phoneticKeyCount() { return phoneticIndex == null ? 0 : phoneticIndex.keyCount(); }
+    public int phoneticPostingCount() { return phoneticIndex == null ? 0 : phoneticIndex.totalPostings(); }
     public int numRecords() { return numRecords; }
     public int numTokens() { return numTokens; }
     public int numKeys() { return numKeys; }
@@ -108,6 +122,110 @@ public final class FuzzyTrademarkIndex {
         return fuzzyIndex.fuzzyLookup(token);
     }
 
+    /** Returns record ids whose mark token has a primary or alternate Double Metaphone key of the query. */
+    public int[] phoneticLookup(String token) {
+        return phoneticIndex == null ? new int[0] : phoneticIndex.lookup(token);
+    }
+
+    /**
+     * Candidate generation for one listing token: exact records, verified symmetric-delete fuzzy
+     * records, and phonetic-key records. SoundAlikeMatcher verifies the phonetic candidates later.
+     */
+    public int[] candidateRecordIds(String token) {
+        return candidateRecordIds(token, null);
+    }
+
+    /** Candidate generation over base plus delta overlay, excluding tombstoned records. */
+    public int[] candidateRecordIds(String token, DeltaOverlay delta) {
+        return candidateRecordIds(token, delta, null, null, 0, Integer.MAX_VALUE, null);
+    }
+
+    /**
+     * Candidate generation with a caller-owned listing query plan. The plan may precompute the
+     * Double Metaphone keys once per listing token, skip phonetic lookup for common/short tokens,
+     * and cap large phonetic posting lists. The no-options overload above remains recall-complete
+     * for the golden retrieval gate.
+     */
+    int[] candidateRecordIds(String token, DeltaOverlay delta, String[] phoneticKeys,
+                             CommonWordFilter commonWords, int minimumPhoneticLength,
+                             int maxPhoneticPostings, CandidateStats stats) {
+        IntOpenHashSet result = new IntOpenHashSet();
+        int[] exact = exactLookup(token, delta);
+        if (stats != null) {
+            stats.tokens++;
+            stats.exactCandidates += exact.length;
+        }
+        for (int recordId : exact) {
+            result.add(recordId);
+        }
+        for (int tokenId : fuzzyTokenLookup(token, delta)) {
+            int[] fuzzy = postingsFor(tokenId, delta);
+            if (stats != null) {
+                stats.fuzzyCandidates += fuzzy.length;
+            }
+            for (int recordId : fuzzy) {
+                result.add(recordId);
+            }
+        }
+        boolean skipPhonetic = exact.length > 0;
+        if (skipPhonetic) {
+            if (stats != null) stats.phoneticSkippedExact++;
+        } else if (token == null || token.length() < minimumPhoneticLength) {
+            skipPhonetic = true;
+            if (stats != null) stats.phoneticSkippedShort++;
+        } else if (commonWords != null && commonWords.isCommonWord(token)) {
+            skipPhonetic = true;
+            if (stats != null) stats.phoneticSkippedCommon++;
+        }
+        if (skipPhonetic || phoneticIndex == null) {
+            return toSorted(result);
+        }
+        String[] keys = phoneticKeys == null ? PhoneticIndex.keysArray(token) : phoneticKeys;
+        if (stats != null) stats.phoneticLookups++;
+        for (int recordId : phoneticIndex.lookup(keys, token, maxPhoneticPostings, stats)) {
+            result.add(recordId);
+        }
+        if (delta != null) {
+            for (int recordId : delta.addedPhoneticRecordIds(token)) {
+                if (!delta.isTombstoned(recordId)) {
+                    result.add(recordId);
+                }
+            }
+        }
+        return toSorted(result);
+    }
+
+    /** Counters for one listing's candidate paths; intended for benchmark/evaluation evidence. */
+    public static final class CandidateStats {
+        long tokens;
+        long exactCandidates;
+        long fuzzyCandidates;
+        long phoneticCandidates;
+        long phoneticLookups;
+        long phoneticKeysOverCap;
+        long phoneticKeysDropped;
+        long phoneticDirectVerifications;
+        long phoneticSkippedExact;
+        long phoneticSkippedShort;
+        long phoneticSkippedCommon;
+
+        public long tokens() { return tokens; }
+        public long exactCandidates() { return exactCandidates; }
+        public long fuzzyCandidates() { return fuzzyCandidates; }
+        public long phoneticCandidates() { return phoneticCandidates; }
+        public long phoneticLookups() { return phoneticLookups; }
+        /** Number of sub-key rows that used direct verification because they exceeded the cap. */
+        public long phoneticKeysOverCap() { return phoneticKeysOverCap; }
+        /** Compatibility name for callers that reported capped rows before direct verification. */
+        public long phoneticKeysCapped() { return phoneticKeysOverCap; }
+        /** Number of sub-key rows dropped; this must remain zero for a lossless index. */
+        public long phoneticKeysDropped() { return phoneticKeysDropped; }
+        public long phoneticDirectVerifications() { return phoneticDirectVerifications; }
+        public long phoneticSkippedExact() { return phoneticSkippedExact; }
+        public long phoneticSkippedShort() { return phoneticSkippedShort; }
+        public long phoneticSkippedCommon() { return phoneticSkippedCommon; }
+    }
+
     /**
      * Exact key lookup over base + delta overlay - tombstones.
      */
@@ -125,6 +243,24 @@ public final class FuzzyTrademarkIndex {
         for (int recordId : delta.addedRecordIds(key)) {
             if (!delta.isTombstoned(recordId)) {
                 result.add(recordId);
+            }
+        }
+        return toSorted(result);
+    }
+
+    /** Phonetic lookup over base + delta overlay - tombstones. */
+    public int[] phoneticLookup(String token, DeltaOverlay delta) {
+        IntOpenHashSet result = new IntOpenHashSet();
+        for (int recordId : phoneticLookup(token)) {
+            if (delta == null || !delta.isTombstoned(recordId)) {
+                result.add(recordId);
+            }
+        }
+        if (delta != null) {
+            for (int recordId : delta.addedPhoneticRecordIds(token)) {
+                if (!delta.isTombstoned(recordId)) {
+                    result.add(recordId);
+                }
             }
         }
         return toSorted(result);
@@ -231,6 +367,12 @@ public final class FuzzyTrademarkIndex {
             out.writeInt(1);
             fuzzyIndex.writeTo(out);
         }
+        if (phoneticIndex == null) {
+            out.writeInt(-1);
+        } else {
+            out.writeInt(1);
+            phoneticIndex.writeTo(out);
+        }
     }
 
     public static FuzzyTrademarkIndex readFrom(DataInput in) throws IOException {
@@ -244,7 +386,9 @@ public final class FuzzyTrademarkIndex {
         CSRPostings exactPostings = CSRPostings.readFrom(in);
         int fuzzyMarker = in.readInt();
         SymmetricDeleteFuzzy fuzzyIndex = fuzzyMarker >= 0 ? SymmetricDeleteFuzzy.readFrom(in, keyArena) : null;
-        return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex,
+        int phoneticMarker = in.readInt();
+        PhoneticIndex phoneticIndex = phoneticMarker >= 0 ? PhoneticIndex.readFrom(in, keyArena) : null;
+        return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex, phoneticIndex,
                 numRecords, numTokens, importId, version);
     }
 
@@ -422,8 +566,9 @@ public final class FuzzyTrademarkIndex {
             CSRPostings exactPostings = csr.build();
 
             SymmetricDeleteFuzzy fuzzyIndex = SymmetricDeleteFuzzy.build(keyArena, numTokens);
+            PhoneticIndex phoneticIndex = PhoneticIndex.build(keyArena, numTokens, exactPostings);
 
-            return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex,
+            return new FuzzyTrademarkIndex(keyArena, exactMap, exactPostings, fuzzyIndex, phoneticIndex,
                     records.size(), numTokens, importId, 1);
         }
     }

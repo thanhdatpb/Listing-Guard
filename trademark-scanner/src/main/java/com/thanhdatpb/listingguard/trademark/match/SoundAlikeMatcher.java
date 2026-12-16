@@ -2,6 +2,8 @@ package com.thanhdatpb.listingguard.trademark.match;
 
 import java.util.Locale;
 
+import com.thanhdatpb.listingguard.trademark.normalize.EnhancedNormalizer;
+
 import org.apache.commons.codec.language.DoubleMetaphone;
 
 /**
@@ -12,10 +14,8 @@ import org.apache.commons.codec.language.DoubleMetaphone;
  * <ol>
  *   <li>Double Metaphone equal (primary or alternate on either side), max code length 8. The blended
  *       score of the design note is not used: it fails its own examples.</li>
- *   <li>Edit distance on the visual skeleton ({@code ph -> f}, {@code ck -> k}, {@code x -> ks},
- *       {@code qu -> kw}) at most {@code max(2, len(mark token) / 3)}. The phonetic rewrites
- *       {@code z -> s} and {@code v -> f} are deliberately absent: they belong to Double Metaphone, not
- *       to the skeleton.</li>
+ *   <li>Edit distance on the Step 2 EnhancedNormalizer skeleton (TR39 plus its leet map) at most
+ *       {@code max(2, len(mark token) / 3)}.</li>
  *   <li>The listing token is not a common English word ({@link CommonWordFilter}). This is what rejects
  *       Love/Live and Bland/Blend.</li>
  *   <li>The mark is at least four characters long. A three-letter mark ("AIR") is exact or leetspeak
@@ -41,6 +41,8 @@ public final class SoundAlikeMatcher {
         metaphone.setMaxCodeLen(MAX_CODE_LENGTH);
         return metaphone;
     });
+    private static final ThreadLocal<int[][]> DISTANCE_ROWS = ThreadLocal.withInitial(
+            () -> new int[][]{new int[32], new int[32]});
 
     private final CommonWordFilter commonWords;
 
@@ -79,19 +81,71 @@ public final class SoundAlikeMatcher {
         return distance(skeleton(token), skeleton(mark)) <= budget;
     }
 
-    /** The visual skeleton of a token, in the order of the design note. */
+    /**
+     * Verifies a candidate after the caller has already established Double Metaphone equality.
+     * The supplied skeletons are the Step 2 skeletons for the two tokens. This keeps the direct
+     * verification path lossless without recomputing the same metaphone and skeleton values for
+     * every posting in an oversized phonetic row.
+     */
+    public boolean isSoundAlikeWithKnownMetaphone(String listingToken, String markToken,
+                                                   String listingSkeleton, String markSkeleton) {
+        return isSoundAlikeWithKnownMetaphone(listingToken, markToken, listingSkeleton, markSkeleton,
+                commonWords.isCommonWord(listingToken));
+    }
+
+    /** Same verification with the common-word result supplied by the caller. */
+    public boolean isSoundAlikeWithKnownMetaphone(String listingToken, String markToken,
+                                                   String listingSkeleton, String markSkeleton,
+                                                   boolean listingIsCommon) {
+        return isSoundAlikeWithKnownMetaphone(listingToken, markToken, listingSkeleton, markSkeleton,
+                listingIsCommon, bigramMask(listingSkeleton), bigramMask(markSkeleton));
+    }
+
+    /** Same verification with cached bigram masks for high-fan-out rows. */
+    public boolean isSoundAlikeWithKnownMetaphone(String listingToken, String markToken,
+                                                   String listingSkeleton, String markSkeleton,
+                                                   boolean listingIsCommon, long listingBigramMask,
+                                                   long markBigramMask) {
+        if (listingToken == null || markToken == null || listingSkeleton == null || markSkeleton == null) {
+            return false;
+        }
+        if (markToken.length() < MIN_MARK_LENGTH || listingIsCommon) {
+            return false;
+        }
+        int budget = Math.max(2, markToken.length() / 3);
+        int requiredBigrams = Math.min(listingSkeleton.length(), markSkeleton.length()) - 1 - 2 * budget;
+        if (requiredBigrams > 0 && (listingBigramMask & markBigramMask) == 0L) {
+            return false;
+        }
+        return withinDistance(listingSkeleton, markSkeleton, budget);
+    }
+
+    /** Whether this matcher's common-word filter rejects a listing token. */
+    public boolean isCommonWord(String token) {
+        return commonWords.isCommonWord(token);
+    }
+
+    /** A collision-tolerant bit mask used only as a safe no-common-bigram rejection filter. */
+    public static long bigramMask(String text) {
+        long mask = 0L;
+        for (int i = 0; i + 1 < text.length(); i++) {
+            int hash = text.charAt(i) * 31 + text.charAt(i + 1);
+            int bit = (hash * 0x9e3779b9) >>> 26;
+            mask |= 1L << bit;
+        }
+        return mask;
+    }
+
+    /** The Step 2 TR39 + leet skeleton shared by all fuzzy matching signals. */
     static String skeleton(String token) {
-        return token.replace("ph", "f")
-                .replace("ck", "k")
-                .replace("qu", "kw")
-                .replace("x", "ks");
+        return EnhancedNormalizer.skeleton(token);
     }
 
     /**
      * Edit distance of two skeletons ({@link #skeleton(String)}). Levenshtein: insertion, deletion and
      * substitution of one character each.
      */
-    static int distance(String a, String b) {
+    public static int distance(String a, String b) {
         if (a.equals(b)) {
             return 0;
         }
@@ -101,14 +155,26 @@ public final class SoundAlikeMatcher {
         if (b.isEmpty()) {
             return a.length();
         }
-        int[] previous = new int[b.length() + 1];
-        int[] current = new int[b.length() + 1];
-        for (int j = 0; j <= b.length(); j++) {
+        if (b.length() > a.length()) {
+            String swap = a;
+            a = b;
+            b = swap;
+        }
+        int width = b.length() + 1;
+        int[][] rows = DISTANCE_ROWS.get();
+        if (rows[0].length < width) {
+            int capacity = Math.max(width, rows[0].length * 2);
+            rows = new int[][]{new int[capacity], new int[capacity]};
+            DISTANCE_ROWS.set(rows);
+        }
+        int[] previous = rows[0];
+        int[] current = rows[1];
+        for (int j = 0; j < width; j++) {
             previous[j] = j;
         }
         for (int i = 1; i <= a.length(); i++) {
             current[0] = i;
-            for (int j = 1; j <= b.length(); j++) {
+            for (int j = 1; j < width; j++) {
                 int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
                 current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
             }
@@ -117,6 +183,82 @@ public final class SoundAlikeMatcher {
             current = swap;
         }
         return previous[b.length()];
+    }
+
+    /** Allocation-free bounded Levenshtein for the high-fan-out direct verification path. */
+    private static boolean withinDistance(String a, String b, int limit) {
+        if (a.equals(b)) {
+            return true;
+        }
+        if (Math.abs(a.length() - b.length()) > limit) {
+            return false;
+        }
+        if (!passesBigramFilter(a, b, limit)) {
+            return false;
+        }
+        if (b.length() > a.length()) {
+            String swap = a;
+            a = b;
+            b = swap;
+        }
+        int width = b.length() + 1;
+        int[][] rows = DISTANCE_ROWS.get();
+        if (rows[0].length < width) {
+            int capacity = Math.max(width, rows[0].length * 2);
+            rows = new int[][]{new int[capacity], new int[capacity]};
+            DISTANCE_ROWS.set(rows);
+        }
+        int[] previous = rows[0];
+        int[] current = rows[1];
+        for (int j = 0; j < width; j++) {
+            previous[j] = j;
+        }
+        for (int i = 1; i <= a.length(); i++) {
+            current[0] = i;
+            int rowMinimum = current[0];
+            char aChar = a.charAt(i - 1);
+            for (int j = 1; j < width; j++) {
+                int cost = aChar == b.charAt(j - 1) ? 0 : 1;
+                int value = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1),
+                        previous[j - 1] + cost);
+                current[j] = value;
+                rowMinimum = Math.min(rowMinimum, value);
+            }
+            if (rowMinimum > limit) {
+                return false;
+            }
+            int[] swap = previous;
+            previous = current;
+            current = swap;
+        }
+        return previous[b.length()] <= limit;
+    }
+
+    /** Safe q-gram lower bound: one edit changes at most two adjacent bigrams. */
+    private static boolean passesBigramFilter(String a, String b, int limit) {
+        int aGrams = Math.max(0, a.length() - 1);
+        int bGrams = Math.max(0, b.length() - 1);
+        int required = Math.max(0, Math.min(aGrams, bGrams) - 2 * limit);
+        if (required == 0 || bGrams > Long.SIZE) {
+            return true;
+        }
+        long used = 0L;
+        int common = 0;
+        for (int i = 0; i < aGrams; i++) {
+            char first = a.charAt(i);
+            char second = a.charAt(i + 1);
+            for (int j = 0; j < bGrams; j++) {
+                long bit = 1L << j;
+                if ((used & bit) == 0L && first == b.charAt(j) && second == b.charAt(j + 1)) {
+                    used |= bit;
+                    if (++common >= required) {
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
+        return common >= required;
     }
 
     /** Any primary/alternate pairing is equal; an empty code on both sides is never a match. */
