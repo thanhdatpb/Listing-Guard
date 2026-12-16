@@ -40,8 +40,17 @@ public final class FuzzyIndexMatcher {
     }
 
     public List<IndexedMatch> find(String listingText) {
-        List<String> tokens = normalizer.tokenTexts(listingText == null ? "" : listingText);
-        return findTokens(tokens);
+        return findTokens(tokens(listingText));
+    }
+
+    /** The normalized tokens a caller should pass to {@link #findTokens}. */
+    public List<String> tokens(String listingText) {
+        return normalizer.tokenTexts(listingText == null ? "" : listingText);
+    }
+
+    /** Normalizes one mark for metadata lookups such as the V87 famous-entity source. */
+    public String normalizeMark(String mark) {
+        return normalizer.normalizeMark(mark == null ? "" : mark);
     }
 
     /** The input tokens must already be the step-2 normalized lower-case token texts. */

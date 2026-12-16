@@ -1,0 +1,256 @@
+package com.thanhdatpb.listingguard.trademark.scoring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.TestRulesets;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
+import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
+import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class Step5bExtensionTest {
+
+    private static final LocalDate DATA_DATE = LocalDate.of(2026, 12, 14);
+
+    private final TextNormalizer normalizer = new TextNormalizer(TestRulesets.shipped().normalization());
+
+    @Test
+    void w1RequiresTheWholeMultiWordPhrase() {
+        TrademarkRecord record = record(1, "Blue Harbor Tools", List.of(25), "LIVE", false);
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY);
+
+        assertThat(scorer.score("I love this shirt", "tshirt")).isEmpty();
+        Step5Finding finding = finding(scorer, "blue harbor tools poster", "poster");
+        assertThat(finding.matchType()).isEqualTo(MatchType.PHRASE);
+    }
+
+    @Test
+    void w2LowersAnExactCommonWordToOkWithANote() {
+        TrademarkRecord record = record(2, "Love", List.of(25), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "love poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Ổn");
+        assertThat(finding.needsLookup()).isFalse();
+        assertThat(finding.reason()).contains("Từ thông dụng");
+    }
+
+    @Test
+    void w3RaisesARecentStandardCharacterClass25Phrase() {
+        TrademarkRecord record = new TrademarkRecord(3, "Best Dad Ever", "SERIAL-3", "Owner", List.of(25),
+                "", "LIVE", DATA_DATE, false, Set.of(), 0, DATA_DATE.minusMonths(1), MarkRegister.PRINCIPAL);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "best dad ever poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Cần sửa ngay");
+        assertThat(finding.reason()).contains("dạng chữ chuẩn");
+    }
+
+    @Test
+    void w4DoesNotCountOnlyADisclaimedPart() {
+        TrademarkRecord record = new TrademarkRecord(4, "Blue Harbor", "SERIAL-4", "Owner", List.of(25),
+                "", "LIVE", DATA_DATE, false, Set.of(1), null, null, MarkRegister.PRINCIPAL);
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY);
+
+        assertThat(scorer.score("harbor", "poster")).isEmpty();
+        assertThat(scorer.score("blue harbor poster", "poster")).hasSize(1);
+    }
+
+    @Test
+    void w5KeepsSupplementalExactPhraseAtReviewAndAddsItsNote() {
+        TrademarkRecord record = new TrademarkRecord(5, "Narrow Phrase", "SERIAL-5", "Owner", List.of(25),
+                "", "LIVE", DATA_DATE, false, Set.of(), null, null, MarkRegister.SUPPLEMENTAL);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "narrow phrase poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Nên xem");
+        assertThat(finding.reason()).contains("Đăng ký phụ, phạm vi hẹp");
+    }
+
+    @Test
+    void w6CrowdednessAddsOnlyANoteAndDoesNotChangeTheLevel() {
+        TrademarkRecord target = record(6, "Zorvex", List.of(25), "LIVE", false);
+        TrademarkRecord neighbour = record(7, "Zorvex Peak", List.of(25), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(target, neighbour), FamousEntityLookup.EMPTY),
+                "zorvex poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Nên xem");
+        assertThat(finding.reason()).contains("2 nhãn hiệu đang sống trong nhóm 25");
+    }
+
+    @Test
+    void w7UsesTheFamousFloorEvenWhenClassesDoNotOverlap() {
+        TrademarkRecord record = record(8, "Famous Ember", List.of(1), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), lookupFor("Famous Ember")),
+                "famous ember poster", "poster");
+
+        assertThat(finding.goodsRelatedness()).isEqualTo(1.0);
+        assertThat(finding.level()).isEqualTo("Cần sửa ngay");
+        assertThat(finding.reason()).contains("nổi bật");
+    }
+
+    @Test
+    void step6OrdinaryCueClearsAnOrdinaryUse() {
+        TrademarkRecord record = record(9, "Apple", List.of(1), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "apple orchard poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Ổn");
+        assertThat(finding.needsLookup()).isFalse();
+        assertThat(finding.reason()).contains("nghĩa thường");
+    }
+
+    @Test
+    void famousInApparelIsNeverClearedByAnOrdinaryCue() {
+        TrademarkRecord record = record(10, "Champion", List.of(1), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "champion winner tshirt", "tshirt");
+
+        assertThat(finding.level()).isEqualTo("Nên xem");
+        assertThat(finding.needsLookup()).isTrue();
+        assertThat(finding.reason()).contains("không bỏ qua");
+    }
+
+    @Test
+    void step6OwnerCueEscalatesAFamousLexiconMark() {
+        TrademarkRecord record = record(11, "Apple", List.of(1), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "apple smartphone poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Cần sửa ngay");
+        assertThat(finding.needsLookup()).isFalse();
+    }
+
+    @Test
+    void sportsNicknameAloneIsReview() {
+        TrademarkRecord record = record(12, "Yankees", List.of(1), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "yankees poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Nên xem");
+        assertThat(finding.needsLookup()).isTrue();
+        assertThat(finding.reason()).contains("Tên đội");
+    }
+
+    @Test
+    void sportsNicknameWithATeamCueEscalates() {
+        TrademarkRecord record = record(13, "Yankees", List.of(1), "LIVE", false);
+
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY);
+        assertThat(scorer.overallLevel(scorer.score("yankees baseball poster", "poster")).vietnamese())
+                .isEqualTo("Cần sửa ngay");
+    }
+
+    @Test
+    void eventTermIsFoundWithoutACatalogRecord() {
+        Step5Scorer scorer = scorer(List.of(), FamousEntityLookup.EMPTY);
+
+        List<Step5Finding> findings = scorer.score("super bowl mug", "mug");
+
+        assertThat(findings).hasSize(1);
+        Step5Finding finding = findings.get(0);
+        assertThat(finding.mark()).isEqualTo("Super Bowl");
+        assertThat(finding.level()).isEqualTo("Cần sửa ngay");
+        assertThat(finding.needsLookup()).isTrue();
+        assertThat(finding.dataDate()).isEqualTo(Step5bExtension.AS_OF);
+    }
+
+    @Test
+    void deadIsNoteOnlyAndNeverRaisesALevel() {
+        TrademarkRecord record = record(14, "Dead Mark", List.of(25), "400", true);
+
+        Step5Finding finding = finding(scorer(List.of(record), lookupFor("Dead Mark")),
+                "dead mark tshirt", "tshirt");
+
+        assertThat(finding.status()).isEqualTo("DEAD");
+        assertThat(finding.noteOnly()).isTrue();
+        assertThat(finding.level()).isEqualTo("Ổn");
+        assertThat(finding.needsLookup()).isFalse();
+        assertThat(finding.reason()).contains("DEAD", "không nâng mức");
+    }
+
+    @Test
+    void famousFlagComesFromFamousEntityLookupNotTrademarkRecord() {
+        TrademarkRecord falselyFlagged = record(15, "Lookup Brand", List.of(1), "LIVE", true);
+        Step5Finding withoutLookup = finding(coreScorer(List.of(falselyFlagged), FamousEntityLookup.EMPTY),
+                "lookup brand poster", "poster");
+        assertThat(withoutLookup.goodsRelatedness()).isEqualTo(0.15);
+        assertThat(withoutLookup.level()).isEqualTo("Ổn");
+
+        TrademarkRecord sourceRecord = record(16, "Lookup Brand", List.of(1), "LIVE", false);
+        Step5Finding withLookup = finding(coreScorer(List.of(sourceRecord), lookupFor("Lookup Brand")),
+                "lookup brand poster", "poster");
+        assertThat(withLookup.goodsRelatedness()).isEqualTo(1.0);
+        assertThat(withLookup.level()).isEqualTo("Cần sửa ngay");
+    }
+
+    private Step5Finding finding(Step5Scorer scorer, String listing, String productType) {
+        return scorer.score(listing, productType).stream()
+                .filter(candidate -> candidate.recordId() > 0)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private Step5Scorer scorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup) {
+        return scorer(records, famousLookup, List.of(new Step5bExtension(normalizer, records)));
+    }
+
+    private Step5Scorer coreScorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup) {
+        return scorer(records, famousLookup, List.of());
+    }
+
+    private Step5Scorer scorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup,
+                               Collection<Step5Extension> extensions) {
+        FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
+        for (TrademarkRecord record : records) {
+            builder.addMark(record.recordId(), normalizer.tokenTexts(record.mark()));
+        }
+        FuzzyIndexMatcher matcher = new FuzzyIndexMatcher(builder.build(1L), records, normalizer);
+        return new Step5Scorer(matcher, new GoodsRelatedness(), new UsptoStatusCodes(), extensions, famousLookup);
+    }
+
+    private FamousEntityLookup lookupFor(String... marks) {
+        Map<String, List<FamousEntity>> entities = new LinkedHashMap<>();
+        int id = 1;
+        for (String mark : marks) {
+            String normalized = normalizer.normalizeMark(mark);
+            FamousEntity entity = new FamousEntity("Q-TEST-" + id++, mark, normalized, List.of(), List.of(),
+                    FamousEntity.Kind.BRAND, "V87-test");
+            entities.put(normalized, List.of(entity));
+        }
+        return forms -> {
+            Map<String, List<FamousEntity>> result = new LinkedHashMap<>();
+            if (forms != null) {
+                for (String form : forms) {
+                    if (entities.containsKey(form)) {
+                        result.put(form, entities.get(form));
+                    }
+                }
+            }
+            return result;
+        };
+    }
+
+    private TrademarkRecord record(int id, String mark, List<Integer> classes, String status, boolean famous) {
+        return new TrademarkRecord(id, mark, "SERIAL-" + id, "Owner " + id, classes, "", status, DATA_DATE,
+                famous, Set.of(), null, null, MarkRegister.PRINCIPAL);
+    }
+}

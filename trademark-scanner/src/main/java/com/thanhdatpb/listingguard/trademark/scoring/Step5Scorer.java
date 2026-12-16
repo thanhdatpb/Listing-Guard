@@ -1,9 +1,13 @@
 package com.thanhdatpb.listingguard.trademark.scoring;
 
 import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -20,6 +24,7 @@ public final class Step5Scorer {
     private final GoodsRelatedness goodsRelatedness;
     private final UsptoStatusCodes statusCodes;
     private final List<Step5Extension> extensions;
+    private final FamousEntityLookup famousEntityLookup;
 
     public Step5Scorer(FuzzyIndexMatcher matcher) {
         this(matcher, new GoodsRelatedness(), new UsptoStatusCodes(), List.of());
@@ -32,18 +37,52 @@ public final class Step5Scorer {
 
     public Step5Scorer(FuzzyIndexMatcher matcher, GoodsRelatedness goodsRelatedness,
                        UsptoStatusCodes statusCodes, Collection<Step5Extension> extensions) {
+        this(matcher, goodsRelatedness, statusCodes, extensions, FamousEntityLookup.EMPTY);
+    }
+
+    public Step5Scorer(FuzzyIndexMatcher matcher, GoodsRelatedness goodsRelatedness,
+                       UsptoStatusCodes statusCodes, FamousEntityLookup famousEntityLookup) {
+        this(matcher, goodsRelatedness, statusCodes, List.of(), famousEntityLookup);
+    }
+
+    public Step5Scorer(FuzzyIndexMatcher matcher, GoodsRelatedness goodsRelatedness,
+                       UsptoStatusCodes statusCodes, FamousEntityLookup famousEntityLookup,
+                       Collection<Step5Extension> extensions) {
+        this(matcher, goodsRelatedness, statusCodes, extensions, famousEntityLookup);
+    }
+
+    /**
+     * Creates a scorer with the active famous-entity source. Production callers pass the V87
+     * {@link FamousEntityLookup}; tests may pass a fake implementation of the same port.
+     * {@link TrademarkRecord#famous()} is deliberately not consulted here.
+     */
+    public Step5Scorer(FuzzyIndexMatcher matcher, GoodsRelatedness goodsRelatedness,
+                       UsptoStatusCodes statusCodes, Collection<Step5Extension> extensions,
+                       FamousEntityLookup famousEntityLookup) {
         this.matcher = Objects.requireNonNull(matcher, "matcher");
         this.goodsRelatedness = Objects.requireNonNull(goodsRelatedness, "goodsRelatedness");
         this.statusCodes = Objects.requireNonNull(statusCodes, "statusCodes");
         this.extensions = List.copyOf(extensions == null ? List.of() : extensions);
+        this.famousEntityLookup = Objects.requireNonNull(famousEntityLookup, "famousEntityLookup");
     }
 
     public List<Step5Finding> score(String listingText, String productType) {
-        return scoreMatches(matcher.find(listingText), productType);
+        return scoreTokens(matcher.tokens(listingText), productType);
     }
 
     public List<Step5Finding> scoreTokens(List<String> listingTokens, String productType) {
-        return scoreMatches(matcher.findTokens(listingTokens), productType);
+        List<String> tokens = List.copyOf(listingTokens == null ? List.of() : listingTokens);
+        List<Step5Finding> findings = new ArrayList<>();
+        for (IndexedMatch match : matcher.findTokens(tokens)) {
+            findings.add(finding(match, tokens, productType));
+        }
+        for (Step5Extension extension : extensions) {
+            List<Step5Finding> extra = extension.additionalFindings(tokens, productType);
+            if (extra != null && !extra.isEmpty()) {
+                findings.addAll(extra);
+            }
+        }
+        return List.copyOf(findings);
     }
 
     public Step5Level levelFor(double score, UsptoStatusCodes.Status status) {
@@ -66,31 +105,68 @@ public final class Step5Scorer {
                 .orElse(Step5Level.OK);
     }
 
-    private List<Step5Finding> scoreMatches(List<IndexedMatch> matches, String productType) {
-        return matches.stream().map(match -> finding(match, productType)).toList();
-    }
-
-    private Step5Finding finding(IndexedMatch match, String productType) {
+    private Step5Finding finding(IndexedMatch match, List<String> listingTokens, String productType) {
         TrademarkRecord record = match.record();
+        boolean famous = famous(record);
         GoodsRelatedness.Result relatedness = goodsRelatedness.evaluate(productType, record.niceClasses(),
-                record.goodsText(), record.famous());
+                record.goodsText(), famous);
         double total = match.score().total(relatedness.value());
         UsptoStatusCodes.Status status = statusCodes.status(record.statusCode());
-        Step5Level level = levelFor(total, status);
-        for (Step5Extension extension : extensions) {
-            level = Objects.requireNonNull(extension.adjustLevel(record, productType, total, level),
-                    "step-5 extension returned null level");
+        Step5Level coreLevel = levelFor(total, status);
+        Step5Level level = coreLevel;
+        boolean needsLookup = false;
+        StringBuilder extensionNote = new StringBuilder();
+
+        if (status != UsptoStatusCodes.Status.DEAD) {
+            Step5MatchContext context = new Step5MatchContext(record, listingTokens, match.start(),
+                    match.endExclusive(), productType, match.score(), relatedness.value(),
+                    relatedness.rule(), status, famous, coreLevel);
+            for (Step5Extension extension : extensions) {
+                Step5Decision decision = Objects.requireNonNull(extension.decide(context),
+                        "step-5 extension returned null decision");
+                level = Objects.requireNonNull(decision.level(), "step-5 extension returned null level");
+                needsLookup |= decision.needsLookup();
+                append(extensionNote, decision.note());
+            }
+            for (Step5Extension extension : extensions) {
+                level = Objects.requireNonNull(extension.adjustLevel(record, productType, total, level),
+                        "step-5 extension returned null level");
+            }
         }
+
         String reason = reason(record, match.score(), relatedness, status, productType, total);
         for (Step5Extension extension : extensions) {
-            String note = extension.reasonNote(record, productType, total);
-            if (note != null && !note.isBlank()) {
-                reason = reason + " " + note.strip();
-            }
+            append(extensionNote, extension.reasonNote(record, productType, total));
+        }
+        if (!extensionNote.isEmpty()) {
+            reason = reason + " " + extensionNote;
         }
         return new Step5Finding(record.recordId(), match.score().matchType(), record.mark(), record.serial(), record.owner(),
                 record.niceClasses(), status.name(), record.dataDate(), match.score().markSimilarity(),
-                relatedness.value(), total, level.vietnamese(), reason);
+                relatedness.value(), total, level.vietnamese(), reason, needsLookup);
+    }
+
+    private boolean famous(TrademarkRecord record) {
+        String normalized = matcher.normalizeMark(record.mark());
+        if (normalized.isBlank()) {
+            return false;
+        }
+        Map<String, List<FamousEntity>> found = famousEntityLookup.findByNormalizedForms(List.of(normalized));
+        if (found == null) {
+            return false;
+        }
+        return found.getOrDefault(normalized, List.of()).stream()
+                .anyMatch(entity -> entity != null && entity.matchesNormalized(normalized));
+    }
+
+    private static void append(StringBuilder target, String note) {
+        if (note == null || note.isBlank()) {
+            return;
+        }
+        if (!target.isEmpty()) {
+            target.append(' ');
+        }
+        target.append(note.strip());
     }
 
     private String reason(TrademarkRecord record, MatchScore markScore, GoodsRelatedness.Result relatedness,

@@ -25,7 +25,8 @@ public record Step5Finding(
         double goodsRelatedness,
         double score,
         String level,
-        String reason) {
+        String reason,
+        boolean needsLookup) {
 
     public Step5Finding {
         if (matchType == null || mark == null || serial == null || owner == null || status == null
@@ -33,6 +34,14 @@ public record Step5Finding(
             throw new IllegalArgumentException("a step-5 finding is missing required provenance");
         }
         classes = classes == null ? List.of() : List.copyOf(classes);
+    }
+
+    /** Keeps the step-5a constructor source-compatible for callers that do not use step 6 yet. */
+    public Step5Finding(int recordId, MatchType matchType, String mark, String serial, String owner,
+                        List<Integer> classes, String status, LocalDate dataDate, double markSimilarity,
+                        double goodsRelatedness, double score, String level, String reason) {
+        this(recordId, matchType, mark, serial, owner, classes, status, dataDate, markSimilarity,
+                goodsRelatedness, score, level, reason, false);
     }
 
     public boolean noteOnly() {

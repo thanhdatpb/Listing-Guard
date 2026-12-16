@@ -1,0 +1,222 @@
+package com.thanhdatpb.listingguard.trademark.scoring;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * US professional teams from {@code us-sports-teams.v1.json}.
+ *
+ * <p>A full team name contains its city, so it is already team context and escalates. A nickname
+ * alone is only a weak signal: a distinctive nickname is {@code Nên xem}, while a nickname that is
+ * an ordinary English word is left to the ordinary-word rules unless the same field also contains
+ * a team cue (city, league/sport, cheer slogan, or a colour near the nickname). This keeps "Wild"
+ * in "stay wild" and "City" in "New York City" from becoming sports findings.</p>
+ */
+public final class SportsTeams {
+
+    public static final String RESOURCE = "/matching/us-sports-teams.v1.json";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int COLOUR_WINDOW = 4;
+
+    private static final List<String> CHEER_CUES = List.of(
+            "nation", "who dey", "gameday", "game day", "lets go", "let s go", "go team",
+            "superfan", "super fan", "dynasty", "champions", "championship", "playoffs", "playoff");
+
+    private static final Set<String> COLOURS = Set.of(
+            "red", "blue", "green", "black", "gold", "purple", "orange", "silver", "white",
+            "teal", "navy", "yellow", "crimson", "maroon", "aqua", "turquoise", "pink",
+            "brown", "gray", "grey", "burgundy", "scarlet", "royal");
+
+    private final TextNormalizer normalizer;
+    private final List<Team> teams;
+    private final Map<String, List<Team>> byMark;
+    private final Map<String, List<List<String>>> sportCues;
+
+    public record Team(String league, String fullName, String city, String nickname,
+                       boolean nicknameIsCommonWord, List<String> fullNameTokens,
+                       List<String> nicknameTokens, List<String> cityTokens) {
+        public Team {
+            fullNameTokens = List.copyOf(fullNameTokens);
+            nicknameTokens = List.copyOf(nicknameTokens);
+            cityTokens = List.copyOf(cityTokens);
+        }
+    }
+
+    /** One team occurrence in a field; {@code cue} is true when the field also has team context. */
+    public record TeamMatch(Team team, int start, int endExclusive, boolean fullName,
+                            boolean cue, String cueText) {
+    }
+
+    private SportsTeams(TextNormalizer normalizer, List<Team> teams,
+                        Map<String, List<Team>> byMark, Map<String, List<List<String>>> sportCues) {
+        this.normalizer = normalizer;
+        this.teams = List.copyOf(teams);
+        this.byMark = Map.copyOf(byMark);
+        this.sportCues = Map.copyOf(sportCues);
+    }
+
+    public static SportsTeams shipped(TextNormalizer normalizer) {
+        try (InputStream in = SportsTeams.class.getResourceAsStream(RESOURCE)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing sports-team resource: " + RESOURCE);
+            }
+            return parse(new String(in.readAllBytes(), StandardCharsets.UTF_8), normalizer);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + RESOURCE, e);
+        }
+    }
+
+    public static SportsTeams parse(String jsonText, TextNormalizer normalizer) {
+        try {
+            JsonNode root = JSON.readTree(jsonText);
+            List<Team> teams = new ArrayList<>();
+            Map<String, List<Team>> byMark = new LinkedHashMap<>();
+            for (JsonNode node : root.path("teams")) {
+                String league = node.path("league").asText("");
+                String fullName = node.path("full_name").asText("");
+                String city = node.path("city").isNull() ? "" : node.path("city").asText("");
+                String nickname = node.path("nickname").asText("");
+                if (fullName.isBlank() || nickname.isBlank()) {
+                    continue;
+                }
+                Team team = new Team(league, fullName, city, nickname,
+                        node.path("nickname_is_common_word").asBoolean(false),
+                        normalizer.tokenTexts(fullName), normalizer.tokenTexts(nickname),
+                        normalizer.tokenTexts(city));
+                teams.add(team);
+                index(byMark, normalizer.normalizeMark(fullName), team);
+                index(byMark, normalizer.normalizeMark(nickname), team);
+                String singularNickname = team.nicknameTokens().stream()
+                        .map(Step6Lexicons::singular)
+                        .reduce((left, right) -> left + " " + right)
+                        .orElse("");
+                if (!singularNickname.isBlank()
+                        && !singularNickname.equals(normalizer.normalizeMark(nickname))) {
+                    index(byMark, singularNickname, team);
+                }
+            }
+            if (teams.isEmpty()) {
+                throw new IllegalArgumentException("sports-team resource has no teams");
+            }
+            teams.sort(Comparator.comparing(Team::fullName));
+            return new SportsTeams(normalizer, teams, byMark, parseSportCues(normalizer));
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalArgumentException("Invalid sports-team resource", e);
+        }
+    }
+
+    /** Teams whose full name or nickname is exactly the normalized mark. */
+    public List<Team> forMark(String normalizedMark) {
+        return byMark.getOrDefault(normalizedMark, List.of());
+    }
+
+    /** All team occurrences in one field, at most one per team, sorted by position. */
+    public List<TeamMatch> find(List<String> tokens) {
+        List<TeamMatch> matches = new ArrayList<>();
+        for (Team team : teams) {
+            Optional<Step6Lexicons.Span> full = Step6Lexicons.findPhrase(tokens, team.fullNameTokens(), -1, -1);
+            if (full.isPresent()) {
+                matches.add(new TeamMatch(team, full.get().start(), full.get().endExclusive(),
+                        true, true, "city"));
+                continue;
+            }
+            Optional<Step6Lexicons.Span> nickname = Step6Lexicons.findPhrase(tokens, team.nicknameTokens(), -1, -1);
+            if (nickname.isEmpty()) {
+                continue;
+            }
+            Step6Lexicons.Span span = nickname.get();
+            Optional<String> cue = cue(team, tokens, span.start(), span.endExclusive());
+            if (cue.isPresent()) {
+                matches.add(new TeamMatch(team, span.start(), span.endExclusive(), false, true, cue.get()));
+            } else if (!team.nicknameIsCommonWord()) {
+                matches.add(new TeamMatch(team, span.start(), span.endExclusive(), false, false, ""));
+            }
+        }
+        matches.sort(Comparator.comparingInt(TeamMatch::start)
+                .thenComparing(match -> !match.fullName()));
+        return matches;
+    }
+
+    /** The team cue in the same field, if any: city, sport, cheer slogan or a nearby colour. */
+    public Optional<String> cueFor(Team team, List<String> tokens, int start, int endExclusive) {
+        return cue(team, tokens, start, endExclusive);
+    }
+
+    private Optional<String> cue(Team team, List<String> tokens, int start, int endExclusive) {
+        if (!team.cityTokens().isEmpty()
+                && Step6Lexicons.findPhrase(tokens, team.cityTokens(), start, endExclusive).isPresent()) {
+            return Optional.of("city");
+        }
+        for (List<String> sport : sportCues.getOrDefault(team.league(), List.of())) {
+            if (Step6Lexicons.findPhrase(tokens, sport, start, endExclusive).isPresent()) {
+                return Optional.of("sport");
+            }
+        }
+        for (String cheer : CHEER_CUES) {
+            List<String> cue = normalizer.tokenTexts(cheer);
+            if (!cue.isEmpty() && Step6Lexicons.findPhrase(tokens, cue, start, endExclusive).isPresent()) {
+                return Optional.of("cheer");
+            }
+        }
+        int from = Math.max(0, start - COLOUR_WINDOW);
+        int to = Math.min(tokens.size(), endExclusive + COLOUR_WINDOW);
+        Set<String> nearbyColours = new java.util.LinkedHashSet<>();
+        for (int i = from; i < to; i++) {
+            if (i >= start && i < endExclusive) {
+                continue;
+            }
+            if (COLOURS.contains(tokens.get(i))) {
+                nearbyColours.add(tokens.get(i));
+            }
+        }
+        // A single colour is too weak ("Black Panthers" is not the Carolina Panthers). Team
+        // colours are normally named in pairs ("black and gold", "purple and gold").
+        if (nearbyColours.size() >= 2) {
+            return Optional.of("colour");
+        }
+        return Optional.empty();
+    }
+
+    private static void index(Map<String, List<Team>> byMark, String mark, Team team) {
+        if (mark.isBlank()) {
+            return;
+        }
+        byMark.computeIfAbsent(mark, key -> new ArrayList<>()).add(team);
+    }
+
+    private static Map<String, List<List<String>>> parseSportCues(TextNormalizer normalizer) {
+        Map<String, List<List<String>>> cues = new LinkedHashMap<>();
+        cues.put("NFL", cueLists(normalizer, "football", "nfl", "gridiron"));
+        cues.put("NBA", cueLists(normalizer, "basketball", "nba", "hoops"));
+        cues.put("WNBA", cueLists(normalizer, "basketball", "wnba", "hoops"));
+        cues.put("MLB", cueLists(normalizer, "baseball", "mlb"));
+        cues.put("NHL", cueLists(normalizer, "hockey", "nhl", "ice hockey"));
+        cues.put("MLS", cueLists(normalizer, "soccer", "mls"));
+        cues.put("NWSL", cueLists(normalizer, "soccer", "nwsl"));
+        return cues;
+    }
+
+    private static List<List<String>> cueLists(TextNormalizer normalizer, String... values) {
+        List<List<String>> cues = new ArrayList<>();
+        for (String value : values) {
+            List<String> tokens = normalizer.tokenTexts(value);
+            if (!tokens.isEmpty()) {
+                cues.add(List.copyOf(tokens));
+            }
+        }
+        return List.copyOf(cues);
+    }
+
+}

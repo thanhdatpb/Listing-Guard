@@ -1,0 +1,276 @@
+package com.thanhdatpb.listingguard.trademark.scoring;
+
+import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
+import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Step 5b: weak-mark rules W1-W7, step-6 context lexicons, sports teams and event terms.
+ *
+ * <p>The core scorer remains responsible for retrieval and R1-R6. This extension only changes the
+ * level, the lookup flag and the Vietnamese note after a match has already been verified. The
+ * order is deliberate:</p>
+ *
+ * <ol>
+ *   <li>W5 (Supplemental) and W3 (exact phrase of a live class-25/merch mark) set a floor.</li>
+ *   <li>A step-6 lexicon entry with an owner cue wins; an ordinary cue clears unless the entry is
+ *       {@code famous_in_apparel} and the product is apparel; no cue is {@code Nên xem} + lookup.</li>
+ *   <li>A sports-team record is escalated only by a team cue; a distinctive nickname alone is
+ *       {@code Nên xem}.</li>
+ *   <li>Otherwise W2 handles a single common English word; W7 keeps a famous mark at least
+ *       {@code Nên xem}.</li>
+ *   <li>W6 adds a crowdedness note only; it never changes the level.</li>
+ * </ol>
+ *
+ * <p>W1 and W4 are enforced before this class: {@link MatchScore#comparePhrase} and
+ * {@link com.thanhdatpb.listingguard.trademark.match.PhraseMatcher} require the whole phrase and
+ * never count a disclaimed token on its own. A DEAD record is note-only and is never raised here.</p>
+ */
+public final class Step5bExtension implements Step5Extension {
+
+    /** The frozen data date of the package-B resources; makes W2/W3 date tests deterministic. */
+    public static final LocalDate AS_OF = LocalDate.of(2026, 12, 16);
+
+    private static final Set<String> APPAREL = Set.of(
+            "t shirt", "tshirt", "tee", "shirt", "hoodie", "jacket", "sweatshirt", "tank top",
+            "crewneck", "pullover", "socks", "cap", "hat", "apparel", "clothing", "sneakers",
+            "shoes", "tracksuit");
+
+    private static final int TEAM_FINDING_BASE = -10_000;
+    private static final int EVENT_FINDING_BASE = -20_000;
+
+    private final TextNormalizer normalizer;
+    private final Step6Lexicons lexicons;
+    private final SportsTeams teams;
+    private final EventTerms events;
+    private final UsptoStatusCodes statusCodes;
+    private final Map<String, Integer> crowdedness;
+    private final LocalDate asOf;
+
+    public Step5bExtension(TextNormalizer normalizer) {
+        this(normalizer, List.of(), AS_OF);
+    }
+
+    public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records) {
+        this(normalizer, records, AS_OF);
+    }
+
+    public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records, LocalDate asOf) {
+        this.normalizer = normalizer;
+        this.lexicons = Step6Lexicons.shipped(normalizer);
+        this.teams = SportsTeams.shipped(normalizer);
+        this.events = EventTerms.shipped(normalizer);
+        this.statusCodes = new UsptoStatusCodes();
+        this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
+        this.asOf = asOf;
+    }
+
+    @Override
+    public Step5Decision decide(Step5MatchContext context) {
+        if (context.dead()) {
+            return Step5Decision.unchanged(Step5Level.OK);
+        }
+
+        TrademarkRecord record = context.record();
+        List<String> tokens = context.listingTokens();
+        int start = context.matchStart();
+        int end = context.matchEndExclusive();
+        List<String> markTokens = normalizer.tokenTexts(record.mark());
+        String markKey = String.join(" ", markTokens);
+        Step5Level level = context.currentLevel();
+        boolean lookup = false;
+        List<String> notes = new ArrayList<>();
+
+        boolean exactOrPhrase = context.markScore().matchType() == MatchType.EXACT
+                || context.markScore().matchType() == MatchType.PHRASE;
+        boolean live = context.status() == UsptoStatusCodes.Status.LIVE;
+        boolean class25OrMerch = record.niceClasses().contains(25)
+                || context.goodsRule() == GoodsRelatedness.Rule.R4_MERCH_GROUP;
+
+        // W5: keep the match, add the narrow-scope note, never below Nên xem for an exact phrase.
+        if (record.register() == MarkRegister.SUPPLEMENTAL) {
+            notes.add("Đăng ký phụ, phạm vi hẹp.");
+            if (live && exactOrPhrase) {
+                level = atLeast(level, Step5Level.REVIEW);
+            }
+        }
+
+        // W3: an exact phrase of a live class-25/merch mark is at least Nên xem. A recent standard-
+        // character phrase filing is the kind used for takedowns, so it is Cần sửa ngay.
+        if (live && exactOrPhrase && markTokens.size() > 1 && class25OrMerch) {
+            level = atLeast(level, Step5Level.REVIEW);
+            if (recentClass25(record) && standardCharacters(record)) {
+                level = Step5Level.FIX_NOW;
+                notes.add("Nhãn hiệu dạng chữ chuẩn, nộp đơn trong 24 tháng gần đây.");
+            }
+        }
+
+        Step6Lexicons.Entry entry = lexicons.entry(markKey).orElse(null);
+        List<SportsTeams.Team> teamMatches = teams.forMark(markKey);
+
+        if (entry != null) {
+            Optional<String> ownerCue = lexicons.ownerCue(entry, tokens, start, end);
+            Optional<String> ordinaryCue = lexicons.ordinaryCue(entry, tokens, start, end);
+            if (ownerCue.isPresent()) {
+                boolean famous = entry.famousMark() || context.famous();
+                level = famous ? Step5Level.FIX_NOW : Step5Level.REVIEW;
+                lookup = !famous;
+                notes.add(famous
+                        ? "Ngữ cảnh nhắc tới chủ sở hữu/nhãn hiệu nổi bật."
+                        : "Ngữ cảnh nhắc tới chủ sở hữu; cần kiểm tra đăng ký.");
+            } else if (ordinaryCue.isPresent()) {
+                if (entry.famousInApparel() && isApparel(context.productType())) {
+                    level = Step5Level.REVIEW;
+                    lookup = true;
+                    notes.add("Nhãn hiệu nổi bật trong ngành may mặc; không bỏ qua theo nghĩa thường.");
+                } else {
+                    level = Step5Level.OK;
+                    lookup = false;
+                    notes.add("Ngữ cảnh dùng theo nghĩa thường.");
+                }
+            } else if (context.famous()) {
+                level = atLeast(level, Step5Level.REVIEW);
+                lookup = level != Step5Level.FIX_NOW;
+                notes.add("Nhãn hiệu nổi bật đứng một mình.");
+            } else {
+                level = Step5Level.REVIEW;
+                lookup = true;
+                notes.add("Không có tín hiệu nghĩa thường hay chủ sở hữu; cần kiểm tra.");
+            }
+        } else if (!teamMatches.isEmpty()) {
+            boolean cue = false;
+            for (SportsTeams.Team team : teamMatches) {
+                if (teams.cueFor(team, tokens, start, end).isPresent()) {
+                    cue = true;
+                    break;
+                }
+            }
+            if (cue) {
+                level = Step5Level.FIX_NOW;
+                lookup = false;
+                notes.add("Ngữ cảnh đội thể thao.");
+            } else {
+                level = Step5Level.REVIEW;
+                lookup = true;
+                notes.add("Tên đội đứng một mình; cần kiểm tra.");
+            }
+        } else if (markTokens.size() == 1 && !context.famous()
+                && CommonWordFilter.shipped().isCommonWord(markTokens.get(0))) {
+            if (recentClass25(record)) {
+                level = Step5Level.REVIEW;
+                lookup = true;
+                notes.add("Từ thông dụng nhưng có đơn mới trong nhóm 25.");
+            } else {
+                level = Step5Level.OK;
+                lookup = false;
+                notes.add("Từ thông dụng, chưa có dấu hiệu chủ sở hữu.");
+            }
+        } else if (context.famous()) {
+            level = atLeast(level, Step5Level.REVIEW);
+            lookup = level != Step5Level.FIX_NOW;
+        }
+
+        int crowded = crowdedness(markKey);
+        if (crowded >= 2) {
+            notes.add("Từ thông dụng: " + crowded + " nhãn hiệu đang sống trong nhóm 25 có từ này.");
+        }
+        return Step5Decision.of(level, lookup, String.join(" ", notes));
+    }
+
+    @Override
+    public List<Step5Finding> additionalFindings(List<String> listingTokens, String productType) {
+        List<String> tokens = List.copyOf(listingTokens == null ? List.of() : listingTokens);
+        List<Step5Finding> findings = new ArrayList<>();
+        int index = 0;
+        for (SportsTeams.TeamMatch match : teams.find(tokens)) {
+            findings.add(teamFinding(match, index++));
+        }
+        for (EventTerms.EventMatch match : events.find(tokens)) {
+            findings.add(eventFinding(match, index++));
+        }
+        return List.copyOf(findings);
+    }
+
+    private Step5Finding teamFinding(SportsTeams.TeamMatch match, int index) {
+        SportsTeams.Team team = match.team();
+        boolean strong = match.fullName() || match.cue();
+        Step5Level level = strong ? Step5Level.FIX_NOW : Step5Level.REVIEW;
+        boolean lookup = level != Step5Level.FIX_NOW;
+        String reason = "Tên đội '" + team.fullName() + "' (" + team.league() + ") xuất hiện"
+                + (match.cue() ? " cùng tín hiệu đội thể thao" : " đứng một mình")
+                + "; cần kiểm tra.";
+        return new Step5Finding(TEAM_FINDING_BASE - index, MatchType.EXACT, team.fullName(),
+                "TEAM:" + team.fullName(), team.league(), List.of(), "LIVE", asOf,
+                1.0, 1.0, 1.0, level.vietnamese(), reason, lookup);
+    }
+
+    private Step5Finding eventFinding(EventTerms.EventMatch match, int index) {
+        EventTerms.Term term = match.term();
+        String reason = "Cụm từ sự kiện '" + term.term() + "' thuộc '" + term.event()
+                + "'; cần kiểm tra quyền sử dụng.";
+        return new Step5Finding(EVENT_FINDING_BASE - index, MatchType.EXACT, term.term(),
+                "EVENT:" + term.event(), term.owner(), List.of(), "LIVE", asOf,
+                1.0, 1.0, 1.0, match.level().vietnamese(), reason, term.needsLookup());
+    }
+
+    private boolean recentClass25(TrademarkRecord record) {
+        return record.filingDate() != null && record.niceClasses().contains(25)
+                && !record.filingDate().isBefore(asOf.minusMonths(24));
+    }
+
+    private static boolean standardCharacters(TrademarkRecord record) {
+        return record.drawingCode() != null && record.drawingCode() == 0;
+    }
+
+    private static boolean isApparel(String productType) {
+        if (productType == null) {
+            return false;
+        }
+        String key = productType.toLowerCase(Locale.ROOT).replace('-', ' ')
+                .replaceAll("\\s+", " ").strip();
+        return APPAREL.contains(key);
+    }
+
+    private static Step5Level atLeast(Step5Level current, Step5Level floor) {
+        return current.ordinal() <= floor.ordinal() ? current : floor;
+    }
+
+    private static Map<String, Integer> buildCrowdedness(TextNormalizer normalizer,
+                                                         UsptoStatusCodes statusCodes,
+                                                         Collection<TrademarkRecord> records) {
+        Map<String, Integer> counts = new HashMap<>();
+        if (records == null) {
+            return Map.of();
+        }
+        for (TrademarkRecord record : records) {
+            if (statusCodes.status(record.statusCode()) != UsptoStatusCodes.Status.LIVE
+                    || !record.niceClasses().contains(25)) {
+                continue;
+            }
+            Set<String> tokens = new LinkedHashSet<>(normalizer.tokenTexts(record.mark()));
+            for (String token : tokens) {
+                counts.merge(token, 1, Integer::sum);
+            }
+        }
+        return Map.copyOf(counts);
+    }
+
+    private int crowdedness(String markKey) {
+        int best = 0;
+        for (String token : markKey.split(" ")) {
+            best = Math.max(best, crowdedness.getOrDefault(token, 0));
+        }
+        return best;
+    }
+}
