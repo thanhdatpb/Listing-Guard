@@ -35,6 +35,15 @@ class CommonWordFilterTest {
     }
 
     @Test
+    void weakMarkRulesCanStillSeeTheUnderlyingScowlWord() {
+        for (String word : List.of("dove", "shell", "coach", "target", "apple", "polo", "mustang")) {
+            assertThat(FILTER.isScowlWord(word)).as(word).isTrue();
+            assertThat(FILTER.isCommonWord(word)).as(word).isFalse();
+        }
+        assertThat(FILTER.isScowlWord("everest")).isFalse();
+    }
+
+    @Test
     void slangIsAdded() {
         for (String word : List.of("bruh", "sus", "yall", "lowkey", "rizz")) {
             assertThat(FILTER.isCommonWord(word)).as(word).isTrue();

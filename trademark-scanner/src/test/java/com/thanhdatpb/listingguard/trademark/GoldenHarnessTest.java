@@ -9,6 +9,9 @@ import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
+import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -86,7 +89,8 @@ class GoldenHarnessTest {
         }
     }
 
-    private record Outcome(Listing listing, String actual, String newActual, List<Step5Finding> newFindings) {
+    private record Outcome(Listing listing, String actual, String newActual, List<Step5Finding> newFindings,
+                           String productionActual, List<Step5Finding> productionFindings) {
     }
 
     private record MustCatchStats(Map<String, Integer> totalByCase, Map<String, Integer> oldPassByCase,
@@ -197,15 +201,19 @@ class GoldenHarnessTest {
 
         TrademarkScanner scanner = brandRegister();
         Step5Scorer newScorer = shadowScorer();
+        Step5Scorer productionScorer = productionEquivalentScorer();
 
         // Aggregate counters across all sets
         long totalNow = 0, totalOk = 0;
         long hitNow = 0, fpOk = 0;
-        Map<String, CaseMetrics> metricsByCase = new TreeMap<>();
+        Map<String, CaseMetrics> fixtureMetricsByCase = new TreeMap<>();
+        Map<String, CaseMetrics> productionMetricsByCase = new TreeMap<>();
         Set<String> allOldPassNewFails = new LinkedHashSet<>();
+        List<Outcome> allOutcomes = new ArrayList<>();
 
         for (Map.Entry<String, List<Listing>> entry : all.entrySet()) {
-            List<Outcome> outcomes = scan(scanner, newScorer, entry.getValue());
+            List<Outcome> outcomes = scan(scanner, newScorer, productionScorer, entry.getValue());
+            allOutcomes.addAll(outcomes);
 
             for (Outcome o : outcomes) {
                 if (o.actual().equals(o.listing().expected()) && !o.newActual().equals(o.listing().expected())) {
@@ -219,17 +227,27 @@ class GoldenHarnessTest {
                     totalOk++;
                     if (!o.actual().equals(OK)) fpOk++;
                 }
-                metricsByCase.compute(o.listing().caseType(), (ignored, metrics) ->
+                fixtureMetricsByCase.compute(o.listing().caseType(), (ignored, metrics) ->
                         (metrics == null ? new CaseMetrics(0, 0, 0, 0, 0, 0) : metrics)
                                 .add(o.listing(), o.actual(), o.newActual()));
+                productionMetricsByCase.compute(o.listing().caseType(), (ignored, metrics) ->
+                        (metrics == null ? new CaseMetrics(0, 0, 0, 0, 0, 0) : metrics)
+                                .add(o.listing(), o.actual(), o.productionActual()));
             }
         }
 
         double recallNow = totalNow > 0 ? 100.0 * hitNow / totalNow : 0;
         double fpRateOk = totalOk > 0 ? 100.0 * fpOk / totalOk : 0;
+        double fixtureRecallNow = recall(fixtureMetricsByCase);
+        double fixtureFpRateOk = falsePositiveRate(fixtureMetricsByCase);
+        double productionRecallNow = recall(productionMetricsByCase);
+        double productionFpRateOk = falsePositiveRate(productionMetricsByCase);
 
-        System.out.printf("[GOLDEN GATE] recall(Cần sửa ngay)=%.1f%% (baseline %.1f%%), FP rate(Ổn)=%.1f%% (baseline %.1f%%)%n",
-                recallNow, BASELINE_RECALL_NOW, fpRateOk, BASELINE_FP_RATE_OK);
+        System.out.printf("[GOLDEN GATE] old recall(Cần sửa ngay)=%.1f%% (baseline %.1f%%), "
+                        + "old FP rate(Ổn)=%.1f%% (baseline %.1f%%); production-equivalent new recall=%.1f%%, "
+                        + "FP rate=%.1f%%; fixture new recall=%.1f%%, FP rate=%.1f%%%n",
+                recallNow, BASELINE_RECALL_NOW, fpRateOk, BASELINE_FP_RATE_OK,
+                productionRecallNow, productionFpRateOk, fixtureRecallNow, fixtureFpRateOk);
         if (!allOldPassNewFails.isEmpty()) {
             System.out.println("LAYER 2 OLD PASS / NEW FAIL: " + String.join("; ", allOldPassNewFails));
         }
@@ -245,35 +263,106 @@ class GoldenHarnessTest {
 
         Set<String> knownGaps = readJsonl(KNOWN_GAPS).stream()
                 .map(node -> node.path("id").asText()).collect(Collectors.toCollection(LinkedHashSet::new));
-        MustCatchStats mustCatch = mustCatchStats(scanner, newScorer, knownGaps);
-        System.out.println("\n=== LAYER 2 SHADOW BY CASE_TYPE ===");
-        System.out.println("case_type | recall Cần sửa ngay old | new | FP Ổn old | new | must-catch old/new | known-gaps");
-        metricsByCase.forEach((caseType, metrics) -> System.out.printf("%s | %s | %s | %s | %s | %d/%d | %d%n",
-                caseType, metrics.oldRecall(), metrics.newRecall(), metrics.oldFpRate(), metrics.newFpRate(),
-                mustCatch.oldPassByCase().getOrDefault(caseType, 0),
-                mustCatch.newPassByCase().getOrDefault(caseType, 0),
-                mustCatch.knownGapByCase().getOrDefault(caseType, 0)));
-        double newRecallNow = metricsByCase.values().stream().mapToLong(CaseMetrics::newHitNow).sum()
-                * 100.0 / Math.max(1, metricsByCase.values().stream().mapToLong(CaseMetrics::totalNow).sum());
-        double newFpRateOk = metricsByCase.values().stream().mapToLong(CaseMetrics::newFalsePositives).sum()
-                * 100.0 / Math.max(1, metricsByCase.values().stream().mapToLong(CaseMetrics::totalOk).sum());
-        System.out.printf("aggregate | %.1f%% | %.1f%% | %.1f%% | %.1f%% | %d/%d | %d%n",
-                recallNow, newRecallNow, fpRateOk, newFpRateOk,
-                mustCatch.oldPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
-                mustCatch.newPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
-                mustCatch.knownGapByCase().values().stream().mapToInt(Integer::intValue).sum());
+        MustCatchStats fixtureMustCatch = mustCatchStats(scanner, newScorer, knownGaps);
+        MustCatchStats productionMustCatch = mustCatchStats(scanner, productionScorer, knownGaps);
+        printShadowTable("PRODUCTION-EQUIVALENT (headline)", productionMetricsByCase, productionMustCatch);
+        printShadowTable("FIXTURE (circular diagnostic)", fixtureMetricsByCase, fixtureMustCatch);
+        printGenericWordTrapFalsePositives(allOutcomes);
 
-        if (!mustCatch.oldPassingGaps().isEmpty()) {
+        if (!fixtureMustCatch.oldPassingGaps().isEmpty()) {
             fail("The following old known-gap ids now pass - they must be removed from known-gaps.jsonl: "
-                    + String.join(", ", mustCatch.oldPassingGaps()));
+                    + String.join(", ", fixtureMustCatch.oldPassingGaps()));
         }
-        if (!mustCatch.newPassingGaps().isEmpty()) {
+        if (!fixtureMustCatch.newPassingGaps().isEmpty()) {
             fail("The following new-scorer known-gap ids now pass - remove them from known-gaps.jsonl: "
-                    + String.join(", ", mustCatch.newPassingGaps()));
+                    + String.join(", ", fixtureMustCatch.newPassingGaps()));
         }
 
         // Write report for review
-        writeGoldenReport(recallNow, fpRateOk, newRecallNow, newFpRateOk);
+        writeGoldenReport(recallNow, fpRateOk, productionRecallNow, productionFpRateOk,
+                fixtureRecallNow, fixtureFpRateOk);
+    }
+
+    private double recall(Map<String, CaseMetrics> metricsByCase) {
+        long hits = metricsByCase.values().stream().mapToLong(CaseMetrics::newHitNow).sum();
+        long total = metricsByCase.values().stream().mapToLong(CaseMetrics::totalNow).sum();
+        return total == 0 ? 0 : 100.0 * hits / total;
+    }
+
+    private double falsePositiveRate(Map<String, CaseMetrics> metricsByCase) {
+        long falsePositives = metricsByCase.values().stream().mapToLong(CaseMetrics::newFalsePositives).sum();
+        long total = metricsByCase.values().stream().mapToLong(CaseMetrics::totalOk).sum();
+        return total == 0 ? 0 : 100.0 * falsePositives / total;
+    }
+
+    private void printShadowTable(String label, Map<String, CaseMetrics> metricsByCase, MustCatchStats mustCatch) {
+        System.out.println("\n=== LAYER 2 SHADOW: " + label + " ===");
+        System.out.println("case_type | recall Cần sửa ngay old | new | FP Ổn old | new | must-catch old/new | known-gaps");
+        metricsByCase.forEach((caseType, metrics) -> System.out.printf("%s | %s | %s | %s | %s | %d/%d | %d%n",
+                caseType.isBlank() ? "(blank)" : caseType,
+                metrics.oldRecall(), metrics.newRecall(), metrics.oldFpRate(), metrics.newFpRate(),
+                mustCatch.oldPassByCase().getOrDefault(caseType, 0),
+                mustCatch.newPassByCase().getOrDefault(caseType, 0),
+                mustCatch.knownGapByCase().getOrDefault(caseType, 0)));
+        System.out.printf("aggregate | %.1f%% | %.1f%% | %.1f%% | %.1f%% | %d/%d | %d%n",
+                recallOld(metricsByCase), recall(metricsByCase),
+                falsePositiveRateOld(metricsByCase), falsePositiveRate(metricsByCase),
+                mustCatch.oldPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
+                mustCatch.newPassByCase().values().stream().mapToInt(Integer::intValue).sum(),
+                mustCatch.knownGapByCase().values().stream().mapToInt(Integer::intValue).sum());
+    }
+
+    private double recallOld(Map<String, CaseMetrics> metricsByCase) {
+        long hits = metricsByCase.values().stream().mapToLong(CaseMetrics::oldHitNow).sum();
+        long total = metricsByCase.values().stream().mapToLong(CaseMetrics::totalNow).sum();
+        return total == 0 ? 0 : 100.0 * hits / total;
+    }
+
+    private double falsePositiveRateOld(Map<String, CaseMetrics> metricsByCase) {
+        long falsePositives = metricsByCase.values().stream().mapToLong(CaseMetrics::oldFalsePositives).sum();
+        long total = metricsByCase.values().stream().mapToLong(CaseMetrics::totalOk).sum();
+        return total == 0 ? 0 : 100.0 * falsePositives / total;
+    }
+
+    private void printGenericWordTrapFalsePositives(List<Outcome> outcomes) {
+        System.out.println("\n=== GENERIC_WORD_TRAP PRODUCTION-EQUIVALENT FALSE POSITIVES ===");
+        System.out.println("id | mark matched | rule path | level");
+        int rows = 0;
+        for (Outcome outcome : outcomes) {
+            Listing listing = outcome.listing();
+            if (!"generic_word_trap".equals(listing.caseType()) || !OK.equals(listing.expected())
+                    || OK.equals(outcome.productionActual())) {
+                continue;
+            }
+            rows++;
+            List<Step5Finding> offenders = outcome.productionFindings().stream()
+                    .filter(finding -> !OK.equals(finding.level()))
+                    .toList();
+            if (offenders.isEmpty()) {
+                System.out.printf("%s | (no finding) | aggregate level | %s%n",
+                        listing.id(), outcome.productionActual());
+            } else {
+                for (Step5Finding finding : offenders) {
+                    System.out.printf("%s | %s | %s | %s%n", listing.id(), finding.mark(),
+                            rulePath(finding), finding.level());
+                }
+            }
+        }
+        System.out.println("Rows: " + rows);
+    }
+
+    private String rulePath(Step5Finding finding) {
+        String reason = finding.reason();
+        if (reason.contains("Từ thông dụng")) return "W3_SCOWL_COMMON_WORD";
+        if (reason.contains("nghĩa thường")) return "STEP6_ORDINARY_CUE";
+        if (reason.contains("chủ sở hữu")) return "STEP6_OWNER_CUE";
+        if (reason.contains("nổi bật")) return "R3_FAMOUS_MARK/W7";
+        if (reason.contains("trùng nhóm hàng")) return "R1_SAME_CLASS";
+        if (reason.contains("nêu sản phẩm")) return "R2_GOODS_TEXT";
+        if (reason.contains("nhóm hàng POD")) return "R4_MERCH_GROUP";
+        if (reason.contains("Dịch vụ nhóm 35")) return "R5_CLASS_35_FEATURING";
+        if (reason.contains("không trùng nhóm hàng")) return "R6_DEFAULT";
+        return "CORE_" + finding.matchType().name();
     }
 
     @Test
@@ -380,13 +469,16 @@ class GoldenHarnessTest {
         };
     }
 
-    private List<Outcome> scan(TrademarkScanner scanner, Step5Scorer newScorer, List<Listing> listings) {
+    private List<Outcome> scan(TrademarkScanner scanner, Step5Scorer newScorer,
+                               Step5Scorer productionScorer, List<Listing> listings) {
         return listings.parallelStream().map(listing -> {
             TrademarkResult result = scanner.scan(listing.input());
             assertThat(result.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
             String actual = levelOf(result);
             List<Step5Finding> newFindings = scoreListing(newScorer, listing);
-            return new Outcome(listing, actual, newScorer.overallLevel(newFindings).vietnamese(), newFindings);
+            List<Step5Finding> productionFindings = scoreListing(productionScorer, listing);
+            return new Outcome(listing, actual, newScorer.overallLevel(newFindings).vietnamese(), newFindings,
+                    productionScorer.overallLevel(productionFindings).vietnamese(), productionFindings);
         }).toList();
     }
 
@@ -439,6 +531,18 @@ class GoldenHarnessTest {
     }
 
     private Step5Scorer shadowScorer() throws IOException {
+        return shadowScorer(true);
+    }
+
+    /**
+     * The API migration adds the famous_entity schema but ships no populated Wikidata bundle, and
+     * no song catalog ships in the repository. False therefore models production with EMPTY lookups.
+     */
+    private Step5Scorer productionEquivalentScorer() throws IOException {
+        return shadowScorer(false);
+    }
+
+    private Step5Scorer shadowScorer(boolean fixtureSignals) throws IOException {
         FuzzyTrademarkIndex.Builder indexBuilder = new FuzzyTrademarkIndex.Builder();
         List<TrademarkRecord> records = new ArrayList<>();
         Set<String> famousPhrases = Set.of("star wars", "harry potter", "mickey mouse", "minnie mouse",
@@ -469,10 +573,77 @@ class GoldenHarnessTest {
                     "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), false));
             recordId++;
         }
-        FamousEntityLookup famousLookup = shadowFamousLookup(famousMarks);
+        FamousEntityLookup famousLookup = fixtureSignals ? shadowFamousLookup(famousMarks) : FamousEntityLookup.EMPTY;
+        SongLyricLookup songLookup = fixtureSignals ? shadowLyricLookup() : SongLyricLookup.EMPTY;
+        Step5bExtension extension = new Step5bExtension(normalizer, records, Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, famousLookup, songLookup);
         return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer),
                 new GoodsRelatedness(), new UsptoStatusCodes(),
-                List.of(new Step5bExtension(normalizer, records)), famousLookup);
+                List.of(extension), famousLookup);
+    }
+
+    /**
+     * No lyric database exists in this repository (ADR-095 extension point only). This is a small
+     * synthetic song list for the shadow run, mirroring the golden set's quote_lyric fixtures.
+     */
+    private SongLyricLookup shadowLyricLookup() {
+        Map<String, List<SongLyricEntry>> index = new LinkedHashMap<>();
+        Object[][] titles = {
+                {"Born in the USA", "Bruce Springsteen"}, {"Walking on sunshine", "Katrina and the Waves"},
+                {"Girls just want to have fun", "Cyndi Lauper"}, {"Eye of the tiger", "Survivor"},
+                {"Take on me", "a-ha"}, {"Do not worry be happy", "Bobby McFerrin"},
+                {"Every breath you take", "The Police"}, {"Livin on a prayer", "Bon Jovi"},
+                {"Sweet child o mine", "Guns N' Roses"}, {"I wanna dance with somebody", "Whitney Houston"},
+                {"Careless whisper", "George Michael"}, {"Rolling in the deep", "Adele"},
+                {"Thriller night", "Michael Jackson"}, {"What a wonderful world", "Louis Armstrong"},
+                {"Hello is it me you are looking for", "Lionel Richie"}, {"Oops I did it again", "Britney Spears"},
+                {"Stairway to heaven", "Led Zeppelin"}, {"Smells like teen spirit", "Nirvana"},
+        };
+        for (Object[] title : titles) {
+            addLyric(index, (String) title[0], (String) title[1], SongLyricEntry.Kind.TITLE, (String) title[0]);
+        }
+        Object[][] lines = {
+                {"Shape of You", "Ed Sheeran", "Shape of you, I am in love with the shape of you"},
+                {"Bohemian Rhapsody", "Queen", "Bohemian rhapsody, is this the real life"},
+                {"Bohemian Rhapsody", "Queen", "Mama, just killed a man"},
+                {"Here Comes the Sun", "The Beatles", "Here comes the sun, doo-doo-doo-doo"},
+                {"Let It Be", "The Beatles", "Let it be, let it be"},
+                {"Dancing Queen", "ABBA", "Dancing queen, young and sweet"},
+                {"We Will Rock You", "Queen", "We will, we will rock you"},
+                {"Imagine", "John Lennon", "Imagine all the people living life in peace"},
+                {"Wonderwall", "Oasis", "Wonderwall, you are my wonderwall"},
+                {"Yesterday", "The Beatles", "Yesterday, all my troubles seemed so far away"},
+                {"Don't Stop Believin'", "Journey", "Do not stop believin, hold on to that feelin"},
+                {"I Will Survive", "Gloria Gaynor", "I will survive, hey hey"},
+                {"Purple Rain", "Prince", "Purple rain, purple rain"},
+                {"Hotel California", "Eagles", "Hotel California, such a lovely place"},
+                {"Billie Jean", "Michael Jackson", "Billie Jean is not my lover"},
+                {"Sweet Caroline", "Neil Diamond", "Sweet Caroline, good times never seemed so good"},
+                {"Hey Jude", "The Beatles", "Hey Jude, do not make it bad"},
+                {"We Are the Champions", "Queen", "We are the champions, my friends"},
+        };
+        for (Object[] line : lines) {
+            addLyric(index, (String) line[0], (String) line[1], SongLyricEntry.Kind.LYRIC_LINE, (String) line[2]);
+        }
+        return forms -> {
+            Map<String, List<SongLyricEntry>> found = new LinkedHashMap<>();
+            if (forms == null) {
+                return found;
+            }
+            for (String form : forms) {
+                List<SongLyricEntry> hits = index.get(form);
+                if (hits != null) {
+                    found.put(form, hits);
+                }
+            }
+            return found;
+        };
+    }
+
+    private void addLyric(Map<String, List<SongLyricEntry>> index, String song, String artist,
+                          SongLyricEntry.Kind kind, String phrase) {
+        String normalized = normalizer.normalizeMark(phrase);
+        index.computeIfAbsent(normalized, ignored -> new ArrayList<>()).add(new SongLyricEntry(song, artist, kind));
     }
 
     /** The shadow fixture feeds its synthetic register through the same lookup port as V87. */
@@ -507,6 +678,13 @@ class GoldenHarnessTest {
         addShadowEntity(entities, "QTEST-PRINCE", "Prince", FamousEntity.Kind.CELEBRITY);
         addShadowEntity(entities, "QTEST-MJ", "Michael Jordan", FamousEntity.Kind.CELEBRITY);
         addShadowEntity(entities, "QTEST-ZENDAYA", "Zendaya", FamousEntity.Kind.CELEBRITY);
+        for (String celebrity : List.of("Kanye West", "Taylor Swift", "Ed Sheeran", "Muhammad Ali",
+                "Billie Eilish", "Elvis Presley", "Adele", "Ariana Grande", "Tiger Woods", "Oprah Winfrey",
+                "Cristiano Ronaldo", "Beyoncé", "Kobe Bryant", "Tom Brady", "Selena Gomez", "Dwayne Johnson",
+                "Lionel Messi", "Drake", "Elon Musk", "Justin Bieber", "Keanu Reeves", "LeBron James",
+                "Marilyn Monroe", "Michael Jackson", "Serena Williams", "Simone Biles", "Stephen Curry")) {
+            addShadowEntity(entities, "QTEST-PERSON-" + entityId[0]++, celebrity, FamousEntity.Kind.CELEBRITY);
+        }
         return forms -> {
             Map<String, List<FamousEntity>> found = new LinkedHashMap<>();
             if (forms == null) {
@@ -614,13 +792,20 @@ class GoldenHarnessTest {
         return new TrademarkScanner(ruleset, new InMemoryTrademarkCatalog(version, new LinkedHashSet<>(marks.values())));
     }
 
-    private void writeGoldenReport(double oldRecall, double oldFpRate, double newRecall, double newFpRate) throws IOException {
+    private void writeGoldenReport(double oldRecall, double oldFpRate,
+                                   double productionRecall, double productionFpRate,
+                                   double fixtureRecall, double fixtureFpRate) throws IOException {
         Path out = Path.of("target/golden-report.json");
         StringBuilder report = new StringBuilder("{\n");
+        report.append("  \"headline\": \"production-equivalent\",\n");
         report.append(String.format(Locale.ROOT, "  \"oldRecall_CanSuaNgay\": %.1f,\n", oldRecall));
         report.append(String.format(Locale.ROOT, "  \"oldFpRate_On\": %.1f,\n", oldFpRate));
-        report.append(String.format(Locale.ROOT, "  \"newRecall_CanSuaNgay\": %.1f,\n", newRecall));
-        report.append(String.format(Locale.ROOT, "  \"newFpRate_On\": %.1f\n", newFpRate));
+        report.append(String.format(Locale.ROOT, "  \"productionEquivalentNewRecall_CanSuaNgay\": %.1f,\n",
+                productionRecall));
+        report.append(String.format(Locale.ROOT, "  \"productionEquivalentNewFpRate_On\": %.1f,\n",
+                productionFpRate));
+        report.append(String.format(Locale.ROOT, "  \"fixtureNewRecall_CanSuaNgay\": %.1f,\n", fixtureRecall));
+        report.append(String.format(Locale.ROOT, "  \"fixtureNewFpRate_On\": %.1f\n", fixtureFpRate));
         report.append("}\n");
         Files.writeString(out, report.toString(), StandardCharsets.UTF_8);
     }

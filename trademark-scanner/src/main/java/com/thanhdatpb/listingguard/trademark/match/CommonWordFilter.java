@@ -32,8 +32,13 @@ public final class CommonWordFilter {
     public static final String SLANG_RESOURCE = "matching/slang-words.v1.txt";
 
     private final String[] sortedWords;
+    private final String[] sortedScowlWords;
 
     public CommonWordFilter(Collection<String> words) {
+        this(words, words);
+    }
+
+    private CommonWordFilter(Collection<String> words, Collection<String> scowlWords) {
         Set<String> unique = new LinkedHashSet<>();
         for (String word : words) {
             String normalized = word == null ? "" : word.strip().toLowerCase(Locale.ROOT);
@@ -44,6 +49,17 @@ public final class CommonWordFilter {
         String[] sorted = unique.toArray(new String[0]);
         Arrays.sort(sorted);
         this.sortedWords = sorted;
+
+        Set<String> scowl = new LinkedHashSet<>();
+        for (String word : scowlWords) {
+            String normalized = word == null ? "" : word.strip().toLowerCase(Locale.ROOT);
+            if (!normalized.isEmpty()) {
+                scowl.add(normalized);
+            }
+        }
+        String[] sortedScowl = scowl.toArray(new String[0]);
+        Arrays.sort(sortedScowl);
+        this.sortedScowlWords = sortedScowl;
     }
 
     private static final class Shipped {
@@ -56,10 +72,11 @@ public final class CommonWordFilter {
     }
 
     private static CommonWordFilter loadShipped() {
-        Set<String> words = read(WORDS_RESOURCE);
+        Set<String> scowlWords = read(WORDS_RESOURCE);
+        Set<String> words = new LinkedHashSet<>(scowlWords);
         words.removeAll(read(FAMOUS_MARKS_RESOURCE));
         words.addAll(read(SLANG_RESOURCE));
-        return new CommonWordFilter(words);
+        return new CommonWordFilter(words, scowlWords);
     }
 
     /** Whether the normalized token is an ordinary English word. */
@@ -68,6 +85,14 @@ public final class CommonWordFilter {
             return false;
         }
         return Arrays.binarySearch(sortedWords, token.toLowerCase(Locale.ROOT)) >= 0;
+    }
+
+    /** Whether the normalized token is present in the pinned SCOWL list before famous marks are removed. */
+    public boolean isScowlWord(String token) {
+        if (token == null) {
+            return false;
+        }
+        return Arrays.binarySearch(sortedScowlWords, token.toLowerCase(Locale.ROOT)) >= 0;
     }
 
     /** The number of words in the filter, for tests and diagnostics. */

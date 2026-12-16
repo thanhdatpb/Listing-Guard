@@ -6,9 +6,15 @@ import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.TestRulesets;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
+import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.SongTitleListLoader;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.io.IOException;
+import java.io.StringReader;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -43,6 +49,30 @@ class Step5bExtensionTest {
         assertThat(finding.level()).isEqualTo("Ổn");
         assertThat(finding.needsLookup()).isFalse();
         assertThat(finding.reason()).contains("Từ thông dụng");
+    }
+
+    @Test
+    void w3ClearsAScowlWordOnItsOrdinaryMeaning() {
+        TrademarkRecord record = record(17, "Boss", List.of(25), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+                "boss poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Ổn");
+        assertThat(finding.needsLookup()).isFalse();
+        assertThat(finding.reason()).contains("Từ thông dụng");
+    }
+
+    @Test
+    void w3DoesNotClearAKnownEnforcer() {
+        TrademarkRecord record = record(18, "Boss", List.of(25), "LIVE", false);
+
+        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY,
+                        (owner, mark) -> true),
+                "boss poster", "poster");
+
+        assertThat(finding.level()).isEqualTo("Nên xem");
+        assertThat(finding.needsLookup()).isTrue();
     }
 
     @Test
@@ -119,7 +149,7 @@ class Step5bExtensionTest {
     void famousInApparelIsNeverClearedByAnOrdinaryCue() {
         TrademarkRecord record = record(10, "Champion", List.of(1), "LIVE", false);
 
-        Step5Finding finding = finding(scorer(List.of(record), FamousEntityLookup.EMPTY),
+        Step5Finding finding = finding(scorer(List.of(record), lookupFor("Champion")),
                 "champion winner tshirt", "tshirt");
 
         assertThat(finding.level()).isEqualTo("Nên xem");
@@ -202,6 +232,96 @@ class Step5bExtensionTest {
         assertThat(withLookup.level()).isEqualTo("Cần sửa ngay");
     }
 
+    @Test
+    void celebrityNameWithLikenessCueIsFixNow() {
+        FamousEntityLookup lookup = lookupForCelebrity("Jordan Rivers");
+        Step5Scorer scorer = personScorer(lookup);
+
+        List<Step5Finding> findings = scorer.score("jordan rivers signature artwork poster", "poster");
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).level()).isEqualTo("Cần sửa ngay");
+        assertThat(findings.get(0).needsLookup()).isFalse();
+    }
+
+    @Test
+    void celebrityNameAloneIsReview() {
+        FamousEntityLookup lookup = lookupForCelebrity("Jordan Rivers");
+        Step5Scorer scorer = personScorer(lookup);
+
+        List<Step5Finding> findings = scorer.score("jordan rivers coffee mug", "mug");
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).level()).isEqualTo("Nên xem");
+        assertThat(findings.get(0).needsLookup()).isTrue();
+    }
+
+    @Test
+    void ordinaryNameThatIsNotFamousStaysOk() {
+        Step5Scorer scorer = personScorer(lookupForCelebrity("Jordan Rivers"));
+
+        List<Step5Finding> findings = scorer.score("john smith coffee mug", "mug");
+
+        assertThat(findings).isEmpty();
+    }
+
+    @Test
+    void loadedSongTitleAloneIsReview() throws IOException {
+        SongLyricLookup lookup = SongTitleListLoader.load(
+                new StringReader(TestRulesets.text("matching/synthetic-song-titles.csv")), normalizer);
+        Step5Scorer scorer = lyricScorer(lookup);
+
+        String normalizedTitle = normalizer.normalizeMark("A Map, Unfolding");
+        SongLyricEntry loaded = lookup.findByNormalizedForms(List.of(normalizedTitle)).get(normalizedTitle).get(0);
+        assertThat(loaded.artist()).isEqualTo("The Quiet Comets");
+        assertThat(loaded.source()).isEqualTo("synthetic-fixture-v1");
+        assertThat(loaded.kind()).isEqualTo(SongLyricEntry.Kind.TITLE);
+
+        List<Step5Finding> findings = scorer.score("a map unfolding coffee mug", "mug");
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).level()).isEqualTo("Nên xem");
+        assertThat(findings.get(0).needsLookup()).isTrue();
+    }
+
+    @Test
+    void verbatimLyricLineIsFixNow() {
+        SongLyricLookup lookup = lyricLookupFor(
+                new SongLyricEntry("Midnight Static", "The Lowlights", SongLyricEntry.Kind.LYRIC_LINE));
+        Step5Scorer scorer = lyricScorer(lookup);
+
+        List<Step5Finding> findings = scorer.score(
+                "we are the midnight static burning bright tonight t-shirt", "t-shirt");
+
+        assertThat(findings).hasSize(1);
+        assertThat(findings.get(0).level()).isEqualTo("Cần sửa ngay");
+        assertThat(findings.get(0).needsLookup()).isFalse();
+    }
+
+    private SongLyricLookup lyricLookupFor(SongLyricEntry entry) {
+        String normalized = entry.kind() == SongLyricEntry.Kind.TITLE
+                ? normalizer.normalizeMark("midnight static")
+                : normalizer.normalizeMark("we are the midnight static burning bright tonight");
+        Map<String, List<SongLyricEntry>> entities = Map.of(normalized, List.of(entry));
+        return forms -> {
+            Map<String, List<SongLyricEntry>> result = new LinkedHashMap<>();
+            if (forms != null) {
+                for (String form : forms) {
+                    if (entities.containsKey(form)) {
+                        result.put(form, entities.get(form));
+                    }
+                }
+            }
+            return result;
+        };
+    }
+
+    private Step5Scorer lyricScorer(SongLyricLookup lyricLookup) {
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, lyricLookup);
+        return scorer(List.of(), FamousEntityLookup.EMPTY, List.of(extension));
+    }
+
     private Step5Finding finding(Step5Scorer scorer, String listing, String productType) {
         return scorer.score(listing, productType).stream()
                 .filter(candidate -> candidate.recordId() > 0)
@@ -211,6 +331,12 @@ class Step5bExtensionTest {
 
     private Step5Scorer scorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup) {
         return scorer(records, famousLookup, List.of(new Step5bExtension(normalizer, records)));
+    }
+
+    private Step5Scorer scorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup,
+                               KnownEnforcerLookup enforcerLookup) {
+        return scorer(records, famousLookup,
+                List.of(new Step5bExtension(normalizer, records, Step5bExtension.AS_OF, enforcerLookup)));
     }
 
     private Step5Scorer coreScorer(Collection<TrademarkRecord> records, FamousEntityLookup famousLookup) {
@@ -247,6 +373,34 @@ class Step5bExtensionTest {
             }
             return result;
         };
+    }
+
+    private FamousEntityLookup lookupForCelebrity(String... names) {
+        Map<String, List<FamousEntity>> entities = new LinkedHashMap<>();
+        int id = 1;
+        for (String name : names) {
+            String normalized = normalizer.normalizeMark(name);
+            FamousEntity entity = new FamousEntity("Q-PERSON-" + id++, name, normalized, List.of(), List.of(),
+                    FamousEntity.Kind.CELEBRITY, "V87-test");
+            entities.put(normalized, List.of(entity));
+        }
+        return forms -> {
+            Map<String, List<FamousEntity>> result = new LinkedHashMap<>();
+            if (forms != null) {
+                for (String form : forms) {
+                    if (entities.containsKey(form)) {
+                        result.put(form, entities.get(form));
+                    }
+                }
+            }
+            return result;
+        };
+    }
+
+    private Step5Scorer personScorer(FamousEntityLookup famousLookup) {
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, famousLookup);
+        return scorer(List.of(), famousLookup, List.of(extension));
     }
 
     private TrademarkRecord record(int id, String mark, List<Integer> classes, String status, boolean famous) {
