@@ -66,7 +66,7 @@ class RealCatalogEvalTest {
     }
 
     @Test
-    void writesAggregateTablesAndNoCatalogRows(@TempDir Path dir) throws Exception {
+    void writesDeterministicAggregateTablesAndNoCatalogRows(@TempDir Path dir) throws Exception {
         Path report = dir.resolve("report.md");
 
         RealCatalogEval.run(env("synthetic-v1"), report);
@@ -74,11 +74,14 @@ class RealCatalogEvalTest {
         String text = Files.readString(report, StandardCharsets.UTF_8);
         assertThat(text).contains("`synthetic-v1` (4 entries)", "| case_type | Recall \"Cần sửa ngay\" old | new |",
                 "| famous_mark_direct |", "| lookalike_spelling |", "| **all** |");
-        assertThat(text).contains("/191 (");
+        assertThat(text).contains("/191 (", "REAL_CATALOG_AGGREGATE", "datasetSha256", "confusion")
+                .doesNotContain(READER_PASSWORD, POSTGRES.getJdbcUrl());
         for (String mark : MARKS) {
             assertThat(text.toLowerCase()).doesNotContain(mark.toLowerCase());
         }
         assertThat(text).doesNotContain("TM-0", "PM-0", "HARD-0");
+        RealCatalogEval.run(env("synthetic-v1"), report);
+        assertThat(Files.readString(report, StandardCharsets.UTF_8)).isEqualTo(text);
         try (var files = Files.list(dir)) {
             assertThat(files).containsExactly(report);
         }
