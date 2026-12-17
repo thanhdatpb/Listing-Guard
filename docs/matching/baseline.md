@@ -355,9 +355,10 @@ sports teams already noted as out of scope for 5c.
 
 ### Remaining 23 known gaps — data coverage
 
-These are possible sources, not claims that a row currently exists in production. No populated
-Wikidata bundle or USPTO catalog is shipped in this repository; a data source helps only when its
-exact label/alias or registered mark is imported and candidate retrieval can reach it.
+This is the historical Step 5c assessment, recorded before the packaged snapshot below existed.
+Its source statements are possibilities, not claims about current shipped-data coverage; see
+Step 5d below for the refreshed per-gap assessment. A source helps only when its exact label/alias
+or registered mark is imported and candidate retrieval can reach it.
 
 | Gap | Mark | Production data/source coverage |
 |---|---|---|
@@ -384,4 +385,125 @@ exact label/alias or registered mark is imported and candidate retrieval can rea
 | PM-0047 | Darth Vader | Duplicate golden case of TM-0297; same potential Wikidata character entity/alias source. |
 | PM-0077 | N I K E | Duplicate spaced-mark case of TM-0205; same whitespace-folded retrieval/alias source is missing. |
 | PM-0178 | Gotta Catch Em All | Duplicate phrase case of TM-0331; same USPTO phrase record or curated catchphrase alias source is missing. |
+
+## Step 5d — seeded JUnit properties and packaged Wikidata snapshot
+
+Recorded on 2026-12-16 from `GoldenHarnessTest` after replacing jqwik properties with seeded JUnit
+repetitions and loading the packaged famous-entity snapshot. The golden set is not an input to the
+snapshot builder. The default scorer remains unchanged, and
+`newScorerMissesNoIdOldScorerCatches` stays green.
+
+The 14 former jqwik properties still execute 12,600 seeded cases (1,000 per normalizer property;
+300 each for exact and fuzzy lookup). The focused suite now reports 12,632 total executions,
+including the three new snapshot tests.
+
+### Packaged production data
+
+[`scripts/build-famous-entities.py`](../../scripts/build-famous-entities.py) retrieves a CC0 Wikidata
+subset and writes `trademark-scanner/src/main/resources/matching/famous-entities.v1.jsonl`. It
+selects entities by Wikidata class and occupation, then retrieves English aliases. The committed
+snapshot is 65,862 bytes, with 238 entities: 86 celebrities, 54 brands, 53 franchises, 40 sports
+teams, and 5 characters. Its version is `wikidata-cc0-2026-12-16`; SHA-256 is
+`d0a135d8fb814f41c9f235faf6f7b4f639554034e28f15208a3f2e22c6f05a2a`.
+
+The harness's production-equivalent table uses this snapshot and `SongLyricLookup.EMPTY`. Both
+tables still use the same synthetic trademark register, so the results do not claim production
+USPTO-catalog coverage. The fixture table additionally uses the golden-derived hand-written
+celebrity and song lists and is diagnostic only.
+
+The title-list loader accepts `title,artist,source`; its test list is synthetic and is not a
+production catalog. A title alone remains `Nên xem`. No lawful bulk source for lyric lines is used;
+production lyric lookup remains empty.
+
+### Layer 1 — must-catch
+
+| Metric | Old scorer | New scorer |
+|---|---:|---:|
+| Total must-catch | 191 | 191 |
+| Passing (not in known-gaps) | 136 | 168 |
+| Known gaps | 23 | 23 |
+| Unexpected fails | 0 | 0 |
+
+| case_type | Old pass | New pass | Known gaps |
+|---|---:|---:|---:|
+| character_or_franchise | 31 | 32 | 11 |
+| famous_mark_direct | 39 | 40 | 5 |
+| famous_mark_hidden | 43 | 43 | 0 |
+| lookalike_spelling | 16 | 38 | 4 |
+| sports_college | 7 | 15 | 3 |
+
+### Layer 2 — shadow tables (production-equivalent is the headline)
+
+| Production-equivalent (headline) | Recall Cần sửa ngay old | new | FP Ổn old | new | Must-catch old/new | Known gaps |
+|---|---:|---:|---:|---:|---:|---:|
+| (blank case_type) | 43.8% | 37.5% | 28.1% | 0.0% | 0/0 | 0 |
+| character_or_franchise | 72.1% | 25.6% | n/a | n/a | 31/11 | 11 |
+| clean_original | n/a | n/a | 17.6% | 0.0% | 0/0 | 0 |
+| common_phrase_registered | 100.0% | 33.3% | 33.3% | 0.0% | 0/0 | 0 |
+| descriptive_use | n/a | n/a | n/a | n/a | 0/0 | 0 |
+| famous_mark_direct | 86.7% | 46.7% | n/a | n/a | 39/21 | 5 |
+| famous_mark_hidden | 100.0% | 48.8% | n/a | n/a | 43/21 | 0 |
+| generic_word_trap | n/a | n/a | 100.0% | 9.5% | 0/0 | 0 |
+| lookalike_spelling | 38.1% | 47.6% | n/a | n/a | 16/20 | 4 |
+| person_name | 8.6% | 28.6% | 6.3% | 50.0% | 0/0 | 0 |
+| quote_lyric | 11.1% | 0.0% | n/a | n/a | 0/0 | 0 |
+| sports_college | 34.9% | 32.6% | n/a | n/a | 7/13 | 3 |
+| **aggregate** | **54.0%** | **36.3%** | **38.5%** | **5.0%** | **136/86** | **23** |
+
+| Fixture (circular diagnostic) | Recall Cần sửa ngay old | new | FP Ổn old | new | Must-catch old/new | Known gaps |
+|---|---:|---:|---:|---:|---:|---:|
+| (blank case_type) | 43.8% | 54.7% | 28.1% | 0.0% | 0/0 | 0 |
+| character_or_franchise | 72.1% | 74.4% | n/a | n/a | 31/32 | 11 |
+| clean_original | n/a | n/a | 17.6% | 2.3% | 0/0 | 0 |
+| common_phrase_registered | 100.0% | 100.0% | 33.3% | 0.0% | 0/0 | 0 |
+| descriptive_use | n/a | n/a | n/a | n/a | 0/0 | 0 |
+| famous_mark_direct | 86.7% | 88.9% | n/a | n/a | 39/40 | 5 |
+| famous_mark_hidden | 100.0% | 100.0% | n/a | n/a | 43/43 | 0 |
+| generic_word_trap | n/a | n/a | 100.0% | 14.9% | 0/0 | 0 |
+| lookalike_spelling | 38.1% | 90.5% | n/a | n/a | 16/38 | 4 |
+| person_name | 8.6% | 100.0% | 6.3% | 0.0% | 0/0 | 0 |
+| quote_lyric | 11.1% | 100.0% | n/a | n/a | 0/0 | 0 |
+| sports_college | 34.9% | 60.5% | n/a | n/a | 7/15 | 3 |
+| **aggregate** | **54.0%** | **80.5%** | **38.5%** | **5.0%** | **136/168** | **23** |
+
+The headline is the snapshot-backed production-equivalent result: new recall **36.3%**, new false
+positive rate **5.0%**. The fixture-only `person_name` and `quote_lyric` recall of 100% is circular,
+not a production estimate. `person_name` false positives are 50.0% in the production-equivalent
+run; `quote_lyric` recall is 0.0%. The must-catch known-gap set remains at 23, with no additions.
+One separate diagnostic remains: `HARD-052` is an old-pass/new-fail (`Nên xem` → `Ổn`), outside the
+must-catch and known-gap sets.
+
+### Remaining 23 known gaps — shipped-source coverage
+
+The following checks use exact normalized 1–4 token lookup windows against the packaged snapshot's
+labels and aliases. Only `Big Mac` has an exact lookup window. A Wikidata identity/fame hit is not
+proof of trademark registration; a USPTO record can support a registration-based result only if the
+exact mark is present in the loaded catalog and candidate retrieval reaches it. No full production
+USPTO export was used in this harness.
+
+| Gap | Mark | Coverage in shipped snapshot / remaining source |
+|---|---|---|
+| TM-0033 | Barca | No exact team-name or nickname window. Needs a sports-team nickname alias/lexicon entry; an exact loaded USPTO mark could also provide a candidate. |
+| TM-0044 | Charizard | No exact character window. Needs a Wikidata character label/alias in the imported subset or an exact loaded USPTO mark. |
+| TM-0069 | Doh Simpsons | No exact phrase window. Needs a catchphrase/composite alias source; a Simpsons entity alone is insufficient. An exact USPTO phrase record could provide a candidate. |
+| TM-0084 | Beatles Yellow Submarine | No exact composite window. Needs a phrase alias covering the combined wording or an exact USPTO phrase record. |
+| TM-0109 | Ice Cold Coke | No exact phrase window. Needs curated Coca-Cola slogan/phrase data or an exact USPTO phrase record. |
+| TM-0124 | Baby Yoda Grogu | No exact character/alias window. Needs a character alias source covering the queried forms or an exact USPTO mark. |
+| TM-0148 | Harrry Potter | No exact typo window. Needs typo-tolerant candidate retrieval or a curated typo alias; canonical Wikidata/USPTO spellings alone do not cover it. |
+| TM-0194 | Swoosh Life | No exact phrase window. Needs Nike slogan/phrase data or an exact USPTO phrase record. |
+| TM-0200 | Dub Nation | No exact team-nickname window. Needs a sports-team nickname alias/lexicon entry or an exact USPTO mark. |
+| TM-0203 | Hogwarts School | No exact phrase window. Needs a Hogwarts phrase alias or an exact USPTO mark. |
+| TM-0205 | N I K E | No exact spaced-form window. Needs whitespace-folded candidate retrieval or a spaced alias; a canonical `NIKE` record alone is not enough unless normalization reaches it. |
+| TM-0208 | Peter Parker | No exact character window. Needs a Peter Parker Wikidata label/alias in the imported subset or an exact USPTO mark. |
+| TM-0240 | Big Mac | Exact Wikidata brand label is present, but that famous-entity signal does not establish registration or meet this case's expected tier. Needs an exact loaded USPTO mark or a separately justified scoring signal. |
+| TM-0250 | Taste the Feeling | No exact phrase window. Needs Coca-Cola slogan/phrase data or an exact USPTO phrase record. |
+| TM-0297 | Darth Vader | No exact character window. Needs a Wikidata character label/alias in the imported subset or an exact USPTO mark. |
+| TM-0318 | Man United | No exact team-nickname window. Needs a Manchester United nickname alias/lexicon entry or an exact USPTO mark. |
+| TM-0331 | Gotta Catch Em All | No exact catchphrase window. Needs curated Pokémon phrase data or an exact USPTO phrase record. |
+| TM-0336 | Harrry Potter | Same missing typo alias/retrieval coverage as TM-0148. |
+| TM-0360 | Just Do It | No exact phrase window. Needs Nike slogan data or an exact USPTO phrase record. |
+| TM-0384 | Iron Throne | No exact named-object window. Needs a franchise object/phrase alias or an exact USPTO mark. |
+| PM-0047 | Darth Vader | Duplicate case of TM-0297; same missing character alias or exact USPTO mark. |
+| PM-0077 | N I K E | Duplicate case of TM-0205; same whitespace-folded retrieval or spaced-alias gap. |
+| PM-0178 | Gotta Catch Em All | Duplicate case of TM-0331; same missing catchphrase alias or exact USPTO phrase record. |
 

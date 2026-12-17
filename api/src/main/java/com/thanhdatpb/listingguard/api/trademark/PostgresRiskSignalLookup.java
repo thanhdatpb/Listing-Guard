@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.trademark;
 
+import com.thanhdatpb.listingguard.trademark.catalog.CompositeFamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkBundleSignals;
@@ -28,10 +29,16 @@ public final class PostgresRiskSignalLookup implements RiskSignalLookup {
     private final FamousEntityLookup famousLookup;
 
     public PostgresRiskSignalLookup(JdbcTemplate jdbc, long bundleId, String bundleVersion) {
+        this(jdbc, bundleId, bundleVersion, FamousEntityLookup.EMPTY);
+    }
+
+    public PostgresRiskSignalLookup(
+            JdbcTemplate jdbc, long bundleId, String bundleVersion, FamousEntityLookup packagedFamousEntities) {
         this.jdbc = jdbc;
         this.bundleId = bundleId;
         this.bundleVersion = bundleVersion;
-        this.famousLookup = new PostgresFamousEntityLookup(jdbc, bundleId);
+        this.famousLookup = new CompositeFamousEntityLookup(List.of(
+                new PostgresFamousEntityLookup(jdbc, bundleId), packagedFamousEntities));
     }
 
     @Override

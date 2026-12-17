@@ -7,14 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
-import net.jqwik.api.Arbitraries;
-import net.jqwik.api.Arbitrary;
-import net.jqwik.api.Combinators;
-import net.jqwik.api.ForAll;
-import net.jqwik.api.From;
-import net.jqwik.api.Property;
-import net.jqwik.api.Provide;
-import net.jqwik.api.arbitraries.IntegerArbitrary;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 
 /**
  * Property test (ADR-095 Step 3): for a fixed set of 2,000 random marks and random queries,
@@ -28,6 +22,7 @@ import net.jqwik.api.arbitraries.IntegerArbitrary;
 class FuzzyLookupPropertyTest {
 
     private static final long SEED = 20261215L;
+    private static final long QUERY_SEED = 20261216L;
     private static final char[] ALPHABET = "aeioubcdfgklmnprstvxz".toCharArray();
 
     /** The index under test, built once from the 2,000 random marks. */
@@ -84,7 +79,10 @@ class FuzzyLookupPropertyTest {
                 if (pos + 1 < word.length()) {
                     yield word.substring(0, pos) + word.charAt(pos + 1) + word.charAt(pos) + word.substring(pos + 2);
                 }
-                yield word.substring(0, pos - 1) + word.charAt(pos) + word.charAt(pos - 1);
+                if (pos > 0) {
+                    yield word.substring(0, pos - 1) + word.charAt(pos) + word.charAt(pos - 1);
+                }
+                yield word;
             }
         };
     }
@@ -98,22 +96,22 @@ class FuzzyLookupPropertyTest {
         return result;
     }
 
-    @Provide
-    Arbitrary<String> queries() {
-        IntegerArbitrary tokenIndex = Arbitraries.integers().between(0, TOKENS.size() - 1);
-        IntegerArbitrary editCount = Arbitraries.integers().between(0, 3);
-        Arbitrary<Long> seed = Arbitraries.longs();
-        Arbitrary<String> nearMisses = Combinators.combine(tokenIndex, editCount, seed)
-                .as((i, n, s) -> perturbed(TOKENS.get(i), n, s));
-        Arbitrary<String> noise = Arbitraries.strings()
-                .withChars(new String(ALPHABET))
-                .ofMinLength(1)
-                .ofMaxLength(14);
-        return Arbitraries.oneOf(nearMisses, noise);
-    }
-
-    @Property(tries = 300)
-    void fuzzyLookupEqualsBruteForceDamerauSet(@ForAll @From("queries") String query) {
+    @RepeatedTest(300)
+    void fuzzyLookupEqualsBruteForceDamerauSet(RepetitionInfo repetitionInfo) {
+        Random random = new Random(QUERY_SEED + repetitionInfo.getCurrentRepetition());
+        String query;
+        if (random.nextBoolean()) {
+            int tokenIndex = random.nextInt(TOKENS.size());
+            int editCount = random.nextInt(4);
+            query = perturbed(TOKENS.get(tokenIndex), editCount, random.nextLong());
+        } else {
+            int length = 1 + random.nextInt(14);
+            StringBuilder noise = new StringBuilder(length);
+            for (int i = 0; i < length; i++) {
+                noise.append(ALPHABET[random.nextInt(ALPHABET.length)]);
+            }
+            query = noise.toString();
+        }
         List<Integer> expected = bruteForce(query);
         List<Integer> actual = INDEX.fuzzyTokenLookup(query);
         assertThat(actual).as("query '%s'", query).isEqualTo(expected);

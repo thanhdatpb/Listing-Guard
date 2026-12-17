@@ -2,8 +2,11 @@ package com.thanhdatpb.listingguard.api.trademark;
 
 import com.thanhdatpb.listingguard.trademark.AnalysisFingerprint;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntitySignalLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntitySnapshot;
 import com.thanhdatpb.listingguard.trademark.catalog.RiskSignalLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.load.NormalizationIdentity;
+import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +56,8 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
     }
 
     private record Ready(TrademarkScanner scanner, long catalogVersionId, String catalogVersion, String fileSha256,
-                         String postgresMajor, String trigramVersion, String bundleVersion, String bundleSha256) {
+                         String postgresMajor, String trigramVersion, String bundleVersion, String bundleSha256,
+                         String famousEntitySnapshotVersion, String famousEntitySnapshotSha256) {
     }
 
     /**
@@ -87,6 +91,8 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final TrademarkRulesets rulesets;
+    private final FamousEntitySnapshot famousEntitySnapshot;
+    private volatile BundleSelection withoutCatalogBundle;
     private com.thanhdatpb.listingguard.api.demo.DemoWorkspaceRegistry demo;
     private final Map<Long, Snapshot> demoCatalogs = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -160,6 +166,10 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.rulesets = rulesets;
+        this.famousEntitySnapshot = this.scorerProperties.enabled()
+                ? FamousEntitySnapshot.loadClasspath(FamousEntitySnapshot.DEFAULT_RESOURCE,
+                        new TextNormalizer(rulesets.ruleset().normalization()))
+                : null;
     }
 
     @Override
@@ -277,12 +287,18 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
                 : new TrademarkScanner(rulesets.ruleset(), catalog);
         Ready ready = new Ready(scanner, id, version,
                 ((String) row.get("file_sha256")).trim(), postgresMajor(), trigramVersion(),
-                bundle.version(), bundle.sha256());
+                bundle.version(), bundle.sha256(), bundle.famousEntitySnapshotVersion(),
+                bundle.famousEntitySnapshotSha256());
         return new Snapshot(new Status(State.READY, version), ready, activationId);
     }
 
-    private record BundleSelection(RiskSignalLookup lookup, String version, String sha256) {
-        static final BundleSelection NONE = new BundleSelection(RiskSignalLookup.EMPTY, null, null);
+    private record BundleSelection(
+            RiskSignalLookup lookup,
+            String version,
+            String sha256,
+            String famousEntitySnapshotVersion,
+            String famousEntitySnapshotSha256) {
+        static final BundleSelection NONE = new BundleSelection(RiskSignalLookup.EMPTY, null, null, null, null);
     }
 
     /** Active data bundle reference from {@code tm_data_bundle}. */
@@ -348,23 +364,35 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
 
     private BundleSelection resolveBundle() {
         if (!scorerProperties.hasBundle()) {
-            return BundleSelection.NONE;
+            return snapshotBundle();
         }
         List<Map<String, Object>> bundles = jdbc.queryForList("""
                 SELECT id, manifest_sha256
                 FROM tm_data_bundle
                 WHERE version = ?""", scorerProperties.bundleVersion());
         if (bundles.isEmpty()) {
-            log.warn("Configured trademark scorer bundle '{}' was not found in tm_data_bundle; falling back to empty bundle signals.",
+            log.warn("Configured trademark scorer bundle '{}' was not found in tm_data_bundle; falling back to the packaged "
+                            + "Wikidata snapshot.",
                     scorerProperties.bundleVersion());
-            return BundleSelection.NONE;
+            return snapshotBundle();
         }
         long bundleId = ((Number) bundles.getFirst().get("id")).longValue();
         String manifestSha = String.valueOf(bundles.getFirst().get("manifest_sha256")).trim();
         return new BundleSelection(
-                new PostgresRiskSignalLookup(jdbc, bundleId, scorerProperties.bundleVersion()),
+                new PostgresRiskSignalLookup(jdbc, bundleId, scorerProperties.bundleVersion(), famousEntitySnapshot),
                 scorerProperties.bundleVersion(),
-                manifestSha);
+                manifestSha,
+                famousEntitySnapshot.version(),
+                famousEntitySnapshot.sha256());
+    }
+
+    private BundleSelection snapshotBundle() {
+        return new BundleSelection(
+                new FamousEntitySignalLookup(famousEntitySnapshot, famousEntitySnapshot.version()),
+                famousEntitySnapshot.version(),
+                famousEntitySnapshot.sha256(),
+                famousEntitySnapshot.version(),
+                famousEntitySnapshot.sha256());
     }
 
     private static List<String> differences(NormalizationIdentity stored, NormalizationIdentity active) {
@@ -441,11 +469,13 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
             boolean scorerEnabled = scorerProperties.enabled();
             BundleSelection bundle = scorerEnabled ? resolveBundle() : BundleSelection.NONE;
             scanner = TrademarkScanner.withoutCatalog(rulesets.ruleset(), bundle.lookup(), scorerEnabled);
+            withoutCatalogBundle = bundle;
             withoutCatalog = scanner;
         }
         Map<String, String> components = new HashMap<>(extraComponents);
         components.put("catalog_version", "none");
         components.put("marketplace", marketplaceCode(marketplace).toLowerCase(Locale.ROOT));
+        addFamousEntitySnapshotFingerprint(components, withoutCatalogBundle);
         return new Unserved(scanner, scanner.fingerprint(components));
     }
 
@@ -465,7 +495,19 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
             components.put("data_bundle_version", current.bundleVersion());
             components.put("data_bundle_sha256", current.bundleSha256());
         }
+        if (current.scanner().scorerActive() && current.famousEntitySnapshotVersion() != null) {
+            components.put("famous_entity_snapshot_version", current.famousEntitySnapshotVersion());
+            components.put("famous_entity_snapshot_sha256", current.famousEntitySnapshotSha256());
+        }
         return current.scanner().fingerprint(components);
+    }
+
+    private static void addFamousEntitySnapshotFingerprint(
+            Map<String, String> components, BundleSelection bundle) {
+        if (bundle != null && bundle.famousEntitySnapshotVersion() != null) {
+            components.put("famous_entity_snapshot_version", bundle.famousEntitySnapshotVersion());
+            components.put("famous_entity_snapshot_sha256", bundle.famousEntitySnapshotSha256());
+        }
     }
 
     private String marketplaceCode(String marketplace) {
