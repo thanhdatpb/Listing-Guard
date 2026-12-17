@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.trademark.catalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,11 +19,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
 
 /** Immutable, provenance-carrying lookup for the packaged Wikidata CC0 snapshot. */
 public final class FamousEntitySnapshot implements FamousEntityLookup {
 
-    public static final String DEFAULT_RESOURCE = "matching/famous-entities.v1.jsonl";
+    public static final String DEFAULT_RESOURCE = "matching/famous-entities.v2.jsonl.gz";
     private static final String SOURCE_PREFIX = "https://www.wikidata.org/wiki/";
     private static final Pattern WIKIDATA_ID = Pattern.compile("Q[1-9][0-9]*");
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -57,7 +59,7 @@ public final class FamousEntitySnapshot implements FamousEntityLookup {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(normalizer, "normalizer");
         byte[] content = input.readAllBytes();
-        String text = new String(content, StandardCharsets.UTF_8);
+        String text = new String(isGzip(content) ? gunzip(content) : content, StandardCharsets.UTF_8);
         Map<String, FamousEntity> byId = new LinkedHashMap<>();
         Map<String, LinkedHashMap<String, FamousEntity>> index = new LinkedHashMap<>();
         String snapshotVersion = null;
@@ -120,6 +122,16 @@ public final class FamousEntitySnapshot implements FamousEntityLookup {
         Map<String, List<FamousEntity>> frozenIndex = new LinkedHashMap<>();
         index.forEach((form, entities) -> frozenIndex.put(form, List.copyOf(entities.values())));
         return new FamousEntitySnapshot(frozenIndex, snapshotVersion, sha256(content), byId.size());
+    }
+
+    private static boolean isGzip(byte[] content) {
+        return content.length > 2 && content[0] == (byte) 0x1f && content[1] == (byte) 0x8b;
+    }
+
+    private static byte[] gunzip(byte[] content) throws IOException {
+        try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(content))) {
+            return in.readAllBytes();
+        }
     }
 
     public String version() {

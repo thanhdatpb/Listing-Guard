@@ -523,3 +523,14 @@ USPTO export was used in this harness.
 | PM-0077 | N I K E | Duplicate case of TM-0205; same whitespace-folded retrieval or spaced-alias gap. |
 | PM-0178 | Gotta Catch Em All | Duplicate case of TM-0331; same missing catchphrase alias or exact USPTO phrase record. |
 
+
+## Step 5e: phrase retrieval and the 4,599-entity snapshot
+
+Recorded on 2026-12-17 on `feature/package-b-finish`. `famous-entities.v1.jsonl` (238 entities) is replaced by
+`famous-entities.v2.jsonl.gz`: 168,795 bytes, 4,599 entities (684 brands, 1,276 celebrities, 1,073 characters,
+375 franchises, 1,191 sports teams), version `wikidata-cc0-2026-12-17`, SHA-256
+`d16b8dd4043b57e928a972248a8ca8c3b1a8074f8e4232a6737dd5516a262b98`. Sitelink thresholds are in
+[`scripts/build-famous-entities.py`](../../scripts/build-famous-entities.py). `known-gaps.jsonl` went from 23 to 19 ids.
+
+The production-equivalent numbers, the confusion matrix and the Step 6 decision (the old scanner stays the default)
+are in [v1-report.md](v1-report.md).
