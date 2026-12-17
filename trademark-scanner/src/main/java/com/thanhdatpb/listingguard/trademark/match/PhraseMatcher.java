@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /**
  * The match unit of a mark (weak-mark-rules.v1.md W1/W4, ADR-095 Step 4).
@@ -108,6 +109,33 @@ public final class PhraseMatcher {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Every window of {@code listing} in which each mark token, in order, is accepted by {@code sameToken}
+     * (listing token first, mark token second). The whole phrase is still required: a window has exactly as
+     * many tokens as the mark, and one rejected token rejects the window. A disclaimed token is never
+     * compared with tolerance; it must appear as written. Word order is not relaxed here.
+     */
+    public static List<Match> findWhole(List<String> listing, MarkPhrase mark, BiPredicate<String, String> sameToken) {
+        if (listing == null || mark.tokens().isEmpty() || mark.allDisclaimed()) {
+            return List.of();
+        }
+        List<String> tokens = mark.tokens();
+        int width = tokens.size();
+        List<Match> matches = new ArrayList<>();
+        for (int start = 0; start + width <= listing.size(); start++) {
+            boolean all = true;
+            for (int i = 0; i < width && all; i++) {
+                String written = listing.get(start + i);
+                String expected = tokens.get(i);
+                all = written.equals(expected) || (!mark.isDisclaimed(i) && sameToken.test(written, expected));
+            }
+            if (all) {
+                matches.add(new Match(Type.WHOLE_PHRASE, start, start + width, WHOLE_PHRASE_CONFIDENCE));
+            }
+        }
+        return List.copyOf(matches);
     }
 
     private static List<String> sorted(List<String> tokens) {

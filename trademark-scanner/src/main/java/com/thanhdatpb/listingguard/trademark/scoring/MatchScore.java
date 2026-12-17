@@ -79,14 +79,92 @@ public record MatchScore(double markSimilarity, MatchType matchType, String reas
         if (mark.size() == 1) {
             return bestTokenScore(listing, mark.get(0), soundAlike);
         }
+        return locatePhrase(listing, mark, disclaimedIndexes, soundAlike).map(Located::score);
+    }
+
+    /** A phrase score together with the listing tokens it covers. */
+    record Located(MatchScore score, int start, int endExclusive) {
+    }
+
+    /**
+     * The best match of a multi-word mark, in this order: the whole phrase as written; the whole phrase
+     * with each token accepted by {@link #compareToken} (typo, plural, sound-alike); the same words in
+     * another order. A window whose letters equal the mark's letters with the spaces elsewhere
+     * ("zorvexmaison") is a whole phrase too.
+     */
+    static Optional<Located> locatePhrase(List<String> listing, List<String> mark, Set<Integer> disclaimedIndexes,
+                                          SoundAlikeMatcher soundAlike) {
         PhraseMatcher.MarkPhrase phrase = new PhraseMatcher.MarkPhrase(mark,
                 disclaimedIndexes == null ? Set.of() : disclaimedIndexes);
-        return PhraseMatcher.find(listing, phrase).map(match -> {
-            if (match.type() == PhraseMatcher.Type.WHOLE_PHRASE) {
-                return new MatchScore(EXACT, MatchType.PHRASE, "exact-phrase");
+        Optional<PhraseMatcher.Match> written = PhraseMatcher.find(listing, phrase);
+        if (written.isPresent() && written.get().type() == PhraseMatcher.Type.WHOLE_PHRASE) {
+            return Optional.of(located(new MatchScore(EXACT, MatchType.PHRASE, "exact-phrase"), written.get()));
+        }
+        if (phrase.allDisclaimed()) {
+            return Optional.empty();
+        }
+        Optional<Located> spaceFree = locateSpaceFree(listing, mark);
+        if (spaceFree.isPresent()) {
+            return spaceFree;
+        }
+        Located best = null;
+        for (PhraseMatcher.Match window : PhraseMatcher.findWhole(listing, phrase,
+                (token, markToken) -> compareToken(token, markToken, soundAlike).isPresent())) {
+            MatchScore score = tolerantScore(listing.subList(window.start(), window.endExclusive()), mark, soundAlike);
+            if (best == null || score.markSimilarity() > best.score().markSimilarity()) {
+                best = located(score, window);
             }
-            return new MatchScore(WORD_ORDER_VARIANT, MatchType.WORD_ORDER_VARIANT, "word-order-variant");
-        });
+        }
+        if (best != null && (written.isEmpty() || best.score().markSimilarity() >= WORD_ORDER_VARIANT)) {
+            return Optional.of(best);
+        }
+        return written.map(match -> located(
+                new MatchScore(WORD_ORDER_VARIANT, MatchType.WORD_ORDER_VARIANT, "word-order-variant"), match));
+    }
+
+    private static Located located(MatchScore score, PhraseMatcher.Match match) {
+        return new Located(score, match.start(), match.endExclusive());
+    }
+
+    private static Optional<Located> locateSpaceFree(List<String> listing, List<String> mark) {
+        String target = String.join("", mark);
+        for (int start = 0; start < listing.size(); start++) {
+            StringBuilder joined = new StringBuilder();
+            for (int end = start; end < listing.size() && joined.length() < target.length(); end++) {
+                joined.append(listing.get(end));
+                if (target.contentEquals(joined)) {
+                    return Optional.of(new Located(new MatchScore(EXACT, MatchType.PHRASE, "space-free-phrase"),
+                            start, end + 1));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Scores a window every token of which already matched. A sound-alike token gives the sound-alike
+     * score; otherwise a typo is measured against the length of the whole phrase, so one wrong letter in
+     * a long phrase costs less than one wrong letter in a short word.
+     */
+    private static MatchScore tolerantScore(List<String> window, List<String> mark, SoundAlikeMatcher soundAlike) {
+        boolean sound = false;
+        boolean fuzzy = false;
+        for (int i = 0; i < mark.size(); i++) {
+            if (window.get(i).equals(mark.get(i))) {
+                continue;
+            }
+            MatchType type = compareToken(window.get(i), mark.get(i), soundAlike).orElseThrow().matchType();
+            sound |= type == MatchType.SOUND_ALIKE;
+            fuzzy |= type == MatchType.FUZZY;
+        }
+        double wholePhrase = Similarity.score(String.join(" ", window), String.join(" ", mark));
+        if (fuzzy) {
+            return new MatchScore(Math.min(PLURAL, wholePhrase), MatchType.FUZZY, "fuzzy-phrase");
+        }
+        if (sound) {
+            return new MatchScore(SOUND_ALIKE, MatchType.SOUND_ALIKE, "sound-alike-phrase");
+        }
+        return new MatchScore(PLURAL, MatchType.PLURAL, "plural-phrase");
     }
 
     private static Optional<MatchScore> bestTokenScore(List<String> listingTokens, String markToken,
