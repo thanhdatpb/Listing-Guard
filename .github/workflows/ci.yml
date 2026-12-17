@@ -54,6 +54,9 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Conflict audit regression tests
+        run: python3 -m unittest discover -s trademark-scanner/src/test/resources/matching -p test_find_conflicts_v1_2.py -v
+
       # includes the API compatibility check of ADR-022 (contract-tools: ContractCompatibilityTest) and the labelled listing
       # evaluation of ADR-032 (api: ListingEvalGateTest), which fails when a verified rule's precision falls below
       # eval/listing/baseline.json
