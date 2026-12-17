@@ -5,6 +5,8 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Builds the RFC 7807 problem responses of the API. Every problem has a stable {@code code} (and a
@@ -27,6 +29,10 @@ public final class Problems {
 
     /** Adds {@code type}, {@code code} and {@code requestId} unless the problem already has a code. */
     public static void decorate(ProblemDetail problem, String code) {
+        if (problem.getInstance() == null
+                && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request) {
+            problem.setInstance(URI.create(request.getRequest().getRequestURI()));
+        }
         if (problem.getProperties() != null && problem.getProperties().containsKey("code")) {
             return;
         }

@@ -176,7 +176,7 @@ public record TrademarkCheckResult(
             @Schema(description = "The text of the span, cut to a length limit.", example = "Zorvex") String snippet,
             @Schema(description = "The catalog mark that matched; null for a finding that has no mark.", example = "Zorvex",
                     nullable = true) String mark,
-            @Schema(description = "How it was found: EXACT, PHRASE, FUZZY (similar to a mark) or CONTEXT (a rule about place, sport or color).")
+            @Schema(description = "How it was found: EXACT, PHRASE, FUZZY, PLURAL, SOUND_ALIKE, WORD_ORDER_VARIANT, or CONTEXT.")
             MatchType matchType,
             @Schema(description = "Similarity from 0 to 1: 1.0 for EXACT and PHRASE, the final score for FUZZY, null for CONTEXT.",
                     nullable = true) Double score,

@@ -136,6 +136,15 @@ public class OpenApiConfig {
         };
     }
 
+    @Bean
+    public OpenApiCustomizer arbitraryJsonNodeSchema() {
+        return openApi -> {
+            if (openApi.getComponents().getSchemas().containsKey("JsonNode")) {
+                openApi.getComponents().getSchemas().put("JsonNode", new Schema<>());
+            }
+        };
+    }
+
     /** Adds {@code "null"} to the types of a schema, after the type it already has, whichever way that type is stored. */
     private static void allowNull(Schema<?> property) {
         Set<String> types = new LinkedHashSet<>();

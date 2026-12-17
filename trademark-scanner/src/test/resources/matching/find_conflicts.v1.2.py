@@ -29,12 +29,51 @@ Usage: python3 find_conflicts.py [--data-dir DIR] [--out-dir DIR]
 Attached filenames (…v1.2 / …muse-v3 / …v1.1) are preferred when present;
 otherwise the on-disk equivalents in --data-dir are used.
 """
-import argparse, csv, json, re, sys, unicodedata
+import argparse, csv, hashlib, io, json, re, sys, unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 
 CAN, NEN, ON = "Cần sửa ngay", "Nên xem", "Ổn"
 GUIDELINE_FILE = "labelling-guideline-vi.v1.2.md"
+
+# Reviewed context distinctions. Keys are source identities (CSV keywords are
+# stable identities because that dataset has no ID column). Fingerprints cover
+# the complete source record; labels are verified but never used to infer context. A changed
+# source row invalidates its review rather than inheriting an exception.
+# ordinary: explicit real-world subject; bare: isolated word/typography with
+# unresolved ownership; brand: explicit logo/brand styling.
+REVIEWED_CONTEXTS = {
+    # TM-0160: red orchard fruit; HARD-016: bitten-fruit logo style.
+    ("amazon-us-pod-400.v4.jsonl", "TM-0160"): ("ordinary", "886b83fcb9baa3a384a007cbb80b7b3d9e689553aca41b4351f3833e537dbef3"),
+    # TM-0166 / PM-0244: trophy winner on apparel, still needs review.
+    ("amazon-us-pod-400.v4.jsonl", "TM-0166"): ("ordinary-apparel", "23541f1dcf998101697c5aa21839dcc1bd8e53166dcad5050e2e49e67eea61a2"),
+    # PM-0004: river delta triangle; PM-0023: mountain sunrise;
+    # PM-0031: wagon trail. Each title supplies an ordinary subject.
+    ("amazon-us-pod-300-precision.v4.jsonl", "PM-0004"): ("ordinary", "e3f1f29f3027016a4c744cd4c8909c6496c99fb11a6124d12b97d1146c5ddb8c"),
+    ("amazon-us-pod-300-precision.v4.jsonl", "PM-0023"): ("ordinary", "ba799c3e11a33dec44c77d4fc7b771be89953073cf4632796913e0dd21ea44c6"),
+    ("amazon-us-pod-300-precision.v4.jsonl", "PM-0031"): ("ordinary", "0267ecad6278d2b494effb1efe2f54675d6929b3cd5719e52682b011b27b1a9d"),
+    ("amazon-us-pod-300-precision.v4.jsonl", "PM-0244"): ("ordinary-apparel", "6cc864b30e6783cf2ec3ac689d2ff213f3c078b035a886980f95c670c60a3718"),
+    # HARD-055 is isolated image typography; HARD-056 names a script logo
+    # on athletic apparel. Neither is an ordinary descriptive subject.
+    ("amazon-us-pod-hard-150.v1.1.jsonl", "HARD-016"): ("brand", "47abdad23ca962240e92450a3a7d04343e2d22b10eb02507773384441b41576c"),
+    ("amazon-us-pod-hard-150.v1.1.jsonl", "HARD-055"): ("bare", "e4307aa81441caa5b78303dbbb68673c88bca371897baed931e3d58cd6c5a6d0"),
+    ("amazon-us-pod-hard-150.v1.1.jsonl", "HARD-056"): ("brand", "f044e1db73566ae15531eedcff9567a5bde8face869201a46910dce5606bbced"),
+    # The three keyword rows contain only the mark and product. They lack
+    # ordinary-use evidence and retain the review label for multi-owner words.
+    ("keyword-research-export-400.v1.2.csv", "delta hoodie"): ("bare", "51a298cba17763ed84be6c255a4f24f0b1b0a25f7bf344530903f729a6ce8939"),
+    ("keyword-research-export-400.v1.2.csv", "summit shirt"): ("bare", "82dc443341173c932ecd0ca253d0c0c444b8cbd3fb4243481023b50440f79d92"),
+    ("keyword-research-export-400.v1.2.csv", "pioneer t shirt"): ("bare", "3b965823a38c8f19671f2baf7defbbe5a2df00025938af81fd6322e7d9c8eec6"),
+}
+
+
+def source_fingerprint(raw):
+    encoded = json.dumps(raw, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def reviewed_context(row):
+    review = REVIEWED_CONTEXTS.get((row["file"], row["identity"]))
+    return review[0] if review and review[1] == row["fingerprint"] else None
 
 # (attached name, on-disk equivalent)
 DATASETS = [
@@ -96,22 +135,24 @@ def load(data_dir):
             sys.exit(f"missing dataset: {attached} (nor {fallback}) in {data_dir}")
         used.append(path.name)
         if path.suffix == ".csv":
-            for i, r in enumerate(csv.DictReader(open(path, encoding="utf-8")), 2):
+            for i, r in enumerate(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))), 2):
                 if not r["mark_text"]:
                     continue
-                rows.append(dict(file=path.name, id=f"row{i}", mark=norm(r["mark_text"]),
+                rows.append(dict(file=path.name, id=f"row{i}", identity=r["keyword"],
+                                 fingerprint=source_fingerprint(r), mark=norm(r["mark_text"]),
                                  product=product_of(r["keyword"]), location="title",
                                  label=r["expected_level"], case=r["case_type"],
                                  title=r["keyword"], reason=r["reason"], codes=[],
                                  search_label=r["level_if_search_terms"]))
         else:
-            for line in open(path, encoding="utf-8"):
+            for line in path.read_text(encoding="utf-8").splitlines():
                 r = json.loads(line)
                 if not r.get("mark_text"):
                     continue
                 if "group" in r:  # hard-150
                     loc = "title" if r["location"] in ("title", "image_text") else r["location"]
-                    rows.append(dict(file=path.name, id=r["id"], mark=norm(r["mark_text"]),
+                    rows.append(dict(file=path.name, id=r["id"], identity=r["id"],
+                                     fingerprint=source_fingerprint(r), mark=norm(r["mark_text"]),
                                      product=r["product_type"], location=loc,
                                      label=r["expected_level"], case=r["group"],
                                      title=r["title"], reason=r["rationale_vi"],
@@ -127,7 +168,8 @@ def load(data_dir):
                             if m in val.lower():
                                 loc = name
                                 break
-                    rows.append(dict(file=path.name, id=r["id"], mark=norm(r["mark_text"]),
+                    rows.append(dict(file=path.name, id=r["id"], identity=r["id"],
+                                     fingerprint=source_fingerprint(r), mark=norm(r["mark_text"]),
                                      product=product_of(r["title"]), location=loc,
                                      label=r["expected_level"], case=r["case_type"],
                                      title=r["title"], reason=r["reason"], codes=[],
@@ -162,6 +204,18 @@ def main():
     args = ap.parse_args()
     rows, used = load(args.data_dir)
     conflicts, emitted_pairs, guideline_rows = [], set(), set()
+    verified_distinctions = 0
+
+    for r in rows:
+        review = REVIEWED_CONTEXTS.get((r["file"], r["identity"]))
+        if review and review[1] != r["fingerprint"]:
+            conflicts.append(dict(
+                mark_text=r["mark"], product_type=r["product"], location=r["location"],
+                file_a=r["file"], id_a=r["id"], label_a=r["label"],
+                file_b="reviewed context metadata", id_b=r["identity"], label_b="stale review",
+                guideline_v1_2_label="review required", guideline_step="6",
+                recommended_fix="Source content changed; review context and update its fingerprint",
+                confidence="high", conflict_type="stale_context_review"))
 
     def corroborator(r, label):
         """A row in another file, same mark + location family, carrying the
@@ -215,7 +269,10 @@ def main():
                 recommended_fix=f"Change {r['file']} {r['id']} level_if_search_terms to '{want}'",
                 confidence="high", conflict_type="brand_in_search_terms"))
 
-    # 2) exact group disagreements: same mark + product + location
+    # 2) exact group disagreements: same mark + product + location.
+    # A pair is separate only when both source identities have verified,
+    # independently reviewed and different contexts. Unknown context stays
+    # in the comparison and therefore cannot silently hide a contradiction.
     groups = defaultdict(list)
     for r in rows:
         groups[(r["mark"], r["product"], r["location"])].append(r)
@@ -230,30 +287,22 @@ def main():
                     continue
                 if (a["file"], a["id"]) in guideline_rows or (b["file"], b["id"]) in guideline_rows:
                     continue  # already reported against the guideline
+                context_a, context_b = reviewed_context(a), reviewed_context(b)
+                if context_a and context_b and context_a != context_b:
+                    verified_distinctions += 1
+                    continue
                 va, vb = guideline_verdict(a), guideline_verdict(b)
                 glabel = (va or vb or (None,))[0]
                 step = (va or vb or (None, "6"))[1]
-                # Context the key cannot see: brand/logo meaning or bare
-                # typography vs a descriptive ordinary-meaning phrase.
-                ctx = lambda x: ("brand/logo" if re.search(r"logo|brand meaning|script logo", norm(x["title"] + " " + x["case"]))
-                                 else "bare typography" if "typography" in norm(x["title"]) or x["case"] == "multi_owner_word"
-                                 else "descriptive phrase")
-                # a descriptive step-6 verdict on one row does not decide a
-                # bare-word row: still a context difference, not a label error
-                desc = any(v and v[2] == "descriptive_ordinary_meaning" for v in (va, vb))
-                explained = ctx(a) != ctx(b) and (not glabel or desc)
                 conflicts.append(dict(
                     mark_text=mark, product_type=product, location=loc,
                     file_a=a["file"], id_a=a["id"], label_a=a["label"],
                     file_b=b["file"], id_b=b["id"], label_b=b["label"],
-                    guideline_v1_2_label=("depends on context (step 6)" if explained else glabel) or "depends on context (step 6)",
+                    guideline_v1_2_label=glabel or "requires context review (step 6)",
                     guideline_step=step,
-                    recommended_fix=("No label change: contexts differ "
-                                     f"({ctx(a)} vs {ctx(b)}); add a context qualifier to mark_text/grouping"
-                                     if explained else
-                                     f"Align both rows to '{glabel}'"),
-                    confidence="high" if explained else "medium",
-                    conflict_type="context_explained" if explained else "cross_dataset"))
+                    recommended_fix=(f"Review label and context: {context_a or 'unclassified'} "
+                                     f"vs {context_b or 'unclassified'}"),
+                    confidence="medium", conflict_type="cross_dataset"))
 
     conflicts.sort(key=lambda c: (c["conflict_type"], c["mark_text"], c["file_a"], c["id_a"]))
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -271,21 +320,24 @@ def main():
         "# Conflict summary — datasets vs guideline v1.2", "",
         f"Files checked: {', '.join(used)} ({len(rows)} rows with a mark_text).",
         f"Total conflicts: {len(conflicts)}", "",
+        f"Verified context distinctions: {verified_distinctions}",
+        f"Unresolved conflicts: {len(conflicts)}", "",
         "## By type", "",
         *[f"- {k}: {by_type.get(k, 0)}" for k in
           ["team_slogan", "song_title", "common_phrase_be_kind",
            "descriptive_ordinary_meaning", "brand_in_search_terms",
-           "cross_dataset", "context_explained"]], "",
+           "cross_dataset", "stale_context_review"]], "",
         "## By file_a (row to change, or first row of the pair)", "",
         *[f"- {k}: {v}" for k, v in by_file.most_common()], "",
         "Notes: location families harmonise title/image_text/keyword as design text;",
         "keyword level_if_search_terms checked separately (step 1). Lyric quotations",
         "(mark_text with a lyric continuation) are not song-title conflicts.",
-        "context_explained pairs need a context qualifier, not a label change.", "",
+        "Only content-verified reviewed context distinctions are excluded from pair conflicts.", "",
     ]
     (args.out_dir / "summary.md").write_text("\n".join(summary), encoding="utf-8")
     print("\n".join(summary))
+    return 1 if conflicts else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

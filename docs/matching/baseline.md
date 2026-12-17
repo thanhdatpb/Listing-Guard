@@ -55,6 +55,22 @@ python3 find_conflicts.v1.2.py --data-dir trademark-scanner/src/test/resources/m
 
 Expected: **0 conflicts** (all datasets already aligned to guideline v1.2).
 
+The audit's seven reviewed context distinctions are bound to source record identities and
+SHA-256 fingerprints in `find_conflicts.v1.2.py`. They cover ordinary descriptive designs
+versus explicit logo styling or bare multi-owner words. Changed records require a new review;
+unknown and same-context label disagreements still fail the zero-conflict gate. The six
+Python regression tests run in CI before Maven verification.
+
+The restored `keyword-research-export-400.v1.2.csv` has 400 rows, 160 with `mark_text`,
+and the expected nine-column schema. Its SHA-256 is
+`29cb028066cd92274612174eedc7a7716b604c75c426ec6d8656c729b9c96055`,
+matching the local recovery copy used for this audit.
+
+The standalone `labelling-guideline-vi.v1.2.md` was unavailable during this review.
+The context decisions use the v1.2 rules embedded in the audit and the source records'
+titles, case types, and rationales; they have not been independently checked against that
+standalone document.
+
 ## Step 3 — in-memory index benchmark (JMH)
 
 Recorded on 2026-12-15 on the development VM (Windows, Temurin 21.0.12, 31.8 GB RAM, shared CPU).

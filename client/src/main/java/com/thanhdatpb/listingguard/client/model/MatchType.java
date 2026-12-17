@@ -7,6 +7,9 @@ public enum MatchType {
     EXACT,
     PHRASE,
     FUZZY,
+    PLURAL,
+    SOUND_ALIKE,
+    WORD_ORDER_VARIANT,
     CONTEXT,
     /** A value this version of the SDK does not know (a newer server). */
     @JsonEnumDefaultValue
