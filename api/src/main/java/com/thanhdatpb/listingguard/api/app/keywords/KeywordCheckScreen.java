@@ -304,7 +304,8 @@ public class KeywordCheckScreen {
                 case PHRASE -> messages.get(locale, "app.check.reason.phrase", Math.max(2, mark.strip().split("\\s+").length));
                 case FUZZY -> messages.get(locale, "app.check.reason.fuzzy", finding.matchedAlias() == null ? mark : finding.matchedAlias());
                 case PLURAL -> messages.get(locale, "app.check.reason.plural");
-                case SOUND_ALIKE -> messages.get(locale, "app.check.reason.sound-alike", finding.matchedAlias() == null ? mark : finding.matchedAlias());
+                case SOUND_ALIKE -> messages.get(locale, "app.check.reason.sound-alike",
+                        finding.matchedAlias() == null ? mark : finding.matchedAlias());
                 case WORD_ORDER_VARIANT -> messages.get(locale, "app.check.reason.word-order");
                 case CONTEXT -> messages.ruleExplanation(locale, finding.ruleId());
             };
