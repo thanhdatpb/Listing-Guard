@@ -150,3 +150,129 @@ Cách chọn: nhóm theo nguyên nhân, lấy luân phiên từ nhóm lớn nh�
 3. Slogan trường học và câu lời bài hát cần nguồn dữ liệu; snapshot thực thể không phủ được.
 4. Chạy `RealCatalogEval` trên catalog thật, và dựng một tập giữ riêng chưa dùng để chỉnh luật.
 5. Khi số id cũ đúng, mới sai bằng 0 ở production-equivalent, thêm test cho điều kiện đó rồi mới nối scorer mới vào sau công tắc cấu hình.
+
+## Step 6 evaluation integrity — shared-reference results
+
+**Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
+and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
+The historical measurements above retain their original asymmetric register and fixture methodology.
+
+The two adapters consumed the same 102 immutable reference mark records. The candidate no longer
+receives the 23 hard-coded extra mark strings or invented class 25, owner, serial, live status, and
+date fields used by the historical run. Shared register status is absent. Step5's existing unknown-status
+behavior still applies. The packaged entity snapshot is `wikidata-cc0-2026-12-17` with SHA-256
+`d16b8dd4043b57e928a972248a8ca8c3b1a8074f8e4232a6737dd5516a262b98`. Scoring follows each
+engine's existing listing adapter, including the historical Step5 product-type inference and
+image-text field. This comparison isolates the trademark register change.
+
+| Metric | Old, shared | Step5, shared | Step5, historical |
+| --- | ---: | ---: | ---: |
+| High-risk recall | 183/339 (54.0%) | 208/339 (61.4%) | 225/339 (66.4%) |
+| Acceptable false positives | 116/301 (38.5%) | 46/301 (15.3%) | 50/301 (16.6%) |
+| Accuracy | 376/850 (44.2%) | 472/850 (55.5%) | 510/850 (60.0%) |
+| High-risk → acceptable | 119 | 111 | 75 |
+| Old correct → candidate wrong | | 52 | 34 |
+| Old wrong → candidate correct | | 148 | 168 |
+| Must-catch old correct → candidate wrong, excluding gaps | | 29 | 19 |
+
+Confusion matrices use expected rows and predicted columns in order **Cần sửa ngay**, **Nên xem**, **Ổn**.
+
+| Expected | Old predictions | Step5 predictions |
+| --- | --- | --- |
+| Cần sửa ngay | 183, 37, 119 | 208, 20, 111 |
+| Nên xem | 111, 8, 91 | 48, 9, 153 |
+| Ổn | 103, 13, 185 | 39, 7, 255 |
+
+| Case type | High-risk recall, old → new | Acceptable FP, old → new | Accuracy, old → new |
+| --- | ---: | ---: | ---: |
+| Hard (no case_type) | 43.8% → 48.4% | 28.1% → 0.0% | 36.0% → 44.0% |
+| character_or_franchise | 72.1% → 51.2% | — → — | 72.1% → 51.2% |
+| clean_original | — → — | 17.6% → 13.1% | 82.4% → 86.9% |
+| common_phrase_registered | 100.0% → 16.7% | 33.3% → 0.0% | 19.6% → 15.2% |
+| descriptive_use | — → — | — → — | 0.0% → 0.0% |
+| famous_mark_direct | 86.7% → 73.3% | — → — | 86.7% → 73.3% |
+| famous_mark_hidden | 100.0% → 72.1% | — → — | 100.0% → 72.1% |
+| generic_word_trap | — → — | 100.0% → 27.0% | 0.0% → 47.4% |
+| lookalike_spelling | 38.1% → 83.3% | — → — | 38.1% → 83.3% |
+| person_name | 8.6% → 82.9% | 6.2% → 18.8% | 35.3% → 82.4% |
+| quote_lyric | 11.1% → 11.1% | — → — | 13.6% → 9.1% |
+| sports_college | 34.9% → 55.8% | — → — | 34.9% → 55.8% |
+
+All 34 historical regression IDs still regress. The 18 added IDs are
+`HARD-123`, `PM-0054`, `PM-0117`, `PM-0145`, `PM-0259`, `TM-0024`, `TM-0025`, `TM-0027`, `TM-0075`, `TM-0087`, `TM-0149`, `TM-0153`, `TM-0173`, `TM-0264`, `TM-0267`, `TM-0269`, `TM-0337`, `TM-0353`.
+
+Of the 172 must-catch cases outside the 19 gaps, Step5 passes 136. The 36 misses comprise
+29 old-correct/new-wrong cases and seven missed by both engines. The seven are
+`PM-0147`, `TM-0009`, `TM-0066`, `TM-0104`, `TM-0183`, `TM-0185`, `TM-0378`.
+All 19 historical must-catch regressions persist. The ten additional must-catch regressions are
+`PM-0259`, `TM-0024`, `TM-0025`, `TM-0027`, `TM-0075`, `TM-0087`, `TM-0149`, `TM-0153`,
+`TM-0267`, and `TM-0337`. All 29 occur among the 52 golden regressions. All 19 known gaps
+still miss their target and remain in the file. The gap list does not cover any of the 36 failures.
+The 52 comprise 40 high-risk downgrades
+(36 to acceptable), 5 acceptable-to-review cases,
+and 7 review-to-acceptable cases.
+
+### Regression triage for Prompt 03
+
+The JSON keeps every golden and must-catch ID, expected and predicted levels, and candidate evidence
+with matched mark, match type, score factors, and scorer reason. Several causes can contribute to one case.
+
+| Cause | Fair-run evidence and repair target |
+| --- | --- |
+| Famous-mark evidence mismatch | Louis Vuitton, Netflix, Starbucks, NBA, NFL, The Simpsons, Fortnite, Naruto, Stranger Things and iPhone often retrieve correctly yet score 0.15. Inspect exact normalized lookup, entity kind and provenance. For example the snapshot has `Naruto Uzumaki` but no standalone `Naruto` alias on that record. |
+| Goods-relatedness mismatch | A retrieved Life Is Good phrase has relatedness 0.15 in `TM-0060`, `TM-0137`, `TM-0269`, `TM-0285`, and `TM-0353`. Determine how legitimately available registration or goods evidence should affect these cases. The historical class-25 floor cannot stand in for that evidence. |
+| Incorrect common-word downgrade | Apple, Vans, Marvel, and Minions carry the common-word/no-owner-cue note on high-risk cases. Isolate explicit brand/search/design cues from ordinary use. `HARD-052` remains `Nên xem` → `Ổn` on Atlas and is outside both must-catch and known gaps. Its multi-owner rationale needs separate context evidence. |
+| Alias ambiguity | The snapshot maps `The Wall` to Thibaut Courtois. `TM-0143`, `TM-0368`, `PM-0022`, `PM-0260`, and `PM-0263` pick up a review finding from this alias. Audit generic alias precision before adding more aliases. |
+| Context misclassification | `TM-0256`, `TM-0285`, `TM-0377`, and `HARD-058` reach review through a Courtois finding while the intended mark remains acceptable. Check which terms describe the design and which have incidental meanings. |
+| Candidate retrieval miss | `HARD-123` has no Step5 finding for the iPaid/iPad wording. Reproduce the legacy evidence and the candidate token windows against the shared index before changing retrieval. |
+| Missing source data | `TM-0378` has no finding for Expecto Patronum after removing the asymmetric golden-derived entry. Confirm an authorized, independent alias or mark source. Treat the existing gaps as coverage investigations, with their IDs preserved. |
+| Threshold or score aggregation | Appel, Vanz and Starbuckz in six shared must-catch misses retrieve SOUND_ALIKE evidence with similarity 0.90 and score 0.135. Isolate the effect of goods and fame evidence and test the final level. A global threshold change would also affect ordinary words. |
+| Unsupported lyric or slogan coverage | `TM-0264`, `PM-0054`, `PM-0117`, and `PM-0145` have no lyric finding with shipped lookups. `TM-0173` has no Work Hard Play Hard finding after the extra phrase is removed. Identify the older context signal and document unsupported lookup coverage. |
+
+The first repair targets below account for all 52 golden regressions. Relatedness and context
+can affect multiple groups. The seven additional must-catch misses are covered above.
+
+- **Famous-mark evidence (24)** — `HARD-021`, `HARD-045`, `HARD-114`, `HARD-116`, `PM-0259`, `TM-0008`, `TM-0024`, `TM-0025`, `TM-0027`, `TM-0071`, `TM-0075`, `TM-0087`, `TM-0120`, `TM-0144`, `TM-0149`, `TM-0153`, `TM-0188`, `TM-0228`, `TM-0230`, `TM-0267`, `TM-0296`, `TM-0337`, `TM-0363`, `TM-0380`.
+- **Common-word downgrade (9)** — `HARD-052`, `HARD-115`, `PM-0165`, `TM-0030`, `TM-0034`, `TM-0220`, `TM-0226`, `TM-0358`, `TM-0388`.
+- **Goods relatedness (4)** — `TM-0060`, `TM-0137`, `TM-0269`, `TM-0353`.
+- **Alias ambiguity (5)** — `PM-0022`, `PM-0260`, `PM-0263`, `TM-0143`, `TM-0368`.
+- **Lyric or slogan coverage (5)** — `PM-0054`, `PM-0117`, `PM-0145`, `TM-0173`, `TM-0264`.
+- **Context misclassification (4)** — `HARD-058`, `TM-0256`, `TM-0285`, `TM-0377`.
+- **Candidate retrieval (1)** — `HARD-123`.
+
+Prioritize the 29 old-correct must-catch regressions and high-risk-to-acceptable misses, then
+resolve generic-alias and context false positives. Follow with retrieval and unsupported source
+coverage on authorized data. Rerun strict validation and use an independent holdout and authorized
+deployed-catalog run to judge generalization. See [strict command and thresholds](baseline.md#step-6-shared-reference-release-validation).
+
+Remaining gap IDs: `PM-0047`, `PM-0178`, `TM-0033`, `TM-0044`, `TM-0069`, `TM-0084`, `TM-0109`, `TM-0124`, `TM-0194`, `TM-0200`, `TM-0203`, `TM-0208`, `TM-0240`, `TM-0250`, `TM-0297`, `TM-0318`, `TM-0331`, `TM-0360`, `TM-0384`.
+
+### Verification environment
+
+The Cloud run used JDK 21.0.13, Maven Wrapper 3.3.4 with Maven 3.10.3, Python 3.12.14,
+Docker 29.9.2, and Node 24.22.3 for reactor verification. The first Maven attempt failed
+before compilation on dependency access. The successful scanner baseline used the Cloud HTTPS
+proxy and a workspace JDK with `javac` and ran 13,295 tests with zero failures, errors, or skips.
+The final scanner run passed 13,300 tests, including all five PostgreSQL tests, with zero
+failures, errors, or skips. All six Python conflict-audit tests passed, and the conflict audit
+reported zero unresolved conflicts.
+
+Strict release validation returned exit 1 for the two scoring failures above. The non-strict,
+strict, and independent-worktree runs produced identical synthetic JSON with SHA-256
+`7ba4a5316876d32524d9f1c35d320278039aeedb3df7e12b847377a78685844d`.
+
+GitHub Actions [run 50068948357](https://github.com/thanhdatpb/Listing-Guard/actions/runs/50068948357)
+reported failure for all four jobs and no job steps. The build job log returned HTTP 404
+`BlobNotFound`. The hosted metadata provides no source-level failure to diagnose.
+
+The first local reactor `verify` exited 1 during API testing. RootlessKit could not bind a
+PostgreSQL test container's port, and the Cloud filesystem later filled. The interrupted API
+suite reported 1,263 tests, zero assertion failures, 310 errors, and seven skips. The 17 batch
+tests affected by the port error passed in a fresh process. The targeted recovery reactor
+also passed the evaluation, OpenAPI, and personalization suites (60 API tests total),
+177 web tests, and the MCP, contract, and HF converter suites. The real evaluator package
+built after test storage was freed, and running it without a database URL exited 1
+without creating a report.
+
+Full reactor retry with `-Pweb-system-node -Dspring.test.context.cache.maxSize=8 verify`
+exited 0 on the final implementation. It reported 16,962 Java tests with 0 failures, 0 errors and 26 skips, plus 177 passing web tests. The cache setting was limited to the Cloud verification command.

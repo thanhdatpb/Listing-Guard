@@ -534,3 +534,32 @@ Recorded on 2026-12-17 on `feature/package-b-finish`. `famous-entities.v1.jsonl`
 
 The production-equivalent numbers, the confusion matrix and the Step 6 decision (the old scanner stays the default)
 are in [v1-report.md](v1-report.md).
+
+## Step 6 shared-reference release validation
+
+The measurements above record the original register and historical shadow methodology. The
+current comparison builds both engines from the normalized, deduplicated display marks in
+`eval/synthetic/reference-register.txt`. The shared source has no row-level status, class,
+owner, goods, serial, date, or fame metadata. Both adapters leave those fields absent. Step5
+uses the packaged famous-entity lookup and shipped extensions with empty lyric and enforcer
+lookups. The golden labels and known-gap inputs are unchanged.
+
+Run the diagnostic report with `./mvnw -B -pl trademark-scanner -am -Dtest=GoldenHarnessTest test`.
+Run the strict synthetic release evaluation with:
+
+```bash
+./mvnw -B -pl trademark-scanner -am \
+  -Dtest=GoldenHarnessTest#productionEquivalentSyntheticReleaseReadiness \
+  -Dmatching.release.strict=true test
+```
+
+Read `trademark-scanner/target/production-equivalent-synthetic.json` for the decision and failure
+reasons. The historical comparison is written to `trademark-scanner/target/historical-golden-report.json`. Strict mode exits nonzero on a failed gate. Ordinary tests still run the comparison and
+report NO-GO as a release decision while retaining the fixture regression protections.
+
+The release test uses the stricter of the shared old result and the historical thresholds
+(183 high-risk hits out of 339 and at most 116 false positives out of 301). Every golden
+old-correct/new-wrong outcome is prohibited. Every must-catch row outside the existing gap list
+must receive its expected label. The gap list may shrink from 19 and passing gaps are flagged.
+The synthetic sets are development data previously inspected during tuning. The deployed catalog
+and an independent holdout require separate evidence. See [the Step 6 report](v1-report.md).

@@ -102,7 +102,7 @@ class SyntheticTrademarkEvalTest {
         registers.put("brand", brandRegister());
         registers.put("phrase", phraseRegister(main, precision));
 
-        StringBuilder report = new StringBuilder("# Synthetic trademark evaluation, ").append(ruleset.version()).append('\n');
+        StringBuilder report = new StringBuilder("# Fixture diagnostic trademark evaluation, ").append(ruleset.version()).append('\n');
         registers.forEach((name, scanner) -> {
             report.append("\n## Register: ").append(name).append('\n');
             section(report, "main (400)", scan(scanner, main));

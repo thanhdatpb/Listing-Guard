@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Golden harness for the trademark matching core v1 (ADR-095).
  *
- * <p>Two-layer gate:
+ * <p>Historical fixture regression checks:
  * <ol>
  *   <li>Layer 1 (must-catch): per-case test over {@code must-catch.jsonl} with known-gaps.jsonl.
  *       Every id in must-catch that is NOT in known-gaps must pass. An id in known-gaps that now passes
@@ -56,7 +56,8 @@ import org.junit.jupiter.api.Test;
  *       Gates: recall(Cần sửa ngay) drop > 2 pts → fail; false-positive rate on Ổn rise > 2 pts → fail.
  * </ol>
  *
- * <p>Also runs {@code find_conflicts.v1.2.py} on the datasets (expect 0 errors).
+ * <p>The shared-reference synthetic release evaluation has its own entry point and report.
+ * Also runs {@code find_conflicts.v1.2.py} on the datasets (expect 0 errors).
  */
 class GoldenHarnessTest {
 
@@ -134,20 +135,20 @@ class GoldenHarnessTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
-    void layer1_mustCatchWithKnownGaps() throws IOException {
+    void fixtureDiagnosticMustCatchWithKnownGaps() throws IOException {
         Set<String> knownGaps = new LinkedHashSet<>();
         for (JsonNode node : readJsonl(KNOWN_GAPS)) {
             knownGaps.add(node.path("id").asText());
         }
 
         TrademarkScanner scanner = brandRegister();
-        MustCatchStats stats = mustCatchStats(scanner, shadowScorer(), knownGaps);
+        MustCatchStats stats = mustCatchStats(scanner, fixtureDiagnosticScorer(), knownGaps);
         int total = stats.totalByCase().values().stream().mapToInt(Integer::intValue).sum();
         int pass = stats.oldPassByCase().values().stream().mapToInt(Integer::intValue).sum();
         int newPass = stats.newPassByCase().values().stream().mapToInt(Integer::intValue).sum();
         int knownGapCount = stats.knownGapByCase().values().stream().mapToInt(Integer::intValue).sum();
 
-        System.out.println("=== LAYER 1 MUST-CATCH REPORT ===");
+        System.out.println("=== FIXTURE DIAGNOSTIC MUST-CATCH REPORT ===");
         System.out.printf("Total must-catch: %d%n", total);
         System.out.printf("Old pass (not in known-gaps): %d%n", pass);
         System.out.printf("New pass (not in known-gaps): %d%n", newPass);
@@ -181,11 +182,11 @@ class GoldenHarnessTest {
     }
 
     @Test
-    void newScorerMissesNoIdOldScorerCatches() throws IOException {
+    void fixtureDiagnosticMissesNoIdOldScannerCatches() throws IOException {
         Set<String> knownGaps = readJsonl(KNOWN_GAPS).stream()
                 .map(node -> node.path("id").asText())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        MustCatchStats stats = mustCatchStats(brandRegister(), shadowScorer(), knownGaps);
+        MustCatchStats stats = mustCatchStats(brandRegister(), fixtureDiagnosticScorer(), knownGaps);
 
         assertThat(stats.oldPassNewFails())
                 .as("new scorer must not miss an id caught by the old scorer")
@@ -193,7 +194,7 @@ class GoldenHarnessTest {
     }
 
     @Test
-    void layer2_aggregateGateOnGoldenSets() throws IOException {
+    void historicalAsymmetricComparison() throws IOException {
         // Run on all three golden sets with the brand register
         Map<String, List<Listing>> all = new LinkedHashMap<>();
         all.put("main-400", readGolden(MAIN));
@@ -201,10 +202,10 @@ class GoldenHarnessTest {
         all.put("hard-150", readGolden(HARD));
 
         TrademarkScanner scanner = brandRegister();
-        Step5Scorer newScorer = shadowScorer();
+        Step5Scorer newScorer = fixtureDiagnosticScorer();
         FamousEntitySnapshot productionSnapshot = FamousEntitySnapshot.loadClasspath(
                 FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
-        Step5Scorer productionScorer = productionEquivalentScorer(productionSnapshot);
+        Step5Scorer productionScorer = historicalSnapshotScorer(productionSnapshot);
 
         // Aggregate counters across all sets
         long totalNow = 0, totalOk = 0;
@@ -246,8 +247,8 @@ class GoldenHarnessTest {
         double productionRecallNow = recall(productionMetricsByCase);
         double productionFpRateOk = falsePositiveRate(productionMetricsByCase);
 
-        System.out.printf("[GOLDEN GATE] old recall(Cần sửa ngay)=%.1f%% (baseline %.1f%%), "
-                        + "old FP rate(Ổn)=%.1f%% (baseline %.1f%%); production-equivalent new recall=%.1f%%, "
+        System.out.printf("[HISTORICAL ASYMMETRIC] old recall(Cần sửa ngay)=%.1f%% (baseline %.1f%%), "
+                        + "old FP rate(Ổn)=%.1f%% (baseline %.1f%%); snapshot new recall=%.1f%%, "
                         + "FP rate=%.1f%%; fixture new recall=%.1f%%, FP rate=%.1f%%%n",
                 recallNow, BASELINE_RECALL_NOW, fpRateOk, BASELINE_FP_RATE_OK,
                 productionRecallNow, productionFpRateOk, fixtureRecallNow, fixtureFpRateOk);
@@ -268,8 +269,8 @@ class GoldenHarnessTest {
                 .map(node -> node.path("id").asText()).collect(Collectors.toCollection(LinkedHashSet::new));
         MustCatchStats fixtureMustCatch = mustCatchStats(scanner, newScorer, knownGaps);
         MustCatchStats productionMustCatch = mustCatchStats(scanner, productionScorer, knownGaps);
-        printShadowTable("PRODUCTION-EQUIVALENT (headline)", productionMetricsByCase, productionMustCatch);
-        printShadowTable("FIXTURE (circular diagnostic)", fixtureMetricsByCase, fixtureMustCatch);
+        printShadowTable("HISTORICAL ASYMMETRIC SNAPSHOT COMPARISON", productionMetricsByCase, productionMustCatch);
+        printShadowTable("FIXTURE DIAGNOSTIC", fixtureMetricsByCase, fixtureMustCatch);
         printGenericWordTrapFalsePositives(allOutcomes);
 
         if (!fixtureMustCatch.oldPassingGaps().isEmpty()) {
@@ -284,6 +285,242 @@ class GoldenHarnessTest {
         // Write report for review
         writeGoldenReport(recallNow, fpRateOk, productionRecallNow, productionFpRateOk,
                 fixtureRecallNow, fixtureFpRateOk, productionSnapshot);
+    }
+
+    // Step 6's verified exception set. Subset validation also works without a Git remote.
+    private static final Set<String> BASELINE_GAPS = Set.of(
+            "PM-0047", "PM-0178", "TM-0033", "TM-0044", "TM-0069", "TM-0084", "TM-0109",
+            "TM-0124", "TM-0194", "TM-0200", "TM-0203", "TM-0208", "TM-0240", "TM-0250",
+            "TM-0297", "TM-0318", "TM-0331", "TM-0360", "TM-0384");
+    private static final long SHARED_CATALOG_VERSION = 1;
+    private static final String SHARED_CATALOG_ID = "synthetic-reference-v" + SHARED_CATALOG_VERSION;
+
+    record FairOutcome(String id, String caseType, String expected, String oldLevel, String newLevel,
+                       List<Map<String, Object>> evidence) {
+        boolean regression() { return expected.equals(oldLevel) && !expected.equals(newLevel); }
+        boolean improvement() { return !expected.equals(oldLevel) && expected.equals(newLevel); }
+        boolean highRiskMiss() { return NOW.equals(expected) && OK.equals(newLevel); }
+    }
+
+    private List<TrademarkRecord> sharedReference() {
+        List<TrademarkRecord> records = new ArrayList<>();
+        Set<String> keys = new LinkedHashSet<>();
+        for (String mark : brandMarks()) {
+            String key = normalizer.normalizeMark(mark);
+            if (!key.isEmpty() && keys.add(key)) {
+                records.add(new TrademarkRecord(records.size() + 1, mark));
+            }
+        }
+        assertThat(records).isNotEmpty();
+        return List.copyOf(records);
+    }
+
+    private TrademarkScanner sharedOldScanner(List<TrademarkRecord> records) {
+        // The reference file contains display marks only. Internal integer keys are index identities.
+        return register(SHARED_CATALOG_ID, records.stream().map(TrademarkRecord::mark).toList());
+    }
+
+    private List<FairOutcome> compare(TrademarkScanner oldScanner, Step5Scorer candidate, List<Listing> listings) {
+        return listings.stream().map(listing -> {
+            TrademarkResult oldResult = oldScanner.scan(listing.input());
+            assertThat(oldResult.completeness()).as(listing.id()).isEqualTo(Completeness.COMPLETE);
+            List<Step5Finding> findings = scoreListing(candidate, listing);
+            return new FairOutcome(listing.id(), listing.caseType(), listing.expected(), levelOf(oldResult),
+                    candidate.overallLevel(findings).vietnamese(), findings.stream()
+                            .map(f -> Map.<String, Object>of("mark", f.mark(), "matchType", f.matchType(),
+                                    "reason", f.reason(), "similarity", f.markSimilarity(),
+                                    "relatedness", f.goodsRelatedness(), "score", f.score(), "level", f.level()))
+                            .toList());
+        }).toList();
+    }
+
+    record Metrics(List<List<Long>> confusion, Double recall, Double falsePositiveRate, double accuracy) {
+        long highRiskHits() { return confusion.get(0).get(0); }
+        long falsePositives() { return confusion.get(2).get(0) + confusion.get(2).get(1); }
+    }
+
+    private Metrics metrics(List<FairOutcome> cases, boolean old) {
+        long[][] counts = new long[3][3];
+        for (FairOutcome row : cases) {
+            counts[LEVELS.indexOf(row.expected())][LEVELS.indexOf(old ? row.oldLevel() : row.newLevel())]++;
+        }
+        long high = java.util.Arrays.stream(counts[0]).sum();
+        long acceptable = java.util.Arrays.stream(counts[2]).sum();
+        return new Metrics(java.util.Arrays.stream(counts).map(row -> java.util.Arrays.stream(row).boxed().toList()).toList(),
+                high == 0 ? null : (double) counts[0][0] / high,
+                acceptable == 0 ? null : (double) (counts[2][0] + counts[2][1]) / acceptable,
+                (double) (counts[0][0] + counts[1][1] + counts[2][2]) / cases.size());
+    }
+
+    private Map<String, Metrics> comparison(List<FairOutcome> rows) {
+        return Map.of("old", metrics(rows, true), "candidate", metrics(rows, false));
+    }
+
+    private enum EvaluationMode { FIXTURE_DIAGNOSTIC, PRODUCTION_EQUIVALENT_SYNTHETIC }
+
+    private List<String> releaseFailures(EvaluationMode mode, Metrics oldMetrics, Metrics candidate,
+                                         List<String> regressions, List<String> mustCatchFailures,
+                                         Set<String> gaps, List<String> passingGaps) {
+        List<String> failures = new ArrayList<>();
+        if (mode != EvaluationMode.PRODUCTION_EQUIVALENT_SYNTHETIC) {
+            failures.add("Fixture diagnostics are ineligible for release");
+        }
+        if (candidate.highRiskHits() < Math.max(oldMetrics.highRiskHits(), 183)) {
+            failures.add("Recall below shared old scanner or historical floor (183/339)");
+        }
+        if (candidate.falsePositives() > Math.min(oldMetrics.falsePositives(), 116)) {
+            failures.add("False positives above shared old scanner or historical ceiling (116/301)");
+        }
+        if (!regressions.isEmpty()) failures.add("Prohibited old-correct/new-wrong outcomes");
+        if (!mustCatchFailures.isEmpty()) failures.add("Must-catch failures outside known gaps");
+        if (!BASELINE_GAPS.containsAll(gaps)) failures.add("Known gaps include IDs outside the Step 6 baseline");
+        if (!passingGaps.isEmpty()) failures.add("Passing known gaps must be removed");
+        return List.copyOf(failures);
+    }
+
+    private static void enforceRelease(List<String> failures) {
+        if (!failures.isEmpty()) throw new IllegalStateException("NO-GO: " + String.join("; ", failures));
+    }
+
+    @Test
+    void strictReleaseRejectsRegressionAndFixtureEvidence() {
+        var metrics = new Metrics(List.of(List.of(183L, 0L, 156L), List.of(0L, 210L, 0L),
+                List.of(116L, 0L, 185L)), 183.0 / 339, 116.0 / 301, 578.0 / 850);
+        for (EvaluationMode mode : EvaluationMode.values()) {
+            var failures = releaseFailures(mode, metrics, metrics,
+                    mode == EvaluationMode.FIXTURE_DIAGNOSTIC ? List.of() : List.of("deliberate-regression"),
+                    List.of(), Set.of(), List.of());
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> enforceRelease(failures))
+                    .isInstanceOf(IllegalStateException.class).hasMessageStartingWith("NO-GO");
+        }
+        enforceRelease(releaseFailures(EvaluationMode.PRODUCTION_EQUIVALENT_SYNTHETIC,
+                metrics, metrics, List.of(), List.of(), Set.of(), List.of()));
+    }
+
+    @Test
+    void fixtureLookupCannotSupplyProductionEvidence() throws IOException {
+        FamousEntitySnapshot snapshot = FamousEntitySnapshot.loadClasspath(
+                FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
+        var candidate = indexedScorer(sharedReference(), snapshot, SongLyricLookup.EMPTY, SHARED_CATALOG_VERSION);
+        assertThat(candidate.score("Born in the USA", "tshirt")).isEmpty();
+        assertThat(fixtureDiagnosticScorer().score("Born in the USA", "tshirt")).isNotEmpty();
+        assertThat(candidate.score("Thibaut Courtois", "tshirt")).extracting(Step5Finding::mark)
+                .contains("Thibaut Courtois");
+        assertThat(snapshot.version()).isNotBlank();
+        assertThat(snapshot.sha256()).matches("[0-9a-f]{64}");
+        assertThat(fingerprint(DIR + MAIN)).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void missingOrEmptyGoldenInputsFailValidation() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> readGolden("missing-golden.jsonl"))
+                .isInstanceOf(RuntimeException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> validateCases(List.of(), 850))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void sharedReferenceContainsOnlySourceMarksAndNoInventedMetadata() {
+        var records = sharedReference();
+        assertThat(records).extracting(TrademarkRecord::mark).contains("Nike").doesNotContain("Cocca-Cola");
+        assertThat(records).allSatisfy(record -> {
+            assertThat(record.niceClasses()).isEmpty();
+            assertThat(record.statusCode()).isEmpty();
+            assertThat(record.serial()).isEmpty();
+            assertThat(record.owner()).isEmpty();
+            assertThat(record.goodsText()).isEmpty();
+            assertThat(record.dataDate()).isNull();
+            assertThat(record.famous()).isFalse();
+        });
+        assertThat(levelOf(sharedOldScanner(records).scan(TrademarkCheckInput.ofTitle("Nike T-Shirt"))))
+                .isEqualTo(NOW);
+    }
+
+    @Test
+    void productionEquivalentSyntheticReleaseReadiness() throws IOException {
+        Path output = Path.of("target/production-equivalent-synthetic.json");
+        Files.deleteIfExists(output);
+        List<Listing> golden = new ArrayList<>();
+        for (String file : List.of(MAIN, PRECISION, HARD)) golden.addAll(readGolden(file));
+        List<Listing> mustCatch = readGolden(MUST_CATCH);
+        Set<String> gaps = readJsonl(KNOWN_GAPS).stream().map(node -> node.path("id").asText())
+                .collect(Collectors.toCollection(java.util.TreeSet::new));
+        validateCases(golden, 850);
+        validateCases(mustCatch, 191);
+        assertThat(golden.stream().filter(row -> NOW.equals(row.expected())).count()).isEqualTo(339);
+        assertThat(golden.stream().filter(row -> OK.equals(row.expected())).count()).isEqualTo(301);
+        assertThat(mustCatch.stream().map(Listing::id).toList()).containsAll(gaps);
+        assertThat(readJsonl(KNOWN_GAPS)).hasSize(gaps.size());
+
+        FamousEntitySnapshot snapshot = FamousEntitySnapshot.loadClasspath(FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
+        var records = sharedReference();
+        TrademarkScanner oldScanner = sharedOldScanner(records);
+        Step5Scorer candidate = indexedScorer(records, snapshot, SongLyricLookup.EMPTY, SHARED_CATALOG_VERSION);
+        var rows = compare(oldScanner, candidate, golden);
+        var mustRows = compare(oldScanner, candidate, mustCatch);
+        var regressions = rows.stream().filter(FairOutcome::regression).map(FairOutcome::id).toList();
+        var mustRegressions = mustRows.stream().filter(FairOutcome::regression).map(FairOutcome::id)
+                .filter(id -> !gaps.contains(id)).toList();
+        var mustFailures = mustRows.stream().filter(row -> !row.expected().equals(row.newLevel()))
+                .map(FairOutcome::id).filter(id -> !gaps.contains(id)).toList();
+        var passingGaps = mustRows.stream().filter(row -> row.expected().equals(row.newLevel()))
+                .map(FairOutcome::id).filter(gaps::contains).toList();
+        var prohibited = new java.util.TreeSet<>(regressions);
+        prohibited.addAll(mustRegressions);
+        var failures = releaseFailures(EvaluationMode.PRODUCTION_EQUIVALENT_SYNTHETIC, metrics(rows, true),
+                metrics(rows, false), List.copyOf(prohibited), mustFailures, gaps, passingGaps);
+        var byCase = rows.stream().collect(Collectors.groupingBy(FairOutcome::caseType, TreeMap::new,
+                Collectors.collectingAndThen(Collectors.toList(), this::comparison)));
+        var fingerprints = new TreeMap<String, String>();
+        for (String file : List.of(MAIN, PRECISION, HARD, MUST_CATCH, KNOWN_GAPS)) {
+            fingerprints.put(file, fingerprint(DIR + file));
+        }
+        var report = new TreeMap<String, Object>();
+        report.put("schemaVersion", 1);
+        report.put("evaluationMode", EvaluationMode.PRODUCTION_EQUIVALENT_SYNTHETIC);
+        report.put("datasetSha256", fingerprints);
+        report.put("catalog", Map.of("id", SHARED_CATALOG_ID, "sha256", fingerprint(REFERENCE_REGISTER),
+                "records", records.size()));
+        report.put("snapshot", Map.of("version", snapshot.version(), "sha256", snapshot.sha256()));
+        report.put("scorers", Map.of("old", "TrademarkScanner/" + ruleset.version(),
+                "candidate", "matching-core-v1/Step5Scorer/Step5bExtension"));
+        report.put("ruleset", Map.of("version", ruleset.version(), "sha256", ruleset.contentHash()));
+        report.put("levels", LEVELS);
+        report.put("overall", comparison(rows));
+        report.put("byCaseType", byCase);
+        report.put("oldCorrectNewWrong", regressions);
+        report.put("oldWrongNewCorrect", rows.stream().filter(FairOutcome::improvement).map(FairOutcome::id).toList());
+        report.put("prohibitedRegressions", prohibited);
+        report.put("highRiskToAcceptable", rows.stream().filter(FairOutcome::highRiskMiss).map(FairOutcome::id).toList());
+        report.put("cases", rows);
+        report.put("mustCatch", mustRows);
+        report.put("mustCatchRegressions", mustRegressions);
+        report.put("mustCatchFailuresOutsideKnownGaps", mustFailures);
+        report.put("knownGaps", gaps);
+        report.put("knownGapCount", gaps.size());
+        report.put("passingKnownGaps", passingGaps);
+        report.put("releaseEligible", failures.isEmpty());
+        report.put("releaseFailureReasons", failures);
+        var writer = json.writerWithDefaultPrettyPrinter().with(
+                com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        Files.writeString(output, writer.writeValueAsString(report) + "\n", StandardCharsets.UTF_8);
+        System.out.println("PRODUCTION_EQUIVALENT_SYNTHETIC " + (failures.isEmpty() ? "GO" : "NO-GO " + failures));
+        if (Boolean.getBoolean("matching.release.strict")) enforceRelease(failures);
+    }
+
+    private static void validateCases(List<Listing> rows, int count) {
+        assertThat(rows).hasSize(count);
+        assertThat(rows.stream().map(Listing::id).toList()).doesNotHaveDuplicates().doesNotContain("");
+        assertThat(rows.stream().map(Listing::expected).toList()).allMatch(LEVELS::contains);
+    }
+
+    private static String fingerprint(String resource) {
+        try {
+            byte[] bytes = TestRulesets.text(resource).getBytes(StandardCharsets.UTF_8);
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private double recall(Map<String, CaseMetrics> metricsByCase) {
@@ -562,22 +799,21 @@ class GoldenHarnessTest {
                 oldUnexpectedFails, oldPassingGaps, newPassingGaps, oldPassNewFails);
     }
 
-    private Step5Scorer shadowScorer() throws IOException {
-        return shadowScorer(true);
+    private Step5Scorer fixtureDiagnosticScorer() throws IOException {
+        return fixtureDiagnosticScorer(true);
     }
 
     /** Uses only the packaged Wikidata snapshot; production has no bulk lyric-line source. */
-    private Step5Scorer productionEquivalentScorer(FamousEntitySnapshot snapshot) throws IOException {
-        return shadowScorer(false, snapshot);
+    private Step5Scorer historicalSnapshotScorer(FamousEntitySnapshot snapshot) throws IOException {
+        return fixtureDiagnosticScorer(false, snapshot);
     }
 
-    private Step5Scorer shadowScorer(boolean fixtureSignals) throws IOException {
-        return shadowScorer(fixtureSignals, FamousEntityLookup.EMPTY);
+    private Step5Scorer fixtureDiagnosticScorer(boolean fixtureSignals) throws IOException {
+        return fixtureDiagnosticScorer(fixtureSignals, FamousEntityLookup.EMPTY);
     }
 
-    private Step5Scorer shadowScorer(boolean fixtureSignals, FamousEntityLookup productionFamousLookup)
+    private Step5Scorer fixtureDiagnosticScorer(boolean fixtureSignals, FamousEntityLookup productionFamousLookup)
             throws IOException {
-        FuzzyTrademarkIndex.Builder indexBuilder = new FuzzyTrademarkIndex.Builder();
         List<TrademarkRecord> records = new ArrayList<>();
         Set<String> famousPhrases = Set.of("star wars", "harry potter", "mickey mouse", "minnie mouse",
                 "walt disney", "disney princess", "vans off the wall", "hello kitty", "jurassic park",
@@ -602,18 +838,23 @@ class GoldenHarnessTest {
             if (tokens.isEmpty()) continue;
             String normalized = normalizer.normalizeMark(displayMark);
             if (!indexedMarks.add(normalized)) continue;
-            indexBuilder.addMark(recordId, tokens);
             records.add(new TrademarkRecord(recordId, displayMark, String.format(Locale.ROOT, "SYN-%06d", recordId),
                     "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), false));
             recordId++;
         }
         FamousEntityLookup famousLookup = fixtureSignals ? shadowFamousLookup(famousMarks) : productionFamousLookup;
-        SongLyricLookup songLookup = fixtureSignals ? shadowLyricLookup() : SongLyricLookup.EMPTY;
+        return indexedScorer(List.copyOf(records), famousLookup,
+                fixtureSignals ? shadowLyricLookup() : SongLyricLookup.EMPTY, 1L);
+    }
+
+    private Step5Scorer indexedScorer(List<TrademarkRecord> records, FamousEntityLookup famousLookup,
+                                      SongLyricLookup songLookup, long catalogVersion) {
+        FuzzyTrademarkIndex.Builder indexBuilder = new FuzzyTrademarkIndex.Builder();
+        records.forEach(record -> indexBuilder.addMark(record.recordId(), normalizer.tokenTexts(record.mark())));
         Step5bExtension extension = new Step5bExtension(normalizer, records, Step5bExtension.AS_OF,
                 KnownEnforcerLookup.EMPTY, famousLookup, songLookup);
-        return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(1L), records, normalizer),
-                new GoodsRelatedness(), new UsptoStatusCodes(),
-                List.of(extension), famousLookup);
+        return new Step5Scorer(new FuzzyIndexMatcher(indexBuilder.build(catalogVersion), records, normalizer),
+                new GoodsRelatedness(), new UsptoStatusCodes(), List.of(extension), famousLookup);
     }
 
     /**
@@ -830,9 +1071,11 @@ class GoldenHarnessTest {
                                    double productionRecall, double productionFpRate,
                                    double fixtureRecall, double fixtureFpRate,
                                    FamousEntitySnapshot productionSnapshot) throws IOException {
-        Path out = Path.of("target/golden-report.json");
+        Path out = Path.of("target/historical-golden-report.json");
         StringBuilder report = new StringBuilder("{\n");
-        report.append("  \"headline\": \"production-equivalent\",\n");
+        report.append("  \"evaluationMode\": \"HISTORICAL_ASYMMETRIC\",\n");
+        report.append("  \"releaseEligible\": false,\n");
+        report.append("  \"releaseFailureReasons\": [\"Unequal historical synthetic catalog and fixture diagnostics\"],\n");
         report.append(String.format(Locale.ROOT, "  \"oldRecall_CanSuaNgay\": %.1f,\n", oldRecall));
         report.append(String.format(Locale.ROOT, "  \"oldFpRate_On\": %.1f,\n", oldFpRate));
         report.append(String.format(Locale.ROOT, "  \"productionEquivalentNewRecall_CanSuaNgay\": %.1f,\n",
