@@ -377,26 +377,18 @@ class GoldenHarnessTest {
             script = Path.of(script.toString().replace("trademark-scanner/", ""));
         }
 
-        ProcessBuilder pb = new ProcessBuilder("python3", "--version");
+        List<String> interpreter = findPythonInterpreter(pythonCandidates());
+        List<String> command = new ArrayList<>(interpreter);
+        command.add(script.toString());
+        command.add("--data-dir");
+        command.add(dataDir.toString());
+        ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
-        try {
-            Process versionCheck = pb.start();
-            int versionExit = versionCheck.waitFor();
-            if (versionExit != 0) {
-                System.out.println("Python not available, skipping find_conflicts.v1.2.py check");
-                return;
-            }
-        } catch (IOException e) {
-            System.out.println("Python not available, skipping find_conflicts.v1.2.py check");
-            return;
-        }
-
-        ProcessBuilder pb2 = new ProcessBuilder("python3", script.toString(), "--data-dir", dataDir.toString());
-        pb2.redirectErrorStream(true);
-        Process proc = pb2.start();
+        Process proc = pb.start();
         String output = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         int exit = proc.waitFor();
 
+        System.out.println("Python conflict audit command: " + command);
         System.out.println(output);
 
         if (exit != 0) {
@@ -405,6 +397,43 @@ class GoldenHarnessTest {
         if (!output.contains("Total conflicts: 0")) {
             fail("find_conflicts.v1.2.py reported conflicts:\n" + output);
         }
+    }
+
+    @Test
+    void pythonInterpreterDiscoveryFallsBackAndFailsWhenUnavailable() throws InterruptedException {
+        List<String> available = findPythonInterpreter(pythonCandidates());
+        List<String> missing = List.of("listing-guard-nonexistent-python-interpreter");
+        assertThat(findPythonInterpreter(List.of(missing, available))).isEqualTo(available);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> findPythonInterpreter(List.of(missing)));
+    }
+
+    private static List<List<String>> pythonCandidates() {
+        List<List<String>> candidates = new ArrayList<>();
+        candidates.add(List.of("python3"));
+        candidates.add(List.of("python"));
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            candidates.add(List.of("py", "-3"));
+        }
+        return candidates;
+    }
+
+    private static List<String> findPythonInterpreter(List<List<String>> candidates) throws InterruptedException {
+        for (List<String> candidate : candidates) {
+            List<String> versionCommand = new ArrayList<>(candidate);
+            versionCommand.add("--version");
+            try {
+                ProcessBuilder pb = new ProcessBuilder(versionCommand).redirectErrorStream(true);
+                Process process = pb.start();
+                String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                if (process.waitFor() == 0 && output.startsWith("Python 3.")) {
+                    return candidate;
+                }
+            } catch (IOException ignored) {
+                // Try the next interpreter on PATH.
+            }
+        }
+        throw new IllegalStateException("Python 3 is required for find_conflicts.v1.2.py; tried " + candidates);
     }
 
     private List<JsonNode> readJsonl(String file) throws IOException {
