@@ -17,7 +17,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
 public class ConsoleVendorResources implements WebMvcConfigurer {
 
-    public static final String HTMX_VERSION = "2.0.4";
+    public static final String HTMX_VERSION = "2.0.11";
 
     /** The folder of the WebJar that holds {@code htmx.min.js}. */
     public static final String HTMX_LOCATION = "classpath:/META-INF/resources/webjars/htmx.org/" + HTMX_VERSION + "/dist/";

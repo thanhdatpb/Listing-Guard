@@ -17,6 +17,8 @@ import static com.thanhdatpb.listingguard.api.docs.ApiExamples.PROBLEM_UNKNOWN_M
 
 import com.thanhdatpb.listingguard.api.client.AuthenticatedClient;
 import com.thanhdatpb.listingguard.api.security.ApiKeyFilter;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,7 +28,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
-import org.springframework.http.converter.json.MappingJacksonValue;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,12 +48,14 @@ public class CheckController {
 
     private final CheckService service;
     private final FixesProperties fixes;
+    private final ObjectMapper objectMapper;
     private final com.thanhdatpb.listingguard.api.history.CheckHistoryRecorder history;
 
-    public CheckController(CheckService service, FixesProperties fixes,
+    public CheckController(CheckService service, FixesProperties fixes, ObjectMapper objectMapper,
                            com.thanhdatpb.listingguard.api.history.CheckHistoryRecorder history) {
         this.service = service;
         this.fixes = fixes;
+        this.objectMapper = objectMapper;
         this.history = history;
     }
 
@@ -101,7 +106,7 @@ public class CheckController {
                                     examples = {
                                             @ExampleObject(name = "rate-limited", value = PROBLEM_RATE_LIMITED),
                                             @ExampleObject(name = "quota-exceeded", value = PROBLEM_QUOTA_EXCEEDED)}))})
-    public MappingJacksonValue check(@Parameter(hidden = true) @RequestAttribute(ApiKeyFilter.CLIENT_ATTRIBUTE) AuthenticatedClient client,
+    public ResponseEntity<String> check(@Parameter(hidden = true) @RequestAttribute(ApiKeyFilter.CLIENT_ATTRIBUTE) AuthenticatedClient client,
                                      @Valid @RequestBody CheckRequest request) {
         CheckResult result = service.check(client.id(), request);
         history.api(client, com.thanhdatpb.listingguard.api.plan.Pack.LISTING_RULES.id(), result.checkId(), result.marketplace(), 1, null);
@@ -127,14 +132,18 @@ public class CheckController {
                     @ApiResponse(responseCode = "429", description = "Rate limit exceeded for the calling client.",
                             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
                                     examples = @ExampleObject(value = PROBLEM_RATE_LIMITED)))})
-    public MappingJacksonValue get(@Parameter(hidden = true) @RequestAttribute(ApiKeyFilter.CLIENT_ATTRIBUTE) AuthenticatedClient client,
+    public ResponseEntity<String> get(@Parameter(hidden = true) @RequestAttribute(ApiKeyFilter.CLIENT_ATTRIBUTE) AuthenticatedClient client,
                                    @Parameter(description = "checkId returned by POST /api/v1/checks") @PathVariable UUID id) {
         return response(service.get(client.id(), id));
     }
 
-    private MappingJacksonValue response(CheckResult result) {
-        MappingJacksonValue response = new MappingJacksonValue(result);
-        response.setSerializationView(fixes.enabled() ? CheckResult.DetailedView.class : CheckResult.LegacyView.class);
-        return response;
+    private ResponseEntity<String> response(CheckResult result) {
+        try {
+            Class<?> view = fixes.enabled() ? CheckResult.DetailedView.class : CheckResult.LegacyView.class;
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                    .body(objectMapper.writerWithView(view).writeValueAsString(result));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot serialize check result", e);
+        }
     }
 }

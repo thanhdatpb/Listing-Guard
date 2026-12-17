@@ -645,5 +645,7 @@ springdoc:
     enabled: ${listing-guard.api.swagger-ui-enabled:false}
 
 logging:
+  level:
+    org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor: INFO
   pattern:
     level: "%5p [%X{requestId:-}] [%X{client:-}/%X{keyId:-}]"
