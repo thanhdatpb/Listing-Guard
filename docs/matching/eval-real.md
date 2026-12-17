@@ -6,7 +6,7 @@ file with aggregate tables: recall of "Cần sửa ngay", false positives on "�
 per `case_type`.
 
 The report holds counts, the catalog version name and the snapshot version. It holds no mark, serial,
-owner or other catalog row. **This repository is public: keep the report outside the checkout.**
+owner or other catalog row. **Keep the report outside the checkout and never commit it: only synthetic data belongs in this repository.**
 
 ## 1. Build the bundle
 
