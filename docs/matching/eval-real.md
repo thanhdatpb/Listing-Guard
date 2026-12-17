@@ -5,8 +5,10 @@ and the new `Step5Scorer`, both against one catalog version stored in PostgreSQL
 file with aggregate tables: recall of "Cần sửa ngay", false positives on "Ổn" and must-catch old/new,
 per `case_type`.
 
-The report holds counts, the catalog version name and the snapshot version. It holds no mark, serial,
-owner or other catalog row. **Keep the report outside the checkout and never commit it: only synthetic data belongs in this repository.**
+The report includes a machine-readable JSON block in mode `REAL_CATALOG_AGGREGATE` with dataset fingerprints,
+catalog and snapshot identities, and aggregate confusion matrices, metrics, and must-catch counts.
+The legacy scanner’s UNKNOWN outcomes have a separate prediction column. The synthetic release gate
+requires its own run. The real report excludes case IDs, marks, serials, owners, and other catalog rows. **Keep the report outside the checkout and never commit it: only synthetic data belongs in this repository.**
 
 ## 1. Build the bundle
 
