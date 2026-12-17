@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  *   <li>Repeat-collapse key (collapses consecutive duplicate letters: "apple" → "aple")</li>
  *   <li>Space-free key (removes all spaces: "orchid maison" → "orchidmaison")</li>
  *   <li>Plural strip: -ies→-y, -es→base, -s→base, possessive 's→base</li>
- *   <li>Property-based tests via jqwik</li>
+ *   <li>Seeded property tests via JUnit 5</li>
  * </ul>
  */
 public final class EnhancedNormalizer {
@@ -76,7 +76,7 @@ public final class EnhancedNormalizer {
 
     /**
      * Normalizes text to match form: lowercase, NFKD, diacritics removed, fold map, homoglyphs,
-     * additional leet mappings, repeat-collapse, space-free, plural strip.
+     * additional leet mappings, space-free, repeat-collapse, plural strip.
      *
      * @param text input text (can be null/empty)
      * @return normalized string in match form (ASCII lowercase, no spaces)
@@ -86,9 +86,9 @@ public final class EnhancedNormalizer {
             return "";
         }
         String folded = fold(text);
-        String collapsed = collapseRepeats(folded);
-        String noSpaces = removeSpaces(collapsed);
-        String stripped = stripPlural(noSpaces);
+        String noSpaces = removeSpaces(folded);
+        String collapsed = collapseRepeats(noSpaces);
+        String stripped = stripPlural(collapsed);
         return stripped;
     }
 
@@ -214,9 +214,9 @@ public final class EnhancedNormalizer {
             return "";
         }
         String folded = foldWithFuzzyLeet(text);
-        String collapsed = collapseRepeats(folded);
-        String noSpaces = removeSpaces(collapsed);
-        String stripped = stripPlural(noSpaces);
+        String noSpaces = removeSpaces(folded);
+        String collapsed = collapseRepeats(noSpaces);
+        String stripped = stripPlural(collapsed);
         return stripped;
     }
 

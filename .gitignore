@@ -85,9 +85,6 @@ eval/listing/out/
 # Policy change monitor reports can contain short excerpts of copyrighted policy text.
 policy-monitor/out/
 
-# jqwik property-test local database (written into a module directory when its tests run)
-.jqwik-database
-
 # Claude Code local state
 .claude/
 

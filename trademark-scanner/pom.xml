@@ -79,14 +79,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- jqwik for property-based testing -->
-        <dependency>
-            <groupId>net.jqwik</groupId>
-            <artifactId>jqwik</artifactId>
-            <version>1.10.2</version>
-            <scope>test</scope>
-        </dependency>
-
     </dependencies>
 
     <!--

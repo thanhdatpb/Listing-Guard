@@ -6,12 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import net.jqwik.api.Arbitraries;
-import net.jqwik.api.Arbitrary;
-import net.jqwik.api.ForAll;
-import net.jqwik.api.From;
-import net.jqwik.api.Property;
-import net.jqwik.api.Provide;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 
 /**
  * Property test (ADR-095 Step 3): for a fixed random index and random queries,
@@ -21,6 +17,7 @@ import net.jqwik.api.Provide;
 class ExactLookupPropertyTest {
 
     private static final long SEED = 20261215L;
+    private static final long QUERY_SEED = 20261216L;
     private static final char[] ALPHABET = "aeioubcdfgklmnprstvxz".toCharArray();
 
     private static final FuzzyTrademarkIndex INDEX = buildIndex();
@@ -57,20 +54,23 @@ class ExactLookupPropertyTest {
         return sb.toString();
     }
 
-    @Provide
-    Arbitrary<String> queries() {
-        Arbitrary<String> indexed = Arbitraries.of(KEYS);
-        Arbitrary<String> cased = Arbitraries.of(KEYS)
-                .map(key -> key.toUpperCase(java.util.Locale.ROOT));
-        Arbitrary<String> noise = Arbitraries.strings()
-                .withChars(new String(ALPHABET))
-                .ofMinLength(1)
-                .ofMaxLength(14);
-        return Arbitraries.oneOf(indexed, cased, noise);
-    }
-
-    @Property(tries = 300)
-    void exactLookupEqualsBruteForceExactSet(@ForAll @From("queries") String query) {
+    @RepeatedTest(300)
+    void exactLookupEqualsBruteForceExactSet(RepetitionInfo repetitionInfo) {
+        Random random = new Random(QUERY_SEED + repetitionInfo.getCurrentRepetition());
+        int queryType = random.nextInt(3);
+        String query;
+        if (queryType == 0) {
+            query = KEYS.get(random.nextInt(KEYS.size()));
+        } else if (queryType == 1) {
+            query = KEYS.get(random.nextInt(KEYS.size())).toUpperCase(java.util.Locale.ROOT);
+        } else {
+            int length = 1 + random.nextInt(14);
+            StringBuilder noise = new StringBuilder(length);
+            for (int i = 0; i < length; i++) {
+                noise.append(ALPHABET[random.nextInt(ALPHABET.length)]);
+            }
+            query = noise.toString();
+        }
         int[] expected = bruteForce(query);
         int[] actual = INDEX.exactLookup(query);
         assertThat(actual).as("query '%s'", query).containsExactly(expected);

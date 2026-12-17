@@ -3,7 +3,7 @@ Source: DeepSeek prompt 38 reviewed. Versions checked on Maven Central 2026-12-1
 
 ## Versions: follow the Spring Boot BOM already in the repo
 - Do NOT pin JUnit / Testcontainers by hand; use what the project's Spring Boot parent manages. Check `mvn dependency:tree` first.
-- For reference (Maven Central): JUnit 5.14.5 is the latest 5.x (6.x exists, 6.2.0-M1 milestone), jqwik 1.10.2,
+- For reference (Maven Central): JUnit 5.14.5 is the latest 5.x (6.x exists, 6.2.0-M1 milestone),
   Testcontainers 2.0.5 (artifact `testcontainers-postgresql`; old `postgresql` artifact ends at 1.21.4),
   JMH 1.37 (2023, still latest), ApprovalTests 32.2.0 (not 31.0.0).
 - Testcontainers 2.x renamed artifacts/packages; Spring Boot 3.x BOM manages 1.x. Only move to 2.x together with a Boot upgrade.
@@ -17,10 +17,12 @@ Source: DeepSeek prompt 38 reviewed. Versions checked on Maven Central 2026-12-1
 - Write `target/golden-report.json` with per-case diffs for review; update baseline only in a separate reviewed commit.
 - Use try-with-resources for Files.lines.
 
-## 2. Properties (jqwik, PR)
-- normalize(normalize(s)) == normalize(s); confusable pairs collapse; leetspeak table; output is ASCII-only lowercase;
-  length bound; never throws on arbitrary Unicode (incl. surrogates, RTL, zero-width).
-- Fixed @Seed in CI so failures reproduce; shrinking output pasted in bug reports.
+## 2. Properties (JUnit 5, PR)
+- Port each property to `@RepeatedTest` with a fixed, per-property `java.util.Random` seed; preserve 1,000 normalizer
+  repetitions and 300 exact/fuzzy index repetitions.
+- Normalizer properties cover idempotence, repeat-collapse, whitespace removal, lowercase output, and confusable pairs;
+  index properties compare exact and fuzzy lookups with independent brute-force results.
+- Failure output includes the JUnit repetition number; rerunning the same repetition reproduces its input.
 
 ## 3. Integration (Testcontainers, PR)
 - Image pgvector/pgvector:pg16, @ServiceConnection, Flyway migrations + data-pipeline/uspto-weekly-upsert.v1.sql on a synthetic fixture.

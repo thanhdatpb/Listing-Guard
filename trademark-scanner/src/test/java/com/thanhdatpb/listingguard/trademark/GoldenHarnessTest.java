@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntitySnapshot;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
@@ -201,7 +202,9 @@ class GoldenHarnessTest {
 
         TrademarkScanner scanner = brandRegister();
         Step5Scorer newScorer = shadowScorer();
-        Step5Scorer productionScorer = productionEquivalentScorer();
+        FamousEntitySnapshot productionSnapshot = FamousEntitySnapshot.loadClasspath(
+                FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
+        Step5Scorer productionScorer = productionEquivalentScorer(productionSnapshot);
 
         // Aggregate counters across all sets
         long totalNow = 0, totalOk = 0;
@@ -280,7 +283,7 @@ class GoldenHarnessTest {
 
         // Write report for review
         writeGoldenReport(recallNow, fpRateOk, productionRecallNow, productionFpRateOk,
-                fixtureRecallNow, fixtureFpRateOk);
+                fixtureRecallNow, fixtureFpRateOk, productionSnapshot);
     }
 
     private double recall(Map<String, CaseMetrics> metricsByCase) {
@@ -534,15 +537,17 @@ class GoldenHarnessTest {
         return shadowScorer(true);
     }
 
-    /**
-     * The API migration adds the famous_entity schema but ships no populated Wikidata bundle, and
-     * no song catalog ships in the repository. False therefore models production with EMPTY lookups.
-     */
-    private Step5Scorer productionEquivalentScorer() throws IOException {
-        return shadowScorer(false);
+    /** Uses only the packaged Wikidata snapshot; production has no bulk lyric-line source. */
+    private Step5Scorer productionEquivalentScorer(FamousEntitySnapshot snapshot) throws IOException {
+        return shadowScorer(false, snapshot);
     }
 
     private Step5Scorer shadowScorer(boolean fixtureSignals) throws IOException {
+        return shadowScorer(fixtureSignals, FamousEntityLookup.EMPTY);
+    }
+
+    private Step5Scorer shadowScorer(boolean fixtureSignals, FamousEntityLookup productionFamousLookup)
+            throws IOException {
         FuzzyTrademarkIndex.Builder indexBuilder = new FuzzyTrademarkIndex.Builder();
         List<TrademarkRecord> records = new ArrayList<>();
         Set<String> famousPhrases = Set.of("star wars", "harry potter", "mickey mouse", "minnie mouse",
@@ -573,7 +578,7 @@ class GoldenHarnessTest {
                     "Synthetic reference register", List.of(25), "", "LIVE", LocalDate.of(2026, 12, 14), false));
             recordId++;
         }
-        FamousEntityLookup famousLookup = fixtureSignals ? shadowFamousLookup(famousMarks) : FamousEntityLookup.EMPTY;
+        FamousEntityLookup famousLookup = fixtureSignals ? shadowFamousLookup(famousMarks) : productionFamousLookup;
         SongLyricLookup songLookup = fixtureSignals ? shadowLyricLookup() : SongLyricLookup.EMPTY;
         Step5bExtension extension = new Step5bExtension(normalizer, records, Step5bExtension.AS_OF,
                 KnownEnforcerLookup.EMPTY, famousLookup, songLookup);
@@ -794,7 +799,8 @@ class GoldenHarnessTest {
 
     private void writeGoldenReport(double oldRecall, double oldFpRate,
                                    double productionRecall, double productionFpRate,
-                                   double fixtureRecall, double fixtureFpRate) throws IOException {
+                                   double fixtureRecall, double fixtureFpRate,
+                                   FamousEntitySnapshot productionSnapshot) throws IOException {
         Path out = Path.of("target/golden-report.json");
         StringBuilder report = new StringBuilder("{\n");
         report.append("  \"headline\": \"production-equivalent\",\n");
@@ -805,7 +811,13 @@ class GoldenHarnessTest {
         report.append(String.format(Locale.ROOT, "  \"productionEquivalentNewFpRate_On\": %.1f,\n",
                 productionFpRate));
         report.append(String.format(Locale.ROOT, "  \"fixtureNewRecall_CanSuaNgay\": %.1f,\n", fixtureRecall));
-        report.append(String.format(Locale.ROOT, "  \"fixtureNewFpRate_On\": %.1f\n", fixtureFpRate));
+        report.append(String.format(Locale.ROOT, "  \"fixtureNewFpRate_On\": %.1f,\n", fixtureFpRate));
+        report.append(String.format(Locale.ROOT, "  \"famousEntitySnapshotVersion\": \"%s\",\n",
+                productionSnapshot.version()));
+        report.append(String.format(Locale.ROOT, "  \"famousEntitySnapshotEntities\": %d,\n",
+                productionSnapshot.entityCount()));
+        report.append(String.format(Locale.ROOT, "  \"famousEntitySnapshotSha256\": \"%s\"\n",
+                productionSnapshot.sha256()));
         report.append("}\n");
         Files.writeString(out, report.toString(), StandardCharsets.UTF_8);
     }

@@ -60,7 +60,7 @@ We adopt the v1 matching core with the following rule mapping:
 
 1. **Step 0** (this PR): Commit inputs, audit, ADR, baseline.md
 2. **Step 1**: Golden harness (JUnit runner over 3 datasets, layer 1 must-catch, layer 2 aggregate gate). Record baseline in `docs/matching/baseline.md`. Run `find_conflicts.v1.2.py` in CI (expect 0 errors).
-3. **Step 2**: Normalisation + windows (1–6 word windows, repeat-collapse key, space-free key, plural strip, TR39 skeleton via ICU4J SpoofChecker + own map 3→e 4→a $→s 0→o 1→l). jqwik property tests.
+3. **Step 2**: Normalisation + windows (1–6 word windows, repeat-collapse key, space-free key, plural strip, TR39 skeleton via ICU4J SpoofChecker + own map 3→e 4→a $→s 0→o 1→l). Seeded JUnit 5 property repetitions.
 4. **Step 3**: Index (arena keys + open-addressing int map + CSR postings; exact hash lookup; symmetric-delete fuzzy on tokens). Immutable base + weekly delta overlay. JMH benchmark (nightly) on 3M synthetic marks.
 5. **Step 4**: Signals and gates (sound-alike, common-word filter, multi-word marks, disclaimed parts).
 6. **Step 5**: Scoring = mark similarity × goods relatedness (R1–R6, W1–W7, step 6 lexicons, sports teams, event terms, DEAD marks). Every finding carries: match type, mark, serial, owner, classes, status, reason in Vietnamese, data date.
