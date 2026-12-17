@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 
 class FamousEntitySnapshotTest {
@@ -24,19 +25,28 @@ class FamousEntitySnapshotTest {
     private final TextNormalizer normalizer = new TextNormalizer(TestRulesets.shipped().normalization());
 
     @Test
-    void packagedSnapshotHasAtLeastTwoHundredEntitiesWithinBudgetAndCarriesProvenance() throws IOException {
+    void packagedSnapshotIsWithinBudgetMatchesItsChecksumAndCarriesProvenance() throws IOException {
         byte[] content;
         try (InputStream input = getClass().getResourceAsStream("/" + FamousEntitySnapshot.DEFAULT_RESOURCE)) {
             assertThat(input).isNotNull();
             content = input.readAllBytes();
         }
-        assertThat(content.length).isLessThanOrEqualTo(2 * 1024 * 1024);
+        assertThat(content.length).isLessThanOrEqualTo(10 * 1024 * 1024);
         FamousEntitySnapshot snapshot = FamousEntitySnapshot.load(new ByteArrayInputStream(content), normalizer);
-        assertThat(snapshot.entityCount()).isBetween(200, 250);
+        assertThat(snapshot.entityCount()).isGreaterThan(4_000);
         assertThat(snapshot.version()).startsWith("wikidata-cc0-");
-        assertThat(snapshot.sha256()).matches("[0-9a-f]{64}");
+        try (InputStream input = getClass()
+                .getResourceAsStream("/" + FamousEntitySnapshot.DEFAULT_RESOURCE + ".sha256")) {
+            assertThat(input).isNotNull();
+            assertThat(new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\\s+")[0])
+                    .isEqualTo(snapshot.sha256());
+        }
 
-        String firstLine = new String(content, StandardCharsets.UTF_8).lines().findFirst().orElseThrow();
+        byte[] plain;
+        try (InputStream input = new GZIPInputStream(new ByteArrayInputStream(content))) {
+            plain = input.readAllBytes();
+        }
+        String firstLine = new String(plain, StandardCharsets.UTF_8).lines().findFirst().orElseThrow();
         JsonNode firstRow = JSON.readTree(firstLine);
         String normalizedLabel = normalizer.normalizeMark(firstRow.path("label").asText());
         FamousEntity entity = snapshot.findByNormalizedForms(List.of(normalizedLabel)).get(normalizedLabel).getFirst();
