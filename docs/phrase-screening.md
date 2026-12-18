@@ -55,3 +55,9 @@ Xem [OpenAPI](api/openapi.json) và [ADR-055](adr/ADR-055-phrase-screening-for-k
 ```bash
 LG_CHROMIUM_PATH=/usr/bin/chromium python3 scripts/test-phrase-screening.py
 ```
+
+## Lịch sử kiểm trên `/app`
+
+Màn "Kiểm từ khóa" lưu mỗi cụm đã kiểm (người kiểm, mức, thời điểm, ngày dữ liệu) trong
+`LISTING_GUARD_PHRASE_SCREENING_HISTORY_RETENTION_DAYS` ngày (mặc định 90, đặt 0 để không lưu). API `/api/v1` không ghi lịch sử.
+Xem [ADR-096](adr/ADR-096-lookup-history-and-listing-table.md).
