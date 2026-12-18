@@ -1,21 +1,23 @@
 # Evaluating the matchers against the real trademark catalog
 
-`RealCatalogEval` runs the three golden sets and the must-catch list through the old `TrademarkScanner`
-and the new `Step5Scorer`, both against one catalog version stored in PostgreSQL, and writes a markdown
-file with aggregate tables: recall of "Cần sửa ngay", false positives on "Ổn" and must-catch old/new,
-per `case_type`.
+`RealCatalogEval` runs the three golden sets and the must-catch list through the old `TrademarkScanner`,
+Step5, H1, H2, and H3 side by side in one read-only pass over one PostgreSQL catalog version.
+It writes a single Markdown summary with recall, false positives, accuracy, and must-catch counts.
 
 The report includes a machine-readable JSON block in mode `REAL_CATALOG_AGGREGATE` with dataset fingerprints,
 catalog and snapshot identities, and aggregate confusion matrices, metrics, and must-catch counts.
 The legacy scanner’s UNKNOWN outcomes have a separate prediction column. The synthetic release gate
-requires its own run. The real report excludes case IDs, marks, serials, owners, and other catalog rows. **Keep the report outside the checkout and never commit it: only synthetic data belongs in this repository.**
+requires its own run. Changed-decision details contain only synthetic IDs, levels, mode, and reason code;
+the report excludes listing text, marks, serials, owners, and catalog rows. H3 uses a HIGH old finding's
+matched mark with the packaged entity kind, or the old sports rule. Uncategorized real-catalog marks
+cannot trigger its strict floor. **Keep the report outside the checkout and never commit it.**
 
 ## 1. Build the bundle
 
 On any machine with JDK 21 and this checkout:
 
 ```bash
-./mvnw -B -pl trademark-scanner -am -Peval-real clean package -DskipTests
+./mvnw -B -pl trademark-scanner -Peval-real package -DskipTests
 tar -C trademark-scanner/target -czf /tmp/eval-real.tgz eval-real
 scp /tmp/eval-real.tgz <user>@<vps>:/tmp/
 ```
@@ -55,7 +57,7 @@ docker compose exec \
   -e LG_EVAL_DB_URL=jdbc:postgresql://postgres:5432/listingguard \
   -e LG_EVAL_DB_USER=lg_eval \
   -e LG_EVAL_DB_PASSWORD \
-  api java -Xmx4g -cp '/tmp/eval-real/*' \
+  api java -Xmx4g -Dmatching.hybrid.mode=off -cp '/tmp/eval-real/*' \
   com.thanhdatpb.listingguard.trademark.evalreal.RealCatalogEval /tmp/eval-real-report.md
 
 docker compose cp api:/tmp/eval-real-report.md "$HOME/eval-real-report.md"
@@ -98,5 +100,5 @@ unset LG_EVAL_DB_PASSWORD
 ## Tests
 
 `RealCatalogEvalTest` runs the tool against PostgreSQL 16 in Testcontainers with invented catalog rows
-(needs Docker). It asserts that the report has the tables and none of the rows, that the catalog is
+(needs Docker). It asserts that the report has all four option summaries and none of the listing or catalog text, that the catalog is
 unchanged, and that a writable user, an unknown version and an empty version are refused.

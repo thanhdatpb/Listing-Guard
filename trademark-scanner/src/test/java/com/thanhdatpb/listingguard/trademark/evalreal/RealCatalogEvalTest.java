@@ -79,7 +79,7 @@ class RealCatalogEvalTest {
         for (String mark : MARKS) {
             assertThat(text.toLowerCase()).doesNotContain(mark.toLowerCase());
         }
-        assertThat(text).doesNotContain("TM-0", "PM-0", "HARD-0");
+        assertThat(text).contains("parallelTrials", "changedDecisions", "| H1 |", "| H2 |", "| H3 |");
         RealCatalogEval.run(env("synthetic-v1"), report);
         assertThat(Files.readString(report, StandardCharsets.UTF_8)).isEqualTo(text);
         try (var files = Files.list(dir)) {
