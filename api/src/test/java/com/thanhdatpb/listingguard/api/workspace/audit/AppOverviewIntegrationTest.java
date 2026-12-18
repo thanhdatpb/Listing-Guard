@@ -109,6 +109,16 @@ class AppOverviewIntegrationTest extends DashboardBase {
     }
 
     @Test
+    void verdictReportWorksForLeadAndOwnerInVietnamese() throws Exception {
+        var w = world();
+        for (ConsoleAccount reader : List.of(w.lead(), w.owner())) {
+            nextRequest();
+            assertThat(call(reader, "/app-api/overview/report/verdicts?lang=vi").getStatus())
+                    .as(reader.getEmail()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void aPeriodThatCannotBeUsedIsAnErrorOfTheAnswerAndTheCsvOfItAReasonAsText() throws Exception {
         var w = world();
         JsonNode refused = board(w.lead(), "/app-api/overview/report?lang=en&from=2026-11-08&to=2026-11-02");

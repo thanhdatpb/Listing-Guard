@@ -5,6 +5,13 @@
  */
 export type Role = 'seller' | 'lead';
 
+export const checkHistory = {
+  rows: [{ pack: 'listing-rules', id: 'synthetic-run', when: '18/12/2026 10:30', checker: 'Lan', marketplace: 'Amazon', sku: 'SYNTHETIC-001',
+    status: 'COMPLETE', rows: 4, errors: 1, trademarks: 0, feedbackGiven: 0, feedbackTotal: 0 }],
+  total: 1, page: 0, pages: 1, first: 1, last: 1, checkers: ['Lan'],
+  filters: { period: 'all', status: '', marketplace: '', checker: '', sku: '', active: false },
+};
+
 const coded = (code: string, label: string) => ({ code, label });
 const project = 'b0000000-0000-4000-8000-000000000001';
 const link = (code: string, label: string, href: string, counts: number[] = []) => ({ item: coded(code, label), tabs: [{ item: coded(code, label), href }], counts });
