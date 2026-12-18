@@ -14,6 +14,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
+import com.thanhdatpb.listingguard.trademark.evalreal.HybridPolicy;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.scoring.FuzzyIndexMatcher;
@@ -506,6 +507,70 @@ class GoldenHarnessTest {
         Files.writeString(output, writer.writeValueAsString(report) + "\n", StandardCharsets.UTF_8);
         System.out.println("PRODUCTION_EQUIVALENT_SYNTHETIC " + (failures.isEmpty() ? "GO" : "NO-GO " + failures));
         if (Boolean.getBoolean("matching.release.strict")) enforceRelease(failures);
+    }
+
+    @Test
+    void hybridDecisionTrials() throws IOException {
+        List<Listing> golden = new ArrayList<>();
+        for (String file : List.of(MAIN, PRECISION, HARD)) golden.addAll(readGolden(file));
+        List<Listing> mustCatch = readGolden(MUST_CATCH);
+        List<Listing> heldoutV1 = readGolden("heldout-2026-12.v1.jsonl");
+        List<Listing> heldoutV2 = readGolden("heldout-2027-01.v2.jsonl");
+        validateCases(heldoutV2, 240);
+        Set<String> gaps = readJsonl(KNOWN_GAPS).stream()
+                .map(node -> node.path("id").asText()).collect(Collectors.toSet());
+        List<TrademarkRecord> records = sharedReference();
+        TrademarkScanner oldScanner = sharedOldScanner(records);
+        FamousEntitySnapshot snapshot = FamousEntitySnapshot.loadClasspath(
+                FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
+        Step5Scorer step5 = indexedScorer(records, snapshot, SongLyricLookup.EMPTY, SHARED_CATALOG_VERSION);
+        Set<String> famousMarks = famousReferenceMarks();
+        List<FairOutcome> baseShared = compare(oldScanner, step5, golden);
+        List<FairOutcome> baseMust = compare(oldScanner, step5, mustCatch);
+        List<FairOutcome> baseV1 = compare(oldScanner, step5, heldoutV1);
+        List<FairOutcome> baseV2 = compare(oldScanner, step5, heldoutV2);
+        Map<String, Object> report = new TreeMap<>();
+        report.put("v2Sha256", fingerprint(DIR + "heldout-2027-01.v2.jsonl"));
+        report.put("hybridSwitchDefault", HybridPolicy.Mode.OFF.name());
+        for (HybridPolicy.Mode mode : HybridPolicy.Mode.values()) {
+            List<FairOutcome> shared = hybridRows(baseShared, golden, oldScanner, famousMarks, mode);
+            List<FairOutcome> must = hybridRows(baseMust, mustCatch, oldScanner, famousMarks, mode);
+            List<FairOutcome> v1 = hybridRows(baseV1, heldoutV1, oldScanner, famousMarks, mode);
+            List<FairOutcome> v2 = hybridRows(baseV2, heldoutV2, oldScanner, famousMarks, mode);
+            Map<String, Object> row = new TreeMap<>();
+            row.put("shared", metrics(shared, false));
+            row.put("holdoutV1", metrics(v1, false));
+            row.put("holdoutV2", metrics(v2, false));
+            row.put("oldCorrectNewWrong", shared.stream().filter(FairOutcome::regression).count());
+            row.put("mustCatchRegressions", must.stream().filter(FairOutcome::regression)
+                    .filter(outcome -> !gaps.contains(outcome.id())).map(FairOutcome::id).toList());
+            row.put("passingKnownGaps", must.stream().filter(outcome -> gaps.contains(outcome.id())
+                    && outcome.expected().equals(outcome.newLevel())).map(FairOutcome::id).toList());
+            report.put(mode.name(), row);
+        }
+        Files.writeString(Path.of("target/hybrid-trials.json"),
+                json.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n", StandardCharsets.UTF_8);
+    }
+
+    private List<FairOutcome> hybridRows(List<FairOutcome> base, List<Listing> listings,
+                                         TrademarkScanner oldScanner, Set<String> famousMarks,
+                                         HybridPolicy.Mode mode) {
+        Map<String, Listing> byId = listings.stream().collect(Collectors.toMap(Listing::id, row -> row));
+        List<FairOutcome> output = new ArrayList<>();
+        for (FairOutcome row : base) {
+            boolean eligible = false;
+            if (mode == HybridPolicy.Mode.H3 && NOW.equals(row.oldLevel()) && OK.equals(row.newLevel())) {
+                TrademarkResult oldResult = oldScanner.scan(byId.get(row.id()).input());
+                eligible = oldResult.findings().stream().anyMatch(finding ->
+                        finding.risk() == RiskLevel.HIGH
+                        && (finding.ruleId().equals(com.thanhdatpb.listingguard.trademark.config.RuleIds.GEO_SPORT_COMBINATION)
+                            || finding.evidence() != null && finding.evidence().matchedMark() != null
+                            && famousMarks.contains(normalizer.normalizeMark(finding.evidence().matchedMark()))));
+            }
+            String level = HybridPolicy.combine(mode, row.oldLevel(), row.newLevel(), eligible);
+            output.add(new FairOutcome(row.id(), row.caseType(), row.expected(), row.oldLevel(), level, row.evidence()));
+        }
+        return List.copyOf(output);
     }
 
     @Test
