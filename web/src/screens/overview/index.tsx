@@ -37,7 +37,7 @@ export default function Overview({ t }: { t: Translate }) {
   if (!data) return <div className="files">{heading}<Skeleton label={t('app.web.loading')} /></div>;
   const board = data.board;
 
-  return <div className="files overview" aria-busy={view.isFetching}>
+  return <div className={'files overview ' + (board?.portfolio ? 'overview-portfolio' : 'overview-project')} aria-busy={view.isFetching}>
     <header className="overview-head">
       <div>
         <h1>{data.title}</h1>
@@ -56,10 +56,10 @@ export default function Overview({ t }: { t: Translate }) {
     {data.partial && <p className="files-warn" role="status">{data.partial}</p>}
     {data.empty && <p className="files-note">{t('app.overview.empty')}</p>}
     {!board ? failed : !data.empty && <>
-      <section aria-labelledby="overview-stuck">
+      <section className="overview-workload" aria-labelledby="overview-stuck">
         <h2 id="overview-stuck">{t('app.overview.stuck')}</h2>
         <p className="files-note">{t('app.overview.stuck.hint')}</p>
-        {board.cards.map(card => <article key={card.id} className="files-card">
+        <div className="overview-card-grid">{board.cards.map(card => <article key={card.id} className="files-card">
           <h3>
             <Address href={card.href}>{card.name}</Address>
             {card.noLead && <span className="overview-chip">{t('app.overview.nolead')}</span>}
@@ -68,12 +68,12 @@ export default function Overview({ t }: { t: Translate }) {
           <div className="overview-blocks">
             {card.blocks.map(block => <div key={block.code}><h4>{block.title}</h4><Figures figures={block.figures} t={t} /></div>)}
           </div>
-        </article>)}
-        <div className="overview-print-only"><Table table={board.summary} /></div>
+        </article>)}</div>
+        <div className={board.portfolio ? 'overview-print-only' : 'overview-summary'}><Table table={board.summary} /></div>
         {board.breakdown.map(table => <Table key={table.id} table={table} />)}
         {board.peopleHidden && <p className="files-note">{board.peopleHidden}</p>}
       </section>
-      <section className="files-card" aria-labelledby="overview-trademark">
+      <section className="files-card overview-trademark" aria-labelledby="overview-trademark">
         <h2 id="overview-trademark">{t('app.overview.trademark')}</h2>
         <Figures figures={board.trademarkFigures} t={t} />
         <Table table={board.triggers} />
