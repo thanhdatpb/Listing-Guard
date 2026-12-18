@@ -283,11 +283,15 @@ The packaged snapshot is unchanged.
 | Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Context condition for all-common-word celebrity aliases | Kept | 220/339 (64.9%) | 40/301 (13.3%) | 35 | 24 | 4/60; 0/100 |
+| Retained all-common alias plus a second catalog mark in one field → high risk with lookup | Kept | 233/339 (68.7%) | 45/301 (15.0%) | 22 | 13 | 4/60; 0/100 |
 
 The trial repaired `PM-0022`, `PM-0260`, `PM-0263`, `TM-0143`, and `TM-0368` with no new
 golden regression. An invented `The Garden` alias test checks ordinary physical context and
 the same alias beside an invented catalog mark. The broad snapshot-removal trial and its
 rejection remain recorded above.
+The second trial repaired `HARD-058` without a new golden regression. It escalates only the
+already-retained combined-context alias, keeps `needs_lookup=true`, and has an invented
+`The Meadow` plus `Solvanta` unit example.
 
 ### B2 continuation — group 5 category-wide famous/character losses
 

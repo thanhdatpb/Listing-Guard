@@ -360,11 +360,15 @@ public final class Step5bExtension implements Step5Extension {
     private Step5Finding personFinding(PersonMatch match, List<String> tokens, int index) {
         FamousEntity entity = match.entity();
         boolean cue = hasPersonLikenessCue(tokens);
-        Step5Level level = cue ? Step5Level.FIX_NOW : Step5Level.REVIEW;
+        String matchedKey = String.join(" ", tokens.subList(match.start(), match.endExclusive()));
+        boolean combinedMarkContext = allCommonWords(matchedKey) && hasOtherCatalogMark(tokens, matchedKey);
+        Step5Level level = cue || combinedMarkContext ? Step5Level.FIX_NOW : Step5Level.REVIEW;
         String reason = cue
                 ? "Tên người nổi tiếng '" + entity.label() + "' xuất hiện cùng hình ảnh/chữ ký trên sản phẩm; "
                         + "có thể vi phạm quyền nhân thân/hình ảnh."
-                : "Tên người nổi tiếng '" + entity.label() + "' xuất hiện trên sản phẩm; cần kiểm tra quyền nhân thân/hình ảnh.";
+                : combinedMarkContext
+                        ? "Cụm tên người trùng từ thường xuất hiện cùng một nhãn khác trong cùng trường; cần xác minh ngữ cảnh thương hiệu."
+                        : "Tên người nổi tiếng '" + entity.label() + "' xuất hiện trên sản phẩm; cần kiểm tra quyền nhân thân/hình ảnh.";
         MatchType matchType = match.endExclusive() - match.start() > 1 ? MatchType.PHRASE : MatchType.EXACT;
         return new Step5Finding(PERSON_FINDING_BASE - index, matchType, entity.label(),
                 "PERSON:" + entity.wikidataId(), entity.label(), List.of(), "LIVE", asOf,

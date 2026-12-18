@@ -292,6 +292,18 @@ class Step5bExtensionTest {
     }
 
     @Test
+    void commonPhraseAliasWithSecondCatalogMarkEscalates() {
+        FamousEntityLookup lookup = lookupForCelebrity("The Meadow");
+        TrademarkRecord other = record(307, "Solvanta", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(other), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, lookup);
+        Step5Scorer scorer = scorer(List.of(other), lookup, List.of(extension));
+        assertThat(scorer.score("Solvanta The Meadow hoodie", "hoodie").stream()
+                .filter(finding -> finding.serial().startsWith("PERSON:"))
+                .map(Step5Finding::level).toList()).containsExactly("Cần sửa ngay");
+    }
+
+    @Test
     void celebrityNameAloneIsReview() {
         FamousEntityLookup lookup = lookupForCelebrity("Jordan Rivers");
         Step5Scorer scorer = personScorer(lookup);
