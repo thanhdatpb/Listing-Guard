@@ -145,21 +145,33 @@ export const reviewQueue = {
     queueLine('3', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 'tu@example.test', '3 ngày', null)],
 };
 
+// the accounts page as the server builds it: the form that adds one, then one block per account
 const cell = (text: string, chip: string | null = null) => ({ text, href: null, number: false, chip });
-const accountRow = (name: string, market: string, brand: string, template: string, people: string, count: string, chip: string | null = null) =>
-  [cell(name), cell(market), cell(brand), cell(template, chip), cell(people), { ...cell(count), number: true }];
+const field = (name: string, type: string, label: string, value = '', hint: string | null = null, options: string[] = []) =>
+  ({ name, type, label, value, hint, max: 0, required: type === 'text', options: options.map(option => ({ value: option, label: option })) });
+const block = (id: string, title: string) => ({ id, title, note: null, figures: [], tables: [], forms: [], items: [], links: [] });
+const figure = (code: string, label: string, value: string) => ({ code, label, value, href: null, severity: null, note: null });
+const accountBlock = (name: string, market: string, brand: string, count: string, versions: string[]) => ({
+  ...block('account-' + name, name + ' · ' + market),
+  figures: [figure('listings', 'Listing đang dùng', count), figure('project', 'Project', 'Project Global'), figure('brand', 'Brand', brand),
+    figure('format', 'Định dạng xuất mặc định', 'Excel (.xlsm)')],
+  tables: [{ id: 'templates-' + name, caption: 'Template', empty: '',
+    columns: ['Loại', 'Phiên bản', 'Định dạng', 'Tệp', 'Số cột', 'Tạo lúc'].map((label, index) => ({ label, number: index === 4 })),
+    rows: versions.map((version, index) => [cell('Amazon bulk'), cell(version, index === 0 ? 'success' : null), cell('XLSM'), cell('shirt-' + version + '.xlsm'),
+      { ...cell('214'), number: true }, cell('20/11/2026 09:15')]) }],
+});
 
 export const settingsAccounts = {
-  title: 'Tài khoản và brand', intro: 'Mỗi tài khoản Amazon có đúng một brand; listing tạo trong tài khoản nào tự nhận brand đó.', project, refresh: 0,
-  projects: [{ value: project, label: 'Project Global' }], links: [],
-  tabs: [['Tài khoản và brand', '/app/projects/accounts'], ['Template', '/app/projects/requirements'], ['Mẫu SKU', '/app/projects/sku-patterns'],
-    ['Watchlist', '/app/projects/watchlist'], ['Thành viên', '/app/projects/members'], ['Duyệt và xuất', '/app/projects/rules']]
-    .map(([label, href], index) => ({ label, href, current: index === 0 })),
-  blocks: [{ id: 'accounts', title: 'Tài khoản', note: null, figures: [], forms: [], items: [], links: [], tables: [{ id: 'accounts', caption: 'Tài khoản bán', empty: '',
-    columns: ['Tài khoản', 'Sàn', 'Brand', 'Template', 'Người phụ trách', 'Listing'].map((label, index) => ({ label, number: index === 5 })),
-    rows: [accountRow('Kestrel Lane', 'Amazon US', 'Kestrel Lane', 'SHIRT v3 · 20/11', 'Lan, Minh', '486'),
-      accountRow('Northwind Tees', 'Amazon US', 'Northwind', 'SHIRT v2 · 02/09', 'Tú', '312', 'caution'),
-      accountRow('Harbor Lights', 'Amazon US', 'Harbor Lights', 'HAT v1 · 14/11', 'Khoa', '208'),
-      accountRow('Maple Thread', 'Etsy', '(shop Etsy)', 'không cần', 'Lan', '96'),
-      accountRow('Granite Peak', 'Amazon US', 'Granite Peak', 'Chưa có template', 'Minh', '0', 'caution')] }] }],
+  title: 'Tài khoản và template', intro: 'Mỗi tài khoản Amazon có template riêng, lưu theo phiên bản.', project: null, refresh: 0, projects: [], links: [],
+  tabs: [['Project', '/app/projects'], ['Thành viên project', '/app/projects/members'], ['Brand', '/app/projects/brands'],
+    ['Tài khoản & template', '/app/projects/accounts'], ['Quy tắc', '/app/projects/rules'], ['Watchlist', '/app/projects/watchlist'],
+    ['Rà nền', '/app/projects/audit'], ['Khóa API', '/app/projects/keys']]
+    .map(([label, href]) => ({ label, href, current: href === '/app/projects/accounts' })),
+  blocks: [
+    { ...block('create', 'Thêm tài khoản bán'), forms: [{ id: 'account-create', action: 'accounts/create', title: null, submit: 'Thêm tài khoản', confirm: null,
+      alt: null, altLabel: null, fields: [field('name', 'text', 'Tên tài khoản hoặc shop', '', 'Tên cả nhóm nhận ra, không trùng trong nhóm.'),
+        field('marketplace', 'select', 'Sàn', 'Amazon', null, ['Amazon', 'Etsy']), field('project', 'select', 'Project', 'Project Global', null, ['Project Global'])] }] },
+    accountBlock('Kestrel Lane', 'Amazon US', 'Kestrel Lane', '486', ['v3', 'v2']),
+    accountBlock('Northwind Tees', 'Amazon US', 'Northwind', '312', ['v2']),
+  ],
 };

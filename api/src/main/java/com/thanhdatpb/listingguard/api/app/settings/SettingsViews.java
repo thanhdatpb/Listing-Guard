@@ -81,6 +81,10 @@ public final class SettingsViews {
             return new Block(id, title, note, List.of(), List.of(), List.of(), List.of(), List.of());
         }
 
+        public Block note(String note) {
+            return new Block(id, title, note, figures, tables, forms, items, links);
+        }
+
         public Block figures(List<BoardViews.Figure> figures) {
             return new Block(id, title, note, figures, tables, forms, items, links);
         }

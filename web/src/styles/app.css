@@ -145,7 +145,7 @@ kbd { font: 12px var(--font-mono); padding: 2px 4px; background: var(--surface-1
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .page-head > div:first-child { min-width: 0; flex: 1 1 20rem; }
-.page-head h1 { margin: 0; }
+.page-head :is(h1, h2) { margin: 0; }
 .page-head p { margin: 2px 0 0; color: var(--ink-muted); }
 .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .panel { min-width: 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); }
