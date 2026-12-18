@@ -2,6 +2,8 @@ package com.thanhdatpb.listingguard.image;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.thanhdatpb.listingguard.core.finding.Severity;
+import com.thanhdatpb.listingguard.image.provenance.AiProvenance;
+import com.thanhdatpb.listingguard.image.provenance.AiProvenanceReader;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -56,17 +58,19 @@ public final class ImageChecker {
         List<String> failed = new ArrayList<>();
         byte[] bytes = item.bytesUnsafe();
         String hash = sha256(bytes);
+        // read from the file as sent, before and independently of the decoder
+        AiProvenance provenance = AiProvenanceReader.read(bytes);
         try {
             if (item.source() == ImageSource.CUSTOMER_CONTENT) findings.add(finding("customer_content", "declared source=CUSTOMER_CONTENT"));
             long maxBytes = root.path("limits").path("max_encoded_bytes").asLong(-1);
             long maxPixels = root.path("limits").path("max_decoded_pixels").asLong(-1);
             if (maxBytes < 0 || maxPixels < 1) failed(failed, "image_safety_limits");
             else if (bytes.length > maxBytes) failed(failed, "encoded_size_limit");
-            if (!failed.isEmpty()) return incomplete(ordinal, hash, item, findings, failed);
+            if (!failed.isEmpty()) return incomplete(ordinal, hash, item, findings, failed, provenance);
 
             DecodedImage decoded;
             try { decoded = decoder.decode(bytes, stringArray(root.path("supported_formats")), maxPixels); }
-            catch (IOException | RuntimeException e) { failed(failed, "image_decode"); return incomplete(ordinal, hash, item, findings, failed); }
+            catch (IOException | RuntimeException e) { failed(failed, "image_decode"); return incomplete(ordinal, hash, item, findings, failed, provenance); }
             ImageMetadata metadata = decoded.metadata();
             BufferedImage image = decoded.image();
             runBoundaries("image_dimensions", image.getWidth(), image.getHeight(), profile.path("width"), profile.path("height"), findings, failed);
@@ -74,10 +78,10 @@ public final class ImageChecker {
             runBackgroundAndOccupancy(image, item.role(), findings, failed);
             runBlur(image, findings, failed);
             return new ImageItemResult(ordinal, hash, item.role(), item.source(), failed.isEmpty() ? ImageItemResult.Completeness.COMPLETE : ImageItemResult.Completeness.INCOMPLETE,
-                    metadata, findings, failed);
+                    metadata, findings, failed, provenance);
         } catch (RuntimeException e) {
             failed(failed, "rule_execution");
-            return incomplete(ordinal, hash, item, findings, failed);
+            return incomplete(ordinal, hash, item, findings, failed, provenance);
         }
     }
 
@@ -177,8 +181,9 @@ public final class ImageChecker {
     private static Double number(JsonNode node, String key) { JsonNode v = node.path(key); return v.isNumber() ? v.doubleValue() : null; }
     private static void failed(List<String> list, String rule) { if (!list.contains(rule)) list.add(rule); }
     private static String[] stringArray(JsonNode node) { List<String> values = new ArrayList<>(); node.forEach(v -> values.add(v.asText())); return values.toArray(String[]::new); }
-    private static ImageItemResult incomplete(int index, String hash, ImageItem item, List<ImageFinding> findings, List<String> failed) {
-        return new ImageItemResult(index, hash, item.role(), item.source(), ImageItemResult.Completeness.INCOMPLETE, null, findings, failed);
+    private static ImageItemResult incomplete(int index, String hash, ImageItem item, List<ImageFinding> findings, List<String> failed,
+                                              AiProvenance provenance) {
+        return new ImageItemResult(index, hash, item.role(), item.source(), ImageItemResult.Completeness.INCOMPLETE, null, findings, failed, provenance);
     }
     private static String sha256(byte[] bytes) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
