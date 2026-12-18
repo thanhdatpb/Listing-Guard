@@ -9,19 +9,22 @@ const coded = (code: string, label: string) => ({ code, label });
 const project = 'b0000000-0000-4000-8000-000000000001';
 const link = (code: string, label: string, href: string, counts: number[] = []) => ({ item: coded(code, label), tabs: [{ item: coded(code, label), href }], counts });
 
-export function frame(role: Role) {
+export function frame(role: Role, locale: 'vi' | 'en' = 'vi') {
+  const english = locale === 'en';
+  const listings = english ? 'Listings' : 'Listing';
+  const roleLabel = role === 'seller' ? (english ? 'Seller' : 'Người bán') : (english ? 'Project lead' : 'Quản lý project');
   const groups = role === 'seller'
-    ? [link('LISTINGS', 'Listing', '/app/listings', [4]), link('TRADEMARK', 'Trademark', '/app/trademark', [3]),
-      link('PHRASES', 'Kiểm từ khóa', '/app/check/keywords'), link('EXPORT', 'Xuất file', '/app/export')]
-    : [link('PROJECT_STATUS', 'Tổng quan', '/app/overview'), link('REVIEW', 'Duyệt', '/app/review', [5]), link('LISTINGS', 'Listing', '/app/listings'),
-      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', 'Cài đặt', '/app/projects/accounts')];
+    ? [link('LISTINGS', listings, '/app/listings', [4]), link('TRADEMARK', 'Trademark', '/app/trademark', [3]),
+      link('PHRASES', english ? 'Keyword check' : 'Kiểm từ khóa', '/app/check/keywords'), link('EXPORT', english ? 'Export' : 'Xuất file', '/app/export')]
+    : [link('PROJECT_STATUS', english ? 'Overview' : 'Tổng quan', '/app/overview'), link('REVIEW', english ? 'Review' : 'Duyệt', '/app/review', [5]), link('LISTINGS', listings, '/app/listings'),
+      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', english ? 'Settings' : 'Cài đặt', '/app/projects/accounts')];
   return {
     csrfToken: 'synthetic',
     nav: {
-      home: role === 'seller' ? '/app/listings' : '/app/review', groups, project, locale: 'vi', clientDisplayName: 'Demo', screens: {},
-      roleLabel: role === 'seller' ? 'Người bán' : 'Quản lý project', displayName: role === 'seller' ? 'Lan' : 'Huy',
-      viewer: { accountId: 'a', email: role === 'seller' ? 'lan@example.test' : 'huy@example.test', clientRole: coded('MEMBER', 'Thành viên'),
-        projects: [{ id: project, name: 'Project Global', code: 'GLOBAL', enabled: true, role: coded('SELLER', 'Người bán') }] },
+      home: role === 'seller' ? '/app/listings' : '/app/review', groups, project, locale, clientDisplayName: 'Demo', screens: {},
+      roleLabel, displayName: role === 'seller' ? 'Lan' : 'Huy',
+      viewer: { accountId: 'a', email: role === 'seller' ? 'lan@example.test' : 'huy@example.test', clientRole: coded('MEMBER', english ? 'Member' : 'Thành viên'),
+        projects: [{ id: project, name: 'Project Global', code: 'GLOBAL', enabled: true, role: coded(role === 'seller' ? 'SELLER' : 'LEAD', roleLabel) }] },
     },
   };
 }
