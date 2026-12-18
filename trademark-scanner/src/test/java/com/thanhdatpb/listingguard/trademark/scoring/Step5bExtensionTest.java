@@ -52,6 +52,40 @@ class Step5bExtensionTest {
     }
 
     @Test
+    void explicitOwnerCueOverridesCommonWordDowngrade() {
+        TrademarkRecord record = record(301, "Cedar", List.of(), "", false);
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY);
+        assertThat(finding(scorer, "genuine cedar logo hoodie", "hoodie").level())
+                .isEqualTo("Cần sửa ngay");
+        assertThat(finding(scorer, "cedar tree sketch hoodie", "hoodie").level())
+                .isEqualTo("Ổn");
+    }
+
+    @Test
+    void distinctiveScreeningNameRequiresKnownProduct() {
+        TrademarkRecord record = record(302, "Velmora", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(record), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, SongLyricLookup.EMPTY,
+                new FamousScreeningMarks(List.of("Velmora")));
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY, List.of(extension));
+        assertThat(finding(scorer, "Velmora logo hoodie", "hoodie").level())
+                .isEqualTo("Cần sửa ngay");
+        assertThat(finding(scorer, "Velmora sample", "unknown product").level())
+                .isEqualTo("Ổn");
+    }
+
+    @Test
+    void standaloneInventedScreeningNameOnPodProductEscalates() {
+        TrademarkRecord record = record(304, "Solvanta", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(record), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, SongLyricLookup.EMPTY,
+                new FamousScreeningMarks(List.of("Solvanta")));
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY, List.of(extension));
+        assertThat(finding(scorer, "Solvanta ceramic mug", "mug").level())
+                .isEqualTo("Cần sửa ngay");
+    }
+
+    @Test
     void w3ClearsAScowlWordOnItsOrdinaryMeaning() {
         TrademarkRecord record = record(17, "Boss", List.of(25), "LIVE", false);
 
@@ -242,6 +276,31 @@ class Step5bExtensionTest {
         assertThat(findings).hasSize(1);
         assertThat(findings.get(0).level()).isEqualTo("Cần sửa ngay");
         assertThat(findings.get(0).needsLookup()).isFalse();
+    }
+
+    @Test
+    void commonPhraseCelebrityAliasNeedsAnotherCatalogMarkInField() {
+        FamousEntityLookup lookup = lookupForCelebrity("The Garden");
+        TrademarkRecord other = record(303, "Velmora", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(other), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, lookup);
+        Step5Scorer scorer = scorer(List.of(other), lookup, List.of(extension));
+        assertThat(scorer.score("Hang it in the garden wall art", "poster"))
+                .noneMatch(finding -> finding.serial().startsWith("PERSON:"));
+        assertThat(scorer.score("Velmora The Garden graphic tee", "tshirt"))
+                .anyMatch(finding -> finding.serial().startsWith("PERSON:"));
+    }
+
+    @Test
+    void commonPhraseAliasWithSecondCatalogMarkEscalates() {
+        FamousEntityLookup lookup = lookupForCelebrity("The Meadow");
+        TrademarkRecord other = record(307, "Solvanta", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(other), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, lookup);
+        Step5Scorer scorer = scorer(List.of(other), lookup, List.of(extension));
+        assertThat(scorer.score("Solvanta The Meadow hoodie", "hoodie").stream()
+                .filter(finding -> finding.serial().startsWith("PERSON:"))
+                .map(Step5Finding::level).toList()).containsExactly("Cần sửa ngay");
     }
 
     @Test

@@ -75,6 +75,8 @@ public final class Step5bExtension implements Step5Extension {
     private final FamousEntityLookup famousEntityLookup;
     private final SongLyricLookup songLyricLookup;
     private final Map<String, Integer> crowdedness;
+    private final FamousScreeningMarks famousScreeningMarks;
+    private final Set<String> catalogMarkKeys;
     private final LocalDate asOf;
 
     public Step5bExtension(TextNormalizer normalizer) {
@@ -103,6 +105,14 @@ public final class Step5bExtension implements Step5Extension {
     public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
                            LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
                            FamousEntityLookup famousEntityLookup, SongLyricLookup songLyricLookup) {
+        this(normalizer, records, asOf, knownEnforcerLookup, famousEntityLookup, songLyricLookup,
+                FamousScreeningMarks.shipped());
+    }
+
+    Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
+                    LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
+                    FamousEntityLookup famousEntityLookup, SongLyricLookup songLyricLookup,
+                    FamousScreeningMarks famousScreeningMarks) {
         this.normalizer = normalizer;
         this.lexicons = Step6Lexicons.shipped(normalizer);
         this.teams = SportsTeams.shipped(normalizer);
@@ -112,6 +122,10 @@ public final class Step5bExtension implements Step5Extension {
         this.songLyricLookup = songLyricLookup == null ? SongLyricLookup.EMPTY : songLyricLookup;
         this.famousEntityLookup = famousEntityLookup == null ? FamousEntityLookup.EMPTY : famousEntityLookup;
         this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
+        this.famousScreeningMarks = famousScreeningMarks;
+        this.catalogMarkKeys = records.stream()
+                .map(record -> String.join(" ", normalizer.tokenTexts(record.mark())))
+                .filter(key -> !key.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.asOf = asOf;
     }
 
@@ -219,6 +233,21 @@ public final class Step5bExtension implements Step5Extension {
             lookup = level != Step5Level.FIX_NOW;
         }
 
+        if (exactOrPhrase && isSingleScowlWord(markTokens)
+                && hasExplicitOwnerCue(tokens, start, end)) {
+            level = Step5Level.FIX_NOW;
+            lookup = true;
+            notes.add("Từ trùng nhãn hiệu đi cùng tín hiệu thương hiệu/chủ sở hữu rõ ràng.");
+        }
+
+        if (exactOrPhrase && markTokens.size() == 1 && famousScreeningMarks.contains(markKey)
+                && !isSingleScowlWord(markTokens)
+                && !new GoodsRelatedness().classesForProductType(context.productType()).isEmpty()) {
+            level = Step5Level.FIX_NOW;
+            lookup = true;
+            notes.add("Tên trong danh sách sàng lọc nổi bật xuất hiện cùng tín hiệu thiết kế sản phẩm; cần xác minh quyền.");
+        }
+
         int crowded = crowdedness(markKey);
         if (crowded >= 2) {
             notes.add("Từ thông dụng: " + crowded + " nhãn hiệu đang sống trong nhóm 25 có từ này.");
@@ -279,7 +308,9 @@ public final class Step5bExtension implements Step5Extension {
         for (Window window : windows) {
             for (FamousEntity entity : found.getOrDefault(window.normalized(), List.of())) {
                 if (entity != null && entity.kind() == FamousEntity.Kind.CELEBRITY
-                        && entity.matchesNormalized(window.normalized())) {
+                        && entity.matchesNormalized(window.normalized())
+                        && (!allCommonWords(window.normalized())
+                            || hasOtherCatalogMark(tokens, window.normalized()))) {
                     candidates.add(new PersonMatch(entity, window.start(), window.endExclusive()));
                 }
             }
@@ -297,6 +328,26 @@ public final class Step5bExtension implements Step5Extension {
         return List.copyOf(accepted);
     }
 
+    private static boolean allCommonWords(String normalized) {
+        String[] words = normalized.split(" ");
+        if (words.length < 2) return false;
+        CommonWordFilter dictionary = CommonWordFilter.shipped();
+        for (String word : words) {
+            if (!dictionary.isScowlWord(word)) return false;
+        }
+        return true;
+    }
+
+    private boolean hasOtherCatalogMark(List<String> tokens, String aliasKey) {
+        for (int length = Math.min(6, tokens.size()); length >= 1; length--) {
+            for (int start = 0; start + length <= tokens.size(); start++) {
+                String key = String.join(" ", tokens.subList(start, start + length));
+                if (!key.equals(aliasKey) && catalogMarkKeys.contains(key)) return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean hasPersonLikenessCue(List<String> tokens) {
         for (String token : tokens) {
             if (PERSON_LIKENESS_CUES.contains(token)) {
@@ -309,11 +360,15 @@ public final class Step5bExtension implements Step5Extension {
     private Step5Finding personFinding(PersonMatch match, List<String> tokens, int index) {
         FamousEntity entity = match.entity();
         boolean cue = hasPersonLikenessCue(tokens);
-        Step5Level level = cue ? Step5Level.FIX_NOW : Step5Level.REVIEW;
+        String matchedKey = String.join(" ", tokens.subList(match.start(), match.endExclusive()));
+        boolean combinedMarkContext = allCommonWords(matchedKey) && hasOtherCatalogMark(tokens, matchedKey);
+        Step5Level level = cue || combinedMarkContext ? Step5Level.FIX_NOW : Step5Level.REVIEW;
         String reason = cue
                 ? "Tên người nổi tiếng '" + entity.label() + "' xuất hiện cùng hình ảnh/chữ ký trên sản phẩm; "
                         + "có thể vi phạm quyền nhân thân/hình ảnh."
-                : "Tên người nổi tiếng '" + entity.label() + "' xuất hiện trên sản phẩm; cần kiểm tra quyền nhân thân/hình ảnh.";
+                : combinedMarkContext
+                        ? "Cụm tên người trùng từ thường xuất hiện cùng một nhãn khác trong cùng trường; cần xác minh ngữ cảnh thương hiệu."
+                        : "Tên người nổi tiếng '" + entity.label() + "' xuất hiện trên sản phẩm; cần kiểm tra quyền nhân thân/hình ảnh.";
         MatchType matchType = match.endExclusive() - match.start() > 1 ? MatchType.PHRASE : MatchType.EXACT;
         return new Step5Finding(PERSON_FINDING_BASE - index, matchType, entity.label(),
                 "PERSON:" + entity.wikidataId(), entity.label(), List.of(), "LIVE", asOf,
@@ -411,6 +466,14 @@ public final class Step5bExtension implements Step5Extension {
 
     private static boolean isSingleScowlWord(List<String> markTokens) {
         return markTokens.size() == 1 && CommonWordFilter.shipped().isScowlWord(markTokens.get(0));
+    }
+
+    private static boolean hasExplicitOwnerCue(List<String> tokens, int start, int end) {
+        Set<String> cues = Set.of("official", "genuine", "authentic", "licensed", "logo", "brand");
+        for (int i = 0; i < tokens.size(); i++) {
+            if ((i < start || i >= end) && cues.contains(tokens.get(i))) return true;
+        }
+        return false;
     }
 
     /** W3: a single SCOWL word clears to Ổn unless a known enforcer owns it or a recent class-25 filing exists. */

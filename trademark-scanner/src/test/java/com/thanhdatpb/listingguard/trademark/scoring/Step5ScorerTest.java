@@ -42,6 +42,31 @@ class Step5ScorerTest {
     }
 
     @Test
+    void repeatedExactWholePhraseRaisesOverallLevel() {
+        TrademarkRecord record = new TrademarkRecord(901, "Bloom With Joy");
+        Step5Scorer scorer = scorer(record);
+        List<Step5Finding> single = scorer.score("Bloom With Joy ceramic cup", "mug");
+        List<Step5Finding> repeated = new java.util.ArrayList<>(single);
+        repeated.addAll(scorer.score("Bloom With Joy printed on the cup", "mug"));
+        repeated.addAll(scorer.score("Bloom With Joy gift", "mug"));
+        assertThat(scorer.overallLevel(single)).isEqualTo(Step5Level.OK);
+        assertThat(scorer.overallLevel(repeated)).isEqualTo(Step5Level.FIX_NOW);
+    }
+
+    @Test
+    void repeatedDistinctiveSingleTokenEscalatesButOrdinaryWordDoesNot() {
+        Step5Scorer distinctive = scorer(new TrademarkRecord(902, "Velmora"));
+        List<Step5Finding> repeatedName = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) repeatedName.addAll(distinctive.score("Velmora printed cup", "mug"));
+        assertThat(distinctive.overallLevel(repeatedName)).isEqualTo(Step5Level.FIX_NOW);
+
+        Step5Scorer ordinary = scorer(new TrademarkRecord(903, "Cedar"));
+        List<Step5Finding> repeatedWord = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) repeatedWord.addAll(ordinary.score("cedar tree cup", "mug"));
+        assertThat(ordinary.overallLevel(repeatedWord)).isEqualTo(Step5Level.OK);
+    }
+
+    @Test
     void scoreMappingUsesFixNowReviewAndOkThresholds() {
         Step5Scorer scorer = scorer(record(3, "Nivalis", "123", "Owner", List.of(1), "chemicals", "624", false));
 

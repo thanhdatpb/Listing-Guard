@@ -195,6 +195,171 @@ rebuilt snapshot were reverted. A rerun of `GoldenHarnessTest` confirmed the ori
 counts. The held-out table stayed at old 4/60 high-risk hits and 20/100 acceptable false
 positives, Step5 4/60 and 0/100. No held-out result informed the trial or its rejection.
 
+### B2 continuation — group 0 snapshot brand retrieval (2026-12-18)
+
+The frozen holdout has 60 official-logo claims using BRAND labels drawn from the packaged
+snapshot. Its title fields contain both `official` and `logo`; those words are not owner cues
+in the current Step5 brand extension. Step5 currently produces additional entity findings for
+celebrities, but BRAND findings require a catalog match. The shared 102-mark register lacks
+most of these snapshot labels, so both engines miss 56/60. This is a retrieval path gap,
+not a numeric threshold problem.
+
+| Group 0 trial | Kept? | Golden high-risk recall | Golden FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout high-risk recall | Holdout FP on Ổn |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | — | 208/339 (61.4%) | 46/301 (15.3%) | 52 | 29 | 4/60 | 0/100 |
+| Exact snapshot BRAND plus `official`/`licensed`/`authentic` and `logo`/`brand` in one field | Rejected: no golden regression reduction | 208/339 (61.4%) | 46/301 (15.3%) | 52 | 29 | 60/60 | 0/100 |
+| Above plus exact multiword BRAND on apparel | Rejected: no golden regression reduction | 209/339 (61.7%) | 46/301 (15.3%) | 52 | 29 | 60/60 | 0/100 |
+| Above plus exact multiword BRAND on any POD product | Rejected: no golden regression reduction | 209/339 (61.7%) | 46/301 (15.3%) | 52 | 29 | 60/60 | 0/100 |
+
+The second and third trials also caused one historical known gap to pass (`TM-0240`), which
+would require a gap-list update if retained. Each trial used invented unit examples; the
+GoldenHarnessTest and those unit tests passed. All three rule trials were reverted. The
+holdout was read only as an aggregate check, and no holdout ID or label was used in a rule.
+
+### B2 continuation — group 1 common-word downgrade
+
+An exact single-word catalog match with an explicit owner/brand cue in the same field now
+overrides the common-word W2 downgrade. The cue must be outside the matched span and is one of
+`official`, `genuine`, `authentic`, `licensed`, `logo`, or `brand`. This targets the common-word
+downgrade failure group without inferring ownership from an ordinary design term.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Explicit same-field owner cue on exact common-word hit | Kept | 209/339 (61.7%) | 46/301 (15.3%) | 51 | 29 | 4/60; 0/100 |
+| Screened common word plus apparel design cue, excluding ordinary lexicon context | Rejected: FP exceeds cap | 235/339 (69.3%) | 50/301 (16.6%) | 20 | 10 | 4/60; 0/100 |
+| Above plus a second catalog mark in the same field | Rejected: no regression reduction | 232/339 (68.4%) | 45/301 (15.0%) | 23 | 13 | 4/60; 0/100 |
+
+The trial repaired `HARD-115`. Invented `Cedar` examples check an explicit owner claim and
+ordinary tree wording. The shared-reference and held-out comparisons ran after the change.
+The two later trials used invented `Cedar` and `Velmora` examples. The broad design-cue
+version raised four additional acceptable false positives above the cap; the second-mark
+condition removed those false positives but changed no golden regression. Both were reverted.
+
+### B2 continuation — group 2 famous marks at review or acceptable
+
+The shared failures for prominent marks score 0.15 because the packaged entity snapshot does
+not contain their normalized labels and the shared register has no class/goods/fame metadata.
+Changing a famous-BRAND threshold alone cannot affect these cases: a verified entity already
+gets full goods relatedness. A separate, shipped famous-mark screening lexicon supplies a
+weaker signal; it is not proof of registration. The rule requires an exact distinctive
+single-token screening name, a recognized POD product, and an explicit owner/brand cue in the
+same field before escalation. Ordinary dictionary words remain under group 1's stricter rule.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Screening name plus broad design/print/artwork cue | Rejected: FP exceeds cap | 215/339 (63.4%) | 50/301 (16.6%) | 45 | 24 | 4/60; 0/100 |
+| Screening name plus explicit owner/logo cue only | Kept | 210/339 (61.9%) | 46/301 (15.3%) | 50 | 29 | 4/60; 0/100 |
+
+The kept rule repaired `HARD-114`. An invented `Velmora` unit example checks both the owner
+cue escalation and a no-cue listing that stays acceptable. The broader trial's extra high-risk
+hits came with four new acceptable false positives and was narrowed before commitment.
+
+### B2 continuation — group 3 whole registered common phrases
+
+The shared register has no live status, Nice class, or goods text, so W3 cannot identify a
+live class-25 phrase from this input. The remaining high-risk rows in this category do have
+verified whole-phrase matches, often repeated across listing fields. The kept rule treats three
+or more exact catalog-phrase findings for one record as a strong merchandising-use signal at
+overall listing aggregation. DEAD records and non-catalog entity findings do not count. This
+does not assert that the phrase is registered or replace a class-25 evidence check.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Three exact whole-phrase catalog findings for one record | Kept | 220/339 (64.9%) | 46/301 (15.3%) | 40 | 24 | 4/60; 0/100 |
+
+The trial repaired `TM-0008`, `TM-0060`, `TM-0071`, `TM-0075`, `TM-0137`, `TM-0228`,
+`TM-0267`, `TM-0269`, `TM-0285`, and `TM-0353` without a new golden regression. An invented
+`Bloom With Joy` unit test checks one versus three whole-phrase findings.
+
+### B2 continuation — group 4 ordinary words and ambiguous aliases
+
+The earlier snapshot-wide removal of all-common-word aliases reduced false positives but
+regressed two must-catch brand phrases. The new runtime condition applies the same
+all-SCOWL-words test to every celebrity alias, independent of its text or entity ID. Such an
+alias is retained only when another catalog mark is present in the same field. This preserves
+brand-phrase context without treating incidental poster or wall text as a celebrity name.
+The packaged snapshot is unchanged.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Context condition for all-common-word celebrity aliases | Kept | 220/339 (64.9%) | 40/301 (13.3%) | 35 | 24 | 4/60; 0/100 |
+| Retained all-common alias plus a second catalog mark in one field → high risk with lookup | Kept | 233/339 (68.7%) | 45/301 (15.0%) | 22 | 13 | 4/60; 0/100 |
+
+The trial repaired `PM-0022`, `PM-0260`, `PM-0263`, `TM-0143`, and `TM-0368` with no new
+golden regression. An invented `The Garden` alias test checks ordinary physical context and
+the same alias beside an invented catalog mark. The broad snapshot-removal trial and its
+rejection remain recorded above.
+The second trial repaired `HARD-058` without a new golden regression. It escalates only the
+already-retained combined-context alias, keeps `needs_lookup=true`, and has an invented
+`The Meadow` plus `Solvanta` unit example.
+
+### B2 continuation — group 5 category-wide famous/character losses
+
+The shared cause is an exact catalog hit scoring 0.15 when the reference register lacks
+goods, class, and fame metadata. The first trial extends the group-3 repetition signal to
+distinctive single-token exact marks. It requires three findings for the same catalog record
+and excludes words present in the pinned SCOWL dictionary. This avoids promoting repeated
+ordinary product words through the aggregation rule.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Three exact distinctive single-token catalog findings | Kept | 229/339 (67.6%) | 45/301 (15.0%) | 26 | 15 | 4/60; 0/100 |
+| Two exact distinctive single-token catalog findings | Rejected: no change | 229/339 (67.6%) | 45/301 (15.0%) | 26 | 15 | 4/60; 0/100 |
+| Standalone exact distinctive screened name on a recognized POD product | Kept | 232/339 (68.4%) | 45/301 (15.0%) | 23 | 13 | 4/60; 0/100 |
+
+This repaired `TM-0027`, `TM-0030`, `TM-0087`, `TM-0120`, `TM-0149`, `TM-0188`,
+`TM-0230`, `TM-0256`, and `TM-0363`. Invented `Velmora` and `Cedar` tests check repeated
+distinctive and ordinary-word behavior. The category recall after the trial is 67.4% for
+`character_or_franchise`, 86.7% for `famous_mark_direct`, and 72.1% for
+`famous_mark_hidden`.
+
+The two-hit trial was reverted because no golden regression changed. The final trial reused
+the shipped screening lexicon, required an exact non-SCOWL single-token catalog hit and a
+recognized POD product, and removed the owner-cue requirement for that narrow signal. It
+repaired `HARD-021`, `TM-0024`, and `TM-0025` without a new golden regression. An invented
+`Solvanta` unit test checks standalone escalation and an unknown-product negative case.
+After this trial, category recall is 69.8% for `character_or_franchise`, 86.7% for
+`famous_mark_direct`, and 83.7% for `famous_mark_hidden`.
+
+### B2 continuation final shared-reference and held-out results
+
+The old scanner remains the default. The final shared-reference comparison is still NO-GO:
+the zero-regression and must-catch gates fail. It uses the unchanged 102-record shared source,
+packaged snapshot, golden labels, known-gap file, and frozen held-out labels.
+
+| Shared-reference metric | Old | Step5 before B2 continuation | Step5 final |
+| --- | ---: | ---: | ---: |
+| High-risk recall | 183/339 (54.0%) | 208/339 (61.4%) | 233/339 (68.7%) |
+| False positives on Ổn | 116/301 (38.5%) | 46/301 (15.3%) | 45/301 (15.0%) |
+| Accuracy | 376/850 (44.2%) | 472/850 (55.5%) | 493/850 (58.0%) |
+| Old correct → candidate wrong | — | 52 | 22 |
+| Must-catch old correct → candidate wrong, excluding gaps | — | 29 | 13 |
+
+| Frozen held-out metric | Old | Step5 before | Step5 final |
+| --- | ---: | ---: | ---: |
+| High-risk recall | 4/60 (6.7%) | 4/60 (6.7%) | 4/60 (6.7%) |
+| False positives on Ổn | 20/100 (20.0%) | 0/100 | 0/100 |
+| Accuracy | 84/160 (52.5%) | 104/160 (65.0%) | 104/160 (65.0%) |
+
+Final confusion matrix (expected rows, predicted columns Cần sửa ngay / Nên xem / Ổn):
+high risk `233, 12, 94`; review `66, 4, 140`; acceptable `44, 1, 256`.
+The 13 remaining must-catch regressions are `TM-0034`, `TM-0144`, `TM-0153`,
+`TM-0220`, `TM-0226`, `TM-0296`, `TM-0337`, `TM-0358`, `TM-0377`, `TM-0380`,
+`TM-0388`, `PM-0165`, and `PM-0259`. No known-gap row passes unexpectedly.
+
+| Remaining cause | Old-correct/new-wrong IDs | Why the general trials did not clear them |
+| --- | --- | --- |
+| Common-word downgrade without sufficiently strong owner evidence | `TM-0034`, `TM-0220`, `TM-0226`, `TM-0358`, `TM-0388`, `PM-0165`, `HARD-052` | Broad apparel design cues raised false positives above the cap; the narrower second-mark condition changed no regression. |
+| Multiword mark with unknown goods/class/fame metadata | `TM-0144`, `TM-0337`, `HARD-045` | Exact phrase scores 0.15 in the shared mark-only register; fewer than three whole-phrase findings. |
+| Single famous/sports mark without shipped fame or goods evidence | `TM-0153`, `TM-0296`, `TM-0377`, `TM-0380`, `PM-0259`, `HARD-116` | The packaged snapshot lacks these exact normalized labels; a single mark-only catalog hit scores 0.15. |
+| No authorized lyric/slogan or phrase source in the shared input | `TM-0173`, `TM-0264`, `PM-0054`, `PM-0117`, `PM-0145` | No candidate finding is retrieved. Adding golden-derived phrases would invalidate the comparison. |
+| Candidate retrieval miss | `HARD-123` | The spelling variant yields no Step5 finding under current normalization/index rules. |
+
+Only trademark-scanner tests were run. The final `-pl trademark-scanner -am test` run passed
+13,308 tests with zero failures, errors, or skips. Each measured trial ran
+`GoldenHarnessTest` with its invented unit tests. On this Windows workspace, `mvnw.cmd`
+failed before Maven started; the same module-scoped commands used cached Maven 3.10.3.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.
