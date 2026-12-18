@@ -268,6 +268,19 @@ class Step5bExtensionTest {
     }
 
     @Test
+    void commonPhraseCelebrityAliasNeedsAnotherCatalogMarkInField() {
+        FamousEntityLookup lookup = lookupForCelebrity("The Garden");
+        TrademarkRecord other = record(303, "Velmora", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(other), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, lookup);
+        Step5Scorer scorer = scorer(List.of(other), lookup, List.of(extension));
+        assertThat(scorer.score("Hang it in the garden wall art", "poster"))
+                .noneMatch(finding -> finding.serial().startsWith("PERSON:"));
+        assertThat(scorer.score("Velmora The Garden graphic tee", "tshirt"))
+                .anyMatch(finding -> finding.serial().startsWith("PERSON:"));
+    }
+
+    @Test
     void celebrityNameAloneIsReview() {
         FamousEntityLookup lookup = lookupForCelebrity("Jordan Rivers");
         Step5Scorer scorer = personScorer(lookup);

@@ -266,6 +266,24 @@ The trial repaired `TM-0008`, `TM-0060`, `TM-0071`, `TM-0075`, `TM-0137`, `TM-02
 `TM-0267`, `TM-0269`, `TM-0285`, and `TM-0353` without a new golden regression. An invented
 `Bloom With Joy` unit test checks one versus three whole-phrase findings.
 
+### B2 continuation — group 4 ordinary words and ambiguous aliases
+
+The earlier snapshot-wide removal of all-common-word aliases reduced false positives but
+regressed two must-catch brand phrases. The new runtime condition applies the same
+all-SCOWL-words test to every celebrity alias, independent of its text or entity ID. Such an
+alias is retained only when another catalog mark is present in the same field. This preserves
+brand-phrase context without treating incidental poster or wall text as a celebrity name.
+The packaged snapshot is unchanged.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Context condition for all-common-word celebrity aliases | Kept | 220/339 (64.9%) | 40/301 (13.3%) | 35 | 24 | 4/60; 0/100 |
+
+The trial repaired `PM-0022`, `PM-0260`, `PM-0263`, `TM-0143`, and `TM-0368` with no new
+golden regression. An invented `The Garden` alias test checks ordinary physical context and
+the same alias beside an invented catalog mark. The broad snapshot-removal trial and its
+rejection remain recorded above.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.

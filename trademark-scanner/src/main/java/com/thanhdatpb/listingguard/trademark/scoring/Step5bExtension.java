@@ -76,6 +76,7 @@ public final class Step5bExtension implements Step5Extension {
     private final SongLyricLookup songLyricLookup;
     private final Map<String, Integer> crowdedness;
     private final FamousScreeningMarks famousScreeningMarks;
+    private final Set<String> catalogMarkKeys;
     private final LocalDate asOf;
 
     public Step5bExtension(TextNormalizer normalizer) {
@@ -122,6 +123,9 @@ public final class Step5bExtension implements Step5Extension {
         this.famousEntityLookup = famousEntityLookup == null ? FamousEntityLookup.EMPTY : famousEntityLookup;
         this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
         this.famousScreeningMarks = famousScreeningMarks;
+        this.catalogMarkKeys = records.stream()
+                .map(record -> String.join(" ", normalizer.tokenTexts(record.mark())))
+                .filter(key -> !key.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.asOf = asOf;
     }
 
@@ -305,7 +309,9 @@ public final class Step5bExtension implements Step5Extension {
         for (Window window : windows) {
             for (FamousEntity entity : found.getOrDefault(window.normalized(), List.of())) {
                 if (entity != null && entity.kind() == FamousEntity.Kind.CELEBRITY
-                        && entity.matchesNormalized(window.normalized())) {
+                        && entity.matchesNormalized(window.normalized())
+                        && (!allCommonWords(window.normalized())
+                            || hasOtherCatalogMark(tokens, window.normalized()))) {
                     candidates.add(new PersonMatch(entity, window.start(), window.endExclusive()));
                 }
             }
@@ -321,6 +327,26 @@ public final class Step5bExtension implements Step5Extension {
             }
         }
         return List.copyOf(accepted);
+    }
+
+    private static boolean allCommonWords(String normalized) {
+        String[] words = normalized.split(" ");
+        if (words.length < 2) return false;
+        CommonWordFilter dictionary = CommonWordFilter.shipped();
+        for (String word : words) {
+            if (!dictionary.isScowlWord(word)) return false;
+        }
+        return true;
+    }
+
+    private boolean hasOtherCatalogMark(List<String> tokens, String aliasKey) {
+        for (int length = Math.min(6, tokens.size()); length >= 1; length--) {
+            for (int start = 0; start + length <= tokens.size(); start++) {
+                String key = String.join(" ", tokens.subList(start, start + length));
+                if (!key.equals(aliasKey) && catalogMarkKeys.contains(key)) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasPersonLikenessCue(List<String> tokens) {
