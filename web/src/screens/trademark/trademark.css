@@ -4,6 +4,7 @@
 .mark-name { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
 .mark-name :is(h2, p) { margin: 0; }
 .mark-name p { color: var(--ink-muted); }
+.mark-name p a { text-decoration: underline; }
 .mark-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); padding: var(--space-2) var(--space-6); border-top: 1px solid var(--border); }
 .mark-note { margin: 0; padding: var(--space-2) var(--space-6); color: var(--ink-muted); border-top: 1px solid var(--border); }
 .mark-more > summary { min-height: 36px; padding: var(--space-2) var(--space-6); border-top: 1px solid var(--border); color: var(--ink-muted); cursor: pointer; }

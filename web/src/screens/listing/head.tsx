@@ -18,7 +18,7 @@ export function EditorHead({ t, id, page, tab, images, heading, actions, more }:
   const current = (name: string) => tab === name ? 'page' : undefined;
   return <>
     <header className="editor-head">
-      <Link className="editor-back" to="/listings" aria-label={t('app.listing.back')}><ArrowLeft aria-hidden="true" size={16} />{t('app.listings.title')}</Link>
+      <Link className="editor-back" to="/listings" title={t('app.listing.back')}><ArrowLeft aria-hidden="true" size={16} />{t('app.listings.title')}</Link>
       <div className="editor-name">
         <div className="editor-title">
           <h1>{page && header ? page.title || page.sku : heading}</h1>
