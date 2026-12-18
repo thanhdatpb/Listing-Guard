@@ -8,7 +8,7 @@
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-0 2 * * * cd /home/deploy/listing-guard && mkdir -p logs && ./deploy/oracle/backup.sh >> logs/backup.log 2>&1
+0 2 * * * cd /home/deploy/listing-guard && mkdir -p logs && ./deploy/oracle/backup.sh >> logs/backup.log 2>&1 && ./scripts/vps/offsite-backup.sh >> logs/backup.log 2>&1
 
 # Tuỳ chọn: dọn layer image không còn tag mỗi Chủ nhật (image có tag, dùng để rollback, vẫn giữ).
 # 30 4 * * 0 docker image prune --force >> /home/deploy/listing-guard/logs/docker-prune.log 2>&1

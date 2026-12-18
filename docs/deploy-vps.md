@@ -486,3 +486,7 @@ docker compose --profile prod logs --since 10m api | grep -F 'requestId=<Mã yê
 ```
 
 Nếu bật `/app` lần đầu để kiểm ô chọn project, dùng các cờ và đường dẫn Cloudflare Access trong [hướng dẫn frontend](frontend.md#bật-trên-vps-demo). Sau đó đăng nhập với vai OWNER và mở `/console/` để kiểm trang mở đầu.
+
+## Cảnh báo qua email
+
+Thiết lập UptimeRobot gói miễn phí để kiểm tra `/health` qua đường bypass Cloudflare đã cấu hình. Thiết lập Healthchecks.io với URL ping trong `HEALTHCHECK_BACKUP_URL`; `offsite-backup.sh` gửi ping khi sao lưu thành công và gửi `/fail` khi thất bại. Chọn **chỉ email** ở cả hai dịch vụ. [KIỂM TRA] Tạo một lần thất bại giả lập và xác nhận hai email đến đúng người trực trước pilot.

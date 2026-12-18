@@ -1,0 +1,8 @@
+# Synthetic Amazon back-test mapping. Labels are command-line options, not listing fields.
+id: row_id
+title: title
+brand: brand
+bullet_points: {column: bullet_points, separator: "|"}
+description: description
+search_terms: {column: search_terms, separator: "|"}
+product_type: product_type
