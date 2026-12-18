@@ -153,6 +153,26 @@ Cách chọn: nhóm theo nguyên nhân, lấy luân phiên từ nhóm lớn nh�
 
 ## Step 6 evaluation integrity — shared-reference results
 
+### Frozen December 2026 held-out baseline
+
+Before scorer tuning, `generate-heldout-2026-12.py` fixed 160 synthetic listings with seed
+`20261218`: 60 explicit official-logo claims using BRAND labels from the packaged snapshot and
+100 original listings with invented makers. The generator assigns labels from these scenarios;
+it does not inspect either scanner's output. The same 102-record shared reference is used for
+both engines. `GoldenHarnessTest.heldout2026DecemberComparison` writes the case-level results to
+`target/heldout-2026-12-results.json`. The holdout is evaluation only and must not guide tuning.
+
+| Frozen baseline | Old, shared | Step5, shared |
+| --- | ---: | ---: |
+| High-risk recall | 4/60 (6.7%) | 4/60 (6.7%) |
+| Acceptable false positives | 20/100 (20.0%) | 0/100 (0.0%) |
+| Accuracy | 84/160 (52.5%) | 104/160 (65.0%) |
+
+Most snapshot brands are absent from the 102-record shared trademark register. This holdout
+therefore measures the current retrieval limitation as well as scoring; a famous-entity signal
+alone does not create a trademark finding. The frozen labels and generator precede all B2 rule
+changes.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.
