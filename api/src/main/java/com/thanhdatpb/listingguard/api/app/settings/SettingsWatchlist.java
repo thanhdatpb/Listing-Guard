@@ -141,7 +141,9 @@ public class SettingsWatchlist {
         String minimum = watchlists.settings().minimumRisk().name();
         // the label sits inside a sentence, so it is written in lower case ("high risk", "rủi ro cao")
         String label = messages.get("bulk.level." + minimum.toLowerCase(Locale.ROOT)).toLowerCase(viewer.locale());
-        String intro = messages.get("watchlist.intro") + " " + messages.get("watchlist.banner", label) + (mayEdit ? "" : " " + messages.get("watchlist.readonly"));
+        // one line under the heading; how a match counts is said at the form that adds one, or at the list for a reader
+        String intro = messages.get(mayEdit ? "watchlist.intro" : "watchlist.readonly");
+        String banner = messages.get("watchlist.banner", label);
 
         List<Block> blocks = new ArrayList<>();
         if (mayEdit) {
@@ -153,14 +155,15 @@ public class SettingsWatchlist {
                     return Optional.empty();
                 }
             }
-            blocks.add(entryBlock(view, where, editing));
+            blocks.add(entryBlock(view, where, editing, banner));
             blocks.add(Block.of("import", messages.get("watchlist.import.heading"), messages.get("watchlist.import.intro")).forms(List.of(new Form("watchlist-import",
                     "watchlist/preview", null, messages.get("watchlist.import.submit"), null, List.of(Field.hidden("project", where),
                             Field.textfile("data", messages.get("watchlist.import.paste"), "", messages.get("watchlist.import.paste.hint") + " " + messages.get("watchlist.import.file.hint"),
                                     MAX_IMPORT_CHARS, true))))));
         }
-        blocks.add(listBlock(actor, view, where, mayEdit, new Filters(q == null ? "" : q.strip(), integer(niceClass),
-                "on".equals(status) || "off".equals(status) ? status : ""), pageNumber));
+        Block list = listBlock(actor, view, where, mayEdit, new Filters(q == null ? "" : q.strip(), integer(niceClass),
+                "on".equals(status) || "off".equals(status) ? status : ""), pageNumber);
+        blocks.add(mayEdit ? list : list.note(list.note() + " " + banner));
         return Optional.of(page(viewer, scope, intro, blocks));
     }
 
@@ -174,7 +177,7 @@ public class SettingsWatchlist {
                 places.size() > 1 ? places : List.of(), List.of(), blocks);
     }
 
-    private Block entryBlock(WatchlistView view, String where, EntryView editing) {
+    private Block entryBlock(WatchlistView view, String where, EntryView editing, String banner) {
         var limits = view.limits();
         List<Field> fields = new ArrayList<>();
         fields.add(Field.hidden("project", where));
@@ -195,7 +198,7 @@ public class SettingsWatchlist {
                 messages.get(editing == null ? "watchlist.form.add.submit" : "watchlist.form.save.submit"), null, fields,
                 editing == null && !CLIENT.equals(where) && impact.available() ? "watchlist/impact" : null,
                 editing == null && !CLIENT.equals(where) && impact.available() ? messages.get("impact.watch.button") : null));
-        Block block = Block.of("entry", editing == null ? messages.get("watchlist.form.add.heading") : messages.get("watchlist.form.edit.heading"), null);
+        Block block = Block.of("entry", editing == null ? messages.get("watchlist.form.add.heading") : messages.get("watchlist.form.edit.heading"), banner);
         if (editing != null) {
             List<Field> keys = List.of(Field.hidden("project", where), Field.hidden("revision", String.valueOf(view.revision())), Field.hidden("id", editing.id().toString()));
             forms.add(new Form("watchlist-toggle", "watchlist/toggle", null, messages.get(editing.enabled() ? "watchlist.status.disabled" : "watchlist.status.enabled"),

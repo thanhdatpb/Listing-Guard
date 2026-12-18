@@ -1,0 +1,178 @@
+/**
+ * Made-up answers of /app-api for the layout checks: the data of the v3 sketches (docs/design/sketches/v3), which is itself synthetic. The words that the
+ * server would send come from the Vietnamese bundle where the screen reads them as messages. The sentences of a view model are written here in the
+ * form the server builds them (messages_vi.properties and the rulesets), not in the words of the sketches, so the pictures show what a person reads.
+ */
+export type Role = 'seller' | 'lead';
+
+const coded = (code: string, label: string) => ({ code, label });
+const project = 'b0000000-0000-4000-8000-000000000001';
+const link = (code: string, label: string, href: string, counts: number[] = []) => ({ item: coded(code, label), tabs: [{ item: coded(code, label), href }], counts });
+
+export function frame(role: Role) {
+  const groups = role === 'seller'
+    ? [link('LISTINGS', 'Listing', '/app/listings', [4]), link('TRADEMARK', 'Trademark', '/app/trademark', [3]),
+      link('PHRASES', 'Kiểm từ khóa', '/app/check/keywords'), link('EXPORT', 'Xuất file', '/app/export')]
+    : [link('PROJECT_STATUS', 'Tổng quan', '/app/overview'), link('REVIEW', 'Duyệt', '/app/review', [5]), link('LISTINGS', 'Listing', '/app/listings'),
+      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', 'Cài đặt', '/app/projects/accounts')];
+  return {
+    csrfToken: 'synthetic',
+    nav: {
+      home: role === 'seller' ? '/app/listings' : '/app/review', groups, project, locale: 'vi', clientDisplayName: 'Demo', screens: {},
+      roleLabel: role === 'seller' ? 'Người bán' : 'Quản lý project', displayName: role === 'seller' ? 'Lan' : 'Huy',
+      viewer: { accountId: 'a', email: role === 'seller' ? 'lan@example.test' : 'huy@example.test', clientRole: coded('MEMBER', 'Thành viên'),
+        projects: [{ id: project, name: 'Project Global', code: 'GLOBAL', enabled: true, role: coded('SELLER', 'Người bán') }] },
+    },
+  };
+}
+
+const account = (name: string) => ({ id: name, name, marketplace: 'Amazon US' });
+const listingRow = (id: string, sku: string, title: string, variants: number, shop: string, severity: string, issue: string, more: number,
+  status: [string, string], updated: string, action: string) => ({
+  id, sku, title, variants, account: account(shop), issue: { code: severity, label: issue, severity }, moreIssues: more,
+  status: coded(status[0], status[1]), updatedAt: '2026-12-02T02:15:00Z', updatedLabel: updated, action: { code: 'EDIT', label: action, href: '/app/listings/' + id },
+});
+
+export const listings = {
+  project, header: { subline: '3 tài khoản bạn phụ trách · dữ liệu trademark tới 02/12' },
+  strip: { text: 'JRS-0412 đang bán, dính nhãn SUNVALE. Có trong title và hình ảnh của 1 listing.', action: { label: 'Sửa ngay', href: '/app/listings/jrs' } },
+  tab: 'ATTENTION',
+  tabs: [{ code: 'ATTENTION', label: 'Cần xử lý', count: 4 }, { code: 'DRAFT', label: 'Đang soạn', count: 6 }, { code: 'REVIEW', label: 'Chờ duyệt', count: 2 },
+    { code: 'READY', label: 'Sẵn sàng xuất', count: 4 }, { code: 'LIVE', label: 'Đang bán', count: 128 }, { code: 'ALL', label: 'Tất cả', count: 144 }],
+  filters: { q: '', account: '', owner: 'me', issue: 'all', accounts: [{ code: '', label: 'Mọi tài khoản' }], owners: [{ code: 'me', label: 'Tôi phụ trách' }],
+    issues: [{ code: 'all', label: 'Mọi vấn đề' }] },
+  rows: [
+    listingRow('jrs', 'JRS-0412', 'Áo jersey crop top nữ', 6, 'Kestrel Lane', 'NOW', 'Cần sửa ngay: trademark SUNVALE', 1, ['LIVE', 'Đang bán'], 'hôm nay 09:15', 'Sửa'),
+    listingRow('mug', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 2, 'Northwind Tees', 'NOW', 'Cần sửa ngay: trademark Northpeak', 0, ['LIVE', 'Đang bán'], 'hôm qua', 'Sửa'),
+    listingRow('tee', 'TEE-0907', 'Áo thun cotton cổ tròn', 8, 'Kestrel Lane', 'FEEDBACK', 'Người duyệt góp ý 2 chỗ', 0, ['CHANGES_REQUESTED', 'Cần sửa theo góp ý'], 'hôm qua', 'Xem góp ý'),
+    listingRow('hat', 'HAT-0315', 'Mũ lưỡi trai thêu chữ', 3, 'Northwind Tees', 'WATCH', 'Thiếu cột bắt buộc (1 dòng)', 0, ['DRAFT', 'Đang soạn'], '2 ngày trước', 'Điền'),
+  ],
+  page: { number: 1, size: 50, totalItems: 4, totalPages: 1 },
+  bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [] },
+  links: { create: '/app/listings/new', importFile: '/app/import', export: '/app/export/sets', sheet: '/app-api/listings/export' },
+  empty: { code: 'NONE' },
+};
+
+const risk = (code: string, label: string) => ({ code, label });
+const title = (color: string, size: string) => `Women's Crop Top Football Jersey, Sunvale Style Mesh Tee - ${color}, Size ${size}`;
+const pageRow = (sku: string, color: string, size: string, price: string, parent = false) => ({
+  id: sku, sku, parent, title: title(color, size), status: coded('LIVE', 'Đang bán'), risk: risk('FIX', 'Cần sửa ngay'), version: 1, editable: true, divergent: false,
+  stale: false, otherTemplate: false, needsExport: false, errors: 1, warnings: 0, rules: ['AMAZON:title_length'], hasFindings: true, added: false, stopped: false,
+  cells: [['item_name', title(color, size)], ['color', color], ['size', size], ['price', price]].map(([name, value]) => ({ name, value, mark: null, markLabel: null, editable: true })),
+});
+const column = (key: string, label: string, multiline = false) => ({ key, label, target: label, multiline, extra: false, required: key === 'item_name', requiredTip: null,
+  options: null, mode: key === 'item_name' ? 'chars' : null, limit: key === 'item_name' ? 200 : null });
+
+export const listingPage = {
+  id: 'jrs', kind: 'SET', sku: 'JRS-0412', title: 'Áo jersey crop top nữ',
+  header: { account: 'Kestrel Lane', marketplace: 'Amazon US', project: 'Project Global', brand: 'Kestrel Lane', status: coded('LIVE', 'Đang bán'), owner: 'lan@example.test',
+    ownerId: 'a', updatedLabel: '10:42', lastChange: null, divergent: false },
+  risk: risk('FIX', 'Cần sửa ngay'), gate: { active: true, lines: [{ id: 'JRS-0412-S-RD', sku: 'JRS-0412-S-RD', reasons: ['Còn mục cần sửa ngay'], opened: false, openedReason: null }], reasonMax: 500 },
+  head: { children: 6, ok: 0, watch: 0, fix: 6, unchecked: 0, pending: 0 },
+  columns: [column('item_name', 'Title', true), column('color', 'Màu'), column('size', 'Size'), column('price', 'Giá')],
+  rows: [pageRow('JRS-0412-S-RD', 'Red', 'S', '$24.99'), pageRow('JRS-0412-M-RD', 'Red', 'M', '$24.99'), pageRow('JRS-0412-L-RD', 'Red', 'L', '$26.99'),
+    pageRow('JRS-0412-S-BK', 'Black', 'S', '$24.99'), pageRow('JRS-0412-M-BK', 'Black', 'M', '$24.99'), pageRow('JRS-0412-L-BK', 'Black', 'L', '$26.99')],
+  rules: [{ id: 'AMAZON:trademark', severity: 'severe', levelLabel: 'Cần sửa ngay', message: "Từ 'Sunvale' ở item_name trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", rows: 6, field: 'title', template: false },
+    { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Thiếu product_description ở 1 child', rows: 1, field: 'description', template: false },
+    { id: 'AMAZON:trademark_fuzzy', severity: 'caution', levelLabel: 'Nên xem', message: "Cụm 'Sun Vale' ở bullet_point giống nhãn hiệu 'SUNVALE' với độ tương đồng 92%.", rows: 1, field: 'title', template: false }],
+  can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false },
+  focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [],
+};
+
+export const listingImages = {
+  id: 'jrs', sku: 'JRS-0412', canEdit: true, canAdd: true, max: 12, maxMegabytes: 10, maxMegapixels: 40,
+  items: Array.from({ length: 7 }, (_, index) => ({ id: 'img' + (index + 1), kind: 'MOCKUP', kindLabel: 'Mockup', mime: 'image/png', width: 2000, height: 2000, kilobytes: 420 })),
+};
+
+const markRow = (sku: string, place: string, hint: string, live = true) => ({
+  alertId: sku + place, listingId: sku, sku, title: '', place, image: false, status: coded(live ? 'LIVE' : 'DRAFT', live ? 'Đang bán' : 'Đang soạn'), live, hint,
+  owner: null, ownerId: null, rootId: sku, href: '/app/listings/jrs', asked: false, canReport: true, closedNote: null,
+});
+const mark = (id: string, heading: string, detail: string, list: ReturnType<typeof markRow>[], fix: boolean) => ({
+  id, projectId: project, projectName: 'Project Global', label: id, kind: 'GRANTED', title: heading, detail,
+  usptoUrl: fix ? 'https://tsdr.uspto.gov/#caseNumber=98765432' : null, rows: list.length, listings: 1, live: true, list, moreRows: 0,
+  fix: fix ? { label: 'Xem trước và sửa 7 dòng', href: '/app/listings/bulk-fix?kind=MARK', impact: '/app/listings/bulk-fix/impact?kind=MARK', rows: 7 } : null,
+  alertIds: [id], canReport: true, assignees: [],
+});
+
+export const trademark = {
+  project: 'all', tab: 'NOW',
+  header: { subline: 'Chỉ báo nhãn đã được cấp và từ trong watchlist của project · dữ liệu tới 02/12/2026 · 128 listing đang bán được kiểm lại mỗi tuần',
+    dataDate: '02/12/2026', liveListings: 128, emailDigest: false },
+  catalogReady: true,
+  tabs: [{ code: 'NOW', label: 'Cần sửa ngay', count: 3 }, { code: 'WATCH', label: 'Nên xem', count: 2 }, { code: 'HANDLED', label: 'Đã xử lý', count: 12 },
+    { code: 'REPORTED', label: 'Báo nhầm', count: 1 }],
+  marks: [
+    mark('SUNVALE', 'SUNVALE · vừa được cấp, ảnh hưởng 7 dòng của 1 listing đang bán', 'Nhóm 25 · Cấp ngày 12/11/2026 · Số đơn 98765432',
+      [markRow('JRS-0412', 'Tiêu đề', 'Bỏ hoặc đổi "SUNVALE" trong Tiêu đề'), markRow('JRS-0412-S-RD', 'Hình ảnh', 'Bỏ hoặc đổi "SUNVALE" trong Hình ảnh')], true),
+    mark('Northpeak', 'Northpeak · trong watchlist, ảnh hưởng 1 dòng của 1 listing đang bán', 'Từ trong watchlist của project', [markRow('MUG-1180', 'Tiêu đề', 'Bỏ hoặc đổi "Northpeak" trong Tiêu đề')], false),
+    mark('KICKOFF KINGS', 'KICKOFF KINGS · có trong dữ liệu trademark, ảnh hưởng 1 dòng của 1 listing đang soạn', 'Nhóm 25', [markRow('TEE-0915', 'Bullet 2', 'Bỏ hoặc đổi "KICKOFF KINGS" trong Bullet 2', false)], false),
+  ],
+  moreMarks: 0, empty: null, can: { lead: false, toggleEmail: true },
+  links: { sheet: '/app-api/trademark/export', assign: '/app-api/listings/assign', report: '/app-api/trademark/report', email: '/app-api/trademark/email' },
+};
+
+export const keywordContext = {
+  state: 'READY', maxPhrases: 2000, productTypes: [{ code: 'apparel', label: 'Quần áo (class 25)' }], productType: 'apparel',
+  marketplaces: [{ code: 'AMAZON', label: 'Amazon' }], marketplace: 'AMAZON', runLink: '/app-api/check/keywords',
+};
+
+const phrase = (text: string, volume: number, match: string, reason: string, finding: number) =>
+  ({ phrase: text, volume, match, reason, url: 'https://tsdr.uspto.gov/#caseNumber=98765432', finding, unchecked: false });
+
+export const keywordResult = {
+  id: 'k', marketplace: 'AMAZON', catalogDate: '02/12/2026', complete: true, disclaimer: 'Kết quả nhãn hiệu chỉ để tham khảo, không phải kết luận pháp lý.',
+  summary: { phrases: 2000, duplicates: 0, dropped: 0, fuzzySkipped: 0 },
+  groups: [
+    { code: 'BLOCK', label: 'Không dùng', count: 12, rows: [phrase('sunvale jersey women', 2400, 'SUNVALE · nhãn đã đăng ký', 'Trùng nguyên từ; nhóm Nice 25', 0),
+      phrase('northpeak hiking mug', 880, 'Northpeak · watchlist', 'Từ trong watchlist của project', 1), phrase('kickoff kings tee', 590, 'KICKOFF KINGS · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 2),
+      phrase('gridiron gals shirt', 410, 'GRIDIRON GALS · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 3), phrase('sunvale retro top', 120, 'SUNVALE · nhãn đã đăng ký', 'Viết khác đi: gần giống SUNVALE', 4),
+      phrase('touchdown queen hoodie', 95, 'TOUCHDOWN QUEEN · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 5)] },
+    { code: 'REVIEW', label: 'Cần xem', count: 37, rows: [] },
+    { code: 'CLEAR', label: 'Dùng được', count: 1951, rows: [] },
+  ],
+  sheet: '/app-api/check/keywords/k/sheet', report: '/app-api/check/keywords/k/report',
+};
+
+const queueLine = (id: string, sku: string, title: string, sentBy: string, age: string, why: string | null, warnings = 0) => ({
+  root: id, round: id, fingerprint: id, sku, title, account: 'Kestrel Lane', marketplace: 'Amazon', brand: 'Kestrel Lane', children: 8, fresh: 0, changed: 2,
+  errors: 0, warnings, comments: 0, age, sentAt: '02/12/2026 07:00', sentBy, why,
+});
+
+export const reviewQueue = {
+  accounts: [], brands: [], sellers: [], account: '', brand: '', seller: '', page: 1, pages: 1, total: 3,
+  rows: [queueLine('1', 'TEE-0907', 'Áo thun cotton cổ tròn', 'lan@example.test', '3 giờ', null),
+    queueLine('2', 'BAG-0221', 'Túi tote canvas', 'minh@example.test', '1 ngày', 'Có phát hiện hoặc góp ý: mở để duyệt', 1),
+    queueLine('3', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 'tu@example.test', '3 ngày', null)],
+};
+
+// the accounts page as the server builds it: the form that adds one, then one block per account
+const cell = (text: string, chip: string | null = null) => ({ text, href: null, number: false, chip });
+const field = (name: string, type: string, label: string, value = '', hint: string | null = null, options: string[] = []) =>
+  ({ name, type, label, value, hint, max: 0, required: type === 'text', options: options.map(option => ({ value: option, label: option })) });
+const block = (id: string, title: string) => ({ id, title, note: null, figures: [], tables: [], forms: [], items: [], links: [] });
+const figure = (code: string, label: string, value: string) => ({ code, label, value, href: null, severity: null, note: null });
+const accountBlock = (name: string, market: string, brand: string, count: string, versions: string[]) => ({
+  ...block('account-' + name, name + ' · ' + market),
+  figures: [figure('listings', 'Listing đang dùng', count), figure('project', 'Project', 'Project Global'), figure('brand', 'Brand', brand),
+    figure('format', 'Định dạng xuất mặc định', 'Excel (.xlsm)')],
+  tables: [{ id: 'templates-' + name, caption: 'Template', empty: '',
+    columns: ['Loại', 'Phiên bản', 'Định dạng', 'Tệp', 'Số cột', 'Tạo lúc'].map((label, index) => ({ label, number: index === 4 })),
+    rows: versions.map((version, index) => [cell('Amazon bulk'), cell(version, index === 0 ? 'success' : null), cell('XLSM'), cell('shirt-' + version + '.xlsm'),
+      { ...cell('214'), number: true }, cell('20/11/2026 09:15')]) }],
+});
+
+export const settingsAccounts = {
+  title: 'Tài khoản và template', intro: 'Mỗi tài khoản Amazon có template riêng, lưu theo phiên bản.', project: null, refresh: 0, projects: [], links: [],
+  tabs: [['Project', '/app/projects'], ['Thành viên project', '/app/projects/members'], ['Brand', '/app/projects/brands'],
+    ['Tài khoản & template', '/app/projects/accounts'], ['Quy tắc', '/app/projects/rules'], ['Watchlist', '/app/projects/watchlist'],
+    ['Rà nền', '/app/projects/audit'], ['Khóa API', '/app/projects/keys']]
+    .map(([label, href]) => ({ label, href, current: href === '/app/projects/accounts' })),
+  blocks: [
+    { ...block('create', 'Thêm tài khoản bán'), forms: [{ id: 'account-create', action: 'accounts/create', title: null, submit: 'Thêm tài khoản', confirm: null,
+      alt: null, altLabel: null, fields: [field('name', 'text', 'Tên tài khoản hoặc shop', '', 'Tên cả nhóm nhận ra, không trùng trong nhóm.'),
+        field('marketplace', 'select', 'Sàn', 'Amazon', null, ['Amazon', 'Etsy']), field('project', 'select', 'Project', 'Project Global', null, ['Project Global'])] }] },
+    accountBlock('Kestrel Lane', 'Amazon US', 'Kestrel Lane', '486', ['v3', 'v2']),
+    accountBlock('Northwind Tees', 'Amazon US', 'Northwind', '312', ['v2']),
+  ],
+};

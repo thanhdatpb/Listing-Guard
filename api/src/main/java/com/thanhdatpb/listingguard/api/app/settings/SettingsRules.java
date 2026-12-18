@@ -249,13 +249,13 @@ public class SettingsRules {
                     : messages.get("rules.rate", String.valueOf(Math.round(row.rate() * 100)), String.valueOf(row.verdicts()))
                     + (row.fromWorkspace() > 0 ? messages.get("rules.rate.workspace", String.valueOf(row.fromWorkspace())) : "");
             if (entry.locked()) {
-                trademark.add(List.of(Cell.text(name), Cell.text(entry.ruleId()), Cell.chip("neutral", messages.get("rules.level.scanner"))));
+                trademark.add(List.of(Cell.text(name), Cell.chip("neutral", messages.get("rules.level.scanner"))));
                 continue;
             }
             var effective = row.effective();
             String note = effective.reason() != null ? effective.reason() : effective.defaultWhy() == null ? "" : messages.get("rules.why." + effective.defaultWhy());
             String key = entry.key();
-            table.add(List.of(Cell.link(name + " · " + entry.ruleId(), PROJECTS + "/rules?project=" + projectText + "&rule=" + encode(key)),
+            table.add(List.of(Cell.link(name, PROJECTS + "/rules?project=" + projectText + "&rule=" + encode(key)),
                     Cell.text(market(entry.marketplace())),
                     Cell.text(messages.get(entry.kind() == RuleEntry.Kind.INTERNAL ? "rules.kind.internal"
                             : entry.kind() == RuleEntry.Kind.TEMPLATE ? "rules.kind.template" : "rules.kind.platform") + " · " + source(entry)),
@@ -294,7 +294,7 @@ public class SettingsRules {
                 table, messages.get("rules.empty.text")))));
         if (!trademark.isEmpty()) {
             blocks.add(Block.of("trademark", messages.get("rules.trademark.heading"), messages.get("rules.trademark.intro")).tables(List.of(new BoardViews.Table("rules-trademark",
-                    messages.get("rules.trademark.heading"), List.of(new Column(messages.get("rules.col.rule"), false), new Column("ID", false),
+                    messages.get("rules.trademark.heading"), List.of(new Column(messages.get("rules.col.rule"), false),
                     new Column(messages.get("rules.col.level"), false)), trademark, ""))));
         }
         Map<UUID, String> emails = roles.emails(actor.clientId());

@@ -94,7 +94,7 @@ test('Toast announces changes and supports undo using Enter', async () => {
 
 test.each([
   ['Tabs', <Tabs label="Listings" items={[{ id: 'a', label: 'Draft', content: 'Drafts' }, { id: 'b', label: 'Live', count: 1, content: 'Published' }]}/>, 'Draft', 'Published'],
-  ['SidePanelTabs', <SidePanelTabs label="Listing" t={t} checks={{ count: 2, content: 'Findings' }} feedback={{ count: 1, content: 'Comments' }}/>, 'app.ui.check (2)', 'Comments'],
+  ['SidePanelTabs', <SidePanelTabs label="Listing" t={t} checks={{ count: 2, content: 'Findings' }} feedback={{ count: 1, content: 'Comments' }}/>, 'app.ui.check 2', 'Comments'],
 ] as const)('%s moves between tabs by keyboard', async (_name, example, first, content) => {
   const { container } = render(example);
   const tab = screen.getByRole('tab', { name: first });

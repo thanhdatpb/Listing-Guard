@@ -62,8 +62,8 @@ test('draws what the server decided: the strip, the tabs with counts, the first 
   const { container } = show();
   expect(await screen.findByText('SKU-1 có Demomark trong title')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Sửa ngay' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'Cần xử lý (2)' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('tab', { name: 'Tất cả (9)' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Cần xử lý 2' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: 'Tất cả 9' })).toBeTruthy();
   expect(screen.getByText('Cần sửa ngay: Demomark')).toBeTruthy();
   expect(screen.getByText('app.listings.more')).toBeTruthy();
   expect(screen.getAllByText('app.ui.draft').length).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ test('one request carries the address: a tab and a filter go to the server, none
   show('/listings?project=p1&owner=all');
   await screen.findByText('SKU-1 có Demomark trong title');
   expect(fetched[0].url).toBe('/app-api/listings?project=p1&owner=all');
-  const tab = screen.getByRole('tab', { name: 'Đang soạn (4)' });
+  const tab = screen.getByRole('tab', { name: 'Đang soạn 4' });
   tab.focus();
   fireEvent.click(tab);
   await waitFor(() => expect(fetched.some(call => call.url.includes('tab=DRAFT'))).toBe(true));

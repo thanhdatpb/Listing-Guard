@@ -28,7 +28,7 @@ it('draws the page of the server and sends a form with the token, then shows the
   const { container, fetcher } = show((path, init) => init?.method === 'POST'
     ? json({ status: 'ok', notice: 'Saved.', error: null, next: null , blocks: [] })
     : json(page([block('record', { forms: [form()] })])));
-  expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 2, name: 'Projects' })).toBeDefined();
   expect(screen.getByText('Intro text')).toBeDefined();
   expect((await axe(container)).violations).toEqual([]);
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Beta' } });
@@ -85,11 +85,11 @@ it('draws the links of a block: a page of the app is opened in place, a file is 
 
 it('asks the server for the accounts and for the requirements of the template in the address, with its filter and column', async () => {
   const { fetcher } = show(() => json(page([block('columns')])), '/projects/requirements?template=t1&level=REQUIRED&page=2&column=size_name&other=x');
-  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  await screen.findByRole('heading', { level: 2, name: 'Projects' });
   expect(String(fetcher.mock.calls[0][0])).toBe('/app-api/settings/requirements?template=t1&level=REQUIRED&page=2&column=size_name');
   cleanup();
   const accounts = show(() => json(page([block('create')])), '/projects/accounts?project=p1');
-  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  await screen.findByRole('heading', { level: 2, name: 'Projects' });
   expect(String(accounts.fetcher.mock.calls[0][0])).toBe('/app-api/settings/accounts');
 });
 
@@ -125,7 +125,7 @@ it('shows what an action returns beside the page, and clears it when the next ac
 it('reads the page again while the server says something still works on it', async () => {
   let reads = 0;
   show(() => { reads += 1; return json(page([block('progress')], { refresh: reads < 2 ? 1 : 0 })); }, '/projects/audit');
-  await screen.findByRole('heading', { level: 1, name: 'Projects' });
+  await screen.findByRole('heading', { level: 2, name: 'Projects' });
   await waitFor(() => expect(reads).toBe(2), { timeout: 4000 });
   await new Promise(done => setTimeout(done, 1500));
   expect(reads).toBe(2);

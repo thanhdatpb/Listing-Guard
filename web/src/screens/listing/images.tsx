@@ -9,6 +9,8 @@ import { Skeleton } from '../../ui/Skeleton';
 import { button, field, fill, get, post } from '../shared';
 import '../files.css';
 import './listing.css';
+import type { ListingPage } from '../../api/client';
+import { EditorHead } from './head';
 
 type Envelope<T> = { data: T };
 
@@ -30,6 +32,15 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     refetchOnWindowFocus: false,
     retry: false,
   });
+  // the head of the editor and what the checks found: the same answer the content tab reads
+  const listing = useQuery({
+    queryKey: ['listing', id],
+    queryFn: ({ signal }) => get<ListingPage>('/listings/' + encodeURIComponent(id), signal),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const chooser = useRef<HTMLInputElement>(null);
+  const choose = () => chooser.current?.click();
   const answered = async (answer: ListingImageAnswer) => {
     setSaid({ text: answer.notice, error: answer.outcome !== 'DONE' });
     if (answer.outcome === 'DONE') await client.invalidateQueries({ queryKey: ['listing', 'images', id] });
@@ -78,49 +89,52 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     upload.mutate(data);
   };
 
-  return <div className="files listing" aria-busy={view.isFetching}>
-    {back}
-    <header className="listing-head">
-      <h1>{fill(t('app.images.heading'), page.sku)}</h1>
+  const rules = listing.data?.rules ?? [];
+  const source = (asset: string) => '/app-api/listings/' + encodeURIComponent(id) + '/images/' + asset + '/file';
+  return <div className="files listing editor" aria-busy={view.isFetching}>
+    <EditorHead t={t} id={id} page={listing.data} tab="images" images={page.items.length + '/' + page.max} heading={fill(t('app.images.heading'), page.sku)} />
+    <div className={rules.length > 0 ? 'editor-cols' : undefined}>
+    <div className="editor-main">
+    <div className="page-head">
       <p className="files-note">{fill(t('app.images.sub'), page.maxMegabytes, page.maxMegapixels, page.max)}</p>
-    </header>
+      {page.canAdd && <button type="button" className={button} onClick={choose}>{t('app.images.upload.open')}</button>}
+    </div>
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
+    {!page.canAdd && <p className="files-note">{t(page.canEdit ? 'app.images.full' : 'app.images.readonly').replace('{0}', String(page.max))}</p>}
 
-    {page.canAdd ? <form ref={form} className="files-card listing-tools" onSubmit={send} aria-label={t('app.images.upload.heading')}>
+    {page.items.length === 0 && <section className="files-card"><h2>{t('app.images.empty.title')}</h2><p>{t('app.images.empty.text')}</p></section>}
+    {(page.items.length > 0 || page.canAdd) && <section className="files-card">
+      <ul className="image-grid" aria-label={t('app.images.caption')}>
+        {page.items.map((item, index) => <li key={item.id}>
+          <a href={source(item.id)} target="_blank" rel="noopener noreferrer" aria-label={fill(t('app.images.open'), index + 1)}>
+            <img src={source(item.id)} alt={fill(t('app.images.alt'), index + 1)} className="listing-thumb" loading="lazy" width={150} height={200} /></a>
+          <p><strong>{index + 1} · <span>{item.kindLabel}</span></strong></p>
+          <p className="files-note">{fill(t('app.images.px'), item.width + ' x ' + item.height)} · {fill(t('app.images.kb'), item.kilobytes)}</p>
+          {page.canEdit && (removing === item.id ? <div className="files-actions">
+            <button type="button" className="btn btn-small btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>{t('app.images.delete.confirm')}</button>
+            <button type="button" className="btn btn-small" onClick={() => setRemoving('')}>{t('app.images.delete.cancel')}</button></div>
+            : <button type="button" className="btn btn-small btn-quiet" aria-label={fill(t('app.images.delete.aria'), index + 1)} onClick={() => setRemoving(item.id)}>{t('app.images.delete')}</button>)}
+        </li>)}
+        {page.canAdd && <li><button type="button" className="image-add" onClick={choose}>{t('app.images.add.tile')}</button></li>}
+      </ul>
+    </section>}
+
+    {page.canAdd && <form ref={form} className="files-card listing-tools" onSubmit={send} aria-label={t('app.images.upload.heading')}>
       <h2>{t('app.images.upload.heading')}</h2>
-      <label>{t('app.images.upload.file')} <input className={field} type="file" name="file" accept="image/png,image/jpeg"
+      <label>{t('app.images.upload.file')} <input ref={chooser} className={field} type="file" name="file" accept="image/png,image/jpeg"
         onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
       <label>{t('app.images.upload.kind')} <select className={field} name="kind" defaultValue="MOCKUP">
         <option value="MOCKUP">{t('app.images.kind.mockup')}</option>
         <option value="DESIGN">{t('app.images.kind.design')}</option>
       </select></label>
-      <button type="submit" className={button} data-primary="true" disabled={upload.isPending}>{t('app.images.upload.submit')}</button>
-    </form> : <p className="files-note">{t(page.canEdit ? 'app.images.full' : 'app.images.readonly').replace('{0}', String(page.max))}</p>}
-
-    {page.items.length === 0 ? <section className="files-card"><h2>{t('app.images.empty.title')}</h2><p>{t('app.images.empty.text')}</p></section> :
-      <section className="files-card listing-grid">
-        <div className="files-scroll" tabIndex={0} role="region" aria-label={t('app.images.caption')}>
-          <table>
-            <caption className="sr-only">{t('app.images.caption')}</caption>
-            <thead><tr>
-              <th scope="col">{t('app.images.col.image')}</th><th scope="col">{t('app.images.col.kind')}</th><th scope="col">{t('app.images.col.type')}</th>
-              <th scope="col">{t('app.images.col.size')}</th><th scope="col">{t('app.images.col.weight')}</th>
-              {page.canEdit && <th scope="col"><span className="sr-only">{t('app.images.col.action')}</span></th>}
-            </tr></thead>
-            <tbody>{page.items.map((item, index) => <tr key={item.id}>
-              <th scope="row"><a href={'/app-api/listings/' + encodeURIComponent(id) + '/images/' + item.id + '/file'} target="_blank" rel="noopener noreferrer"
-                aria-label={fill(t('app.images.open'), index + 1)}>
-                <img src={'/app-api/listings/' + encodeURIComponent(id) + '/images/' + item.id + '/file'} alt={fill(t('app.images.alt'), index + 1)}
-                  className="listing-thumb" loading="lazy" width={80} height={80} /></a></th>
-              <td>{item.kindLabel}</td><td>{item.mime}</td>
-              <td>{fill(t('app.images.px'), item.width + ' x ' + item.height)}</td><td>{fill(t('app.images.kb'), item.kilobytes)}</td>
-              {page.canEdit && <td>{removing === item.id ? <>
-                <button type="button" className={button} data-primary="true" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>{t('app.images.delete.confirm')}</button>
-                {' '}<button type="button" className={button} onClick={() => setRemoving('')}>{t('app.images.delete.cancel')}</button></>
-                : <button type="button" className={button} aria-label={fill(t('app.images.delete.aria'), index + 1)} onClick={() => setRemoving(item.id)}>{t('app.images.delete')}</button>}</td>}
-            </tr>)}</tbody>
-          </table>
-        </div>
-      </section>}
+      <button type="submit" className="primary" data-primary="true" disabled={upload.isPending}>{t('app.images.upload.submit')}</button>
+    </form>}
+    </div>
+    {rules.length > 0 && <aside className="editor-side" aria-label={t('app.listing.check.title')}>
+      <h2 className="editor-side-title">{t('app.listing.check.title')} <span className="tab-count">{rules.length}</span></h2>
+      <ul className="listing-rules">{rules.map(line => <li key={line.id} className="listing-rule" data-severity={line.severity} title={line.id}>
+        <span className="listing-chip" data-severity={line.severity}>{line.levelLabel}</span> {line.message}</li>)}</ul>
+    </aside>}
+    </div>
   </div>;
 }

@@ -135,7 +135,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const localPath = '/app' + pathname;
   // a screen owns its address and the addresses under it (the tabs of "Kiểm nhanh")
   const onPath = (href?: string) => {
-    const base = href?.split('?')[0];
+    // "Kiểm từ khóa" of the menu opens one tab of the check screen, which owns every address under /check
+    const base = href?.split('?')[0].replace(/^\/app\/check\/keywords$/, '/app/check');
     return !!base && (localPath === base || localPath.startsWith(base + '/'));
   };
   const screen = groups.flatMap(group => group.tabs ?? []).find(tab => onPath(tab.href));
@@ -183,7 +184,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
           {projects.filter(project => project.enabled).map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
         </select>
         <nav className="nav" aria-label={t('app.web.navigation')}>
-          {groups.map(group => {
+          {/* the pages of administration stand in the personal menu: the sketches have one row and no chevron */}
+          {groups.filter(group => group.item?.code !== 'ADMIN').map(group => {
             const tabs = group.tabs ?? [];
             const first = tabs[0];
             if (!first?.href) return null;
@@ -193,12 +195,6 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
                 <Address href={first.href} current={screen === first}>{group.item?.label}
                   {group.counts?.map((count, index) => count > 0 && <span key={index} className="badge">{count}</span>)}
                 </Address>
-                {tabs.length > 1 && (
-                  <details className="nav-more">
-                    <summary aria-label={group.item?.label}>⌄</summary>
-                    <ul>{tabs.slice(1).map(tab => tab.href && <li key={tab.item?.code}><Address href={tab.href} current={screen === tab}>{tab.item?.label}</Address></li>)}</ul>
-                  </details>
-                )}
               </div>
             );
           })}
@@ -211,6 +207,10 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             {nav.displayName && <span>{email}</span>}
             <span>{nav.roleLabel}</span>
             {nav.screens?.NOTIFICATIONS && <Link to="/notifications">{t('app.review.notices.title')}</Link>}
+            {groups.filter(group => group.item?.code === 'ADMIN').map(group => <nav key={group.item?.code} aria-label={group.item?.label}>
+              <strong>{group.item?.label}</strong>
+              <ul className="personal-menu">{group.tabs?.map(tab => tab.href && <li key={tab.item?.code}><Address href={tab.href} current={screen === tab}>{tab.item?.label}</Address></li>)}</ul>
+            </nav>)}
             <label>{t('app.web.language')}
               <select value={nav.locale} onChange={event => {
                 const next = new URL(window.location.href);

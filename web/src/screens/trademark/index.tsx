@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleDot, Radio } from 'lucide-react';
+import { Diamond } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
@@ -11,14 +11,11 @@ import { Toast } from '../../ui/Toast';
 import { ActionButton } from '../../ui/action';
 import { button, copySheet, field, fill, post } from '../shared';
 import type { Envelope } from '../shared';
+import './trademark.css';
 
 type Notice = { message: string };
 
-/** The status of a row is a word and an icon; a listing that is selling says so first, as it is the one that may harm. */
-function Status({ row }: { row: TrademarkMark['list'][number] }) {
-  const Icon = row.live ? Radio : CircleDot;
-  return <span className={`inline-flex items-center gap-2 ${row.live ? 'font-semibold text-danger' : ''}`}><Icon aria-hidden="true" size={16} />{row.status.label}</span>;
-}
+const tones: Record<string, string> = { NOW: 'fill-danger text-danger', WATCH: 'fill-warning text-warning' };
 
 function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
   mark: TrademarkMark; data: TrademarkData; first: boolean; t: Translate; csrf: string; tell: (message: string) => void; refresh: () => void;
@@ -55,31 +52,27 @@ function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
     }
   };
   const lead = data.can.lead;
-  return <section aria-labelledby={`mark-${mark.id}`} className="grid min-w-0 gap-3 rounded-lg border border-border p-4">
-    <header className="grid gap-1">
-      <h2 id={`mark-${mark.id}`} className="m-0">{mark.title}</h2>
-      <p className="m-0 text-ink-muted">
-        {mark.detail}
-        {mark.detail && mark.usptoUrl && ' · '}
-        {mark.usptoUrl && <a href={mark.usptoUrl} target="_blank" rel="noreferrer noopener">{t('app.trademark.uspto')}</a>}
-      </p>
-    </header>
-    <div className="flex flex-wrap items-center gap-2">
-      {mark.fix && <a className={first ? 'primary' : button} data-primary={first || undefined} href={mark.fix.href}>{mark.fix.label}</a>}
-      {mark.fix && <a className={button} href={mark.fix.impact}>{t('app.bulkfix.impact.link')}</a>}
-      {mark.canReport && <ActionButton kind="text" action={{ label: t('app.trademark.report'), run: () => setReporting(open => !open) }} />}
-      {lead && mark.assignees.length > 0 && <ActionButton action={{ label: t('app.trademark.assign'), run: () => setAssigning(open => !open) }} />}
-      <ActionButton action={{ label: t('app.trademark.copy'), run: () => { void copy(); } }} />
-      <a className={button} href={sheet('csv')} download>{t('app.trademark.csv')}</a>
-    </div>
-    {reporting && <form className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3" onSubmit={event => { event.preventDefault(); report.mutate(); }}>
+  // the most urgent mark is shown whole; the others are one line, with the rest a click away
+  const open = mark.listings === 1 ? mark.list[0]?.href : undefined;
+  const summary = open ? [mark.list[0].sku, mark.list[0].place, mark.detail].filter(Boolean).join(' · ') : mark.detail;
+  const fix = mark.fix && <a className={first ? 'primary' : button} data-primary={first || undefined} href={mark.fix.href}>{mark.fix.label}</a>;
+  const flag = mark.canReport && <ActionButton kind="text" action={{ label: t('app.trademark.report'), run: () => setReporting(current => !current) }} />;
+  const more = <div className="table-foot table-pages">
+    {mark.fix && <a className="btn btn-small btn-quiet" href={mark.fix.impact}>{t('app.bulkfix.impact.link')}</a>}
+    {lead && mark.assignees.length > 0 && <button type="button" className="btn btn-small btn-quiet" onClick={() => setAssigning(current => !current)}>
+      {t('app.trademark.assign')}</button>}
+    <button type="button" className="btn btn-small btn-quiet" onClick={() => { void copy(); }}>{t('app.trademark.copy')}</button>
+    <a className="btn btn-small btn-quiet" href={sheet('csv')} download>{t('app.trademark.csv')}</a>
+  </div>;
+  const forms = <>
+    {reporting && <form className="mark-form" onSubmit={event => { event.preventDefault(); report.mutate(); }}>
       <label className="grid min-w-48 flex-1 gap-1">{t('app.trademark.report.reason')}
         <input className={field} value={reason} maxLength={200} required onChange={event => setReason(event.target.value)} />
       </label>
       <button type="submit" className={button} disabled={report.isPending || reason.trim() === ''}>{t('app.trademark.report.send')}</button>
       <ActionButton kind="text" action={{ label: t('app.listings.cancel'), run: () => setReporting(false) }} />
     </form>}
-    {assigning && <div className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3">
+    {assigning && <div className="mark-form">
       <label className="grid gap-1">{t('app.listings.assign.who')}
         <select className={field} value={owner} onChange={event => setOwner(event.target.value)}>
           <option value="">{t('app.listings.assign.nobody')}</option>
@@ -89,31 +82,54 @@ function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
       <ActionButton action={{ label: t('app.listings.assign.apply'), run: () => assign.mutate() }} />
       <ActionButton kind="text" action={{ label: t('app.listings.cancel'), run: () => setAssigning(false) }} />
     </div>}
-    <div className="max-w-full overflow-x-auto rounded-md border border-border">
-      <table className="w-full min-w-[32rem] text-left" aria-label={mark.label}>
+  </>;
+  const rows = <>
+    <div className="relative max-w-full overflow-x-auto">
+      <table className="data-table min-w-[32rem]" aria-label={mark.label}>
         <thead><tr>
-          <th scope="col" className="p-2">{t('app.trademark.col.sku')}</th>
+          <th scope="col">{t('app.trademark.col.sku')}</th>
           <th scope="col">{t('app.trademark.col.place')}</th>
           <th scope="col">{t('app.trademark.col.status')}</th>
           <th scope="col">{t('app.trademark.col.hint')}</th>
           {lead && <th scope="col">{t('app.trademark.col.owner')}</th>}
         </tr></thead>
-        <tbody>{mark.list.map(row => <tr key={row.alertId} className="border-t border-border align-top">
-          <th scope="row" className="p-2 font-normal">
-            <a href={row.href}>{row.sku}</a>
-            {row.title && <span className="block text-ink-muted">{row.title}</span>}
+        <tbody>{mark.list.map(row => <tr key={row.alertId}>
+          <th scope="row">
+            <a className="font-mono" href={row.href}>{row.sku}</a>
+            {row.title && <> <span className="text-ink-muted">{row.title}</span></>}
           </th>
-          <td className="pr-2">{row.place}</td>
-          <td className="pr-2"><Status row={row} />
+          <td>{row.place}</td>
+          <td>{row.status.label}
             {row.asked && <span className="block text-ink-muted">{t('app.trademark.asked')}</span>}
             {row.closedNote && <span className="block text-ink-muted">{row.closedNote}</span>}
           </td>
-          <td className="pr-2">{row.hint}</td>
-          {lead && <td className="pr-2">{row.owner ?? ''}</td>}
+          <td>{row.hint}</td>
+          {lead && <td>{row.owner ?? ''}</td>}
         </tr>)}</tbody>
       </table>
     </div>
-    {mark.moreRows > 0 && <p className="m-0 text-ink-muted">{fill(t('app.trademark.more.rows'), mark.moreRows)}</p>}
+    {mark.moreRows > 0 && <p className="mark-note">{fill(t('app.trademark.more.rows'), mark.moreRows)}</p>}
+  </>;
+  return <section aria-labelledby={`mark-${mark.id}`} className="panel min-w-0">
+    <header className="mark-head">
+      <Diamond aria-hidden="true" size={16} className={tones[data.tab] ?? 'text-ink-muted'} />
+      <div className="mark-name">
+        <h2 id={`mark-${mark.id}`}>{mark.title}</h2>
+        <p>
+          {first ? mark.detail : summary}
+          {mark.detail && mark.usptoUrl && ' · '}
+          {mark.usptoUrl && <a href={mark.usptoUrl} target="_blank" rel="noreferrer noopener">{t('app.trademark.uspto')}</a>}
+        </p>
+      </div>
+      <div className="page-actions">
+        {first ? <>{flag}{fix}</> : open && <a className={button} href={open}>{t('app.trademark.open')}</a>}
+      </div>
+    </header>
+    {first ? <>{forms}{rows}{more}</> : <details className="mark-more">
+      <summary>{t('app.trademark.details')}</summary>
+      {(mark.fix || mark.canReport) && <div className="mark-form">{fix}{flag}</div>}
+      {forms}{rows}{more}
+    </details>}
   </section>;
 }
 
@@ -148,19 +164,19 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
   if (!data) return <>{title}<Skeleton label={t('app.web.loading')} /></>;
 
   const body = data.empty
-    ? <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4">
+    ? <section className="panel panel-pad justify-items-start">
       <h2>{data.empty.title}</h2><p>{data.empty.detail}</p>
       {data.empty.action && <a className="primary" data-primary="true" href={data.empty.action.code}>{data.empty.action.label}</a>}
     </section>
-    : <div className="grid min-w-0 gap-4">
+    : <div className="page">
       {data.marks.map((mark, index) => <MarkGroup key={mark.id} mark={mark} data={data} first={index === 0} t={t} csrf={csrf}
         tell={message => setNotice({ message })} refresh={refresh} />)}
       {data.moreMarks > 0 && <p className="m-0 text-ink-muted">{fill(t('app.trademark.more.marks'), data.moreMarks)}</p>}
     </div>;
 
-  return <div className="grid min-w-0 gap-4" aria-busy={view.isFetching}>
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div>{title}<p className="m-0 text-ink-muted">{data.header.subline}</p></div>
+  return <div className="page" aria-busy={view.isFetching}>
+    <header className="page-head">
+      <div>{title}<p title={data.header.subline}>{data.header.subline}</p></div>
       {data.can.toggleEmail && <label className="inline-flex min-h-9 items-center gap-2">
         <input type="checkbox" className="size-5 accent-brand" checked={data.header.emailDigest} disabled={email.isPending}
           onChange={event => email.mutate(event.target.checked)} />{t('app.trademark.email')}

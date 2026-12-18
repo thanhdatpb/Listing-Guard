@@ -7,6 +7,8 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseURL).hostname)) {
 
 export default defineConfig({
   testDir: 'e2e',
+  // the layout checks of the v3 sketches need no server: they have their own config
+  testIgnore: 'v3/**',
   outputDir: '/tmp/lg-scratch/web-playwright',
   workers: 1,
   use: {

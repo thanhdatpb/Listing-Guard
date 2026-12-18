@@ -33,9 +33,9 @@ class BulkExportTest {
         assertThat(lines).hasSize(ROWS.size());
         assertThat(lines[0]).isEqualTo("Đạt\tKhông có phát hiện.");
         assertThat(lines[1]).as("the blank row keeps its place").isEqualTo("\t");
-        assertThat(lines[2]).startsWith("Cảnh báo\t2 phát hiện.");
+        assertThat(lines[2]).startsWith("Nên xem\t2 phát hiện.");
         assertThat(lines[3]).startsWith("Không đọc được\t");
-        assertThat(lines[4]).startsWith("Lỗi\t1 phát hiện.");
+        assertThat(lines[4]).startsWith("Cần sửa ngay\t1 phát hiện.");
     }
 
     @Test
@@ -78,7 +78,7 @@ class BulkExportTest {
         String csv = BulkExport.csv(MESSAGES, rows);
 
         assertThat(csv).startsWith("﻿Dòng,SKU,Trạng thái,Số phát hiện,Tóm tắt\r\n");
-        assertThat(csv).endsWith("2,\"S,1\",Cảnh báo,1,\"Một \"\"phát hiện\"\", hai\"\r\n");
+        assertThat(csv).endsWith("2,\"S,1\",Nên xem,1,\"Một \"\"phát hiện\"\", hai\"\r\n");
     }
 
     @Test

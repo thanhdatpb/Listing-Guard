@@ -53,7 +53,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('draws a set as a grid with the words of the checks and no "OK" for what was not checked', async () => {
   const { container } = show(() => json(page()));
-  expect(await screen.findByRole('heading', { level: 1, name: 'MUG-P' })).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Plain mug' })).toBeDefined();
   const grid = screen.getByRole('table');
   expect(within(grid).getAllByRole('row')).toHaveLength(4);
   expect(within(grid).getByText('Plain mug red').getAttribute('data-mark')).toBe('severe');

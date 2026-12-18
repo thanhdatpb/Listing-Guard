@@ -96,7 +96,7 @@ class WorkspaceAuditAlertIntegrationTest extends AuditIntegrationBase {
         Mail member = mails.stream().filter(m -> m.to().equals(w.team().member().email())).findFirst().orElseThrow();
         Mail admin = mails.stream().filter(m -> m.to().equals(w.team().admin().email())).findFirst().orElseThrow();
         // the member is told of the hoodie they are responsible for and of nothing else
-        assertThat(member.body()).contains("H-1", "Shop A", "title", "Zorvex", "High risk").doesNotContain("S-1").doesNotContain("By seller account");
+        assertThat(member.body()).contains("H-1", "Shop A", "title", "Zorvex", "Fix now").doesNotContain("S-1").doesNotContain("By seller account");
         assertThat(member.subject()).contains("1").contains("new risk");
         // the admin is told of both, and of how many each seller account has
         assertThat(admin.body()).contains("H-1", "S-1", "Brimwick Otters", "By seller account:", "Shop A: 2 listing(s)");

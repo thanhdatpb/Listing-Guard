@@ -48,7 +48,7 @@ class ProjectAlertsIntegrationTest extends ProjectAlertsBase {
         assertThat(recipients(w)).containsExactlyInAnyOrder(w.sellerA().getEmail(), w.leadA().getEmail(), w.owner().getEmail());
         assertThat(recipients(elsewhere)).as("another client").isEmpty();
         assertThat(mails(w)).noneSatisfy(mail -> assertThat(mail.body()).contains("B-1"));
-        assertThat(bodyFor(w, w.sellerA())).contains("A-1", "Zorvex", "Rủi ro cao", "Cần sửa ngay", "Listing của bạn",
+        assertThat(bodyFor(w, w.sellerA())).contains("A-1", "Zorvex", "Cần sửa ngay", "Listing của bạn",
                 "https://console.example.test/app/listings/" + one.id());
         assertThat(bodyFor(w, w.leadA())).contains("A-1", "Project Alpha", w.sellerA().getEmail());
         assertThat(bodyFor(w, w.owner())).as("the owner counts by project and quotes no listing").contains("Alpha: 1 cảnh báo mới, 1 cần sửa ngay")

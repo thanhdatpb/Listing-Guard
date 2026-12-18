@@ -3,7 +3,7 @@ import { request } from '../api/client';
 /** What the screens of the app have in common: the text filler, the small helpers for links, and the way to post and to copy a sheet. */
 export const fill = (text: string, ...values: (string | number)[]) => values.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), text);
 export const go = (href: string) => () => window.location.assign(href);
-export const button = 'rounded-md px-3 py-2 border border-border';
+export const button = 'btn';
 export const field = 'min-h-9 min-w-0 rounded-md border border-border bg-surface-0 px-2 py-1';
 
 export type Envelope<T> = { data: T };

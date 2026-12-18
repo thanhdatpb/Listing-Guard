@@ -35,7 +35,7 @@ class AlertDigestTest {
         assertThat(digest.rows()).isEqualTo(3);
         assertThat(digest.subject()).contains("2").contains("new risk");
         assertThat(digest.body()).contains("SKU", "Account", "Field", "Mark", "Level")
-                .contains("H-1 ", "Shop A", "title", "Zorvex", "High risk", "Medium risk", "M-9", "tags[2]")
+                .contains("H-1 ", "Shop A", "title", "Zorvex", "Fix now", "Worth a look", "M-9", "tags[2]")
                 .contains("Near the match: …Cool ZORVEX Hoodie…")
                 .contains("https://console.example.test/console/workspace?check=NEW_RISK", "https://console.example.test/console/workspace/audit")
                 .contains("does not give legal advice");

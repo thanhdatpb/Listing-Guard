@@ -1,5 +1,5 @@
 /* "Nhập file" and "Xuất file": the same cards, form fields and tables. Loaded with the screens, not with the shell. */
-.files { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: 68rem; }
+.files { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .files h1, .files h2, .files h3 { margin: 0; }
 .files-card {
   display: grid;

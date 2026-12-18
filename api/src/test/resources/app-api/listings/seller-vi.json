@@ -70,7 +70,7 @@
         "label" : "Thiếu cột bắt buộc"
       }, {
         "code" : "ERROR",
-        "label" : "Lỗi khác"
+        "label" : "Việc cần sửa khác"
       }, {
         "code" : "FEEDBACK",
         "label" : "Có góp ý"

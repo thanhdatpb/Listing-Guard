@@ -1,8 +1,20 @@
 /* "Duyệt": the rows of a set, the differences and what was written about them. Loaded with these screens, not with the shell. */
-/* with .files, so the width holds whichever sheet the bundle puts last */
-.files.review, .files.review-queue { max-width: none; }
 /* the bar stays at the bottom of the window: what gets the focus is scrolled clear of it */
 .review :is(a, button, input, textarea, select, tr, th) { scroll-margin-bottom: 9rem; }
+/* the queue (sketch 11): the filters, then one line per waiting set */
+.review-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--border); }
+.review-list { margin: 0; padding: 0; list-style: none; }
+.review-list > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: center; padding: var(--space-3) var(--space-6); }
+.review-list > li + li { border-top: 1px solid var(--border); }
+.review-list p { margin: 0; overflow-wrap: anywhere; }
+.review-list .pill { justify-self: start; }
+.review-list-title { font-weight: 600; }
+.review-list-text, .review-list-open { grid-column: 1 / -1; }
+.review-list-open { justify-self: start; }
+.review-found { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); }
+.review-urgent { color: var(--danger); }
+.review-check { color: var(--warning); }
+
 .review-head { display: grid; gap: 4px; }
 .review-head p { margin: 0; }
 .review-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
@@ -53,6 +65,9 @@
 .review-keys dd { margin: 0; }
 
 @media (min-width: 900px) {
+  .review-filters { grid-template-columns: repeat(3, minmax(0, 16rem)); }
+  .review-list > li { grid-template-columns: auto 8rem minmax(0, 1fr) auto; }
+  .review-list-text, .review-list-open { grid-column: auto; }
   .review-layout { grid-template-columns: 14rem minmax(0, 1fr); }
   .review-side { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; }
 }

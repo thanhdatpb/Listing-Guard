@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { SettingsBlock, SettingsDone, SettingsForm, SettingsPage, Translate } from '../../api/client';
@@ -87,8 +87,12 @@ export default function Settings({ t, csrf }: { t: Translate; csrf: string }) {
     onError: () => setSaid({ text: t('app.web.failed'), failed: true }),
   });
   const send = (form: SettingsForm, values: Record<string, string>) => { setSaid(null); setShown([]); act.mutate({ form, values }); };
+  // on a narrow screen the menu is one row that scrolls: the page the person is on is brought into it
+  const menuRef = useRef<HTMLElement>(null);
+  const currentTab = page.data?.tabs.find(tab => tab.current)?.href;
+  useEffect(() => { menuRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }, [currentTab]);
 
-  const heading = <h1>{page.data?.title ?? t('app.settings.title')}</h1>;
+  const heading = <h1>{t('app.settings.title')}</h1>;
   if (page.error instanceof ApiError && (page.error.status === 403 || page.error.status === 404)) {
     return <div className="files">{heading}<section className="state"><p>{t('app.settings.none')}</p></section></div>;
   }
@@ -99,27 +103,35 @@ export default function Settings({ t, csrf }: { t: Translate; csrf: string }) {
       : <Skeleton label={t('app.web.loading')} />}</div>;
   }
   const data = page.data;
+  // the settings of one project name it; those of the whole client do not
+  const project = data.projects.find(choice => choice.value === data.project)?.label;
+  const menu = data.tabs.length > 1;
 
   return <div className="files settings" aria-busy={page.isFetching || act.isPending}>
-    <header className="overview-head">
-      <div>{heading}{data.intro && <p className="files-note">{data.intro}</p>}</div>
-      {data.projects.length > 0 && <label>{t('app.settings.picker')}{' '}
+    <header className="page-head">
+      <div><h1>{project ? t('app.settings.title') + ' · ' + project : t('app.settings.title')}</h1></div>
+      {data.projects.length > 0 && <div className="page-actions"><label>{t('app.settings.picker')}{' '}
         <select className={field} value={data.project ?? ''} onChange={event => { setSaid(null); setParams({ project: event.target.value }); }}>
           {data.projects.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
-      </label>}
+      </label></div>}
     </header>
-    {data.tabs.length > 1 && <nav className="settings-tabs" aria-label={t('app.settings.nav')}>
-      {data.tabs.map(tab => <span key={tab.href} className="files-tab" aria-current={tab.current ? 'page' : undefined}>
-        {tab.current ? tab.label : <Address href={tab.href}>{tab.label}</Address>}
-      </span>)}
-    </nav>}
-    {data.links.length > 0 && <nav className="settings-tabs" aria-label={data.title}>
-      {data.links.map(link => <span key={link.href} className="files-tab"><Address href={link.href}>{link.label}</Address></span>)}
-    </nav>}
-    <div role="status">{said && !said.failed && <p className="files-note">{said.text}</p>}</div>
-    {said?.failed && <p className="files-error" role="alert">{said.text}</p>}
-    {shown.map(block => <Block key={block.id} block={block} busy={act.isPending} send={send} t={t} />)}
-    {data.blocks.map(block => <Block key={block.id} block={block} busy={act.isPending} send={send} t={t} />)}
+    <div className={menu ? 'settings-layout' : undefined}>
+      {menu && <nav className="side-menu" ref={menuRef} aria-label={t('app.settings.nav')}>
+        {data.tabs.map(tab => <span key={tab.href} aria-current={tab.current ? 'page' : undefined}>
+          {tab.current ? tab.label : <Address href={tab.href}>{tab.label}</Address>}
+        </span>)}
+      </nav>}
+      <div className="page">
+        <div className="page-head"><div><h2>{data.title}</h2>{data.intro && <p title={data.intro}>{data.intro}</p>}</div></div>
+        {data.links.length > 0 && <nav className="settings-tabs" aria-label={data.title}>
+          {data.links.map(link => <span key={link.href} className="files-tab"><Address href={link.href}>{link.label}</Address></span>)}
+        </nav>}
+        <div role="status">{said && !said.failed && <p className="files-note">{said.text}</p>}</div>
+        {said?.failed && <p className="files-error" role="alert">{said.text}</p>}
+        {shown.map(block => <Block key={block.id} block={block} busy={act.isPending} send={send} t={t} />)}
+        {data.blocks.map(block => <Block key={block.id} block={block} busy={act.isPending} send={send} t={t} />)}
+      </div>
+    </div>
   </div>;
 }
