@@ -218,10 +218,10 @@ public class AppWebNav {
         return new Link(new Coded(TRADEMARK, label), href);
     }
 
-    /** "Kiểm nhanh" (ADR-086). */
+    /** "Kiểm từ khóa" (ADR-086): the entry of the sketches opens the keyword tab of the check screen. */
     private Link quickCheck(Viewer viewer) {
-        String label = messages.getMessage("app.nav.quickcheck", null, viewer.locale());
-        return new Link(new Coded(PHRASES, label), AppWebRoutes.CHECK.path());
+        String label = messages.getMessage("app.nav.keywordcheck", null, viewer.locale());
+        return new Link(new Coded(PHRASES, label), AppWebRoutes.CHECK.path() + "/keywords");
     }
 
     /** The report of the company is a page of "Tổng quan" (ADR-084). */

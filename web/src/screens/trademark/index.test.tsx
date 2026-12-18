@@ -64,7 +64,7 @@ test('draws the groups the server made, in its order, with one primary button on
   const { container } = show();
   const titles = await screen.findAllByRole('heading', { level: 2 });
   expect(titles.map(title => title.textContent?.split(' · ')[0])).toEqual(['DEMOMARK', 'OTHERMARK']);
-  expect(screen.getByRole('tab', { name: 'Cần sửa ngay (2)' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: 'Cần sửa ngay 2' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByText('Đang bán')).toBeTruthy();
   expect(container.querySelectorAll('[data-primary]').length).toBe(1);
   expect(screen.getAllByRole('link', { name: 'Xem trước và sửa 1 dòng' })[0].getAttribute('data-primary')).toBe('true');
@@ -121,6 +121,6 @@ test('the tab goes to the server in the address; nothing is filtered here', asyn
   show('/trademark?project=p1');
   await screen.findAllByRole('heading', { level: 2 });
   expect(fetched[0].url).toBe('/app-api/trademark?project=p1&tab=');
-  fireEvent.click(screen.getByRole('tab', { name: 'Nên xem (1)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Nên xem 1' }));
   await waitFor(() => expect(fetched.some(call => call.url.includes('tab=WATCH'))).toBe(true));
 });

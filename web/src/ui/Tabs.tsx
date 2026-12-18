@@ -30,15 +30,15 @@ export function Tabs({ label, items, selected, onSelect }: {
   };
   const panel = items.find(item => item.id === current);
   return <div>
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-2 border-b border-border">
+    <div role="tablist" aria-label={label} className="tabs">
       {items.map((item, index) => {
         const on = item.id === current;
         return <button key={item.id} type="button" role="tab" id={`${base}-t-${item.id}`} aria-selected={on} aria-controls={on ? `${base}-p` : undefined}
           tabIndex={on ? 0 : -1} data-selected={on || undefined} ref={node => {
             if (node) tabs.current.set(item.id, node); else tabs.current.delete(item.id);
           }} onClick={() => choose(item.id)} onKeyDown={event => move(event, index)}
-          className="cursor-pointer px-3 py-2 data-[selected]:bg-brand-subtle data-[selected]:text-brand-text">
-          {item.label}{item.count !== undefined && <> ({item.count})</>}
+          className="tab">
+          {item.label}{item.count !== undefined && <> <span className="tab-count">{item.count}</span></>}
         </button>;
       })}
     </div>

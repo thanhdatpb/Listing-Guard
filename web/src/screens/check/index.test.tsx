@@ -108,13 +108,13 @@ test('the answer is three groups with their counts; the reasons and the USPTO li
   await screen.findByText('app.check.list.title');
   fireEvent.change(box(), { target: { value: 'demomark mug\ndemomrk\nlinen tumbler' } });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.run' }));
-  expect(await screen.findByRole('tab', { name: 'Không dùng (1)' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'Cần xem (1)' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'Dùng được (1)' })).toBeTruthy();
+  expect(await screen.findByRole('tab', { name: 'Không dùng 1' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Cần xem 1' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Dùng được 1' })).toBeTruthy();
   expect(screen.getByText(/Trùng nguyên từ/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'app.check.uspto' }).getAttribute('href')).toContain('tsdr.uspto.gov');
   expect(JSON.parse(String(fetched.find(call => call.init?.method === 'POST')?.init?.body))).toEqual({ data: 'demomark mug\ndemomrk\nlinen tumbler', marketplace: 'ETSY', productType: '' });
-  fireEvent.click(screen.getByRole('tab', { name: 'Dùng được (1)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Dùng được 1' }));
   expect(screen.getByRole('link', { name: 'app.check.download' }).getAttribute('href')).toBe('/app-api/check/keywords/00000000-0000-4000-8000-0000000000aa/sheet?format=csv&group=CLEAR');
 });
 
@@ -126,7 +126,7 @@ test('the copy button asks the server for the TSV of the group on show', async (
   await screen.findByText('app.check.list.title');
   fireEvent.change(box(), { target: { value: 'demomark mug' } });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.run' }));
-  await screen.findByRole('tab', { name: 'Không dùng (1)' });
+  await screen.findByRole('tab', { name: 'Không dùng 1' });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.copy' }));
   await waitFor(() => expect(written.length).toBe(1));
   expect(fetched.some(call => call.url.endsWith('/sheet?format=tsv&group=BLOCK'))).toBe(true);
@@ -139,7 +139,7 @@ test('"Báo nhầm" takes a short reason and posts the position of the finding',
   await screen.findByText('app.check.list.title');
   fireEvent.change(box(), { target: { value: 'demomark mug' } });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.run' }));
-  await screen.findByRole('tab', { name: 'Không dùng (1)' });
+  await screen.findByRole('tab', { name: 'Không dùng 1' });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.report' }));
   fireEvent.change(screen.getByLabelText('app.check.report.reason'), { target: { value: 'Đây là từ chung' } });
   fireEvent.click(screen.getByRole('button', { name: 'app.check.report.send' }));

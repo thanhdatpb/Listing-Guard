@@ -4,10 +4,10 @@ export type Action = { label: string; run: () => void };
 // react-aria adds to a button is already in the element: Tab, Enter and Space, a name, a visible focus ring (see app.css).
 export function ActionButton({ action, kind = 'secondary' }: { action: Action; kind?: 'primary' | 'secondary' | 'text' | 'danger' }) {
   const styles = {
-    primary: 'bg-brand text-on-brand',
-    secondary: 'border border-border',
-    text: 'text-brand-text underline',
-    danger: 'border border-danger text-danger',
+    primary: 'primary',
+    secondary: 'btn',
+    text: 'btn btn-quiet',
+    danger: 'btn btn-danger',
   };
-  return <button type="button" onClick={action.run} data-primary={kind === 'primary' || undefined} className={`rounded-md px-3 py-2 ${styles[kind]}`}>{action.label}</button>;
+  return <button type="button" onClick={action.run} data-primary={kind === 'primary' || undefined} className={styles[kind]}>{action.label}</button>;
 }

@@ -1,5 +1,4 @@
 /* "Sửa listing": one listing or one set, read. Loaded with this screen, not with the shell. */
-.files.listing { max-width: none; }
 .listing-head { display: grid; gap: 4px; }
 .listing-head p { margin: 0; }
 .listing-chip {

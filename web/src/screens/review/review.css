@@ -1,6 +1,4 @@
 /* "Duyệt": the rows of a set, the differences and what was written about them. Loaded with these screens, not with the shell. */
-/* with .files, so the width holds whichever sheet the bundle puts last */
-.files.review, .files.review-queue { max-width: none; }
 /* the bar stays at the bottom of the window: what gets the focus is scrolled clear of it */
 .review :is(a, button, input, textarea, select, tr, th) { scroll-margin-bottom: 9rem; }
 .review-head { display: grid; gap: 4px; }
