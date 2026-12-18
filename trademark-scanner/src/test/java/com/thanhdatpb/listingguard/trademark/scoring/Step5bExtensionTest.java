@@ -52,6 +52,16 @@ class Step5bExtensionTest {
     }
 
     @Test
+    void explicitOwnerCueOverridesCommonWordDowngrade() {
+        TrademarkRecord record = record(301, "Cedar", List.of(), "", false);
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY);
+        assertThat(finding(scorer, "genuine cedar logo hoodie", "hoodie").level())
+                .isEqualTo("Cần sửa ngay");
+        assertThat(finding(scorer, "cedar tree sketch hoodie", "hoodie").level())
+                .isEqualTo("Ổn");
+    }
+
+    @Test
     void w3ClearsAScowlWordOnItsOrdinaryMeaning() {
         TrademarkRecord record = record(17, "Boss", List.of(25), "LIVE", false);
 

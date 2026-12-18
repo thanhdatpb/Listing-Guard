@@ -219,6 +219,13 @@ public final class Step5bExtension implements Step5Extension {
             lookup = level != Step5Level.FIX_NOW;
         }
 
+        if (exactOrPhrase && isSingleScowlWord(markTokens)
+                && hasExplicitOwnerCue(tokens, start, end)) {
+            level = Step5Level.FIX_NOW;
+            lookup = true;
+            notes.add("Từ trùng nhãn hiệu đi cùng tín hiệu thương hiệu/chủ sở hữu rõ ràng.");
+        }
+
         int crowded = crowdedness(markKey);
         if (crowded >= 2) {
             notes.add("Từ thông dụng: " + crowded + " nhãn hiệu đang sống trong nhóm 25 có từ này.");
@@ -411,6 +418,14 @@ public final class Step5bExtension implements Step5Extension {
 
     private static boolean isSingleScowlWord(List<String> markTokens) {
         return markTokens.size() == 1 && CommonWordFilter.shipped().isScowlWord(markTokens.get(0));
+    }
+
+    private static boolean hasExplicitOwnerCue(List<String> tokens, int start, int end) {
+        Set<String> cues = Set.of("official", "genuine", "authentic", "licensed", "logo", "brand");
+        for (int i = 0; i < tokens.size(); i++) {
+            if ((i < start || i >= end) && cues.contains(tokens.get(i))) return true;
+        }
+        return false;
     }
 
     /** W3: a single SCOWL word clears to Ổn unless a known enforcer owns it or a recent class-25 filing exists. */

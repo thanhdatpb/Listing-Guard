@@ -216,6 +216,20 @@ would require a gap-list update if retained. Each trial used invented unit examp
 GoldenHarnessTest and those unit tests passed. All three rule trials were reverted. The
 holdout was read only as an aggregate check, and no holdout ID or label was used in a rule.
 
+### B2 continuation — group 1 common-word downgrade
+
+An exact single-word catalog match with an explicit owner/brand cue in the same field now
+overrides the common-word W2 downgrade. The cue must be outside the matched span and is one of
+`official`, `genuine`, `authentic`, `licensed`, `logo`, or `brand`. This targets the common-word
+downgrade failure group without inferring ownership from an ordinary design term.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Explicit same-field owner cue on exact common-word hit | Kept | 209/339 (61.7%) | 46/301 (15.3%) | 51 | 29 | 4/60; 0/100 |
+
+The trial repaired `HARD-115`. Invented `Cedar` examples check an explicit owner claim and
+ordinary tree wording. The shared-reference and held-out comparisons ran after the change.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.
