@@ -267,6 +267,23 @@ class Step5bExtensionTest {
     }
 
     @Test
+    void exactSnapshotBrandNeedsOwnershipAndLogoCueInOneField() {
+        String normalized = normalizer.normalizeMark("Velmora Atelier");
+        FamousEntity brand = new FamousEntity("Q-BRAND-TEST", "Velmora Atelier", normalized,
+                List.of(), List.of(), FamousEntity.Kind.BRAND, "V87-test");
+        FamousEntityLookup lookup = forms -> forms.contains(normalized)
+                ? Map.of(normalized, List.of(brand)) : Map.of();
+        Step5Scorer scorer = personScorer(lookup);
+
+        assertThat(scorer.score("official Velmora Atelier logo mug", "mug"))
+                .anySatisfy(finding -> assertThat(finding.level()).isEqualTo("Cần sửa ngay"));
+        assertThat(scorer.score("Velmora Atelier logo mug", "mug")).isEmpty();
+        assertThat(scorer.score("official Velmora Atelier mug", "mug")).isEmpty();
+        assertThat(scorer.score("licensed Velmora Atelier brand mug", "mug"))
+                .anySatisfy(finding -> assertThat(finding.level()).isEqualTo("Cần sửa ngay"));
+    }
+
+    @Test
     void celebrityNameWithLikenessCueIsFixNow() {
         FamousEntityLookup lookup = lookupForCelebrity("Jordan Rivers");
         Step5Scorer scorer = personScorer(lookup);
