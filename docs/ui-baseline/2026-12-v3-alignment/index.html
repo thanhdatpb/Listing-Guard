@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v3 alignment: sketches and screenshots</title>
+<style>
+  body { margin: 24px; font: 15px/1.5 system-ui, sans-serif; color: #1c1c1c; background: #f7f7f5; }
+  section { margin-block: 32px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 260px); gap: 16px; align-items: start; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 4px; color: #5f5f5f; }
+  img { display: block; width: 100%; height: auto; border: 1px solid #d9d9d5; background: #fff; }
+  li { margin-block: 2px; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<h1>v3 alignment: sketches and screenshots</h1>
+<p>Each approved sketch (<a href="../../design/sketches/v3/README.md">docs/design/sketches/v3</a>) beside the screen as built, at 1440 px and 390 px.
+The screenshots use made-up data. To take them again, run in <code>web/</code>: <code>npm run build</code>, then <code>LG_V3_SHOTS=1 npm run e2e:v3</code>.</p>
+<p>On every screen: the administration menu is in the menu under the initial, and "Kiểm từ khóa" opens the keyword check.</p>
+
+<section>
+<h2>04 · Listing</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/04-listing.png" alt="Sketch 04, list of listings"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="04-listing-1440.png" alt="List of listings at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="04-listing-390.png" alt="List of listings at 390 pixels"></figure>
+</div>
+<ul>
+  <li>Copy for a sheet and CSV download stay, under the table.</li>
+  <li>A second problem reads "+ N vấn đề khác", not its name.</li>
+  <li>Thumbnails are placeholders: the made-up data has no pictures.</li>
+</ul>
+</section>
+
+<section>
+<h2>06 · Edit a listing, content</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/06-sua-listing-noi-dung.png" alt="Sketch 06, editing the content of a listing"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="06-sua-listing-noi-dung-1440.png" alt="Editing the content of a listing at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="06-sua-listing-noi-dung-390.png" alt="Editing the content of a listing at 390 pixels"></figure>
+</div>
+<ul>
+  <li>The primary button is "Lưu" (save), not "Gửi duyệt" (send for review).</li>
+  <li>No "Cần xử lý 1/4" stepper and no card of general information.</li>
+  <li>One card per rule, without its owner, serial number, replace or compare buttons.</li>
+  <li>No comments tab, and no buttons to add a colour or paste from Excel; the actions on the set are links in the tab row.</li>
+  <li>The sentence about what blocks the export differs; the risk mark stays in the header; only the Ctrl+S hint is shown.</li>
+</ul>
+</section>
+
+<section>
+<h2>07 · Edit a listing, pictures</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/07-sua-listing-anh.png" alt="Sketch 07, the pictures of a listing"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="07-sua-listing-anh-1440.png" alt="The pictures of a listing at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="07-sua-listing-anh-390.png" alt="The pictures of a listing at 390 pixels"></figure>
+</div>
+<ul>
+  <li>No grouping by colour, text read from a picture or reordering by drag: the server does not send them.</li>
+  <li>The number of pictures shows in the tab of the pictures only.</li>
+</ul>
+</section>
+
+<section>
+<h2>08 · Trademark</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/08-trademark.png" alt="Sketch 08, trademark findings by mark"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="08-trademark-1440.png" alt="Trademark findings at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="08-trademark-390.png" alt="Trademark findings at 390 pixels"></figure>
+</div>
+<ul>
+  <li>The status is plain text, and the less used actions are under the table.</li>
+  <li>The other marks open their rows with "Chi tiết và thao tác".</li>
+  <li>"Mở listing" shows only for a mark that is on one listing.</li>
+</ul>
+</section>
+
+<section>
+<h2>09 · Keyword check</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/09-kiem-tu-khoa.png" alt="Sketch 09, keyword check"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="09-kiem-tu-khoa-1440.png" alt="Keyword check at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="09-kiem-tu-khoa-390.png" alt="Keyword check at 390 pixels"></figure>
+</div>
+<ul>
+  <li>Links to the other checks are at the top right.</li>
+  <li>The file button, the report of a wrong match, the totals, the disclaimer and the copy button stay.</li>
+  <li>The marketplace choice is hidden when there is one; the button counts the lines typed.</li>
+</ul>
+</section>
+
+<section>
+<h2>11 · Review queue</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/11-lead-duyet.png" alt="Sketch 11, review queue"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="11-lead-duyet-1440.png" alt="Review queue at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="11-lead-duyet-390.png" alt="Review queue at 390 pixels"></figure>
+</div>
+<ul>
+  <li>No tabs by kind of request and no table by seller: the queue holds only the sets that wait for review.</li>
+  <li>One button per row; "Góp ý" would open the same screen.</li>
+  <li>The sender is shown by e-mail. The filters and the approval of several clean sets stay.</li>
+</ul>
+</section>
+
+<section>
+<h2>13 · Settings</h2>
+<div class="pair">
+  <figure><figcaption>Sketch</figcaption><img src="../../design/sketches/v3/13-lead-cai-dat.png" alt="Sketch 13, settings of accounts and brands"></figure>
+  <figure><figcaption>Built, 1440 px</figcaption><img src="13-lead-cai-dat-1440.png" alt="Settings of accounts and templates at 1440 pixels"></figure>
+  <figure><figcaption>390 px</figcaption><img src="13-lead-cai-dat-390.png" alt="Settings of accounts and templates at 390 pixels"></figure>
+</div>
+<ul>
+  <li>The menu lists the pages the server opens to the person, not the six of the sketch.</li>
+  <li>The accounts page is an add form and one block per account, not one table: that needs a change of the server's answer.</li>
+  <li>"Thêm tài khoản" is the button of its form, not a primary button at the top right.</li>
+  <li>Accounts belong to the whole client, so this heading names no project; pages of one project do.</li>
+</ul>
+</section>
+</body>
+</html>
