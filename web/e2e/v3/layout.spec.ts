@@ -11,14 +11,15 @@ import type { Role } from './fixtures';
  * line, and no serious axe finding in light or dark.
  */
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+type Locale = 'vi' | 'en';
 type Axe = { run: (context: Document, options: object) => Promise<{ violations: { id: string; impact: string; nodes: { target: unknown[] }[] }[] }> };
 const root = new URL('../../../', import.meta.url);
 const shots = fileURLToPath(new URL('docs/ui-baseline/2026-12-v3-alignment/', root));
 const resources = new URL('api/src/main/resources/', root);
 
-/** The app words of the Vietnamese bundle, as /app-api/messages serves them. */
-async function messages() {
-  const text = await readFile(new URL('messages_vi.properties', resources), 'utf8');
+/** App strings from the same bundles used by /app-api/messages. */
+async function messages(locale: Locale) {
+  const text = await readFile(new URL(locale === 'vi' ? 'messages_vi.properties' : 'messages.properties', resources), 'utf8');
   return Object.fromEntries(text.split(/\r?\n/).filter(line => line.startsWith('app.')).map(line => {
     const at = line.indexOf('=');
     return [line.slice(0, at), line.slice(at + 1).replace(/\\u([0-9a-fA-F]{4})/g, (_all, hex) => String.fromCharCode(parseInt(hex, 16)))];
@@ -28,8 +29,10 @@ async function messages() {
 /** A grey 3:4 picture: the sketches draw pictures as placeholders too. */
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#eceae5"/></svg>';
 
-async function serve(page: Page, role: Role) {
-  const words = await messages();
+async function serve(page: Page, role: Role, locale: Locale, baseURL: string) {
+  const words = await messages(locale);
+  const origin = new URL(baseURL).origin;
+  await page.route(url => url.origin !== origin, route => route.abort('blockedbyclient'));
   await page.route('**/brand/**', async route => {
     const path = new URL(route.request().url()).pathname.slice(1);
     const type = path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
@@ -43,8 +46,8 @@ async function serve(page: Page, role: Role) {
     const path = new URL(route.request().url()).pathname.replace('/app-api', '');
     const post = route.request().method() === 'POST';
     const data = (value: unknown) => route.fulfill({ json: { data: value, meta: {} } });
-    if (path === '/nav') return route.fulfill({ json: fixtures.frame(role) });
-    if (path === '/messages') return route.fulfill({ json: { locale: 'vi', messages: words } });
+    if (path === '/nav') return route.fulfill({ json: fixtures.frame(role, locale) });
+    if (path === '/messages') return route.fulfill({ json: { locale, messages: words } });
     if (path === '/listings') return data(fixtures.listings);
     if (path === '/listings/jrs') return data(fixtures.listingPage);
     if (path === '/listings/jrs/images') return data(fixtures.listingImages);
@@ -57,65 +60,208 @@ async function serve(page: Page, role: Role) {
   });
 }
 
-type Screen = { shot: string; role: Role; path: string; ready: (page: Page) => Promise<unknown> };
+type Screen = { shot: string; role: Role; path: string; ready: (page: Page, locale: Locale) => Promise<unknown> };
 
 const heading = (name: string | RegExp) => (page: Page) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
 const screens: Screen[] = [
-  { shot: '04-listing', role: 'seller', path: '/app/listings', ready: heading('Listing') },
+  { shot: '04-listing', role: 'seller', path: '/app/listings', ready: async (page, locale) => {
+    await heading(locale === 'vi' ? 'Listing' : 'Listings')(page);
+    await expect(page.getByRole('main').getByText(/JRS-0412 ·/)).toBeVisible();
+  } },
   { shot: '06-sua-listing-noi-dung', role: 'seller', path: '/app/listings/jrs', ready: heading(/JRS-0412|Áo jersey/) },
   { shot: '07-sua-listing-anh', role: 'seller', path: '/app/listings/jrs/images', ready: page => expect(page.getByRole('img').nth(6)).toBeVisible() },
-  { shot: '08-trademark', role: 'seller', path: '/app/trademark', ready: heading('Trademark') },
+  { shot: '08-trademark', role: 'seller', path: '/app/trademark', ready: async page => {
+    await heading('Trademark')(page);
+    await expect(page.getByRole('heading', { name: /^SUNVALE ·/ })).toBeVisible();
+  } },
   { shot: '09-kiem-tu-khoa', role: 'seller', path: '/app/check/keywords', ready: async page => {
-    await page.getByRole('textbox').first().fill('game day crop top\nsunvale jersey women\nretro football tee\nnorthpeak hiking mug');
-    await page.locator('[data-primary]').click();
+    await page.getByRole('heading', { level: 1, name: /^(Kiểm từ khóa|Keyword check)$/i }).waitFor();
+    await page.getByRole('textbox', { name: /^(Cụm từ|Phrases)$/i }).fill('game day crop top\nsunvale jersey women\nretro football tee\nnorthpeak hiking mug');
+    await page.getByRole('button', { name: /^(Kiểm 4 dòng|Check 4 lines)$/ }).click();
     await expect(page.getByText('sunvale jersey women', { exact: true })).toBeVisible();
   } },
-  { shot: '11-lead-duyet', role: 'lead', path: '/app/review', ready: heading('Duyệt') },
+  { shot: '11-lead-duyet', role: 'lead', path: '/app/review', ready: async (page, locale) => {
+    await heading(locale === 'vi' ? 'Duyệt' : 'Review')(page);
+    await expect(page.getByRole('main').getByText(/TEE-0907/)).toBeVisible();
+  } },
   { shot: '13-lead-cai-dat', role: 'lead', path: '/app/projects/accounts', ready: page => expect(page.getByText('Kestrel Lane').first()).toBeVisible() },
 ];
 
-for (const screen of screens) {
-  for (const size of [{ width: 1440, height: 980 }, { width: 390, height: 844 }]) {
-    test(`${screen.shot} at ${size.width}: no overflow, no wrapping row of tabs`, async ({ page }) => {
-      await page.setViewportSize(size);
-      await page.emulateMedia({ colorScheme: 'light' });
-      await serve(page, screen.role);
-      await page.addInitScript({ path: axePath });
-      await page.goto(screen.path);
-      await screen.ready(page);
-      await page.evaluate(() => document.fonts.ready);
-      await page.waitForLoadState('networkidle');
-      if (process.env.LG_V3_SHOTS) await page.screenshot({ path: `${shots}${screen.shot}-${size.width}.png`, fullPage: true });
+const sizes = [{ width: 1440, height: 980 }, { width: 390, height: 844 }];
+const themes = { light: 'rgb(247, 247, 245)', dark: 'rgb(17, 18, 20)' } as const;
 
-      // the elements that stick out, to name the cause of a failure; what scrolls inside its own box is not one
-      const outside = await page.evaluate(width => [...document.querySelectorAll('body *')]
-        .filter(element => {
-          if (element.getBoundingClientRect().right <= width + 0.5) return false;
-          const absolute = getComputedStyle(element).position === 'absolute';
-          for (let box = element.parentElement; box && box !== document.body; box = box.parentElement) {
-            // an absolutely placed element escapes a scrolling box that is not itself positioned
-            const style = getComputedStyle(box);
-            if (style.overflowX !== 'visible' && (!absolute || style.position !== 'static')) return false;
-          }
-          return true;
-        })
-        .map(element => `${element.tagName.toLowerCase()}.${element.className} ${Math.round(element.getBoundingClientRect().right)}`).slice(0, 8), size.width);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'horizontal overflow: ' + outside.join(', ')).toBeLessThanOrEqual(size.width);
-      // one row: every item of a row of tabs, of the main menu and (on a wide screen it is a column) of the settings menu starts at the same height
-      const rows = '[role="tablist"], .nav, .tabs' + (size.width >= 900 ? '' : ', .side-menu');
-      const wrapped = await page.evaluate(selector => [...document.querySelectorAll(selector)]
-        .filter(row => new Set([...row.children].map(child => Math.round(child.getBoundingClientRect().top))).size > 1)
-        .map(row => row.getAttribute('aria-label') ?? row.className), rows);
-      expect(wrapped, 'rows that wrap').toEqual([]);
-      if (size.width === 1440) await expect(page.locator('.top details:not(.personal)'), 'no overflow chevron').toHaveCount(0);
-      for (const colorScheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-        const serious = await page.evaluate(async () => (await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })).violations
-          .filter(found => found.impact === 'serious' || found.impact === 'critical')
-          .map(found => `${found.id}: ${found.nodes.slice(0, 4).map(node => node.target.join(' ')).join(' | ')} (${found.nodes.length})`));
-        expect.soft(serious, `axe, ${colorScheme}`).toEqual([]);
+async function audit(page: Page, width: number, theme: string) {
+  // the elements that stick out, to name the cause of a failure; what scrolls inside its own box is not one
+  const outside = await page.evaluate(width => [...document.querySelectorAll('body *')]
+    .filter(element => {
+      if (element.getBoundingClientRect().right <= width + 0.5) return false;
+      const absolute = getComputedStyle(element).position === 'absolute';
+      for (let box = element.parentElement; box && box !== document.body; box = box.parentElement) {
+        // an absolutely placed element escapes a scrolling box that is not itself positioned
+        const style = getComputedStyle(box);
+        if (style.overflowX !== 'visible' && (!absolute || style.position !== 'static')) return false;
       }
+      return true;
+    })
+    .map(element => `${element.tagName.toLowerCase()}.${element.className} ${Math.round(element.getBoundingClientRect().right)}`).slice(0, 8), width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'horizontal overflow: ' + outside.join(', ')).toBeLessThanOrEqual(width);
+  // one row: every item of a row of tabs, of the main menu and (on a wide screen it is a column) of the settings menu starts at the same height
+  const rows = '[role="tablist"], .nav, .tabs' + (width >= 900 ? '' : ', .side-menu');
+  const wrapped = await page.evaluate(selector => [...document.querySelectorAll(selector)]
+    .filter(row => new Set([...row.children].map(child => Math.round(child.getBoundingClientRect().top))).size > 1)
+    .map(row => row.getAttribute('aria-label') ?? row.className), rows);
+  expect(wrapped, 'rows that wrap').toEqual([]);
+  if (width === 1440) await expect(page.locator('.top details:not(.personal)'), 'no overflow chevron').toHaveCount(0);
+  const serious = await page.evaluate(async () => (await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })).violations
+    .filter(found => found.impact === 'serious' || found.impact === 'critical')
+    .map(found => `${found.id}: ${found.nodes.slice(0, 4).map(node => node.target.join(' ')).join(' | ')} (${found.nodes.length})`));
+  expect.soft(serious, `axe, ${theme}`).toEqual([]);
+}
+
+for (const locale of ['vi', 'en'] as const) {
+  test.describe(locale, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript({ path: axePath });
     });
-  }
+
+    for (const screen of screens) {
+      for (const size of sizes) {
+        test(`${screen.shot} at ${size.width}: no overflow, no wrapping row of tabs`, async ({ page, baseURL }) => {
+          await page.setViewportSize(size);
+          await serve(page, screen.role, locale, baseURL!);
+          if (process.env.LG_V3_SHOTS || process.env.LG_V3_SHOTS_DIR) {
+            await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));
+          }
+          await page.goto(screen.path);
+          await screen.ready(page, locale);
+          await expect(page.locator('html')).toHaveAttribute('lang', locale);
+          await expect(page.getByRole('navigation', { name: locale === 'vi' ? 'Điều hướng chính' : 'Main navigation' })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+
+          for (const colorScheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ colorScheme });
+            await expect(page.locator('html')).toHaveCSS('background-color', themes[colorScheme]);
+            await audit(page, size.width, colorScheme);
+            const captureDir = process.env.LG_V3_SHOTS_DIR;
+            const shotPath = captureDir ? `${captureDir}/${screen.shot}-${size.width}-${locale}-${colorScheme}.png`
+              : process.env.LG_V3_SHOTS && locale === 'vi' && colorScheme === 'light' ? `${shots}${screen.shot}-${size.width}.png` : undefined;
+            if (shotPath) {
+              await page.waitForLoadState('networkidle');
+              await page.screenshot({ path: shotPath, fullPage: true, animations: 'disabled', caret: 'hide' });
+            }
+          }
+        });
+      }
+    }
+  });
+}
+
+const stateCopy = {
+  vi: {
+    loading: 'Đang tải…', empty: 'Không có listing nào cần xử lý.', failed: 'Không tải được trang',
+    retry: 'Thử lại', forbidden: 'Không có quyền', skip: 'Đến nội dung', search: 'Tìm nhanh',
+    partial: 'Chưa kiểm đủ', none: 'Chưa kiểm', ok: 'Ổn',
+  },
+  en: {
+    loading: 'Loading…', empty: 'No listing needs attention.', failed: 'Could not load the page',
+    retry: 'Try again', forbidden: 'Access denied', skip: 'Skip to content', search: 'Quick search',
+    partial: 'Not fully checked', none: 'Not checked', ok: 'OK',
+  },
+} as const;
+
+for (const locale of ['vi', 'en'] as const) {
+  const copy = stateCopy[locale];
+  test.describe(`${locale} states and keyboard`, () => {
+    test.use({ viewport: sizes[1], colorScheme: 'dark' });
+
+    test.beforeEach(async ({ page, baseURL }) => {
+      await serve(page, 'seller', locale, baseURL!);
+      await page.addInitScript({ path: axePath });
+    });
+
+    test('listing loading, failure, keyboard retry and empty results', async ({ page }) => {
+      let release: () => void = () => {};
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      let requests = 0;
+      await page.route(url => url.pathname === '/app-api/listings', async route => {
+        if (++requests === 1) {
+          await pending;
+          return route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
+            title: 'Internal Server Error', status: 500,
+          } });
+        }
+        return route.fulfill({ json: { data: {
+          ...fixtures.listings, strip: null, rows: [], empty: { code: 'TAB' },
+          tabs: fixtures.listings.tabs.map(tab => tab.code === 'ATTENTION' ? { ...tab, count: 0 } : tab),
+          page: { number: 1, size: 50, totalItems: 0, totalPages: 0 },
+        }, meta: {} } });
+      });
+
+      await page.goto('/app/listings');
+      try {
+        await expect(page.getByRole('status', { name: copy.loading })).toBeVisible();
+        await expect(page.getByText(/JRS-0412 ·/)).toHaveCount(0);
+        await audit(page, sizes[1].width, 'dark loading');
+      } finally {
+        release();
+      }
+      await expect(page.getByRole('alert')).toContainText(copy.failed);
+      await audit(page, sizes[1].width, 'dark failure');
+      const retry = page.getByRole('button', { name: copy.retry, exact: true });
+      await retry.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByText(copy.empty, { exact: true })).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await audit(page, sizes[1].width, 'dark empty');
+    });
+
+    test('forbidden navigation never renders the project shell', async ({ page }) => {
+      await page.route(url => url.pathname === '/app-api/nav', route => route.fulfill({
+        status: 403, contentType: 'application/problem+json', json: { title: 'Forbidden', status: 403 },
+      }));
+      await page.goto('/app/listings');
+      await expect(page.getByRole('heading', { name: copy.forbidden, exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation')).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: 'Project' })).toHaveCount(0);
+      await audit(page, sizes[1].width, 'dark forbidden');
+    });
+
+    test('partial and missing listing checks render their own risk labels', async ({ page }) => {
+      const partial = { code: 'PARTIAL', label: copy.partial };
+      const none = { code: 'NONE', label: copy.none };
+      const rows = [partial, none].map((risk, i) => ({
+        ...fixtures.listingPage.rows[i], risk, errors: 0, warnings: 0, rules: [], hasFindings: false,
+      }));
+      await page.route(url => url.pathname === '/app-api/listings/jrs', route => route.fulfill({ json: { data: {
+        ...fixtures.listingPage, risk: partial, rows, head: { children: 2, ok: 0, watch: 0, fix: 0, unchecked: 2, pending: 0 },
+        gate: { active: false, lines: [], reasonMax: fixtures.listingPage.gate.reasonMax }, rules: [],
+      }, meta: {} } }));
+      await page.goto('/app/listings/jrs');
+      for (const row of rows) {
+        const status = page.getByRole('rowheader', { name: new RegExp(row.sku) });
+        await expect(status.getByText(row.risk.label, { exact: true })).toBeVisible();
+        await expect(status.getByText(copy.ok, { exact: true })).toHaveCount(0);
+      }
+      await expect(page.locator('[data-risk="OK"]')).toHaveCount(0);
+      await audit(page, sizes[1].width, 'dark incomplete checks');
+    });
+
+    test('keyboard reaches main content and opens and dismisses named search', async ({ page }) => {
+      await page.goto('/app/listings');
+      await expect(page.getByRole('heading', { name: locale === 'vi' ? 'Listing' : 'Listings', exact: true })).toBeVisible();
+      await page.keyboard.press('Tab');
+      const skip = page.getByRole('link', { name: copy.skip, exact: true });
+      await expect(skip).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('main')).toBeFocused();
+      await page.keyboard.press('Control+k');
+      const dialog = page.getByRole('dialog', { name: copy.search, exact: true });
+      await expect(dialog.getByRole('combobox', { name: copy.search, exact: true })).toBeFocused();
+      await audit(page, sizes[1].width, 'dark search');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole('main')).toBeFocused();
+    });
+  });
 }
