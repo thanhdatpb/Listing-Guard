@@ -153,6 +153,48 @@ Cách chọn: nhóm theo nguyên nhân, lấy luân phiên từ nhóm lớn nh�
 
 ## Step 6 evaluation integrity — shared-reference results
 
+### Frozen December 2026 held-out baseline
+
+Before scorer tuning, `generate-heldout-2026-12.py` fixed 160 synthetic listings with seed
+`20261218`: 60 explicit official-logo claims using BRAND labels from the packaged snapshot and
+100 original listings with invented makers. The generator assigns labels from these scenarios;
+it does not inspect either scanner's output. The same 102-record shared reference is used for
+both engines. `GoldenHarnessTest.heldout2026DecemberComparison` writes the case-level results to
+`target/heldout-2026-12-results.json`. The holdout is evaluation only and must not guide tuning.
+
+| Frozen baseline | Old, shared | Step5, shared |
+| --- | ---: | ---: |
+| High-risk recall | 4/60 (6.7%) | 4/60 (6.7%) |
+| Acceptable false positives | 20/100 (20.0%) | 0/100 (0.0%) |
+| Accuracy | 84/160 (52.5%) | 104/160 (65.0%) |
+
+Most snapshot brands are absent from the 102-record shared trademark register. This holdout
+therefore measures the current retrieval limitation as well as scoring; a famous-entity signal
+alone does not create a trademark finding. The frozen labels and generator precede all B2 rule
+changes.
+
+### B2 trial 1 — common-phrase alias filter (rejected)
+
+The first general-rule trial excluded every snapshot alias whose words all occur in the shipped
+common-word dictionary. Invented unit examples verified that ordinary two-word nicknames were
+excluded and a distinctive two-word alias survived. This removed the ambiguous alias in the
+alias-ambiguity failure group and fixed five old-correct/new-wrong golden IDs: `PM-0022`,
+`PM-0260`, `PM-0263`, `TM-0143`, and `TM-0368`.
+
+| Shared-reference result | Old (unchanged) | Step5 before | Step5 trial |
+| --- | ---: | ---: | ---: |
+| High-risk recall | 183/339 (54.0%) | 208/339 (61.4%) | 206/339 (60.8%) |
+| Acceptable false positives | 116/301 (38.5%) | 46/301 (15.3%) | 40/301 (13.3%) |
+| Accuracy | 376/850 (44.2%) | 472/850 (55.5%) | 471/850 (55.4%) |
+| Old correct → candidate wrong | — | 52 | 49 |
+| Must-catch old correct → candidate wrong, excluding gaps | — | 29 | 31 |
+
+The trial newly regressed `PM-0070` and `TM-0003`, both must-catch rows. It therefore violated
+the requested no-trade-off rule and the 61.4% recall floor. The rule, invented unit test, and
+rebuilt snapshot were reverted. A rerun of `GoldenHarnessTest` confirmed the original 52 and 29
+counts. The held-out table stayed at old 4/60 high-risk hits and 20/100 acceptable false
+positives, Step5 4/60 and 0/100. No held-out result informed the trial or its rejection.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.

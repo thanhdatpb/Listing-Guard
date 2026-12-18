@@ -508,6 +508,26 @@ class GoldenHarnessTest {
         if (Boolean.getBoolean("matching.release.strict")) enforceRelease(failures);
     }
 
+    @Test
+    void heldout2026DecemberComparison() throws IOException {
+        List<Listing> heldout = readGolden("heldout-2026-12.v1.jsonl");
+        validateCases(heldout, 160);
+        FamousEntitySnapshot snapshot = FamousEntitySnapshot.loadClasspath(
+                FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
+        List<TrademarkRecord> records = sharedReference();
+        List<FairOutcome> rows = compare(sharedOldScanner(records),
+                indexedScorer(records, snapshot, SongLyricLookup.EMPTY, SHARED_CATALOG_VERSION), heldout);
+        Map<String, Object> report = new TreeMap<>();
+        report.put("datasetSha256", fingerprint(DIR + "heldout-2026-12.v1.jsonl"));
+        report.put("overall", comparison(rows));
+        report.put("oldCorrectNewWrong", rows.stream().filter(FairOutcome::regression)
+                .map(FairOutcome::id).toList());
+        report.put("cases", rows);
+        Path output = Path.of("target/heldout-2026-12-results.json");
+        Files.writeString(output, json.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n",
+                StandardCharsets.UTF_8);
+    }
+
     private static void validateCases(List<Listing> rows, int count) {
         assertThat(rows).hasSize(count);
         assertThat(rows.stream().map(Listing::id).toList()).doesNotHaveDuplicates().doesNotContain("");
