@@ -75,6 +75,7 @@ public final class Step5bExtension implements Step5Extension {
     private final FamousEntityLookup famousEntityLookup;
     private final SongLyricLookup songLyricLookup;
     private final Map<String, Integer> crowdedness;
+    private final FamousScreeningMarks famousScreeningMarks;
     private final LocalDate asOf;
 
     public Step5bExtension(TextNormalizer normalizer) {
@@ -103,6 +104,14 @@ public final class Step5bExtension implements Step5Extension {
     public Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
                            LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
                            FamousEntityLookup famousEntityLookup, SongLyricLookup songLyricLookup) {
+        this(normalizer, records, asOf, knownEnforcerLookup, famousEntityLookup, songLyricLookup,
+                FamousScreeningMarks.shipped());
+    }
+
+    Step5bExtension(TextNormalizer normalizer, Collection<TrademarkRecord> records,
+                    LocalDate asOf, KnownEnforcerLookup knownEnforcerLookup,
+                    FamousEntityLookup famousEntityLookup, SongLyricLookup songLyricLookup,
+                    FamousScreeningMarks famousScreeningMarks) {
         this.normalizer = normalizer;
         this.lexicons = Step6Lexicons.shipped(normalizer);
         this.teams = SportsTeams.shipped(normalizer);
@@ -112,6 +121,7 @@ public final class Step5bExtension implements Step5Extension {
         this.songLyricLookup = songLyricLookup == null ? SongLyricLookup.EMPTY : songLyricLookup;
         this.famousEntityLookup = famousEntityLookup == null ? FamousEntityLookup.EMPTY : famousEntityLookup;
         this.crowdedness = buildCrowdedness(normalizer, statusCodes, records);
+        this.famousScreeningMarks = famousScreeningMarks;
         this.asOf = asOf;
     }
 
@@ -224,6 +234,15 @@ public final class Step5bExtension implements Step5Extension {
             level = Step5Level.FIX_NOW;
             lookup = true;
             notes.add("Từ trùng nhãn hiệu đi cùng tín hiệu thương hiệu/chủ sở hữu rõ ràng.");
+        }
+
+        if (exactOrPhrase && markTokens.size() == 1 && famousScreeningMarks.contains(markKey)
+                && !isSingleScowlWord(markTokens)
+                && hasExplicitOwnerCue(tokens, start, end)
+                && !new GoodsRelatedness().classesForProductType(context.productType()).isEmpty()) {
+            level = Step5Level.FIX_NOW;
+            lookup = true;
+            notes.add("Tên trong danh sách sàng lọc nổi bật xuất hiện cùng tín hiệu thiết kế sản phẩm; cần xác minh quyền.");
         }
 
         int crowded = crowdedness(markKey);

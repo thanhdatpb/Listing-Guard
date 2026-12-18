@@ -230,6 +230,25 @@ downgrade failure group without inferring ownership from an ordinary design term
 The trial repaired `HARD-115`. Invented `Cedar` examples check an explicit owner claim and
 ordinary tree wording. The shared-reference and held-out comparisons ran after the change.
 
+### B2 continuation — group 2 famous marks at review or acceptable
+
+The shared failures for prominent marks score 0.15 because the packaged entity snapshot does
+not contain their normalized labels and the shared register has no class/goods/fame metadata.
+Changing a famous-BRAND threshold alone cannot affect these cases: a verified entity already
+gets full goods relatedness. A separate, shipped famous-mark screening lexicon supplies a
+weaker signal; it is not proof of registration. The rule requires an exact distinctive
+single-token screening name, a recognized POD product, and an explicit owner/brand cue in the
+same field before escalation. Ordinary dictionary words remain under group 1's stricter rule.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Screening name plus broad design/print/artwork cue | Rejected: FP exceeds cap | 215/339 (63.4%) | 50/301 (16.6%) | 45 | 24 | 4/60; 0/100 |
+| Screening name plus explicit owner/logo cue only | Kept | 210/339 (61.9%) | 46/301 (15.3%) | 50 | 29 | 4/60; 0/100 |
+
+The kept rule repaired `HARD-114`. An invented `Velmora` unit example checks both the owner
+cue escalation and a no-cue listing that stays acceptable. The broader trial's extra high-risk
+hits came with four new acceptable false positives and was narrowed before commitment.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.

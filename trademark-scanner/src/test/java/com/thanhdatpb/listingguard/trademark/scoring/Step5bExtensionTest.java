@@ -62,6 +62,19 @@ class Step5bExtensionTest {
     }
 
     @Test
+    void distinctiveScreeningNameNeedsExplicitOwnerCue() {
+        TrademarkRecord record = record(302, "Velmora", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(record), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, SongLyricLookup.EMPTY,
+                new FamousScreeningMarks(List.of("Velmora")));
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY, List.of(extension));
+        assertThat(finding(scorer, "Velmora logo hoodie", "hoodie").level())
+                .isEqualTo("Cần sửa ngay");
+        assertThat(finding(scorer, "Velmora notebook", "notebook").level())
+                .isEqualTo("Ổn");
+    }
+
+    @Test
     void w3ClearsAScowlWordOnItsOrdinaryMeaning() {
         TrademarkRecord record = record(17, "Boss", List.of(25), "LIVE", false);
 
