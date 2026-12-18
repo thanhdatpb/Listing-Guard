@@ -80,6 +80,37 @@ jobs:
       - name: Java client SDK release jars
         run: ./mvnw -B -pl client -Prelease package -DskipTests
 
+  web-v3-mocked:
+    name: Web V3 (mocked Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Build browser bundle
+        run: npm run build
+      - name: Install Playwright Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Verify the synthetic V3 views
+        run: npm run e2e:v3
+      - name: Upload mocked browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-v3-mocked-failures
+          path: web/target/v3-playwright/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The AI sidecar (ADR-081) is Python: its tests use fake engines and download no model.
   ai-sidecar-test:
     runs-on: ubuntu-latest
