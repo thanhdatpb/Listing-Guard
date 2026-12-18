@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.workspace.assets;
 
+import com.thanhdatpb.listingguard.api.aidisclosure.AiDisclosure;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
@@ -30,7 +31,8 @@ public class ListingAssets {
         MOCKUP, DESIGN
     }
 
-    public record Asset(UUID id, UUID listingId, Kind kind, String mime, long bytes, int width, int height, int position, String sha256, Instant createdAt) {
+    public record Asset(UUID id, UUID listingId, Kind kind, String mime, long bytes, int width, int height, int position, String sha256, Instant createdAt,
+                        Boolean containsAiPerson, AiDisclosure.Facts facts) {
     }
 
     public record Content(String mime, byte[] bytes) {
@@ -60,11 +62,14 @@ public class ListingAssets {
     /** The longest text the column keeps (V79). */
     public static final int OCR_TEXT_MAX = 10_000;
 
-    private static final String COLUMNS = "id, listing_id, kind, mime, bytes, width, height, position, sha256, created_at";
+    private static final String COLUMNS = "id, listing_id, kind, mime, bytes, width, height, position, sha256, created_at, "
+            + "contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa";
 
     private static final RowMapper<Asset> ASSET = (rs, n) -> new Asset(rs.getObject("id", UUID.class), rs.getObject("listing_id", UUID.class),
             Kind.valueOf(rs.getString("kind")), rs.getString("mime"), rs.getLong("bytes"), rs.getInt("width"), rs.getInt("height"), rs.getInt("position"),
-            rs.getString("sha256"), rs.getTimestamp("created_at").toInstant());
+            rs.getString("sha256"), rs.getTimestamp("created_at").toInstant(), rs.getObject("contains_ai_person", Boolean.class),
+            rs.getObject("ai_tag_present") == null ? null
+                    : new AiDisclosure.Facts(rs.getBoolean("ai_tag_present"), rs.getString("ai_source_type"), rs.getBoolean("ai_c2pa")));
 
     private final AssetProperties properties;
     private final AssetStore store;
@@ -73,8 +78,10 @@ public class ListingAssets {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final Semaphore uploads;
+    private final AiDisclosure disclosure;
 
-    ListingAssets(AssetProperties properties, AssetStore store, WorkspaceAccess access, JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock) {
+    ListingAssets(AssetProperties properties, AssetStore store, WorkspaceAccess access, JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock, AiDisclosure disclosure) {
+        this.disclosure = disclosure;
         this.properties = properties;
         this.store = store;
         this.access = access;
@@ -101,7 +108,36 @@ public class ListingAssets {
     public List<Asset> list(Actor actor, UUID listingId) {
         visible(actor, listingId);
         return jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL "
-                + "ORDER BY position, created_at", ASSET, actor.clientId(), listingId);
+                + "ORDER BY position, created_at", ASSET, actor.clientId(), listingId).stream().map(asset -> withFacts(actor, asset)).toList();
+    }
+
+    /** A picture kept before its metadata was read (V90) is read once, from its bytes; a picture whose object is gone stays unread. */
+    private Asset withFacts(Actor actor, Asset asset) {
+        if (asset.facts() != null) {
+            return asset;
+        }
+        return store.read(new AssetStore.Key(actor.clientId(), asset.listingId(), asset.id())).map(bytes -> {
+            AiDisclosure.Facts facts = disclosure.read(bytes);
+            jdbc.update("UPDATE workspace_listing_asset SET ai_tag_present = ?, ai_source_type = ?, ai_c2pa = ? WHERE client_id = ? AND id = ?",
+                    facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent(), actor.clientId(), asset.id());
+            return new Asset(asset.id(), asset.listingId(), asset.kind(), asset.mime(), asset.bytes(), asset.width(), asset.height(), asset.position(),
+                    asset.sha256(), asset.createdAt(), asset.containsAiPerson(), facts);
+        }).orElse(asset);
+    }
+
+    /**
+     * Keeps what the person says about a picture: whether it shows an AI-generated person; null takes the statement back.
+     *
+     * @throws AssetException the listing is not seen, is not editable by the person, or has no such picture
+     */
+    public void declare(Actor actor, UUID listingId, UUID assetId, Boolean containsAiPerson) {
+        editable(actor, listingId);
+        int changed = jdbc.update("UPDATE workspace_listing_asset SET contains_ai_person = ? WHERE client_id = ? AND listing_id = ? AND id = ? AND deleted_at IS NULL",
+                containsAiPerson, actor.clientId(), listingId, assetId);
+        if (changed == 0) {
+            throw new AssetException(AssetException.Reason.NOT_FOUND);
+        }
+        log.info("AI-person statement kept for asset {} of listing {} by account {}", assetId, listingId, actor.accountId());
     }
 
     /**
@@ -110,19 +146,25 @@ public class ListingAssets {
      * @throws AssetException when the listing is not seen or not editable, the bytes are no acceptable picture, the listing is full or too many uploads run
      */
     public Asset add(Actor actor, UUID listingId, Kind kind, byte[] bytes) {
+        return add(actor, listingId, kind, bytes, null);
+    }
+
+    /** As {@link #add(Actor, UUID, Kind, byte[])}, with the uploader's statement about an AI-generated person (null: none). */
+    public Asset add(Actor actor, UUID listingId, Kind kind, byte[] bytes, Boolean containsAiPerson) {
         editable(actor, listingId);
         if (!uploads.tryAcquire()) {
             throw new AssetException(AssetException.Reason.BUSY);
         }
         try {
             UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_A_PICTURE));
-            return keep(actor, listingId, kind, image, bytes);
+            return keep(actor, listingId, kind, image, bytes, containsAiPerson);
         } finally {
             uploads.release();
         }
     }
 
-    private Asset keep(Actor actor, UUID listingId, Kind kind, UploadedImage image, byte[] bytes) {
+    private Asset keep(Actor actor, UUID listingId, Kind kind, UploadedImage image, byte[] bytes, Boolean containsAiPerson) {
+        AiDisclosure.Facts facts = disclosure.read(bytes);
         String sha = sha256(bytes);
         UUID id = UUID.randomUUID();
         AssetStore.Key key = new AssetStore.Key(actor.clientId(), listingId, id);
@@ -134,6 +176,10 @@ public class ListingAssets {
                 Optional<Asset> same = jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND kind = ? "
                         + "AND sha256 = ? AND deleted_at IS NULL", ASSET, actor.clientId(), listingId, kind.name(), sha).stream().findFirst();
                 if (same.isPresent()) {
+                    if (containsAiPerson != null) {
+                        jdbc.update("UPDATE workspace_listing_asset SET contains_ai_person = ? WHERE client_id = ? AND id = ?", containsAiPerson,
+                                actor.clientId(), same.get().id());
+                    }
                     return same.get();
                 }
                 int count = jdbc.queryForObject("SELECT count(*) FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL",
@@ -145,13 +191,14 @@ public class ListingAssets {
                         Integer.class, actor.clientId(), listingId);
                 Instant now = clock.instant();
                 jdbc.update("INSERT INTO workspace_listing_asset (id, client_id, listing_id, kind, storage, object_key, sha256, mime, bytes, width, height, "
-                        + "position, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
+                        + "position, created_by, created_at, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
                         store.storage(), key.path(), sha, image.mime(), (long) bytes.length, image.width(), image.height(), position, actor.accountId(),
-                        Timestamp.from(now));
+                        Timestamp.from(now), containsAiPerson, facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent());
                 store.put(key, bytes);
                 written[0] = true;
                 log.info("Asset {} added to listing {} by account {}", id, listingId, actor.accountId());
-                return new Asset(id, listingId, kind, image.mime(), bytes.length, image.width(), image.height(), position, sha, now);
+                return new Asset(id, listingId, kind, image.mime(), bytes.length, image.width(), image.height(), position, sha, now, containsAiPerson, facts);
             });
         } catch (RuntimeException e) {
             // the row did not stay: neither does the object

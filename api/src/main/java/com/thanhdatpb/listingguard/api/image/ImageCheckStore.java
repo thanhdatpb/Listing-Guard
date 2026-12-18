@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.image;
 
+import com.thanhdatpb.listingguard.api.aidisclosure.AiDisclosure;
 import com.thanhdatpb.listingguard.core.finding.Severity;
 import com.thanhdatpb.listingguard.image.ImageFinding;
 import com.thanhdatpb.listingguard.image.ImageItemResult;
@@ -15,10 +16,12 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.context.MessageSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -62,8 +65,13 @@ public class ImageCheckStore {
     private final JdbcTemplate jdbc;
     private final ImageRetentionProperties retention;
     private final TransactionTemplate snapshot;
+    private final AiDisclosure disclosure;
+    private final MessageSource messages;
 
-    public ImageCheckStore(JdbcTemplate jdbc, ImageRetentionProperties retention, PlatformTransactionManager transactions) {
+    public ImageCheckStore(JdbcTemplate jdbc, ImageRetentionProperties retention, PlatformTransactionManager transactions,
+                           AiDisclosure disclosure, MessageSource messages) {
+        this.disclosure = disclosure;
+        this.messages = messages;
         this.jdbc = jdbc;
         this.retention = retention;
         this.snapshot = new TransactionTemplate(transactions);
@@ -96,7 +104,7 @@ public class ImageCheckStore {
      * @return the id of the new check
      */
     public UUID insert(Identity identity, String profile, String disclaimer, Map<String, String> sourceStatusByRule,
-                       com.thanhdatpb.listingguard.image.ImageCheckResult result) {
+                       com.thanhdatpb.listingguard.image.ImageCheckResult result, List<Boolean> declared) {
         if (result.completeness() == Completeness.COMPLETE) {
             jdbc.update("DELETE FROM image_check c WHERE " + IDENTITY_FILTER + " AND c.expires_at <= now()",
                     identity.clientId(), identity.marketplace(), identity.packId(), identity.inputHash(),
@@ -128,7 +136,7 @@ public class ImageCheckStore {
             rows.add(new FindingRow(null, finding, sourceStatusByRule.getOrDefault(finding.ruleId(), "unverified")));
         }
         for (ImageItemResult item : result.images()) {
-            long itemId = insertItem(id, item);
+            long itemId = insertItem(id, item, declared.get(item.ordinal()));
             for (ImageFinding finding : item.findings()) {
                 rows.add(new FindingRow(itemId, finding, sourceStatusByRule.getOrDefault(finding.ruleId(), "unverified")));
             }
@@ -159,13 +167,14 @@ public class ImageCheckStore {
         return id;
     }
 
-    private long insertItem(UUID checkId, ImageItemResult item) {
+    private long insertItem(UUID checkId, ImageItemResult item, Boolean containsAiPerson) {
         ImageMetadata metadata = item.metadata();
+        AiDisclosure.Facts facts = disclosure.facts(item.provenance());
         return jdbc.execute((java.sql.Connection connection) -> {
             try (PreparedStatement ps = connection.prepareStatement("""
                     INSERT INTO image_check_item (check_id, ordinal, image_hash, role, source, completeness, failed_rule_ids,
-                        format, width, height, orientation, had_alpha, had_icc_profile)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")) {
+                        format, width, height, orientation, had_alpha, had_icc_profile, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")) {
                 ps.setObject(1, checkId);
                 ps.setInt(2, item.ordinal());
                 ps.setString(3, item.imageHash());
@@ -179,6 +188,10 @@ public class ImageCheckStore {
                 ps.setObject(11, metadata == null ? null : (short) metadata.orientation(), java.sql.Types.SMALLINT);
                 ps.setObject(12, metadata == null ? null : metadata.hadAlpha(), java.sql.Types.BOOLEAN);
                 ps.setObject(13, metadata == null ? null : metadata.hadIccProfile(), java.sql.Types.BOOLEAN);
+                ps.setObject(14, containsAiPerson, java.sql.Types.BOOLEAN);
+                ps.setBoolean(15, facts.tagPresent());
+                ps.setString(16, facts.digitalSourceType());
+                ps.setBoolean(17, facts.c2paPresent());
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     return rs.getLong(1);
@@ -229,7 +242,7 @@ public class ImageCheckStore {
             }, header.id());
             List<ImageCheckResult.ImageView> images = jdbc.query("""
                     SELECT id, ordinal, image_hash, role, source, completeness, failed_rule_ids, format, width, height,
-                           orientation, had_alpha, had_icc_profile
+                           orientation, had_alpha, had_icc_profile, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa
                     FROM image_check_item WHERE check_id = ? ORDER BY ordinal""", (rs, row) -> {
                 long itemId = rs.getLong("id");
                 ImageCheckResult.Metadata metadata = null;
@@ -238,16 +251,27 @@ public class ImageCheckStore {
                     metadata = new ImageCheckResult.Metadata(format, rs.getInt("width"), rs.getInt("height"),
                             rs.getInt("orientation"), rs.getBoolean("had_alpha"), rs.getBoolean("had_icc_profile"));
                 }
+                Boolean containsAiPerson = rs.getObject("contains_ai_person", Boolean.class);
+                AiDisclosure.Facts facts = rs.getObject("ai_tag_present") == null ? null
+                        : new AiDisclosure.Facts(rs.getBoolean("ai_tag_present"), rs.getString("ai_source_type"), rs.getBoolean("ai_c2pa"));
                 return new ImageCheckResult.ImageView(rs.getInt("ordinal"), rs.getString("image_hash").trim(),
                         ImageRole.valueOf(rs.getString("role")), ImageSource.valueOf(rs.getString("source")),
                         Completeness.valueOf(rs.getString("completeness")), strings(rs.getArray("failed_rule_ids")), metadata,
-                        List.copyOf(findingsByItem.getOrDefault(itemId, List.of())));
+                        List.copyOf(findingsByItem.getOrDefault(itemId, List.of())), containsAiPerson,
+                        facts == null ? null : new ImageCheckResult.AiProvenanceView(facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent()),
+                        facts == null || !header.marketplace().equals("AMAZON") ? null : aiDisclosure(containsAiPerson, facts));
             }, header.id());
             return Optional.of(new ImageCheckResult(header.id(), header.marketplace(), header.profile(),
                     header.rulesetVersion(), header.analysisVersion(), cached, header.completeness(), header.summary(),
                     header.failedRules(), header.disclaimer(), header.createdAt(), header.expiresAt(),
                     List.copyOf(packFindings), List.copyOf(images)));
         });
+    }
+
+    private ImageCheckResult.AiDisclosureView aiDisclosure(Boolean declared, AiDisclosure.Facts facts) {
+        return disclosure.judge(declared, facts).map(result -> new ImageCheckResult.AiDisclosureView(result.reason(), Severity.valueOf(result.severity()),
+                result.sourceStatus(), result.rulesetVersion(), messages.getMessage("ai.disclosure." + result.reason(), null, Locale.of("vi"))))
+                .orElse(null);
     }
 
     private record Header(UUID id, String marketplace, String profile, String rulesetVersion, String analysisVersion,

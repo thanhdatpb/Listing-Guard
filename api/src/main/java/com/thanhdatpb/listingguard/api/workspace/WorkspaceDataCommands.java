@@ -293,16 +293,17 @@ public class WorkspaceDataCommands {
 
     private boolean writeAssets(UUID clientId, Map<UUID, String> emails, Path directory, boolean includeDeleted) throws IOException {
         record Row(UUID id, UUID listing, String sku, String account, String kind, String mime, String sha, long bytes, String ocrStatus, String ocrText,
-                   UUID by, String createdAt, boolean deleted) {
+                   UUID by, String createdAt, boolean deleted, Boolean containsAiPerson) {
         }
         List<Row> rows = jdbc.query("SELECT s.id, s.listing_id, l.sku, a.name AS account, s.kind, s.mime, s.sha256, s.bytes, s.ocr_status, s.ocr_text, "
-                        + "s.created_by, s.created_at::text AS created_at, s.deleted_at IS NOT NULL AS deleted FROM workspace_listing_asset s "
+                        + "s.created_by, s.created_at::text AS created_at, s.deleted_at IS NOT NULL AS deleted, s.contains_ai_person FROM workspace_listing_asset s "
                         + "JOIN workspace_listing l ON l.id = s.listing_id AND l.client_id = s.client_id "
                         + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id WHERE s.client_id = ? "
                         + (includeDeleted ? "" : "AND s.deleted_at IS NULL ") + "ORDER BY a.name, l.sku, s.position",
                 (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getObject("listing_id", UUID.class), rs.getString("sku"), rs.getString("account"),
                         rs.getString("kind"), rs.getString("mime"), rs.getString("sha256"), rs.getLong("bytes"), rs.getString("ocr_status"),
-                        rs.getString("ocr_text"), rs.getObject("created_by", UUID.class), rs.getString("created_at"), rs.getBoolean("deleted")), clientId);
+                        rs.getString("ocr_text"), rs.getObject("created_by", UUID.class), rs.getString("created_at"), rs.getBoolean("deleted"),
+                        rs.getObject("contains_ai_person", Boolean.class)), clientId);
         if (rows.isEmpty()) {
             return false;
         }
@@ -314,7 +315,7 @@ public class WorkspaceDataCommands {
             ObjectNode entry = list.addObject().put("id", row.id().toString()).put("listing_id", row.listing().toString()).put("account", row.account())
                     .put("sku", row.sku()).put("kind", row.kind()).put("mime", row.mime()).put("sha256", row.sha()).put("bytes", row.bytes())
                     .put("ocr_status", row.ocrStatus()).put("ocr_text", row.ocrText()).put("created_by", row.by() == null ? null : emails.get(row.by()))
-                    .put("created_at", row.createdAt()).put("deleted", row.deleted());
+                    .put("created_at", row.createdAt()).put("deleted", row.deleted()).put("contains_ai_person", row.containsAiPerson());
             if (!row.deleted()) {
                 String name = "assets/" + row.id() + ("image/png".equals(row.mime()) ? ".png" : ".jpg");
                 var bytes = store.read(new com.thanhdatpb.listingguard.api.workspace.assets.AssetStore.Key(clientId, row.listing(), row.id()));

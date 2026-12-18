@@ -66,6 +66,50 @@
         },
         "type" : "object"
       },
+      "AiDisclosureView" : {
+        "properties" : {
+          "message" : {
+            "description" : "What was found and what to do, in Vietnamese.",
+            "type" : "string"
+          },
+          "reason" : {
+            "description" : "ai_person_tag_missing, ai_media_check_people or ai_person_tag_unexpected.",
+            "type" : "string"
+          },
+          "rulesetVersion" : {
+            "description" : "Version of the ruleset that judged.",
+            "example" : "amazon-2026-12e",
+            "type" : "string"
+          },
+          "severity" : {
+            "enum" : [ "ERROR", "WARNING", "INFO" ],
+            "type" : "string"
+          },
+          "sourceStatus" : {
+            "description" : "Status of the source behind the rule.",
+            "example" : "unverified",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AiProvenanceView" : {
+        "properties" : {
+          "c2paPresent" : {
+            "description" : "A C2PA manifest is present; its signature is not checked.",
+            "type" : "boolean"
+          },
+          "digitalSourceType" : {
+            "description" : "Last segment of Iptc4xmpExt:DigitalSourceType; absent when the file has none.",
+            "type" : "string"
+          },
+          "keywordPresent" : {
+            "description" : "XMP dc:subject holds the keyword of the ruleset.",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "AnalyzerDescriptor" : {
         "properties" : {
           "algorithmVersion" : {
@@ -965,10 +1009,22 @@
       },
       "ImageView" : {
         "properties" : {
+          "aiDisclosure" : {
+            "$ref" : "#/components/schemas/AiDisclosureView",
+            "description" : "Amazon only: the outcome of the AI-person disclosure; absent when there is nothing to say."
+          },
+          "aiProvenance" : {
+            "$ref" : "#/components/schemas/AiProvenanceView",
+            "description" : "What the metadata of the file says about AI. Absent for a check stored before this was read."
+          },
           "completeness" : {
             "description" : "INCOMPLETE when a check could not run on this image, for example it could not be decoded.",
             "enum" : [ "COMPLETE", "INCOMPLETE" ],
             "type" : "string"
+          },
+          "containsAiPerson" : {
+            "description" : "What the uploader declared about an AI-generated person; absent when not declared.",
+            "type" : "boolean"
           },
           "failedRules" : {
             "description" : "Checks that did not run on this image.",

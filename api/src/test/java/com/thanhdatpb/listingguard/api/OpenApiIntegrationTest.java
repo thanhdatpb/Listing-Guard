@@ -245,7 +245,8 @@ class OpenApiIntegrationTest {
                 "checkId", "marketplace", "profile", "rulesetVersion", "analysisVersion", "cached", "completeness", "summary",
                 "failedRules", "disclaimer", "createdAt", "expiresAt", "findings", "images");
         assertThat(fieldNames(spec.at("/components/schemas/ImageView/properties"))).as("no bytes, no file name")
-                .containsExactlyInAnyOrder("ordinal", "imageHash", "role", "source", "completeness", "failedRules", "metadata", "findings");
+                .containsExactlyInAnyOrder("ordinal", "imageHash", "role", "source", "completeness", "failedRules", "metadata", "findings",
+                        "containsAiPerson", "aiProvenance", "aiDisclosure");
         // the new operations name themselves, so the numbered ids of the older ones are as they were (no other endpoint changes)
         assertThat(spec.at("/paths/~1api~1v1~1personalization-screenings/post/operationId").asText()).isEqualTo("screenPersonalization");
         assertThat(spec.at("/paths/~1api~1v1~1personalization-screenings~1{id}/get/operationId").asText())

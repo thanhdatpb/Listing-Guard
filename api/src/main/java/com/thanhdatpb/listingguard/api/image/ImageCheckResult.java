@@ -84,7 +84,8 @@ public record ImageCheckResult(
     }
 
     /** The outcome for one submitted image. */
-    @JsonPropertyOrder({"ordinal", "imageHash", "role", "source", "completeness", "failedRules", "metadata", "findings"})
+    @JsonPropertyOrder({"ordinal", "imageHash", "role", "source", "completeness", "failedRules", "metadata", "findings", "containsAiPerson",
+            "aiProvenance", "aiDisclosure"})
     public record ImageView(
             @Schema(description = "Zero-based position of the image in the request.") int ordinal,
             @Schema(description = "SHA-256 of the submitted bytes, lower-case hex.") String imageHash,
@@ -95,6 +96,28 @@ public record ImageCheckResult(
             @Schema(description = "Checks that did not run on this image.", example = "[]") List<String> failedRules,
             @Schema(description = "Absent when the image could not be decoded.") @JsonInclude(JsonInclude.Include.NON_NULL)
             Metadata metadata,
-            @Schema(description = "Findings about this image.") List<FindingView> findings) {
+            @Schema(description = "Findings about this image.") List<FindingView> findings,
+            @Schema(description = "What the uploader declared about an AI-generated person; absent when not declared.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean containsAiPerson,
+            @Schema(description = "What the metadata of the file says about AI. Absent for a check stored before this was read.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) AiProvenanceView aiProvenance,
+            @Schema(description = "Amazon only: the outcome of the AI-person disclosure; absent when there is nothing to say.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) AiDisclosureView aiDisclosure) {
+    }
+
+    /** Read from the bytes of the file; no signature is verified and no pixel is looked at. */
+    public record AiProvenanceView(
+            @Schema(description = "XMP dc:subject holds the keyword of the ruleset.") boolean keywordPresent,
+            @Schema(description = "Last segment of Iptc4xmpExt:DigitalSourceType; absent when the file has none.")
+            @JsonInclude(JsonInclude.Include.NON_NULL) String digitalSourceType,
+            @Schema(description = "A C2PA manifest is present; its signature is not checked.") boolean c2paPresent) {
+    }
+
+    public record AiDisclosureView(
+            @Schema(description = "ai_person_tag_missing, ai_media_check_people or ai_person_tag_unexpected.") String reason,
+            Severity severity,
+            @Schema(description = "Status of the source behind the rule.", example = "unverified") String sourceStatus,
+            @Schema(description = "Version of the ruleset that judged.", example = "amazon-2026-12e") String rulesetVersion,
+            @Schema(description = "What was found and what to do, in Vietnamese.") String message) {
     }
 }

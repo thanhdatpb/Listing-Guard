@@ -18,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -65,7 +66,8 @@ class AppApiListingImagesController {
     @PostMapping(path = "/{id}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> addListingImage(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                                @PathVariable UUID id, @RequestParam(name = "file", required = false) MultipartFile file,
-                                                                               @RequestParam(name = "kind", defaultValue = "MOCKUP") String kind) {
+                                                                               @RequestParam(name = "kind", defaultValue = "MOCKUP") String kind,
+                                                                               @RequestParam(name = "containsAiPerson", required = false) Boolean containsAiPerson) {
         Viewer viewer = support.viewer(user, request);
         long size = file == null ? 0 : file.getSize();
         byte[] bytes = null;
@@ -77,7 +79,7 @@ class AppApiListingImagesController {
                 bytes = null;
             }
         }
-        return support.ok(screen().add(viewer, id, kind, size, bytes).orElseThrow(support::missing), request);
+        return support.ok(screen().add(viewer, id, kind, size, bytes, containsAiPerson).orElseThrow(support::missing), request);
     }
 
     @PostMapping(path = "/{id}/images/{assetId}/delete", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -85,6 +87,18 @@ class AppApiListingImagesController {
                                                                                   @PathVariable UUID id, @PathVariable UUID assetId) {
         Viewer viewer = support.viewer(user, request);
         return support.ok(screen().remove(viewer, id, assetId).orElseThrow(support::missing), request);
+    }
+
+    /** The uploader's statement: {@code containsAiPerson} true, false, or null (not declared). */
+    record AiPersonStatement(Boolean containsAiPerson) {
+    }
+
+    @PostMapping(path = "/{id}/images/{assetId}/ai-person", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> declareListingImageAiPerson(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                           @PathVariable UUID id, @PathVariable UUID assetId,
+                                                                                           @RequestBody AiPersonStatement statement) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().declare(viewer, id, assetId, statement.containsAiPerson()).orElseThrow(support::missing), request);
     }
 
     private ListingImagesScreen screen() {

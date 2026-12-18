@@ -149,6 +149,20 @@ counts (code points, items, UTF-8 bytes, occurrences), so the endpoint and the c
 enforces and a new rule appears in the answer without a change outside the rule. See the
 [integration guide](integration-guide.md#limits-for-a-character-counter).
 
+## AI-generated people in images (amazon-2026-12e)
+
+Unverified: a seller notice of 2026-07-23 reported by secondary sources asks for the keyword `contains-synthetic-performer` in the XMP `dc:subject` of images with photorealistic
+AI-generated people; the Seller Central page needs a login and was not read. Images are judged, never from pixels, by what the uploader declared and by the file's metadata:
+
+| Rule | Level | When |
+| --- | --- | --- |
+| `ai_person_tag_missing` | ERROR | declared yes, keyword missing |
+| `ai_media_check_people` | WARNING | not declared, keyword missing, and the metadata names a trained-model source type or has a C2PA manifest |
+| `ai_person_tag_unexpected` | WARNING | declared no, keyword present |
+
+`ai_person_tag_missing` is ERROR although unverified (an exception to ADR-006): it rests on the seller's own statement. The version is a copy of `amazon-2026-12d` plus these rules.
+The image check uses it through `listing-guard.ai-disclosure.ruleset`; it is not the default listing ruleset.
+
 ## Rules made from the account's own template (ADR-071)
 
 Three rules are **not in any ruleset** and `/api/v1/checks` never runs them: they belong to the pack `template-requirements` of the workspace, are made from the requirements that the account's Amazon template file states (the definition sheet and the lists of valid values), and apply only while
