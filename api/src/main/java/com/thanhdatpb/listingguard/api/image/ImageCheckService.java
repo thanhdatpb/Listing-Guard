@@ -11,7 +11,11 @@ import com.thanhdatpb.listingguard.image.ImageItem;
 import com.thanhdatpb.listingguard.image.ImageItemResult.Completeness;
 import com.thanhdatpb.listingguard.image.ImageMarketplace;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -112,7 +116,7 @@ public class ImageCheckService {
         ImageCheckInput input = new ImageCheckInput(ImageMarketplace.valueOf(marketplace), profile,
                 items(files, declared));
         ImageCheckStore.Identity identity = new ImageCheckStore.Identity(clientId, marketplace, loaded.ruleset().packId(),
-                CanonicalImageInput.of(input).hash(), rulesets.rulesetVersionId(marketplace), loaded.analysisVersion());
+                inputHash(CanonicalImageInput.of(input).hash(), declared), rulesets.rulesetVersionId(marketplace), loaded.analysisVersion());
 
         Optional<ImageCheckResult> cached = store.findCached(identity);
         if (cached.isPresent()) {
@@ -128,7 +132,8 @@ public class ImageCheckService {
                 if (result.completeness() == Completeness.COMPLETE) {
                     plans.charge(admission);
                 }
-                UUID id = store.insert(identity, profile, loaded.disclaimer(), loaded.sourceStatusByRule(), result);
+                UUID id = store.insert(identity, profile, loaded.disclaimer(), loaded.sourceStatusByRule(), result,
+                        declared.stream().map(ImageCheckMetadata.Parsed::containsAiPerson).toList());
                 return store.find(clientId, id).orElseThrow();
             });
         } catch (DataIntegrityViolationException e) {
@@ -147,6 +152,20 @@ public class ImageCheckService {
      */
     public ImageCheckResult get(UUID clientId, UUID id) {
         return store.find(clientId, id).orElseThrow(() -> new ImageCheckNotFoundException(id));
+    }
+
+    /** The image bytes decide the hash; a statement about an AI-generated person changes the answer, so it is part of the identity. */
+    private static String inputHash(String images, List<ImageCheckMetadata.Parsed> declared) {
+        List<Boolean> statements = declared.stream().map(ImageCheckMetadata.Parsed::containsAiPerson).toList();
+        if (statements.stream().allMatch(java.util.Objects::isNull)) {
+            return images;
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest((images + "/ai-person=" + statements).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private List<ImageItem> items(List<MultipartFile> files, List<ImageCheckMetadata.Parsed> declared) {

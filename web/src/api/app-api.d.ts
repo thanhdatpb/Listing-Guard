@@ -356,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/images/{assetId}/ai-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["declareListingImageAiPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/findings/{rowId}/acknowledge": {
         parameters: {
             query?: never;
@@ -2151,6 +2167,9 @@ export interface components {
             outcome: string;
             notice: string;
         };
+        AiPersonStatement: {
+            containsAiPerson: boolean;
+        };
         ListingDeleteChange: {
             /** Format: int64 */
             version: number;
@@ -3927,6 +3946,14 @@ export interface components {
             height: number;
             /** Format: int64 */
             kilobytes: number;
+            containsAiPerson: boolean | null;
+            aiFinding: components["schemas"]["ListingImageAiFinding"];
+        };
+        ListingImageAiFinding: {
+            reason: string;
+            level: string;
+            levelLabel: string;
+            message: string;
         };
         ListingImages: {
             id: string;
@@ -3939,6 +3966,7 @@ export interface components {
             maxMegabytes: number;
             /** Format: int64 */
             maxMegapixels: number;
+            aiDeclaration: boolean;
             items: components["schemas"]["ListingImage"][];
         };
         AppResponseListingHistory: {
@@ -5168,6 +5196,7 @@ export interface operations {
         parameters: {
             query?: {
                 kind?: string;
+                containsAiPerson?: boolean;
             };
             header?: never;
             path: {
@@ -5206,6 +5235,33 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    declareListingImageAiPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiPersonStatement"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

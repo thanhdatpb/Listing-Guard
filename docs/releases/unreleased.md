@@ -6,6 +6,14 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Disclosure of AI-generated people in images (Amazon US, unverified)
+
+- The image reader notes XMP `dc:subject`, `Iptc4xmpExt:DigitalSourceType` and the presence of a C2PA manifest from the raw bytes (no signature check, no pixel is judged).
+- The uploader can declare per image whether it shows an AI-generated person (`containsAiPerson` in `POST /api/v1/image-checks`; a toggle on the images screen of an Amazon listing). Migration `V90`.
+- Ruleset `amazon-2026-12e` adds `ai_person_tag_missing` (ERROR), `ai_media_check_people` and `ai_person_tag_unexpected` (WARNING). The source is unverified. Images are judged by it
+  (`listing-guard.ai-disclosure.ruleset`); the default listing ruleset is unchanged.
+- `/api/v1` additive: `ImageView.containsAiPerson`, `aiProvenance`, `aiDisclosure`; metadata `images[].containsAiPerson`. The compatibility report of ADR-022 has no breaking change.
+
 ## Baseline measurement for the trademark risk scorer (PHASE-1 step 5)
 
 `scripts/baseline-measure.py` ([docs](../baseline-measurement.md)) measures the current trademark ruleset with noise

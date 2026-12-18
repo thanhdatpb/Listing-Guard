@@ -13,6 +13,8 @@ import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Asset;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.AssetException;
+import com.thanhdatpb.listingguard.api.image.XmpImages;
+import com.thanhdatpb.listingguard.image.provenance.AiProvenanceReader;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -131,6 +133,24 @@ class ListingAssetsIntegrationTest extends AuditIntegrationBase {
         assets.add(admin, listing.id(), ListingAssets.Kind.DESIGN, picture(Color.BLUE));
         refused(AssetException.Reason.TOO_MANY, () -> assets.add(admin, listing.id(), ListingAssets.Kind.DESIGN, picture(Color.GREEN)));
         assertThat(assets.list(admin, listing.id())).extracting(Asset::position).containsExactly(0, 1);
+    }
+
+    @Test
+    void theStoredAndExportedPictureKeepsItsBytesAndItsXmpKeywords() throws IOException {
+        Team team = team();
+        Listing listing = aListing(team, "AS-8");
+        Actor admin = access.actor(team.admin()).orElseThrow();
+        byte[] tagged = XmpImages.jpeg(10, null, "contains-synthetic-performer");
+        Asset kept = assets.add(admin, listing.id(), ListingAssets.Kind.MOCKUP, tagged, true);
+        assertThat(assets.read(admin, listing.id(), kept.id()).orElseThrow().bytes()).isEqualTo(tagged);
+        Path out = Files.createTempDirectory("lg-assets-xmp").resolve("export");
+
+        WorkspaceDataCommandsAccess.export(jdbc, clients, mapper, transactions, team.client(), out, assetStore);
+
+        byte[] exported = Files.readAllBytes(out.resolve("assets/" + kept.id() + ".jpg"));
+        assertThat(exported).isEqualTo(tagged);
+        assertThat(AiProvenanceReader.read(exported).subjects()).containsExactly("contains-synthetic-performer");
+        assertThat(Files.readString(out.resolve("assets.json"))).contains("contains_ai_person");
     }
 
     @Test

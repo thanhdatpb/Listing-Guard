@@ -39,13 +39,14 @@ public class AssetConfig {
     @Bean
     @ConditionalOnBooleanProperty("listing-guard.workspace.assets.enabled")
     ListingAssets listingAssets(AssetProperties properties, ObjectProvider<AssetStore> store, ObjectProvider<WorkspaceAccess> access, JdbcTemplate jdbc,
-                                TransactionTemplate transactions, Clock clock) {
+                                TransactionTemplate transactions, Clock clock,
+                                com.thanhdatpb.listingguard.api.aidisclosure.AiDisclosure disclosure) {
         AssetStore configured = store.getIfAvailable();
         WorkspaceAccess workspace = access.getIfAvailable();
         if (workspace == null || configured == null) {
             throw new IllegalStateException("listing-guard.workspace.assets.enabled needs the listing workspace and the Console "
                     + "(listing-guard.workspace.enabled) and a folder (listing-guard.workspace.assets.directory).");
         }
-        return new ListingAssets(properties, configured, workspace, jdbc, transactions, clock);
+        return new ListingAssets(properties, configured, workspace, jdbc, transactions, clock, disclosure);
     }
 }

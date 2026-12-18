@@ -17,12 +17,19 @@ public final class ListingImagesView {
      * pictures a listing keeps and the two limits are the largest file and picture the server accepts.
      */
     @Schema(name = "ListingImages")
-    public record Images(String id, String sku, boolean canEdit, boolean canAdd, int max, long maxMegabytes, long maxMegapixels, List<Image> items) {
+    public record Images(String id, String sku, boolean canEdit, boolean canAdd, int max, long maxMegabytes, long maxMegapixels, boolean aiDeclaration,
+                         List<Image> items) {
     }
 
     /** A picture: its kind ({@code MOCKUP} or {@code DESIGN}) and the word for it, the type found in its bytes, its size in pixels and in kilobytes. */
     @Schema(name = "ListingImage")
-    public record Image(String id, String kind, String kindLabel, String mime, int width, int height, long kilobytes) {
+    public record Image(String id, String kind, String kindLabel, String mime, int width, int height, long kilobytes,
+                        @Schema(nullable = true) Boolean containsAiPerson, @Schema(nullable = true) ImageAiFinding aiFinding) {
+    }
+
+    /** What the AI-person disclosure says about a picture: {@code level} is ERROR or WARNING, {@code reason} a stable code. */
+    @Schema(name = "ListingImageAiFinding")
+    public record ImageAiFinding(String reason, String level, String levelLabel, String message) {
     }
 
     /** What an upload or a removal did: {@code DONE} or {@code REJECTED}, and {@code notice} says it in words. */

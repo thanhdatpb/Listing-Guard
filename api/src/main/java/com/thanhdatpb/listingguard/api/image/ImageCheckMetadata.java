@@ -43,7 +43,10 @@ public record ImageCheckMetadata(
                     + "Absent means UNKNOWN. A CUSTOMER_CONTENT image gets a warning to check it by hand for third-party "
                     + "logos or marks; the checker does not look at pixels for that.",
                     allowableValues = {"SELLER", "CUSTOMER_CONTENT", "UNKNOWN"}, nullable = true)
-            String source) {
+            String source,
+            @Schema(description = "Amazon US: whether the image shows an AI-generated person, as the uploader declares it. Absent means not declared.",
+                    nullable = true)
+            Boolean containsAiPerson) {
 
         ImageRole parsedRole(int index) {
             if (role == null) {
@@ -102,11 +105,11 @@ public record ImageCheckMetadata(
     List<Parsed> parsedImages() {
         List<Parsed> parsed = new ArrayList<>();
         for (int i = 0; i < images.size(); i++) {
-            parsed.add(new Parsed(images.get(i).parsedRole(i), images.get(i).parsedSource(i)));
+            parsed.add(new Parsed(images.get(i).parsedRole(i), images.get(i).parsedSource(i), images.get(i).containsAiPerson()));
         }
         return parsed;
     }
 
-    record Parsed(ImageRole role, ImageSource source) {
+    record Parsed(ImageRole role, ImageSource source, Boolean containsAiPerson) {
     }
 }

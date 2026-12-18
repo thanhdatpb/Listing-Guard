@@ -36,7 +36,7 @@ class InputSchemaImageDocTest {
 
     private static List<String> documentedFields() throws IOException {
         List<String> fields = new ArrayList<>();
-        Matcher row = Pattern.compile("^\\| `([a-z_]+)` \\|", Pattern.MULTILINE).matcher(section());
+        Matcher row = Pattern.compile("^\\| `([a-zA-Z_]+)` \\|", Pattern.MULTILINE).matcher(section());
         while (row.find()) {
             fields.add(row.group(1));
         }

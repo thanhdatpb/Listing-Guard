@@ -1,8 +1,10 @@
 package com.thanhdatpb.listingguard.api.app.listings;
 
+import com.thanhdatpb.listingguard.api.aidisclosure.AiDisclosure;
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Image;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ImageAiFinding;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ImageAnswer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
@@ -42,9 +44,11 @@ public class ListingImagesScreen {
     private final ObjectProvider<AssetProperties> properties;
     private final WorkspaceAccess access;
     private final ConsoleMessages messages;
+    private final AiDisclosure disclosure;
 
     ListingImagesScreen(ListingPageScreen pages, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties, WorkspaceAccess access,
-                        ConsoleMessages messages) {
+                        ConsoleMessages messages, AiDisclosure disclosure) {
+        this.disclosure = disclosure;
         this.pages = pages;
         this.assets = assets;
         this.properties = properties;
@@ -89,9 +93,38 @@ public class ListingImagesScreen {
         List<Asset> kept = service.list(actor, listing.id());
         int max = properties.getObject().maxPerListing();
         boolean edit = canEdit(actor, listing);
-        return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(),
+        // the disclosure is a rule of Amazon US: other marketplaces are neither asked nor judged
+        boolean amazon = found.get().account().marketplace().name().equals("AMAZON");
+        return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon,
                 kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
-                        asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024))).toList()));
+                        asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
+                        amazon ? aiFinding(asset) : null)).toList()));
+    }
+
+    private ImageAiFinding aiFinding(Asset asset) {
+        if (asset.facts() == null) {
+            return null;
+        }
+        return disclosure.judge(asset.containsAiPerson(), asset.facts()).map(result -> new ImageAiFinding(result.reason(), result.severity(),
+                messages.get("bulk.level." + result.severity().toLowerCase(Locale.ROOT)), messages.get("ai.disclosure." + result.reason()))).orElse(null);
+    }
+
+    /** Keeps the statement about an AI-generated person in one picture; null takes it back. */
+    public Optional<ImageAnswer> declare(Viewer viewer, UUID id, UUID assetId, Boolean containsAiPerson) {
+        ListingAssets service = service();
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!canEdit(found.get().actor(), found.get().listing())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        try {
+            service.declare(found.get().actor(), found.get().listing().id(), assetId, containsAiPerson);
+        } catch (AssetException e) {
+            throw new ResponseStatusException(e.reason() == AssetException.Reason.FORBIDDEN ? HttpStatus.FORBIDDEN : HttpStatus.NOT_FOUND);
+        }
+        return Optional.of(new ImageAnswer("DONE", messages.get("workspace.asset.ai.saved")));
     }
 
     /** The bytes of one picture of a listing the person sees; empty when there is no such picture. */
@@ -108,7 +141,7 @@ public class ListingImagesScreen {
      * Keeps a picture with the listing. {@code size} is the size the request says, asked before the bytes are read into memory; {@code bytes} is null when the
      * file could not be read.
      */
-    public Optional<ImageAnswer> add(Viewer viewer, UUID id, String kind, long size, byte[] bytes) {
+    public Optional<ImageAnswer> add(Viewer viewer, UUID id, String kind, long size, byte[] bytes, Boolean containsAiPerson) {
         ListingAssets service = service();
         Optional<Found> found = pages.find(viewer, id);
         if (found.isEmpty()) {
@@ -131,7 +164,7 @@ public class ListingImagesScreen {
             return Optional.of(refused("too-large"));
         }
         try {
-            service.add(actor, found.get().listing().id(), chosen, bytes);
+            service.add(actor, found.get().listing().id(), chosen, bytes, containsAiPerson);
         } catch (AssetException e) {
             return Optional.of(switch (e.reason()) {
                 case NOT_FOUND -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);

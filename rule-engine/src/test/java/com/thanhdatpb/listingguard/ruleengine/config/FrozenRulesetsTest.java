@@ -180,4 +180,12 @@ class FrozenRulesetsTest {
             assertThat(current.rule(id)).as("rule %s is unchanged", id).isEqualTo(old.rule(id));
         }
     }
+
+    @Test
+    void amazon202612eIsUnchanged() {
+        RulesetConfig config = RulesetLoader.loadClasspath("rulesets/amazon-2026-12e.yaml");
+
+        assertThat(config.version()).isEqualTo("amazon-2026-12e");
+        assertThat(config.contentHash()).isEqualTo("18b7439027046c3d496af07d987afb5cd472124ede6315e520474b3e93ee34a8");
+    }
 }

@@ -348,8 +348,9 @@ Each entry of `images` has these fields:
 |---|---|---|
 | `role` | string | `MAIN` or `ADDITIONAL`. Required: the checker does not guess which image is the main one. |
 | `source` | string | Optional: `SELLER`, `CUSTOMER_CONTENT` or `UNKNOWN`; absent means `UNKNOWN`. It is only your declaration about where the image came from; nothing can verify it. A `CUSTOMER_CONTENT` image gets a warning to check it by hand for third-party logos or marks. |
+| `containsAiPerson` | boolean | Optional: whether the image shows an AI-generated person, as you declare it; absent means not declared. For `AMAZON` the answer of the image carries `aiDisclosure` (ruleset `amazon-2026-12e`, source unverified). Nothing is judged from pixels. |
 
-The role, the source, the profile, the marketplace and the bytes of every image, in order, make up the cache identity: changing
+The role, the source, a `containsAiPerson` statement, the profile, the marketplace and the bytes of every image, in order, make up the cache identity: changing
 any of them is a new check, while an omitted `source` and an explicit `UNKNOWN` are the same input.
 
 The thresholds (sizes, aspect ratio, number of images, background, occupancy, sharpness) are in the versioned rulesets

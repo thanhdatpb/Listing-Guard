@@ -32,6 +32,7 @@ public final class AmazonRules {
                 new CustomizationFreeTextSensitiveRule(),
                 new CategoryNotCoveredRule()));
         rules.addAll(ContentRules.all());
+        rules.addAll(AiPersonDisclosure.rules());
         return List.copyOf(rules);
     }
 }

@@ -276,7 +276,8 @@
       "additionalProperties": false,
       "properties": {
         "role": {"type": "string", "enum": ["MAIN", "ADDITIONAL"]},
-        "source": {"type": ["string", "null"], "enum": ["SELLER", "CUSTOMER_CONTENT", "UNKNOWN", null], "description": "Optional; absent or null means UNKNOWN. Only a declaration; nothing verifies it."}
+        "source": {"type": ["string", "null"], "enum": ["SELLER", "CUSTOMER_CONTENT", "UNKNOWN", null], "description": "Optional; absent or null means UNKNOWN. Only a declaration; nothing verifies it."},
+        "containsAiPerson": {"type": ["boolean", "null"], "description": "Optional: whether the image shows an AI-generated person; absent or null means not declared."}
       }
     }
   }

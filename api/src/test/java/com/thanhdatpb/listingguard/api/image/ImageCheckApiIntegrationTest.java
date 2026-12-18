@@ -95,6 +95,31 @@ class ImageCheckApiIntegrationTest {
     // ---- results ---------------------------------------------------------------------------------------------------
 
     @Test
+    void anAmazonCheckReadsTheMetadataAndJudgesTheUploadersStatement() throws Exception {
+        List<Part> parts = List.of(main(XmpImages.jpeg(1, "trainedAlgorithmicMedia")));
+
+        JsonNode unstated = ok(KEY_1, request("AMAZON", parts)).get("images").get(0);
+        assertThat(unstated.has("containsAiPerson")).isFalse();
+        assertThat(unstated.get("aiProvenance").get("digitalSourceType").asText()).isEqualTo("trainedAlgorithmicMedia");
+        assertThat(unstated.get("aiProvenance").get("keywordPresent").asBoolean()).isFalse();
+        assertThat(unstated.get("aiDisclosure").get("reason").asText()).isEqualTo("ai_media_check_people");
+        assertThat(unstated.get("aiDisclosure").get("severity").asText()).isEqualTo("WARNING");
+
+        String declared = metadata("AMAZON", null, parts).replace("\"role\":\"MAIN\"", "\"role\":\"MAIN\",\"containsAiPerson\":true");
+        JsonNode stated = ok(KEY_1, requestWith(declared, parts));
+        assertThat(stated.get("cached").asBoolean()).isFalse();
+        JsonNode image = stated.get("images").get(0);
+        assertThat(image.get("containsAiPerson").asBoolean()).isTrue();
+        assertThat(image.get("aiDisclosure").get("reason").asText()).isEqualTo("ai_person_tag_missing");
+        assertThat(image.get("aiDisclosure").get("severity").asText()).isEqualTo("ERROR");
+        assertThat(image.get("aiDisclosure").get("sourceStatus").asText()).isEqualTo("unverified");
+        assertThat(read(KEY_1, stated.get("checkId").asText()).get("images")).isEqualTo(stated.get("images"));
+
+        JsonNode etsy = ok(KEY_1, request("ETSY", parts)).get("images").get(0);
+        assertThat(etsy.has("aiDisclosure")).isFalse();
+    }
+
+    @Test
     void aCleanSetIsCompleteAndReadyAndTheSameRequestAgainIsTheStoredResult() throws Exception {
         List<Part> parts = List.of(main(fresh("PNG")), additional(fresh("JPEG")));
 
