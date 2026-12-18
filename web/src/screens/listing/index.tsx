@@ -10,6 +10,7 @@ import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
+import { EditorHead } from './head';
 import ReviewPanelView from './review';
 import { neighbours } from './neighbours';
 import { Columns, Delete, Operations, Owner, Status, Stop } from './tools';
@@ -79,7 +80,7 @@ function Findings({ findings, columns, goTo, draft, t }: {
         <span className="listing-chip" data-severity={finding.severity}>{finding.level}</span> {finding.message}
         {finding.mark && <> <q>{finding.mark}</q></>}
         {finding.suggestion && <span className="listing-suggestion">{fill(t('app.listing.findings.suggestion'), finding.suggestion)}</span>}
-        <span className="files-note"> {finding.source}</span>
+        <span className="files-note" title={finding.rule}> {finding.source}</span>
         {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '', finding.start ?? null, finding.end ?? null)}>
           {fill(t('app.listing.findings.goto'), label(group.column) ?? group.column)}</button></>}
       </li>)}</ul>
@@ -351,72 +352,38 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const wideColumn = wide ? page.columns.find(column => column.key === wide.column) : undefined;
   const wideStored = wideRow && wideColumn ? wideRow.cells[page.columns.indexOf(wideColumn)].value : '';
 
-  return <div className="files listing" aria-busy={view.isFetching}>
-    {back}
-    <header className="listing-head">
-      <h1>{page.sku}</h1>
-      <p>{page.title}</p>
-      <p className="files-note">{[header.account, header.marketplace, header.project, header.brand].filter(Boolean).join(' · ')}</p>
-      <p className="files-note">
-        <span className="listing-chip">{header.status.label}</span> <Risk risk={page.risk} />
-        {' · '}{header.owner ? fill(t('app.listing.owner'), header.owner) : t('app.listing.owner.none')}
-        {' · '}{fill(t('app.listing.updated'), header.updatedLabel)}{header.lastChange && <> · {header.lastChange}</>}
-      </p>
-      {page.head.pending > 0 && <p className="files-note">{fill(t('app.listing.pending'), page.head.pending)} <Link to={page.links.changes.replace(/^\/app/, '')}>{t('app.listing.pending.open')}</Link></p>}
-      <div className="files-actions">
-        {page.can.add && <Link className={button} to={'/listings/' + page.id + '/add-children'}>{t('app.listing.children.open')}</Link>}
-        {page.can.customize && <Link className={button} to={'/listings/' + page.id + '/customize'}>{t('app.listing.customize.open')}</Link>}
-        <Link className={button} to={'/listings/' + page.id + '/history'}>{t('app.listing.history.open')}</Link>
-        {page.can.images && <Link className={button} to={'/listings/' + page.id + '/images'}>{t('app.listing.images.open')}</Link>}
-        {page.can.export && <a className={button} href={page.links.export + '?member=' + page.id}>{t('app.listing.export')}</a>}
-        <Link className={button} to={'/listings/clone?ids=' + page.id + (page.kind === 'SET' ? '&family=1' : '')}>{t('app.listing.clone.open')}</Link>
-      </div>
-    </header>
+  return <div className="files listing editor" aria-busy={view.isFetching}>
+    <EditorHead t={t} id={page.id} page={page} tab="content"
+      actions={canEdit ? <div className="page-actions" role="group" aria-label={t('app.listing.edit.bar')}>
+        <span className={dirty ? 'text-warning' : 'text-success'}>{dirty ? fill(t('app.listing.edit.dirty'), dirtyRows.length) : fill(t('app.listing.saved'), header.updatedLabel)}</span>
+        {dirty && page.can.check && <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(body())}>
+          {check.isPending ? t('app.listing.edit.checking') : t('app.listing.edit.check')}</button>}
+        {dirty && <button type="button" className="btn btn-quiet" disabled={save.isPending} onClick={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); }}>
+          {t('app.listing.edit.discard')}</button>}
+        <button type="button" className="primary" data-primary="true" disabled={!dirty || save.isPending} onClick={saveNow}>
+          {save.isPending ? t('app.listing.edit.saving') : t('app.listing.edit.save')}</button>
+      </div> : <span className="files-note">{fill(t('app.listing.updated'), header.updatedLabel)}</span>}
+      more={<>
+        {page.can.add && <Link className="btn btn-small btn-quiet" to={'/listings/' + page.id + '/add-children'}>{t('app.listing.children.open')}</Link>}
+        {page.can.customize && <Link className="btn btn-small btn-quiet" to={'/listings/' + page.id + '/customize'}>{t('app.listing.customize.open')}</Link>}
+        {page.can.export && <a className="btn btn-small btn-quiet" href={page.links.export + '?member=' + page.id}>{t('app.listing.export')}</a>}
+        <Link className="btn btn-small btn-quiet" to={'/listings/clone?ids=' + page.id + (page.kind === 'SET' ? '&family=1' : '')}>{t('app.listing.clone.open')}</Link>
+      </>} />
+    {page.gate.active && page.gate.lines.length > 0 && <div className="editor-band">
+      <p>{fill(t('app.listing.gate'), page.gate.lines.length)}</p>
+      <ul>{page.gate.lines.map(line => <li key={line.id}>{line.sku}: {line.reasons.join(', ')}{line.opened && <> · {t('app.listing.gate.opened')}</>}</li>)}</ul>
+    </div>}
 
-    {canEdit ? <div className="listing-bar" role="group" aria-label={t('app.listing.edit.bar')}>
-      <button type="button" className={button} data-primary="true" disabled={!dirty || save.isPending} onClick={saveNow}>
-        {save.isPending ? t('app.listing.edit.saving') : t('app.listing.edit.save')}</button>
-      {page.can.check && <button type="button" className={button} disabled={!dirty || check.isPending} onClick={() => check.mutate(body())}>
-        {check.isPending ? t('app.listing.edit.checking') : t('app.listing.edit.check')}</button>}
-      <button type="button" className={button} disabled={!dirty || save.isPending} onClick={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); }}>
-        {t('app.listing.edit.discard')}</button>
-      <span className="files-note">{dirty ? fill(t('app.listing.edit.dirty'), dirtyRows.length) : t('app.listing.edit.keys')}</span>
-    </div> : <p className="files-note">{t('app.listing.edit.readonly')}</p>}
+    <div className="editor-cols">
+    <div className="editor-main">
+    {!canEdit && <p className="files-note">{t('app.listing.edit.readonly')}</p>}
+    {page.head.pending > 0 && <p className="files-note">{fill(t('app.listing.pending'), page.head.pending)} <Link to={page.links.changes.replace(/^\/app/, '')}>{t('app.listing.pending.open')}</Link></p>}
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
     {conflict && <Conflict rows={conflict} t={t}
       onTake={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); void refresh(); }}
       onKeep={() => { setConflict(null); setSaid(null); void refresh(); }} />}
 
-    {(page.can.status || (page.can.owner && page.owners.length > 0)) && <div className="listing-tools">
-      {page.can.status && <Status page={page} busy={status.isPending} dirty={dirty} t={t} onMove={move => status.mutate(move)} />}
-      {page.can.owner && page.owners.length > 0 && <Owner key={page.header.ownerId ?? ''} page={page} busy={owner.isPending} t={t} onSave={person => owner.mutate(person)} />}
-    </div>}
-    <ReviewPanelView id={page.id} csrf={csrf} t={t} onChanged={() => { void refresh(); }} />
-    {single && page.can.delete && <Delete busy={remove.isPending} dirty={dirty} t={t} onDelete={() => remove.mutate()} />}
-    {!single && page.choices.length > 0 && <Columns key={page.choices.map(choice => choice.shown ? choice.key : '').join('|')} page={page} busy={columns.isPending} t={t}
-      onSave={keys => columns.mutate(keys)} />}
-    {!single && page.can.stop && <Stop count={picked.length} busy={stop.isPending} dirty={dirty} t={t} onStop={to => stop.mutate(to)} />}
-    {!single && canEdit && page.rows.length > 1 && <Operations page={page} busy={operate.isPending} preview={preview} t={t}
-      onPreview={what => operate.mutate(what)} onApply={putInGrid} onCancel={() => setPreview(null)} />}
-
-    {page.gate.active && page.gate.lines.length > 0 && <div className="files-warn">
-      <p>{fill(t('app.listing.gate'), page.gate.lines.length)}</p>
-      <ul>{page.gate.lines.map(line => <li key={line.id}>{line.sku}: {line.reasons.join(', ')}{line.opened && <> · {t('app.listing.gate.opened')}</>}</li>)}</ul>
-    </div>}
     {header.divergent && <p className="files-warn">{t('app.listing.divergent')}</p>}
-    {!single && <p className="files-note">{fill(t('app.listing.head'), counts.children, counts.ok, counts.watch, counts.fix, counts.unchecked)}</p>}
-
-    {page.rules.length > 0 && <section className="files-card" aria-label={t('app.listing.rules')}>
-      <h2>{t('app.listing.rules')}</h2>
-      <ul className="listing-rules">{page.rules.map(line => <li key={line.id}>
-        <button type="button" className="listing-rule" aria-pressed={rule === line.id} data-severity={line.severity}
-          onClick={() => setRule(rule === line.id ? '' : line.id)}>
-          <span className="listing-chip" data-severity={line.severity}>{line.levelLabel}</span> {line.message}
-          {!single && <span className="files-note"> {fill(t('app.listing.rules.rows'), line.rows)}</span>}
-        </button>
-      </li>)}</ul>
-      {rule && <button type="button" className={button} onClick={() => setRule('')}>{t('app.listing.rules.all')}</button>}
-    </section>}
 
     {single && only ? <section className="files-card" aria-label={t('app.listing.fields')}>
       <h2>{t('app.listing.fields')}</h2>
@@ -435,6 +402,10 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         </div>;
       })}</dl>
     </section> : <div className="files-card listing-grid">
+      <div>
+        <h2>{t('app.listing.variants.title')} <span className="tab-count">{counts.children}</span></h2>
+        <p className="files-note">{fill(t('app.listing.head'), counts.children, counts.ok, counts.watch, counts.fix, counts.unchecked)}</p>
+      </div>
       <div className="files-scroll" tabIndex={0} role="region" aria-label={t('app.listing.grid')}>
         <table>
           <thead><tr><th scope="col">{t('app.listing.col.row')}</th>
@@ -467,6 +438,17 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
       {rows.length === 0 && <p className="files-note">{t('app.listing.grid.empty')}</p>}
     </div>}
 
+    {(page.can.status || (page.can.owner && page.owners.length > 0)) && <div className="listing-tools">
+      {page.can.status && <Status page={page} busy={status.isPending} dirty={dirty} t={t} onMove={move => status.mutate(move)} />}
+      {page.can.owner && page.owners.length > 0 && <Owner key={page.header.ownerId ?? ''} page={page} busy={owner.isPending} t={t} onSave={person => owner.mutate(person)} />}
+    </div>}
+    {single && page.can.delete && <Delete busy={remove.isPending} dirty={dirty} t={t} onDelete={() => remove.mutate()} />}
+    {!single && page.choices.length > 0 && <Columns key={page.choices.map(choice => choice.shown ? choice.key : '').join('|')} page={page} busy={columns.isPending} t={t}
+      onSave={keys => columns.mutate(keys)} />}
+    {!single && page.can.stop && <Stop count={picked.length} busy={stop.isPending} dirty={dirty} t={t} onStop={to => stop.mutate(to)} />}
+    {!single && canEdit && page.rows.length > 1 && <Operations page={page} busy={operate.isPending} preview={preview} t={t}
+      onPreview={what => operate.mutate(what)} onApply={putInGrid} onCancel={() => setPreview(null)} />}
+
     {wide && wideRow && wideColumn && editor && <aside className="listing-wide" aria-label={fill(t('app.listing.edit.expanded'), wideColumn.label, wideRow.sku)}
       onKeyDown={event => { if (event.key === 'Escape') setWide(null); }}>
       <h2>{fill(t('app.listing.edit.expanded'), wideColumn.label, wideRow.sku)}</h2>
@@ -477,6 +459,20 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
 
     {single && page.marketplace && only && <Market key={only.version} market={page.marketplace} editable={canEdit} busy={market.isPending} t={t}
       onSave={value => market.mutate(value)} />}
+
+    </div>
+    <aside className="editor-side" aria-label={t('app.listing.check.title')}>
+      <h2 className="editor-side-title">{t('app.listing.check.title')} <span className="tab-count">{page.rules.length}</span></h2>
+    {page.rules.length > 0 && <section className="editor-findings" aria-label={t('app.listing.rules')}>
+      <ul className="listing-rules">{page.rules.map(line => <li key={line.id}>
+        <button type="button" className="listing-rule" aria-pressed={rule === line.id} data-severity={line.severity}
+          title={line.id} onClick={() => setRule(rule === line.id ? '' : line.id)}>
+          <span className="listing-chip" data-severity={line.severity}>{line.levelLabel}</span> {line.message}
+          {!single && <span className="files-note"> {fill(t('app.listing.rules.rows'), line.rows)}</span>}
+        </button>
+      </li>)}</ul>
+      {rule && <button type="button" className={button} onClick={() => setRule('')}>{t('app.listing.rules.all')}</button>}
+    </section>}
 
     {shown.map((rowId, index) => {
       const row = page.rows.find(line => line.id === rowId);
@@ -493,5 +489,9 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
           onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}
       </section>;
     })}
+    <ReviewPanelView id={page.id} csrf={csrf} t={t} onChanged={() => { void refresh(); }} />
+      {canEdit && <p className="files-note editor-keys">{t('app.listing.edit.keys')}</p>}
+    </aside>
+    </div>
   </div>;
 }

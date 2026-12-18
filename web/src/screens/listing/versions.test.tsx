@@ -149,7 +149,7 @@ it('sends the chosen file to the server and reads the list again', async () => {
     items = [...items, image('a2', 'MOCKUP')];
     return json({ outcome: 'DONE', notice: 'The image was added.' });
   });
-  await screen.findByRole('table');
+  await screen.findByRole('list', { name: 'app.images.caption' });
   const file = new File([new Uint8Array([137, 80, 78, 71])], 'mine.png', { type: 'image/png' });
   fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
@@ -165,7 +165,7 @@ it('sends the chosen file to the server and reads the list again', async () => {
 it('asks for a file before it sends anything, and says what the server refused', async () => {
   const { fetcher, container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', (path, init) => init?.method === 'POST'
     ? json({ outcome: 'REJECTED', notice: 'Only a readable PNG or JPEG is accepted.' }) : json(images()));
-  await screen.findByRole('table');
+  await screen.findByRole('list', { name: 'app.images.caption' });
   fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
   expect((await screen.findByRole('alert')).textContent).toBe('app.images.pick');
   expect(posted(fetcher, '/images')).toBeUndefined();
@@ -186,8 +186,9 @@ it('removes a picture only after a second click', async () => {
 
 it('offers neither the upload nor the removal to a person who may only look, and says when the listing is full', async () => {
   show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ canEdit: false, canAdd: false })));
-  await screen.findByRole('table');
+  await screen.findByRole('list', { name: 'app.images.caption' });
   expect(screen.queryByRole('button', { name: 'app.images.upload.submit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'app.images.upload.open' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'app.images.delete.aria' })).toBeNull();
   expect(screen.getByText('app.images.readonly')).toBeDefined();
   cleanup();

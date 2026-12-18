@@ -84,7 +84,17 @@ for (const screen of screens) {
       await page.waitForLoadState('networkidle');
       if (process.env.LG_V3_SHOTS) await page.screenshot({ path: `${shots}${screen.shot}-${size.width}.png`, fullPage: true });
 
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'horizontal overflow').toBeLessThanOrEqual(size.width);
+      // the elements that stick out, to name the cause of a failure; what scrolls inside its own box is not one
+      const outside = await page.evaluate(width => [...document.querySelectorAll('body *')]
+        .filter(element => {
+          if (element.getBoundingClientRect().right <= width + 0.5) return false;
+          for (let box = element.parentElement; box && box !== document.body; box = box.parentElement) {
+            if (getComputedStyle(box).overflowX !== 'visible') return false;
+          }
+          return true;
+        })
+        .map(element => `${element.tagName.toLowerCase()}.${element.className} ${Math.round(element.getBoundingClientRect().right)}`).slice(0, 8), size.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'horizontal overflow: ' + outside.join(', ')).toBeLessThanOrEqual(size.width);
       // one row: every item of a row of tabs, of the main menu and (on a wide screen it is a column) of the settings menu starts at the same height
       const rows = '[role="tablist"], .nav, .tabs' + (size.width >= 900 ? '' : ', .side-menu');
       const wrapped = await page.evaluate(selector => [...document.querySelectorAll(selector)]
