@@ -109,7 +109,7 @@ export function IndexTable(props: IndexTableProps) {
           <div className="flex flex-wrap items-center gap-3">{props.footer}</div>
           <p className="m-0 font-mono">{text.keys ?? 'J ↓ · K ↑ · Enter ↵ · X ✓'}</p>
         </div>}
-        {page.count > 1 && <div className="table-foot justify-start">
+        {page.count > 1 && <div className="table-foot table-pages">
           {page.index > 0 && <ActionButton action={{ label: text.previous, run: () => page.onChange(page.index - 1) }} />}
           <span>{page.index + 1} / {page.count}</span>
           {page.index + 1 < page.count && <ActionButton action={{ label: text.next, run: () => page.onChange(page.index + 1) }} />}

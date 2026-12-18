@@ -126,6 +126,17 @@ kbd { font: 12px var(--font-mono); padding: 2px 4px; background: var(--surface-1
   .index-table .table-action { text-align: end; padding-inline-end: var(--space-6); white-space: nowrap; }
 }
 .table-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-6); border-top: 1px solid var(--border); color: var(--ink-muted); }
+/* unlayered rules beat the utility classes, so a foot that starts at the left says so with a class of its own */
+.table-pages { justify-content: flex-start; }
+
+/* a plain table inside a panel: a grey head, a hairline between the rows */
+.data-table { width: 100%; border-collapse: collapse; text-align: left; }
+.data-table thead { background: var(--surface-0); border-block: 1px solid var(--border); }
+.data-table :is(th, td) { padding: 10px 12px; vertical-align: top; }
+.data-table thead th { padding-block: 8px; font-size: 13px; color: var(--ink-muted); }
+.data-table tbody th { font-weight: 400; }
+.data-table tr > :first-child { padding-inline-start: var(--space-6); }
+.data-table tbody tr + tr { border-top: 1px solid var(--border); }
 
 .strip { padding: var(--space-3) var(--space-6); background: var(--surface-1); border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--surface-1)); border-radius: var(--radius-lg); }
 .strip p { margin: 0; flex: 1 1 16rem; }
