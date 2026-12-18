@@ -58,3 +58,10 @@ it('says so to a person who leads no project', async () => {
   show(404, null);
   expect(await screen.findByText('app.overview.none')).toBeDefined();
 });
+
+it('keeps partial coverage visible and separates portfolio from project workload', async () => {
+  const { container } = show(200, { ...view, partial: 'Coverage is incomplete' });
+  expect((await screen.findByText('Coverage is incomplete')).getAttribute('role')).toBe('status');
+  expect(container.querySelector('.overview-portfolio .overview-trademark')).not.toBeNull();
+  expect(container.querySelector('.overview-portfolio .overview-card-grid article')).not.toBeNull();
+});

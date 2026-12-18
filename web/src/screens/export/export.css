@@ -1,0 +1,10 @@
+.export-workspace { align-content: start; }
+.export-workspace > h1 { font-size: clamp(1.75rem, 3vw, 2.5rem); }
+.export-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.export-summary > div { min-width: 0; background: var(--surface-1); }
+.export-held { border-color: var(--danger); background: var(--danger-subtle); }
+.export-held table { background: var(--surface-1); border-radius: var(--radius-md); }
+.export-held a { text-decoration: underline; }
+.export-options { border-color: var(--brand); }
+.export-options .files-actions { justify-content: flex-end; }
+@media (max-width: 590px) { .export-workspace .files-tab { min-height: 44px; } .export-options .files-actions > * { width: 100%; } }

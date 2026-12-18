@@ -10,6 +10,7 @@ import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import { download, ExportTabs, Radios } from './parts';
 import '../files.css';
+import './export.css';
 
 type Choice = Partial<ExportChoice>;
 
@@ -20,7 +21,7 @@ function Plan({ plan, escapeShown, busy, change, run, t }: {
   return <>
     {plan.notices.map(notice => <p className="files-note" key={notice}>{notice}</p>)}
     {plan.problems.length > 0 && <div className="files-warn" role="alert">{plan.problems.map(problem => <p className="m-0" key={problem}>{problem}</p>)}</div>}
-    <dl className="files-counts">{plan.counts.map(count => <div key={count.label}><dt>{count.label}</dt><dd>{count.value}</dd></div>)}</dl>
+    <dl className="files-counts export-summary">{plan.counts.map(count => <div key={count.label}><dt>{count.label}</dt><dd>{count.value}</dd></div>)}</dl>
 
     {plan.groups.length > 0 && <section className="files-card">
       <h2>{t('app.export.groups')}</h2>
@@ -50,7 +51,7 @@ function Plan({ plan, escapeShown, busy, change, run, t }: {
       </table>
     </section>}
 
-    {plan.held.length > 0 && <section className="files-card">
+    {plan.held.length > 0 && <section className="files-card export-held">
       <h2>{t('app.export.heldrows')}</h2>
       {plan.heldTotal > plan.held.length && <p className="files-note">{fill(t('app.export.held.more'), plan.held.length, plan.heldTotal)}</p>}
       <table className="files-cards" aria-label={t('app.export.heldrows')}>
@@ -63,7 +64,7 @@ function Plan({ plan, escapeShown, busy, change, run, t }: {
       </table>
     </section>}
 
-    <section className="files-card">
+    <section className="files-card export-options">
       <h2>{t('app.export.options')}</h2>
       <div className="files-fields">
         <Radios legend={t('app.export.kind')} name="kind" options={plan.kinds} value={plan.kind} onChange={kind => change({ kind, templateId: undefined })} />
@@ -186,7 +187,7 @@ export default function Export({ t, csrf }: { t: Translate; csrf: string }) {
       <Link className="primary" data-primary="true" to="/listings">{t('app.export.listings.open')}</Link></section></>;
   }
 
-  return <div className="files" aria-busy={busy}>
+  return <div className="files export-workspace" aria-busy={busy}>
     <ExportTabs current="/export" sets={data.sets} t={t} />
     {title}
     <form className="files-card" onSubmit={event => { event.preventDefault(); look({ ...choice, account, status: data.status }); }}>
@@ -218,6 +219,7 @@ export default function Export({ t, csrf }: { t: Translate; csrf: string }) {
       </div>
     </form>
 
+    {busy && <p className="files-note" role="status">{t('app.web.loading')}</p>}
     {problem && <p className="files-error" role="alert">{problem}</p>}
     {notice && <p className="files-note" role="status">{notice}</p>}
     {preview.isPending && !plan && <Skeleton label={t('app.web.loading')} />}
