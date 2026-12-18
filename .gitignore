@@ -80,6 +80,8 @@ health-report/out/
 eval/backtest/input/*
 !eval/backtest/input/.gitkeep
 eval/backtest/out/
+trademark-scanner/src/test/resources/matching/conflicts.csv
+trademark-scanner/src/test/resources/matching/summary.md
 eval/listing/out/
 
 # Policy change monitor reports can contain short excerpts of copyrighted policy text.

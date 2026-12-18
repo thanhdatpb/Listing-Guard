@@ -29,6 +29,8 @@ class ConflictAuditContextTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.data = Path(self.temp.name)
+        self.output = self.data / "output"
+        self.output.mkdir()
         self.records = {}
         for name in JSON_FILES:
             self.records[name] = [json.loads(line) for line in (HERE / name).read_text(encoding="utf-8").splitlines()
@@ -46,10 +48,10 @@ class ConflictAuditContextTest(unittest.TestCase):
             writer = csv.DictWriter(destination, fieldnames=self.csv_fields)
             writer.writeheader()
             writer.writerows(self.records[CSV_FILE])
-        with patch.object(sys, "argv", ["audit", "--data-dir", str(self.data), "--out-dir", str(self.data)]):
+        with patch.object(sys, "argv", ["audit", "--data-dir", str(self.data), "--out-dir", str(self.output)]):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.exit_code = audit.main()
-        with (self.data / "conflicts.csv").open(encoding="utf-8", newline="") as report:
+        with (self.output / "conflicts.csv").open(encoding="utf-8", newline="") as report:
             return list(csv.DictReader(report))
 
     def row(self, record_id):
@@ -58,7 +60,7 @@ class ConflictAuditContextTest(unittest.TestCase):
     def test_reviewed_different_contexts_have_no_false_conflicts(self):
         self.assertEqual([], self.run_audit())
         self.assertEqual(0, self.exit_code)
-        self.assertIn("Verified context distinctions: 7", (self.data / "summary.md").read_text(encoding="utf-8"))
+        self.assertIn("Verified context distinctions: 7", (self.output / "summary.md").read_text(encoding="utf-8"))
 
     def test_same_context_label_disagreement_is_detected(self):
         self.row("PM-0244")["expected_level"] = audit.ON
