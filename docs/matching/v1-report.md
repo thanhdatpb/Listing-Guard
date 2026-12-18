@@ -249,6 +249,23 @@ The kept rule repaired `HARD-114`. An invented `Velmora` unit example checks bot
 cue escalation and a no-cue listing that stays acceptable. The broader trial's extra high-risk
 hits came with four new acceptable false positives and was narrowed before commitment.
 
+### B2 continuation — group 3 whole registered common phrases
+
+The shared register has no live status, Nice class, or goods text, so W3 cannot identify a
+live class-25 phrase from this input. The remaining high-risk rows in this category do have
+verified whole-phrase matches, often repeated across listing fields. The kept rule treats three
+or more exact catalog-phrase findings for one record as a strong merchandising-use signal at
+overall listing aggregation. DEAD records and non-catalog entity findings do not count. This
+does not assert that the phrase is registered or replace a class-25 evidence check.
+
+| Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Three exact whole-phrase catalog findings for one record | Kept | 220/339 (64.9%) | 46/301 (15.3%) | 40 | 24 | 4/60; 0/100 |
+
+The trial repaired `TM-0008`, `TM-0060`, `TM-0071`, `TM-0075`, `TM-0137`, `TM-0228`,
+`TM-0267`, `TM-0269`, `TM-0285`, and `TM-0353` without a new golden regression. An invented
+`Bloom With Joy` unit test checks one versus three whole-phrase findings.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.

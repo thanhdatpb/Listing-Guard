@@ -99,10 +99,17 @@ public final class Step5Scorer {
     }
 
     public Step5Level overallLevel(List<Step5Finding> findings) {
-        return findings.stream()
+        Step5Level level = findings.stream()
                 .map(finding -> Step5Level.valueOf(codeFor(finding.level())))
                 .min(Comparator.comparingInt(Enum::ordinal))
                 .orElse(Step5Level.OK);
+        Map<Integer, Long> phraseCounts = findings.stream()
+                .filter(finding -> finding.recordId() > 0 && finding.matchType() == MatchType.PHRASE
+                        && !"DEAD".equals(finding.status()))
+                .collect(java.util.stream.Collectors.groupingBy(Step5Finding::recordId,
+                        java.util.stream.Collectors.counting()));
+        return phraseCounts.values().stream().anyMatch(count -> count >= 3)
+                ? Step5Level.FIX_NOW : level;
     }
 
     private Step5Finding finding(IndexedMatch match, List<String> listingTokens, String productType) {
