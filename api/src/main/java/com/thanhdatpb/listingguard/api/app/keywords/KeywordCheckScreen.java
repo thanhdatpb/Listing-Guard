@@ -1,6 +1,16 @@
 package com.thanhdatpb.listingguard.api.app.keywords;
 
+import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Detail;
+import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Mark;
+import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Past;
+import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.PastPage;
+import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Reason;
+import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Use;
+import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
+import com.thanhdatpb.listingguard.api.console.ConsoleDates;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Context;
 import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Group;
 import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Line;
@@ -31,6 +41,10 @@ import com.thanhdatpb.listingguard.trademark.PhraseScreening.Verdict;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +54,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,7 +73,8 @@ public class KeywordCheckScreen {
     static final String BLOCK = "BLOCK";
     static final String REVIEW = "REVIEW";
     static final String CLEAR = "CLEAR";
-    static final List<String> GROUPS = List.of(BLOCK, REVIEW, CLEAR);
+    static final String UNCHECKED = "UNCHECKED";
+    static final List<String> GROUPS = List.of(BLOCK, REVIEW, CLEAR, UNCHECKED);
     private static final int INPUT_BYTES = 1024 * 1024;
     private static final int MAX_KEPT = 64;
     private static final List<String> MARKETPLACES = List.of("ETSY", "AMAZON");
@@ -92,12 +109,16 @@ public class KeywordCheckScreen {
     private final ConsoleMessages messages;
     private final Environment environment;
     private final JdbcTemplate jdbc;
+    private final PhraseCheckHistory history;
+    private final ObjectProvider<PhraseUsage> usage;
     /** The product type of each kept result, so a sheet gives the reasons the screen did. Bounded like the results. */
     private final Map<UUID, String> types = new LinkedHashMap<>();
 
     public KeywordCheckScreen(PhraseScreeningService service, PhraseScreeningProperties properties, TrademarkRulesets rulesets, PhraseConsoleResults results,
                               FindingFeedbackService feedback, TrademarkCatalogRuntime runtime, ConsoleMessages messages, Environment environment,
-                              JdbcTemplate jdbc) {
+                              JdbcTemplate jdbc, PhraseCheckHistory history, ObjectProvider<PhraseUsage> usage) {
+        this.history = history;
+        this.usage = usage;
         this.service = service;
         this.properties = properties;
         this.rulesets = rulesets;
@@ -188,8 +209,11 @@ public class KeywordCheckScreen {
             }
         }
         List<Group> groups = groups(viewer.locale(), stored, classes(type));
+        LocalDate source = sourceDate(response.catalogVersion());
+        history.record(viewer.clientId(), viewer.accountId(), market, response.catalogVersion(), source,
+                stored.rows().stream().map(row -> new PhraseCheckHistory.Entry(row.view().text(), level(groupOf(row)))).toList());
         var summary = response.summary();
-        return new Result(stored.id(), market, catalogDate(response.catalogVersion()), response.completeness() == Completeness.COMPLETE,
+        return new Result(stored.id(), market, date(source), response.completeness() == Completeness.COMPLETE,
                 messages.disclaimerNote(response.disclaimer()), new Summary(response.phrases().size(), summary.duplicates(), summary.dropped(), summary.fuzzySkipped()),
                 groups, "/app-api/check/keywords/" + stored.id() + "/sheet", "/app-api/check/keywords/" + stored.id() + "/report");
     }
@@ -243,44 +267,49 @@ public class KeywordCheckScreen {
         return classes == null ? Set.of() : new TreeSet<>(classes);
     }
 
-    private String catalogDate(String version) {
-        if (version == null) {
-            return null;
-        }
-        LocalDate date = jdbc.query("SELECT source_date FROM trademark_catalog_version WHERE version = ?", (rs, n) -> rs.getObject(1, LocalDate.class), version)
-                .stream().findFirst().orElse(null);
+    private LocalDate sourceDate(String version) {
+        return version == null ? null
+                : jdbc.query("SELECT source_date FROM trademark_catalog_version WHERE version = ?", (rs, n) -> rs.getObject(1, LocalDate.class), version)
+                        .stream().findFirst().orElse(null);
+    }
+
+    private String date(LocalDate date) {
         return date == null ? null : messages.date(date.atStartOfDay(messages.zone()).toInstant());
     }
 
     // ------------------------------------------------------------------ the groups
 
-    /** Which group a phrase is in: only a phrase checked in full and clear is usable. */
+    /** Which group a phrase is in: only a phrase checked in full and clear is "Ổn"; one with nothing found but not checked in full is "Chưa kiểm". */
     static String groupOf(PhraseConsoleResults.Row row) {
         var view = row.view();
         if (view.verdict() == Verdict.BLOCK) {
             return BLOCK;
         }
-        return view.verdict() == Verdict.CLEAR && view.completeness() == Completeness.COMPLETE ? CLEAR : REVIEW;
+        if (view.completeness() != Completeness.COMPLETE) {
+            return row.findings().isEmpty() ? UNCHECKED : REVIEW;
+        }
+        return view.verdict() == Verdict.CLEAR ? CLEAR : REVIEW;
     }
 
     private List<Group> groups(Locale locale, PhraseConsoleResults.Result result, Set<Integer> classes) {
         Map<String, List<Line>> lines = new LinkedHashMap<>();
         GROUPS.forEach(code -> lines.put(code, new ArrayList<>()));
-        for (PhraseConsoleResults.Row row : result.rows()) {
-            lines.get(groupOf(row)).add(line(locale, row, classes));
+        for (int i = 0; i < result.rows().size(); i++) {
+            PhraseConsoleResults.Row row = result.rows().get(i);
+            lines.get(groupOf(row)).add(line(locale, row, classes, i));
         }
         return GROUPS.stream().map(code -> new Group(code, messages.get(locale, "app.check.group." + code.toLowerCase(Locale.ROOT)), lines.get(code).size(),
                 lines.get(code))).toList();
     }
 
-    private Line line(Locale locale, PhraseConsoleResults.Row row, Set<Integer> classes) {
+    private Line line(Locale locale, PhraseConsoleResults.Row row, Set<Integer> classes, int index) {
         var view = row.view();
         boolean clear = groupOf(row).equals(CLEAR);
         if (clear) {
-            return new Line(view.text(), view.searchVolume(), null, null, null, null, false);
+            return new Line(view.text(), view.searchVolume(), null, null, null, null, false, index);
         }
         if (row.findings().isEmpty()) {
-            return new Line(view.text(), view.searchVolume(), null, messages.get(locale, "app.check.reason.unchecked"), null, null, true);
+            return new Line(view.text(), view.searchVolume(), null, messages.get(locale, "app.check.reason.unchecked"), null, null, true, index);
         }
         PhraseConsoleResults.Finding entry = row.findings().get(0);
         var finding = entry.view();
@@ -288,7 +317,7 @@ public class KeywordCheckScreen {
         String match = finding.source() == Source.RULE || mark == null ? null
                 : mark + " · " + messages.get(locale, finding.source() == Source.WATCHLIST ? "app.check.match.watchlist" : "app.check.match.registered");
         String url = finding.sourceLinks().stream().map(link -> link.url()).findFirst().orElse(null);
-        return new Line(view.text(), view.searchVolume(), match, reason(locale, finding, classes), url, entry.target().position(), false);
+        return new Line(view.text(), view.searchVolume(), match, reason(locale, finding, classes), url, entry.target().position(), false, index);
     }
 
     private String reason(Locale locale, PhraseScreeningResponse.PhraseFindingView finding, Set<Integer> classes) {
@@ -311,6 +340,111 @@ public class KeywordCheckScreen {
             };
         }
         return classes.isEmpty() ? base : base + messages.get(locale, "app.check.reason.class", classes.stream().map(String::valueOf).collect(Collectors.joining(", ")));
+    }
+
+    // ------------------------------------------------------------------ the drawer of a phrase and the past checks
+
+    private static final Pattern SERIAL = Pattern.compile("uspto:([0-9]{8})");
+
+    static String level(String group) {
+        return switch (group) {
+            case BLOCK -> "FIX";
+            case REVIEW -> "WATCH";
+            case CLEAR -> "OK";
+            default -> "UNCHECKED";
+        };
+    }
+
+    private Coded coded(Locale locale, String level) {
+        return new Coded(level, messages.get(locale, "app.level." + level.toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * The drawer of one phrase of an answer: the marks of the catalog that answer was checked against (the ones of its findings, and one written exactly as
+     * the phrase, live or dead), why the level was given, and the listings that use the phrase.
+     *
+     * @throws Refusal {@code expired} (410), {@code finding} (404)
+     */
+    public Detail detail(Viewer viewer, String session, UUID id, int index) {
+        PhraseConsoleResults.Result result = results.find(owner(viewer, session), id).orElseThrow(() -> new Refusal(410, "expired"));
+        if (index < 0 || index >= result.rows().size()) {
+            throw new Refusal(404, "finding");
+        }
+        PhraseConsoleResults.Row row = result.rows().get(index);
+        Locale locale = viewer.locale();
+        String type;
+        synchronized (types) {
+            type = types.get(id);
+        }
+        Set<Integer> classes = classes(type);
+        TextNormalizer normalizer = new TextNormalizer(rulesets.ruleset().normalization());
+        Set<String> wanted = new LinkedHashSet<>();
+        wanted.add(normalizer.normalizeMark(row.view().text()));
+        row.findings().stream().map(finding -> finding.view().mark()).filter(Objects::nonNull).forEach(mark -> wanted.add(normalizer.normalizeMark(mark)));
+        List<Reason> reasons = row.findings().stream().map(finding -> new Reason(finding.view().ruleId(), reason(locale, finding.view(), classes))).toList();
+        if (reasons.isEmpty() && UNCHECKED.equals(groupOf(row))) {
+            reasons = List.of(new Reason(UNCHECKED, messages.get(locale, "app.check.reason.unchecked")));
+        }
+        String version = result.response().catalogVersion();
+        PhraseUsage search = usage.getIfAvailable();
+        List<Use> uses = null;
+        boolean more = false;
+        if (search != null) {
+            PhraseUsage.Found found = search.find(viewer.actor(), row.view().text(), normalizer::normalizeMark);
+            more = found.more();
+            uses = found.listings().stream().map(use -> use(locale, use)).toList();
+        }
+        return new Detail(row.view().text(), coded(locale, level(groupOf(row))), date(sourceDate(version)), marks(locale, version, wanted), reasons, uses, more);
+    }
+
+    private Use use(Locale locale, PhraseUsage.Use use) {
+        String market = messages.getOrDefault("queue.market." + use.marketplace().toLowerCase(Locale.ROOT), use.marketplace());
+        String places = use.places().stream().map(place -> messages.get(locale, "app.check.place." + place)).collect(Collectors.joining(", "));
+        return new Use(use.id().toString(), use.sku(), use.title(), use.account() + " · " + market,
+                messages.get(locale, "workspace.status." + use.status().toLowerCase(Locale.ROOT)), coded(locale, use.level()), places,
+                AppWebRoutes.LISTINGS.path() + "/" + use.id());
+    }
+
+    private List<Mark> marks(Locale locale, String version, Set<String> normalized) {
+        if (version == null || normalized.isEmpty()) {
+            return List.of();
+        }
+        record Entry(String display, String classes, String status, String serial) {
+        }
+        List<Entry> entries = jdbc.query("SELECT e.display, array_to_string(e.nice_classes, ', ') AS classes, e.status, array_to_string(e.source_ids, ',') AS sources "
+                + "FROM trademark_entry e JOIN trademark_catalog_version v ON v.id = e.catalog_version_id WHERE v.version = ? AND e.normalized = ANY (?) "
+                + "ORDER BY e.normalized", (rs, n) -> {
+                    var match = SERIAL.matcher(Objects.requireNonNullElse(rs.getString("sources"), ""));
+                    return new Entry(rs.getString("display"), rs.getString("classes"), rs.getString("status"), match.find() ? match.group(1) : null);
+                }, version, normalized.toArray(String[]::new));
+        String[] serials = entries.stream().map(Entry::serial).filter(Objects::nonNull).distinct().toArray(String[]::new);
+        Map<String, String> owners = new HashMap<>();
+        if (serials.length > 0) {
+            jdbc.query("SELECT o.serial_no, string_agg(o.raw_owner_name, '; ' ORDER BY o.raw_owner_name) AS names FROM tm_owner o WHERE o.bundle_id = "
+                    + "(SELECT id FROM tm_data_bundle WHERE catalog_version = ? ORDER BY imported_at DESC LIMIT 1) AND o.serial_no = ANY (?) GROUP BY o.serial_no",
+                    (org.springframework.jdbc.core.RowCallbackHandler) rs -> owners.put(rs.getString("serial_no"), rs.getString("names")), version, serials);
+        }
+        return entries.stream().map(entry -> new Mark(entry.display(), entry.serial(), entry.serial() == null ? null : owners.get(entry.serial()), entry.classes(),
+                "REGISTERED".equals(entry.status()) || "PENDING".equals(entry.status()),
+                messages.get(locale, "app.check.status." + entry.status().toLowerCase(Locale.ROOT)), entry.serial() == null ? null
+                        : "https://tsdr.uspto.gov/#caseNumber=" + entry.serial() + "&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch"))
+                .toList();
+    }
+
+    /** The past checks of the client, for the people who check, as the history of the listing checks. */
+    public PastPage past(Viewer viewer, String query, int page) {
+        if (!(viewer.admin() || viewer.owner() || viewer.has(ProjectRole.SELLER) || viewer.has(ProjectRole.LEAD))) {
+            throw new Refusal(403, "forbidden");
+        }
+        String text = query == null ? "" : query.strip();
+        int number = Math.max(1, page);
+        PhraseCheckHistory.Page found = history.find(viewer.clientId(), text.length() > 120 ? text.substring(0, 120) : text, number);
+        Locale locale = viewer.locale();
+        List<Past> rows = found.rows().stream().map(row -> new Past(row.phrase(), coded(locale, row.level()),
+                messages.get(locale, "app.check.marketplace." + row.marketplace().toLowerCase(Locale.ROOT)), date(row.catalogDate()), row.email(),
+                ConsoleDates.dateTime(messages, row.checkedAt()))).toList();
+        return new PastPage(rows, found.total(), number, (int) Math.max(1, (found.total() + PhraseCheckHistory.PAGE_SIZE - 1) / PhraseCheckHistory.PAGE_SIZE),
+                history.retentionDays());
     }
 
     // ------------------------------------------------------------------ the sheets

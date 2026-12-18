@@ -212,6 +212,8 @@ listing-guard:
     max-phrases: ${LISTING_GUARD_PHRASE_SCREENING_MAX_PHRASES:2000}
     max-fuzzy-phrases: ${LISTING_GUARD_PHRASE_SCREENING_MAX_FUZZY_PHRASES:200}
     max-phrases-per-day: ${LISTING_GUARD_PHRASE_SCREENING_MAX_PHRASES_PER_DAY:20000}
+    # Days a phrase checked in the app is kept for the history of phrases (ADR-096); 0 keeps none.
+    history-retention-days: ${LISTING_GUARD_PHRASE_SCREENING_HISTORY_RETENTION_DAYS:90}
   security:
     # Clients and API keys live in the database and are managed with the admin job (ADR-007). The application
     # starts without any key (it logs a warning and answers 401 until one exists).

@@ -126,6 +126,22 @@ class AppApiCheckController {
         return support.ok(refusing(() -> screen.report(viewer, request.getSession().getId(), id, body.position(), body.reason())), request);
     }
 
+    @GetMapping(path = "/{id}/phrase/{row}", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<KeywordCheckView.Detail>> phrase(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id,
+                                                                @PathVariable int row) {
+        KeywordCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(refusing(() -> screen.detail(viewer, request.getSession().getId(), id, row)), request);
+    }
+
+    @GetMapping(path = "/history", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<KeywordCheckView.PastPage>> past(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                @RequestParam(required = false) String q, @RequestParam(defaultValue = "1") int page) {
+        KeywordCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(refusing(() -> screen.past(viewer, q, page)), request);
+    }
+
     private static ErrorResponseException problem(HttpStatus status, String code) {
         return new ErrorResponseException(status, Problems.of(status, code, "The check was not done: " + code + "."), null);
     }

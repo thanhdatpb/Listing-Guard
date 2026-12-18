@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -88,9 +89,10 @@ class KeywordCheckIntegrationTest extends AppApiTestBase {
         MvcResult answer = run(session, token, "Northvale Baseball\nlinen tumbler\nlinen tumbler\n");
         assertThat(answer.getResponse().getStatus()).as(answer.getResponse().getContentAsString()).isEqualTo(200);
         JsonNode result = body(answer).path("data");
-        assertThat(result.path("groups").size()).isEqualTo(3);
+        assertThat(result.path("groups").size()).isEqualTo(4);
         assertThat(List.of(result.path("groups").get(0).path("code").asText(), result.path("groups").get(1).path("code").asText(),
-                result.path("groups").get(2).path("code").asText())).containsExactly("BLOCK", "REVIEW", "CLEAR");
+                result.path("groups").get(2).path("code").asText(),
+                result.path("groups").get(3).path("code").asText())).containsExactly("BLOCK", "REVIEW", "CLEAR", "UNCHECKED");
         assertThat(result.path("summary").path("duplicates").asInt()).isEqualTo(1);
         assertThat(phrases(group(result, "REVIEW"))).contains("Northvale Baseball");
         assertThat(phrases(group(result, "CLEAR"))).contains("linen tumbler");
@@ -202,6 +204,71 @@ class KeywordCheckIntegrationTest extends AppApiTestBase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM finding_verdict WHERE client_id = ? AND pack_id = 'phrase-screening'", Long.class, CLIENT)).isEqualTo(before + 1);
         mvc.perform(post("/app-api/check/keywords/" + id + "/report").session(session).with(signedIn(user("seller"))).contentType("application/json")
                 .content("{\"position\":0,\"reason\":\"x\"}")).andExpect(status().isForbidden());
+    }
+
+    private void listing(UUID project, String sku, String title, String bullet, String ocr) {
+        UUID account = UUID.randomUUID();
+        jdbc.update("INSERT INTO workspace_account (id, client_id, marketplace, name, brand, project_id) VALUES (?, ?, 'AMAZON', ?, 'Synthetic Brand', ?)",
+                account, CLIENT, "Shop " + sku, project);
+        jdbc.update("INSERT INTO workspace_template (client_id, account_id, kind, version, source_format, field_row, first_data_row, header_rows, columns, header_hash) "
+                + "VALUES (?, ?, 'AMAZON_BULK', 1, 'BUILTIN', 1, 2, '[]'::jsonb, '[]'::jsonb, repeat('0', 64))", CLIENT, account);
+        UUID id = UUID.randomUUID();
+        var fields = json.createObjectNode().put("title", title);
+        fields.putArray("bullet_points").add(bullet);
+        jdbc.update("INSERT INTO workspace_listing (id, client_id, account_id, template_id, sku, role, title, data, fields, content_hash, status, source) "
+                + "SELECT ?, ?, ?, t.id, ?, 'PARENT', ?, '{}'::jsonb, ?::jsonb, repeat('a', 64), 'DRAFT', 'IMPORT' FROM workspace_template t WHERE t.account_id = ?",
+                id, CLIENT, account, sku, title, fields.toString(), account);
+        if (ocr != null) {
+            jdbc.update("INSERT INTO workspace_listing_asset (id, client_id, listing_id, kind, storage, object_key, sha256, mime, bytes, width, height, position, "
+                    + "ocr_status, ocr_text, created_at) VALUES (?, ?, ?, 'MOCKUP', 'LOCAL', 'k', repeat('b', 64), 'image/png', 1, 1, 1, 0, 'DONE', ?, now())",
+                    UUID.randomUUID(), CLIENT, id, ocr);
+        }
+    }
+
+    @Test
+    void theDrawerNamesTheListingsOfThePersonsProjectsThatUseThePhraseAndNoOthers() throws Exception {
+        jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ?", CLIENT);
+        jdbc.update("DELETE FROM workspace_listing WHERE client_id = ?", CLIENT);
+        try {
+            listing(ALPHA, "K-1", "Northvale-Baseball tee", "plain", null);
+            listing(ALPHA, "K-2", "Plain tee", "fan of northvale baseball", null);
+            listing(ALPHA, "K-3", "Plain mug", "plain", "NORTHVALE BASEBALL");
+            listing(ALPHA, "K-4", "Northvale softball", "baseball", null);
+            listing(BETA, "K-5", "Northvale Baseball elsewhere", "plain", null);
+            var session = new MockHttpSession();
+            JsonNode result = body(run(session, token(session), "Northvale Baseball\n")).path("data");
+            int row = group(result, "REVIEW").path("rows").get(0).path("row").asInt();
+            MvcResult answer = mvc.perform(get("/app-api/check/keywords/" + result.path("id").asText() + "/phrase/" + row).session(session)
+                    .with(signedIn(user("seller")))).andExpect(status().isOk()).andReturn();
+            JsonNode detail = body(answer).path("data");
+            List<String> skus = new ArrayList<>();
+            detail.path("listings").forEach(use -> skus.add(use.path("sku").asText()));
+            assertThat(skus).containsExactly("K-1", "K-2", "K-3");
+            assertThat(detail.path("listings").get(0).path("level").path("code").asText()).isEqualTo("UNCHECKED");
+            assertThat(detail.path("reasons").size()).isPositive();
+            mvc.perform(get("/app-api/check/keywords/" + UUID.randomUUID() + "/phrase/0").session(session).with(signedIn(user("seller"))))
+                    .andExpect(status().isGone());
+        } finally {
+            jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ?", CLIENT);
+            jdbc.update("DELETE FROM workspace_listing WHERE client_id = ?", CLIENT);
+            jdbc.update("DELETE FROM workspace_template WHERE client_id = ?", CLIENT);
+            jdbc.update("DELETE FROM workspace_account WHERE client_id = ?", CLIENT);
+        }
+    }
+
+    @Test
+    void aCheckedPhraseIsInTheHistoryWithWhoAndItsLevelAndIsFoundByAPart() throws Exception {
+        jdbc.update("DELETE FROM phrase_check_history WHERE client_id = ?", CLIENT);
+        var session = new MockHttpSession();
+        run(session, token(session), "linen tumbler\nNorthvale Baseball\n");
+        RequestContextHolder.resetRequestAttributes();
+        JsonNode all = body(mvc.perform(get("/app-api/check/keywords/history").with(signedIn(user("lead")))).andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(all.path("total").asInt()).isEqualTo(2);
+        JsonNode found = body(mvc.perform(get("/app-api/check/keywords/history?q=tumb").with(signedIn(user("seller")))).andExpect(status().isOk()).andReturn()).path("data");
+        assertThat(found.path("rows").size()).isEqualTo(1);
+        assertThat(found.path("rows").get(0).path("level").path("code").asText()).isEqualTo("OK");
+        assertThat(found.path("rows").get(0).path("checker").asText()).contains("@");
+        mvc.perform(get("/app-api/check/keywords/history").with(signedIn(user("reviewer")))).andExpect(status().isForbidden());
     }
 
     @Test
