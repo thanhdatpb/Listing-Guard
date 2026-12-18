@@ -454,12 +454,51 @@ deployed-catalog run to judge generalization. See [strict command and thresholds
 
 Remaining gap IDs: `PM-0047`, `PM-0178`, `TM-0033`, `TM-0044`, `TM-0069`, `TM-0084`, `TM-0109`, `TM-0124`, `TM-0194`, `TM-0200`, `TM-0203`, `TM-0208`, `TM-0240`, `TM-0250`, `TM-0297`, `TM-0318`, `TM-0331`, `TM-0360`, `TM-0384`.
 
-### Verification environment
+### Package B3 hybrid decision trials (2026-12-18)
+
+The January 2027 holdout v2 was frozen in commit `7946c4b8` before the group 0 rule was restored.
+The evaluator uses the shared 102-mark register, packaged snapshot, and the same old and Step5
+scorers for each option. `H3` qualifies an old hit through the old finding's matched mark and
+the reference register's famous/franchise/sports section, or the old `geo_sport_combination` rule;
+it never uses the golden case label. The evaluation-only `matching.hybrid.mode` switch defaults
+to `off`. The production scanner remains unchanged.
+
+| Option | Shared high recall | FP on Ổn | Accuracy | Old correct → wrong | Must-catch regressions | Holdout v1 recall / FP / accuracy | Holdout v2 recall / FP / accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Step5 | 233/339 | 45/301 | 58.0% | 22 | 13 | 60/60 · 0/100 · 100.0% | 49/100 · 6/100 · 63.7% |
+| H1 union | 248/339 | 116/301 | 51.9% | 0 | 0 | 60/60 · 20/100 · 87.5% | 57/100 · 28/100 · 58.8% |
+| H2 floor | 233/339 | 103/301 | 56.4% | 22 | 13 | 60/60 · 0/100 · 100.0% | 49/100 · 20/100 · 59.2% |
+| H3 strict floor | 233/339 | 50/301 | 57.5% | 22 | 13 | 60/60 · 0/100 · 100.0% | 49/100 · 9/100 · 62.9% |
+
+No option meets every acceptance gate. H1 removes golden regressions but raises acceptable-row
+false positives far above 45/301. H2 and H3 also exceed that cap and retain the 13 must-catch
+regressions. No known gap passes unexpectedly. **Recommend Step5 as the next research baseline**:
+it is the only option within the FP cap and has the highest accuracy on both shared golden and
+holdout v2. It is not eligible to replace the old default while its regressions remain.
+The machine-readable measurement is `trademark-scanner/target/hybrid-trials.json`.
+
+
+### Remaining 13 must-catch regressions: authorized data paths
+
+These counts assign each of the 13 old-correct/new-wrong must-catch rows to its existing
+"Remaining cause" bucket. They are **potential coverage**, not a claim that the source has
+already supplied a matching record. No golden phrase is promoted into a rule or lexicon.
+
+| Remaining cause | Authorized source needed | Of the 13 potentially cleared |
+| --- | --- | ---: |
+| Common-word downgrade without strong owner evidence | USPTO ODP active mark records with owner, goods, and Nice class fields once the key exists; compare the listing's product class to the registered goods before raising severity. | 6 |
+| Multiword mark with unknown goods/class/fame metadata | USPTO ODP goods/class/status fields, with CC0 Wikidata labels only for entity retrieval where available. | 2 |
+| Single famous/sports mark without shipped fame or goods evidence | CC0 Wikidata entity labels and aliases for famous, character, and sports entities; USPTO ODP goods/class/status fields for mark-only hits. | 5 |
+| No authorized lyric/slogan or phrase source in shared input | Licensed lyric data for lyric lines, or USPTO ODP registered phrase records for slogans once available. The rows in this cause are outside the 13 counted here. | 0 |
+| Candidate retrieval miss | Authorized USPTO ODP mark spellings and aliases plus a general normalization/index improvement; `HARD-123` is outside the 13. | 0 |
+
 
 The Cloud run used JDK 21.0.13, Maven Wrapper 3.3.4 with Maven 3.10.3, Python 3.12.14,
 Docker 29.9.2, and Node 24.22.3 for reactor verification. The first Maven attempt failed
 before compilation on dependency access. The successful scanner baseline used the Cloud HTTPS
 proxy and a workspace JDK with `javac` and ran 13,295 tests with zero failures, errors, or skips.
+### Verification environment
+
 The final scanner run passed 13,300 tests, including all five PostgreSQL tests, with zero
 failures, errors, or skips. All six Python conflict-audit tests passed, and the conflict audit
 reported zero unresolved conflicts.

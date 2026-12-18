@@ -57,6 +57,7 @@ public final class Step5bExtension implements Step5Extension {
     private static final int EVENT_FINDING_BASE = -20_000;
     private static final int PERSON_FINDING_BASE = -30_000;
     private static final int LYRIC_FINDING_BASE = -40_000;
+    private static final int BRAND_FINDING_BASE = -50_000;
     private static final int PERSON_NAME_MAX_TOKENS = 4;
     private static final int LYRIC_MAX_TOKENS = 12;
 
@@ -266,6 +267,7 @@ public final class Step5bExtension implements Step5Extension {
         for (EventTerms.EventMatch match : events.find(tokens)) {
             findings.add(eventFinding(match, index++));
         }
+        findings.addAll(findSnapshotBrandsWithOwnerClaim(tokens));
         for (PersonMatch match : findCelebrities(tokens)) {
             findings.add(personFinding(match, tokens, index++));
         }
@@ -284,6 +286,59 @@ public final class Step5bExtension implements Step5Extension {
      * is independent of any catalog match: a person's name is a publicity right, never a trademark
      * registration.
      */
+    /**
+     * Exact packaged BRAND labels require both an ownership claim and a logo/brand cue
+     * in this same field. No fuzzy or broad brand-only path is introduced here.
+     */
+    private List<Step5Finding> findSnapshotBrandsWithOwnerClaim(List<String> tokens) {
+        if (tokens.isEmpty()
+                || tokens.stream().noneMatch(Set.of("official", "licensed", "authentic")::contains)
+                || tokens.stream().noneMatch(Set.of("logo", "brand")::contains)) {
+            return List.of();
+        }
+        int maxLength = Math.min(12, tokens.size());
+        Set<String> probes = new LinkedHashSet<>();
+        for (int length = 1; length <= maxLength; length++) {
+            for (int start = 0; start + length <= tokens.size(); start++) {
+                probes.add(String.join(" ", tokens.subList(start, start + length)));
+            }
+        }
+        Map<String, List<FamousEntity>> matches = famousEntityLookup.findByNormalizedForms(probes);
+        if (matches == null || matches.isEmpty()) {
+            return List.of();
+        }
+        List<Step5Finding> findings = new ArrayList<>();
+        boolean[] occupied = new boolean[tokens.size()];
+        for (int length = maxLength; length >= 1; length--) {
+            for (int start = 0; start + length <= tokens.size(); start++) {
+                String normalized = String.join(" ", tokens.subList(start, start + length));
+                for (FamousEntity entity : matches.getOrDefault(normalized, List.of())) {
+                    if (entity == null || entity.kind() != FamousEntity.Kind.BRAND
+                            || !entity.matchesNormalized(normalized)) {
+                        continue;
+                    }
+                    boolean overlap = false;
+                    for (int index = start; index < start + length; index++) {
+                        overlap |= occupied[index];
+                    }
+                    if (overlap) {
+                        continue;
+                    }
+                    for (int index = start; index < start + length; index++) {
+                        occupied[index] = true;
+                    }
+                    MatchType type = length > 1 ? MatchType.PHRASE : MatchType.EXACT;
+                    findings.add(new Step5Finding(BRAND_FINDING_BASE - findings.size(), type, entity.label(),
+                            "BRAND:" + entity.wikidataId(), entity.label(), List.of(), "LIVE", asOf,
+                            1.0, 1.0, 1.0, Step5Level.FIX_NOW.vietnamese(),
+                            "Nhãn hiệu '" + entity.label() + "' đi cùng tuyên bố chính thức và dấu hiệu logo/brand trong cùng trường.",
+                            false));
+                }
+            }
+        }
+        return List.copyOf(findings);
+    }
+
     private List<PersonMatch> findCelebrities(List<String> tokens) {
         if (tokens.isEmpty()) {
             return List.of();

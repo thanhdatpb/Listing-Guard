@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.TrademarkCheckInput;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
+import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
+import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntitySnapshot;
 import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkRegister;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
@@ -34,9 +37,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -106,6 +111,9 @@ public final class RealCatalogEval {
 
             Map<String, Counts> byCase = new TreeMap<>();
             Counts total = new Counts();
+            Map<HybridPolicy.Mode, Counts> trialTotals = new LinkedHashMap<>();
+            for (HybridPolicy.Mode mode : HybridPolicy.Mode.values()) trialTotals.put(mode, new Counts());
+            List<Map<String, String>> changedDecisions = new ArrayList<>();
             for (String set : GOLDEN_SETS) {
                 List<JsonNode> listings = readJsonl(set);
                 int done = 0;
@@ -115,6 +123,17 @@ public final class RealCatalogEval {
                     String newLevel = newLevel(newScorer, listing);
                     byCase.computeIfAbsent(caseType(listing), ignored -> new Counts()).golden(expected, oldLevel, newLevel);
                     total.golden(expected, oldLevel, newLevel);
+                    boolean strictEligible = NOW.equals(oldLevel) && OK.equals(newLevel)
+                            && strictLegacyCategory(oldScanner, listing, famous, normalizer);
+                    for (HybridPolicy.Mode mode : HybridPolicy.Mode.values()) {
+                        HybridPolicy.Decision decision = HybridPolicy.decide(mode, oldLevel, newLevel, strictEligible);
+                        trialTotals.get(mode).golden(expected, oldLevel, decision.level());
+                        if (decision.reasonCode() != null) {
+                            changedDecisions.add(Map.of("id", listing.path("id").asText(), "mode", mode.name(),
+                                    "oldLevel", oldLevel, "step5Level", newLevel,
+                                    "level", decision.level(), "reasonCode", decision.reasonCode()));
+                        }
+                    }
                     if (++done % 50 == 0 || done == listings.size()) {
                         progress(set + ": " + done + "/" + listings.size());
                     }
@@ -122,15 +141,23 @@ public final class RealCatalogEval {
             }
             for (JsonNode listing : readJsonl(MUST_CATCH)) {
                 String expected = listing.path("expected_level").asText();
-                boolean oldPass = expected.equals(oldLevel(oldScanner, listing));
-                boolean newPass = expected.equals(newLevel(newScorer, listing));
+                String old = oldLevel(oldScanner, listing);
+                String step5 = newLevel(newScorer, listing);
+                boolean oldPass = expected.equals(old);
+                boolean newPass = expected.equals(step5);
                 byCase.computeIfAbsent(caseType(listing), ignored -> new Counts()).mustCatch(oldPass, newPass);
                 total.mustCatch(oldPass, newPass);
+                boolean strictEligible = NOW.equals(old) && OK.equals(step5)
+                        && strictLegacyCategory(oldScanner, listing, famous, normalizer);
+                for (HybridPolicy.Mode mode : HybridPolicy.Mode.values()) {
+                    HybridPolicy.Decision decision = HybridPolicy.decide(mode, old, step5, strictEligible);
+                    trialTotals.get(mode).mustCatch(oldPass, expected.equals(decision.level()));
+                }
             }
             progress(MUST_CATCH + ": done");
             connection.rollback();
 
-            Files.writeString(report, markdown(version, records.size(), famous, ruleset, byCase, total), StandardCharsets.UTF_8);
+            Files.writeString(report, markdown(version, records.size(), famous, ruleset, byCase, total, trialTotals, changedDecisions), StandardCharsets.UTF_8);
             progress("wrote " + report);
         }
     }
@@ -232,6 +259,29 @@ public final class RealCatalogEval {
         List<String> bullets = new ArrayList<>();
         listing.path("bullets").forEach(bullet -> bullets.add(bullet.asText()));
         return bullets;
+    }
+
+    /**
+     * The old catalog result has no category field. For the real run, use only a HIGH
+     * old finding's matched mark and the packaged entity kind (or its sports rule).
+     * An uncategorized hit cannot trigger H3.
+     */
+    private static boolean strictLegacyCategory(TrademarkScanner scanner, JsonNode listing,
+                                                FamousEntitySnapshot famous, TextNormalizer normalizer) {
+        TrademarkResult result = scanner.scan(new TrademarkCheckInput(listing.path("title").asText(), List.of(),
+                bullets(listing), listing.path("description").asText(""), listing.path("brand").asText(""), null,
+                listing.path("search_terms").asText(""), null));
+        return result.findings().stream().anyMatch(finding -> {
+            if (finding.risk() != RiskLevel.HIGH) return false;
+            if (RuleIds.GEO_SPORT_COMBINATION.equals(finding.ruleId())) return true;
+            if (finding.evidence() == null || finding.evidence().matchedMark() == null) return false;
+            String mark = normalizer.normalizeMark(finding.evidence().matchedMark());
+            return famous.findByNormalizedForms(Set.of(mark)).getOrDefault(mark, List.of()).stream()
+                    .anyMatch(entity -> entity.kind() == FamousEntity.Kind.BRAND
+                            || entity.kind() == FamousEntity.Kind.CHARACTER
+                            || entity.kind() == FamousEntity.Kind.FRANCHISE
+                            || entity.kind() == FamousEntity.Kind.SPORTS_TEAM);
+        });
     }
 
     private static String oldLevel(TrademarkScanner scanner, JsonNode listing) {
@@ -361,10 +411,13 @@ public final class RealCatalogEval {
     }
 
     private static String markdown(CatalogVersion version, int entries, FamousEntitySnapshot famous,
-                                   TrademarkRuleset ruleset, Map<String, Counts> byCase, Counts total) throws IOException {
+                                   TrademarkRuleset ruleset, Map<String, Counts> byCase, Counts total,
+                                   Map<HybridPolicy.Mode, Counts> trialTotals,
+                                   List<Map<String, String>> changedDecisions) throws IOException {
         StringBuilder out = new StringBuilder();
         out.append("# Real-catalog evaluation: old scanner and Step5Scorer\n\n");
-        out.append("Mode `REAL_CATALOG_AGGREGATE`. Aggregate counts only.\n\n");
+        out.append("Mode `REAL_CATALOG_AGGREGATE`. Parallel evaluation only.\n\n");
+        out.append("- Configured hybrid mode: `").append(HybridPolicy.configuredMode()).append("` (default off)\n");
         out.append("- Catalog version: `").append(version.name()).append("` (").append(entries).append(" entries)\n");
         out.append("- Famous-entity snapshot: `").append(famous.version()).append("`, ").append(famous.entityCount())
                 .append(" entities\n");
@@ -376,6 +429,21 @@ public final class RealCatalogEval {
         out.append("|---|---:|---:|---:|---:|---:|---:|---:|\n");
         byCase.forEach((caseType, counts) -> out.append(counts.row(caseType)));
         out.append(total.row("**all**"));
+        out.append("\n| option | high-risk recall | FP on Ổn | accuracy | must-catch pass |\n");
+        out.append("|---|---:|---:|---:|---:|\n");
+        for (var entry : trialTotals.entrySet()) {
+            Counts counts = entry.getValue();
+            int[][] confusion = counts.newConfusion;
+            int totalCases = java.util.Arrays.stream(confusion).flatMapToInt(java.util.Arrays::stream).sum();
+            int correct = confusion[0][0] + confusion[1][1] + confusion[2][2];
+            out.append("| ").append(entry.getKey() == HybridPolicy.Mode.OFF ? "Step5" : entry.getKey().name())
+                    .append(" | ").append(Counts.ratio(counts.newNow, counts.now))
+                    .append(" | ").append(Counts.ratio(counts.newFalse, counts.ok))
+                    .append(" | ").append(totalCases == 0 ? "n/a" :
+                            String.format(Locale.ROOT, "%.1f%%", 100.0 * correct / totalCases))
+                    .append(" | ").append(Counts.ratio(counts.newMust, counts.mustCatch)).append(" |\n");
+        }
+
         Map<String, Object> structured = new TreeMap<>();
         structured.put("schemaVersion", 1);
         structured.put("evaluationMode", "REAL_CATALOG_AGGREGATE");
@@ -386,6 +454,12 @@ public final class RealCatalogEval {
         structured.put("expectedLevels", List.of(NOW, WATCH, OK));
         structured.put("predictedLevels", List.of(NOW, WATCH, OK, UNDETERMINED));
         structured.put("overall", total.aggregate());
+        Map<String, Object> parallel = new TreeMap<>();
+        trialTotals.forEach((mode, counts) -> parallel.put(mode.name(), counts.aggregate().get("candidate")));
+        structured.put("parallelTrials", parallel);
+        structured.put("configuredHybridMode", HybridPolicy.configuredMode().name());
+        structured.put("changedDecisions", changedDecisions);
+        structured.put("h3CategorySource", "old HIGH finding matched mark + packaged entity kind; uncategorized marks do not qualify");
         Map<String, Object> byCaseAggregate = new TreeMap<>();
         byCase.forEach((caseType, counts) -> byCaseAggregate.put(caseType, counts.aggregate()));
         structured.put("byCaseType", byCaseAggregate);
