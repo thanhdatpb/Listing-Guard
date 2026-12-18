@@ -1,6 +1,7 @@
 /**
  * Made-up answers of /app-api for the layout checks: the data of the v3 sketches (docs/design/sketches/v3), which is itself synthetic. The words that the
- * server would send come from the Vietnamese bundle where the screen reads them as messages; the sentences of a view model are written here.
+ * server would send come from the Vietnamese bundle where the screen reads them as messages. The sentences of a view model are written here in the
+ * form the server builds them (messages_vi.properties and the rulesets), not in the words of the sketches, so the pictures show what a person reads.
  */
 export type Role = 'seller' | 'lead';
 
@@ -34,17 +35,17 @@ const listingRow = (id: string, sku: string, title: string, variants: number, sh
 
 export const listings = {
   project, header: { subline: '3 tài khoản bạn phụ trách · dữ liệu trademark tới 02/12' },
-  strip: { text: 'JRS-0412 đang bán, dính nhãn SUNVALE vừa được cấp. Có trong mẫu title của 6 biến thể và chữ in trên ảnh 2.', action: { label: 'Sửa ngay', href: '/app/listings/jrs' } },
+  strip: { text: 'JRS-0412 đang bán, dính nhãn SUNVALE. Có trong title và hình ảnh của 1 listing.', action: { label: 'Sửa ngay', href: '/app/listings/jrs' } },
   tab: 'ATTENTION',
   tabs: [{ code: 'ATTENTION', label: 'Cần xử lý', count: 4 }, { code: 'DRAFT', label: 'Đang soạn', count: 6 }, { code: 'REVIEW', label: 'Chờ duyệt', count: 2 },
     { code: 'READY', label: 'Sẵn sàng xuất', count: 4 }, { code: 'LIVE', label: 'Đang bán', count: 128 }, { code: 'ALL', label: 'Tất cả', count: 144 }],
   filters: { q: '', account: '', owner: 'me', issue: 'all', accounts: [{ code: '', label: 'Mọi tài khoản' }], owners: [{ code: 'me', label: 'Tôi phụ trách' }],
     issues: [{ code: 'all', label: 'Mọi vấn đề' }] },
   rows: [
-    listingRow('jrs', 'JRS-0412', 'Áo jersey crop top nữ', 6, 'Kestrel Lane', 'NOW', 'TM đã cấp', 1, ['LIVE', 'Đang bán'], 'hôm nay 09:15', 'Sửa'),
-    listingRow('mug', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 2, 'Northwind Tees', 'NOW', 'Watchlist project', 0, ['LIVE', 'Đang bán'], 'hôm qua', 'Sửa'),
-    listingRow('tee', 'TEE-0907', 'Áo thun cotton cổ tròn', 8, 'Kestrel Lane', 'FEEDBACK', 'Lead góp ý 2 chỗ', 0, ['CHANGES_REQUESTED', 'Cần sửa theo góp ý'], 'hôm qua', 'Xem góp ý'),
-    listingRow('hat', 'HAT-0315', 'Mũ lưỡi trai thêu chữ', 3, 'Northwind Tees', 'WATCH', 'Thiếu 1 cột bắt buộc', 0, ['DRAFT', 'Đang soạn'], '2 ngày trước', 'Điền'),
+    listingRow('jrs', 'JRS-0412', 'Áo jersey crop top nữ', 6, 'Kestrel Lane', 'NOW', 'Cần sửa ngay: trademark SUNVALE', 1, ['LIVE', 'Đang bán'], 'hôm nay 09:15', 'Sửa'),
+    listingRow('mug', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 2, 'Northwind Tees', 'NOW', 'Cần sửa ngay: trademark Northpeak', 0, ['LIVE', 'Đang bán'], 'hôm qua', 'Sửa'),
+    listingRow('tee', 'TEE-0907', 'Áo thun cotton cổ tròn', 8, 'Kestrel Lane', 'FEEDBACK', 'Người duyệt góp ý 2 chỗ', 0, ['CHANGES_REQUESTED', 'Cần sửa theo góp ý'], 'hôm qua', 'Xem góp ý'),
+    listingRow('hat', 'HAT-0315', 'Mũ lưỡi trai thêu chữ', 3, 'Northwind Tees', 'WATCH', 'Thiếu cột bắt buộc (1 dòng)', 0, ['DRAFT', 'Đang soạn'], '2 ngày trước', 'Điền'),
   ],
   page: { number: 1, size: 50, totalItems: 4, totalPages: 1 },
   bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [] },
@@ -66,14 +67,14 @@ export const listingPage = {
   id: 'jrs', kind: 'SET', sku: 'JRS-0412', title: 'Áo jersey crop top nữ',
   header: { account: 'Kestrel Lane', marketplace: 'Amazon US', project: 'Project Global', brand: 'Kestrel Lane', status: coded('LIVE', 'Đang bán'), owner: 'lan@example.test',
     ownerId: 'a', updatedLabel: '10:42', lastChange: null, divergent: false },
-  risk: risk('FIX', 'Cần sửa ngay'), gate: { active: true, lines: [{ id: 'JRS-0412-S-RD', sku: 'JRS-0412-S-RD', reasons: ['đổi chữ SUNVALE trong mẫu title'], opened: false, openedReason: null }], reasonMax: 500 },
+  risk: risk('FIX', 'Cần sửa ngay'), gate: { active: true, lines: [{ id: 'JRS-0412-S-RD', sku: 'JRS-0412-S-RD', reasons: ['Còn mục cần sửa ngay'], opened: false, openedReason: null }], reasonMax: 500 },
   head: { children: 6, ok: 0, watch: 0, fix: 6, unchecked: 0, pending: 0 },
   columns: [column('item_name', 'Title', true), column('color', 'Màu'), column('size', 'Size'), column('price', 'Giá')],
   rows: [pageRow('JRS-0412-S-RD', 'Red', 'S', '$24.99'), pageRow('JRS-0412-M-RD', 'Red', 'M', '$24.99'), pageRow('JRS-0412-L-RD', 'Red', 'L', '$26.99'),
     pageRow('JRS-0412-S-BK', 'Black', 'S', '$24.99'), pageRow('JRS-0412-M-BK', 'Black', 'M', '$24.99'), pageRow('JRS-0412-L-BK', 'Black', 'L', '$26.99')],
-  rules: [{ id: 'AMAZON:trademark', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Trademark đã cấp: SUNVALE nằm trong mẫu title', rows: 6, field: 'title', template: false },
-    { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'product_description đang trống', rows: 1, field: 'description', template: false },
-    { id: 'AMAZON:duplicate', severity: 'caution', levelLabel: 'Nên xem', message: 'Giống 82% listing TEE-0902', rows: 1, field: 'title', template: false }],
+  rules: [{ id: 'AMAZON:trademark', severity: 'severe', levelLabel: 'Cần sửa ngay', message: "Từ 'Sunvale' ở item_name trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", rows: 6, field: 'title', template: false },
+    { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Thiếu product_description ở 1 child', rows: 1, field: 'description', template: false },
+    { id: 'AMAZON:trademark_fuzzy', severity: 'caution', levelLabel: 'Nên xem', message: "Cụm 'Sun Vale' ở bullet_point giống nhãn hiệu 'SUNVALE' với độ tương đồng 92%.", rows: 1, field: 'title', template: false }],
   can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false },
   focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [],
 };
@@ -96,16 +97,16 @@ const mark = (id: string, heading: string, detail: string, list: ReturnType<type
 
 export const trademark = {
   project: 'all', tab: 'NOW',
-  header: { subline: 'Chỉ báo nhãn đã được cấp và từ trong watchlist của project · dữ liệu tới thứ Ba 02/12 · 128 listing đang bán được kiểm lại mỗi tuần',
+  header: { subline: 'Chỉ báo nhãn đã được cấp và từ trong watchlist của project · dữ liệu tới 02/12/2026 · 128 listing đang bán được kiểm lại mỗi tuần',
     dataDate: '02/12/2026', liveListings: 128, emailDigest: false },
   catalogReady: true,
   tabs: [{ code: 'NOW', label: 'Cần sửa ngay', count: 3 }, { code: 'WATCH', label: 'Nên xem', count: 2 }, { code: 'HANDLED', label: 'Đã xử lý', count: 12 },
     { code: 'REPORTED', label: 'Báo nhầm', count: 1 }],
   marks: [
-    mark('SUNVALE', 'SUNVALE · vừa được cấp, ảnh hưởng 7 dòng của 1 listing đang bán', 'Sunvale Athletics LLC · class 25 quần áo · cấp 12/11/2026 · serial 98765432',
-      [markRow('JRS-0412', 'Mẫu title', 'Đổi "Sunvale" thành "Retro" ở mẫu title'), markRow('JRS-0412-S-RD', 'Chữ in trên ảnh', 'Đổi "Sunvale" thành "Retro" ở mẫu title')], true),
-    mark('Northpeak', 'Northpeak · watchlist của project · 1 listing', 'Lead thêm vào watchlist ngày 20/11', [markRow('MUG-1180', 'title và từ khóa ẩn', 'Bỏ "Northpeak"')], false),
-    mark('KICKOFF KINGS', 'KICKOFF KINGS · nhãn đã cấp · 1 listing đang soạn', 'Chưa xuất nên chưa gấp, nhưng sẽ bị chặn khi xuất', [markRow('TEE-0915', 'bullet 2', 'Bỏ "Kickoff Kings"', false)], false),
+    mark('SUNVALE', 'SUNVALE · vừa được cấp, ảnh hưởng 7 dòng của 1 listing đang bán', 'Nhóm 25 · Cấp ngày 12/11/2026 · Số đơn 98765432',
+      [markRow('JRS-0412', 'Tiêu đề', 'Bỏ hoặc đổi "SUNVALE" trong Tiêu đề'), markRow('JRS-0412-S-RD', 'Hình ảnh', 'Bỏ hoặc đổi "SUNVALE" trong Hình ảnh')], true),
+    mark('Northpeak', 'Northpeak · trong watchlist, ảnh hưởng 1 dòng của 1 listing đang bán', 'Từ trong watchlist của project', [markRow('MUG-1180', 'Tiêu đề', 'Bỏ hoặc đổi "Northpeak" trong Tiêu đề')], false),
+    mark('KICKOFF KINGS', 'KICKOFF KINGS · có trong dữ liệu trademark, ảnh hưởng 1 dòng của 1 listing đang soạn', 'Nhóm 25', [markRow('TEE-0915', 'Bullet 2', 'Bỏ hoặc đổi "KICKOFF KINGS" trong Bullet 2', false)], false),
   ],
   moreMarks: 0, empty: null, can: { lead: false, toggleEmail: true },
   links: { sheet: '/app-api/trademark/export', assign: '/app-api/listings/assign', report: '/app-api/trademark/report', email: '/app-api/trademark/email' },
@@ -123,10 +124,10 @@ export const keywordResult = {
   id: 'k', marketplace: 'AMAZON', catalogDate: '02/12/2026', complete: true, disclaimer: 'Kết quả nhãn hiệu chỉ để tham khảo, không phải kết luận pháp lý.',
   summary: { phrases: 2000, duplicates: 0, dropped: 0, fuzzySkipped: 0 },
   groups: [
-    { code: 'BLOCK', label: 'Không dùng', count: 12, rows: [phrase('sunvale jersey women', 2400, 'SUNVALE · đã cấp', 'Khớp nguyên từ, class 25', 0),
-      phrase('northpeak hiking mug', 880, 'Northpeak · watchlist', 'Từ trong watchlist của project', 1), phrase('kickoff kings tee', 590, 'KICKOFF KINGS · đã cấp', 'Khớp cụm 2 từ, class 25', 2),
-      phrase('gridiron gals shirt', 410, 'GRIDIRON GALS · đã cấp', 'Khớp cụm, class 25', 3), phrase('sunvale retro top', 120, 'SUNVALE · đã cấp', 'Viết khác: chữ I thay chữ l', 4),
-      phrase('touchdown queen hoodie', 95, 'TOUCHDOWN QUEEN · đã cấp', 'Khớp cụm, class 25', 5)] },
+    { code: 'BLOCK', label: 'Không dùng', count: 12, rows: [phrase('sunvale jersey women', 2400, 'SUNVALE · nhãn đã đăng ký', 'Trùng nguyên từ; nhóm Nice 25', 0),
+      phrase('northpeak hiking mug', 880, 'Northpeak · watchlist', 'Từ trong watchlist của project', 1), phrase('kickoff kings tee', 590, 'KICKOFF KINGS · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 2),
+      phrase('gridiron gals shirt', 410, 'GRIDIRON GALS · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 3), phrase('sunvale retro top', 120, 'SUNVALE · nhãn đã đăng ký', 'Viết khác đi: gần giống SUNVALE', 4),
+      phrase('touchdown queen hoodie', 95, 'TOUCHDOWN QUEEN · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 5)] },
     { code: 'REVIEW', label: 'Cần xem', count: 37, rows: [] },
     { code: 'CLEAR', label: 'Dùng được', count: 1951, rows: [] },
   ],

@@ -18,7 +18,7 @@
 <body>
 <h1>v3 alignment: sketches and screenshots</h1>
 <p>Each approved sketch (<a href="../../design/sketches/v3/README.md">docs/design/sketches/v3</a>) beside the screen as built, at 1440 px and 390 px.
-The screenshots use made-up data. To take them again, run in <code>web/</code>: <code>npm run build</code>, then <code>LG_V3_SHOTS=1 npm run e2e:v3</code>.</p>
+The screenshots use made-up data, and the sentences the server builds are written in the server's own words, so they differ from the sketch where the server says something else. To take them again, run in <code>web/</code>: <code>npm run build</code>, then <code>LG_V3_SHOTS=1 npm run e2e:v3</code>.</p>
 <p>On every screen: the administration menu is in the menu under the initial, and "Kiểm từ khóa" opens the keyword check.</p>
 
 <section>
@@ -30,7 +30,9 @@ The screenshots use made-up data. To take them again, run in <code>web/</code>: 
 </div>
 <ul>
   <li>Copy for a sheet and CSV download stay, under the table.</li>
-  <li>A second problem reads "+ N vấn đề khác", not its name.</li>
+  <li>A second problem reads "+ N vấn đề khác": the server sends the first problem and only a count of the others.</li>
+  <li>The attention column says "Cần sửa ngay: trademark SUNVALE" (the same words cover a watchlist mark), "Người duyệt góp ý 2 chỗ" and "Thiếu cột bắt buộc (1 dòng)": the server counts rows, not columns.</li>
+  <li>The strip does not say "vừa được cấp" and counts listings, not variants.</li>
   <li>Thumbnails are placeholders: the made-up data has no pictures.</li>
 </ul>
 </section>
@@ -47,7 +49,9 @@ The screenshots use made-up data. To take them again, run in <code>web/</code>: 
   <li>No "Cần xử lý 1/4" stepper and no card of general information.</li>
   <li>One card per rule, without its owner, serial number, replace or compare buttons.</li>
   <li>No comments tab, and no buttons to add a colour or paste from Excel; the actions on the set are links in the tab row.</li>
-  <li>The sentence about what blocks the export differs; the risk mark stays in the header; only the Ctrl+S hint is shown.</li>
+  <li>What blocks the export is one line for each blocked row, not the list of tasks of the sketch; the cards carry the message of the rule.</li>
+  <li>The navigation of the app stays above the editor; there is no picture column and no underline on the marked word.</li>
+  <li>The risk mark stays in the header; only the Ctrl+S hint is shown.</li>
 </ul>
 </section>
 
@@ -73,6 +77,7 @@ The screenshots use made-up data. To take them again, run in <code>web/</code>: 
 </div>
 <ul>
   <li>The status is plain text, and the less used actions are under the table.</li>
+  <li>The details, places and hints are the server's words: no owner of the mark and no replacement word, which it does not have.</li>
   <li>The other marks open their rows with "Chi tiết và thao tác".</li>
   <li>"Mở listing" shows only for a mark that is on one listing.</li>
 </ul>
@@ -89,6 +94,7 @@ The screenshots use made-up data. To take them again, run in <code>web/</code>: 
   <li>Links to the other checks are at the top right.</li>
   <li>The file button, the report of a wrong match, the totals, the disclaimer and the copy button stay.</li>
   <li>The marketplace choice is hidden when there is one; the button counts the lines typed.</li>
+  <li>The match and the reason are the server's words ("nhãn đã đăng ký", "Trùng nguyên từ; nhóm Nice 25"); a swapped letter is not named.</li>
 </ul>
 </section>
 
