@@ -321,6 +321,45 @@ repaired `HARD-021`, `TM-0024`, and `TM-0025` without a new golden regression. A
 After this trial, category recall is 69.8% for `character_or_franchise`, 86.7% for
 `famous_mark_direct`, and 83.7% for `famous_mark_hidden`.
 
+### B2 continuation final shared-reference and held-out results
+
+The old scanner remains the default. The final shared-reference comparison is still NO-GO:
+the zero-regression and must-catch gates fail. It uses the unchanged 102-record shared source,
+packaged snapshot, golden labels, known-gap file, and frozen held-out labels.
+
+| Shared-reference metric | Old | Step5 before B2 continuation | Step5 final |
+| --- | ---: | ---: | ---: |
+| High-risk recall | 183/339 (54.0%) | 208/339 (61.4%) | 233/339 (68.7%) |
+| False positives on Ổn | 116/301 (38.5%) | 46/301 (15.3%) | 45/301 (15.0%) |
+| Accuracy | 376/850 (44.2%) | 472/850 (55.5%) | 493/850 (58.0%) |
+| Old correct → candidate wrong | — | 52 | 22 |
+| Must-catch old correct → candidate wrong, excluding gaps | — | 29 | 13 |
+
+| Frozen held-out metric | Old | Step5 before | Step5 final |
+| --- | ---: | ---: | ---: |
+| High-risk recall | 4/60 (6.7%) | 4/60 (6.7%) | 4/60 (6.7%) |
+| False positives on Ổn | 20/100 (20.0%) | 0/100 | 0/100 |
+| Accuracy | 84/160 (52.5%) | 104/160 (65.0%) | 104/160 (65.0%) |
+
+Final confusion matrix (expected rows, predicted columns Cần sửa ngay / Nên xem / Ổn):
+high risk `233, 12, 94`; review `66, 4, 140`; acceptable `44, 1, 256`.
+The 13 remaining must-catch regressions are `TM-0034`, `TM-0144`, `TM-0153`,
+`TM-0220`, `TM-0226`, `TM-0296`, `TM-0337`, `TM-0358`, `TM-0377`, `TM-0380`,
+`TM-0388`, `PM-0165`, and `PM-0259`. No known-gap row passes unexpectedly.
+
+| Remaining cause | Old-correct/new-wrong IDs | Why the general trials did not clear them |
+| --- | --- | --- |
+| Common-word downgrade without sufficiently strong owner evidence | `TM-0034`, `TM-0220`, `TM-0226`, `TM-0358`, `TM-0388`, `PM-0165`, `HARD-052` | Broad apparel design cues raised false positives above the cap; the narrower second-mark condition changed no regression. |
+| Multiword mark with unknown goods/class/fame metadata | `TM-0144`, `TM-0337`, `HARD-045` | Exact phrase scores 0.15 in the shared mark-only register; fewer than three whole-phrase findings. |
+| Single famous/sports mark without shipped fame or goods evidence | `TM-0153`, `TM-0296`, `TM-0377`, `TM-0380`, `PM-0259`, `HARD-116` | The packaged snapshot lacks these exact normalized labels; a single mark-only catalog hit scores 0.15. |
+| No authorized lyric/slogan or phrase source in the shared input | `TM-0173`, `TM-0264`, `PM-0054`, `PM-0117`, `PM-0145` | No candidate finding is retrieved. Adding golden-derived phrases would invalidate the comparison. |
+| Candidate retrieval miss | `HARD-123` | The spelling variant yields no Step5 finding under current normalization/index rules. |
+
+Only trademark-scanner tests were run. The final `-pl trademark-scanner -am test` run passed
+13,308 tests with zero failures, errors, or skips. Each measured trial ran
+`GoldenHarnessTest` with its invented unit tests. On this Windows workspace, `mvnw.cmd`
+failed before Maven started; the same module-scoped commands used cached Maven 3.10.3.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.
