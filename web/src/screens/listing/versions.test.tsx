@@ -195,3 +195,12 @@ it('offers neither the upload nor the removal to a person who may only look, and
   show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ canAdd: false })));
   expect(await screen.findByText('app.images.full')).toBeDefined();
 });
+
+it('the images screen asks about an AI person on an Amazon listing and shows the finding', async () => {
+  const picture = { ...image('a1', 'MOCKUP'), containsAiPerson: null,
+    aiFinding: { reason: 'ai_media_check_people', level: 'WARNING', levelLabel: 'Look', message: 'Is a person made by AI?' } };
+  show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ aiDeclaration: true, items: [picture] })));
+  expect(await screen.findByText('Is a person made by AI?')).toBeTruthy();
+  expect(screen.getAllByRole('combobox', { name: 'app.images.ai.label' }).length).toBeGreaterThan(0);
+});
+

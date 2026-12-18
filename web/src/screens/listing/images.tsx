@@ -45,6 +45,12 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     setSaid({ text: answer.notice, error: answer.outcome !== 'DONE' });
     if (answer.outcome === 'DONE') await client.invalidateQueries({ queryKey: ['listing', 'images', id] });
   };
+  const declare = useMutation({
+    mutationFn: (change: { asset: string; value: boolean | null }) =>
+      post<ListingImageAnswer>(base + '/' + encodeURIComponent(change.asset) + '/ai-person', { containsAiPerson: change.value }, csrf),
+    onSuccess: answered,
+    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+  });
   const upload = useMutation({
     mutationFn: (data: FormData) => request<Envelope<ListingImageAnswer>>(base, { method: 'POST', body: data }, csrf).then(body => body.data),
     onSuccess: async answer => {
@@ -85,11 +91,15 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
       return;
     }
     data.set('file', file);
+    if (!data.get('containsAiPerson')) data.delete('containsAiPerson');
     setSaid(null);
     upload.mutate(data);
   };
 
   const rules = listing.data?.rules ?? [];
+  const answer = (value: boolean | null) => value === null ? '' : String(value);
+  const choices = <><option value="">{t('app.images.ai.unknown')}</option><option value="true">{t('app.images.ai.yes')}</option>
+    <option value="false">{t('app.images.ai.no')}</option></>;
   const source = (asset: string) => '/app-api/listings/' + encodeURIComponent(id) + '/images/' + asset + '/file';
   return <div className="files listing editor" aria-busy={view.isFetching}>
     <EditorHead t={t} id={id} page={listing.data} tab="images" images={page.items.length + '/' + page.max} heading={fill(t('app.images.heading'), page.sku)} />
@@ -99,6 +109,7 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
       <p className="files-note">{fill(t('app.images.sub'), page.maxMegabytes, page.maxMegapixels, page.max)}</p>
       {page.canAdd && <button type="button" className={button} onClick={choose}>{t('app.images.upload.open')}</button>}
     </div>
+    {page.aiDeclaration && <p className="files-note">{t('app.images.ai.note')}</p>}
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
     {!page.canAdd && <p className="files-note">{t(page.canEdit ? 'app.images.full' : 'app.images.readonly').replace('{0}', String(page.max))}</p>}
 
@@ -110,6 +121,9 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
             <img src={source(item.id)} alt={fill(t('app.images.alt'), index + 1)} className="listing-thumb" loading="lazy" width={150} height={200} /></a>
           <p><strong>{index + 1} · <span>{item.kindLabel}</span></strong></p>
           <p className="files-note">{fill(t('app.images.px'), item.width + ' x ' + item.height)} · {fill(t('app.images.kb'), item.kilobytes)}</p>
+          {page.aiDeclaration && <label>{t('app.images.ai.label')} <select className={field} value={answer(item.containsAiPerson)} disabled={!page.canEdit || declare.isPending}
+            onChange={event => declare.mutate({ asset: item.id, value: event.target.value === '' ? null : event.target.value === 'true' })}>{choices}</select></label>}
+          {item.aiFinding && <p><span className="listing-chip" data-severity={item.aiFinding.level}>{item.aiFinding.levelLabel}</span> {item.aiFinding.message}</p>}
           {page.canEdit && (removing === item.id ? <div className="files-actions">
             <button type="button" className="btn btn-small btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>{t('app.images.delete.confirm')}</button>
             <button type="button" className="btn btn-small" onClick={() => setRemoving('')}>{t('app.images.delete.cancel')}</button></div>
@@ -127,6 +141,7 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
         <option value="MOCKUP">{t('app.images.kind.mockup')}</option>
         <option value="DESIGN">{t('app.images.kind.design')}</option>
       </select></label>
+      {page.aiDeclaration && <label>{t('app.images.ai.label')} <select className={field} name="containsAiPerson" defaultValue="">{choices}</select></label>}
       <button type="submit" className="primary" data-primary="true" disabled={upload.isPending}>{t('app.images.upload.submit')}</button>
     </form>}
     </div>

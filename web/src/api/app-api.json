@@ -730,6 +730,13 @@
             "type" : "string",
             "default" : "MOCKUP"
           }
+        }, {
+          "name" : "containsAiPerson",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -781,6 +788,51 @@
             "format" : "uuid"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/images/{assetId}/ai-person" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "declareListingImageAiPerson",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "assetId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AiPersonStatement"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -4974,6 +5026,14 @@
           },
           "notice" : {
             "type" : "string"
+          }
+        }
+      },
+      "AiPersonStatement" : {
+        "type" : "object",
+        "properties" : {
+          "containsAiPerson" : {
+            "type" : "boolean"
           }
         }
       },
@@ -10164,6 +10224,30 @@
           "kilobytes" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "containsAiPerson" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "aiFinding" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ListingImageAiFinding"
+          }
+        }
+      },
+      "ListingImageAiFinding" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
           }
         }
       },
@@ -10193,6 +10277,9 @@
           "maxMegapixels" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "aiDeclaration" : {
+            "type" : "boolean"
           },
           "items" : {
             "type" : "array",
