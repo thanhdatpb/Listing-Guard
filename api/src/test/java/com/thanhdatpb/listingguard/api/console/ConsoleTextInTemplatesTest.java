@@ -204,12 +204,18 @@ class ConsoleTextInTemplatesTest {
         for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA, ALERTS_JAVA, REVIEW_MAIL_JAVA, APP_JAVA)) {
             try (Stream<Path> paths = Files.walk(root)) {
                 for (Path source : paths.filter(path -> path.toString().endsWith(".java")).toList()) {
-                    Matcher matcher = literal.matcher(read(source));
+                    String sourceText = read(source);
+                    Matcher matcher = literal.matcher(sourceText);
                     while (matcher.find()) {
                         String text = matcher.group(1);
                         if (prefixes.contains(text.substring(0, text.indexOf('.')))) {
                             (text.endsWith(".") ? families : used).add(text);
                         }
+                    }
+                    Matcher messageGet = Pattern.compile("\\bmessages\\.get\\(\"([^\"]+)\"\\s*[,)]").matcher(sourceText);
+                    while (messageGet.find()) {
+                        String key = messageGet.group(1);
+                        if (!key.endsWith(".")) used.add(key);
                     }
                 }
             }
