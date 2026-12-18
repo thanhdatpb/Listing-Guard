@@ -127,3 +127,15 @@ Hai cột tùy chọn `expected_min_risk` và `expected_max_risk` nhận LOW, ME
 `INCOMPLETE`, kết quả thiếu catalog và mức chưa xác định không đạt cổng. Báo cáo kèm tier, số chủ và số serial của
 finding nặng nhất nếu có dữ liệu. Cổng độc lập với nhãn claim và precision/recall. Xem lệnh chạy bộ mẫu tổng hợp và
 cách so finding trước/sau trong [runbook](catalog-activation-runbook.md).
+
+## Chạy back-test cho pilot Amazon
+
+1. Lấy sáu tháng listing Amazon từng bị gỡ và 500 listing cùng giai đoạn không bị gỡ. Trước khi xuất, xóa tên người khiếu nại, người mua và seller, số vụ/case, email, địa chỉ, URL listing và URL shop. Giữ văn bản listing ở thời điểm bị gỡ.
+2. Đổi thành CSV UTF-8 với các cột `row_id,title,brand,bullet_points,description,search_terms,product_type,claimed,issue,mark`. `row_id` là mã mới không truy về listing thật; `claimed` là `yes`/`no`; `issue` dùng nhãn hợp lệ ở bảng trên; `mark` chỉ có với claim nhãn hiệu. Xem [`claims-amazon.synthetic.csv`](../eval/backtest/samples/claims-amazon.synthetic.csv) và [mapping](../eval/backtest/mappings/claims-amazon.example.yaml). Chỉ đặt file thật trong `eval/backtest/input/` (đã git-ignore); xóa sau khi chạy. Không commit file thật hoặc báo cáo.
+3. Chạy local demo stack và lệnh:
+
+```bash
+docker compose run --rm backtest --input=/backtest/input/claims-amazon.csv --mapping=/backtest/mappings/claims-amazon.example.yaml --marketplace=AMAZON --claimed-column=claimed --issue-column=issue --mark-column=mark
+```
+
+4. Trong báo cáo, tính tỷ lệ listing bị gỡ được cảnh báo: mục tiêu **ít nhất 70%**. Với 500 listing sạch, đếm riêng mức **Cần sửa ngay**: mục tiêu **không quá 10%** (tối đa 50/500). Báo cáo back-test mặc định gộp các cảnh báo theo ngưỡng `WARNING`, nên không dùng riêng tỷ lệ `unclaimed flagged` để kết luận ngưỡng Cần sửa ngay. Đọc các dòng `undetermined` và lý do bỏ sót trước khi quyết định pilot.
