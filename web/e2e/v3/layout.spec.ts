@@ -88,8 +88,11 @@ for (const screen of screens) {
       const outside = await page.evaluate(width => [...document.querySelectorAll('body *')]
         .filter(element => {
           if (element.getBoundingClientRect().right <= width + 0.5) return false;
+          const absolute = getComputedStyle(element).position === 'absolute';
           for (let box = element.parentElement; box && box !== document.body; box = box.parentElement) {
-            if (getComputedStyle(box).overflowX !== 'visible') return false;
+            // an absolutely placed element escapes a scrolling box that is not itself positioned
+            const style = getComputedStyle(box);
+            if (style.overflowX !== 'visible' && (!absolute || style.position !== 'static')) return false;
           }
           return true;
         })

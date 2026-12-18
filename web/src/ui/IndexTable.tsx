@@ -61,7 +61,7 @@ export function IndexTable(props: IndexTableProps) {
         </div>}
         {props.loading ? <div className="my-3"><Skeleton label={text.loading} /></div>
           : rows.length === 0 ? props.empty : <>
-            <div className="max-w-full overflow-x-auto">
+            <div className="relative max-w-full overflow-x-auto">
               {/* the roles are written out: a narrow screen draws each row as a card, which would otherwise take the table's meaning away */}
               <table role="table" className="index-table w-full text-left" aria-label={props.label}>
                 <thead role="rowgroup"><tr role="row">

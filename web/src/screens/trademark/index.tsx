@@ -84,7 +84,7 @@ function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
     </div>}
   </>;
   const rows = <>
-    <div className="max-w-full overflow-x-auto">
+    <div className="relative max-w-full overflow-x-auto">
       <table className="data-table min-w-[32rem]" aria-label={mark.label}>
         <thead><tr>
           <th scope="col">{t('app.trademark.col.sku')}</th>

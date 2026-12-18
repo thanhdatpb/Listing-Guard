@@ -166,6 +166,9 @@ select.control { appearance: auto; }
 .tab { min-height: 44px; padding: 8px 2px; color: var(--ink-muted); border-bottom: 2px solid transparent; }
 .tab[aria-selected="true"], .tab[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--brand); }
 .tab:focus-visible { outline-offset: -2px; }
+.tabs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-inline: var(--space-6); border-bottom: 1px solid var(--border); }
+.tabs-row .tabs { max-width: 100%; border-bottom: 0; }
+.tabs-row > :not(.tabs) { margin-block: 4px; }
 
 /* the three words of risk and the states, as a small pill */
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 12px; border-radius: var(--radius-full); background: var(--surface-0); color: var(--ink); font-size: 13px; font-weight: 600; }
