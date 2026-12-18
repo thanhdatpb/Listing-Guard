@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.Map;
 import java.util.Properties;
@@ -24,6 +26,7 @@ import org.springframework.core.io.ClassPathResource;
 class ConsoleMessageBundlesTest {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)}");
+    private static final Pattern LITERAL_GET = Pattern.compile("(?<![\\w])messages\\s*\\.\\s*get\\s*\\(\\s*\"([^\"]+)\"\\s*[,)]");
 
     private static Map<String, String> load(String name) throws IOException {
         Properties properties = new Properties();
@@ -53,6 +56,30 @@ class ConsoleMessageBundlesTest {
         assertThat(english).isNotEmpty();
         assertThat(vietnamese.keySet()).as("keys of messages_vi.properties that messages.properties lacks")
                 .containsExactlyInAnyOrderElementsOf(english.keySet());
+    }
+
+    @Test
+    void everyLiteralJavaMessageKeyExistsInBothLanguages() throws IOException {
+        Set<String> keys = new TreeSet<>();
+        Path root = Path.of("..");
+        try (var modules = Files.list(root)) {
+            for (Path module : modules.filter(Files::isDirectory).toList()) {
+                Path java = module.resolve("src/main/java");
+                if (!Files.isDirectory(java)) continue;
+                try (var sources = Files.walk(java)) {
+                    for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
+                        Matcher matcher = LITERAL_GET.matcher(Files.readString(source));
+                        while (matcher.find()) {
+                            if (!matcher.group(1).endsWith(".")) keys.add(matcher.group(1));
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(keys).isNotEmpty();
+        for (String file : new String[] {"messages.properties", "messages_vi.properties"}) {
+            assertThat(load(file).keySet()).as("missing literal Java message keys in " + file).containsAll(keys);
+        }
     }
 
     @Test
