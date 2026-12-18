@@ -195,6 +195,27 @@ rebuilt snapshot were reverted. A rerun of `GoldenHarnessTest` confirmed the ori
 counts. The held-out table stayed at old 4/60 high-risk hits and 20/100 acceptable false
 positives, Step5 4/60 and 0/100. No held-out result informed the trial or its rejection.
 
+### B2 continuation — group 0 snapshot brand retrieval (2026-12-18)
+
+The frozen holdout has 60 official-logo claims using BRAND labels drawn from the packaged
+snapshot. Its title fields contain both `official` and `logo`; those words are not owner cues
+in the current Step5 brand extension. Step5 currently produces additional entity findings for
+celebrities, but BRAND findings require a catalog match. The shared 102-mark register lacks
+most of these snapshot labels, so both engines miss 56/60. This is a retrieval path gap,
+not a numeric threshold problem.
+
+| Group 0 trial | Kept? | Golden high-risk recall | Golden FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout high-risk recall | Holdout FP on Ổn |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | — | 208/339 (61.4%) | 46/301 (15.3%) | 52 | 29 | 4/60 | 0/100 |
+| Exact snapshot BRAND plus `official`/`licensed`/`authentic` and `logo`/`brand` in one field | Rejected: no golden regression reduction | 208/339 (61.4%) | 46/301 (15.3%) | 52 | 29 | 60/60 | 0/100 |
+| Above plus exact multiword BRAND on apparel | Rejected: no golden regression reduction | 209/339 (61.7%) | 46/301 (15.3%) | 52 | 29 | 60/60 | 0/100 |
+| Above plus exact multiword BRAND on any POD product | Rejected: no golden regression reduction | 209/339 (61.7%) | 46/301 (15.3%) | 52 | 29 | 60/60 | 0/100 |
+
+The second and third trials also caused one historical known gap to pass (`TM-0240`), which
+would require a gap-list update if retained. Each trial used invented unit examples; the
+GoldenHarnessTest and those unit tests passed. All three rule trials were reverted. The
+holdout was read only as an aggregate check, and no holdout ID or label was used in a rule.
+
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.
 The historical measurements above retain their original asymmetric register and fixture methodology.
