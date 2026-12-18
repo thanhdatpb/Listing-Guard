@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.trademark.scoring;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntity;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntityLookup;
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -104,8 +105,10 @@ public final class Step5Scorer {
                 .min(Comparator.comparingInt(Enum::ordinal))
                 .orElse(Step5Level.OK);
         Map<Integer, Long> phraseCounts = findings.stream()
-                .filter(finding -> finding.recordId() > 0 && finding.matchType() == MatchType.PHRASE
-                        && !"DEAD".equals(finding.status()))
+                .filter(finding -> finding.recordId() > 0 && !"DEAD".equals(finding.status())
+                        && (finding.matchType() == MatchType.PHRASE
+                            || (finding.matchType() == MatchType.EXACT
+                                && !CommonWordFilter.shipped().isScowlWord(finding.mark()))))
                 .collect(java.util.stream.Collectors.groupingBy(Step5Finding::recordId,
                         java.util.stream.Collectors.counting()));
         return phraseCounts.values().stream().anyMatch(count -> count >= 3)

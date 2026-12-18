@@ -54,6 +54,19 @@ class Step5ScorerTest {
     }
 
     @Test
+    void repeatedDistinctiveSingleTokenEscalatesButOrdinaryWordDoesNot() {
+        Step5Scorer distinctive = scorer(new TrademarkRecord(902, "Velmora"));
+        List<Step5Finding> repeatedName = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) repeatedName.addAll(distinctive.score("Velmora printed cup", "mug"));
+        assertThat(distinctive.overallLevel(repeatedName)).isEqualTo(Step5Level.FIX_NOW);
+
+        Step5Scorer ordinary = scorer(new TrademarkRecord(903, "Cedar"));
+        List<Step5Finding> repeatedWord = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) repeatedWord.addAll(ordinary.score("cedar tree cup", "mug"));
+        assertThat(ordinary.overallLevel(repeatedWord)).isEqualTo(Step5Level.OK);
+    }
+
+    @Test
     void scoreMappingUsesFixNowReviewAndOkThresholds() {
         Step5Scorer scorer = scorer(record(3, "Nivalis", "123", "Owner", List.of(1), "chemicals", "624", false));
 
