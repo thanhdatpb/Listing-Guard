@@ -100,6 +100,13 @@ public class AuditStore {
 
     // ------------------------------------------------------------------ the queue
 
+    /** An audit found current for this version of a listing holds for its content, so the list of listings does not call it unchecked (ADR-096). */
+    public void confirmContent(UUID clientId, UUID listingId, long version) {
+        jdbc.update("UPDATE workspace_listing_audit a SET content_hash = l.content_hash FROM workspace_listing l WHERE a.listing_id = ? AND a.client_id = ? "
+                + "AND l.id = a.listing_id AND l.client_id = a.client_id AND l.version = ? AND a.content_hash IS DISTINCT FROM l.content_hash",
+                listingId, clientId, version);
+    }
+
     /**
      * Puts a run in the queue. Runs of one account that wait are merged: a request for the whole account widens a waiting run to the whole
      * account, a request for some listings adds them to a waiting run (or does nothing when that run already covers the account). A run
@@ -420,7 +427,7 @@ public class AuditStore {
             Map<String, Instant> firstSeen = keepFirstSeen ? firstSeen(audit.clientId(), audit.listingId()) : null;
             int written =jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, run_id, state, input_hash, analysis_version, "
                     + "rules_analysis, trademark_analysis, trademark_ran, listing_version, catalog_version, watchlist_version, error_count, warning_count, "
-                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? "
+                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, content_hash) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash "
                     + "FROM workspace_listing l WHERE l.id = ? AND l.client_id = ? AND l.version = ? AND l.deleted_at IS NULL "
                     + "ON CONFLICT (listing_id) DO UPDATE SET run_id = EXCLUDED.run_id, state = EXCLUDED.state, input_hash = EXCLUDED.input_hash, "
                     + "analysis_version = EXCLUDED.analysis_version, rules_analysis = EXCLUDED.rules_analysis, trademark_analysis = EXCLUDED.trademark_analysis, "
@@ -428,7 +435,7 @@ public class AuditStore {
                     + "watchlist_version = EXCLUDED.watchlist_version, error_count = EXCLUDED.error_count, warning_count = EXCLUDED.warning_count, "
                     + "new_count = EXCLUDED.new_count, audited_at = EXCLUDED.audited_at, alerted_at = EXCLUDED.alerted_at, ack_at = EXCLUDED.ack_at, "
                     + "trademark_reason = EXCLUDED.trademark_reason, rule_profile_version = EXCLUDED.rule_profile_version, "
-                    + "template_requirements_version = EXCLUDED.template_requirements_version",
+                    + "template_requirements_version = EXCLUDED.template_requirements_version, content_hash = EXCLUDED.content_hash",
                     audit.runId(), audit.state().name(), audit.inputHash(), audit.analysisVersion(), audit.rulesAnalysis(), audit.trademarkAnalysis(),
                     audit.trademarkRan(), audit.catalogVersion(), audit.watchlistVersion(), audit.errorCount(), audit.warningCount(), audit.newCount(),
                     ts(audit.auditedAt()), ts(audit.alertedAt()), ts(audit.ackAt()),

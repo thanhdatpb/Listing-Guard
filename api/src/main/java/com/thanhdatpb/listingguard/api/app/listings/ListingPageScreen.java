@@ -179,7 +179,8 @@ public class ListingPageScreen {
                 new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked(), pending), columns, rows,
                 page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
                         rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
-                found.single() ? List.of() : choices(page));
+                found.single() ? List.of() : choices(page),
+                columns.stream().map(Column::key).filter(key -> "title".equals(targets.get(key))).findFirst().orElse(null));
     }
 
     /** The people a listing of the account may be given to, in the order of their addresses. */

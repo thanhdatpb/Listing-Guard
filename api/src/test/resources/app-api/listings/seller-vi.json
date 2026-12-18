@@ -77,6 +77,26 @@
       }, {
         "code" : "WATCH",
         "label" : "Nên xem"
+      } ],
+      "brand" : "",
+      "store" : "",
+      "brands" : [ {
+        "code" : "",
+        "label" : "Mọi thương hiệu"
+      }, {
+        "code" : "Synthetic Brand",
+        "label" : "Synthetic Brand"
+      } ],
+      "stores" : [ ],
+      "groups" : [ {
+        "code" : "",
+        "label" : "Không gom nhóm"
+      }, {
+        "code" : "account",
+        "label" : "Gom theo tài khoản"
+      }, {
+        "code" : "brand",
+        "label" : "Gom theo thương hiệu"
       } ]
     },
     "rows" : [ {
@@ -101,6 +121,10 @@
         "code" : "EDIT",
         "label" : "Sửa",
         "href" : "/app/listings/00000000-0000-4000-8000-0000000b0001"
+      },
+      "level" : {
+        "code" : "UNCHECKED",
+        "label" : "Chưa kiểm"
       }
     }, {
       "id" : "00000000-0000-4000-8000-0000000b0003",
@@ -124,6 +148,10 @@
         "code" : "EDIT",
         "label" : "Sửa",
         "href" : "/app/listings/00000000-0000-4000-8000-0000000b0003"
+      },
+      "level" : {
+        "code" : "UNCHECKED",
+        "label" : "Chưa kiểm"
       }
     }, {
       "id" : "00000000-0000-4000-8000-0000000b0006",
@@ -147,6 +175,10 @@
         "code" : "EXPORT",
         "label" : "Xuất",
         "href" : "/app/export/sets?member=00000000-0000-4000-8000-0000000b0006"
+      },
+      "level" : {
+        "code" : "UNCHECKED",
+        "label" : "Chưa kiểm"
       }
     } ],
     "page" : {
@@ -161,7 +193,8 @@
       "export" : true,
       "copy" : true,
       "fix" : true,
-      "assignees" : [ ]
+      "assignees" : [ ],
+      "recheck" : true
     },
     "links" : {
       "create" : "/app/listings/new",
@@ -169,7 +202,9 @@
       "export" : "/app/export/sets",
       "sheet" : "/app-api/listings/export"
     },
-    "empty" : null
+    "empty" : null,
+    "group" : "",
+    "groups" : [ ]
   },
   "meta" : {
     "requestId" : "<masked>",

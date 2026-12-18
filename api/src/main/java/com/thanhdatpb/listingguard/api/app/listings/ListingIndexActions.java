@@ -5,6 +5,8 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingActionResult.Line;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes;
+import com.thanhdatpb.listingguard.api.workspace.audit.WorkspaceAudit;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
@@ -35,9 +37,13 @@ public class ListingIndexActions {
     private final WorkspaceAccess access;
     private final ConsoleMessages messages;
     private final ListingIndexScreen screen;
+    private final ObjectProvider<WorkspaceAudit> audit;
+    private final ListingIndexStore store;
 
     public ListingIndexActions(ObjectProvider<ReviewService> review, ObjectProvider<QueueService> queue, WorkspaceAccess access, ConsoleMessages messages,
-                               ListingIndexScreen screen) {
+                               ListingIndexScreen screen, ObjectProvider<WorkspaceAudit> audit, ListingIndexStore store) {
+        this.audit = audit;
+        this.store = store;
         this.review = review;
         this.queue = queue;
         this.access = access;
@@ -105,6 +111,45 @@ public class ListingIndexActions {
                 assigned.refused().forEach(refusal -> lines.add(new Line(refusal.rootId().toString(), refusal.sku(), refused(refusal.code()))));
             } catch (WorkspaceException e) {
                 entry.getValue().forEach(id -> lines.add(new Line(id.toString(), found.get(id).sku(), refused(e.code()))));
+            }
+        }
+        screen.forgetCounts();
+        return Optional.of(new ListingActionResult(done, rows, List.copyOf(lines)));
+    }
+
+    /**
+     * Puts the listings of the chosen sets in the queue of the background audit (ADR-061), one run for each seller account. Only the listings the person may
+     * change; a set they may not see is unknown. {@code done} are the sets queued and {@code rows} their listings. Empty while the audit is off.
+     */
+    public Optional<ListingActionResult> recheck(Viewer viewer, List<UUID> ids) {
+        WorkspaceAudit service = audit.getIfAvailable();
+        if (service == null) {
+            return Optional.empty();
+        }
+        Actor actor = viewer.actor();
+        Map<UUID, Listing> found = access.listings(actor, ids);
+        Map<UUID, List<UUID>> byAccount = new LinkedHashMap<>();
+        List<Line> lines = new ArrayList<>();
+        int done = 0;
+        int rows = 0;
+        for (UUID id : ids) {
+            Listing listing = found.get(id);
+            if (listing == null) {
+                lines.add(new Line(id.toString(), "", messages.get("app.listings.refused.listing.unknown")));
+                continue;
+            }
+            if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+                lines.add(new Line(id.toString(), listing.sku(), messages.get("app.listings.refused.other")));
+                continue;
+            }
+            List<UUID> members = store.members(actor.clientId(), id);
+            byAccount.computeIfAbsent(listing.accountId(), key -> new ArrayList<>()).addAll(members);
+            done++;
+            rows += members.size();
+        }
+        for (Map.Entry<UUID, List<UUID>> entry : byAccount.entrySet()) {
+            if (service.request(actor.clientId(), entry.getKey(), AuditTypes.Reason.MANUAL, entry.getValue(), actor.accountId()).isEmpty()) {
+                return Optional.of(new ListingActionResult(0, 0, List.of(new Line("", "", messages.get("app.listings.refused.other")))));
             }
         }
         screen.forgetCounts();

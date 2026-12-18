@@ -19,7 +19,8 @@ import java.util.List;
 @Schema(name = "ListingPage")
 public record ListingPageView(String id, String kind, String sku, String title, Header header, Risk risk, Gate gate, Head head, List<Column> columns,
                               List<Row> rows, List<Rule> rules, Can can, String focus, Links links, Marketplace marketplace, List<Coded> owners,
-                              List<ColumnChoice> choices) {
+                              List<ColumnChoice> choices,
+                              @Schema(nullable = true) String titleColumn) {
 
     /** The line under the title: where the listing is, who is responsible and when it changed last. */
     @Schema(name = "ListingPageHeader")

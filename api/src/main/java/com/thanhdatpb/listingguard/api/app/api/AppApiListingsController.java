@@ -78,9 +78,11 @@ class AppApiListingsController {
                                                        @RequestParam(required = false) String project, @RequestParam(required = false) String tab,
                                                        @RequestParam(required = false) String q, @RequestParam(required = false) String account,
                                                        @RequestParam(required = false) String owner, @RequestParam(required = false) String issue,
-                                                       @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "0") int size) {
+                                                       @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "0") int size,
+                                                       @RequestParam(required = false) String brand, @RequestParam(required = false) String store,
+                                                       @RequestParam(required = false) String group) {
         Viewer viewer = viewer(user, request);
-        ListingIndexView view = screen.of(viewer, new ListingIndexQuery(project, tab, q, account, owner, issue, page, size));
+        ListingIndexView view = screen.of(viewer, new ListingIndexQuery(project, tab, q, account, owner, issue, page, size, brand, store, group));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(view, meta(request)));
     }
 
@@ -88,12 +90,13 @@ class AppApiListingsController {
     ResponseEntity<byte[]> export(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestParam(defaultValue = "tsv") String format,
                                   @RequestParam(required = false) String project, @RequestParam(required = false) String tab,
                                   @RequestParam(required = false) String q, @RequestParam(required = false) String account,
-                                  @RequestParam(required = false) String owner, @RequestParam(required = false) String issue) {
+                                  @RequestParam(required = false) String owner, @RequestParam(required = false) String issue,
+                                  @RequestParam(required = false) String brand, @RequestParam(required = false) String store) {
         boolean csv = "csv".equalsIgnoreCase(format);
         if (!csv && !"tsv".equalsIgnoreCase(format)) {
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, Problems.of(HttpStatus.BAD_REQUEST, "bad-request", "The format is tsv or csv."), null);
         }
-        String text = screen.sheet(viewer(user, request), new ListingIndexQuery(project, tab, q, account, owner, issue, 1, 1), csv);
+        String text = screen.sheet(viewer(user, request), new ListingIndexQuery(project, tab, q, account, owner, issue, 1, 1, brand, store, null), csv);
         // a byte order mark lets a spreadsheet read the accents of a downloaded file
         byte[] body = ((csv ? "﻿" : "") + text).getBytes(StandardCharsets.UTF_8);
         ResponseEntity.BodyBuilder response = ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -115,6 +118,13 @@ class AppApiListingsController {
     ResponseEntity<AppResponse<ListingActionResult>> assign(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestBody AssignRequest body) {
         Viewer viewer = viewer(user, request);
         ListingActionResult result = actions.assign(viewer, ids(body.ids()), body.owner()).orElseThrow(this::missing);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(result, meta(request)));
+    }
+
+    @PostMapping(path = "/recheck", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingActionResult>> recheck(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestBody SendRequest body) {
+        Viewer viewer = viewer(user, request);
+        ListingActionResult result = actions.recheck(viewer, ids(body.ids())).orElseThrow(this::missing);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(result, meta(request)));
     }
 

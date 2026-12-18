@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.app.listings;
 
 import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.Page;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
@@ -12,7 +13,7 @@ import java.util.List;
  * @param tab     the tab shown: {@code ATTENTION}, {@code DRAFT}, {@code REVIEW}, {@code READY}, {@code LIVE} or {@code ALL}
  */
 public record ListingIndexView(String project, Header header, Strip strip, String tab, List<StatusTab> tabs, Filters filters, List<Row> rows, Page page, Bulk bulk,
-                               Links links, Empty empty) {
+                               Links links, Empty empty, String group, List<Group> groups) {
 
     /** The sentence under the title. */
     public record Header(String subline) {
@@ -36,7 +37,16 @@ public record ListingIndexView(String project, Header header, Strip strip, Strin
      * The filters as they were applied (the saved ones when the request named none) with what each can be set to. {@code owner}: {@code me}, {@code all},
      * {@code none} or the id of a person; {@code issue}: {@code all} or a cause.
      */
-    public record Filters(String q, String account, String owner, String issue, List<Option> accounts, List<Option> owners, List<Option> issues) {
+    public record Filters(String q, String account, String owner, String issue, List<Option> accounts, List<Option> owners, List<Option> issues, String brand,
+                          String store, List<Option> brands, List<Option> stores, List<Option> groups) {
+    }
+
+    /**
+     * The subtotals of one account or one brand (ADR-096) under the filters and the tab: its listings (sets), and how many are to fix now, worth a look and not
+     * checked. {@code filter} is the value of the filter of that account or brand, empty for the listings with no brand.
+     */
+    @Schema(name = "ListingIndexGroup")
+    public record Group(String filter, String label, long listings, long fix, long watch, long unchecked) {
     }
 
     public record Account(String id, String name, String marketplace) {
@@ -52,11 +62,11 @@ public record ListingIndexView(String project, Header header, Strip strip, Strin
 
     /** A set: {@code id} is that of its parent (or of the listing that stands alone); {@code issue} is the worst cause, null when there is none. */
     public record Row(String id, String sku, String title, int variants, Account account, Issue issue, int moreIssues, Coded status, String updatedAt,
-                      String updatedLabel, Action action) {
+                      String updatedLabel, Action action, Coded level) {
     }
 
     /** What the person may do with the sets they choose; a button the person may not use is not here, one that needs something first still answers. */
-    public record Bulk(boolean send, boolean assign, boolean export, boolean copy, boolean fix, List<Option> assignees) {
+    public record Bulk(boolean send, boolean assign, boolean export, boolean copy, boolean fix, List<Option> assignees, boolean recheck) {
     }
 
     /** Where the buttons lead. {@code sheet} answers the rows of the filter as text ({@code ?format=tsv} or {@code csv}); {@code export} takes {@code member=id}. */

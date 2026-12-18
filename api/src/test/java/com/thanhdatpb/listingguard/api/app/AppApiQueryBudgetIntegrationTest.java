@@ -32,6 +32,7 @@ class AppApiQueryBudgetIntegrationTest extends AppApiTestBase {
 
     @BeforeEach
     void seed() {
+        jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_listing WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_template WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_account WHERE client_id = ?", CLIENT);

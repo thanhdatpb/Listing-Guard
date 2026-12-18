@@ -63,6 +63,7 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_listing WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_template WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_account WHERE client_id = ?", CLIENT);
@@ -129,6 +130,68 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
         List<String> skus = new ArrayList<>();
         body(result).path("data").path("hits").forEach(hit -> skus.add(hit.path("sku").asText()));
         return skus;
+    }
+
+    private void audit(int n, int errors) {
+        jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, state, input_hash, analysis_version, trademark_ran, listing_version, "
+                + "error_count, trademark_reason, content_hash) SELECT id, client_id, account_id, 'CLEAN', repeat('0', 64), repeat('0', 64), TRUE, version, ?, 'RAN', "
+                + "content_hash FROM workspace_listing WHERE id = ?", errors, listingId(n));
+    }
+
+    private static String level(JsonNode view, String sku) {
+        for (JsonNode row : view.path("rows")) {
+            if (row.path("sku").asText().equals(sku)) {
+                return row.path("level").path("code").asText();
+            }
+        }
+        return "";
+    }
+
+    @Test
+    void aSetIsNotCheckedUntilEveryListingOfItHasAResultOfItsCurrentContent() throws Exception {
+        assertThat(level(list(user("lead"), "?owner=all&tab=ALL"), "T-001")).isEqualTo("UNCHECKED");
+        audit(1, 0);
+        assertThat(level(list(user("lead"), "?owner=all&tab=ALL"), "T-001")).as("the variation has no result").isEqualTo("UNCHECKED");
+        audit(2, 0);
+        assertThat(level(list(user("lead"), "?owner=all&tab=ALL"), "T-001")).isEqualTo("OK");
+        jdbc.update("UPDATE workspace_listing SET status = 'IN_REVIEW', version = version + 1 WHERE id = ?", listingId(1));
+        assertThat(level(list(user("lead"), "?owner=all&tab=ALL"), "T-001")).as("a status change is not a content change").isEqualTo("OK");
+        jdbc.update("UPDATE workspace_listing SET content_hash = repeat('c', 64) WHERE id = ?", listingId(2));
+        assertThat(level(list(user("lead"), "?owner=all&tab=ALL"), "T-001")).isEqualTo("UNCHECKED");
+    }
+
+    @Test
+    void brandAndStoreNarrowTheListTogetherAndTheSubtotalsAreOfTheSameListings() throws Exception {
+        jdbc.update("UPDATE workspace_account SET brand = 'Other Brand' WHERE id = ?", SHOP_TWO);
+        jdbc.update("UPDATE workspace_listing SET store_account_name = 'Store North' WHERE id IN (?, ?)", listingId(3), listingId(4));
+        JsonNode view = list(user("lead"), "?owner=all&tab=ALL&brand=Other Brand");
+        assertThat(skus(view)).containsExactlyInAnyOrder("T-004", "T-005");
+        assertThat(count(view, "ALL")).isEqualTo(2);
+        assertThat(skus(list(user("lead"), "?owner=all&tab=ALL&store=Store North"))).containsExactlyInAnyOrder("T-003", "T-004");
+        assertThat(skus(list(user("lead"), "?owner=all&tab=ALL&store=Store North&brand=Other Brand"))).containsExactly("T-004");
+        assertThat(view.path("filters").path("stores").size()).isEqualTo(2);
+        audit(4, 0);
+        JsonNode grouped = list(user("lead"), "?owner=all&tab=ALL&group=brand");
+        assertThat(grouped.path("groups").size()).isEqualTo(2);
+        JsonNode other = grouped.path("groups").get(0);
+        assertThat(other.path("label").asText()).isEqualTo("Other Brand");
+        assertThat(other.path("listings").asInt()).isEqualTo(2);
+        assertThat(other.path("unchecked").asInt()).isEqualTo(1);
+        assertThat(grouped.path("groups").get(1).path("listings").asInt()).isEqualTo(4);
+        assertThat(list(user("lead"), "?owner=all&tab=ALL").path("groups").size()).isZero();
+    }
+
+    @Test
+    void checkingAgainQueuesTheListingsOfTheSetsThePersonMayChange() throws Exception {
+        var session = new MockHttpSession();
+        String token = body(mvc.perform(get("/app-api/nav").session(session).with(signedIn(user("seller")))).andReturn()).path("csrfToken").asText();
+        jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ?", CLIENT);
+        MvcResult done = mvc.perform(post("/app-api/listings/recheck").session(session).with(signedIn(user("seller"))).header("X-XSRF-TOKEN", token)
+                .contentType("application/json").content("{\"ids\":[\"" + listingId(1) + "\",\"" + listingId(8) + "\"]}")).andExpect(status().isOk()).andReturn();
+        JsonNode result = body(done).path("data");
+        assertThat(result.path("done").asInt()).isEqualTo(1);
+        assertThat(result.path("rows").asInt()).isEqualTo(2);
+        assertThat(result.path("lines").size()).as("the set of another project").isEqualTo(1);
     }
 
     @Test
