@@ -175,6 +175,14 @@ test('role navigation and project isolation on the synthetic fixture', async ({ 
       const destinations = await links.evaluateAll(items => items.map(item => new URL((item as HTMLAnchorElement).href).pathname));
       expect.soft(destinations, role).toEqual(menu);
       expect.soft(visibleProjects, role).toEqual(projects);
+      const menuHrefs = await links.evaluateAll(items => items.map(item => (item as HTMLAnchorElement).href));
+      for (const href of menuHrefs) {
+        await page.goto(href);
+        await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('heading', { level: 1 }), `${role} menu link ${href}`)
+          .not.toHaveText('Không tìm thấy trang');
+      }
+      await page.goto('/app?project=all&lang=vi');
 
       const picker = page.getByRole('combobox', { name: 'Project', exact: true });
       const beta = projectIds.get('PERFB')!;

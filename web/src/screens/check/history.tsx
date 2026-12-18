@@ -86,8 +86,8 @@ export default function History({ t }: { t: Translate }) {
     </form>
     {data.rows.length === 0
       ? <section className="state"><p>{t(filters.active ? 'app.hist.empty.filtered' : 'app.hist.empty')}</p></section>
-      : <div className="max-w-full overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-[40rem] text-left" aria-label={t('app.hist.caption')}>
+      : <div className="min-w-0 max-w-full rounded-md border border-border">
+        <table className="history-table w-full text-left" aria-label={t('app.hist.caption')}>
           <thead><tr>
             <th scope="col" className="p-2">{t('app.hist.col.time')}</th><th scope="col">{t('app.hist.col.checker')}</th><th scope="col">{t('app.hist.col.marketplace')}</th>
             <th scope="col">{t('app.hist.col.sku')}</th><th scope="col">{t('app.hist.col.rows')}</th><th scope="col">{t('app.hist.col.errors')}</th>

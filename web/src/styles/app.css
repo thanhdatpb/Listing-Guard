@@ -212,3 +212,10 @@ select.control { appearance: auto; }
   .personal { grid-column: 3; grid-row: 1; }
   .nav { grid-column: 1 / -1; gap: 0 4px; }
 }
+@media (max-width: 600px) {
+  .history-table, .history-table tbody, .history-table tr { display: block; width: 100%; }
+  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .history-table tr { padding: var(--space-3); overflow-wrap: anywhere; }
+  .history-table th, .history-table td { display: inline-block; max-width: 100%; padding: 0 var(--space-2) var(--space-2) 0; }
+  .history-table th:first-child { display: block; font-weight: 600; }
+}

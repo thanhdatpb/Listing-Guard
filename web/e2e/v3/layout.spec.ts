@@ -54,6 +54,7 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string) {
     if (path.endsWith('/file')) return route.fulfill({ body: picture, contentType: 'image/svg+xml' });
     if (path === '/trademark') return data(fixtures.trademark);
     if (path === '/check/keywords') return data(post ? fixtures.keywordResult : fixtures.keywordContext);
+    if (path === '/check/history') return data(fixtures.checkHistory);
     if (path === '/review') return data(fixtures.reviewQueue);
     if (path === '/settings/accounts') return data(fixtures.settingsAccounts);
     return route.fulfill({ status: 404, json: {} });
@@ -65,6 +66,10 @@ type Screen = { shot: string; role: Role; path: string; ready: (page: Page, loca
 const heading = (name: string | RegExp) => (page: Page) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
 const screens: Screen[] = [
+  { shot: '10-check-history', role: 'seller', path: '/app/check/history', ready: async page => {
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByText('SYNTHETIC-001')).toBeVisible();
+  } },
   { shot: '04-listing', role: 'seller', path: '/app/listings', ready: async (page, locale) => {
     await heading(locale === 'vi' ? 'Listing' : 'Listings')(page);
     await expect(page.getByRole('main').getByText(/JRS-0412 ·/)).toBeVisible();
