@@ -63,6 +63,7 @@ test('takes a file through the four steps and sends the choices again with each 
   serve();
   const { container } = show();
   await paste();
+  expect(screen.getByRole('list', { name: 'app.import.steps' }).querySelectorAll('[data-complete]')).toHaveLength(1);
   const upload = call('/app-api/import/files').body as FormData;
   expect([upload.get('mode'), upload.get('account'), upload.get('kind'), upload.get('text')]).toEqual(['import', account, 'AMAZON_BULK', 'item_sku\titem_name']);
   expect(new Headers(call('/app-api/import/files').headers).get('X-XSRF-TOKEN')).toBe('synthetic');

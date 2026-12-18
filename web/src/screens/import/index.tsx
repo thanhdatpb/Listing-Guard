@@ -9,6 +9,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
+import './import.css';
 
 type Choice = Partial<ImportChoice>;
 type Step =
@@ -26,16 +27,17 @@ const order = ['file', 'sheet', 'columns', 'preview'] as const;
 
 function Steps({ current, template, t }: { current: string; template: boolean; t: Translate }) {
   return <ol className="files-steps" aria-label={t('app.import.steps')}>
-    {order.map(name => <li key={name} aria-current={name === current ? 'step' : undefined}>
+    {order.map((name, index) => <li key={name} aria-current={name === current ? 'step' : undefined}
+      data-complete={index < order.indexOf(current as typeof order[number]) || undefined}>
       {template && name === 'preview' ? t('app.import.step.save') : t(stepKeys[name])}
     </li>)}
   </ol>;
 }
 
 /** The rows of a file that cannot be written, or that are written with a warning. */
-function Issues({ title, rows, more, t }: { title: string; rows: ImportPlan['issues']; more: number; t: Translate }) {
+function Issues({ title, rows, more, tone, t }: { title: string; rows: ImportPlan['issues']; more: number; tone: 'error' | 'warning'; t: Translate }) {
   if (rows.length === 0) return null;
-  return <section className="files-card">
+  return <section className={'files-card import-issues import-issues-' + tone}>
     <h2>{title}</h2>
     <table className="files-cards" aria-label={title}>
       <thead><tr><th scope="col">{t('app.import.line')}</th><th scope="col">{t('app.import.sku')}</th><th scope="col">{t('app.import.problem')}</th></tr></thead>
@@ -179,9 +181,11 @@ export default function Import({ t, csrf }: { t: Translate; csrf: string }) {
     upload.mutate({ mode, account, kind, status: template ? undefined : status, owner: !template && data.chooseOwner && owner ? owner : undefined });
   };
 
-  return <div className="files" aria-busy={busy}>
+  return <div className="files import-workspace" aria-busy={busy}>
     {title}
+    <Link className="import-back" to="/listings">{t('app.import.listings')}</Link>
     {step.name !== 'done' && <Steps current={step.name} template={template} t={t} />}
+    {busy && <p className="files-note" role="status">{t('app.web.loading')}</p>}
     {problem && <p className="files-error" role="alert">{problem}</p>}
 
     {step.name === 'file' && <form className="files-card" onSubmit={submitFile}>
@@ -309,15 +313,20 @@ export default function Import({ t, csrf }: { t: Translate; csrf: string }) {
     </form>}
 
     {step.name === 'preview' && <>
+      <section className="files-card import-context" aria-label={t('app.import.step.preview')}>
+        <div><span className="files-note">{t('app.import.account')}</span><strong>{data.accounts.find(item => item.code === account)?.label ?? account}</strong></div>
+        <div><span className="files-note">{t('app.import.file')}</span><strong>{step.sheet.fileName}</strong></div>
+        <div><span className="files-note">{t('app.import.kind')}</span><strong>{step.mapping.kindLabel}</strong></div>
+      </section>
       {step.plan.blocking ? <p className="files-error" role="alert">{step.plan.blocking}</p> : <p className="files-note">{step.plan.templateAction}</p>}
-      <dl className="files-counts">
+      <dl className="files-counts import-summary">
         {([['app.import.rows', step.plan.rows], ['app.import.created', step.plan.created], ['app.import.updated', step.plan.updated],
           ['app.import.unchanged', step.plan.unchanged], ['app.import.errors', step.plan.errors]] as const)
           .map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd>{value}</dd></div>)}
       </dl>
       {step.plan.notes.length > 0 && <div className="files-warn">{step.plan.notes.map(note => <p className="m-0" key={note}>{note}</p>)}</div>}
-      <Issues title={t('app.import.issues')} rows={step.plan.issues} more={step.plan.moreIssues} t={t} />
-      <Issues title={t('app.import.warnings')} rows={step.plan.warnings} more={step.plan.moreWarnings} t={t} />
+      <Issues title={t('app.import.issues')} rows={step.plan.issues} more={step.plan.moreIssues} tone="error" t={t} />
+      <Issues title={t('app.import.warnings')} rows={step.plan.warnings} more={step.plan.moreWarnings} tone="warning" t={t} />
       {step.plan.edited.length > 0 && <section className="files-card">
         <h2>{fill(t('app.import.edited'), step.plan.edited.length)}</h2>
         <p className="files-note">{t('app.import.edited.detail')}</p>
