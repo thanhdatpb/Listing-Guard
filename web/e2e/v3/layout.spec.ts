@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -6,9 +7,11 @@ import * as fixtures from './fixtures';
 import type { Role } from './fixtures';
 
 /**
- * Every screen aligned to the v3 sketches, at 1440 and 390 px: no horizontal overflow, and no row of tabs, menu or settings menu that breaks into a
- * second line.
+ * Every screen aligned to the v3 sketches, at 1440 and 390 px: no horizontal overflow, no row of tabs, menu or settings menu that breaks into a second
+ * line, and no serious axe finding in light or dark.
  */
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+type Axe = { run: (context: Document, options: object) => Promise<{ violations: { id: string; impact: string; nodes: { target: unknown[] }[] }[] }> };
 const root = new URL('../../../', import.meta.url);
 const shots = fileURLToPath(new URL('docs/ui-baseline/2026-12-v3-alignment/', root));
 const resources = new URL('api/src/main/resources/', root);
@@ -78,6 +81,7 @@ for (const screen of screens) {
       await page.setViewportSize(size);
       await page.emulateMedia({ colorScheme: 'light' });
       await serve(page, screen.role);
+      await page.addInitScript({ path: axePath });
       await page.goto(screen.path);
       await screen.ready(page);
       await page.evaluate(() => document.fonts.ready);
@@ -105,6 +109,13 @@ for (const screen of screens) {
         .map(row => row.getAttribute('aria-label') ?? row.className), rows);
       expect(wrapped, 'rows that wrap').toEqual([]);
       if (size.width === 1440) await expect(page.locator('.top details:not(.personal)'), 'no overflow chevron').toHaveCount(0);
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        const serious = await page.evaluate(async () => (await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })).violations
+          .filter(found => found.impact === 'serious' || found.impact === 'critical')
+          .map(found => `${found.id}: ${found.nodes.slice(0, 4).map(node => node.target.join(' ')).join(' | ')} (${found.nodes.length})`));
+        expect.soft(serious, `axe, ${colorScheme}`).toEqual([]);
+      }
     });
   }
 }
