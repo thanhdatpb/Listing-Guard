@@ -62,7 +62,7 @@ class Step5bExtensionTest {
     }
 
     @Test
-    void distinctiveScreeningNameNeedsExplicitOwnerCue() {
+    void distinctiveScreeningNameRequiresKnownProduct() {
         TrademarkRecord record = record(302, "Velmora", List.of(), "", false);
         Step5bExtension extension = new Step5bExtension(normalizer, List.of(record), Step5bExtension.AS_OF,
                 KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, SongLyricLookup.EMPTY,
@@ -70,8 +70,19 @@ class Step5bExtensionTest {
         Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY, List.of(extension));
         assertThat(finding(scorer, "Velmora logo hoodie", "hoodie").level())
                 .isEqualTo("Cần sửa ngay");
-        assertThat(finding(scorer, "Velmora notebook", "notebook").level())
+        assertThat(finding(scorer, "Velmora sample", "unknown product").level())
                 .isEqualTo("Ổn");
+    }
+
+    @Test
+    void standaloneInventedScreeningNameOnPodProductEscalates() {
+        TrademarkRecord record = record(304, "Solvanta", List.of(), "", false);
+        Step5bExtension extension = new Step5bExtension(normalizer, List.of(record), Step5bExtension.AS_OF,
+                KnownEnforcerLookup.EMPTY, FamousEntityLookup.EMPTY, SongLyricLookup.EMPTY,
+                new FamousScreeningMarks(List.of("Solvanta")));
+        Step5Scorer scorer = scorer(List.of(record), FamousEntityLookup.EMPTY, List.of(extension));
+        assertThat(finding(scorer, "Solvanta ceramic mug", "mug").level())
+                .isEqualTo("Cần sửa ngay");
     }
 
     @Test

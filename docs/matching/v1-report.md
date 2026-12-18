@@ -295,12 +295,22 @@ ordinary product words through the aggregation rule.
 | Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Three exact distinctive single-token catalog findings | Kept | 229/339 (67.6%) | 45/301 (15.0%) | 26 | 15 | 4/60; 0/100 |
+| Two exact distinctive single-token catalog findings | Rejected: no change | 229/339 (67.6%) | 45/301 (15.0%) | 26 | 15 | 4/60; 0/100 |
+| Standalone exact distinctive screened name on a recognized POD product | Kept | 232/339 (68.4%) | 45/301 (15.0%) | 23 | 13 | 4/60; 0/100 |
 
 This repaired `TM-0027`, `TM-0030`, `TM-0087`, `TM-0120`, `TM-0149`, `TM-0188`,
 `TM-0230`, `TM-0256`, and `TM-0363`. Invented `Velmora` and `Cedar` tests check repeated
 distinctive and ordinary-word behavior. The category recall after the trial is 67.4% for
 `character_or_franchise`, 86.7% for `famous_mark_direct`, and 72.1% for
 `famous_mark_hidden`.
+
+The two-hit trial was reverted because no golden regression changed. The final trial reused
+the shipped screening lexicon, required an exact non-SCOWL single-token catalog hit and a
+recognized POD product, and removed the owner-cue requirement for that narrow signal. It
+repaired `HARD-021`, `TM-0024`, and `TM-0025` without a new golden regression. An invented
+`Solvanta` unit test checks standalone escalation and an unknown-product negative case.
+After this trial, category recall is 69.8% for `character_or_franchise`, 86.7% for
+`famous_mark_direct`, and 83.7% for `famous_mark_hidden`.
 
 **Production activation is NO-GO.** The fair comparison improves aggregate recall, false positives,
 and accuracy over the old scanner. It fails both the zero-regression and must-catch requirements.

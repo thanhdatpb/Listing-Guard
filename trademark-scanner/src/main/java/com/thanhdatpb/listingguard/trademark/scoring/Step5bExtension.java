@@ -242,7 +242,6 @@ public final class Step5bExtension implements Step5Extension {
 
         if (exactOrPhrase && markTokens.size() == 1 && famousScreeningMarks.contains(markKey)
                 && !isSingleScowlWord(markTokens)
-                && hasExplicitOwnerCue(tokens, start, end)
                 && !new GoodsRelatedness().classesForProductType(context.productType()).isEmpty()) {
             level = Step5Level.FIX_NOW;
             lookup = true;
