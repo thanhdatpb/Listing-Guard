@@ -127,3 +127,37 @@ The default local `./mvnw -B verify` stopped in `TemplateRequirementsMeasureTest
 ### Recommendation
 
 **NO-GO for the next UI branch.** Resolve the real-backend verdicts error and mobile History overflow, then rerun the real baseline. Review project Settings routing for the LEAD fixture when using the account-section mock as evidence.
+
+### Missing-page route triage
+
+The fixed-path baseline uses a role-specific missing-page shell for access denials. All paths below are implemented, but the listed roles cannot open them in this synthetic fixture. None is linked from that role's main menu: the LEAD Settings link targets `/app/projects/members`, which rendered successfully. The mocked accounts screen does not establish access to `/app/projects/accounts` for this fixture. No authorization rule or route changes are needed.
+
+| Path | Role(s) seeing missing page | Classification |
+| --- | --- | --- |
+| `/app/listings` | OWNER | Intended: role not allowed |
+| `/app/import` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/export` | LEAD, OWNER | Intended: role not allowed |
+| `/app/export/sets` | LEAD, OWNER | Intended: role not allowed |
+| `/app/export/changes` | LEAD, OWNER | Intended: role not allowed |
+| `/app/export/posted` | LEAD, OWNER | Intended: role not allowed |
+| `/app/overview` | SELLER | Intended: role not allowed |
+| `/app/overview/report` | SELLER | Intended: role not allowed |
+| `/app/check` | LEAD, OWNER | Intended: role not allowed |
+| `/app/check/keywords` | LEAD, OWNER | Intended: role not allowed |
+| `/app/check/history` | LEAD, OWNER | Intended: role not allowed |
+| `/app/check/reaudit` | LEAD, OWNER | Intended: role not allowed |
+| `/app/projects` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/members` | SELLER, OWNER | Intended: role not allowed |
+| `/app/projects/brands` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/nice-classes` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/sku-patterns` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/rules` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/accounts` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/requirements` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/audit` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/watchlist` | SELLER, LEAD, OWNER | Intended: role not allowed |
+| `/app/projects/keys` | SELLER, LEAD, OWNER | Intended: role not allowed |
+
+### Follow-up verification on Windows
+
+The focused Spring tests now pass for both LEAD and OWNER verdict requests with synthetic data. The mocked V3 suite covers History at 390 px in Vietnamese and English, light and dark. Docker is available through Testcontainers, but this Windows host has no Linux `psql` executable; no client was installed. The full `scripts/ui-journeys/react-baseline.sh` run, real Spring browser route and overflow matrix, real `shell.spec.ts`, and SQL/timing replay remain to be rerun in a Linux environment with `psql`.
