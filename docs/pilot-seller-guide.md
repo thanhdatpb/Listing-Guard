@@ -1,4 +1,4 @@
-﻿# Hướng dẫn seller dùng /app
+# Hướng dẫn seller dùng /app
 
 1. **Đăng nhập.** Mở địa chỉ `/app` do lead gửi và xác thực bằng email đã được mời. Chọn đúng project và tài khoản bán.
 2. **Nhập listing.** Mở **Nhập file**, chọn file xuất hoặc template của tài khoản bán, xem trước ánh xạ cột và các dòng lỗi, rồi xác nhận nhập. [KIỂM TRA] Tên cột của file thật phải khớp template trước khi nhập nhiều dòng.

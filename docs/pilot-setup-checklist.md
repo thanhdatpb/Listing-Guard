@@ -1,4 +1,4 @@
-﻿# Checklist pilot /app cho lead
+# Checklist pilot /app cho lead
 
 1. **Chuẩn bị máy.** Điền `deploy/env.pilot.example` vào `.env` trên VPS, giới hạn quyền đọc, chạy Compose và `scripts/vps/pilot-readiness.sh`. Kiểm tra `/health`, bản catalog đã nhập (không dùng demo), bản dump và snapshot ngoài VPS dưới 26 giờ. [KIỂM TRA] Chạy một lần `scripts/vps/restore-drill.sh --from-offsite` trên VPS trước ngày mở pilot.
 2. **Tài khoản.** Tạo một ADMIN và các MEMBER bằng `admin account import` theo [mẫu](samples/accounts-template.csv). Thêm email của họ vào Cloudflare Access và `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS`. Đăng nhập `/app` bằng từng vai trò. [KIỂM TRA] Đối chiếu menu trên bản đã deploy.
