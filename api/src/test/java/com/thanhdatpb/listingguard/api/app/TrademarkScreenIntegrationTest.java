@@ -212,8 +212,8 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
             }
         }
         assertThat(trademark).startsWith("/app/trademark");
-        assertThat(check).isEqualTo("/app/check");
-        assertThat(label).isEqualTo("Kiểm nhanh");
+        assertThat(check).isEqualTo("/app/check/keywords");
+        assertThat(label).isEqualTo("Kiểm từ khóa");
     }
 
     @Test

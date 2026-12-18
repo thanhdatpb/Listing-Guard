@@ -155,7 +155,7 @@
         }, {
           "item" : {
             "code" : "RULE_PROFILE",
-            "label" : "Rule profile"
+            "label" : "Rules"
           },
           "href" : "/console/rule-profile",
           "section" : null
