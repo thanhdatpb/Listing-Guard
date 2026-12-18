@@ -11,8 +11,10 @@ const statuses = {
 } as const;
 export type ListingStatus = keyof typeof statuses;
 
-export function StatusPill({ status, t }: { status: ListingStatus; t: Translate }) {
+/** `plain`: the words alone, for a column that already has a coloured pill beside it. */
+export function StatusPill({ status, t, plain }: { status: ListingStatus; t: Translate; plain?: boolean }) {
   const [Icon, key, classes] = statuses[status];
+  if (plain) return <span>{t(key)}</span>;
   return <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 ${classes}`}>
     <Icon aria-hidden="true" size={16} />{t(key)}
   </span>;

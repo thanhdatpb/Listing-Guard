@@ -1,5 +1,4 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, MessageSquare, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -36,23 +35,18 @@ const KEPT = ['project', 'tab', 'page', 'q', 'account', 'owner', 'issue'] as con
 
 const fill = (text: string, ...values: (string | number)[]) => values.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), text);
 const go = (href: string) => () => window.location.assign(href);
-const button = 'rounded-md px-3 py-2 border border-border';
-const field = 'min-h-9 min-w-0 rounded-md border border-border bg-surface-0 px-2 py-1';
+const button = 'btn';
+const field = 'control';
 
 type Envelope<T> = { data: T };
 type Notice = { message: string; lines: readonly string[] };
 
-const severity = {
-  NOW: [TriangleAlert, 'bg-danger-subtle text-danger'],
-  FEEDBACK: [MessageSquare, 'bg-warning-subtle text-warning'],
-  WATCH: [Eye, 'bg-surface-0 text-ink'],
-} as const;
+const severity: Record<string, string> = { NOW: 'pill-danger', FEEDBACK: 'pill-warning', WATCH: 'pill-brand' };
 
 function Issue({ row, t }: { row: ListingIndex['rows'][number]; t: Translate }) {
   if (!row.issue) return null;
-  const [Icon, tone] = severity[row.issue.severity as keyof typeof severity] ?? severity.WATCH;
-  return <span className="grid justify-items-start gap-1">
-    <span className={`inline-flex items-center gap-2 rounded-full px-2 py-1 ${tone}`}><Icon aria-hidden="true" size={16} />{row.issue.label}</span>
+  return <span className="flex flex-wrap items-center gap-2">
+    <span className={`pill ${severity[row.issue.severity] ?? severity.WATCH}`}>{row.issue.label}</span>
     {row.moreIssues > 0 && <span className="text-ink-muted">{fill(t('app.listings.more'), row.moreIssues)}</span>}
   </span>;
 }
@@ -168,8 +162,8 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     attention: <Issue row={row} t={t} />,
     action: { label: row.action.label, run: go(row.action.href) },
     cells: {
-      account: <span>{row.account.name}<span className="block text-ink-muted">{row.account.marketplace}</span></span>,
-      status: <StatusPill status={row.status.code as ListingStatus} t={t} />,
+      account: <span>{row.account.name} · {row.account.marketplace}</span>,
+      status: <StatusPill plain status={row.status.code as ListingStatus} t={t} />,
       updated: <span className="whitespace-nowrap">{row.updatedLabel}</span>,
     },
   }));
@@ -182,23 +176,20 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     ...(data.bulk.assign ? [{ label: t('app.listings.bulk.assign'), run: () => setAssigning(open => !open) }] : []),
   ];
   const select = (name: string, label: string, value: string, options: readonly { code: string; label: string }[]): ReactNode =>
-    <label className="grid gap-1 text-ink-muted">{label}
+    <label><span className="sr-only">{label}</span>
       <select className={field} value={value} onChange={event => change({ [name]: event.target.value })}>
         {options.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
       </select>
     </label>;
-  const filters = <div className="grid gap-3">
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="grid min-w-48 flex-1 gap-1 text-ink-muted">{t('app.listings.search')}
-        <input type="search" className={field} value={text} onChange={event => setText(event.target.value)} />
+  const filters = <div className="table-tools">
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="min-w-48 sm:w-80"><span className="sr-only">{t('app.listings.search')}</span>
+        <input type="search" className={field + ' w-full'} placeholder={t('app.listings.search')} value={text} onChange={event => setText(event.target.value)} />
       </label>
       {select('account', t('app.listings.filter.account'), data.filters.account, data.filters.accounts)}
       {select('owner', t('app.listings.filter.owner'), data.filters.owner, data.filters.owners)}
       {select('issue', t('app.listings.filter.issue'), data.filters.issue, data.filters.issues)}
-    </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={button} onClick={() => { void copy(); }}>{t('app.listings.bulk.copy')}</button>
-      <a className={button} href={sheet('csv')} download>{t('app.listings.bulk.csv')}</a>
+      {data.tab === 'ATTENTION' && <span className="ms-auto text-ink-muted">{t('app.listings.sorted')}</span>}
     </div>
     {assigning && <div className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3">
       {data.bulk.assignees.length === 0 ? <p>{t('app.listings.assign.pick')}</p> : <label className="grid gap-1">{t('app.listings.assign.who')}
@@ -223,10 +214,11 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
         run: () => { setText(''); change({ q: null, account: '', owner: 'all', issue: 'all' }); } }} />}
     </section>;
 
-  return <div className="grid min-w-0 gap-4" aria-busy={view.isFetching}>
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1>{t('app.listings.title')}</h1><p className="m-0 text-ink-muted">{data.header.subline}</p></div>
-      {!first && <div className="flex flex-wrap gap-2">
+  const [lead, ...more] = (data.strip?.text ?? '').split('. ');
+  return <div className="page" aria-busy={view.isFetching}>
+    <header className="page-head">
+      <div><h1>{t('app.listings.title')}</h1><p>{data.header.subline}</p></div>
+      {!first && <div className="page-actions">
         {data.links.importFile && <a className={button} href={data.links.importFile}>{t('app.listings.import')}</a>}
         {data.links.create && <Create href={data.links.create} primary>{t('app.listings.create')}</Create>}
       </div>}
@@ -234,7 +226,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     {sending && <ConfirmDialog title={fill(t('app.listings.send.confirm'), sending.length)} detail={t('app.listings.send.confirm.detail')}
       confirm={t('app.listings.bulk.send')} cancel={t('app.listings.cancel')} onCancel={() => setSending(null)}
       onConfirm={() => { send.mutate(sending); setSending(null); setSelected(new Set()); }} />}
-    {data.strip && <AlertStrip title={data.strip.text} detail="" action={{ label: data.strip.action.label, run: go(data.strip.action.href) }} />}
+    {data.strip && <AlertStrip title={more.length ? lead + '.' : lead} detail={more.join('. ')} action={{ label: data.strip.action.label, run: go(data.strip.action.href) }} />}
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     {notice && notice.lines.length > 0 && <div><p>{fill(t('app.listings.problems'), notice.lines.length)}</p>
       <ul>{notice.lines.slice(0, 10).map(line => <li key={line}>{line}</li>)}</ul></div>}
@@ -242,7 +234,11 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
       status={data.tab} onStatus={tab => change({ tab })} filters={filters} columns={[
         { id: 'account', label: t('app.listings.col.account') }, { id: 'status', label: t('app.listings.col.status') },
         { id: 'updated', label: t('app.listings.col.updated') },
-      ]} thumbs note={data.tab === 'ATTENTION' ? t('app.listings.sorted') : undefined}
+      ]} attentionAfter="account" thumbs footer={<>
+        <span>{t('app.listings.hint')}</span>
+        <button type="button" className="btn btn-small btn-quiet" onClick={() => { void copy(); }}>{t('app.listings.bulk.copy')}</button>
+        <a className="btn btn-small btn-quiet" href={sheet('csv')} download>{t('app.listings.bulk.csv')}</a>
+      </>}
       rows={rows} selected={selected} onToggle={id => setSelected(current => {
         const next = new Set(current);
         if (next.has(id)) next.delete(id); else next.add(id);
