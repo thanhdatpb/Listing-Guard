@@ -29,7 +29,7 @@ async function messages(locale: Locale) {
 /** A grey 3:4 picture: the sketches draw pictures as placeholders too. */
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#eceae5"/></svg>';
 
-async function serve(page: Page, role: Role, locale: Locale, baseURL: string) {
+async function serve(page: Page, role: Role, locale: Locale, baseURL: string, peeking = false) {
   const words = await messages(locale);
   const origin = new URL(baseURL).origin;
   await page.route(url => url.origin !== origin, route => route.abort('blockedbyclient'));
@@ -49,7 +49,11 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string) {
     if (path === '/nav') return route.fulfill({ json: fixtures.frame(role, locale) });
     if (path === '/messages') return route.fulfill({ json: { locale, messages: words } });
     if (path === '/listings') return data(fixtures.listings);
-    if (path === '/listings/jrs') return data(fixtures.listingPage);
+    if (path === '/listings/jrs') return data(peeking ? fixtures.peekPage : fixtures.listingPage);
+    if (path === '/listings/jrs/findings/jrs') return data(fixtures.peekFindings);
+    if (path === '/listings/jrs/history') return data(fixtures.peekHistory);
+    if (path === '/check/keywords/history') return data(fixtures.keywordPast);
+    if (path.startsWith('/check/keywords/k/phrase/')) return data(fixtures.keywordDetail);
     if (path === '/listings/jrs/images') return data(fixtures.listingImages);
     if (path.endsWith('/file')) return route.fulfill({ body: picture, contentType: 'image/svg+xml' });
     if (path === '/trademark') return data(fixtures.trademark);
@@ -61,7 +65,7 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string) {
   });
 }
 
-type Screen = { shot: string; role: Role; path: string; ready: (page: Page, locale: Locale) => Promise<unknown> };
+type Screen = { shot: string; role: Role; path: string; peeking?: boolean; ready: (page: Page, locale: Locale) => Promise<unknown> };
 
 const heading = (name: string | RegExp) => (page: Page) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
@@ -74,6 +78,11 @@ const screens: Screen[] = [
     await heading(locale === 'vi' ? 'Listing' : 'Listings')(page);
     await expect(page.getByRole('main').getByText(/JRS-0412 ·/)).toBeVisible();
   } },
+  { shot: '04b-listing-ngan-keo', role: 'seller', path: '/app/listings', peeking: true, ready: async page => {
+    await page.getByRole('button', { name: /^(Xem nhanh|Summary of) .*Áo jersey/ }).click();
+    await expect(page.getByRole('dialog').getByText('lan@example.test · 02/12 09:00')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Sunvale', { exact: false }).first()).toBeVisible();
+  } },
   { shot: '06-sua-listing-noi-dung', role: 'seller', path: '/app/listings/jrs', ready: heading(/JRS-0412|Áo jersey/) },
   { shot: '07-sua-listing-anh', role: 'seller', path: '/app/listings/jrs/images', ready: page => expect(page.getByRole('img').nth(6)).toBeVisible() },
   { shot: '08-trademark', role: 'seller', path: '/app/trademark', ready: async page => {
@@ -84,7 +93,13 @@ const screens: Screen[] = [
     await page.getByRole('heading', { level: 1, name: /^(Kiểm từ khóa|Keyword check)$/i }).waitFor();
     await page.getByRole('textbox', { name: /^(Cụm từ|Phrases)$/i }).fill('game day crop top\nsunvale jersey women\nretro football tee\nnorthpeak hiking mug');
     await page.getByRole('button', { name: /^(Kiểm 4 dòng|Check 4 lines)$/ }).click();
-    await expect(page.getByText('sunvale jersey women', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'sunvale jersey women', exact: true })).toBeVisible();
+  } },
+  { shot: '09b-tu-khoa-ngan-keo', role: 'seller', path: '/app/check/keywords', ready: async page => {
+    await page.getByRole('textbox', { name: /^(Kiểm một cụm từ|Check one phrase)$/ }).fill('sunvale jersey women');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'sunvale jersey women', exact: true }).first().click();
+    await expect(page.getByRole('dialog').getByText('SUNVALE SPORT')).toBeVisible();
   } },
   { shot: '11-lead-duyet', role: 'lead', path: '/app/review', ready: async (page, locale) => {
     await heading(locale === 'vi' ? 'Duyệt' : 'Review')(page);
@@ -134,7 +149,7 @@ for (const locale of ['vi', 'en'] as const) {
       for (const size of sizes) {
         test(`${screen.shot} at ${size.width}: no overflow, no wrapping row of tabs`, async ({ page, baseURL }) => {
           await page.setViewportSize(size);
-          await serve(page, screen.role, locale, baseURL!);
+          await serve(page, screen.role, locale, baseURL!, screen.peeking);
           if (process.env.LG_V3_SHOTS || process.env.LG_V3_SHOTS_DIR) {
             await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));
           }

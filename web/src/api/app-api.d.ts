@@ -500,6 +500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/new": {
         parameters: {
             query?: never;
@@ -1740,6 +1756,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/keywords/{id}/phrase/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["phrase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/check/keywords/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["past"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3068,6 +3116,8 @@ export interface components {
             /** Format: int32 */
             finding: number | null;
             unchecked: boolean;
+            /** Format: int32 */
+            row: number;
         };
         KeywordCheckResult: {
             /** Format: uuid */
@@ -3731,6 +3781,7 @@ export interface components {
             copy: boolean;
             fix: boolean;
             assignees: components["schemas"]["Option"][];
+            recheck: boolean;
         };
         Empty: {
             code: string;
@@ -3743,6 +3794,11 @@ export interface components {
             accounts: components["schemas"]["Option"][];
             owners: components["schemas"]["Option"][];
             issues: components["schemas"]["Option"][];
+            brand: string;
+            store: string;
+            brands: components["schemas"]["Option"][];
+            stores: components["schemas"]["Option"][];
+            groups: components["schemas"]["Option"][];
         };
         Header: {
             subline: string;
@@ -3758,6 +3814,18 @@ export interface components {
             export: string;
             sheet: string;
         };
+        ListingIndexGroup: {
+            filter: string;
+            label: string;
+            /** Format: int64 */
+            listings: number;
+            /** Format: int64 */
+            fix: number;
+            /** Format: int64 */
+            watch: number;
+            /** Format: int64 */
+            unchecked: number;
+        };
         ListingIndexView: {
             project: string;
             header: components["schemas"]["Header"];
@@ -3770,6 +3838,8 @@ export interface components {
             bulk: components["schemas"]["Bulk"];
             links: components["schemas"]["Links"];
             empty: components["schemas"]["Empty"];
+            group: string;
+            groups: components["schemas"]["ListingIndexGroup"][];
         };
         Option: {
             code: string;
@@ -3799,6 +3869,7 @@ export interface components {
             updatedAt: string;
             updatedLabel: string;
             action: components["schemas"]["Action"];
+            level: components["schemas"]["Coded"];
         };
         StatusTab: {
             code: string;
@@ -3843,6 +3914,7 @@ export interface components {
             marketplace: components["schemas"]["ListingPageMarketplace"];
             owners: components["schemas"]["Coded"][];
             choices: components["schemas"]["ListingColumnChoice"][];
+            titleColumn: string | null;
         };
         ListingPageCan: {
             edit: boolean;
@@ -4413,6 +4485,65 @@ export interface components {
             marketplaces: components["schemas"]["KeywordCheckOption"][];
             marketplace: string;
             runLink: string;
+        };
+        AppResponseKeywordCheckDetail: {
+            data: components["schemas"]["KeywordCheckDetail"];
+            meta: components["schemas"]["Meta"];
+        };
+        KeywordCheckDetail: {
+            phrase: string;
+            level: components["schemas"]["Coded"];
+            catalogDate: string | null;
+            marks: components["schemas"]["KeywordCheckMark"][];
+            reasons: components["schemas"]["KeywordCheckReason"][];
+            listings: components["schemas"]["KeywordCheckUse"][] | null;
+            moreListings: boolean;
+        };
+        KeywordCheckMark: {
+            mark: string;
+            serial: string | null;
+            owner: string | null;
+            classes: string;
+            live: boolean;
+            status: string;
+            url: string | null;
+        };
+        KeywordCheckReason: {
+            code: string;
+            text: string;
+        };
+        KeywordCheckUse: {
+            id: string;
+            sku: string;
+            title: string;
+            account: string;
+            status: string;
+            level: components["schemas"]["Coded"];
+            places: string;
+            href: string;
+        };
+        AppResponseKeywordCheckPastPage: {
+            data: components["schemas"]["KeywordCheckPastPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        KeywordCheckPast: {
+            phrase: string;
+            level: components["schemas"]["Coded"];
+            marketplace: string;
+            catalogDate: string | null;
+            checker: string | null;
+            checkedAt: string;
+        };
+        KeywordCheckPastPage: {
+            rows: components["schemas"]["KeywordCheckPast"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int32 */
+            retentionDays: number;
         };
         AppResponseCheckHistoryPage: {
             data: components["schemas"]["CheckHistoryPage"];
@@ -5500,6 +5631,30 @@ export interface operations {
         };
     };
     send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingActionResult"];
+                };
+            };
+        };
+    };
+    recheck: {
         parameters: {
             query?: never;
             header?: never;
@@ -7076,6 +7231,9 @@ export interface operations {
                 issue?: string;
                 page?: number;
                 size?: number;
+                brand?: string;
+                store?: string;
+                group?: string;
             };
             header?: never;
             path?: never;
@@ -7198,6 +7356,8 @@ export interface operations {
                 account?: string;
                 owner?: string;
                 issue?: string;
+                brand?: string;
+                store?: string;
             };
             header?: never;
             path?: never;
@@ -7435,6 +7595,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    phrase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                row: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseKeywordCheckDetail"];
+                };
+            };
+        };
+    };
+    past: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseKeywordCheckPastPage"];
                 };
             };
         };

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ApiError, request } from '../../api/client';
@@ -11,6 +11,7 @@ import { ActionButton } from '../../ui/action';
 import { number } from '../../ui/number';
 import { button, copySheet, fill, post } from '../shared';
 import type { Envelope } from '../shared';
+import { PastChecks, PhraseDetail, dated } from './lookup';
 import './keywords.css';
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
@@ -36,7 +37,7 @@ function countLines(text: string) {
   return lines.length - (header ? 1 : 0);
 }
 
-function Rows({ lines, volume, t, onReport }: { lines: readonly KeywordLine[]; volume: boolean; t: Translate; onReport: (line: KeywordLine) => void }) {
+function Rows({ lines, volume, t, onReport, onOpen }: { lines: readonly KeywordLine[]; volume: boolean; t: Translate; onReport: (line: KeywordLine) => void; onOpen: (line: KeywordLine) => void }) {
   if (lines.length === 0) return <p className="keyword-note">{t('app.check.empty')}</p>;
   return <div className="relative max-w-full overflow-x-auto">
     <table className="data-table min-w-[30rem]" aria-label={t('app.check.col.phrase')}>
@@ -48,7 +49,8 @@ function Rows({ lines, volume, t, onReport }: { lines: readonly KeywordLine[]; v
         <th scope="col"><span className="sr-only">{t('app.check.col.action')}</span></th>
       </tr></thead>
       <tbody>{lines.map((line, index) => <tr key={`${line.phrase}-${index}`}>
-        <th scope="row" className="keyword-phrase">{line.phrase}</th>
+        <th scope="row" className="keyword-phrase"><button type="button" className="keyword-open" aria-haspopup="dialog"
+          title={fill(t('app.check.detail.open'), line.phrase)} onClick={() => onOpen(line)}>{line.phrase}</button></th>
         {volume && <td>{line.volume == null ? '' : number(line.volume)}</td>}
         <td>{line.match ?? ''}</td>
         <td className="text-ink-muted">{line.reason ?? ''}</td>
@@ -79,6 +81,9 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
   const [reason, setReason] = useState('');
   const [reported, setReported] = useState<ReadonlySet<number>>(new Set());
   const [probe, setProbe] = useState('');
+  const [quick, setQuick] = useState('');
+  const [opened, setOpened] = useState<KeywordLine | null>(null);
+  const client = useQueryClient();
   const [phraseColumn, setPhraseColumn] = useState<string | null>(null);
   const [volumeColumn, setVolumeColumn] = useState<string | null>(null);
   useEffect(() => {
@@ -96,15 +101,18 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
   const ctx = context.data;
   const n = countLines(text);
   const run = useMutation({
-    mutationFn: () => post<KeywordResult>('/check/keywords', {
-      data: text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '',
-      ...(columns && (phraseColumn !== null || volumeColumn !== null) ? { phraseColumn: Number(phraseColumn ?? columns.phrase), volumeColumn: Number(volumeColumn ?? columns.volume) } : {}),
+    // one phrase from the box at the top, or the pasted list
+    mutationFn: (one: string | null) => post<KeywordResult>('/check/keywords', {
+      data: one ?? text, marketplace: marketplace || ctx?.marketplace, productType: productType ?? ctx?.productType ?? '',
+      ...(one === null && columns && (phraseColumn !== null || volumeColumn !== null) ? { phraseColumn: Number(phraseColumn ?? columns.phrase), volumeColumn: Number(volumeColumn ?? columns.volume) } : {}),
     }, csrf),
     onMutate: () => setProblem(''),
     onSuccess: answer => {
       setResult(answer);
       setReported(new Set());
       setReporting(null);
+      setOpened(null);
+      void client.invalidateQueries({ queryKey: ['check-past'] });
       setGroup(answer.groups.find(item => item.count > 0)?.code ?? 'BLOCK');
     },
     onError: error => setProblem(error instanceof ApiError ? error.code : 'other'),
@@ -166,11 +174,12 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
   const hasVolume = result?.groups.some(item => item.rows.some(line => line.volume != null)) ?? false;
   const results = result
     ? <section className="panel keyword-results">
+      <p className="keyword-date">{dated(result.catalogDate, t)}</p>
       <Tabs label={t('app.check.groups')} selected={group} onSelect={setGroup}
         end={clear && clear.count > 0 ? <a className={button} href={sheet('csv', 'CLEAR')} download>{fill(t('app.check.download'), number(clear.count))}</a> : undefined}
         items={result.groups.map(item => ({
           id: item.code, count: item.count, label: item.label,
-          content: <Rows lines={item.rows} volume={hasVolume} t={t} onReport={line => { setReporting(line); setReason(''); }} />,
+          content: <Rows lines={item.rows} volume={hasVolume} t={t} onReport={line => { setReporting(line); setReason(''); }} onOpen={setOpened} />,
         }))} />
       {reporting && !reported.has(reporting.finding ?? -1) && <form className="keyword-report" onSubmit={event => { event.preventDefault(); report.mutate(reporting); }}>
         <label className="grid min-w-48 flex-1 gap-1">{fill(t('app.check.report.reason'), reporting.phrase)}
@@ -191,8 +200,14 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
 
   return <div className="page" aria-busy={run.isPending}>
     {header}
+    <form className="panel panel-pad keyword-quick" onSubmit={event => { event.preventDefault(); if (quick.trim() !== '') run.mutate(quick.trim()); }}>
+      <label>{t('app.check.quick')}
+        <input className="control" value={quick} maxLength={500} spellCheck={false} onChange={event => setQuick(event.target.value)} />
+      </label>
+      <button type="submit" className={button} disabled={quick.trim() === '' || run.isPending}>{t('app.check.quick.run')}</button>
+    </form>
     <div className="keyword-cols">
-      <form className="panel panel-pad" onSubmit={event => { event.preventDefault(); if (n > 0 && !over) run.mutate(); }}>
+      <form className="panel panel-pad" onSubmit={event => { event.preventDefault(); if (n > 0 && !over) run.mutate(null); }}>
         <h2>{t('app.check.list.title')}</h2>
         <p className="text-ink-muted">{t('app.check.list.hint')}</p>
         <label><span className="sr-only">{t('app.check.list.label')}</span>
@@ -242,5 +257,7 @@ export default function Keywords({ t, csrf }: { t: Translate; csrf: string }) {
         {results}
       </div>
     </div>
+    <PastChecks t={t} />
+    {opened && result && <PhraseDetail id={result.id} row={opened.row} phrase={opened.phrase} t={t} onClose={() => setOpened(null)} />}
   </div>;
 }

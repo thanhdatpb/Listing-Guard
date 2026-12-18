@@ -136,7 +136,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
         var spec = body(response);
         assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
                 .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages", "/app-api/listings", "/app-api/listings/export",
-                        "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/listings/{id}/save", "/app-api/listings/{id}/check",
+                        "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/recheck", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/listings/{id}/save", "/app-api/listings/{id}/check",
                 "/app-api/listings/{id}/marketplace", "/app-api/listings/{id}/findings/{rowId}/acknowledge", "/app-api/listings/{id}/status", "/app-api/listings/{id}/owner",
                 "/app-api/listings/{id}/columns", "/app-api/listings/{id}/operation", "/app-api/listings/{id}/customize", "/app-api/listings/{id}/children",
                 "/app-api/listings/{id}/children/plan", "/app-api/listings/{id}/stop", "/app-api/listings/{id}/history", "/app-api/listings/{id}/restore", "/app-api/listings/new", "/app-api/listings/clone", "/app-api/listings/{id}/delete",
@@ -144,7 +144,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                 "/app-api/bulk-fix/preview/{token}/cancel", "/app-api/bulk-fix/preview/{token}/select", "/app-api/bulk-fix/preview/{token}/apply",
                 "/app-api/bulk-fix/runs", "/app-api/bulk-fix/runs/{id}", "/app-api/bulk-fix/runs/{id}/undo",
                 "/app-api/listings/{id}/images", "/app-api/listings/{id}/images/{assetId}/file", "/app-api/listings/{id}/images/{assetId}/delete", "/app-api/listings/{id}/images/{assetId}/ai-person", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
-                        "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/columns", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report",
+                        "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/columns", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report", "/app-api/check/keywords/{id}/phrase/{row}", "/app-api/check/keywords/history",
                         "/app-api/check/listings", "/app-api/check/listings/sample", "/app-api/check/listings/scan",
                         "/app-api/check/listings/mapping", "/app-api/check/listings/preview-fix", "/app-api/check/listings/apply-fix",
                         "/app-api/check/listings/fix-all-certain", "/app-api/check/listings/export",

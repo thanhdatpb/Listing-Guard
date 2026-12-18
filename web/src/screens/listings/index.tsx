@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
@@ -13,6 +13,9 @@ import { remember } from '../listing/neighbours';
 import { StatusPill, type ListingStatus } from '../../ui/StatusPill';
 import { Toast } from '../../ui/Toast';
 import { ActionButton } from '../../ui/action';
+import { levelPill } from '../../ui/level';
+import { Peek, TitleEdit } from './peek';
+import './listings.css';
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
 const emptyKeys: Record<string, string> = {
@@ -31,7 +34,7 @@ function Create({ href, primary, children }: { href: string; primary?: boolean; 
   return href.startsWith('/app/') ? <Link to={href.replace(/^\/app/, '')} {...props}>{children}</Link> : <a href={href} {...props}>{children}</a>;
 }
 
-const KEPT = ['project', 'tab', 'page', 'q', 'account', 'owner', 'issue'] as const;
+const KEPT = ['project', 'tab', 'page', 'q', 'account', 'owner', 'issue', 'brand', 'store', 'group'] as const;
 
 const fill = (text: string, ...values: (string | number)[]) => values.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), text);
 const go = (href: string) => () => window.location.assign(href);
@@ -61,12 +64,18 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     return next.toString();
   }, [params]);
   const key = ['listings', query];
+  // the rows whose new content waits for its check, and until when the list is asked again for them
+  const waiting = useRef<{ ids: Set<string>; until: number }>({ ids: new Set(), until: 0 });
   const view = useQuery<ListingIndex>({
     queryKey: key,
     queryFn: ({ signal }) => request<Envelope<ListingIndex>>('/listings?' + query, { signal }).then(body => body.data),
     placeholderData: keepPreviousData,
     retry: false,
+    refetchInterval: current => Date.now() < waiting.current.until
+      && current.state.data?.rows.some(row => waiting.current.ids.has(row.id) && row.level.code === 'UNCHECKED') ? 4000 : false,
   });
+  const [peeked, setPeeked] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const arrived = (useLocation().state as { notice?: string } | null)?.notice;
   const [notice, setNotice] = useState<Notice | null>(arrived ? { message: arrived, lines: [] } : null);
@@ -126,11 +135,31 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     onSettled: refresh,
   });
 
+  const wait = (ids: string[]) => { waiting.current = { ids: new Set([...waiting.current.ids, ...ids]), until: Date.now() + 120_000 }; };
+  const recheck = useMutation({
+    mutationFn: (ids: string[]) => post<ListingActionResult>('/listings/recheck', { ids }),
+    onSuccess: (result, ids) => {
+      wait(ids);
+      setSelected(new Set());
+      setNotice({ message: fill(t('app.listings.recheck.done'), result.done, result.rows), lines: result.lines.map(line => `${line.sku}: ${line.text}`) });
+    },
+    onError: () => setNotice({ message: t('app.web.failed'), lines: [] }),
+    onSettled: refresh,
+  });
+  const retitled = (id: string, title: string) => {
+    const before = client.getQueryData<ListingIndex>(key);
+    if (before) client.setQueryData<ListingIndex>(key, { ...before, rows: before.rows.map(row => row.id === id
+      ? { ...row, title, level: { code: 'UNCHECKED', label: t('app.level.unchecked') } } : row) });
+    wait([id]);
+    setEditing(null);
+    refresh();
+  };
+
   const data = view.data;
   useEffect(() => { if (data) remember(data.rows.map(row => row.id)); }, [data]);
   const sheet = (format: string) => '/app-api/listings/export?' + new URLSearchParams({
     ...Object.fromEntries(new URLSearchParams(query)), tab: data?.tab ?? 'ALL', q: data?.filters.q ?? '', account: data?.filters.account ?? '',
-    owner: data?.filters.owner ?? 'all', issue: data?.filters.issue ?? 'all', format,
+    owner: data?.filters.owner ?? 'all', issue: data?.filters.issue ?? 'all', brand: data?.filters.brand ?? '', store: data?.filters.store ?? '', format,
   });
   const copy = async () => {
     try {
@@ -161,7 +190,15 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     subtitle: row.variants > 0 ? `${row.sku} · ${fill(t('app.listings.variants'), row.variants)}` : row.sku,
     attention: <Issue row={row} t={t} />,
     action: { label: row.action.label, run: go(row.action.href) },
+    heading: editing === row.id ? <TitleEdit row={row} csrf={csrf} t={t} onClose={() => setEditing(null)} onSaved={title => retitled(row.id, title)} /> : undefined,
+    extra: <span className="listing-row-tools">
+      <button type="button" className="listing-link" aria-haspopup="dialog" aria-label={fill(t('app.listings.drawer.open'), row.title || row.sku)}
+        onClick={() => setPeeked(row.id)}>{t('app.listings.drawer.peek')}</button>
+      {editing !== row.id && <button type="button" className="listing-link" aria-label={fill(t('app.listings.title.edit'), row.title || row.sku)}
+        onClick={() => setEditing(row.id)}>{t('app.listings.title.change')}</button>}
+    </span>,
     cells: {
+      level: <span className={levelPill[row.level.code]}>{row.level.label}</span>,
       account: <span>{row.account.name} · {row.account.marketplace}</span>,
       status: <StatusPill plain status={row.status.code as ListingStatus} t={t} />,
       updated: <span className="whitespace-nowrap">{row.updatedLabel}</span>,
@@ -169,6 +206,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   }));
   const ids = [...selected];
   const bulk = [
+    ...(data.bulk.recheck ? [{ label: t('app.listings.bulk.recheck'), run: () => recheck.mutate(ids) }] : []),
     ...(data.bulk.send ? [{ label: t('app.listings.bulk.send'), run: () => setSending(ids) }] : []),
     ...(data.bulk.export ? [{ label: t('app.listings.bulk.export'), run: go(data.links.export + '?' + ids.map(id => 'member=' + id).join('&')) }] : []),
     ...(data.bulk.copy ? [{ label: t('app.listings.bulk.clone'), run: () => navigate('/listings/clone?family=1&ids=' + ids.map(encodeURIComponent).join(',')) }] : []),
@@ -189,6 +227,9 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
       {select('account', t('app.listings.filter.account'), data.filters.account, data.filters.accounts)}
       {select('owner', t('app.listings.filter.owner'), data.filters.owner, data.filters.owners)}
       {select('issue', t('app.listings.filter.issue'), data.filters.issue, data.filters.issues)}
+      {data.filters.brands.length > 1 && select('brand', t('app.listings.filter.brand'), data.filters.brand, data.filters.brands)}
+      {data.filters.stores.length > 1 && select('store', t('app.listings.filter.store'), data.filters.store, data.filters.stores)}
+      {select('group', t('app.listings.group'), data.group, data.filters.groups)}
       {data.tab === 'ATTENTION' && <span className="ms-auto text-ink-muted">{t('app.listings.sorted')}</span>}
     </div>
     {assigning && <div className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3">
@@ -211,7 +252,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     : <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4">
       <p>{data.empty?.code === 'FILTERED' ? t('app.listings.empty.filtered') : t(emptyKeys[data.tab] ?? 'app.listings.empty.all')}</p>
       {data.empty?.code === 'FILTERED' && <ActionButton kind="text" action={{ label: t('app.listings.filter.clear'),
-        run: () => { setText(''); change({ q: null, account: '', owner: 'all', issue: 'all' }); } }} />}
+        run: () => { setText(''); change({ q: null, account: '', owner: 'all', issue: 'all', brand: null, store: null }); } }} />}
     </section>;
 
   const [lead, ...more] = (data.strip?.text ?? '').split('. ');
@@ -230,11 +271,27 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     {notice && notice.lines.length > 0 && <div><p>{fill(t('app.listings.problems'), notice.lines.length)}</p>
       <ul>{notice.lines.slice(0, 10).map(line => <li key={line}>{line}</li>)}</ul></div>}
+    {data.group !== '' && data.groups.length > 0 && <section className="panel panel-pad listing-groups">
+      <div className="relative max-w-full overflow-x-auto" role="region" tabIndex={0} aria-label={t('app.listings.group.caption')}>
+        <table className="data-table w-full">
+          <caption className="text-left font-semibold">{t('app.listings.group.caption')}</caption>
+          <thead><tr>
+            <th scope="col">{t('app.listings.group.name')}</th><th scope="col">{t('app.listings.group.listings')}</th>
+            <th scope="col">{t('app.level.fix')}</th><th scope="col">{t('app.level.watch')}</th><th scope="col">{t('app.level.unchecked')}</th>
+          </tr></thead>
+          <tbody>{data.groups.map(group => <tr key={group.filter + group.label}>
+            <th scope="row">{group.filter === '' ? group.label
+              : <button type="button" className="listing-link" onClick={() => change({ [data.group]: group.filter })}>{group.label}</button>}</th>
+            <td>{group.listings}</td><td>{group.fix}</td><td>{group.watch}</td><td>{group.unchecked}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>}
     <IndexTable label={t('app.listings.title')} statuses={data.tabs.map(tab => ({ id: tab.code, label: tab.label, count: tab.count }))}
       status={data.tab} onStatus={tab => change({ tab })} filters={filters} columns={[
-        { id: 'account', label: t('app.listings.col.account') }, { id: 'status', label: t('app.listings.col.status') },
+        { id: 'account', label: t('app.listings.col.account') }, { id: 'level', label: t('app.listings.col.level') }, { id: 'status', label: t('app.listings.col.status') },
         { id: 'updated', label: t('app.listings.col.updated') },
-      ]} attentionAfter="account" thumbs footer={<>
+      ]} attentionAfter="level" thumbs footer={<>
         <span>{t('app.listings.hint')}</span>
         <button type="button" className="btn btn-small btn-quiet" onClick={() => { void copy(); }}>{t('app.listings.bulk.copy')}</button>
         <a className="btn btn-small btn-quiet" href={sheet('csv')} download>{t('app.listings.bulk.csv')}</a>
@@ -251,5 +308,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
         selected: count => fill(t('app.listings.bulk.selected'), count), attention: t('app.listings.col.issue'),
         actions: t('app.listings.col.action'), previous: t('app.listings.page.previous'), next: t('app.listings.page.next'), loading: t('app.web.loading'),
       }} />
+    {peeked && data.rows.filter(row => row.id === peeked).map(row => <Peek key={row.id} row={row} t={t} checking={recheck.isPending}
+      onRecheck={data.bulk.recheck ? () => { recheck.mutate([row.id]); setPeeked(null); } : undefined} onClose={() => setPeeked(null)} />)}
   </div>;
 }
