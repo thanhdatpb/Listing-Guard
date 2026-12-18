@@ -226,9 +226,14 @@ downgrade failure group without inferring ownership from an ordinary design term
 | Trial | Kept? | Golden recall | FP on Ổn | Old-correct/new-wrong | Must-catch regressions | Holdout recall / FP |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Explicit same-field owner cue on exact common-word hit | Kept | 209/339 (61.7%) | 46/301 (15.3%) | 51 | 29 | 4/60; 0/100 |
+| Screened common word plus apparel design cue, excluding ordinary lexicon context | Rejected: FP exceeds cap | 235/339 (69.3%) | 50/301 (16.6%) | 20 | 10 | 4/60; 0/100 |
+| Above plus a second catalog mark in the same field | Rejected: no regression reduction | 232/339 (68.4%) | 45/301 (15.0%) | 23 | 13 | 4/60; 0/100 |
 
 The trial repaired `HARD-115`. Invented `Cedar` examples check an explicit owner claim and
 ordinary tree wording. The shared-reference and held-out comparisons ran after the change.
+The two later trials used invented `Cedar` and `Velmora` examples. The broad design-cue
+version raised four additional acceptable false positives above the cap; the second-mark
+condition removed those false positives but changed no golden regression. Both were reverted.
 
 ### B2 continuation — group 2 famous marks at review or acceptable
 
