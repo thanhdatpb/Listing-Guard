@@ -389,11 +389,21 @@ machine are in [deploy-readiness](deploy-readiness.md#windows--docker-desktop-s�
 - No test calls the network.
 - Do not run Maven with `-DforkCount=0` (it changes the working directory that `rag-analyzer`'s relative paths rely on).
 
+## Kiểm V3 trên CI
+
+Trong `web/`, `npm ci` và `npm run verify` cài phụ thuộc, kiểm kiểu, lint, chạy Vitest, build và kiểm ngân sách gzip cùng kiểu API.
+Chạy `npx playwright install --with-deps chromium` rồi `npm run e2e:v3` để kiểm bảy màn với fixture tổng hợp.
+Job **Web V3 (mocked Chromium)** build bundle bằng Vite rồi chạy bộ Playwright này. Khi lỗi, job giữ ảnh và trace tổng hợp trong bảy ngày.
+
 ## Mốc giao diện chỉ còn /app
 
 `scripts/ui-journeys/react-baseline.sh <thư mục ra>` (Linux; cần JAR đã build, Java 21, Node từ 22.12 và Chromium cho Playwright) cài PostgreSQL qua
 `scripts/test-db-local.sh`, bật `log_statement = all`, nạp fixture tổng hợp rồi chạy `web/e2e/baseline.spec.ts` cho SELLER, LEAD và OWNER trên mọi màn
-được liệt kê trong spec. Nó ghi `baseline.json` và `baseline.md`; sao chép hai file vào `docs/ui-baseline/`. Spec thất bại khi có phát hiện axe mức serious hoặc critical,
+được liệt kê trong spec. Để dùng PostgreSQL tổng hợp có sẵn trên loopback (ví dụ container), truyền `LG_TEST_JDBC_URL`,
+`LG_TEST_JDBC_USER`, `LG_TEST_JDBC_PASSWORD` và `LG_PG_LOG`. Tạo DB riêng tên `lg_test_*` hoặc `lg_perf_*`,
+bật `log_statement=all` và cung cấp tệp log SQL đọc được. Dùng thư mục kết quả mới cho mỗi lần chạy.
+Dùng DB tổng hợp riêng cho `shell.spec.ts` để mỗi bộ kiểm thử có hạn mức magic link mới.
+Script ghi `baseline.json` và `baseline.md`; sao chép hai file vào `docs/ui-baseline/`. Spec thất bại khi có phát hiện axe mức serious hoặc critical,
 trang tràn ngang, hoặc request `/app-api` quá 15 câu SQL (ngoại lệ: báo cáo công ty, 25).
 
 ## Mốc chất lượng giao diện UX-0 (Console cũ)

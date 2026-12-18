@@ -1,0 +1,2944 @@
+{
+  "generated": "2026-12-18T06:45:04.030Z",
+  "timing": [
+    {
+      "role": "SELLER",
+      "route": "/app/listings",
+      "p50": 1362,
+      "p95": 1812,
+      "runs": [
+        1812,
+        1413,
+        1127,
+        1207,
+        1362
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/review",
+      "p50": 1191,
+      "p95": 1348,
+      "runs": [
+        1313,
+        1348,
+        1191,
+        1146,
+        1068
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview",
+      "p50": 979,
+      "p95": 1170,
+      "runs": [
+        913,
+        979,
+        1170,
+        982,
+        973
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/trademark",
+      "p50": 1381,
+      "p95": 1631,
+      "runs": [
+        1393,
+        1207,
+        1381,
+        1159,
+        1631
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check",
+      "p50": 1147,
+      "p95": 1295,
+      "runs": [
+        1147,
+        1166,
+        1295,
+        1001,
+        1058
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export",
+      "p50": 1361,
+      "p95": 1616,
+      "runs": [
+        1381,
+        1285,
+        1361,
+        1616,
+        1241
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects",
+      "p50": 917,
+      "p95": 1106,
+      "runs": [
+        892,
+        1106,
+        984,
+        917,
+        883
+      ]
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/keys",
+      "p50": 803,
+      "p95": 1160,
+      "runs": [
+        1032,
+        795,
+        1160,
+        760,
+        803
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/listings",
+      "p50": 1152,
+      "p95": 1215,
+      "runs": [
+        1152,
+        1167,
+        1133,
+        1087,
+        1215
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/review",
+      "p50": 1159,
+      "p95": 1189,
+      "runs": [
+        1189,
+        1159,
+        1078,
+        1024,
+        1165
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview",
+      "p50": 1119,
+      "p95": 1467,
+      "runs": [
+        1467,
+        1119,
+        1068,
+        1067,
+        1253
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/trademark",
+      "p50": 1081,
+      "p95": 1195,
+      "runs": [
+        1107,
+        1081,
+        1077,
+        978,
+        1195
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check",
+      "p50": 798,
+      "p95": 1053,
+      "runs": [
+        784,
+        798,
+        1053,
+        672,
+        860
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export",
+      "p50": 884,
+      "p95": 999,
+      "runs": [
+        999,
+        946,
+        769,
+        884,
+        855
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects",
+      "p50": 934,
+      "p95": 950,
+      "runs": [
+        836,
+        740,
+        950,
+        949,
+        934
+      ]
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/keys",
+      "p50": 761,
+      "p95": 975,
+      "runs": [
+        975,
+        882,
+        761,
+        742,
+        719
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/listings",
+      "p50": 840,
+      "p95": 1092,
+      "runs": [
+        1092,
+        1001,
+        840,
+        700,
+        686
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/review",
+      "p50": 1108,
+      "p95": 1136,
+      "runs": [
+        1046,
+        1108,
+        1118,
+        1101,
+        1136
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview",
+      "p50": 1234,
+      "p95": 1535,
+      "runs": [
+        1234,
+        1126,
+        1155,
+        1533,
+        1535
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/trademark",
+      "p50": 1021,
+      "p95": 1104,
+      "runs": [
+        1021,
+        1007,
+        1066,
+        1104,
+        981
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check",
+      "p50": 701,
+      "p95": 734,
+      "runs": [
+        718,
+        734,
+        701,
+        700,
+        684
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export",
+      "p50": 719,
+      "p95": 760,
+      "runs": [
+        692,
+        737,
+        760,
+        719,
+        680
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects",
+      "p50": 703,
+      "p95": 936,
+      "runs": [
+        698,
+        830,
+        936,
+        668,
+        703
+      ]
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/keys",
+      "p50": 736,
+      "p95": 851,
+      "runs": [
+        851,
+        685,
+        702,
+        736,
+        739
+      ]
+    }
+  ],
+  "sql": [
+    {
+      "role": "SELLER",
+      "request": "/app-api/nav",
+      "status": 200,
+      "statements": 5
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/listings",
+      "status": 200,
+      "statements": 11
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/review",
+      "status": 404,
+      "statements": 3
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/trademark",
+      "status": 404,
+      "statements": 1
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/check/listings",
+      "status": 200,
+      "statements": 2
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/export",
+      "status": 200,
+      "statements": 4
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/export/changes",
+      "status": 200,
+      "statements": 8
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/export/posted",
+      "status": 200,
+      "statements": 4
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/check/keywords",
+      "status": 200,
+      "statements": 2
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/check/history",
+      "status": 200,
+      "statements": 5
+    },
+    {
+      "role": "SELLER",
+      "request": "/app-api/check/reaudit",
+      "status": 200,
+      "statements": 4
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/nav",
+      "status": 200,
+      "statements": 6
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/listings",
+      "status": 200,
+      "statements": 12
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/review",
+      "status": 200,
+      "statements": 7
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/overview",
+      "status": 200,
+      "statements": 11
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/trademark",
+      "status": 404,
+      "statements": 2
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/overview/report",
+      "status": 200,
+      "statements": 23
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/overview/report/verdicts",
+      "status": 500,
+      "statements": 15
+    },
+    {
+      "role": "LEAD",
+      "request": "/app-api/settings/members",
+      "status": 200,
+      "statements": 8
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/nav",
+      "status": 200,
+      "statements": 5
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/review",
+      "status": 200,
+      "statements": 8
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/overview",
+      "status": 200,
+      "statements": 9
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/trademark",
+      "status": 404,
+      "statements": 2
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/overview/report",
+      "status": 200,
+      "statements": 22
+    },
+    {
+      "role": "OWNER",
+      "request": "/app-api/overview/report/verdicts",
+      "status": 500,
+      "statements": 14
+    }
+  ],
+  "axe": [],
+  "overflow": [
+    {
+      "role": "SELLER",
+      "route": "/app/check/history",
+      "width": 390,
+      "scheme": "light",
+      "scrollWidth": 594
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/history",
+      "width": 390,
+      "scheme": "dark",
+      "scrollWidth": 594
+    }
+  ],
+  "views": [
+    {
+      "role": "SELLER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Xuất file",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Xuất theo bộ",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Thay đổi chưa xuất",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Đã lên sàn",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Kiểm nhanh",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Kiểm từ khóa",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Kiểm nhanh",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Kiểm nhanh",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Xuất file",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Xuất theo bộ",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Thay đổi chưa xuất",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Đã lên sàn",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Kiểm nhanh",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Kiểm từ khóa",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Kiểm nhanh",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Kiểm nhanh",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Xuất file",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Xuất theo bộ",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Thay đổi chưa xuất",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Đã lên sàn",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Kiểm nhanh",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Kiểm từ khóa",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Kiểm nhanh",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Kiểm nhanh",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Xuất file",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Xuất theo bộ",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Thay đổi chưa xuất",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Đã lên sàn",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Kiểm nhanh",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Kiểm từ khóa",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Kiểm nhanh",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Kiểm nhanh",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "SELLER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng project Perf Beta",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Cài đặt",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng project Perf Beta",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Cài đặt",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng project Perf Beta",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Cài đặt",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Listing",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng project Perf Beta",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Cài đặt",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "LEAD",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng điều hành",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng điều hành",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 1440,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng điều hành",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "light"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/listings",
+      "finalPath": "/app/listings",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/import",
+      "finalPath": "/app/import",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export",
+      "finalPath": "/app/export",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/sets",
+      "finalPath": "/app/export/sets",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/changes",
+      "finalPath": "/app/export/changes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/export/posted",
+      "finalPath": "/app/export/posted",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/review",
+      "finalPath": "/app/review",
+      "heading": "Duyệt",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview",
+      "finalPath": "/app/overview",
+      "heading": "Bảng điều hành",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/overview/report",
+      "finalPath": "/app/overview/report",
+      "heading": "Báo cáo",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/trademark",
+      "finalPath": "/app/trademark",
+      "heading": "Trademark",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check",
+      "finalPath": "/app/check",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/keywords",
+      "finalPath": "/app/check/keywords",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/history",
+      "finalPath": "/app/check/history",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/check/reaudit",
+      "finalPath": "/app/check/reaudit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects",
+      "finalPath": "/app/projects",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/members",
+      "finalPath": "/app/projects/members",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/brands",
+      "finalPath": "/app/projects/brands",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/nice-classes",
+      "finalPath": "/app/projects/nice-classes",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/sku-patterns",
+      "finalPath": "/app/projects/sku-patterns",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/rules",
+      "finalPath": "/app/projects/rules",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/accounts",
+      "finalPath": "/app/projects/accounts",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/requirements",
+      "finalPath": "/app/projects/requirements",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/audit",
+      "finalPath": "/app/projects/audit",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/watchlist",
+      "finalPath": "/app/projects/watchlist",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/projects/keys",
+      "finalPath": "/app/projects/keys",
+      "heading": "Không tìm thấy trang",
+      "width": 390,
+      "scheme": "dark"
+    }
+  ],
+  "access": [
+    {
+      "role": "OWNER",
+      "home": "/app/overview",
+      "menu": [
+        "/app/overview",
+        "/app/trademark",
+        "/app/overview/report"
+      ],
+      "projects": [
+        "PERFA",
+        "PERFB",
+        "PERFD",
+        "PERFG"
+      ]
+    },
+    {
+      "role": "SELLER",
+      "home": "/app/listings",
+      "menu": [
+        "/app/listings",
+        "/app/trademark",
+        "/app/check/keywords",
+        "/app/export"
+      ],
+      "projects": [
+        "PERFA",
+        "PERFB"
+      ],
+      "scopedAccounts": [
+        "Perf Account 02 · Synthetic Brand 2"
+      ],
+      "deniedProject": "PERFG",
+      "deniedStatus": 404
+    },
+    {
+      "role": "LEAD",
+      "home": "/app/review",
+      "menu": [
+        "/app/overview",
+        "/app/review",
+        "/app/listings",
+        "/app/trademark",
+        "/app/projects/members"
+      ],
+      "projects": [
+        "PERFB"
+      ],
+      "scopedAccounts": [
+        "Perf Account 02 · Synthetic Brand 2"
+      ],
+      "deniedProject": "PERFA",
+      "deniedStatus": 404
+    }
+  ],
+  "pages": 300
+}
