@@ -141,7 +141,7 @@ const queueLine = (id: string, sku: string, title: string, sentBy: string, age: 
 export const reviewQueue = {
   accounts: [], brands: [], sellers: [], account: '', brand: '', seller: '', page: 1, pages: 1, total: 3,
   rows: [queueLine('1', 'TEE-0907', 'Áo thun cotton cổ tròn', 'lan@example.test', '3 giờ', null),
-    queueLine('2', 'BAG-0221', 'Túi tote canvas', 'minh@example.test', '1 ngày', 'Mở bộ để duyệt: còn 1 mục nên xem', 1),
+    queueLine('2', 'BAG-0221', 'Túi tote canvas', 'minh@example.test', '1 ngày', 'Có phát hiện hoặc góp ý: mở để duyệt', 1),
     queueLine('3', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 'tu@example.test', '3 ngày', null)],
 };
 
