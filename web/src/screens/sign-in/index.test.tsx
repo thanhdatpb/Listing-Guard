@@ -7,6 +7,7 @@ const view = (overrides: Partial<SignInView>): SignInView => ({
   kind: 'CARD', title: 'Đăng nhập', brand: 'Listing Guard', heading: 'Đăng nhập', lead: null, message: null, error: null, help: null,
   csrf: { name: '_csrf', token: 'synthetic-token' }, access: null, or: null, form: null, sent: null, verify: null, refused: null,
   projects: null, demo: null,
+  intro: { label: 'Giới thiệu', line1: 'Kiểm tra listing', line2: 'trước khi đăng', lead: 'Dẫn', lookup: 'Tra cứu', fix: 'Cần sửa', history: 'Lịch sử' },
   foot: { languageLabel: 'Ngôn ngữ', languages: [{ code: 'vi', name: 'Tiếng Việt', href: '/login?lang=vi', current: true }], workspace: null, version: 'Listing Guard dev' },
   ...overrides,
 });
@@ -30,6 +31,13 @@ describe('the pages on the way in', () => {
     expect(screen.getByRole('link', { name: 'Google công ty' }).getAttribute('href')).toBe('/console/');
     expect(posted('Gửi link')).toEqual({ action: '/login', method: 'post', data: { _csrf: 'synthetic-token', email: '' } });
     expect(container.querySelectorAll('.main')).toHaveLength(1);
+  });
+
+  it('introduces the product beside the card, which keeps the only heading', () => {
+    render(<SignIn view={view({ form: email })} />);
+
+    expect(screen.getByRole('region', { name: 'Giới thiệu' }).textContent).toContain('trước khi đăng');
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
   });
 
   it('names the wrong address field to a screen reader', () => {

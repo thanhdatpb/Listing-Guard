@@ -42,12 +42,15 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
         MvcResult result = mvc.perform(get("/login").param("lang", "vi"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("img-src 'self'")))
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andReturn();
 
         assertThat(page(result)).contains("<html lang=\"vi\">").contains("/app/assets/").doesNotContain("lg-auth");
         JsonNode view = view(result);
         assertThat(view.path("kind").asText()).isEqualTo("CARD");
+        assertThat(view.path("intro").path("line2").asText()).isEqualTo("trước khi đăng");
+        assertThat(view.path("intro").path("lookup").asText()).isEqualTo("Tra cứu nhãn hiệu");
         assertThat(view.path("form").path("submit").asText()).isNotBlank();
         assertThat(view.path("csrf").path("name").asText()).isEqualTo("_csrf");
         assertThat(view.path("csrf").path("token").asText()).isNotBlank();

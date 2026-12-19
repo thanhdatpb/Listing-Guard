@@ -167,16 +167,51 @@
     .lg-split, .lg-split--even, .lg-split--wide { grid-template-columns: 1fr; }
   }
   /* ---------- the pages on the way in: sign-in, confirmation, refusal (UX-7) ---------- */
-  /* The page is a column so that the demo banner, when there is one, takes its height and the lockup, the card and the line under it are centered
-     in what is left. */
+  /* The page is a column so that the demo banner, when there is one, takes its height and the two columns are centered in what is left.
+     The picture is behind them; --page-overlay covers it in the dark. */
   body:has(> .lg-auth) { display: flex; flex-direction: column; min-height: 100vh; }
-  .lg-auth { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-6) var(--space-4); }
-  .lg-auth__logo { display: block; margin-bottom: var(--space-6); }
-  .lg-auth__logo img { height: 32px; width: auto; }
+  .lg-auth { position: relative; isolation: isolate; display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center;
+    background-color: var(--surface-0); background-position: center; background-size: cover; background-repeat: no-repeat;
+    background-image: url("login/login-bg.jpg");
+    background-image: image-set(url("login/login-bg.webp") type("image/webp"), url("login/login-bg.jpg") type("image/jpeg")); }
+  .lg-auth::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--page-overlay); }
+  .lg-auth__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 96px; padding: 48px 64px; }
+  .lg-auth__intro { display: flex; flex: 1 1 420px; flex-direction: column; gap: var(--space-8); max-width: 520px; min-width: 0; }
+  .lg-auth__column { display: flex; flex: 0 1 440px; flex-direction: column; align-items: center; gap: 20px; min-width: 0; }
+  .lg-auth__logo { display: flex; align-items: center; gap: var(--space-3); }
+  .lg-auth__tile { display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--radius-lg); background: var(--surface-1);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 6px 16px color-mix(in srgb, var(--brand) 12%, transparent); }
+  .lg-auth__tile svg { width: 70%; height: 70%; }
+  .lg-auth__bar { fill: var(--brand); }
+  .lg-auth__diamond { fill: var(--accent); }
+  .lg-auth__name { font-size: 32px; line-height: 40px; font-weight: 700; color: var(--ink); }
+  .lg-auth__headline { margin: 0; font-size: 56px; line-height: 64px; font-weight: 700; letter-spacing: -0.025em; color: var(--ink); }
+  .lg-auth__headline span { display: block; }
+  .lg-auth__headline span + span { color: var(--brand); }
+  .lg-auth__pitch { max-width: 440px; margin: 18px 0 0; font-size: 19px; line-height: 30px; color: var(--ink-muted); }
+  .lg-auth__points { display: flex; flex-direction: column; gap: 22px; margin: 0; padding: 0; list-style: none; }
+  .lg-auth__points li { display: flex; align-items: center; gap: 20px; font-size: 21px; line-height: 28px; font-weight: 600; }
+  .lg-auth__points svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--brand); }
+  @media (max-width: 960px) {
+    .lg-auth__row { gap: 40px; padding: var(--space-8) var(--space-6); }
+    .lg-auth__intro { flex-basis: 100%; align-items: center; max-width: 100%; text-align: center; }
+    .lg-auth__pitch { margin-right: auto; margin-left: auto; }
+    .lg-auth__points { align-items: flex-start; }
+    .lg-auth__column { flex-basis: 440px; }
+  }
+  @media (max-width: 600px) {
+    .lg-auth__row { gap: var(--space-6); padding: var(--space-6) var(--space-4) var(--space-4); }
+    .lg-auth__intro { gap: var(--space-4); }
+    .lg-auth__tile { width: 40px; height: 40px; border-radius: 12px; }
+    .lg-auth__name { font-size: 22px; line-height: 28px; }
+    .lg-auth__headline { font-size: 26px; line-height: 32px; }
+    .lg-auth__pitch, .lg-auth__points { display: none; }
+    .lg-auth__column { flex-basis: 100%; }
+  }
   .lg-auth__icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: var(--space-4); border-radius: var(--radius-md); background: var(--brand-subtle); color: var(--brand-text); }
   .lg-auth__icon--warning { background: var(--warning-subtle); color: var(--warning); }
   .lg-auth__icon--neutral { background: var(--surface-2); color: var(--ink-soft); }
-  .lg-auth__title { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
+  .lg-auth__title { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; text-align: center; }
   .lg-auth__lead { margin: 6px 0 var(--space-6); color: var(--ink-muted); font-size: 14px; line-height: 22px; }
   .lg-auth__answer { margin: 6px 0 var(--space-4); font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
   .lg-auth__email { margin: var(--space-3) 0 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -194,11 +229,11 @@
   .lg-auth__note:empty { margin: 0; }
   .lg-auth__other { margin: var(--space-4) 0 0; font-size: 14px; line-height: 22px; }
   .lg-auth__help { margin: var(--space-6) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 20px; }
-  .lg-auth__foot { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+  .lg-auth__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
   .lg-auth__pref { display: flex; align-items: center; gap: var(--space-2); }
   .lg-auth__foot .lang { display: flex; gap: var(--space-1); }
   .lg-auth__foot .lang a[aria-current="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
-  .lg-auth__below { margin: var(--space-4) 0 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }
+  .lg-auth__below { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }
   /* Under a table: how much is shown, and the way to the next page. */
   .lg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }
   .lg-pager p { margin: 0; }
