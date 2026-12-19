@@ -687,3 +687,10 @@ The scorer is off by default (`listing-guard.trademark.scorer.enabled=false`) an
 5. **Mark intelligence quota defaults to free:** `quota-lookup-units` and `quota-screen-units` default to `0`;
    set them > 0 only when you want to charge API-key quota for `GET /api/v1/marks/lookup` and
    `POST /api/v1/marks/screen`.
+
+## Gỡ khỏi Amazon (ADR-099)
+
+- The list of listings can make a removal file for the chosen listings of one Amazon account. It changes no status and sends nothing.
+- Internal `/app-api/listings/remove/preview` and `/app-api/listings/remove/file` are new. `/api/v1` is unchanged.
+- `LISTING_GUARD_ADS_SP_ENABLED` is now read by `application.yml` and passed by `docker-compose.yml`; default off.
+- Manual test pack with synthetic files: `docs/uat/`.

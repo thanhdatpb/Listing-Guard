@@ -74,9 +74,11 @@ public final class StandardTargets {
     private final String version;
     private final Set<String> parentValues;
     private final Set<String> childValues;
+    private final Set<String> deleteValues;
 
     public StandardTargets(List<Target> targets, Map<String, String> separators, String version, Set<String> parentValues,
-                           Set<String> childValues) {
+                           Set<String> childValues, Set<String> deleteValues) {
+        this.deleteValues = Set.copyOf(deleteValues);
         this.parentValues = Set.copyOf(parentValues);
         this.childValues = Set.copyOf(childValues);
         this.targets = List.copyOf(targets);
@@ -114,7 +116,9 @@ public final class StandardTargets {
             root.path("parent_values").forEach(v -> parents.add(v.asText().toLowerCase(Locale.ROOT)));
             Set<String> children = new java.util.LinkedHashSet<>();
             root.path("child_values").forEach(v -> children.add(v.asText().toLowerCase(Locale.ROOT)));
-            return new StandardTargets(list, separators, root.path("version").asText(), parents, children);
+            Set<String> deletes = new java.util.LinkedHashSet<>();
+            root.path("delete_values").forEach(v -> deletes.add(v.asText().toLowerCase(Locale.ROOT)));
+            return new StandardTargets(list, separators, root.path("version").asText(), parents, children, deletes);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read " + RESOURCE, e);
         }
@@ -122,6 +126,11 @@ public final class StandardTargets {
 
     public boolean isParentValue(String cell) {
         return cell != null && parentValues.contains(cell.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /** True for a value of an operation column that asks to take the row off. */
+    public boolean isDeleteValue(String cell) {
+        return cell != null && deleteValues.contains(cell.strip().toLowerCase(Locale.ROOT));
     }
 
     public boolean isChildValue(String cell) {

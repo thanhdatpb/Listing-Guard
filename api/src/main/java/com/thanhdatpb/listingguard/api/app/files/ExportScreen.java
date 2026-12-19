@@ -195,7 +195,8 @@ public class ExportScreen {
         return exportLog.recent(actor.clientId(), account.id(), LOG_ROWS).stream()
                 .map(e -> new ExportViews.LogRow(ConsoleDates.dateTime(messages, e.exportedAt()),
                         messages.get("workspace.export.format." + lower(e.format())),
-                        (e.templateVersion() == null ? "" : "v" + e.templateVersion() + " ") + kindLabel(e.templateKind()), e.listings(),
+                        (e.templateVersion() == null ? "" : "v" + e.templateVersion() + " ") + kindLabel(e.templateKind())
+                                + (WorkspaceExportLog.REMOVE_SCOPE.equals(e.scope()) ? " · " + messages.get("workspace.export.scope.remove") : ""), e.listings(),
                         e.blocked(), e.exportedBy() == null ? "" : emails.getOrDefault(e.exportedBy(), "")))
                 .toList();
     }

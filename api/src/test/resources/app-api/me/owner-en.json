@@ -103,7 +103,7 @@
       "demoCatalog" : false
     },
     "csrf" : {
-      "headerName" : "X-CSRF-TOKEN",
+      "headerName" : "X-XSRF-TOKEN",
       "token" : "<masked>"
     },
     "locale" : "en",

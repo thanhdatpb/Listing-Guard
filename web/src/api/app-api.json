@@ -1337,6 +1337,63 @@
         }
       }
     },
+    "/app-api/listings/remove/preview" : {
+      "post" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "removePreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingRemovalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/remove/file" : {
+      "post" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "removeFile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/recheck" : {
       "post" : {
         "tags" : [ "app-api-listings-controller" ],
@@ -6567,6 +6624,48 @@
             "items" : {
               "$ref" : "#/components/schemas/Line"
             }
+          }
+        }
+      },
+      "AppResponseListingRemovalView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingRemovalView"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingRemovalView" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "skus" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "RemoveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "confirm" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

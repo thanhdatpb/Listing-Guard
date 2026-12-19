@@ -236,6 +236,13 @@ public class ListingIndexStore {
                 + "OR (a.marketplace = 'AMAZON' AND m.parent_sku = l.sku)) WHERE l.id = ? AND l.client_id = ?", UUID.class, rootId, clientId);
     }
 
+    /** {@link #members} of several sets in one statement. */
+    public List<UUID> membersOf(UUID clientId, Collection<UUID> rootIds) {
+        return jdbc.queryForList("SELECT DISTINCT m.id FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
+                + "JOIN workspace_listing m ON m.client_id = l.client_id AND m.account_id = l.account_id AND m.deleted_at IS NULL AND (m.id = l.id "
+                + "OR (a.marketplace = 'AMAZON' AND m.parent_sku = l.sku)) WHERE l.client_id = ? AND l.id = ANY (?)", UUID.class, clientId, array(rootIds));
+    }
+
     /** The accounts of the projects, the ones the person is responsible for a listing of, and whether the projects hold any listing. */
     public Header header(UUID clientId, Collection<UUID> projectIds, UUID personId) {
         return jdbc.queryForObject("SELECT count(DISTINCT l.account_id) AS accounts, count(DISTINCT l.account_id) FILTER (WHERE l.owner_account_id = ?) AS mine, "

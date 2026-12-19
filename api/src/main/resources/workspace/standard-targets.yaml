@@ -116,3 +116,6 @@ targets:
     kind: ATTRIBUTE
     names: [color, colour, mau, mausac, size, kichco, kichthuoc, style, kieu]
     prefixes: [colorname, sizename, stylename]
+# The words of an operation column that ask the marketplace to take a row off (compared ignoring case). The value written is always the one the
+# template's own list holds; a template whose list has none of these is refused. Not verified against a real Amazon template.
+delete_values: [Delete]

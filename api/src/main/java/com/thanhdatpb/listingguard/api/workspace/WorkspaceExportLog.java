@@ -27,8 +27,19 @@ public class WorkspaceExportLog {
      */
     public record Entry(long id, UUID accountId, UUID templateId, Integer templateVersion, TemplateKind templateKind, OutputFormat format,
                         String encoding, int listings, int blocked, int opened, int untrademarked, int warnings, int replacedCells,
-                        UUID exportedBy, Instant exportedAt, int uncatalogued) {
+                        UUID exportedBy, Instant exportedAt, int uncatalogued, String scope) {
+
+        /** A row of an export of listings, which has no scope of its own. */
+        public Entry(long id, UUID accountId, UUID templateId, Integer templateVersion, TemplateKind templateKind, OutputFormat format,
+                     String encoding, int listings, int blocked, int opened, int untrademarked, int warnings, int replacedCells,
+                     UUID exportedBy, Instant exportedAt, int uncatalogued) {
+            this(id, accountId, templateId, templateVersion, templateKind, format, encoding, listings, blocked, opened, untrademarked, warnings,
+                    replacedCells, exportedBy, exportedAt, uncatalogued, null);
+        }
     }
+
+    /** The scope of the row of a file that takes listings off the marketplace; the boards do not count such a file as an export. */
+    public static final String REMOVE_SCOPE = "REMOVE";
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -41,10 +52,10 @@ public class WorkspaceExportLog {
     public void add(UUID clientId, Entry entry) {
         jdbc.update("INSERT INTO workspace_export_log (client_id, account_id, template_id, template_version, template_kind, format, encoding, "
                 + "listing_count, blocked_count, opened_count, untrademarked_count, warning_count, replaced_cells, exported_by, exported_at, "
-                + "uncatalogued_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", clientId, entry.accountId(), entry.templateId(), entry.templateVersion(),
+                + "uncatalogued_count, export_scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", clientId, entry.accountId(), entry.templateId(), entry.templateVersion(),
                 entry.templateKind().name(), entry.format().name(), entry.encoding(), entry.listings(), entry.blocked(), entry.opened(),
                 entry.untrademarked(), entry.warnings(), entry.replacedCells(), entry.exportedBy(), Timestamp.from(clock.instant()),
-                entry.uncatalogued());
+                entry.uncatalogued(), entry.scope());
     }
 
     /** Whether a row keeps how many sets it held and of what scope: only while the dashboards (ADR-074) count it; otherwise the row is what it was. */
@@ -74,12 +85,12 @@ public class WorkspaceExportLog {
     /** The newest rows of an account, newest first. */
     public List<Entry> recent(UUID clientId, UUID accountId, int limit) {
         return jdbc.query("SELECT id, account_id, template_id, template_version, template_kind, format, encoding, listing_count, blocked_count, "
-                + "opened_count, untrademarked_count, warning_count, replaced_cells, exported_by, exported_at, uncatalogued_count FROM workspace_export_log "
+                + "opened_count, untrademarked_count, warning_count, replaced_cells, exported_by, exported_at, uncatalogued_count, export_scope FROM workspace_export_log "
                 + "WHERE client_id = ? AND account_id = ? ORDER BY id DESC LIMIT ?", (rs, n) -> new Entry(rs.getLong("id"),
                 rs.getObject("account_id", UUID.class), rs.getObject("template_id", UUID.class), (Integer) rs.getObject("template_version"),
                 TemplateKind.valueOf(rs.getString("template_kind")), OutputFormat.valueOf(rs.getString("format")), rs.getString("encoding"),
                 rs.getInt("listing_count"), rs.getInt("blocked_count"), rs.getInt("opened_count"), rs.getInt("untrademarked_count"),
                 rs.getInt("warning_count"), rs.getInt("replaced_cells"), rs.getObject("exported_by", UUID.class),
-                rs.getObject("exported_at", OffsetDateTime.class).toInstant(), rs.getInt("uncatalogued_count")), clientId, accountId, limit);
+                rs.getObject("exported_at", OffsetDateTime.class).toInstant(), rs.getInt("uncatalogued_count"), rs.getString("export_scope")), clientId, accountId, limit);
     }
 }

@@ -12,14 +12,23 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Mapping;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.TemplateColumn;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ExportFormat;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditWorker;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -46,6 +55,8 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
     WorkspaceAccounts accounts;
     @Autowired
     AuditWorker audits;
+    @Autowired
+    WorkspaceTemplates templates;
 
     private record Team(UUID client, UUID account, ConsoleUser lead, ConsoleUser seller, ConsoleUser reviewer, ConsoleUser outsider) {
     }
@@ -243,6 +254,175 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
         Map<String, Object> wanted = map("account", team.account(), "status", "READY_TO_EXPORT", "kind", "BULK", "medium", "TXT", "confirm", 2);
         assertThat(send(team.lead(), jsonPost("/app-api/export/file", wanted)).getResponse().getStatus()).isEqualTo(200);
         return team;
+    }
+
+    private static final List<List<String>> SET = List.of(
+            List.of("TemplateType=synthetic", "Version=0.0"),
+            List.of("Seller SKU", "Product Type", "Item Name", "Brand", "Parentage", "Parent SKU"),
+            List.of("item_sku", "feed_product_type", "item_name", "brand_name", "parent_child", "parent_sku"),
+            List.of("RM-P", "MUG", "Synthetic set", "Nobrand", "parent", ""),
+            List.of("RM-P-1", "MUG", "Synthetic set one", "Nobrand", "child", "RM-P"),
+            List.of("RM-P-2", "MUG", "Synthetic set two", "Nobrand", "child", "RM-P"),
+            List.of("RM-S", "MUG", "Synthetic single", "Nobrand", "", ""));
+
+    /**
+     * Imports a set of three rows and a single one, then gives the account a newer synthetic workbook template whose operation column lists the
+     * given values. Not verified with a real Amazon file: every sheet and word is invented.
+     */
+    private Team removable(String... operations) throws Exception {
+        Team team = team();
+        String text = String.join("\n", SET.stream().map(row -> String.join("\t", row)).toList()) + "\n";
+        ok(team.lead(), jsonPost("/app-api/import/commit", prepare(team.lead(), team, text)));
+        Template imported = templates.current(team.client(), team.account(), TemplateKind.AMAZON_BULK).orElseThrow();
+        List<String> fields = List.of("item_sku", "update_delete", "feed_product_type", "item_name");
+        List<TemplateColumn> columns = new java.util.ArrayList<>();
+        for (int i = 0; i < fields.size(); i++) {
+            String field = fields.get(i);
+            String key = imported.columns().stream().filter(c -> c.header().equals(field)).map(TemplateColumn::key).findFirst().orElse(field);
+            columns.add(new TemplateColumn(i, key, field));
+        }
+        Mapping mapping = new Mapping(Map.of(columns.get(0).key(), "sku", columns.get(1).key(), "operation"), Map.of(), Map.of());
+        templates.insert(new Template(null, team.client(), team.account(), TemplateKind.AMAZON_BULK, 0, "XLSX", "synthetic.xlsx", "0".repeat(64),
+                "Template", 3, 4, List.of(List.of("TemplateType=synthetic"), fields, fields), columns, mapping, "1".repeat(64), true, Instant.now()),
+                workbook(fields, operations));
+        return team;
+    }
+
+    private static byte[] workbook(List<String> fields, String... operations) throws Exception {
+        try (XSSFWorkbook book = new XSSFWorkbook()) {
+            var sheet = book.createSheet("Template");
+            sheet.createRow(0).createCell(0).setCellValue("TemplateType=synthetic");
+            for (int r = 1; r <= 2; r++) {
+                var row = sheet.createRow(r);
+                for (int i = 0; i < fields.size(); i++) {
+                    row.createCell(i).setCellValue(fields.get(i));
+                }
+            }
+            sheet.createRow(3).createCell(0).setCellValue("SAMPLE-ROW-OF-THE-TEMPLATE");
+            var helper = sheet.getDataValidationHelper();
+            sheet.addValidationData(helper.createValidation(helper.createExplicitListConstraint(operations), new CellRangeAddressList(3, 500, 1, 1)));
+            var definitions = book.createSheet("Data Definitions");
+            List<List<String>> rows = List.of(List.of("Field Name", "Required?"), List.of("item_sku", "Required"),
+                    List.of("feed_product_type", "Required for Delete"), List.of("item_name", "Required"));
+            for (int r = 0; r < rows.size(); r++) {
+                var row = definitions.createRow(r);
+                row.createCell(0).setCellValue(rows.get(r).get(0));
+                row.createCell(1).setCellValue(rows.get(r).get(1));
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            book.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private long count(Team team, String sql) {
+        return jdbc.queryForObject(sql + " AND client_id = ?", Long.class, team.client());
+    }
+
+    private Map<String, Object> chosen(Team team) {
+        return map("ids", List.of(listing(team, "RM-P"), listing(team, "RM-S")));
+    }
+
+    @Test
+    void theChosenSetsLeaveInAFileOfTheTemplatesOwnDeleteValue() throws Exception {
+        Team team = removable("Update", "PartialUpdate", "Delete");
+        String history = "SELECT COUNT(*) FROM workspace_listing_history WHERE change_kind = 'EXPORT'";
+        List<String> statuses = jdbc.queryForList("SELECT status FROM workspace_listing WHERE client_id = ? ORDER BY sku", String.class, team.client());
+
+        JsonNode question = ok(team.lead(), jsonPost("/app-api/listings/remove/preview", chosen(team)));
+        assertThat(question.path("skus").asInt()).isEqualTo(4);
+        assertThat(question.path("title").asText()).contains("4").contains("Synthetic shop");
+        Map<String, Object> wanted = chosen(team);
+        refused(team.lead(), jsonPost("/app-api/listings/remove/file", wanted), 422, "export.changed");
+        // nothing is written before the person confirms
+        assertThat(count(team, history)).isZero();
+        assertThat(count(team, "SELECT COUNT(*) FROM workspace_export_log WHERE TRUE")).isZero();
+
+        wanted.put("confirm", 4);
+        MvcResult file = send(team.lead(), jsonPost("/app-api/listings/remove/file", wanted));
+        assertThat(file.getResponse().getStatus()).as(file.getResponse().getContentAsString(StandardCharsets.UTF_8)).isEqualTo(200);
+        assertThat(file.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION)).contains("synthetic-shop-remove-v");
+        String text = file.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(text.lines().filter(line -> line.startsWith("RM-")).toList())
+                .containsExactly("RM-P\tDelete\tMUG\t", "RM-P-1\tDelete\tMUG\t", "RM-P-2\tDelete\tMUG\t", "RM-S\tDelete\tMUG\t");
+        assertThat(text).doesNotContain("Synthetic set");
+
+        assertThat(count(team, history)).isEqualTo(4);
+        assertThat(jdbc.queryForList("SELECT status FROM workspace_listing WHERE client_id = ? ORDER BY sku", String.class, team.client())).isEqualTo(statuses);
+        assertThat(count(team, "SELECT COUNT(*) FROM workspace_export_log WHERE listing_count = 4 AND export_scope = 'REMOVE'")).isEqualTo(1);
+    }
+
+    @Test
+    void anAccountThatExportsAWorkbookGetsTheTemplateWithOnlyTheChosenRows() throws Exception {
+        Team team = removable("Delete");
+        jdbc.update("UPDATE workspace_account SET default_export_format = 'XLSM' WHERE client_id = ?", team.client());
+        Map<String, Object> wanted = map("ids", List.of(listing(team, "RM-S")), "confirm", 1);
+
+        MvcResult file = send(team.lead(), jsonPost("/app-api/listings/remove/file", wanted));
+
+        assertThat(file.getResponse().getStatus()).as(file.getResponse().getContentAsString(StandardCharsets.UTF_8)).isEqualTo(200);
+        try (XSSFWorkbook book = new XSSFWorkbook(new java.io.ByteArrayInputStream(file.getResponse().getContentAsByteArray()))) {
+            var sheet = book.getSheet("Template");
+            assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isEqualTo("RM-S");
+            assertThat(sheet.getRow(3).getCell(1).getStringCellValue()).isEqualTo("Delete");
+            assertThat(sheet.getLastRowNum()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    void aTemplateWithoutADeleteValueIsRefusedAndNothingIsWritten() throws Exception {
+        Team team = removable("Update", "PartialUpdate");
+
+        refused(team.lead(), jsonPost("/app-api/listings/remove/preview", chosen(team)), 422, "remove.novalue");
+        Map<String, Object> wanted = chosen(team);
+        wanted.put("confirm", 4);
+        refused(team.lead(), jsonPost("/app-api/listings/remove/file", wanted), 422, "remove.novalue");
+        assertThat(count(team, "SELECT COUNT(*) FROM workspace_export_log WHERE TRUE")).isZero();
+        assertThat(count(team, "SELECT COUNT(*) FROM workspace_listing_history WHERE change_kind = 'EXPORT'")).isZero();
+    }
+
+    @Test
+    void onlyWhoMayExportTheAccountMayTakeItsListingsOff() throws Exception {
+        Team team = removable("Delete");
+
+        // a seller exports only what they are responsible for, and these rows have nobody
+        refused(team.seller(), jsonPost("/app-api/listings/remove/preview", chosen(team)), 422, "forbidden");
+        refused(team.outsider(), jsonPost("/app-api/listings/remove/preview", chosen(team)), 404, null);
+    }
+
+    /** The workbooks of the UAT pack go through the steps of the screen, so what docs/uat says about them holds. */
+    private void importUat(Team team, String file) throws Exception {
+        byte[] bytes = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../docs/uat/fixtures", file));
+        String stage = ok(team.lead(), multipart("/app-api/import/files")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", file, "application/octet-stream", bytes))
+                .param("mode", "import").param("account", team.account().toString()).param("kind", "AMAZON_BULK")).path("stage").asText();
+        Map<String, Object> choice = map("stage", stage, "mode", "import", "account", team.account(), "kind", "AMAZON_BULK", "sheet", "Template",
+                "fieldRow", 3, "firstDataRow", 4, "skuColumn", 0);
+        JsonNode mapping = ok(team.lead(), jsonPost("/app-api/import/mapping", choice));
+        ObjectNode full = json.valueToTree(choice);
+        ObjectNode columns = full.putObject("columns");
+        mapping.path("rows").forEach(row -> columns.put(row.path("index").asText(), row.path("target").asText()));
+        full.put("status", "READY_TO_EXPORT");
+        ok(team.lead(), jsonPost("/app-api/import/commit", full));
+        audits.drain();
+    }
+
+    @Test
+    void theWorkbooksOfTheUatPackBehaveAsItsScenariosSay() throws Exception {
+        Team team = team();
+        importUat(team, "listing-import.xlsx");
+
+        JsonNode rows = ok(team.lead(), get("/app-api/listings").param("tab", "ALL").param("owner", "all")).path("rows");
+        Map<String, String> levels = new LinkedHashMap<>();
+        rows.forEach(row -> levels.put(row.path("sku").asText(), row.path("level").path("code").asText()));
+        assertThat(levels).containsEntry("DEMO-1", "OK").containsEntry("DEMO-2", "WATCH").containsEntry("DEMO-3", "FIX").containsKey("DEMO-P");
+
+        JsonNode question = ok(team.lead(), jsonPost("/app-api/listings/remove/preview", map("ids", List.of(listing(team, "DEMO-P")))));
+        assertThat(question.path("skus").asInt()).isEqualTo(3);
+
+        Team other = team();
+        importUat(other, "listing-import-no-delete.xlsx");
+        refused(other.lead(), jsonPost("/app-api/listings/remove/preview", map("ids", List.of(listing(other, "NODEL-1")))), 422, "remove.novalue");
     }
 
     private UUID listing(Team team, String sku) {

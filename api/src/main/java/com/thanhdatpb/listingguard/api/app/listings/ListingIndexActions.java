@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingActionResult.Line;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes;
 import com.thanhdatpb.listingguard.api.workspace.audit.WorkspaceAudit;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
@@ -39,9 +40,12 @@ public class ListingIndexActions {
     private final ListingIndexScreen screen;
     private final ObjectProvider<WorkspaceAudit> audit;
     private final ListingIndexStore store;
+    private final ObjectProvider<WorkspaceExports> exports;
 
     public ListingIndexActions(ObjectProvider<ReviewService> review, ObjectProvider<QueueService> queue, WorkspaceAccess access, ConsoleMessages messages,
-                               ListingIndexScreen screen, ObjectProvider<WorkspaceAudit> audit, ListingIndexStore store) {
+                               ListingIndexScreen screen, ObjectProvider<WorkspaceAudit> audit, ListingIndexStore store,
+                               ObjectProvider<WorkspaceExports> exports) {
+        this.exports = exports;
         this.audit = audit;
         this.store = store;
         this.review = review;
@@ -154,6 +158,39 @@ public class ListingIndexActions {
         }
         screen.forgetCounts();
         return Optional.of(new ListingActionResult(done, rows, List.copyOf(lines)));
+    }
+
+    /**
+     * What the file that takes these sets off Amazon would hold, in the words of the dialog that asks before it is made. Empty when a set is one
+     * the viewer may not see, or there is no export.
+     */
+    public Optional<ListingRemovalView> removal(Viewer viewer, List<UUID> ids) {
+        return removable(viewer, ids).map(members -> {
+            WorkspaceExports.Removal plan = exports.getObject().removalPreview(viewer.actor(), members);
+            String detail = messages.get("app.listings.remove.detail", plan.value());
+            if (plan.skipped() > 0) {
+                detail += " " + messages.get("app.listings.remove.skipped", plan.skipped());
+            }
+            return new ListingRemovalView(messages.get("app.listings.remove.confirm", plan.going().size(), plan.account().name()), detail,
+                    plan.going().size());
+        });
+    }
+
+    /** The file of {@link #removal}, after the person confirmed the number of SKUs it showed. */
+    public Optional<WorkspaceExports.ExportFile> removalFile(Viewer viewer, List<UUID> ids, Integer confirm) {
+        return removable(viewer, ids).map(members -> {
+            WorkspaceExports.ExportFile file = exports.getObject().removalExport(viewer.actor(), members, confirm);
+            screen.forgetCounts();
+            return file;
+        });
+    }
+
+    /** The listings of the chosen sets, when the viewer sees every one of them. */
+    private Optional<List<UUID>> removable(Viewer viewer, List<UUID> ids) {
+        if (exports.getIfAvailable() == null || access.listings(viewer.actor(), ids).size() != ids.stream().distinct().count()) {
+            return Optional.empty();
+        }
+        return Optional.of(store.membersOf(viewer.actor().clientId(), ids));
     }
 
     private String refused(String code) {
