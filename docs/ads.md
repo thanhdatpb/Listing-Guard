@@ -1,12 +1,15 @@
-# Sponsored Products bulk files
+# Ads bulk files: Sponsored Products, Brands and Display
 
 Disabled by default. No Ads credentials or network client is needed: the module writes a file that a person uploads in the
 Ads console. [ADR-097](adr/ADR-097-sponsored-products-bulksheets.md) records the plan and file formats and what is unverified;
-[ADR-100](adr/ADR-100-ads-screen-roles-suggested-bids.md) records the screen, the roles and the suggested bids. The
+[ADR-100](adr/ADR-100-ads-screen-roles-suggested-bids.md) records the screen, the roles and the suggested bids;
+[ADR-102](adr/ADR-102-sponsored-brands-and-display.md) adds Sponsored Brands and Sponsored Display. The
 [flow diagram](images/ads-sp-flow.md) shows the local boundaries. The account must be an enabled Amazon workspace seller account.
 
-Enable `LISTING_GUARD_ADS_SP_ENABLED=true` (`listing-guard.ads.sp.enabled`) with the existing workspace, Console, app nav,
-projects and Console workspace mode. Only then does the menu show **Quảng cáo** (`/app/ads`). Keywords also need
+Each ad product has its own switch: `LISTING_GUARD_ADS_SP_ENABLED`, `LISTING_GUARD_ADS_SB_ENABLED`, `LISTING_GUARD_ADS_SD_ENABLED`
+(`listing-guard.ads.sp|sb|sd.enabled`), used with the existing workspace, Console, app nav, projects and Console workspace mode. The
+menu shows **Quảng cáo** (`/app/ads`) while any of the three is on. With more than one on, **Loại quảng cáo** on the page picks the
+product; a batch keeps the product it was made with. Keywords, brand names and headlines also need
 `listing-guard.phrase-screening.enabled=true` and the existing trademark plan and quota: without them a keyword is
 "Cần sửa ngay" and the file cannot be exported.
 
@@ -47,6 +50,41 @@ Mở **Quảng cáo** trên menu, chọn tài khoản Amazon. Trang có ba tab: 
 Với đợt **Cập nhật**: đổi **Thao tác** của dòng sang "Cập nhật", gõ đúng tên như trong tệp đã tải, chỉ đổi bid, ngân sách hoặc
 trạng thái (Tạm dừng, Lưu trữ). Không có xóa.
 
+## Sponsored Brands
+
+Layout unverified: no file of the Ads console has been read. Switch: `LISTING_GUARD_ADS_SB_ENABLED=true`.
+
+1. Chọn **Loại quảng cáo: Sponsored Brands**. Trưởng dự án hoặc ADMIN tải mẫu Sponsored Brands ở tab **Mẫu & chỉ mục** (mẫu riêng,
+   không dùng chung với Sponsored Products). Nếu trang hỏi giá trị cho phép (kiểu khớp, loại ngân sách, định dạng quảng cáo), gõ đúng
+   giá trị Ads console dùng.
+2. Tab **Quy tắc**: **Thêm thị trường** và điền giới hạn ngân sách, bid cho Sponsored Brands. Không có giới hạn thì lưu được đợt
+   nhưng không xuất được.
+3. **Chiến dịch**: loại và số ngân sách, ngày, trạng thái, định dạng quảng cáo, brand entity ID; trang đích là địa chỉ trang cửa
+   hàng (`https://…`) hoặc để trống khi chiến dịch có quảng cáo sản phẩm. Brand name, headline, logo asset ID, custom image asset ID,
+   video asset ID do người dùng tự gõ. Listing Guard không tải lên, không lưu ảnh hay video.
+4. Nhóm quảng cáo, sản phẩm (chọn SKU từ listing), từ khóa (kể cả phủ định) và **Mục tiêu** (biểu thức sản phẩm hoặc danh mục), mỗi
+   từ khóa và mục tiêu có bid.
+5. Headline và brand name được kiểm như từ khóa: tên thương hiệu của công ty khác ghi **Nên xem** theo mức đặt ở **Quy tắc**.
+
+## Sponsored Display
+
+Layout unverified: no file of the Ads console has been read. Switch: `LISTING_GUARD_ADS_SD_ENABLED=true`.
+
+1. Chọn **Loại quảng cáo: Sponsored Display**, tải mẫu Sponsored Display. Tactic, cost type và bid optimisation chỉ được chọn từ
+   giá trị cho phép của mẫu (hoặc giá trị đã gõ khi tải mẫu); hệ thống không tự đặt ra giá trị.
+2. Điền giới hạn ngân sách và bid cho Sponsored Display ở tab **Quy tắc**.
+3. **Chiến dịch** (tactic, cost type, ngân sách, ngày), **Nhóm quảng cáo** (bid optimisation, bid mặc định), **Quảng cáo sản phẩm**
+   và **Mục tiêu**: mỗi mục tiêu là một biểu thức sản phẩm/danh mục hoặc một audience ID, không cả hai. Không có từ khóa.
+
+## Rules shared by the three products
+
+A Create uses the exact parent names of the plan; an Update takes its IDs from a console download of the same ad product and changes
+only bid, budget and state. The states are Paused or Archived; nothing is deleted. A product ad needs a SKU that is live with a clean
+check. The campaign cap, the results upload with leader hints ([ADR-101](adr/ADR-101-file-status-hints-partial-update.md)) and the roles
+below are the same. Each product has its own template, entity index, column aliases and labels (`sb-*.json`, `sd-*.json`) and its own
+limits in the account policy (`productLimits.SB`, `productLimits.SD`); Sponsored Products keeps `marketplaces`. No limits ship for
+Brands or Display, and Sponsored Products limits are never borrowed. Only the current dialect exists for them.
+
 ## Who may do what
 
 The account's policy setting **role mapping** (`roleMapping`, per account) is `PROJECT_ROLES` by default. A role is the one in the
@@ -66,11 +104,12 @@ With `ADMIN_ONLY`, or without projects, only ADMIN writes; others who see the ac
 
 Session authentication, CSRF and current database roles are identical to other `/app-api` operations. `GET /app-api/ads/accounts`
 lists the accounts. The routes below start with `/app-api/ads/accounts/{account}` and return the standard `AppResponse` envelope,
-except XLSX export and RFC 7807 failures.
+except XLSX export and RFC 7807 failures. `/setup`, `/preview` and `/templates` take `product=SP|SB|SD`; `Draft` and the fill request
+carry `product`. Without it the first product that is on is meant. A product that is off answers 404.
 
 | Method | Suffix | Input / result |
 | --- | --- | --- |
-| GET | `/setup` | Policy, the person's rights, template summary, index size, suggested-bid summary, sellers to assign (leads) |
+| GET | `/setup?product=` | Policy, the person's rights, template summary, index size, suggested-bid summary, sellers to assign (leads) |
 | GET / PUT | `/policy` | Read / replace `AdsModels.Policy`: naming pattern, maximum campaigns/file, brand finding level, marketplace currency/budget/bid bounds, role mapping, default bid level |
 | POST | `/preview` | Multipart XLSX `file`, `sheet`, `headerRow` → sheets, first rows, how columns are read; stores nothing |
 | POST | `/suggested-bids` | Multipart XLSX or CSV `file` → replaces the account's suggested bids |
@@ -83,11 +122,11 @@ except XLSX export and RFC 7807 failures.
 | GET / POST | `/batches` | Summaries (newest 200) / `Draft` JSON → saved batch |
 | GET / PUT | `/batches/{batch}` | Read / replace draft with `?version=N`; rows carry stable UUIDs |
 | POST | `/batches/{batch}/validate` | Findings; may use existing screening quota; does not export |
-| POST | `/batches/{batch}/export?version=N` | Revalidate → `ads-sp.xlsx`; a FIX returns 422 with findings and leaves the draft unchanged |
+| POST | `/batches/{batch}/export?version=N` | Revalidate → `ads-<sp\|sb\|sd>.xlsx`; a FIX returns 422 with findings and leaves the draft unchanged |
 | POST | `/batches/{batch}/results` | Multipart XLSX `file`, `sheet`, `headerRow` → matched/ambiguous/unmatched error rows |
 | GET | `/batches/{batch}/results/{result}` | Read an attached result, scoped to that batch/account |
 
-Plan rules: row entity is CAMPAIGN/AD_GROUP/PRODUCT_AD/KEYWORD; operation CREATE/UPDATE; state ENABLED/PAUSED/ARCHIVED.
+Sponsored Products plan rules: row entity is CAMPAIGN/AD_GROUP/PRODUCT_AD/KEYWORD; operation CREATE/UPDATE; state ENABLED/PAUSED/ARCHIVED.
 A campaign Create needs budget, start date, targeting AUTO/MANUAL and a template-valid bidding strategy. Ad groups need a
 default bid; positive keywords need a bid and a template-valid match type. Negative keywords use `negative=true`. A product ad
 needs a SKU of this account that is live on the marketplace (not a variation parent, not discontinued) and whose current check
@@ -112,8 +151,8 @@ suggested bids, export state, clean-workbook output and error attachment. Use a 
 ```
 
 Before production use: obtain a real template and results file, confirm all exported labels/date conventions in the Ads console,
-and resolve ad types, naming ownership, the suggested-bid file format, brand keyword policy and the role mapping. Sponsored
-Brands, Sponsored Display, performance reports and bid optimisation are not part of this module.
+and resolve ad types, naming ownership, the suggested-bid file format, brand keyword policy and the role mapping. Performance
+reports and automatic bid optimisation are not part of this module.
 
 ## Review corrections after PR #300
 

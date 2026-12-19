@@ -18,6 +18,8 @@ Chưa có kịch bản nào được xác minh với file thật của Amazon: "
 | `docs/uat/fixtures/listing-import-no-delete.xlsx` | 7 | Template không có `Delete`; SKU `NODEL-1` |
 | `docs/uat/fixtures/ads-sp-template.xlsx` | 8 | Template Sponsored Products giả |
 | `docs/uat/fixtures/ads-sp-suggested-bids.csv` | 8 | Bid gợi ý giả |
+| `docs/uat/fixtures/ads-sb-template.xlsx` | 11 | Template Sponsored Brands giả |
+| `docs/uat/fixtures/ads-sd-template.xlsx` | 11 | Template Sponsored Display giả |
 | `api/src/test/resources/feed-reports/*.txt` | 5–6 | Processing Report giả |
 
 Mức rủi ro trên màn hình chỉ có: **Cần sửa ngay**, **Nên xem**, **Ổn**, và **Chưa kiểm**.
@@ -93,7 +95,7 @@ Các file này ở `api/src/test/resources/feed-reports/`.
 ## 8. Quảng cáo Sponsored Products (bật `LISTING_GUARD_ADS_SP_ENABLED=true`)
 
 Cần thêm `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true` trong `.env.demo` để từ khóa được kiểm (không có thì từ khóa ghi **Cần sửa
-ngay** vì chưa kiểm được). Hướng dẫn từng bước: [docs/ads-sp.md](../ads-sp.md#hướng-dẫn-cho-người-mới). Mở menu **Quảng cáo**,
+ngay** vì chưa kiểm được). Hướng dẫn từng bước: [docs/ads.md](../ads.md#hướng-dẫn-cho-người-mới). Mở menu **Quảng cáo**,
 chọn **UAT Amazon A**. Không file nào được gửi tới Amazon.
 
 | Bước | Mong đợi |
@@ -137,3 +139,20 @@ Dữ liệu giả ở [`fixtures/listing-tracking.csv`](fixtures/listing-trackin
 | Sửa ghi chú và tiêu đề trong file, nhập lại không đánh dấu **Cập nhật nội dung** | Ghi chú đổi, tiêu đề giữ nguyên. |
 
 Sau khi thử, xoá ba listing giả.
+
+## 11. Sponsored Brands và Sponsored Display (ADR-102)
+
+Thêm `LISTING_GUARD_ADS_SB_ENABLED=true` và `LISTING_GUARD_ADS_SD_ENABLED=true` vào `.env.demo` (chỉ trên máy thử). Hai mẫu là dữ
+liệu giả, không phải bố cục thật của Amazon; không file nào được gửi đi. Hướng dẫn: [docs/ads.md](../ads.md#sponsored-brands).
+
+| Bước | Mong đợi |
+| --- | --- |
+| Lead: **Loại quảng cáo** = Sponsored Brands, tab **Mẫu & chỉ mục**, chọn `ads-sb-template.xlsx`, trang tính `Sponsored Brands` | Không hỏi thêm giá trị; **Lưu mẫu** báo đã lưu. |
+| Tạo đợt mới khi chưa đặt giới hạn | Có cảnh báo chưa đặt giới hạn; **Lưu và kiểm** ghi **Cần sửa ngay**, **Xuất file** bị mờ. |
+| Tab **Quy tắc**: thêm thị trường `US`, USD, ngân sách 1–500, bid 0.1–50 | Lưu được; giới hạn Sponsored Products không đổi. |
+| Một chiến dịch (ngân sách 5, `Synthetic Daily`, `Synthetic Format`, brand entity `BRAND-1`, trang đích `https://example.test/store`, headline `Invented headline`), một nhóm, một từ khóa `uat synthetic mug` Exact bid 0.5, một mục tiêu `category="0000"` bid 0.6 | **Lưu và kiểm** không có **Cần sửa ngay**; **Xuất file** tải `ads-sb.xlsx`. |
+| Đổi sang Sponsored Display, tải `ads-sd-template.xlsx`, đặt giới hạn như trên | Không thấy đợt Sponsored Brands trong danh sách. |
+| Một chiến dịch (`T00`, `cpx`, ngân sách 5), một nhóm (`Synthetic Goal`, bid 0.5), mục tiêu thứ nhất là biểu thức, mục tiêu thứ hai là audience `AUD-1` | Không có phần từ khóa; xuất được `ads-sd.xlsx`, dòng audience ghi `Audience Targeting`. |
+| Điền cả biểu thức và audience cho một mục tiêu | **Cần sửa ngay**. |
+
+Tắt cờ sau khi thử.
