@@ -154,6 +154,43 @@ class AdsApiIntegrationTest extends AppApiTestBase {
         mvc.perform(get(base+"/batches").with(signedIn(user("outsider")))).andExpect(status().isNotFound());
     }
 
+    private org.springframework.test.web.servlet.ResultActions hint(String who,String action,Map<String,String> values) throws Exception {
+        return mvc.perform(post("/app-api/settings/hints/"+action).with(authorized(who)).header("Accept-Language","en").contentType("application/json")
+            .content(json.writeValueAsString(Map.of("values",values))));
+    }
+    @Test void aLeadWritesAHintForTheProjectAndItStandsBesideTheMessageOfTheAdsFile() throws Exception {
+        String base=path();
+        template(base,"lead",status().isOk());
+        String id=created(base,"lead","Hint plan");
+        String project=jdbc.queryForObject("SELECT project_id::text FROM workspace_account WHERE id=?",String.class,
+            UUID.fromString(base.substring(base.lastIndexOf('/')+1)));
+        mvc.perform(post(base+"/batches/"+id+"/export").param("version","1").with(authorized("lead"))).andExpect(status().isOk());
+        mvc.perform(get("/app-api/export/files").with(signedIn(user("lead"))).param("kind","ADS"))
+            .andExpect(jsonPath("$.data.files[?(@.href =~ /.*"+id+"/)].status").value("WAITING"));
+        byte[] results=SheetWriter.table(List.of("Entity","Campaign Name","Error Code","Error Message"),
+            List.of(List.of(SheetCell.text("Campaign"),SheetCell.text("Hint plan"),SheetCell.text("E-77"),SheetCell.text("Invented budget message"))),SheetLimits.defaults());
+        var upload=multipart(base+"/batches/"+id+"/results").file(new MockMultipartFile("file","synthetic.xlsx","application/octet-stream",results))
+            .param("sheet","Sponsored Products").with(authorized("lead"));
+        mvc.perform(upload).andExpect(status().isOk()).andExpect(jsonPath("$.data.canAddHint").value(true))
+            .andExpect(jsonPath("$.data.rows[0].hint").doesNotExist());
+
+        Map<String,String> wanted=new LinkedHashMap<>(Map.of("scope","ADS_RESULTS","project",project,"code","e-77","contains","budget","text","Gợi ý tổng hợp"));
+        hint("seller","add",wanted).andExpect(status().isNotFound());
+        hint("lead","add",Map.of("scope","ADS_RESULTS","project","","code","E-77","text","Cả công ty")).andExpect(status().isForbidden());
+        hint("lead","add",wanted).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("ok"));
+        mvc.perform(get(base+"/batches/"+id+"/results").with(signedIn(user("seller")))).andExpect(status().isNotFound());
+        mvc.perform(get(base+"/batches/"+id+"/results").with(signedIn(user("lead")))).andExpect(jsonPath("$.data.result.rows[0].hint").value("Gợi ý tổng hợp"))
+            .andExpect(jsonPath("$.data.result.rows[0].message").value("Invented budget message"));
+        mvc.perform(get("/app-api/export/files").with(signedIn(user("lead"))).param("kind","ADS").param("status","ERRORS"))
+            .andExpect(jsonPath("$.data.files[0].errors").value(1));
+        String hintId=jdbc.queryForObject("SELECT id::text FROM workspace_error_hint WHERE project_id=?",String.class,UUID.fromString(project));
+        mvc.perform(get("/app-api/settings/hints").with(signedIn(user("lead")))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.blocks[1].items[0].forms.length()").value(2));
+        hint("seller","delete",Map.of("id",hintId)).andExpect(status().isNotFound());
+        hint("lead","delete",Map.of("id",hintId)).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_error_hint WHERE project_id=?",Long.class,UUID.fromString(project))).isZero();
+    }
+
     @Test void anAccountCanFallBackToAdminOnly() throws Exception {
         String base=path();
         template(base,"admin",status().isOk());

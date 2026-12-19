@@ -224,7 +224,10 @@ class WorkspaceRulesTest {
         // V96 (ADR-100) adds the suggested bids of the ads screen (with client_id) and two nullable columns of a batch
         String screen = Files.readString(Path.of("src/main/resources/db/migration/V96__ads_sp_screen.sql"), StandardCharsets.UTF_8);
         assertThat(screen).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen;
+        // V97 (ADR-101) creates the hints of the error codes (with client_id), an index, and adds one nullable column to the log of the ads exports
+        String hints = Files.readString(Path.of("src/main/resources/db/migration/V97__workspace_file_status_hints.sql"), StandardCharsets.UTF_8);
+        assertThat(hints).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n" + hints;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

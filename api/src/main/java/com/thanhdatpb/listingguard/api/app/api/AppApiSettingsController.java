@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAccounts;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAudit;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsHints;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsRules;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsScreen;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews;
@@ -53,10 +54,13 @@ class AppApiSettingsController {
     private final ObjectProvider<SettingsAudit> auditScreens;
     private final ObjectProvider<SettingsWatchlist> watchlistScreens;
     private final ObjectProvider<SettingsKeys> keyScreens;
+    private final ObjectProvider<SettingsHints> hintScreens;
 
     AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens,
                              ObjectProvider<SettingsAccounts> accountScreens, ObjectProvider<SettingsAudit> auditScreens,
-                             ObjectProvider<SettingsWatchlist> watchlistScreens, ObjectProvider<SettingsKeys> keyScreens) {
+                             ObjectProvider<SettingsWatchlist> watchlistScreens, ObjectProvider<SettingsKeys> keyScreens,
+                             ObjectProvider<SettingsHints> hintScreens) {
+        this.hintScreens = hintScreens;
         this.support = support;
         this.screens = screens;
         this.ruleScreens = ruleScreens;
@@ -64,6 +68,22 @@ class AppApiSettingsController {
         this.auditScreens = auditScreens;
         this.watchlistScreens = watchlistScreens;
         this.keyScreens = keyScreens;
+    }
+
+    private SettingsHints hints() {
+        SettingsHints hints = hintScreens.getIfAvailable();
+        if (hints == null) {
+            throw support.missing();
+        }
+        return hints;
+    }
+
+    @GetMapping(path = "/hints", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsHints(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                  @RequestParam(required = false) String scope, @RequestParam(required = false) String code,
+                                                                  @RequestParam(required = false) String project) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(hints().page(viewer, scope, code, project).orElseThrow(support::missing), request);
     }
 
     private SettingsKeys keys() {
@@ -268,6 +288,7 @@ class AppApiSettingsController {
                 : SettingsAccounts.handles(page) ? accounts().act(viewer, page, action, values)
                 : SettingsAudit.handles(page) ? audit().act(viewer, action, values)
                 : SettingsWatchlist.handles(page) ? watchlist().act(viewer, action, values)
+                : SettingsHints.handles(page) ? hints().act(viewer, action, values)
                 : SettingsKeys.handles(page) ? keys().act(viewer, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();

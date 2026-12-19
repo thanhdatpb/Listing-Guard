@@ -84,6 +84,7 @@ public class ScreenAccess {
             case PROJECTS -> allowed(ProjectService.mayCreate(viewer.actor()));
             case PROJECT_MEMBERS -> allowed(manages(viewer, Operation.MANAGE_MEMBERS));
             case PROJECT_BRANDS -> allowed(manages(viewer, Operation.MANAGE_BRANDS));
+            case ERROR_HINTS -> flag("listing-guard.workspace.enabled") ? allowed(viewer.admin() || viewer.owner() || viewer.has(ProjectRole.LEAD)) : Decision.HIDDEN;
             case RULE_PROFILE -> ruleProfiles.getIfAvailable() == null ? Decision.HIDDEN : allowed(manages(viewer, Operation.MANAGE_RULE_PROFILE));
             case WATCHLIST, STATS, REPORT, API_KEYS -> allowed(pilotAllows(viewer));
             case PILOT_REPORT, READINESS -> pilot.enabled() ? allowed(pilotAllows(viewer)) : Decision.HIDDEN;

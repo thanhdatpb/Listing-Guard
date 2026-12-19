@@ -169,10 +169,25 @@ public class AdsStore {
             rs.getObject("start_date",java.time.LocalDate.class),rs.getObject("end_date",java.time.LocalDate.class),targeting==null?null:Targeting.valueOf(targeting),
             rs.getString("bidding_strategy"),state==null?null:State.valueOf(state));
     }
-    public void exported(UUID client, UUID account, Batch b, Map<String,Indexed> index, int campaigns) {
+    public void exported(UUID client, UUID account, Batch b, Map<String,Indexed> index, int campaigns, UUID actor) {
         jdbc.update("UPDATE ads_batch SET status='EXPORTED',version=version+1,export_index=?::jsonb WHERE client_id=? AND account_id=? AND id=? AND status='DRAFT'",
             json(index),client,account,b.id());
-        jdbc.update("INSERT INTO ads_export_log(id,client_id,account_id,batch_id,campaign_count,row_count) VALUES(?,?,?,?,?,?)",UUID.randomUUID(),client,account,b.id(),campaigns,b.rows().size());
+        jdbc.update("INSERT INTO ads_export_log(id,client_id,account_id,batch_id,campaign_count,row_count,exported_by) VALUES(?,?,?,?,?,?,?)",UUID.randomUUID(),client,account,b.id(),campaigns,b.rows().size(),actor);
+    }
+    /** An exported batch with the latest results file uploaded for it; {@code result} null: none yet. */
+    public record ExportedFile(UUID account, UUID batch, java.time.Instant at, UUID exportedBy, UUID createdBy, UUID assignedTo, int rows, UUID result, int errors) {}
+    /** The newest ads exports of these accounts, in one statement. */
+    public List<ExportedFile> exportedFiles(UUID client, List<UUID> accounts, int limit) {
+        if(accounts.isEmpty()) { return List.of(); }
+        return jdbc.query("SELECT l.account_id,l.batch_id,l.created_at,l.exported_by,b.created_by,b.assigned_to,l.row_count,r.id AS result_id,"
+            + "(SELECT count(*) FROM ads_upload_result_row x WHERE x.client_id=l.client_id AND x.account_id=l.account_id AND x.result_id=r.id) AS errors "
+            + "FROM ads_export_log l JOIN ads_batch b ON b.id=l.batch_id AND b.client_id=l.client_id AND b.account_id=l.account_id "
+            + "LEFT JOIN LATERAL (SELECT id FROM ads_upload_result u WHERE u.client_id=l.client_id AND u.account_id=l.account_id AND u.batch_id=l.batch_id "
+            + "ORDER BY u.created_at DESC,u.id DESC LIMIT 1) r ON TRUE WHERE l.client_id=? AND l.account_id=ANY(?) ORDER BY l.created_at DESC LIMIT ?",
+            (rs,n)->new ExportedFile(rs.getObject("account_id",UUID.class),rs.getObject("batch_id",UUID.class),
+                rs.getObject("created_at",java.time.OffsetDateTime.class).toInstant(),rs.getObject("exported_by",UUID.class),rs.getObject("created_by",UUID.class),
+                rs.getObject("assigned_to",UUID.class),rs.getInt("row_count"),rs.getObject("result_id",UUID.class),rs.getInt("errors")),
+            client,accounts.toArray(UUID[]::new),limit);
     }
     public Map<String,Indexed> exportedIndex(UUID client, UUID account, UUID batch) {
         String value = jdbc.queryForObject("SELECT export_index FROM ads_batch WHERE client_id=? AND account_id=? AND id=?",String.class,client,account,batch);

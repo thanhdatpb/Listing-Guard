@@ -28,6 +28,7 @@ function endpoint(pathname: string, params: URLSearchParams): string {
   if (pathname === '/projects/accounts') return '/settings/accounts';
   if (pathname === '/projects/audit') return '/settings/audit' + keep(['project']);
   if (pathname === '/projects/keys') return '/settings/keys';
+  if (pathname === '/projects/hints') return '/settings/hints' + keep(['scope', 'code', 'project']);
   if (pathname === '/projects/watchlist') return '/settings/watchlist' + keep(['project', 'edit', 'q', 'class', 'status', 'page']);
   if (pathname === '/projects/requirements') return '/settings/requirements' + keep(['template', 'level', 'page', 'column']);
   const id = params.get('id');

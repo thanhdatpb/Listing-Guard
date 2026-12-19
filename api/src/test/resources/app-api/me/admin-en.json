@@ -72,6 +72,16 @@
           }
         }, {
           "item" : {
+            "code" : "ERROR_HINTS",
+            "label" : "Error hints"
+          },
+          "href" : "/app/projects/hints",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
             "code" : "IMPORT",
             "label" : "Import data"
           },

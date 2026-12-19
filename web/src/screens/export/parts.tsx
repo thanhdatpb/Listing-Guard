@@ -23,6 +23,7 @@ const tabs = [
   { path: '/export/changes', key: 'app.export.tab.changes' },
   { path: '/export/posted', key: 'app.export.tab.posted' },
   { path: '/export/feed-report', key: 'app.feed.title' },
+  { path: '/export/files', key: 'app.files.tab' },
 ] as const;
 
 /** The parts of "Xuất file". {@code sets} is false where sets are not exported, and then there is no list of their changes. */

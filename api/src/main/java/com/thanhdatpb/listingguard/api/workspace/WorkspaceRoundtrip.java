@@ -14,6 +14,7 @@ import com.thanhdatpb.listingguard.workspace.sheets.SheetLimits;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetReader;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetValidations;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetWriter;
+import com.thanhdatpb.listingguard.workspace.sheets.TemplateRequirements;
 import com.thanhdatpb.listingguard.workspace.sheets.TextEncoding;
 import com.thanhdatpb.listingguard.workspace.sheets.WorkbookInfo;
 import java.io.ByteArrayInputStream;
@@ -56,14 +57,19 @@ final class WorkspaceRoundtrip {
     /**
      * What {@code --simulate-changed} asks for (ADR-070 §7): the file an export of "only the children that are new or changed" would make, so a person can check it with the
      * real template. {@code changed} are the SKUs of the children that count as new or changed, {@code stopped} the SKUs of children sent as a row of the operation delete.
+     * With {@code onlyChanged} (ADR-101) {@code previous} is the file of the last export, and a row found in it is written with the changed cells only.
      */
-    record Simulate(List<String> changed, List<String> stopped, boolean withParent, String updateValue, String deleteValue) {
+    record Simulate(List<String> changed, List<String> stopped, boolean withParent, String updateValue, String deleteValue, boolean onlyChanged, String previous) {
 
         Simulate {
             changed = changed == null ? List.of() : List.copyOf(changed);
             stopped = stopped == null ? List.of() : List.copyOf(stopped);
             updateValue = updateValue == null ? "" : updateValue.strip();
             deleteValue = deleteValue == null || deleteValue.isBlank() ? "Delete" : deleteValue.strip();
+        }
+
+        Simulate(List<String> changed, List<String> stopped, boolean withParent, String updateValue, String deleteValue) {
+            this(changed, stopped, withParent, updateValue, deleteValue, false, null);
         }
 
         static List<String> skus(String list) {
@@ -87,6 +93,9 @@ final class WorkspaceRoundtrip {
     static void run(String file, String sheet, String fieldRow, String cloneTo, Simulate simulate, PrintStream out) throws IOException {
         if (file == null || file.isBlank()) {
             throw new IllegalArgumentException("--file=<template> is required.");
+        }
+        if (simulate != null && simulate.onlyChanged() && (simulate.previous() == null || simulate.previous().isBlank())) {
+            throw new IllegalArgumentException("--simulate-only-changed-cells needs --simulate-previous=<the file of the last export>.");
         }
         StandardTargets targets = StandardTargets.load();
         SheetLimits limits = SheetLimits.defaults();
@@ -402,12 +411,35 @@ final class WorkspaceRoundtrip {
             String parent = valueOf(bySku.get(sku), parentKey);
             return parent.isEmpty() ? sku : parent;
         }).thenComparingInt(sku -> valueOf(bySku.get(sku), parentKey).isEmpty() ? 0 : 1).thenComparing(sku -> sku));
+        CellsPlan plan = null;
+        if (simulate.onlyChanged()) {
+            plan = cellsPlan(out, loaded, simulate, skuKey, targets, limits);
+            if (plan == null) {
+                return;
+            }
+        }
         List<Map<String, String>> picked = new ArrayList<>();
+        List<String> cellNotes = new ArrayList<>();
         for (String sku : order) {
             Map<String, String> row = new LinkedHashMap<>(bySku.get(sku));
             String action = actions.get(sku);
             if (action != null && operationKey != null) {
                 row.put(operationKey, action);
+            }
+            if (plan != null) {
+                if (simulate.stopped().contains(sku)) {
+                    cellNotes.add("full row: it is sent as a delete");
+                } else if (plan.before().get(sku) == null) {
+                    cellNotes.add("full row: not in the previous file");
+                } else {
+                    Set<String> changed = ChangedCells.changed(template, bySku.get(sku), plan.before().get(sku));
+                    changed.remove(operationKey);
+                    Set<String> written = new LinkedHashSet<>(plan.always());
+                    written.addAll(changed);
+                    row.keySet().retainAll(written);
+                    row.put(operationKey, plan.value());
+                    cellNotes.add(writtenCells(template, row, changed));
+                }
             }
             picked.add(row);
         }
@@ -437,8 +469,55 @@ final class WorkspaceRoundtrip {
             String operation = operationIndex >= 0 && operationIndex < cellsRead.size() ? cellsRead.get(operationIndex) : "";
             out.println("    " + order.get(i) + (valueOf(bySku.get(order.get(i)), parentKey).isEmpty() ? "  [parent or alone]" : "  [child of " + valueOf(bySku.get(order.get(i)), parentKey) + "]")
                     + (operationIndex >= 0 ? "  operation: " + (operation == null || operation.isBlank() ? "(empty)" : operation) : ""));
+            if (plan != null) {
+                out.println("      " + cellNotes.get(i));
+            }
         }
         out.println("  The rows above the data (" + above + ") are the ones of the template, unchanged.");
+    }
+
+    // ------------------------------------------------------------------ the changed cells only (ADR-101)
+
+    private record CellsPlan(String value, Set<String> always, Map<String, Map<String, String>> before) {
+    }
+
+    /** Null, with the reason printed, when the template cannot say what a partial update is or the previous file is of another template. */
+    private static CellsPlan cellsPlan(PrintStream out, Loaded loaded, Simulate simulate, String skuKey, StandardTargets targets, SheetLimits limits)
+            throws IOException {
+        Template template = loaded.template();
+        TemplateRequirements.Report report = TemplateRequirements.read(loaded.bytes(), loaded.sheet(), template.headerRows(), loaded.fieldRow(), loaded.firstDataRow(),
+                template.columns().size(), TemplateRequirements.Config.defaults(), limits);
+        String value = ChangedCells.partialValue(template, report, targets);
+        if (value == null) {
+            out.println("  No changed cells only: the list of the operation column of this template has no partial update, and the value is never guessed.");
+            return null;
+        }
+        Loaded previous = load(Path.of(simulate.previous()), loaded.sheet(), loaded.fieldRow(), targets, limits);
+        if (!previous.template().headerHash().equals(template.headerHash())) {
+            out.println("  No changed cells only: the columns of the previous file are not the columns of this one.");
+            return null;
+        }
+        Map<String, Map<String, String>> before = new LinkedHashMap<>();
+        dataRows(previous).forEach(row -> before.put(valueOf(row, skuKey), row));
+        out.println("  Changed cells only, compared with " + Path.of(simulate.previous()).getFileName() + ": operation '" + value
+                + "'. Not verified with a real upload.");
+        return new CellsPlan(value, ChangedCells.always(template, report, targets), before);
+    }
+
+    private static String writtenCells(Template template, Map<String, String> row, Set<String> changed) {
+        List<String> written = new ArrayList<>();
+        List<String> emptied = new ArrayList<>();
+        for (TemplateColumn column : template.columns()) {
+            String header = column.header().isBlank() ? column.key() : column.header();
+            String value = row.getOrDefault(column.key(), "");
+            if (!value.isEmpty()) {
+                written.add(header + "=" + shown(value) + (changed.contains(column.key()) ? " (changed)" : ""));
+            } else if (changed.contains(column.key())) {
+                emptied.add(header);
+            }
+        }
+        return "cells written: " + String.join(", ", written)
+                + (emptied.isEmpty() ? "" : "; emptied, left blank so the old value stays: " + String.join(", ", emptied));
     }
 
     // ------------------------------------------------------------------ the clone's pairing

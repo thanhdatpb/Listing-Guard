@@ -1524,6 +1524,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/settings/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsHints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/brands": {
         parameters: {
             query?: never;
@@ -1924,6 +1940,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/feed-reports/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/false-positives": {
         parameters: {
             query?: never;
@@ -1964,6 +1996,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["exportTemplateFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/export/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["producedFiles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3148,6 +3196,8 @@ export interface components {
             };
             unknownSkus: components["schemas"]["Item"][];
             fileMessages: components["schemas"]["Item"][];
+            project: string;
+            canAddHint: boolean;
         };
         ExportSetChoice: {
             members: string[];
@@ -3164,6 +3214,7 @@ export interface components {
             escape: boolean;
             /** Format: int32 */
             confirm: number;
+            changedCellsOnly: boolean;
         };
         AppResponseExportSetPlan: {
             data: components["schemas"]["ExportSetPlan"];
@@ -3228,6 +3279,8 @@ export interface components {
             checkValues: boolean;
             escape: boolean;
             escapeShown: boolean;
+            partialValue: string | null;
+            changedCellsOnly: boolean;
         };
         ExportSetRow: {
             /** Format: uuid */
@@ -3856,11 +3909,15 @@ export interface components {
             code: string;
             message: string;
             resolution: string;
+            hint: string | null;
         };
         AdsSpUploadResult: {
             /** Format: uuid */
             id: string;
             rows: components["schemas"]["AdsSpResultRow"][];
+            /** Format: uuid */
+            project: string | null;
+            canAddHint: boolean;
         };
         AppResponseAdsSpUploadResult: {
             data: components["schemas"]["AdsSpUploadResult"];
@@ -4838,6 +4895,10 @@ export interface components {
             /** Format: int32 */
             fileMessages: number;
         };
+        AppResponseListExportChoice: {
+            data: components["schemas"]["ExportChoice"][];
+            meta: components["schemas"]["Meta"];
+        };
         AppResponseFalsePositiveReview: {
             data: components["schemas"]["FalsePositiveReview"];
             meta: components["schemas"]["Meta"];
@@ -4977,6 +5038,38 @@ export interface components {
             status: string;
             updated: string;
             action: string;
+        };
+        AppResponseFileStatusPage: {
+            data: components["schemas"]["FileStatusPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        FileStatusAccount: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        FileStatusPage: {
+            accounts: components["schemas"]["FileStatusAccount"][];
+            files: components["schemas"]["FileStatusRow"][];
+            adsShown: boolean;
+            more: boolean;
+        };
+        FileStatusRow: {
+            id: string;
+            /** @enum {string} */
+            kind: "FLAT_FILE" | "REMOVAL" | "ADS";
+            at: string;
+            person: string | null;
+            account: string;
+            /** Format: int32 */
+            rows: number;
+            /** @enum {string} */
+            status: "WAITING" | "DONE" | "ERRORS";
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            unknownLevels: number;
+            href: string | null;
         };
         AppResponseExportChanges: {
             data: components["schemas"]["ExportChanges"];
@@ -6892,6 +6985,7 @@ export interface operations {
             query: {
                 account: string;
                 encoding?: string;
+                export?: number;
             };
             header?: never;
             path?: never;
@@ -8180,6 +8274,30 @@ export interface operations {
             };
         };
     };
+    settingsHints: {
+        parameters: {
+            query?: {
+                scope?: string;
+                code?: string;
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
     settingsBrands: {
         parameters: {
             query?: {
@@ -8767,6 +8885,28 @@ export interface operations {
             };
         };
     };
+    exports: {
+        parameters: {
+            query: {
+                account: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListExportChoice"];
+                };
+            };
+        };
+    };
     review: {
         parameters: {
             query?: never;
@@ -8828,6 +8968,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    producedFiles: {
+        parameters: {
+            query?: {
+                account?: string;
+                kind?: "FLAT_FILE" | "REMOVAL" | "ADS";
+                status?: "WAITING" | "DONE" | "ERRORS";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseFileStatusPage"];
                 };
             };
         };

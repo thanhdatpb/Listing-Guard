@@ -1,1 +1,0 @@
-Processing Report hints start empty. A reviewer must check each code and Vietnamese hint against a real company report before adding it to `feed-report-hints.properties`. The UI always displays the raw Amazon message.

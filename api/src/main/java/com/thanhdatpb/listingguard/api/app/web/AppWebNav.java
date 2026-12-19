@@ -60,7 +60,8 @@ public class AppWebNav {
     private static final String SETTINGS = "SETTINGS";
     private static final String ADS = "ADS";
     /** The screens of the admin group that are pages of "Cài đặt", by code. */
-    private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit", "API_KEYS", "/keys");
+    private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit", "API_KEYS", "/keys",
+            "ERROR_HINTS", "/hints");
     private static final String REPORT = "REPORT";
 
     private final MeScreen me;

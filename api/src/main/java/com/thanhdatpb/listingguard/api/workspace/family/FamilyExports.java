@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.workspace.family;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
+import com.thanhdatpb.listingguard.api.workspace.ChangedCells;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.FamilyMode;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.Kind;
@@ -71,7 +72,13 @@ public class FamilyExports {
      * the stopped rows.
      */
     public record Options(Scope scope, boolean withParent, boolean withStopped, String updateValue, String deleteValue, Kind kind, Medium medium, TextEncoding encoding,
-                          boolean withHeader, boolean escapeFormulas, boolean checkValues, UUID templateId) {
+                          boolean withHeader, boolean escapeFormulas, boolean checkValues, UUID templateId, boolean changedCellsOnly) {
+
+        /** Every column of every row (the export of before ADR-101). */
+        public Options(Scope scope, boolean withParent, boolean withStopped, String updateValue, String deleteValue, Kind kind, Medium medium,
+                       TextEncoding encoding, boolean withHeader, boolean escapeFormulas, boolean checkValues, UUID templateId) {
+            this(scope, withParent, withStopped, updateValue, deleteValue, kind, medium, encoding, withHeader, escapeFormulas, checkValues, templateId, false);
+        }
 
         public Options {
             scope = scope == null ? Scope.CHANGED : scope;
@@ -85,7 +92,8 @@ public class FamilyExports {
         }
 
         public Options with(Scope other) {
-            return new Options(other, withParent, withStopped, updateValue, deleteValue, kind, medium, encoding, withHeader, escapeFormulas, checkValues, templateId);
+            return new Options(other, withParent, withStopped, updateValue, deleteValue, kind, medium, encoding, withHeader, escapeFormulas, checkValues, templateId,
+                    changedCellsOnly);
         }
     }
 
@@ -94,11 +102,20 @@ public class FamilyExports {
     }
 
     /**
+     * What "only the changed cells" (ADR-101) would write. {@code onlyChanged} rows carry their keys, the required columns and what differs; {@code fresh} rows were
+     * never exported and go in full with their own operation; the rows of {@code noVersion} go in full because the version of their last export is not in the history;
+     * {@code cleared} cells were emptied since then and stay blank, so the marketplace keeps the old value.
+     */
+    public record Cells(int onlyChanged, int fresh, List<String> noVersion, int cleared) {
+    }
+
+    /**
      * What the dialog shows: the rows for each scope (their number is next to the choice), the rows of the chosen scope, the preview of the export they make, and what
      * is missing. {@code operationColumn} is whether the template has a column given the standard field {@code operation}.
      */
     public record Plan(SellerAccount account, List<Family> families, Map<Scope, Integer> counts, List<Row> rows, WorkspaceExports.Preview preview,
-                       boolean operationColumn, int stoppedPending, int neverExported, List<String> problems, Map<UUID, UUID> rootOf) {
+                       boolean operationColumn, int stoppedPending, int neverExported, List<String> problems, Map<UUID, UUID> rootOf, String partialValue,
+                       Cells cells, FamilyMode mode) {
 
         public boolean canExport() {
             return problems.isEmpty() && preview != null && preview.canExport();
@@ -281,25 +298,76 @@ public class FamilyExports {
         if (options.withStopped() && !operationColumn && options.kind() == Kind.BULK) {
             problems.add("operation.nocolumn");
         }
+        // a partial update is offered only for "new or changed" rows, and only when every template says the value in its own list
+        boolean partialScope = options.kind() == Kind.BULK && options.scope() == Scope.CHANGED && !byTemplate.isEmpty();
+        Map<UUID, WorkspaceExports.PartialUpdate> partial = new LinkedHashMap<>();
+        if (partialScope) {
+            byTemplate.forEach((id, template) -> {
+                WorkspaceExports.PartialUpdate found = template == null ? null : exports.partialUpdate(actor.clientId(), template);
+                if (found != null) {
+                    partial.put(id, found);
+                }
+            });
+        }
+        String partialValue = partialScope && partial.size() == byTemplate.size() ? partial.values().iterator().next().value() : null;
+        boolean changedOnly = options.changedCellsOnly() && partialScope;
+        if (changedOnly && partialValue == null) {
+            problems.add("changedcells.unavailable");
+            changedOnly = false;
+        } else if (changedOnly && !options.updateValue().isEmpty()
+                && partial.values().stream().anyMatch(p -> !p.value().equalsIgnoreCase(options.updateValue()))) {
+            problems.add("changedcells.value");
+            changedOnly = false;
+        }
+        Map<UUID, Listing> byId = new LinkedHashMap<>();
+        sets.forEach(f -> f.members().forEach(m -> byId.put(m.id(), m)));
+        Map<UUID, List<WorkspaceListings.Past>> pasts = changedOnly ? listings.pasts(actor.clientId(), rows.stream().map(Row::id).toList()) : Map.of();
         Map<UUID, String> actions = new LinkedHashMap<>();
+        Map<UUID, Set<String>> keep = new LinkedHashMap<>();
+        int onlyChanged = 0;
+        int fresh = 0;
+        int cleared = 0;
+        List<String> noVersion = new ArrayList<>();
         for (Row row : rows) {
             if (row.why() == Why.STOPPED) {
                 actions.put(row.id(), options.deleteValue());
-            } else if (!options.updateValue().isEmpty()) {
-                actions.put(row.id(), options.updateValue());
+            } else if (!changedOnly) {
+                if (!options.updateValue().isEmpty()) {
+                    actions.put(row.id(), options.updateValue());
+                }
+            } else if (!FamilyChanges.exportedBefore(marks.get(row.id()))) {
+                // the marketplace does not have the row yet: a partial update has nothing to change, so it goes in full with its own operation
+                fresh++;
+            } else {
+                Listing listing = byId.get(row.id());
+                Template template = byTemplate.get(listing.templateId());
+                WorkspaceExports.PartialUpdate how = partial.get(listing.templateId());
+                actions.put(row.id(), how.value());
+                WorkspaceListings.Past version = FamilyDiffs.find(pasts.getOrDefault(row.id(), List.of()), marks.get(row.id()).exportedHash(), listing.role());
+                if (version == null) {
+                    noVersion.add(row.sku());
+                    continue;
+                }
+                Set<String> changed = ChangedCells.changed(template, listing.data(), version.data());
+                cleared += ChangedCells.cleared(changed, listing.data());
+                Set<String> columns = new LinkedHashSet<>(how.always());
+                columns.addAll(changed);
+                keep.put(row.id(), columns);
+                onlyChanged++;
             }
         }
+        FamilyMode mode = new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(rows), options.scope().name(), keep);
         WorkspaceExports.Preview preview = null;
         if (!rows.isEmpty()) {
             WorkspaceExports.Request request = new WorkspaceExports.Request(accountId, options.kind(), options.medium(), options.encoding(), options.templateId(),
-                    rows.stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), null, options.escapeFormulas(),
-                    new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(rows), options.scope().name()));
+                    rows.stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), null, options.escapeFormulas(), mode);
             preview = exports.preview(actor, request);
         }
         if (rows.isEmpty()) {
             problems.add("none");
         }
-        return new Plan(account, sets, counts, List.copyOf(rows), preview, operationColumn, stoppedPending, neverExported, List.copyOf(problems), rootOf);
+        return new Plan(account, sets, counts, List.copyOf(rows), preview, operationColumn, stoppedPending, neverExported, List.copyOf(problems), rootOf,
+                partialValue, changedOnly ? new Cells(onlyChanged, fresh, List.copyOf(noVersion), cleared) : null, mode);
     }
 
     /** Whether the person may export from the account at all (the dialog shows the button only then; the rows are checked one by one in the plan). */
@@ -327,17 +395,8 @@ public class FamilyExports {
         if (plan.preview().exportable() != confirmed) {
             throw new WorkspaceException("export.changed");
         }
-        Map<UUID, String> actions = new LinkedHashMap<>();
-        for (Row row : plan.rows()) {
-            if (row.why() == Why.STOPPED) {
-                actions.put(row.id(), options.deleteValue());
-            } else if (!options.updateValue().isEmpty()) {
-                actions.put(row.id(), options.updateValue());
-            }
-        }
         WorkspaceExports.Request request = new WorkspaceExports.Request(plan.account().id(), options.kind(), options.medium(), options.encoding(), options.templateId(),
-                plan.rows().stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), confirmed, options.escapeFormulas(),
-                new FamilyMode(options.kind() == Kind.BULK ? actions : Map.of(), removals(plan.rows()), options.scope().name()));
+                plan.rows().stream().map(Row::id).toList(), options.checkValues(), options.withHeader(), confirmed, options.escapeFormulas(), plan.mode());
         WorkspaceExports.Result result = exports.export(actor, request);
         log.info("Export of {} set(s) of account {} of client {} by account {}: {} row(s), scope {}", fresh.size(), plan.account().id(), actor.clientId(),
                 actor.accountId(), result.exported(), options.scope());

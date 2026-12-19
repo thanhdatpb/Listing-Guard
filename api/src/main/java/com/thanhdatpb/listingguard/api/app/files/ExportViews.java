@@ -79,7 +79,7 @@ public final class ExportViews {
     @Schema(name = "ExportSetChoice")
     public record SetChoice(List<UUID> members, String scope, Boolean withParent, Boolean withStopped, String updateValue, String deleteValue,
                             String kind, String medium, String encoding, Boolean withHeader, Boolean checkValues, Boolean escape,
-                            Integer confirm) {
+                            Integer confirm, Boolean changedCellsOnly) {
     }
 
     @Schema(name = "ExportScopeChoice")
@@ -108,7 +108,7 @@ public final class ExportViews {
                           String updateValue, String deleteValue, boolean operationColumn, List<SetRows> sets, int rowTotal,
                           List<SetHeld> held, int heldTotal, String kind, List<Option> kinds, String medium, List<Option> media,
                           List<String> mediumNotes, String encoding, List<Option> encodings, boolean withHeader, boolean checkValues,
-                          boolean escape, boolean escapeShown) {
+                          boolean escape, boolean escapeShown, @Schema(nullable = true) String partialValue, boolean changedCellsOnly) {
     }
 
     // ------------------------------------------------------------------ the changes that are not exported

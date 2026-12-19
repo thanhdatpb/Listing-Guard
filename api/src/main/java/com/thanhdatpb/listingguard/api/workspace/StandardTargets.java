@@ -75,6 +75,9 @@ public final class StandardTargets {
     private final Set<String> parentValues;
     private final Set<String> childValues;
     private final Set<String> deleteValues;
+    private final Set<String> partialValues = new java.util.LinkedHashSet<>();
+    private final Set<String> keyFields = new java.util.LinkedHashSet<>();
+    private final Set<String> keyNames = new java.util.LinkedHashSet<>();
 
     public StandardTargets(List<Target> targets, Map<String, String> separators, String version, Set<String> parentValues,
                            Set<String> childValues, Set<String> deleteValues) {
@@ -118,7 +121,11 @@ public final class StandardTargets {
             root.path("child_values").forEach(v -> children.add(v.asText().toLowerCase(Locale.ROOT)));
             Set<String> deletes = new java.util.LinkedHashSet<>();
             root.path("delete_values").forEach(v -> deletes.add(v.asText().toLowerCase(Locale.ROOT)));
-            return new StandardTargets(list, separators, root.path("version").asText(), parents, children, deletes);
+            StandardTargets loaded = new StandardTargets(list, separators, root.path("version").asText(), parents, children, deletes);
+            root.path("partial_update_values").forEach(v -> loaded.partialValues.add(v.asText().toLowerCase(Locale.ROOT)));
+            root.path("partial_update_key_fields").forEach(v -> loaded.keyFields.add(v.asText()));
+            root.path("partial_update_key_names").forEach(v -> loaded.keyNames.add(v.asText()));
+            return loaded;
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read " + RESOURCE, e);
         }
@@ -131,6 +138,17 @@ public final class StandardTargets {
     /** True for a value of an operation column that asks to take the row off. */
     public boolean isDeleteValue(String cell) {
         return cell != null && deleteValues.contains(cell.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /** True for a value of an operation column that asks to change only the filled cells. */
+    public boolean isPartialUpdateValue(String cell) {
+        return cell != null && partialValues.contains(cell.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /** Whether a partial update always writes this column: by the standard field it was given, else by the start of its name. */
+    public boolean isKeyColumn(String target, String columnKey) {
+        String name = columnKey.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return target != null && keyFields.contains(target) || keyNames.stream().anyMatch(name::startsWith);
     }
 
     public boolean isChildValue(String cell) {

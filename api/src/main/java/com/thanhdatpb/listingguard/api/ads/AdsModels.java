@@ -92,9 +92,14 @@ public final class AdsModels {
     public record Indexed(Entity entity, boolean negative, String campaign, String adGroup, String keyword, String matchType, String sku,
                           String campaignId, String adGroupId, String entityId, String state) {}
     @Schema(name="AdsSpResultRow")
-    public record ResultRow(int fileRow, @Schema(nullable=true) UUID rowId, String code, String message, String resolution) {}
+    public record ResultRow(int fileRow, @Schema(nullable=true) UUID rowId, String code, String message, String resolution, @Schema(nullable=true) String hint) {
+        public ResultRow(int fileRow, UUID rowId, String code, String message, String resolution) { this(fileRow,rowId,code,message,resolution,null); }
+    }
     @Schema(name="AdsSpUploadResult")
-    public record UploadResult(UUID id, List<ResultRow> rows) {}
+    /** {@code project} and {@code canAddHint}: where a hint for a code of these rows would be written, and whether this person may write it (ADR-101). */
+    public record UploadResult(UUID id, List<ResultRow> rows, @Schema(nullable=true) UUID project, boolean canAddHint) {
+        public UploadResult(UUID id, List<ResultRow> rows) { this(id,rows,null,false); }
+    }
     @Schema(name="AdsSpExported")
     public record Exported(byte[] bytes, int campaigns, int rows) {}
     /** One suggested-bid line of the hand-made file: the keyword, its match type ("" for any) and the three levels. */

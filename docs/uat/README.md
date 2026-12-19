@@ -112,3 +112,14 @@ chọn **UAT Amazon A**. Không file nào được gửi tới Amazon.
 | Lead giao đợt đã xuất cho Seller đó | Seller thấy đợt. |
 
 Tắt cờ sau khi thử.
+
+## 9. Trạng thái file, gợi ý, chỉ ghi ô đã đổi (ADR-101)
+
+| Bước | Mong đợi |
+| --- | --- |
+| **Xuất file → Trạng thái file** sau kịch bản 4 | File vừa xuất ghi **Đã xuất, chờ kết quả Amazon**; file gỡ của kịch bản 7 có loại **File gỡ listing**. |
+| Tải `row-per-message.txt`, ở **Báo cáo này thuộc lần xuất** chọn file của kịch bản 4 | File đó đổi thành **Có lỗi (1)**; bấm vào mở đúng report. |
+| Lead: từ dòng lỗi bấm **Thêm gợi ý cho mã lỗi này**, lưu một gợi ý thử | Mở lại report: gợi ý đứng cạnh message gốc. Seller không thấy mục **Gợi ý xử lý lỗi** trong Cài đặt. |
+| Sửa title một listing đã xuất, duyệt lại, xuất theo bộ, phạm vi mới hoặc đã đổi, đánh dấu **Chỉ ghi ô đã đổi** | Dòng chỉ có SKU, cột thao tác `PartialUpdate`, cột bắt buộc và title; các cột khác trống. |
+
+Xoá gợi ý thử sau khi thử.
