@@ -1,4 +1,4 @@
-﻿# Deploy readiness
+# Deploy readiness
 
 The pre-deploy review of the first production deployment on one Oracle Cloud Always Free A1 VM behind Cloudflare Tunnel
 ([ADR-019](adr/ADR-019-oracle-a1-cloudflare-tunnel.md), runbook [deploy-oracle.md](deploy-oracle.md)), with release steps for v0.11.0. First written for the

@@ -1,4 +1,4 @@
-﻿package com.thanhdatpb.listingguard.api.workspace;
+package com.thanhdatpb.listingguard.api.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
