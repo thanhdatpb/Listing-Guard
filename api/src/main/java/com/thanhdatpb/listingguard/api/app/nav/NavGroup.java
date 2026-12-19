@@ -6,6 +6,7 @@ public enum NavGroup {
     HOME("nav.dashboard", "lg-i-home"),
     MY_WORK("app.nav.mywork", "lg-i-check"),
     LISTINGS("app.nav.listings", "lg-i-workspace"),
+    ADS("app.nav.ads", "lg-i-stats"),
     ALERTS("app.nav.alerts", "lg-i-warn"),
     EXPORT("app.nav.export", "lg-i-download"),
     REVIEW("app.nav.review", "lg-i-review"),

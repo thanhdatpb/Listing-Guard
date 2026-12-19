@@ -35,8 +35,13 @@ public class AdsStore {
         return id;
     }
     public UUID latestTemplate(UUID client, UUID account) {
-        return jdbc.query("SELECT id FROM ads_template WHERE client_id=? AND account_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
-            (rs,n)->rs.getObject(1,UUID.class),client,account).stream().findFirst().orElseThrow(()->AdsFailure.invalid("template-required"));
+        return currentTemplate(client,account).map(Stored::id).orElseThrow(()->AdsFailure.invalid("template-required"));
+    }
+    /** The template new batches take, with when it was uploaded. */
+    public record Stored(UUID id, Template template, java.time.Instant uploadedAt) {}
+    public Optional<Stored> currentTemplate(UUID client, UUID account) {
+        return jdbc.query("SELECT id,schema,created_at FROM ads_template WHERE client_id=? AND account_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
+            (rs,n)->new Stored(rs.getObject(1,UUID.class),read(rs.getString(2),Template.class),instant(rs,"created_at")),client,account).stream().findFirst();
     }
     public Template template(UUID client, UUID account, UUID batch) {
         return jdbc.query("SELECT t.schema FROM ads_template t JOIN ads_batch b ON b.template_id=t.id AND b.client_id=t.client_id AND b.account_id=t.account_id "
@@ -59,6 +64,9 @@ public class AdsStore {
                 i.campaignId(),i.adGroupId(),i.entityId(),i.state());
         }
     }
+    public int indexSize(UUID client, UUID account) {
+        return jdbc.queryForObject("SELECT count(*) FROM ads_entity_index WHERE client_id=? AND account_id=?",Integer.class,client,account);
+    }
     private static String indexKey(Indexed entry) {
         try {
             return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
@@ -74,18 +82,47 @@ public class AdsStore {
         },client,account);
         return result;
     }
+    /** Replaces the suggested bids of the account: a new file is the whole truth, as the entity index is. */
+    public void replaceBids(UUID client, UUID account, List<Bid> bids) {
+        jdbc.update("DELETE FROM ads_bid_suggestion WHERE client_id=? AND account_id=?",client,account);
+        jdbc.batchUpdate("INSERT INTO ads_bid_suggestion(client_id,account_id,keyword_key,match_key,keyword,match_type,low,suggested,high) VALUES(?,?,?,?,?,?,?,?,?)",
+            bids.stream().map(b->new Object[]{client,account,AdsBids.keywordKey(b.keyword()),AdsBids.matchKey(b.matchType()),b.keyword(),b.matchType(),b.low(),b.suggested(),b.high()}).toList());
+    }
+    public Map<String,Bid> bids(UUID client, UUID account) {
+        var result=new HashMap<String,Bid>();
+        jdbc.query("SELECT keyword,match_type,low,suggested,high FROM ads_bid_suggestion WHERE client_id=? AND account_id=?",
+            (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                var bid=new Bid(rs.getString(1),rs.getString(2),rs.getBigDecimal(3),rs.getBigDecimal(4),rs.getBigDecimal(5));
+                result.put(AdsBids.key(bid.keyword(),bid.matchType()),bid);
+            },client,account);
+        return result;
+    }
+    public record BidFileSummary(int count, java.time.Instant uploadedAt) {}
+    public Optional<BidFileSummary> bidSummary(UUID client, UUID account) {
+        return jdbc.query("SELECT count(*),max(uploaded_at) FROM ads_bid_suggestion WHERE client_id=? AND account_id=?",
+            (rs,n)->rs.getInt(1)==0 ? null : new BidFileSummary(rs.getInt(1),rs.getObject(2,java.time.OffsetDateTime.class).toInstant()),client,account)
+            .stream().filter(Objects::nonNull).findFirst();
+    }
     public UUID create(UUID client, UUID account, UUID actor, Draft draft) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO ads_batch(id,client_id,account_id,template_id,name,marketplace,status,created_by) VALUES(?,?,?,?,?,?,'DRAFT',?)",
-            id,client,account,latestTemplate(client,account),draft.name(),draft.marketplace(),actor);
+        jdbc.update("INSERT INTO ads_batch(id,client_id,account_id,template_id,name,marketplace,status,created_by,bid_level) VALUES(?,?,?,?,?,?,'DRAFT',?,?)",
+            id,client,account,latestTemplate(client,account),draft.name(),draft.marketplace(),actor,draft.bidLevel()==null?null:draft.bidLevel().name());
         writeRows(client,account,id,draft.rows());
         return id;
     }
     public void save(UUID client, UUID account, UUID id, long version, Draft draft) {
-        if (jdbc.update("UPDATE ads_batch SET name=?,marketplace=?,version=version+1 WHERE client_id=? AND account_id=? AND id=? AND version=? AND status='DRAFT'",
-                draft.name(),draft.marketplace(),client,account,id,version) != 1) { throw new AdsFailure(org.springframework.http.HttpStatus.CONFLICT,"batch-changed"); }
+        if (jdbc.update("UPDATE ads_batch SET name=?,marketplace=?,bid_level=?,version=version+1 WHERE client_id=? AND account_id=? AND id=? AND version=? AND status='DRAFT'",
+                draft.name(),draft.marketplace(),draft.bidLevel()==null?null:draft.bidLevel().name(),client,account,id,version) != 1) {
+            throw new AdsFailure(org.springframework.http.HttpStatus.CONFLICT,"batch-changed");
+        }
         for (Entity entity : Entity.values()) { jdbc.update("DELETE FROM " + table(entity) + " WHERE client_id=? AND account_id=? AND batch_id=?",client,account,id); }
         writeRows(client,account,id,draft.rows());
+    }
+    /** Assignment changes who sees the batch, not its plan: the version stays, so an open editor can still save. */
+    public void assign(UUID client, UUID account, UUID batch, UUID assignee) {
+        if (jdbc.update("UPDATE ads_batch SET assigned_to=? WHERE client_id=? AND account_id=? AND id=?",assignee,client,account,batch) != 1) {
+            throw AdsFailure.missing();
+        }
     }
     private void writeRows(UUID client, UUID account, UUID batch, List<Row> rows) {
         int n = 0;
@@ -99,19 +136,31 @@ public class AdsStore {
     private static String table(Entity e) { return "ads_" + e.name().toLowerCase(Locale.ROOT); }
     public Batch batch(UUID client, UUID account, UUID id) {
         Batch b = jdbc.query("SELECT * FROM ads_batch WHERE client_id=? AND account_id=? AND id=?",(rs,n)->new Batch(id,account,rs.getString("name"),
-            rs.getString("marketplace"),Status.valueOf(rs.getString("status")),rs.getLong("version"),List.of()),client,account,id).stream().findFirst().orElseThrow(AdsFailure::missing);
+            rs.getString("marketplace"),Status.valueOf(rs.getString("status")),rs.getLong("version"),List.of(),
+            rs.getString("bid_level")==null?null:BidLevel.valueOf(rs.getString("bid_level")),rs.getObject("created_by",UUID.class),rs.getObject("assigned_to",UUID.class)),
+            client,account,id).stream().findFirst().orElseThrow(AdsFailure::missing);
         record Positioned(int position, Row row) {}
         var rows = new ArrayList<Positioned>();
         for(Entity e:Entity.values()) {
             rows.addAll(jdbc.query("SELECT * FROM " + table(e) + " WHERE client_id=? AND account_id=? AND batch_id=?",(rs,n)->new Positioned(rs.getInt("position"),row(rs,e)),client,account,id));
         }
         rows.sort(Comparator.comparingInt(Positioned::position));
-        return new Batch(id,account,b.name(),b.marketplace(),b.status(),b.version(),rows.stream().map(Positioned::row).toList());
+        return new Batch(id,account,b.name(),b.marketplace(),b.status(),b.version(),rows.stream().map(Positioned::row).toList(),b.bidLevel(),b.createdBy(),b.assignedTo());
     }
-    public List<Batch> list(UUID client, UUID account) {
-        // Deliberately summaries, no N+1 row reads. Bounded until pagination is needed by the later screen.
-        return jdbc.query("SELECT id,name,marketplace,status,version FROM ads_batch WHERE client_id=? AND account_id=? ORDER BY created_at DESC,id DESC LIMIT 200",
-            (rs,n)->new Batch(rs.getObject("id",UUID.class),account,rs.getString("name"),rs.getString("marketplace"),Status.valueOf(rs.getString("status")),rs.getLong("version"),List.of()),client,account);
+    /** Summaries without row reads, newest first, at most 200. {@code only} keeps the batches a person made or was given; null keeps all. */
+    public List<Summary> list(UUID client, UUID account, UUID only) {
+        String mine = only == null ? "" : " AND (b.created_by=? OR b.assigned_to=?)";
+        var args = new ArrayList<Object>(List.of(client,account));
+        if (only != null) { args.add(only); args.add(only); }
+        return jdbc.query("SELECT b.id,b.name,b.marketplace,b.status,b.version,b.created_at,b.created_by,b.assigned_to,c.email AS author,a.email AS assignee "
+            + "FROM ads_batch b LEFT JOIN account c ON c.id=b.created_by LEFT JOIN account a ON a.id=b.assigned_to "
+            + "WHERE b.client_id=? AND b.account_id=?" + mine + " ORDER BY b.created_at DESC,b.id DESC LIMIT 200",
+            (rs,n)->new Summary(rs.getObject("id",UUID.class),rs.getString("name"),rs.getString("marketplace"),Status.valueOf(rs.getString("status")),rs.getLong("version"),
+                instant(rs,"created_at"),rs.getObject("created_by",UUID.class),rs.getObject("assigned_to",UUID.class),rs.getString("author"),rs.getString("assignee")),
+            args.toArray());
+    }
+    private static java.time.Instant instant(ResultSet rs, String column) throws SQLException {
+        return rs.getObject(column,java.time.OffsetDateTime.class).toInstant();
     }
     private Row row(ResultSet rs, Entity e) throws SQLException {
         String targeting=rs.getString("targeting"),state=rs.getString("state");
@@ -139,11 +188,33 @@ public class AdsStore {
         }
         return new UploadResult(id,rows);
     }
+    public Optional<UUID> latestResult(UUID client, UUID account, UUID batch) {
+        return jdbc.query("SELECT id FROM ads_upload_result WHERE client_id=? AND account_id=? AND batch_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
+            (rs,n)->rs.getObject(1,UUID.class),client,account,batch).stream().findFirst();
+    }
     public UploadResult results(UUID client, UUID account, UUID batch, UUID result) {
         if (jdbc.queryForObject("SELECT count(*) FROM ads_upload_result WHERE client_id=? AND account_id=? AND batch_id=? AND id=?",Integer.class,client,account,batch,result) != 1) {
             throw AdsFailure.missing();
         }
         return new UploadResult(result,jdbc.query("SELECT file_row,row_id,code,message,resolution FROM ads_upload_result_row WHERE client_id=? AND account_id=? AND result_id=? ORDER BY file_row",
             (rs,n)->new ResultRow(rs.getInt(1),rs.getObject(2,UUID.class),rs.getString(3),rs.getString(4),rs.getString(5)),client,account,result));
+    }
+    /** The SKUs of these that the account stopped selling (ADR-099 and the listing's own "stop"): they are not live. */
+    public Set<String> discontinued(UUID client, UUID account, Collection<String> skus) {
+        return skus(client,"account_id=? AND discontinued_at IS NOT NULL",List.of(account),skus);
+    }
+    /** The SKUs of these that another of {@code accounts} holds. */
+    public Set<String> inAccounts(UUID client, Collection<UUID> accounts, Collection<String> skus) {
+        if (accounts.isEmpty()) { return Set.of(); }
+        return skus(client,"account_id IN (" + String.join(",",Collections.nCopies(accounts.size(),"?")) + ")",new ArrayList<>(accounts),skus);
+    }
+    private Set<String> skus(UUID client, String condition, List<?> conditionArgs, Collection<String> skus) {
+        if (skus.isEmpty()) { return Set.of(); }
+        var args=new ArrayList<Object>();
+        args.add(client);
+        args.addAll(conditionArgs);
+        args.addAll(skus);
+        return new HashSet<>(jdbc.query("SELECT sku FROM workspace_listing WHERE client_id=? AND deleted_at IS NULL AND " + condition
+            + " AND sku IN (" + String.join(",",Collections.nCopies(skus.size(),"?")) + ")",(rs,n)->rs.getString(1),args.toArray()));
     }
 }

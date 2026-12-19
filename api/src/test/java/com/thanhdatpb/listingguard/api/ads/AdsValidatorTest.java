@@ -35,7 +35,7 @@ class AdsValidatorTest {
         var duplicate=keyword(c.campaign(),g.adGroup(),"FICTIONAL PHRASE","Exact");
         var invalid=validate(List.of(c,g,k,duplicate,keyword(c.campaign(),g.adGroup(),"other","INVALID")),config().defaults(),Map.of());
         assertThat(invalid.findings()).extracting(Finding::code).contains("campaign-parent","ad-group-parent","duplicate-keyword","template-value-matchType","naming");
-        var policy=config().defaults();policy=new Policy(policy.namingPattern(),1,policy.brandKeywordLevel(),policy.marketplaces(),policy.exportRoles());
+        var policy=config().defaults();policy=new Policy(policy.namingPattern(),1,policy.brandKeywordLevel(),policy.marketplaces(),policy.roleMapping(),policy.suggestedBidLevel());
         assertThat(validate(List.of(c,campaign("Another")),policy,Map.of()).findings()).extracting(Finding::code).contains("campaign-limit");
     }
     @Test void updatesNeedIndexedIdsAndOnlyAllowBidBudgetState() {

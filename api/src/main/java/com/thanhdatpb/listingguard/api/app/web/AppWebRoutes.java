@@ -10,6 +10,8 @@ public enum AppWebRoutes {
     IMPORT(ScreenId.IMPORT, "import"),
     EXPORT(ScreenId.EXPORT, "export"),
     REVIEW(ScreenId.REVIEW_QUEUE, "review"),
+    /** "Quảng cáo" (ADR-100). */
+    ADS(ScreenId.ADS, "ads"),
     OVERVIEW(ScreenId.PROJECT_STATUS, "overview"),
     PROJECTS(ScreenId.PROJECTS, "projects"),
     /** The alerts of the trademark by mark (ADR-086). */

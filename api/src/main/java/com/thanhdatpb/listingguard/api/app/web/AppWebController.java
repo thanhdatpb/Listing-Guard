@@ -60,6 +60,10 @@ class AppWebController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
         }
+        if (("/ads".equals(path) || path != null && path.startsWith("/ads/")) && !environment.getProperty("listing-guard.ads.sp.enabled", Boolean.class, false)) {
+            // switched off (ADR-097): the screen is not there, as its menu entry and its API are not
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
         if ("/keywords".equals(path)) {
             // the old name of the keyword check: its tab in "Kiểm nhanh" (ADR-086)
             String query = request.getQueryString();

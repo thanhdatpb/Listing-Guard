@@ -50,7 +50,7 @@ class AdsServiceIntegrationTest {
         return new Team(actor,access.actor(new ConsoleUser(member.getEmail(),client.getId())).orElseThrow(),account.id());
     }
     @BeforeEach void adapters() {
-        when(eligibility.eligible(any(),any(),any())).thenReturn(Map.of());
+        when(eligibility.assess(any(),any(),any())).thenReturn(Map.of());
         when(keywords.check(any(),anyList(),any())).thenReturn(List.of());
     }
     void template(Team t) { service.template(t.admin(),t.account(),workbook(CURRENT,List.of()),"Sponsored Products",1,VALUES,false); }
@@ -58,7 +58,7 @@ class AdsServiceIntegrationTest {
         Team t=team();template(t);
         var c=campaign("Synthetic campaign");var g=group(c.campaign(),"Synthetic group");var k=keyword(c.campaign(),g.adGroup(),"fictional phrase","Exact");
         var ad=new Row(UUID.randomUUID(),Entity.PRODUCT_AD,Operation.CREATE,c.campaign(),g.adGroup(),"SYNTH-SKU",null,null,false,null,null,null,null,null,null,State.ENABLED);
-        when(eligibility.eligible(any(),eq(t.account()),any())).thenReturn(Map.of("SYNTH-SKU",true));
+        when(eligibility.assess(any(),eq(t.account()),any())).thenReturn(Map.of("SYNTH-SKU",new Sku(SkuState.OK,Risk.OK,true)));
         var b=service.create(t.admin(),t.account(),new Draft("Synthetic plan","US",List.of(c,g,k,ad)));
         assertThat(service.batch(t.admin(),t.account(),b.id()).rows()).containsExactly(c,g,k,ad);
         var output=service.export(t.admin(),t.account(),b.id(),1);
@@ -67,7 +67,7 @@ class AdsServiceIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT row_count FROM ads_export_log WHERE client_id=? AND batch_id=?",Integer.class,t.admin().clientId(),b.id())).isEqualTo(4);
         assertThatThrownBy(()->service.export(t.admin(),t.account(),b.id(),1)).isInstanceOf(AdsFailure.class);
         assertThatThrownBy(()->service.save(t.admin(),t.account(),b.id(),2,new Draft("Changed","US",List.of(c)))).isInstanceOf(AdsFailure.class);
-        when(eligibility.eligible(any(),eq(t.account()),any())).thenReturn(Map.of("SYNTH-SKU",false));
+        when(eligibility.assess(any(),eq(t.account()),any())).thenReturn(Map.of("SYNTH-SKU",new Sku(SkuState.NOT_CLEAN,Risk.FIX,true)));
         assertThatThrownBy(()->service.create(t.admin(),t.account(),new Draft("Blocked","US",List.of(ad)))).isInstanceOf(AdsFailure.class);
     }
     @Test void indexUpdatesAndResultsKeepFrozenIdsEvenWhenAccountIndexIsReplaced() {

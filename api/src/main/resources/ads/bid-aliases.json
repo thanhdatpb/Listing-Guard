@@ -1,0 +1,7 @@
+{
+  "keyword": ["Keyword", "Keyword Text", "Từ khóa"],
+  "matchType": ["Match Type", "Match", "Kiểu khớp"],
+  "low": ["Low", "Low Bid", "Suggested Bid (Low)", "Bid thấp"],
+  "suggested": ["Suggested", "Suggested Bid", "Median", "Suggested Bid (Median)", "Bid gợi ý"],
+  "high": ["High", "High Bid", "Suggested Bid (High)", "Bid cao"]
+}

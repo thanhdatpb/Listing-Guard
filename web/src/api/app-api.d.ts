@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/ads/accounts/{account}/batches/{batch}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["adsSpAssignBatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/trademark/report": {
         parameters: {
             query?: never;
@@ -1156,6 +1172,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/ads/accounts/{account}/suggested-bids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpUploadSuggestedBids"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/suggested-bids/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpFillBids"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpPreviewFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/ads/accounts/{account}/names": {
         parameters: {
             query?: never;
@@ -1211,7 +1275,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["adsSpLatestResults"];
         put?: never;
         post: operations["adsSpUploadResults"];
         delete?: never;
@@ -1230,6 +1294,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["adsSpExportBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/batches/{batch}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpCopyBatch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2132,6 +2212,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/ads/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpSkus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}": {
         parameters: {
             query?: never;
@@ -2184,7 +2312,10 @@ export interface components {
             marketplaces: {
                 [key: string]: components["schemas"]["AdsSpLimits"];
             };
-            exportRoles: string[];
+            /** @enum {string} */
+            roleMapping: "PROJECT_ROLES" | "ADMIN_ONLY";
+            /** @enum {string} */
+            suggestedBidLevel: "LOW" | "SUGGESTED" | "HIGH";
         };
         AppResponseAdsSpPolicy: {
             data: components["schemas"]["AdsSpPolicy"];
@@ -2201,6 +2332,8 @@ export interface components {
             name: string;
             marketplace: string;
             rows: components["schemas"]["AdsSpRow"][];
+            /** @enum {string|null} */
+            bidLevel: "LOW" | "SUGGESTED" | "HIGH" | null;
         };
         AdsSpRow: {
             /** Format: uuid */
@@ -2239,10 +2372,20 @@ export interface components {
             /** Format: int64 */
             version: number;
             rows: components["schemas"]["AdsSpRow"][];
+            /** @enum {string|null} */
+            bidLevel: "LOW" | "SUGGESTED" | "HIGH" | null;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: uuid */
+            assignedTo: string | null;
         };
         AppResponseAdsSpBatch: {
             data: components["schemas"]["AdsSpBatch"];
             meta: components["schemas"]["Meta"];
+        };
+        AdsSpAssignRequest: {
+            /** Format: uuid */
+            assignee: string | null;
         };
         TrademarkReportRequest: {
             ids: string[];
@@ -3642,24 +3785,67 @@ export interface components {
             data: components["schemas"]["AdsSpTemplateSaved"];
             meta: components["schemas"]["Meta"];
         };
+        AdsSpBidsSaved: {
+            /** Format: int32 */
+            keywords: number;
+        };
+        AppResponseAdsSpBidsSaved: {
+            data: components["schemas"]["AdsSpBidsSaved"];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpFillRequest: {
+            marketplace: string;
+            /** @enum {string} */
+            level: "LOW" | "SUGGESTED" | "HIGH";
+            rows: components["schemas"]["AdsSpRow"][];
+        };
+        AdsSpFilled: {
+            rows: components["schemas"]["AdsSpRow"][];
+            missing: string[];
+            /** Format: int32 */
+            filled: number;
+        };
+        AppResponseAdsSpFilled: {
+            data: components["schemas"]["AdsSpFilled"];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpPreview: {
+            sheets: string[];
+            sheet: string;
+            /** Format: int32 */
+            headerRow: number;
+            rows: string[][];
+            columns: components["schemas"]["AdsSpPreviewColumn"][];
+            missingLists: string[];
+            problem: string | null;
+        };
+        AdsSpPreviewColumn: {
+            header: string;
+            field: string | null;
+        };
+        AppResponseAdsSpPreview: {
+            data: components["schemas"]["AdsSpPreview"];
+            meta: components["schemas"]["Meta"];
+        };
         AppResponseString: {
             data: string;
             meta: components["schemas"]["Meta"];
         };
-        AdsSpFinding: {
+        AdsSpFindingView: {
             /** Format: uuid */
             rowId: string | null;
             /** @enum {string} */
             level: "FIX" | "WATCH" | "OK";
             code: string;
-            messageKey: string;
+            message: string;
             matchedMark: string | null;
         };
-        AdsSpValidation: {
-            findings: components["schemas"]["AdsSpFinding"][];
+        AdsSpValidationView: {
+            findings: components["schemas"]["AdsSpFindingView"][];
+            blocked: boolean;
         };
-        AppResponseAdsSpValidation: {
-            data: components["schemas"]["AdsSpValidation"];
+        AppResponseAdsSpValidationView: {
+            data: components["schemas"]["AdsSpValidationView"];
             meta: components["schemas"]["Meta"];
         };
         AdsSpResultRow: {
@@ -3679,6 +3865,9 @@ export interface components {
         AppResponseAdsSpUploadResult: {
             data: components["schemas"]["AdsSpUploadResult"];
             meta: components["schemas"]["Meta"];
+        };
+        AdsSpCopyRequest: {
+            name: string | null;
         };
         AppResponseTrademarkData: {
             data: components["schemas"]["TrademarkData"];
@@ -5250,8 +5439,101 @@ export interface components {
             impact: components["schemas"]["BulkFixImpact"];
             fix: string;
         };
-        AppResponseListAdsSpBatch: {
-            data: components["schemas"]["AdsSpBatch"][];
+        AdsSpAccount: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            projectId: string | null;
+        };
+        AppResponseListAdsSpAccount: {
+            data: components["schemas"]["AdsSpAccount"][];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpSkuChoice: {
+            sku: string;
+            /** @enum {string} */
+            state: "OK" | "NOT_FOUND" | "OTHER_ACCOUNT" | "PARENT" | "NOT_LIVE" | "UNCHECKED" | "NOT_CLEAN";
+            /** @enum {string} */
+            risk: "FIX" | "WATCH" | "OK" | "UNCHECKED";
+            live: boolean;
+            usable: boolean;
+            reason: string | null;
+        };
+        AdsSpSkuPage: {
+            items: components["schemas"]["AdsSpSkuChoice"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+        };
+        AppResponseAdsSpSkuPage: {
+            data: components["schemas"]["AdsSpSkuPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpBidFile: {
+            /** Format: int32 */
+            keywords: number;
+            uploadedAt: string;
+        };
+        AdsSpPerson: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+        };
+        AdsSpRights: {
+            manage: boolean;
+            write: boolean;
+            writeAll: boolean;
+            readAll: boolean;
+        };
+        AdsSpSetup: {
+            policy: components["schemas"]["AdsSpPolicy"];
+            rights: components["schemas"]["AdsSpRights"];
+            template: components["schemas"]["AdsSpTemplateView"];
+            /** Format: int32 */
+            indexedEntities: number;
+            bids: components["schemas"]["AdsSpBidFile"];
+            sellers: components["schemas"]["AdsSpPerson"][];
+        };
+        AdsSpTemplateView: {
+            uploadedAt: string;
+            dialect: string;
+            columns: components["schemas"]["AdsSpPreviewColumn"][];
+            validValues: {
+                [key: string]: string[];
+            };
+        };
+        AppResponseAdsSpSetup: {
+            data: components["schemas"]["AdsSpSetup"];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpBatchLine: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            marketplace: string;
+            /** @enum {string} */
+            status: "DRAFT" | "EXPORTED";
+            /** Format: int64 */
+            version: number;
+            created: string;
+            author: string | null;
+            /** Format: uuid */
+            assignedTo: string | null;
+            assignee: string | null;
+        };
+        AppResponseListAdsSpBatchLine: {
+            data: components["schemas"]["AdsSpBatchLine"][];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpLatestResults: {
+            result: components["schemas"]["AdsSpUploadResult"];
+        };
+        AppResponseAdsSpLatestResults: {
+            data: components["schemas"]["AdsSpLatestResults"];
             meta: components["schemas"]["Meta"];
         };
     };
@@ -5349,6 +5631,33 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AdsSpDraft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpBatch"];
+                };
+            };
+        };
+    };
+    adsSpAssignBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdsSpAssignRequest"];
             };
         };
         responses: {
@@ -7272,6 +7581,96 @@ export interface operations {
             };
         };
     };
+    adsSpUploadSuggestedBids: {
+        parameters: {
+            query?: {
+                sheet?: string;
+                headerRow?: number;
+            };
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpBidsSaved"];
+                };
+            };
+        };
+    };
+    adsSpFillBids: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdsSpFillRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpFilled"];
+                };
+            };
+        };
+    };
+    adsSpPreviewFile: {
+        parameters: {
+            query?: {
+                sheet?: string;
+                headerRow?: number;
+            };
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpPreview"];
+                };
+            };
+        };
+    };
     adsSpGenerateName: {
         parameters: {
             query?: never;
@@ -7317,7 +7716,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AppResponseListAdsSpBatch"];
+                    "*/*": components["schemas"]["AppResponseListAdsSpBatchLine"];
                 };
             };
         };
@@ -7366,7 +7765,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AppResponseAdsSpValidation"];
+                    "*/*": components["schemas"]["AppResponseAdsSpValidationView"];
+                };
+            };
+        };
+    };
+    adsSpLatestResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpLatestResults"];
                 };
             };
         };
@@ -7425,6 +7847,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    adsSpCopyBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdsSpCopyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpBatch"];
                 };
             };
         };
@@ -8731,6 +9180,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseBulkFixGroupImpact"];
+                };
+            };
+        };
+    };
+    adsSpAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseListAdsSpAccount"];
+                };
+            };
+        };
+    };
+    adsSpSkus: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpSkuPage"];
+                };
+            };
+        };
+    };
+    adsSpSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpSetup"];
                 };
             };
         };

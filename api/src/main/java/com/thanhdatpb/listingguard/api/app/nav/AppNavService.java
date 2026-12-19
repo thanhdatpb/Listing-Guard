@@ -90,25 +90,28 @@ public class AppNavService {
         if (viewer.owner()) {
             // decision 2: three entries. The overview of the risk comes with UI-2: until then the boards stand in its place
             return List.of(screens.open(viewer, ScreenId.RISK_OVERVIEW) ? NavGroup.RISK_OVERVIEW : NavGroup.PROJECT_STATUS, NavGroup.COMPANY_ALERTS,
-                    NavGroup.SETTINGS);
+                    NavGroup.ADS, NavGroup.SETTINGS);
         }
         List<NavGroup> order = new ArrayList<>();
         switch (work(viewer)) {
-            case LEAD -> order.addAll(List.of(NavGroup.MY_WORK, NavGroup.LISTINGS, NavGroup.ALERTS, NavGroup.EXPORT, NavGroup.REVIEW, NavGroup.PROJECT_STATUS,
+            case LEAD -> order.addAll(List.of(NavGroup.MY_WORK, NavGroup.LISTINGS, NavGroup.ADS, NavGroup.ALERTS, NavGroup.EXPORT, NavGroup.REVIEW, NavGroup.PROJECT_STATUS,
                     NavGroup.SETTINGS));
             case SELLER -> {
-                order.addAll(List.of(NavGroup.MY_WORK, NavGroup.LISTINGS, NavGroup.ALERTS, NavGroup.EXPORT));
+                order.addAll(List.of(NavGroup.MY_WORK, NavGroup.LISTINGS, NavGroup.ADS, NavGroup.ALERTS, NavGroup.EXPORT));
                 // a seller who also reviews somewhere keeps the way to that work
                 if (screens.open(viewer, ScreenId.REVIEW_QUEUE)) {
                     order.add(NavGroup.REVIEW);
                 }
             }
             // decision 3: no export
-            case REVIEWER -> order.addAll(List.of(NavGroup.REVIEW, NavGroup.LISTINGS, NavGroup.ALERTS));
+            case REVIEWER -> order.addAll(List.of(NavGroup.REVIEW, NavGroup.LISTINGS, NavGroup.ADS, NavGroup.ALERTS));
             case NONE -> {
                 // an ADMIN in no project has no menu of work; a member in no project keeps the way to the list
                 if (!viewer.admin()) {
                     order.add(NavGroup.LISTINGS);
+                } else {
+                    // an ADMIN keeps everything of the ads (ADR-100), also outside every project
+                    order.add(NavGroup.ADS);
                 }
             }
         }
@@ -146,6 +149,7 @@ public class AppNavService {
                 }
             }
             case ALERTS -> add(places, null, ScreenId.ALERTS);
+            case ADS -> add(places, null, ScreenId.ADS);
             case EXPORT -> add(places, null, ScreenId.EXPORT, ScreenId.EXPORT_CHANGES);
             case REVIEW -> add(places, null, ScreenId.REVIEW_QUEUE, ScreenId.REVIEW_NOTICES);
             case PROJECT_STATUS -> add(places, null, ScreenId.PROJECT_STATUS);
