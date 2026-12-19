@@ -17,11 +17,11 @@ const setup = (write = true) => ({
     marketplaces: { US: { currency: 'USD', budgetMin: 1, budgetMax: 1000, bidMin: 0.02, bidMax: 10 } } },
   rights: { manage: false, write, writeAll: false, readAll: false },
   template: { uploadedAt: '19/12/2026 10:00', dialect: 'current', columns: [], validValues: { matchType: ['Exact'], biddingStrategy: ['Synthetic Fixed'] } },
-  indexedEntities: 0, bids: null, sellers: [],
+  indexedEntities: 0, bids: null, sellers: [], product: 'SP', products: ['SP'],
 });
 
 /** Answers the ads routes from invented data and keeps what was posted. */
-function server(over: { write?: boolean; batch?: object; findings?: object[]; results?: object; skus?: object[] } = {}) {
+function server(over: { write?: boolean; batch?: object; findings?: object[]; results?: object; skus?: object[]; products?: string[] } = {}) {
   const posted: { url: string; method: string; body: unknown }[] = [];
   let saved: Record<string, unknown> | null = (over.batch as Record<string, unknown>) ?? null;
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -30,7 +30,12 @@ function server(over: { write?: boolean; batch?: object; findings?: object[]; re
     if (method !== 'GET') posted.push({ url, method, body });
     const data = (value: unknown) => Response.json({ data: value });
     if (url === '/app-api/ads/accounts') return data([{ id: account, name: 'Synthetic shop', projectId: null }]);
-    if (url === base + '/setup') return data(setup(over.write));
+    if (url === base + '/setup') return data({ ...setup(over.write), products: over.products ?? ['SP'] });
+    if (url === base + '/setup?product=SD' || url === base + '/setup?product=SB') {
+      return data({ ...setup(over.write), product: url.slice(-2), products: over.products ?? ['SP'],
+        policy: { ...setup().policy, productLimits: {} },
+        template: { uploadedAt: '19/12/2026 10:00', dialect: 'current', columns: [], validValues: { tactic: ['T00'], costType: ['cpx'] } } });
+    }
     if (url === base + '/batches' && method === 'GET') return data([]);
     if (url === base + '/batches' || url === `${base}/batches/${id}?version=1`) {
       saved = { ...(body as object), id, accountId: account, status: 'DRAFT', version: 1 };
@@ -137,4 +142,33 @@ test('pasted lines take the default match type, and an amount is a number with a
   expect(pasted.badLines).toEqual([]);
   expect([amount('1.20'), amount('1,2'), amount(''), amount('-1')]).toEqual([1.2, null, null, null]);
   expect(withOperation(newRow('CAMPAIGN', { targeting: 'MANUAL', budget: 2 }), 'UPDATE')).toMatchObject({ state: null, targeting: null, budget: 2 });
+});
+
+test('choosing Sponsored Display changes the fields, has no keywords and saves the product with its typed values', async () => {
+  const posted = server({ products: ['SP', 'SB', 'SD'] });
+  open();
+  fireEvent.change(await screen.findByLabelText('app.ads.product'), { target: { value: 'SD' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'app.ads.new_batch' }));
+  expect(screen.getByText('app.ads.no_limits')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'app.ads.keywords' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'app.ads.targets' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('app.ads.batch_name'), { target: { value: 'Synthetic display' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.ads.add_campaign' }));
+  expect(screen.queryByLabelText('app.ads.targeting app.ads.campaigns 1')).toBeNull();
+  fireEvent.change(screen.getByLabelText('app.ads.tactic app.ads.campaigns 1'), { target: { value: 'T00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.ads.save' }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0].body).toMatchObject({ product: 'SD', rows: [{ targeting: null, extra: { tactic: 'T00' } }] });
+});
+
+test('Sponsored Brands takes typed creative fields, and an Update keeps only what says which target it is', async () => {
+  server({ products: ['SP', 'SB'] });
+  open('?product=SB');
+  fireEvent.click(await screen.findByRole('button', { name: 'app.ads.new_batch' }));
+  expect(screen.getByText('app.ads.asset_note')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'app.ads.add_campaign' }));
+  expect(screen.getByLabelText('app.ads.headline app.ads.campaigns 1')).toBeTruthy();
+  expect(screen.getByLabelText('app.ads.budget_amount app.ads.campaigns 1')).toBeTruthy();
+  const target = newRow('TARGET', { extra: { targetingExpression: 'x', headline: 'y' } });
+  expect(withOperation(target, 'UPDATE', 'SB').extra).toEqual({ targetingExpression: 'x' });
 });

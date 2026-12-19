@@ -2,11 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Translate } from '../../api/client';
 import { reason, upload } from './api';
-import type { Preview } from './api';
+import type { Preview, Product } from './api';
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
 export const levelKeys = { FIX: 'app.ads.fix', WATCH: 'app.ads.watch', OK: 'app.ads.ok', UNCHECKED: 'app.ads.unchecked' } as const;
 export const bidKeys = { LOW: 'app.ads.bid_low', SUGGESTED: 'app.ads.bid_suggested', HIGH: 'app.ads.bid_high' } as const;
+
+export const productKeys: Record<Product, string> = { SP: 'app.ads.product_sp', SB: 'app.ads.product_sb', SD: 'app.ads.product_sd' };
 
 export function Failure({ error, t }: { error: unknown; t: Translate }) {
   if (!error) return null;
@@ -25,7 +27,7 @@ export function useSheet(path: string, csrf: string) {
     queryFn: () => {
       const form = new FormData();
       form.set('file', file!);
-      return upload<Preview>(`${path}?` + new URLSearchParams({ ...(sheet ? { sheet } : {}), headerRow: String(headerRow) }), form, csrf);
+      return upload<Preview>(path + (path.includes('?') ? '&' : '?') + new URLSearchParams({ ...(sheet ? { sheet } : {}), headerRow: String(headerRow) }), form, csrf);
     },
   });
   return { choice, setChoice, preview };

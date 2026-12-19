@@ -6,30 +6,48 @@ import { levelPill } from '../../ui/level';
 import { Tabs } from '../../ui/Tabs';
 import { download } from '../export/parts';
 import { fill } from '../shared';
-import { accountPath, read, write } from './api';
-import type { Batch, BidLevel, Draft, Entity, Filled, Finding, Row, Setup, SkuPage, Upload, Validation } from './api';
-import { Failure, bidKeys, levelKeys } from './parts';
+import { accountPath, productQuery, read, write } from './api';
+import type { Batch, BidLevel, Draft, Entity, Filled, Finding, Product, Row, Setup, SkuPage, Upload, Validation } from './api';
+import { Failure, bidKeys, levelKeys, productKeys } from './parts';
 import { Results } from './results';
 import { adGroupNames, amount, campaignNames, newRow, pasteKeywords, withOperation } from './rows';
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
-const entityKeys = { CAMPAIGN: 'app.ads.campaigns', AD_GROUP: 'app.ads.ad_groups', PRODUCT_AD: 'app.ads.product_ads', KEYWORD: 'app.ads.keywords' } as const;
-const addKeys = { CAMPAIGN: 'app.ads.add_campaign', AD_GROUP: 'app.ads.add_ad_group', PRODUCT_AD: 'app.ads.add_product_ad', KEYWORD: 'app.ads.add_keyword' } as const;
+const entityKeys = { CAMPAIGN: 'app.ads.campaigns', AD_GROUP: 'app.ads.ad_groups', PRODUCT_AD: 'app.ads.product_ads', KEYWORD: 'app.ads.keywords', TARGET: 'app.ads.targets' } as const;
+const addKeys = { CAMPAIGN: 'app.ads.add_campaign', AD_GROUP: 'app.ads.add_ad_group', PRODUCT_AD: 'app.ads.add_product_ad', KEYWORD: 'app.ads.add_keyword', TARGET: 'app.ads.add_target' } as const;
 const fieldKeys = {
   operation: 'app.ads.operation', campaign: 'app.ads.campaign', adGroup: 'app.ads.ad_group', sku: 'app.ads.sku', keyword: 'app.ads.keyword',
   matchType: 'app.ads.match_type', negative: 'app.ads.negative', bid: 'app.ads.bid', budget: 'app.ads.budget', startDate: 'app.ads.start_date',
   endDate: 'app.ads.end_date', targeting: 'app.ads.targeting', biddingStrategy: 'app.ads.strategy', state: 'app.ads.state',
+  budgetType: 'app.ads.budget_type', adFormat: 'app.ads.ad_format', landingPageUrl: 'app.ads.landing_page', brandEntityId: 'app.ads.brand_entity',
+  brandName: 'app.ads.brand_name', headline: 'app.ads.headline', logoAssetId: 'app.ads.logo_asset', customImageAssetId: 'app.ads.image_asset',
+  videoAssetId: 'app.ads.video_asset', tactic: 'app.ads.tactic', costType: 'app.ads.cost_type', bidOptimisation: 'app.ads.bid_optimisation',
+  targetingExpression: 'app.ads.target_expression', audienceId: 'app.ads.audience',
 } as const;
 const stateKeys = { ENABLED: 'app.ads.enabled', PAUSED: 'app.ads.paused', ARCHIVED: 'app.ads.archived' } as const;
 type Field = keyof typeof fieldKeys;
 
-const fields: Record<Entity, Field[]> = {
-  CAMPAIGN: ['operation', 'campaign', 'budget', 'startDate', 'endDate', 'targeting', 'biddingStrategy', 'state'],
+const shared = {
   AD_GROUP: ['operation', 'campaign', 'adGroup', 'bid', 'state'],
   PRODUCT_AD: ['operation', 'campaign', 'adGroup', 'sku', 'state'],
   KEYWORD: ['operation', 'campaign', 'adGroup', 'keyword', 'matchType', 'negative', 'bid', 'state'],
+} satisfies Partial<Record<Entity, Field[]>>;
+// A product has the rows it lists here and no others; the server refuses a field that is not of the product.
+const fields: Record<Product, Partial<Record<Entity, Field[]>>> = {
+  SP: { CAMPAIGN: ['operation', 'campaign', 'budget', 'startDate', 'endDate', 'targeting', 'biddingStrategy', 'state'], ...shared },
+  SB: {
+    CAMPAIGN: ['operation', 'campaign', 'budgetType', 'budget', 'startDate', 'endDate', 'adFormat', 'landingPageUrl', 'brandEntityId', 'brandName',
+      'headline', 'logoAssetId', 'customImageAssetId', 'videoAssetId', 'state'],
+    ...shared,
+    TARGET: ['operation', 'campaign', 'adGroup', 'targetingExpression', 'bid', 'state'],
+  },
+  SD: {
+    CAMPAIGN: ['operation', 'campaign', 'tactic', 'costType', 'budgetType', 'budget', 'startDate', 'endDate', 'state'],
+    AD_GROUP: ['operation', 'campaign', 'adGroup', 'bidOptimisation', 'bid', 'state'],
+    PRODUCT_AD: shared.PRODUCT_AD,
+    TARGET: ['operation', 'campaign', 'adGroup', 'targetingExpression', 'audienceId', 'bid', 'state'],
+  },
 };
-const entities: Entity[] = ['CAMPAIGN', 'AD_GROUP', 'PRODUCT_AD', 'KEYWORD'];
 
 type Props = {
   t: Translate; csrf: string; account: string; setup: Setup; initial: Batch | null;
@@ -37,7 +55,12 @@ type Props = {
 };
 
 export default function Editor({ t, csrf, account, setup, initial, onSaved, onOpen, onClose }: Props) {
-  const markets = Object.keys(setup.policy.marketplaces);
+  const product = initial?.product ?? setup.product ?? 'SP';
+  const ofProduct = fields[product];
+  const entities = Object.keys(ofProduct) as Entity[];
+  const limits = product === 'SP' ? setup.policy.marketplaces : setup.policy.productLimits?.[product] ?? {};
+  // without limits of its own the batch can still be written and saved, only not exported
+  const markets = Object.keys(Object.keys(limits).length ? limits : setup.policy.marketplaces);
   const [saved, setSaved] = useState(initial);
   const [name, setName] = useState(initial?.name ?? '');
   const [marketplace, setMarketplace] = useState(initial?.marketplace ?? markets[0] ?? '');
@@ -58,7 +81,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
   const keep = (batch: Batch) => { setSaved(batch); onSaved(batch); };
 
   const save = async () => {
-    const draft = { name, marketplace, rows, ...(bidLevel ? { bidLevel } : {}) } as Draft;
+    const draft = { name, marketplace, rows, ...(bidLevel ? { bidLevel } : {}), ...(product === 'SP' ? {} : { product }) } as Draft;
     const batch = saved
       ? await write<Batch>(`${base}/batches/${saved.id}?version=${saved.version}`, 'PUT', draft, csrf)
       : await write<Batch>(`${base}/batches`, 'POST', draft, csrf);
@@ -90,7 +113,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
     onSuccess: keep,
   });
   const filling = useMutation({
-    mutationFn: () => write<Filled>(`${base}/suggested-bids/fill`, 'POST', { marketplace, level, rows }, csrf),
+    mutationFn: () => write<Filled>(`${base}/suggested-bids/fill`, 'POST', { marketplace, level, rows, ...(product === 'SP' ? {} : { product }) }, csrf),
     onSuccess: answer => { change(() => answer.rows); setBidLevel(level); },
   });
   const results = useQuery({
@@ -108,7 +131,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
   const busy = saving.isPending || checking.isPending || exporting.isPending;
 
   const control = (row: Row, field: Field) => {
-    const label = `${t(fieldKeys[field])} ${number.get(row.id)}`;
+    const label = `${heading(field)} ${number.get(row.id)}`;
     const update = row.operation === 'UPDATE';
     const text = (value: string | null | undefined, over: (next: string) => Partial<Row>, list?: string) =>
       <input aria-label={label} value={value ?? ''} list={list} onChange={event => patch(row.id, over(event.target.value))} />;
@@ -125,7 +148,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
     switch (field) {
       case 'operation':
         return <select aria-label={label} value={row.operation} onChange={event => change(current => current.map(other =>
-          other.id === row.id ? withOperation(other, event.target.value as Row['operation']) : other))}>
+          other.id === row.id ? withOperation(other, event.target.value as Row['operation'], product) : other))}>
           <option value="CREATE">{t('app.ads.create_op')}</option><option value="UPDATE">{t('app.ads.update_op')}</option>
         </select>;
       case 'campaign': return text(row.campaign, value => ({ campaign: value }), row.entity === 'CAMPAIGN' ? undefined : 'ads-campaigns');
@@ -143,6 +166,14 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
         return choose(row.targeting ?? '', [['', t('app.ads.choose')], ['MANUAL', 'MANUAL'], ['AUTO', 'AUTO']],
           value => ({ targeting: (value || null) as Row['targeting'] }), update);
       case 'biddingStrategy': return choose(row.biddingStrategy ?? '', listed(strategies, row.biddingStrategy), value => ({ biddingStrategy: value || null }), update);
+      case 'budgetType': case 'adFormat': case 'tactic': case 'costType': case 'bidOptimisation':
+        return choose(row.extra[field] ?? '', listed(setup.template?.validValues[field] ?? [], row.extra[field]),
+          value => ({ extra: { ...row.extra, [field]: value } }), update);
+      case 'landingPageUrl': case 'brandEntityId': case 'brandName': case 'headline': case 'logoAssetId': case 'customImageAssetId': case 'videoAssetId':
+      case 'targetingExpression': case 'audienceId':
+        // an Update keeps only what says which target it is
+        return <input aria-label={label} value={row.extra[field] ?? ''} disabled={update && field !== 'targetingExpression' && field !== 'audienceId'}
+          onChange={event => patch(row.id, { extra: { ...row.extra, [field]: event.target.value } })} />;
       case 'state': {
         // an Update pauses or archives, or leaves the state as it is; nothing is deleted
         const states = (update ? ['PAUSED', 'ARCHIVED'] : ['ENABLED', 'PAUSED']) as (keyof typeof stateKeys)[];
@@ -152,18 +183,20 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
     }
   };
 
+  const heading = (field: Field) => t(field === 'budget' && product !== 'SP' ? 'app.ads.budget_amount' : fieldKeys[field]);
   const table = (entity: Entity) => {
+    const columns = ofProduct[entity] ?? [];
     const own = rows.filter(row => row.entity === entity);
     if (!own.length) return <p className="files-note">{t('app.ads.no_rows')}</p>;
     return <div className="files-scroll"><table className="ads-rows">
-      <thead><tr>{fields[entity].map(field => <th key={field} scope="col">{t(fieldKeys[field])}</th>)}<th scope="col">{t('app.ads.actions')}</th></tr></thead>
+      <thead><tr>{columns.map(field => <th key={field} scope="col">{heading(field)}</th>)}<th scope="col">{t('app.ads.actions')}</th></tr></thead>
       <tbody>{own.map(row => <Fragment key={row.id}>
         <tr id={'row-' + row.id} tabIndex={-1}>
-          {fields[entity].map(field => <td key={field}>{control(row, field)}</td>)}
+          {columns.map(field => <td key={field}>{control(row, field)}</td>)}
           <td><button type="button" className="btn btn-small" aria-label={`${t('app.ads.remove')} ${number.get(row.id)}`}
             onClick={() => change(current => current.filter(other => other.id !== row.id))}>{t('app.ads.remove')}</button></td>
         </tr>
-        {notes.has(row.id) && <tr><td colSpan={fields[entity].length + 1}>{notes.get(row.id)?.map((content, index) => <div key={index}>{content}</div>)}</td></tr>}
+        {notes.has(row.id) && <tr><td colSpan={columns.length + 1}>{notes.get(row.id)?.map((content, index) => <div key={index}>{content}</div>)}</td></tr>}
       </Fragment>)}</tbody>
     </table></div>;
   };
@@ -172,8 +205,8 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
     const campaign = campaignNames(current)[0] ?? '';
     return newRow(entity, {
       campaign: entity === 'CAMPAIGN' ? '' : campaign,
-      adGroup: entity === 'PRODUCT_AD' || entity === 'KEYWORD' ? adGroupNames(current, campaign)[0] ?? null : null,
-      targeting: entity === 'CAMPAIGN' ? 'MANUAL' : null,
+      adGroup: entity === 'CAMPAIGN' || entity === 'AD_GROUP' ? null : adGroupNames(current, campaign)[0] ?? null,
+      targeting: product === 'SP' && entity === 'CAMPAIGN' ? 'MANUAL' : null,
     });
   };
   const section = (entity: Entity, extra?: ReactNode) => <section className="files-card" aria-label={t(entityKeys[entity])}>
@@ -200,13 +233,15 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
           </select>
         </label>
       </div>
+      {product !== 'SP' && !limits[marketplace] && <p className="files-warn">{t('app.ads.no_limits')}</p>}
+      {product === 'SB' && <p className="files-note">{t('app.ads.asset_note')}</p>}
       <datalist id="ads-campaigns">{campaignNames(rows).map(campaign => <option key={campaign} value={campaign} />)}</datalist>
       {section('CAMPAIGN', <NameMaker t={t} csrf={csrf} path={base} pattern={setup.policy.namingPattern}
-        onUse={campaign => change(current => [...current, newRow('CAMPAIGN', { campaign, targeting: 'MANUAL' })])} />)}
+        onUse={campaign => change(current => [...current, newRow('CAMPAIGN', { campaign, targeting: product === 'SP' ? 'MANUAL' : null })])} />)}
       {section('AD_GROUP')}
       {section('PRODUCT_AD', <SkuPicker t={t} account={account} rows={rows}
         onAdd={(sku, campaign, adGroup) => change(current => [...current, newRow('PRODUCT_AD', { sku, campaign, adGroup })])} />)}
-      {section('KEYWORD', <>
+      {!!ofProduct.KEYWORD && section('KEYWORD', <>
         <Paste t={t} rows={rows} matchTypes={matchTypes} onAdd={added => change(current => [...current, ...added])} />
         <div className="files-actions">
           <label className="files-check">{t('app.ads.bid_level')}
@@ -219,6 +254,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
         {filling.data && <p role="status" className="files-note">{fill(t('app.ads.filled'), filling.data.filled, filling.data.missing.length)}</p>}
         <Failure error={filling.error} t={t} />
       </>)}
+      {!!ofProduct.TARGET && section('TARGET')}
     </fieldset>
 
     {saved && setup.rights.manage && setup.sellers.length > 0 && <div className="files-card files-fields">
@@ -258,6 +294,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
   </div>;
 
   return <div className="files">
+    {product !== 'SP' && <p className="files-note">{t(productKeys[product])}</p>}
     <div className="files-actions">
       <button type="button" className="btn btn-small" onClick={() => { if (!dirty || !rows.length || window.confirm(t('app.ads.discard'))) onClose(); }}>{t('app.ads.back')}</button>
       {exported && <span className="pill pill-success">{t('app.ads.exported')}</span>}
@@ -268,7 +305,7 @@ export default function Editor({ t, csrf, account, setup, initial, onSaved, onOp
     {exported && saved
       ? <Tabs label={name} items={[
         { id: 'plan', label: t('app.ads.tab_plan'), content: plan },
-        { id: 'results', label: t('app.ads.results'), content: <Results t={t} csrf={csrf} path={`${base}/batches/${saved.id}/results`} preview={`${base}/preview`}
+        { id: 'results', label: t('app.ads.results'), content: <Results t={t} csrf={csrf} path={`${base}/batches/${saved.id}/results`} preview={`${base}/preview` + productQuery(product)}
           write={setup.rights.write} result={results.data ?? null} failed={results.error} rowName={id => number.get(id)} onUploaded={() => { void results.refetch(); }} /> },
       ]} />
       : plan}

@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 export type Account = Schemas['AdsSpAccount'];
 export type Setup = Schemas['AdsSpSetup'];
 export type Policy = Schemas['AdsSpPolicy'];
+export type Product = Setup['product'];
 export type Limits = Schemas['AdsSpLimits'];
 export type Row = Schemas['AdsSpRow'];
 export type Entity = Row['entity'];
@@ -21,6 +22,9 @@ export type Upload = Schemas['AdsSpUploadResult'];
 export type BidLevel = Policy['suggestedBidLevel'];
 
 export const accountPath = (account: string) => '/ads/accounts/' + account;
+
+/** Sponsored Products is what the server takes when no product is named, so its addresses stay as they were. */
+export const productQuery = (product: Product) => (product === 'SP' ? '' : '?product=' + product);
 
 export const read = <T,>(path: string, signal?: AbortSignal) => request<Envelope<T>>(path, { signal }).then(body => body.data);
 

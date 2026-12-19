@@ -2,12 +2,15 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Translate } from '../../api/client';
 import { fill } from '../shared';
-import { accountPath, upload, write } from './api';
+import { accountPath, productQuery, upload, write } from './api';
 import type { BidLevel, Limits, Policy, Setup } from './api';
 import { Failure, SheetFields, SheetRows, bidKeys, levelKeys, noFile, useSheet } from './parts';
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
-const listKeys: Record<string, string> = { matchType: 'app.ads.match_type', biddingStrategy: 'app.ads.strategy' };
+const listKeys: Record<string, string> = {
+  matchType: 'app.ads.match_type', biddingStrategy: 'app.ads.strategy', budgetType: 'app.ads.budget_type', adFormat: 'app.ads.ad_format',
+  tactic: 'app.ads.tactic', costType: 'app.ads.cost_type', bidOptimisation: 'app.ads.bid_optimisation',
+};
 const limitKeys = {
   currency: 'app.ads.currency', budgetMin: 'app.ads.budget_min', budgetMax: 'app.ads.budget_max', bidMin: 'app.ads.bid_min', bidMax: 'app.ads.bid_max',
 } as const;
@@ -18,7 +21,8 @@ type Props = { t: Translate; csrf: string; account: string; setup: Setup; onChan
 export function Files({ t, csrf, account, setup, onChanged }: Props) {
   const base = accountPath(account);
   const manage = setup.rights.manage;
-  const sheet = useSheet(`${base}/preview`, csrf);
+  const product = setup.product ?? 'SP';
+  const sheet = useSheet(`${base}/preview` + productQuery(product), csrf);
   const [lists, setLists] = useState<Record<string, string>>({});
   const [index, setIndex] = useState(false);
   const preview = sheet.preview.data;
@@ -30,7 +34,7 @@ export function Files({ t, csrf, account, setup, onChanged }: Props) {
         .map(list => [list, (lists[list] ?? '').split(',').map(value => value.trim()).filter(Boolean)] as const)
         .filter(([, typed]) => typed.length > 0));
       if (Object.keys(values).length) form.set('validValues', new Blob([JSON.stringify(values)], { type: 'application/json' }));
-      const query = new URLSearchParams({ sheet: preview!.sheet, headerRow: String(sheet.choice.headerRow), index: String(index) });
+      const query = new URLSearchParams({ sheet: preview!.sheet, headerRow: String(sheet.choice.headerRow), index: String(index), ...(product === 'SP' ? {} : { product }) });
       return upload<{ indexedEntities: number }>(`${base}/templates?${query}`, form, csrf);
     },
     onSuccess: () => { sheet.setChoice(noFile); setLists({}); setIndex(false); onChanged(); },
@@ -115,13 +119,18 @@ export function Rules({ t, csrf, account, setup, onChanged }: Props) {
   const [market, setMarket] = useState('');
   const manage = setup.rights.manage;
   const set = (over: Partial<Policy>) => setPolicy(current => ({ ...current, ...over }));
-  const limit = (name: string, over: Partial<Limits>) => set({ marketplaces: { ...policy.marketplaces, [name]: { ...policy.marketplaces[name], ...over } } });
+  const product = setup.product ?? 'SP';
+  // Sponsored Products keeps its own member; the other products have no limit until one is typed here
+  const limitsByMarket = product === 'SP' ? policy.marketplaces : policy.productLimits?.[product] ?? {};
+  const setLimits = (next: Policy['marketplaces']) => set(product === 'SP' ? { marketplaces: next }
+    : { productLimits: { ...policy.productLimits, [product]: next } });
+  const limit = (name: string, over: Partial<Limits>) => setLimits({ ...limitsByMarket, [name]: { ...limitsByMarket[name], ...over } });
   const save = useMutation({ mutationFn: () => write<Policy>(`${accountPath(account)}/policy`, 'PUT', policy, csrf), onSuccess: onChanged });
   const addMarket = () => {
     const name = market.trim().toUpperCase();
-    if (!name || policy.marketplaces[name]) return;
+    if (!name || limitsByMarket[name]) return;
     // no limit is filled in: the person types those of that marketplace
-    set({ marketplaces: { ...policy.marketplaces, [name]: { currency: '' } as Limits } });
+    setLimits({ ...limitsByMarket, [name]: { currency: '' } as Limits });
     setMarket('');
   };
 
@@ -152,7 +161,7 @@ export function Rules({ t, csrf, account, setup, onChanged }: Props) {
           </select>
         </label>
       </div>
-      {Object.entries(policy.marketplaces).map(([name, limits]) => <div key={name} className="files-card">
+      {Object.entries(limitsByMarket).map(([name, limits]) => <div key={name} className="files-card">
         <h2>{fill(t('app.ads.limits_of'), name)}</h2>
         <div className="files-fields">
           {(Object.keys(limitKeys) as (keyof typeof limitKeys)[]).map(key => <label key={key} className="files-field">{t(limitKeys[key])}
