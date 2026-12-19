@@ -159,6 +159,13 @@
           },
           "href" : "/console/rule-profile",
           "section" : null
+        }, {
+          "item" : {
+            "code" : "ERROR_HINTS",
+            "label" : "Error hints"
+          },
+          "href" : "/app/projects/hints",
+          "section" : null
         } ]
       } ]
     },

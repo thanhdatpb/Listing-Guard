@@ -49,9 +49,12 @@ public class AdsService {
     private final WorkspaceListings workspace;
     private final org.springframework.beans.factory.ObjectProvider<ProjectStore> projects;
     private final WorkspaceProperties bounds;
+    private final com.thanhdatpb.listingguard.api.workspace.feed.ErrorHints hints;
     public AdsService(AdsStore store, AdsSheets sheets, AdsBids bidFiles, AdsConfiguration config, AdsValidator validator,
             AdsListingEligibility listings, AdsKeywordChecks keywords, WorkspaceAccess access, WorkspaceListings workspace,
-            org.springframework.beans.factory.ObjectProvider<ProjectStore> projects, WorkspaceProperties bounds) {
+            org.springframework.beans.factory.ObjectProvider<ProjectStore> projects, WorkspaceProperties bounds,
+            com.thanhdatpb.listingguard.api.workspace.feed.ErrorHints hints) {
+        this.hints=hints;
         this.store=store; this.sheets=sheets; this.bidFiles=bidFiles; this.config=config; this.validator=validator;
         this.listings=listings; this.keywords=keywords; this.access=access; this.workspace=workspace; this.projects=projects; this.bounds=bounds;
     }
@@ -263,7 +266,7 @@ public class AdsService {
         // Freeze only the identities used by this batch, never another campaign's downloaded metadata.
         Map<String,Indexed> used=new LinkedHashMap<>();
         b.rows().forEach(r->{ var entry=index.get(AdsSheets.identity(r)); if(entry!=null) { used.put(AdsSheets.identity(r),entry); } });
-        store.exported(actor.clientId(),account,b,used,count);
+        store.exported(actor.clientId(),account,b,used,count,actor.accountId());
         return new Exported(bytes,count,b.rows().size());
     }
     public UploadResult results(Actor actor,UUID account,UUID batch,byte[] bytes,String sheet,int headerRow) {
@@ -271,15 +274,37 @@ public class AdsService {
         Batch b=visible(actor,scope,account,batch);
         if(b.status()!=Status.EXPORTED) { throw AdsFailure.invalid("not-exported"); }
         var parsed=sheets.parse(bytes,sheet,headerRow,Map.of());
-        return store.results(actor.clientId(),account,batch,actor.accountId(),sheets.results(parsed,b.rows(),store.exportedIndex(actor.clientId(),account,batch)));
+        return hinted(actor,scope,store.results(actor.clientId(),account,batch,actor.accountId(),sheets.results(parsed,b.rows(),store.exportedIndex(actor.clientId(),account,batch))));
     }
     public UploadResult results(Actor actor,UUID account,UUID batch,UUID result) {
-        visible(actor,scope(actor,account,false),account,batch);
-        return store.results(actor.clientId(),account,batch,result);
+        Scope scope=scope(actor,account,false);
+        visible(actor,scope,account,batch);
+        return hinted(actor,scope,store.results(actor.clientId(),account,batch,result));
     }
     public Optional<UploadResult> latestResults(Actor actor,UUID account,UUID batch) {
-        visible(actor,scope(actor,account,false),account,batch);
-        return store.latestResult(actor.clientId(),account,batch).map(id->store.results(actor.clientId(),account,batch,id));
+        Scope scope=scope(actor,account,false);
+        visible(actor,scope,account,batch);
+        return store.latestResult(actor.clientId(),account,batch).map(id->hinted(actor,scope,store.results(actor.clientId(),account,batch,id)));
+    }
+    /** The rows with the hint of each error code beside the message of Amazon (ADR-101). */
+    private UploadResult hinted(Actor actor,Scope scope,UploadResult found) {
+        UUID project=scope.seller().projectId();
+        var known=hints.load(actor.clientId(),com.thanhdatpb.listingguard.api.workspace.feed.ErrorHints.Scope.ADS_RESULTS);
+        return new UploadResult(found.id(),found.rows().stream().map(row->new ResultRow(row.fileRow(),row.rowId(),row.code(),row.message(),row.resolution(),
+            com.thanhdatpb.listingguard.api.workspace.feed.ErrorHints.pick(known,project,row.code(),row.message()))).toList(),project,hints.mayManage(actor,project));
+    }
+    /** The ads files of these accounts that this person may see: the same rule as for a batch. */
+    @Transactional(readOnly=true)
+    public List<AdsStore.ExportedFile> exportedFiles(Actor actor,List<SellerAccount> sellers,int limit) {
+        var amazon=sellers.stream().filter(a->a.marketplace()==Marketplace.AMAZON).toList();
+        var found=store.exportedFiles(actor.clientId(),amazon.stream().map(SellerAccount::id).toList(),limit);
+        Map<UUID,Rights> rights=new java.util.HashMap<>();
+        for(SellerAccount seller:amazon) {
+            if(found.stream().anyMatch(f->f.account().equals(seller.id()))) {
+                rights.put(seller.id(),rights(actor,seller,store.policy(actor.clientId(),seller.id(),config.defaults())));
+            }
+        }
+        return found.stream().filter(f->rights.get(f.account()).readAll() || actor.accountId().equals(f.createdBy()) || actor.accountId().equals(f.assignedTo())).toList();
     }
     /** Refused with the first reason and the SKU it belongs to. */
     private void requireListings(Actor actor,UUID account,List<Row> rows) {

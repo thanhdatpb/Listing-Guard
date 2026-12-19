@@ -69,7 +69,7 @@ class AppNavIntegrationTest extends DashboardBase {
                 entry("EXPORT", List.of("EXPORT", "EXPORT_CHANGES")),
                 entry("REVIEW", List.of("REVIEW_QUEUE", "REVIEW_NOTICES")),
                 entry("PROJECT_STATUS", List.of("PROJECT_STATUS")),
-                entry("SETTINGS", List.of("PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "RULE_PROFILE")));
+                entry("SETTINGS", List.of("PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "RULE_PROFILE", "ERROR_HINTS")));
     }
 
     @Test
@@ -86,7 +86,7 @@ class AppNavIntegrationTest extends DashboardBase {
         // three entries by decision 2; the overview of the risk and the alerts are not built yet
         assertThat(menu(w.owner())).containsExactly(
                 entry("PROJECT_STATUS", List.of("PROJECT_STATUS")),
-                entry("SETTINGS", List.of("PROJECTS", "PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "RULE_PROFILE", "IMPORT")));
+                entry("SETTINGS", List.of("PROJECTS", "PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "RULE_PROFILE", "ERROR_HINTS", "IMPORT")));
     }
 
     @Test
@@ -94,7 +94,7 @@ class AppNavIntegrationTest extends DashboardBase {
         var w = world();
         var menu = menu(w.team().adminAccount());
         assertThat(menu).containsOnlyKeys("ADMIN");
-        assertThat(menu.get("ADMIN")).containsExactly("PROJECTS", "PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "IMPORT", "WATCHLIST", "AUDIT",
+        assertThat(menu.get("ADMIN")).containsExactly("PROJECTS", "PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "ERROR_HINTS", "IMPORT", "WATCHLIST", "AUDIT",
                 "POLICY_CHANGES", "POD", "STATS", "REPORT", "API_KEYS", "QUICK_CHECK")
                 .as("the tools of a pasted Sheet are in no menu").doesNotContain("BULK_CHECK", "EDIT_COMPARE", "HISTORY", "REAUDIT");
         var headings = navOf(w.team().adminAccount()).groups().get(0).tabs().stream().map(tab -> tab.section().code()).distinct().toList();
@@ -109,7 +109,7 @@ class AppNavIntegrationTest extends DashboardBase {
         var menu = menu(both);
         assertThat(menu.keySet()).containsExactly("MY_WORK", "LISTINGS", "EXPORT", "REVIEW", "PROJECT_STATUS", "SETTINGS", "ADMIN");
         assertThat(menu.get("LISTINGS")).containsExactly("LISTINGS", "LISTING_NEW", "IMPORT");
-        assertThat(menu.get("SETTINGS")).containsExactly("PROJECTS", "PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "RULE_PROFILE");
+        assertThat(menu.get("SETTINGS")).containsExactly("PROJECTS", "PROJECT_MEMBERS", "PROJECT_BRANDS", "ACCOUNTS", "RULE_PROFILE", "ERROR_HINTS");
         assertThat(menu.get("ADMIN")).doesNotContain("PROJECTS", "ACCOUNTS", "IMPORT").contains("WATCHLIST", "API_KEYS", "QUICK_CHECK");
     }
 

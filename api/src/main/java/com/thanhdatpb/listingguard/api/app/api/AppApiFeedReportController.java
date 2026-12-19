@@ -64,11 +64,12 @@ class AppApiFeedReportController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<FeedReportService.Result>> upload(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                    @RequestParam UUID account, @RequestParam MultipartFile file,
-                                                                   @RequestParam(required = false) String encoding) throws IOException {
+                                                                   @RequestParam(required = false) String encoding,
+                                                                   @RequestParam(required = false) Long export) throws IOException {
         FeedReportService service = service();
         try {
             return support.ok(service.upload(support.viewer(user, request).actor(), account, file.getOriginalFilename(), file.getBytes(),
-                    encoding == null || encoding.isBlank() ? null : TextEncoding.parse(encoding).orElseThrow(() -> new IllegalArgumentException("Encoding không hỗ trợ"))), request);
+                    encoding == null || encoding.isBlank() ? null : TextEncoding.parse(encoding).orElseThrow(() -> new IllegalArgumentException("Encoding không hỗ trợ")), export), request);
         } catch (WorkspaceException e) {
             if ("forbidden".equals(e.code())) {
                 throw support.forbidden("Không có quyền tải report cho tài khoản này");
@@ -77,6 +78,17 @@ class AppApiFeedReportController {
         } catch (IllegalArgumentException | SheetRejected e) {
             throw new ErrorResponseException(HttpStatus.UNPROCESSABLE_ENTITY,
                     Problems.of(HttpStatus.UNPROCESSABLE_ENTITY, "feed-report-unreadable", e.getMessage()), null);
+        }
+    }
+
+    @GetMapping(path = "/exports", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<List<FeedReportService.ExportChoice>>> exports(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                 @RequestParam UUID account) {
+        try {
+            return support.ok(service().exports(support.viewer(user, request).actor(), account,
+                    at -> ConsoleDates.dateTime(messages, at)), request);
+        } catch (IllegalArgumentException e) {
+            throw support.missing();
         }
     }
 

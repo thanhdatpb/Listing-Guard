@@ -34,6 +34,8 @@ public enum ScreenId {
     PROJECT_BRANDS("/console/project-brands", "project-brands", null, "nav.project.brands"),
     ACCOUNTS("/console/workspace/accounts", "workspace-accounts", null, "nav.ws.accounts"),
     RULE_PROFILE("/console/rule-profile", "rule-profile", null, "nav.project.rules"),
+    /** The hints for error codes of Amazon (ADR-101): a screen of the React app, for a lead and an ADMIN. */
+    ERROR_HINTS("/app/projects/hints", "error-hints", null, "app.nav.hints"),
 
     WATCHLIST("/console/watchlist", "watchlist", null, "nav.watchlist"),
     AUDIT("/console/workspace/audit", "workspace-audit", null, "workspace.nav.audit"),

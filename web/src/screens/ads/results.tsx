@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import type { Translate } from '../../api/client';
 import { fill } from '../shared';
 import { upload } from './api';
@@ -25,6 +26,8 @@ export function Results({ t, csrf, path, preview, write, result, failed, rowName
     <h3>{title}</h3>
     <ul className="ads-list">{lines(resolution).map(line => <li key={line.fileRow}>
       {fill(t('app.ads.file_row'), line.fileRow)}{line.rowId && <> · <strong>{rowName(line.rowId)}</strong></>}: {[line.code, line.message].filter(Boolean).join(' · ')}
+      {line.hint && <> · <em>{t('app.hint.label')}: {line.hint}</em></>}
+      {line.code && result?.canAddHint && <> · <Link to={'/projects/hints?' + new URLSearchParams({ scope: 'ADS_RESULTS', code: line.code, project: result.project ?? '' })}>{t('app.hint.add')}</Link></>}
     </li>)}</ul>
   </div>;
 
@@ -42,7 +45,5 @@ export function Results({ t, csrf, path, preview, write, result, failed, rowName
       {list('UNMATCHED', t('app.ads.unmatched'))}
       {list('AMBIGUOUS', t('app.ads.ambiguous'))}
     </>}
-    {/* hints about the errors go here; nothing fills it yet */}
-    <div data-slot="result-hints" />
   </section>;
 }

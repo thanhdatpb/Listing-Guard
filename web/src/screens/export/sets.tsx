@@ -131,6 +131,10 @@ export default function ExportSets({ t, csrf }: { t: Translate; csrf: string }) 
         </>}
       </div>
       {plan.mediumNotes.map(note => <p className="files-note" key={note}>{note}</p>)}
+      {plan.partialValue && plan.scope === 'CHANGED' && <label className="files-check">
+        <input type="checkbox" checked={plan.changedCellsOnly} onChange={event => change({ changedCellsOnly: event.target.checked })} />
+        {fill(t('app.export.sets.cells'), plan.partialValue)}
+      </label>}
       <label className="files-check"><input type="checkbox" checked={plan.withParent} onChange={event => change({ withParent: event.target.checked })} />{t('app.export.sets.parent')}</label>
       <label className="files-check"><input type="checkbox" checked={plan.withStopped} onChange={event => change({ withStopped: event.target.checked })} />{t('app.export.sets.stopped')}</label>
       <label className="files-check"><input type="checkbox" checked={plan.withHeader} onChange={event => change({ withHeader: event.target.checked })} />{t('app.export.withheader')}</label>

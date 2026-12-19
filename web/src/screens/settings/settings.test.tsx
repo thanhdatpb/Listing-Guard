@@ -162,3 +162,20 @@ it('tells the person to select the key when the browser will not copy it', async
   fireEvent.click(await screen.findByRole('button', { name: 'app.settings.copy' }));
   expect(await screen.findByText('app.settings.copy.failed')).toBeDefined();
 });
+
+it('shows the hint screen for the code a result row leads with and sends a new hint', async () => {
+  const fields = [['scope', 'select', 'Used for', 'ADS_RESULTS'], ['code', 'text', 'Error code', 'E-77'], ['text', 'textarea', 'Hint', '']]
+    .map(([name, type, label, value]) => ({ name, type, label, value, hint: null, max: 0, required: false,
+      options: type === 'select' ? [{ value: 'ADS_RESULTS', label: 'Ads results' }] : [] }));
+  const add = { id: 'hint-add', action: 'hints/add', title: 'Add a hint', submit: 'Save hint', confirm: null, fields };
+  const { fetcher } = show((path, init) => init?.method === 'POST'
+    ? json({ status: 'ok', notice: 'The hint is saved.', error: null, next: null, blocks: [] })
+    : json(page([block('add', { forms: [add] })], { title: 'Error hints', projects: [] })), '/projects/hints?scope=ADS_RESULTS&code=E-77');
+  fireEvent.change(await screen.findByLabelText('Hint'), { target: { value: 'Invented advice' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save hint' }));
+  expect(await screen.findByText('The hint is saved.')).toBeDefined();
+  expect(String(fetcher.mock.calls[0][0])).toContain('/app-api/settings/hints?scope=ADS_RESULTS&code=E-77');
+  const sent = fetcher.mock.calls.find(call => call[1]?.method === 'POST')!;
+  expect(String(sent[0])).toContain('/app-api/settings/hints/add');
+  expect(JSON.parse(String(sent[1]?.body))).toEqual({ values: { scope: 'ADS_RESULTS', code: 'E-77', text: 'Invented advice' } });
+});

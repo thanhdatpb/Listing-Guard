@@ -88,6 +88,13 @@
           "section" : null
         }, {
           "item" : {
+            "code" : "ERROR_HINTS",
+            "label" : "Error hints"
+          },
+          "href" : "/app/projects/hints",
+          "section" : null
+        }, {
+          "item" : {
             "code" : "IMPORT",
             "label" : "Import data"
           },

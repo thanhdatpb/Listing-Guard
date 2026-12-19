@@ -17,10 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.Properties;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.function.Function;
@@ -32,7 +28,9 @@ public class FeedReportService {
     public record Item(String sku, String listingId, String severity, String code, String message, String field, boolean edited, String hint,
                        String rawLevel) { }
     public record Result(long id, String layout, int rows, int errors, int warnings, int matched, int unmatched, int unknownLevels,
-                         Map<String, List<Item>> listings, List<Item> unknownSkus, List<Item> fileMessages) { }
+                         Map<String, List<Item>> listings, List<Item> unknownSkus, List<Item> fileMessages, String project, boolean canAddHint) { }
+    /** An export of the account that a report may belong to. {@code removal}: a file that takes listings off Amazon. */
+    public record ExportChoice(long id, String exportedAt, boolean removal, int rows) { }
     /** One past upload: what it was and how many, no row of it. */
     public record Summary(long id, String fileName, String uploadedAt, String layout, int rows, int errors, int warnings, int matched,
                           int unmatched, int unknownLevels, int fileMessages) { }
@@ -44,29 +42,34 @@ public class FeedReportService {
     private final WorkspaceProperties properties;
     private final JdbcTemplate jdbc;
     private final FeedReportParser parser = new FeedReportParser();
-    private final Properties hints = new Properties();
+    private final ErrorHints hints;
 
-    public FeedReportService(WorkspaceAccess access, WorkspaceListings listings, WorkspaceProperties properties, JdbcTemplate jdbc) {
+    public FeedReportService(WorkspaceAccess access, WorkspaceListings listings, WorkspaceProperties properties, JdbcTemplate jdbc, ErrorHints hints) {
         this.access = access;
         this.listings = listings;
         this.properties = properties;
         this.jdbc = jdbc;
-        try (var source = FeedReportService.class.getResourceAsStream("/feed-report-hints.properties")) {
-            if (source == null) throw new IllegalStateException("Missing report hints");
-            hints.load(new InputStreamReader(source, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot load report hints", e);
-        }
+        this.hints = hints;
+    }
+
+    /** The upload that takes the nearest earlier export. */
+    @Transactional
+    public Result upload(WorkspaceAccess.Actor actor, UUID accountId, String fileName, byte[] bytes, TextEncoding encoding) {
+        return upload(actor, accountId, fileName, bytes, encoding, null);
     }
 
     @Transactional
-    public Result upload(WorkspaceAccess.Actor actor, UUID accountId, String fileName, byte[] bytes, TextEncoding encoding) {
+    public Result upload(WorkspaceAccess.Actor actor, UUID accountId, String fileName, byte[] bytes, TextEncoding encoding, Long exportId) {
         var account = access.account(actor, accountId).orElseThrow(() -> new IllegalArgumentException("Account không tồn tại"));
         if (!access.can(actor, Operation.EXPORT, accountId, actor.accountId())) {
             throw new WorkspaceException("forbidden");
         }
         if (account.marketplace() != Marketplace.AMAZON || !account.enabled()) {
             throw new IllegalArgumentException("Tài khoản không nhận Processing Report");
+        }
+        if (exportId != null && jdbc.queryForObject("SELECT count(*) FROM workspace_export_log WHERE client_id = ? AND account_id = ? AND id = ? "
+                + "AND format <> 'ETSY_POSTED'", Integer.class, actor.clientId(), accountId, exportId) != 1) {
+            throw new IllegalArgumentException("Lần xuất không thuộc tài khoản này");
         }
         var report = parser.parse(bytes, properties.limits(false), encoding);
         List<FeedReportParser.Row> all = new ArrayList<>(report.fileMessages());
@@ -91,10 +94,10 @@ public class FeedReportService {
                 INSERT INTO workspace_feed_report (client_id, account_id, file_name, layout, row_count, error_count, warning_count,
                     unmatched_count, uploaded_by, export_log_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    (SELECT id FROM workspace_export_log WHERE client_id = ? AND account_id = ? AND exported_at <= now()
-                     ORDER BY exported_at DESC, id DESC LIMIT 1)) RETURNING id
+                    COALESCE(?::bigint, (SELECT id FROM workspace_export_log WHERE client_id = ? AND account_id = ? AND exported_at <= now()
+                     AND format <> 'ETSY_POSTED' ORDER BY exported_at DESC, id DESC LIMIT 1))) RETURNING id
                 """, Long.class, actor.clientId(), accountId, safeName, report.layout().name(), all.size(), errors, warnings,
-                unknown, actor.accountId(), actor.clientId(), accountId);
+                unknown, actor.accountId(), exportId, actor.clientId(), accountId);
         List<Object[]> insert = new ArrayList<>();
         for (var row : all) {
             // a file-level message has an empty SKU and never a listing
@@ -110,6 +113,16 @@ public class FeedReportService {
         return result(actor, id);
     }
 
+    /** The exports of the account a report can be put on, newest first: the first is the one taken when none is chosen. */
+    public List<ExportChoice> exports(WorkspaceAccess.Actor actor, UUID accountId, Function<Instant, String> time) {
+        if (access.account(actor, accountId).isEmpty()) throw new IllegalArgumentException("Account không tồn tại");
+        return jdbc.query("""
+                SELECT id, exported_at, export_scope, listing_count FROM workspace_export_log
+                WHERE client_id = ? AND account_id = ? AND format <> 'ETSY_POSTED' ORDER BY exported_at DESC, id DESC LIMIT ?
+                """, (rs, n) -> new ExportChoice(rs.getLong(1), time.apply(rs.getTimestamp(2).toInstant()), "REMOVE".equals(rs.getString(3)), rs.getInt(4)),
+                actor.clientId(), accountId, HISTORY_LIMIT);
+    }
+
     public List<Item> latestForListing(WorkspaceAccess.Actor actor, UUID listingId) {
         var listing = access.listing(actor, listingId).orElseThrow(() -> new IllegalArgumentException("Listing không tồn tại"));
         List<Long> latest = jdbc.queryForList("""
@@ -118,11 +131,14 @@ public class FeedReportService {
                 WHERE r.client_id = ? AND r.listing_id = ? ORDER BY r.report_id DESC LIMIT 1
                 """, Long.class, actor.clientId(), listingId);
         if (latest.isEmpty()) return List.of();
+        UUID project = access.account(actor, listing.accountId()).map(a -> a.projectId()).orElse(null);
+        var known = hints.load(actor.clientId(), ErrorHints.Scope.FLAT_FILE_REPORT);
         return jdbc.query("""
                 SELECT sku, severity, code, raw_message, field_name, matched_content_hash, raw_level
                 FROM workspace_feed_report_row WHERE client_id = ? AND listing_id = ? AND report_id = ? ORDER BY id
                 """, (rs, n) -> new Item(rs.getString(1), listingId.toString(), rs.getString(2), rs.getString(3), rs.getString(4),
-                rs.getString(5), !listing.contentHash().equals(rs.getString(6)), hint(rs.getString(3)), rs.getString(7)), actor.clientId(), listingId, latest.getFirst());
+                rs.getString(5), !listing.contentHash().equals(rs.getString(6)),
+                ErrorHints.pick(known, project, rs.getString(3), rs.getString(4)), rs.getString(7)), actor.clientId(), listingId, latest.getFirst());
     }
 
     /** The past uploads of an account the actor may see, newest first, with counts only. */
@@ -150,7 +166,8 @@ public class FeedReportService {
                 rs.getInt(4), rs.getInt(5), rs.getInt(6)}, actor.clientId(), id);
         if (head.isEmpty()) throw new IllegalArgumentException("Report không tồn tại");
         Object[] h = head.getFirst();
-        if (access.account(actor, (UUID) h[0]).isEmpty()) throw new IllegalArgumentException("Report không tồn tại");
+        var account = access.account(actor, (UUID) h[0]).orElseThrow(() -> new IllegalArgumentException("Report không tồn tại"));
+        var known = hints.load(actor.clientId(), ErrorHints.Scope.FLAT_FILE_REPORT);
         Map<String, List<Item>> groups = new LinkedHashMap<>();
         List<Item> unmatched = new ArrayList<>();
         List<Item> fileMessages = new ArrayList<>();
@@ -163,15 +180,14 @@ public class FeedReportService {
                 """, rs -> {
             UUID listingId = rs.getObject(2, UUID.class);
             Item item = new Item(rs.getString(1), listingId == null ? null : listingId.toString(), rs.getString(3), rs.getString(4),
-                    rs.getString(5), rs.getString(6), rs.getBoolean(7), hint(rs.getString(4)), rs.getString(8));
+                    rs.getString(5), rs.getString(6), rs.getBoolean(7), ErrorHints.pick(known, account.projectId(), rs.getString(4), rs.getString(5)),
+                    rs.getString(8));
             if (item.rawLevel() != null) unknownLevels[0]++;
             if (item.sku().isEmpty()) fileMessages.add(item);
             else if (listingId == null) unmatched.add(item);
             else groups.computeIfAbsent(listingId.toString(), ignored -> new ArrayList<>()).add(item);
         }, actor.clientId(), id);
         return new Result(id, (String) h[1], (int) h[2], (int) h[3], (int) h[4], (int) h[2] - (int) h[5] - fileMessages.size(), (int) h[5], unknownLevels[0], groups, unmatched,
-                fileMessages);
+                fileMessages, account.projectId() == null ? null : account.projectId().toString(), hints.mayManage(actor, account.projectId()));
     }
-
-    private String hint(String code) { return code == null ? null : hints.getProperty(code); }
 }

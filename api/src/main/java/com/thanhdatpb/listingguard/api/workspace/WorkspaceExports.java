@@ -82,12 +82,14 @@ public class WorkspaceExports {
      *
      * @param actions  the text of the operation column by listing id
      * @param removals the stopped children that leave as rows to delete: they carry nothing to approve (ADR-072 §5)
+     * @param keep     for a partial update (ADR-101): the columns written for a listing; a listing not named is written in full
      */
-    public record FamilyMode(Map<UUID, String> actions, Set<UUID> removals, String scope) {
+    public record FamilyMode(Map<UUID, String> actions, Set<UUID> removals, String scope, Map<UUID, Set<String>> keep) {
 
         public FamilyMode {
             actions = actions == null ? Map.of() : Map.copyOf(actions);
             removals = removals == null ? Set.of() : Set.copyOf(removals);
+            keep = keep == null ? Map.of() : Map.copyOf(keep);
         }
     }
 
@@ -272,6 +274,7 @@ public class WorkspaceExports {
         final Map<UUID, Template> templates = new LinkedHashMap<>();
         final Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
         final Map<UUID, Map<String, String>> customData = new LinkedHashMap<>();
+        final Map<UUID, Set<String>> keep = new LinkedHashMap<>();
         final Map<UUID, Validation> validations = new LinkedHashMap<>();
         final Map<UUID, Integer> heldByTemplate = new LinkedHashMap<>();
         /** in a reviewed project, the rows the file leaves behind */
@@ -384,6 +387,9 @@ public class WorkspaceExports {
             }
         }
 
+        if (request.family() != null && request.kind() == Kind.BULK) {
+            plan.keep.putAll(request.family().keep());
+        }
         if (request.family() != null && request.kind() == Kind.BULK && !request.family().actions().isEmpty()) {
             for (Map.Entry<UUID, List<Listing>> entry : byTemplate.entrySet()) {
                 Template template = plan.templates.get(entry.getKey());
@@ -542,7 +548,19 @@ public class WorkspaceExports {
 
     // ------------------------------------------------------------------ the rows
 
+    /** The cells of a listing: all of them, or for a partial update only the columns the plan keeps. */
     private static Map<String, String> exportData(Plan plan, Template template, Listing listing) {
+        Map<String, String> data = fullData(plan, template, listing);
+        Set<String> keep = plan.keep.get(listing.id());
+        if (keep == null) {
+            return data;
+        }
+        Map<String, String> kept = new LinkedHashMap<>(data);
+        kept.keySet().retainAll(keep);
+        return kept;
+    }
+
+    private static Map<String, String> fullData(Plan plan, Template template, Listing listing) {
         Map<String, String> custom = plan.customData.get(listing.id());
         if (custom != null) {
             return custom;
@@ -806,12 +824,9 @@ public class WorkspaceExports {
             throw new WorkspaceException("remove.nooperation");
         }
         byte[] file = templates.fileBytes(clientId, template.id()).orElseThrow(() -> new WorkspaceException("remove.nofile"));
-        var configured = definitionProvider == null ? null : definitionProvider.getIfAvailable();
         TemplateRequirements.Report report;
         try {
-            report = TemplateRequirements.read(file, template.sheetName(), template.headerRows(), template.fieldRow(), template.firstDataRow(),
-                    template.columns().size(), configured == null ? TemplateRequirements.Config.defaults() : configured.config(),
-                    properties.exportLimits());
+            report = definition(file, template);
         } catch (SheetRejected e) {
             throw new WorkspaceException("export.sheet." + e.reason().name().toLowerCase(Locale.ROOT));
         }
@@ -827,6 +842,33 @@ public class WorkspaceExports {
         List<String> required = template.columns().stream().filter(c -> requiredColumns.contains(c.index())).map(TemplateColumn::key)
                 .filter(key -> !key.equals(skuKey) && !key.equals(operationKey)).toList();
         return new Removal(account, template, inFileOrder(allowed), found.size() - allowed.size(), skuKey, operationKey, value, required);
+    }
+
+    /** What the Data Definitions and the list validations of a template say. */
+    private TemplateRequirements.Report definition(byte[] file, Template template) {
+        var configured = definitionProvider == null ? null : definitionProvider.getIfAvailable();
+        return TemplateRequirements.read(file, template.sheetName(), template.headerRows(), template.fieldRow(), template.firstDataRow(),
+                template.columns().size(), configured == null ? TemplateRequirements.Config.defaults() : configured.config(), properties.exportLimits());
+    }
+
+    /** The value of a partial update in the template's own list and the columns it always writes (ADR-101). */
+    public record PartialUpdate(String value, Set<String> always) {
+    }
+
+    /** Null when the template cannot say: no workbook, no operation column, or no partial update in the list of that column. */
+    public PartialUpdate partialUpdate(UUID clientId, Template template) {
+        byte[] file = templates.fileBytes(clientId, template.id()).orElse(null);
+        if (file == null || template.sheetName() == null || operationKey(template) == null) {
+            return null;
+        }
+        try {
+            TemplateRequirements.Report report = definition(file, template);
+            String value = ChangedCells.partialValue(template, report, targets);
+            return value == null ? null : new PartialUpdate(value, ChangedCells.always(template, report, targets));
+        } catch (SheetRejected e) {
+            log.info("The definitions of a template of client {} cannot be read ({})", clientId, e.reason());
+            return null;
+        }
     }
 
     /** A word of the definition sheet that names a delete as what requires the column ("Required for Delete"). */

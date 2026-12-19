@@ -1841,6 +1841,14 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "export",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -3682,6 +3690,46 @@
         }
       }
     },
+    "/app-api/settings/hints" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsHints",
+        "parameters" : [ {
+          "name" : "scope",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "code",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/brands" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],
@@ -4621,6 +4669,33 @@
         }
       }
     },
+    "/app-api/feed-reports/exports" : {
+      "get" : {
+        "tags" : [ "app-api-feed-report-controller" ],
+        "operationId" : "exports",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListExportChoice"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/false-positives" : {
       "get" : {
         "tags" : [ "app-api-false-positives-controller" ],
@@ -4694,6 +4769,49 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/export/files" : {
+      "get" : {
+        "tags" : [ "app-api-file-status-controller" ],
+        "operationId" : "producedFiles",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "FLAT_FILE", "REMOVAL", "ADS" ]
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "DONE", "ERRORS" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseFileStatusPage"
                 }
               }
             }
@@ -7825,6 +7943,12 @@
             "items" : {
               "$ref" : "#/components/schemas/Item"
             }
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "canAddHint" : {
+            "type" : "boolean"
           }
         }
       },
@@ -7874,6 +7998,9 @@
           "confirm" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "changedCellsOnly" : {
+            "type" : "boolean"
           }
         }
       },
@@ -8082,6 +8209,12 @@
             "type" : "boolean"
           },
           "escapeShown" : {
+            "type" : "boolean"
+          },
+          "partialValue" : {
+            "type" : [ "string", "null" ]
+          },
+          "changedCellsOnly" : {
             "type" : "boolean"
           }
         }
@@ -9900,6 +10033,9 @@
           },
           "resolution" : {
             "type" : "string"
+          },
+          "hint" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -9915,6 +10051,13 @@
             "items" : {
               "$ref" : "#/components/schemas/AdsSpResultRow"
             }
+          },
+          "project" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "canAddHint" : {
+            "type" : "boolean"
           }
         }
       },
@@ -12796,6 +12939,20 @@
           }
         }
       },
+      "AppResponseListExportChoice" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportChoice"
+            }
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
       "AppResponseFalsePositiveReview" : {
         "type" : "object",
         "properties" : {
@@ -13093,6 +13250,92 @@
           },
           "action" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseFileStatusPage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/FileStatusPage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "FileStatusAccount" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FileStatusPage" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FileStatusAccount"
+            }
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FileStatusRow"
+            }
+          },
+          "adsShown" : {
+            "type" : "boolean"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "FileStatusRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "FLAT_FILE", "REMOVAL", "ADS" ]
+          },
+          "at" : {
+            "type" : "string"
+          },
+          "person" : {
+            "type" : [ "string", "null" ]
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "DONE", "ERRORS" ]
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unknownLevels" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "href" : {
+            "type" : [ "string", "null" ]
           }
         }
       },

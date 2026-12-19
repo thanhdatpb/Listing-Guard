@@ -119,3 +119,8 @@ targets:
 # The words of an operation column that ask the marketplace to take a row off (compared ignoring case). The value written is always the one the
 # template's own list holds; a template whose list has none of these is refused. Not verified against a real Amazon template.
 delete_values: [Delete]
+# The words of an operation column that ask to change only the cells that are filled (ADR-101). As above: the value written is the one of the template's own list.
+partial_update_values: [PartialUpdate, Partial Update]
+# The columns a partial update always writes, by standard field; and by field name (letters and digits only, the start of the name) for a column with no field.
+partial_update_key_fields: [sku, parent_sku, parent_child, variation_theme, product_type, operation]
+partial_update_key_names: [relationshiptype]

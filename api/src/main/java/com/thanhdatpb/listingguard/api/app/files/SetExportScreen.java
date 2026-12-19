@@ -105,7 +105,7 @@ public class SetExportScreen {
         FamilyExports.Options options = options(choice);
         FamilyExports.Options clipboard = new FamilyExports.Options(options.scope(), options.withParent(), options.withStopped(),
                 options.updateValue(), options.deleteValue(), options.kind(), WorkspaceExports.Medium.CLIPBOARD, options.encoding(),
-                options.withHeader(), options.escapeFormulas(), options.checkValues(), options.templateId());
+                options.withHeader(), options.escapeFormulas(), options.checkValues(), options.templateId(), options.changedCellsOnly());
         List<UUID> ids = members(choice);
         return found(() -> export.pasted(familyExports.export(actor, ids, clipboard, confirm(choice)), clipboard.kind(),
                 clipboard.escapeFormulas()));
@@ -143,7 +143,8 @@ public class SetExportScreen {
                 WorkspaceTypes.parse(WorkspaceExports.Medium.class, choice.medium()).orElse(null),
                 TextEncoding.parse(choice.encoding()).orElse(null), Boolean.TRUE.equals(choice.withHeader()),
                 // cells that start with = + - @ get a single quote, on by default in the workspace console (ADR-064 §5)
-                choice.escape() == null ? consoleMode.workspace() : choice.escape(), Boolean.TRUE.equals(choice.checkValues()), null);
+                choice.escape() == null ? consoleMode.workspace() : choice.escape(), Boolean.TRUE.equals(choice.checkValues()), null,
+                Boolean.TRUE.equals(choice.changedCellsOnly()));
     }
 
     private ExportViews.SetPlan view(Actor actor, FamilyExports.Plan plan, FamilyExports.Options options) {
@@ -173,14 +174,38 @@ public class SetExportScreen {
                     h.sku(), h.title(), messages.get("workspace.export.held." + h.why()),
                     h.blocks().stream().map(b -> messages.get("workspace.block." + lower(b))).toList())).toList();
         }
+        List<String> notices = new ArrayList<>(preview == null ? List.of() : export.notices(preview));
+        notices.addAll(cellNotes(plan.cells()));
         return new ExportViews.SetPlan(members, plan.account().name(), preview == null ? 0 : preview.exportable(),
-                plan.canExport() && mayTry, preview == null ? List.of() : export.notices(preview),
+                plan.canExport() && mayTry, notices,
                 export.problems(preview == null ? plan.problems() : preview.problems()), counts, options.scope().name(), scopes,
                 options.withParent(), options.withStopped(), options.updateValue(), options.deleteValue(), plan.operationColumn(), sets,
                 plan.rows().size(), held, preview == null ? 0 : preview.held().size(), options.kind().name(), export.kinds(),
                 preview == null ? null : preview.medium().name(), preview == null ? List.of() : export.media(preview),
                 preview == null ? List.of() : export.mediumNotes(preview), preview == null ? null : preview.encoding().code(),
-                export.encodings(), options.withHeader(), options.checkValues(), options.escapeFormulas(), consoleMode.workspace());
+                export.encodings(), options.withHeader(), options.checkValues(), options.escapeFormulas(), consoleMode.workspace(), plan.partialValue(),
+                plan.cells() != null);
+    }
+
+    /** What "only the changed cells" writes, and that it was never tried with a real upload (ADR-101). */
+    private List<String> cellNotes(FamilyExports.Cells cells) {
+        if (cells == null) {
+            return List.of();
+        }
+        List<String> notes = new ArrayList<>();
+        notes.add(messages.get("workspace.fexport.cells.changed", cells.onlyChanged()));
+        if (cells.fresh() > 0) {
+            notes.add(messages.get("workspace.fexport.cells.new", cells.fresh()));
+        }
+        if (!cells.noVersion().isEmpty()) {
+            notes.add(messages.get("workspace.fexport.cells.noversion", cells.noVersion().size(),
+                    String.join(", ", cells.noVersion().stream().limit(10).toList()) + (cells.noVersion().size() > 10 ? ", ..." : "")));
+        }
+        if (cells.cleared() > 0) {
+            notes.add(messages.get("workspace.fexport.cells.cleared", cells.cleared()));
+        }
+        notes.add(messages.get("workspace.fexport.cells.unverified"));
+        return notes;
     }
 
     // ------------------------------------------------------------------ the changes that are not exported

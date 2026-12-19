@@ -470,6 +470,97 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
         assertThat(ok(team.lead(), jsonPost("/app-api/export/sets/paste", sets)).path("text").asText()).contains("IX-2");
     }
 
+    /** A set of the synthetic workbook template, ready and audited, so that its rows can leave. */
+    private Team workbookSet(String... operations) throws Exception {
+        Team team = removable(operations);
+        useNewestTemplate(team);
+        jdbc.update("UPDATE workspace_listing SET status = 'READY_TO_EXPORT' WHERE client_id = ?", team.client());
+        audits.drain();
+        return team;
+    }
+
+    private void useNewestTemplate(Team team) {
+        jdbc.update("UPDATE workspace_listing SET template_id = (SELECT id FROM workspace_template WHERE client_id = ? AND source_format = 'XLSX' "
+                + "ORDER BY version DESC LIMIT 1) WHERE client_id = ?", team.client(), team.client());
+    }
+
+    private String setFile(Team team, Map<String, Object> wanted) throws Exception {
+        wanted.put("confirm", ok(team.lead(), jsonPost("/app-api/export/sets/preview", wanted)).path("exportable").asInt());
+        MvcResult file = send(team.lead(), jsonPost("/app-api/export/sets/file", wanted));
+        assertThat(file.getResponse().getStatus()).as(file.getResponse().getContentAsString(StandardCharsets.UTF_8)).isEqualTo(200);
+        return file.getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static List<String> dataLines(String text) {
+        return text.lines().filter(line -> line.startsWith("RM-")).toList();
+    }
+
+    @Test
+    void aPartialUpdateWritesTheKeysTheRequiredColumnsAndOnlyWhatChanged() throws Exception {
+        Team team = workbookSet("Update", "PartialUpdate", "Delete");
+        List<UUID> set = List.of(listing(team, "RM-P"));
+        setFile(team, map("members", set, "scope", "WHOLE", "medium", "TXT"));
+        // the file is imported again with one child changed, which keeps the version of the export in its history
+        String text = String.join("\n", SET.stream().map(row -> String.join("\t", row)).toList()).replace("Synthetic set one", "Synthetic set one, blue") + "\n";
+        ok(team.lead(), jsonPost("/app-api/import/commit", prepare(team.lead(), team, text)));
+        useNewestTemplate(team);
+        audits.drain();
+
+        Map<String, Object> wanted = map("members", set, "scope", "CHANGED", "medium", "TXT", "changedCellsOnly", true);
+        JsonNode plan = ok(team.lead(), jsonPost("/app-api/export/sets/preview", wanted));
+        assertThat(plan.path("partialValue").asText()).as(plan.toString()).isEqualTo("PartialUpdate");
+        assertThat(plan.path("changedCellsOnly").asBoolean()).isTrue();
+        assertThat(plan.path("notices").toString()).contains("2");
+        // a value that is not a partial update cannot be combined with it
+        Map<String, Object> wrong = new LinkedHashMap<>(wanted);
+        wrong.put("updateValue", "Update");
+        assertThat(ok(team.lead(), jsonPost("/app-api/export/sets/preview", wrong)).path("canExport").asBoolean()).isFalse();
+
+        assertThat(dataLines(setFile(team, wanted)))
+                .containsExactly("RM-P\tPartialUpdate\t\tSynthetic set", "RM-P-1\tPartialUpdate\t\tSynthetic set one, blue");
+    }
+
+    @Test
+    void aRowWhoseExportedVersionIsGoneIsWrittenInFullAndTheCheckSaysSo() throws Exception {
+        Team team = workbookSet("PartialUpdate");
+        List<UUID> set = List.of(listing(team, "RM-P"));
+        setFile(team, map("members", set, "scope", "WHOLE", "medium", "TXT"));
+        jdbc.update("UPDATE workspace_listing SET exported_hash = ? WHERE client_id = ? AND sku = 'RM-P-1'", "0".repeat(64), team.client());
+
+        Map<String, Object> wanted = map("members", set, "scope", "CHANGED", "medium", "TXT", "changedCellsOnly", true);
+        assertThat(ok(team.lead(), jsonPost("/app-api/export/sets/preview", wanted)).path("notices").toString()).contains("RM-P-1");
+        assertThat(dataLines(setFile(team, wanted))).contains("RM-P-1\tPartialUpdate\tMUG\tSynthetic set one");
+    }
+
+    @Test
+    void theStateOfEachFileFollowsFromTheReportPutOnIt() throws Exception {
+        Team team = workbookSet("Update", "PartialUpdate", "Delete");
+        setFile(team, map("members", List.of(listing(team, "RM-P")), "scope", "WHOLE", "medium", "TXT"));
+        Map<String, Object> removal = map("ids", List.of(listing(team, "RM-S")), "confirm", 1);
+        send(team.lead(), jsonPost("/app-api/listings/remove/file", removal));
+
+        JsonNode files = ok(team.lead(), get("/app-api/export/files")).path("files");
+        assertThat(files).extracting(f -> f.path("kind").asText() + " " + f.path("status").asText())
+                .containsExactly("REMOVAL WAITING", "FLAT_FILE WAITING");
+        JsonNode exports = ok(team.lead(), get("/app-api/feed-reports/exports").param("account", team.account().toString()));
+        long older = exports.path(1).path("id").asLong();
+        byte[] report = "Seller SKU\tSeverity\tError Code\tError Message\tField\nRM-P-1\tERROR\tE-1\tInvented export error\tTitle\n"
+                .getBytes(StandardCharsets.UTF_8);
+        ok(team.lead(), multipart("/app-api/feed-reports").file(new org.springframework.mock.web.MockMultipartFile("file", "synthetic.txt", "text/plain", report))
+                .param("account", team.account().toString()).param("export", String.valueOf(older)));
+
+        files = ok(team.lead(), get("/app-api/export/files")).path("files");
+        assertThat(files).extracting(f -> f.path("kind").asText() + " " + f.path("status").asText() + " " + f.path("errors").asInt())
+                .containsExactly("REMOVAL WAITING 0", "FLAT_FILE ERRORS 1");
+        assertThat(files.path(1).path("href").asText()).startsWith("/export/feed-report?account=" + team.account() + "&report=");
+        assertThat(ok(team.lead(), get("/app-api/export/files").param("status", "ERRORS")).path("files")).hasSize(1);
+        assertThat(ok(team.lead(), get("/app-api/export/files").param("kind", "REMOVAL")).path("files")).hasSize(1);
+        assertThat(ok(team.lead(), get("/app-api/export/files").param("kind", "ADS")).path("files")).isEmpty();
+        assertThat(ok(team.outsider(), get("/app-api/export/files")).path("files")).isEmpty();
+        refused(team.lead(), multipart("/app-api/feed-reports").file(new org.springframework.mock.web.MockMultipartFile("file", "synthetic.txt", "text/plain", report))
+                .param("account", team.account().toString()).param("export", "999999999"), 422, null);
+    }
+
     @Test
     void aPersonSaysWhichExportedListingsAreOnTheMarketplace() throws Exception {
         Team team = exported();

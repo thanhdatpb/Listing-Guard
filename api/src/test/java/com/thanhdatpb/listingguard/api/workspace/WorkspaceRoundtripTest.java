@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
 /** {@code workspace roundtrip} (ADR-063 §12) on synthetic files: no database, nothing written but the temporary folder it names. */
@@ -125,5 +127,63 @@ class WorkspaceRoundtripTest {
         assertThat(none).contains("No column was guessed to be the operation").contains("Operation column: none");
         String unknown = simulate(setsFile(true), new WorkspaceRoundtrip.Simulate(List.of("NOPE"), List.of(), true, "", ""));
         assertThat(unknown).contains("Not found in the file (left out): NOPE");
+    }
+
+    // ------------------------------------------------------------------ the changed cells only of a partial update (ADR-101)
+
+    private static Path partialFile(String name, List<String> operations, String... row) throws IOException {
+        Path file = Files.createTempDirectory("lg-rt-cells").resolve(name);
+        List<String> fields = List.of("item_sku", "update_delete", "item_name", "color_name");
+        try (XSSFWorkbook book = new XSSFWorkbook()) {
+            var sheet = book.createSheet("Template");
+            sheet.createRow(0).createCell(0).setCellValue("TemplateType=synthetic");
+            for (int r = 1; r <= 3; r++) {
+                var cells = sheet.createRow(r);
+                for (int i = 0; i < fields.size(); i++) {
+                    cells.createCell(i).setCellValue(r < 3 ? fields.get(i) : row[i]);
+                }
+            }
+            var helper = sheet.getDataValidationHelper();
+            sheet.addValidationData(helper.createValidation(helper.createExplicitListConstraint(operations.toArray(String[]::new)),
+                    new CellRangeAddressList(3, 500, 1, 1)));
+            var definitions = book.createSheet("Data Definitions");
+            List<List<String>> rows = List.of(List.of("Field Name", "Required?"), List.of("item_sku", "Required"), List.of("item_name", "Required"),
+                    List.of("color_name", "Optional"));
+            for (int r = 0; r < rows.size(); r++) {
+                var cells = definitions.createRow(r);
+                cells.createCell(0).setCellValue(rows.get(r).get(0));
+                cells.createCell(1).setCellValue(rows.get(r).get(1));
+            }
+            try (var out = Files.newOutputStream(file)) {
+                book.write(out);
+            }
+        }
+        return file;
+    }
+
+    private static String cells(Path now, Path previous) throws IOException {
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        WorkspaceRoundtrip.run(now.toString(), "Template", "3", null,
+                new WorkspaceRoundtrip.Simulate(List.of("A1"), List.of(), false, "", "", true, previous.toString()),
+                new PrintStream(captured, true, StandardCharsets.UTF_8));
+        return captured.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void simulateOfTheChangedCellsNamesEveryCellItWouldWrite() throws IOException {
+        List<String> operations = List.of("Update", "PartialUpdate", "Delete");
+        Path before = partialFile("before.xlsx", operations, "A1", "Update", "Mug", "Red");
+        Path now = partialFile("now.xlsx", operations, "A1", "Update", "Mug", "Blue");
+
+        String report = cells(now, before);
+
+        assertThat(report).contains("Changed cells only, compared with before.xlsx: operation 'PartialUpdate'").contains("Not verified with a real upload")
+                .contains("cells written: item_sku=A1, update_delete=PartialUpdate, item_name=Mug, color_name=Blue (changed)");
+        // a cell that was emptied stays blank and is named
+        assertThat(cells(partialFile("now.xlsx", operations, "A1", "Update", "Mug", ""), before))
+                .contains("emptied, left blank so the old value stays: color_name");
+        // without the value in the list of the template nothing is guessed
+        assertThat(cells(partialFile("now.xlsx", List.of("Update", "Delete"), "A1", "Update", "Mug", "Blue"), before))
+                .contains("has no partial update").doesNotContain("cells written");
     }
 }

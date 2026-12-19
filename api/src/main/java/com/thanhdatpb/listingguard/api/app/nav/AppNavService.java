@@ -174,7 +174,7 @@ public class AppNavService {
 
     /** The settings, with the import beside them for a reader whose menu has no entry for listings. */
     private static void settings(List<Place> places, String sectionKey, List<NavGroup> order) {
-        add(places, sectionKey, ScreenId.PROJECTS, ScreenId.PROJECT_MEMBERS, ScreenId.PROJECT_BRANDS, ScreenId.ACCOUNTS, ScreenId.RULE_PROFILE);
+        add(places, sectionKey, ScreenId.PROJECTS, ScreenId.PROJECT_MEMBERS, ScreenId.PROJECT_BRANDS, ScreenId.ACCOUNTS, ScreenId.RULE_PROFILE, ScreenId.ERROR_HINTS);
         if (!order.contains(NavGroup.LISTINGS)) {
             add(places, sectionKey, ScreenId.IMPORT);
         }

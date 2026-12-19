@@ -88,3 +88,4 @@ V93__ads_sp_bulksheet.sql
 V94__workspace_feed_reports.sql
 V95__workspace_feed_report_raw_level.sql
 V96__ads_sp_screen.sql
+V97__workspace_file_status_hints.sql

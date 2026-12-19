@@ -52,7 +52,7 @@ public class WorkspaceDataCommands {
               workspace purge --client=<id|name> [--confirm=<code>]   (ADR-059: deletes every workspace row of the client; run once to see the counts and the code)
               workspace template requirements --file=<template> [--sheet=<name>] [--field-row=<n>]   (ADR-071: report what the workspace understands of a template file — the definition sheet, the levels, the lists of valid values — and how much; touches no database)
               workspace template requirements --client=<id|name> [--template=<id>] [--refresh]   (ADR-071: the stored requirements of the client's Amazon templates; --refresh reads the file again and keeps the marks made by hand; needs listing-guard.workspace.template-requirements.enabled)
-              workspace roundtrip --file=<template> [--sheet=<name>] [--field-row=<n>] [--clone-to=<template 2>] [--simulate-changed=<sku,sku>] [--simulate-stopped=<sku,sku>] [--simulate-no-parent] [--simulate-update=<text>] [--simulate-delete=<text>]   (ADR-063: export the file again into a temporary folder and report every difference; ADR-070: also make the file of an export of only the new or changed rows; touches no database)
+              workspace roundtrip --file=<template> [--sheet=<name>] [--field-row=<n>] [--clone-to=<template 2>] [--simulate-changed=<sku,sku>] [--simulate-stopped=<sku,sku>] [--simulate-no-parent] [--simulate-update=<text>] [--simulate-delete=<text>] [--simulate-only-changed-cells --simulate-previous=<file>]   (ADR-063: export the file again into a temporary folder and report every difference; ADR-070: also make the file of an export of only the new or changed rows; ADR-101: with only the changed cells of a partial update; touches no database)
               workspace duplicates status|rebuild [--client=<id|name>]   (ADR-082 §3: how many listings have a vector and how many wait for one; rebuild puts every listing of the client, or of all clients, back on the list so the job makes its vector again; needs no sidecar)
             """;
 
@@ -88,6 +88,8 @@ public class WorkspaceDataCommands {
             // ADR-081 (V79): the pictures point at the listings
             "workspace_listing_asset",
             "workspace_feed_report_row", "workspace_feed_report",
+            // ADR-101 (V97): the hints of the leaders, before the projects they may point to
+            "workspace_error_hint",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log",
@@ -132,7 +134,8 @@ public class WorkspaceDataCommands {
                 WorkspaceRoundtrip.Simulate simulate = arguments.containsOption("simulate-changed") || arguments.containsOption("simulate-stopped")
                         ? new WorkspaceRoundtrip.Simulate(WorkspaceRoundtrip.Simulate.skus(option(arguments, "simulate-changed")),
                         WorkspaceRoundtrip.Simulate.skus(option(arguments, "simulate-stopped")), !arguments.containsOption("simulate-no-parent"),
-                        option(arguments, "simulate-update"), option(arguments, "simulate-delete")) : null;
+                        option(arguments, "simulate-update"), option(arguments, "simulate-delete"), arguments.containsOption("simulate-only-changed-cells"),
+                        option(arguments, "simulate-previous")) : null;
                 WorkspaceRoundtrip.run(option(arguments, "file"), option(arguments, "sheet"), option(arguments, "field-row"),
                         option(arguments, "clone-to"), simulate, out);
             } catch (java.io.IOException e) {
@@ -452,6 +455,9 @@ public class WorkspaceDataCommands {
             manifest.put("family_saves", "family-saves.json");
         }
         // the numbers of the sets (ADR-070): which number the next set of each brand and month gets; numbers only
+        if (writeErrorHints(clientId, emails, directory)) {
+            manifest.put("error_hints", "error-hints.json");
+        }
         if (writeSkuCounters(clientId, directory)) {
             manifest.put("sku_counters", "sku-counters.json");
         }
@@ -790,6 +796,25 @@ public class WorkspaceDataCommands {
             return false;
         }
         Files.writeString(directory.resolve("sku-counters.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    /** The hints the leaders wrote for error codes (ADR-101). */
+    private boolean writeErrorHints(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        var hints = root.putArray("error_hints");
+        jdbc.query("SELECT p.name AS project, h.scope, h.error_code, h.message_contains, h.hint, h.author, h.updated_at::text AS updated_at "
+                + "FROM workspace_error_hint h LEFT JOIN workspace_project p ON p.id = h.project_id AND p.client_id = h.client_id WHERE h.client_id = ? ORDER BY h.id",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    UUID by = rs.getObject("author", UUID.class);
+                    hints.addObject().put("project", rs.getString("project")).put("scope", rs.getString("scope")).put("code", rs.getString("error_code"))
+                            .put("messageContains", rs.getString("message_contains")).put("hint", rs.getString("hint"))
+                            .put("author", by == null ? null : emails.getOrDefault(by, by.toString())).put("updatedAt", rs.getString("updated_at"));
+                }, clientId);
+        if (hints.isEmpty()) {
+            return false;
+        }
+        Files.writeString(directory.resolve("error-hints.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
         return true;
     }
 

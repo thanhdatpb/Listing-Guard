@@ -155,6 +155,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/export/preview", "/app-api/export/file", "/app-api/export/paste", "/app-api/export/sets/preview",
                         "/app-api/export/sets/file", "/app-api/export/sets/paste", "/app-api/export/changes",
                         "/app-api/export/changes/{member}", "/app-api/export/posted", "/app-api/export/templates/{id}/file",
+                        "/app-api/export/files", "/app-api/feed-reports/exports", "/app-api/settings/hints",
                         "/app-api/feed-reports", "/app-api/feed-reports/{id}", "/app-api/feed-reports/listings/{listingId}", "/app-api/feed-reports/history",
                         "/app-api/review", "/app-api/review/approve", "/app-api/review/{id}", "/app-api/review/{id}/panel", "/app-api/review/{id}/withdraw", "/app-api/review/{id}/resend", "/app-api/review/{id}/approve",
                         "/app-api/review/{id}/changes", "/app-api/review/{id}/comments", "/app-api/review/{id}/comments/{comment}",

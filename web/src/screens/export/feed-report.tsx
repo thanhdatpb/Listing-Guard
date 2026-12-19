@@ -13,7 +13,8 @@ type Account = { id: string; name: string };
 type Item = { sku: string; listingId: string | null; severity: string; code: string | null; message: string; field: string | null; edited: boolean;
   hint: string | null; rawLevel: string | null };
 type Report = { id: number; layout: string; rows: number; errors: number; warnings: number; matched: number; unmatched: number; unknownLevels: number;
-  listings: Record<string, Item[]>; unknownSkus: Item[]; fileMessages: Item[] };
+  listings: Record<string, Item[]>; unknownSkus: Item[]; fileMessages: Item[]; project?: string | null; canAddHint?: boolean };
+type Made = { id: number; exportedAt: string; removal: boolean; rows: number };
 type Past = { id: number; fileName: string; uploadedAt: string; rows: number; errors: number; warnings: number; matched: number; unmatched: number;
   unknownLevels: number; fileMessages: number };
 
@@ -23,11 +24,15 @@ export default function FeedReport({ t, csrf }: { t: Translate; csrf: string }) 
   const [file, setFile] = useState<File | null>(null);
   const [encoding, setEncoding] = useState('UTF-8');
   const [uploaded, setUploaded] = useState<Report | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // the list of file states leads here with the report to open
+  const [openId, setOpenId] = useState<number | null>(Number(params.get('report')) || null);
+  const [exportId, setExportId] = useState('');
   const accounts = useQuery({ queryKey: ['feed-report-accounts'], queryFn: ({ signal }) =>
     request<Envelope<Account[]>>('/feed-reports', { signal }).then(answer => answer.data), retry: false });
   const history = useQuery({ queryKey: ['feed-report-history', account], enabled: !!account, retry: false, queryFn: ({ signal }) =>
     request<Envelope<Past[]>>('/feed-reports/history?' + new URLSearchParams({ account }), { signal }).then(answer => answer.data) });
+  const made = useQuery({ queryKey: ['feed-report-exports', account], enabled: !!account, retry: false, queryFn: ({ signal }) =>
+    request<Envelope<Made[]>>('/feed-reports/exports?' + new URLSearchParams({ account }), { signal }).then(answer => answer.data) });
   // A past entry is read again each time it is opened: "edited after the report" follows the listing as it is now.
   const stored = useQuery({ queryKey: ['feed-report', openId], enabled: openId !== null, retry: false, gcTime: 0, queryFn: ({ signal }) =>
     request<Envelope<Report>>('/feed-reports/' + openId, { signal }).then(answer => answer.data) });
@@ -38,6 +43,8 @@ export default function FeedReport({ t, csrf }: { t: Translate; csrf: string }) 
       data.set('account', account);
       data.set('file', file);
       data.set('encoding', encoding);
+      // nothing chosen: the server takes the nearest earlier export, which is the one shown first
+      if (exportId) data.set('export', exportId);
       const response = await send('/feed-reports', { method: 'POST', body: data }, csrf);
       return (await response.json() as Envelope<Report>).data;
     },
@@ -45,12 +52,13 @@ export default function FeedReport({ t, csrf }: { t: Translate; csrf: string }) 
   });
   const error = upload.error instanceof ApiError ? upload.error.detail : upload.error instanceof Error ? upload.error.message : '';
   const report = openId === null ? uploaded : stored.data;
-  const choose = (next: string) => { setAccount(next); setOpenId(null); setUploaded(null); upload.reset(); };
+  const choose = (next: string) => { setAccount(next); setExportId(''); setOpenId(null); setUploaded(null); upload.reset(); };
   const failed = (retry: () => void) => <ErrorState title={t('app.web.failed')} detail={t('app.web.failed.detail')} requestLabel={t('app.ui.demo.request')}
     retry={{ label: t('app.web.retry'), run: retry }} />;
   const line = (item: Item) => <>
     <strong>{item.severity}</strong>{item.rawLevel !== null && <> ({t('app.feed.unknown.level')}: {item.rawLevel})</>}{item.code && <> · {item.code}</>}
-    {item.field && <> · {item.field}</>} · {item.message}{item.hint && <> · {item.hint}</>}{item.edited && <> · {t('app.feed.edited')}</>}
+    {item.field && <> · {item.field}</>} · {item.message}{item.hint && <> · <em>{t('app.hint.label')}: {item.hint}</em></>}{item.edited && <> · {t('app.feed.edited')}</>}
+    {item.code && report?.canAddHint && <> · <Link to={'/projects/hints?' + new URLSearchParams({ scope: 'FLAT_FILE_REPORT', code: item.code, project: report.project ?? '' })}>{t('app.hint.add')}</Link></>}
   </>;
   const counts = (entry: Past | Report, fileMessages: number) => <dl className="files-counts">
     <div><dt>{t('app.feed.rows')}</dt><dd>{entry.rows}</dd></div>
@@ -77,6 +85,12 @@ export default function FeedReport({ t, csrf }: { t: Translate; csrf: string }) 
       <label className="files-field">{t('app.feed.file')}
         <input type="file" accept=".txt,.tsv,.xlsx" onChange={event => setFile(event.target.files?.[0] ?? null)} required />
       </label>
+      {account && made.data && (made.data.length === 0 ? <p className="files-note">{t('app.feed.export.none')}</p>
+        : <label className="files-field">{t('app.feed.export')}
+          <select value={exportId || String(made.data[0].id)} onChange={event => setExportId(event.target.value)}>
+            {made.data.map(one => <option key={one.id} value={one.id}>{one.exportedAt} · {t(one.removal ? 'app.files.kind.removal' : 'app.files.kind.flat')} · {t('app.files.rows')}: {one.rows}</option>)}
+          </select>
+        </label>)}
       <label className="files-field">{t('app.feed.encoding')}
         <select value={encoding} onChange={event => setEncoding(event.target.value)}>
           <option value="UTF-8">UTF-8</option><option value="windows-1252">Windows-1252</option>
