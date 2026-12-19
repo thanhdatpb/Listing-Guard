@@ -56,6 +56,8 @@ import org.slf4j.LoggerFactory;
 @Import(TestcontainersConfig.class)
 class ConsoleMagicLinkIntegrationTest {
 
+    private static final String PASSWORD = "synthetic-password-1";
+
     @Autowired
     MockMvc mvc;
 
@@ -97,7 +99,7 @@ class ConsoleMagicLinkIntegrationTest {
                         .param("token", token))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sign in")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Set a new password")));
         assertThat(tokenConsumed(token)).isFalse();
 
         MvcResult loginPage = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn();
@@ -115,7 +117,7 @@ class ConsoleMagicLinkIntegrationTest {
                 .andExpect(status().isForbidden());
         assertThat(tokenConsumed(token)).isFalse();
 
-        MvcResult signedIn = mvc.perform(post("/login/verify").session(session).with(csrf()).param("token", token))
+        MvcResult signedIn = mvc.perform(post("/login/verify").session(session).with(csrf()).param("token", token).param("password", PASSWORD).param("confirm", PASSWORD))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location", "/console"))
                 .andReturn();
@@ -127,10 +129,10 @@ class ConsoleMagicLinkIntegrationTest {
         String normalizedEmail = email.toLowerCase(java.util.Locale.ROOT);
         UUID clientId = jdbc.queryForObject("SELECT client_id FROM account WHERE email = ?", UUID.class, normalizedEmail);
         assertThat(jdbc.queryForObject("SELECT plan_code FROM client WHERE id = ?", String.class, clientId)).isEqualTo("FREE");
-        assertThat(words(mvc.perform(post("/login").with(csrf()).param("email", email))
+        assertThat(words(mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                 .andExpect(status().isOk()).andReturn())).contains(sent(email));
 
-        mvc.perform(post("/login/verify").session(authenticatedSession).with(csrf()).param("token", token))
+        mvc.perform(post("/login/verify").session(authenticatedSession).with(csrf()).param("token", token).param("password", PASSWORD).param("confirm", PASSWORD))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("This link has expired or been used")));
         mvc.perform(post("/logout").session(authenticatedSession).with(csrf()))
@@ -146,7 +148,7 @@ class ConsoleMagicLinkIntegrationTest {
     void loginFormUsesTheSameConfirmationAndEnforcesFiveRequestsPerEmail() throws Exception {
         String email = "limited-" + UUID.randomUUID() + "@example.test";
         for (int attempt = 0; attempt < 6; attempt++) {
-            MvcResult answer = mvc.perform(post("/login").with(csrf())
+            MvcResult answer = mvc.perform(post("/login/forgot").with(csrf())
                             .with(request -> {
                                 request.setRemoteAddr("198.51.100.78");
                                 return request;
@@ -162,7 +164,7 @@ class ConsoleMagicLinkIntegrationTest {
     @Test
     void loginRateLimitUsesTheRemoteAddressRatherThanForwardedHeaders() throws Exception {
         for (int attempt = 0; attempt < 31; attempt++) {
-            mvc.perform(post("/login")
+            mvc.perform(post("/login/forgot")
                             .with(csrf())
                             .with(request -> {
                                 request.setRemoteAddr("198.51.100.77");
@@ -179,7 +181,7 @@ class ConsoleMagicLinkIntegrationTest {
     void simultaneousFirstSignInsForOneEmailCreateOneFreeClient() throws Exception {
         String email = "concurrent-" + UUID.randomUUID() + "@example.test";
         for (int attempt = 0; attempt < 2; attempt++) {
-            mvc.perform(post("/login").with(csrf()).param("email", email))
+            mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                     .andExpect(status().isOk());
         }
 
@@ -195,19 +197,20 @@ class ConsoleMagicLinkIntegrationTest {
             Future<Optional<ConsoleUser>> first = executor.submit(() -> {
                 ready.countDown();
                 start.await();
-                return magicLinks.consume(tokens.get(0));
+                return magicLinks.setPassword(tokens.get(0), PASSWORD);
             });
             Future<Optional<ConsoleUser>> second = executor.submit(() -> {
                 ready.countDown();
                 start.await();
-                return magicLinks.consume(tokens.get(1));
+                return magicLinks.setPassword(tokens.get(1), PASSWORD);
             });
             ready.await();
             start.countDown();
-            ConsoleUser firstUser = first.get().orElseThrow();
-            ConsoleUser secondUser = second.get().orElseThrow();
-
-            assertThat(firstUser.clientId()).isEqualTo(secondUser.clientId());
+            // the use of one link ends the others of the address
+            List<ConsoleUser> users = java.util.stream.Stream.of(first.get(), second.get()).flatMap(Optional::stream).toList();
+            assertThat(users).hasSize(1);
+            ConsoleUser firstUser = users.get(0);
+            assertThat(users).extracting(ConsoleUser::clientId).containsOnly(firstUser.clientId());
             assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email = ?",
                     Integer.class, email)).isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT plan_code FROM client WHERE id = ?",
@@ -220,13 +223,13 @@ class ConsoleMagicLinkIntegrationTest {
     @Test
     void existingAndNewEmailReceiveTheSameNeutralConfirmation() throws Exception {
         String email = "enumeration-" + UUID.randomUUID() + "@example.test";
-        MvcResult first = mvc.perform(post("/login").with(csrf()).param("email", email))
+        MvcResult first = mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                 .andExpect(status().isOk())
                 .andReturn();
 
         var mailCaptor = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(mailCaptor.capture());
-        ConsoleUser user = magicLinks.consume(tokenFromMail(mailCaptor.getValue())).orElseThrow();
+        ConsoleUser user = magicLinks.setPassword(tokenFromMail(mailCaptor.getValue()), PASSWORD).orElseThrow();
         assertThat(user.email()).isEqualTo(email);
         assertThat(words(first)).contains(sent(email));
 
@@ -234,17 +237,17 @@ class ConsoleMagicLinkIntegrationTest {
         String unknown = "enumeration-" + UUID.randomUUID() + "@example.test";
         // the same count of earlier requests for both, so that only the account differs
         jdbc.update("DELETE FROM console_login_rate_limit");
-        String withoutAccount = neutral(mvc.perform(post("/login").with(csrf()).param("email", unknown))
+        String withoutAccount = neutral(mvc.perform(post("/login/forgot").with(csrf()).param("email", unknown))
                 .andExpect(status().isOk()).andReturn(), unknown);
         jdbc.update("DELETE FROM console_login_rate_limit");
-        String withAccount = neutral(mvc.perform(post("/login").with(csrf()).param("email", email))
+        String withAccount = neutral(mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                 .andExpect(status().isOk()).andReturn(), email);
         assertThat(withAccount).isEqualTo(withoutAccount).contains("If</span> <strong>someone</strong>");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email = ?", Integer.class, unknown)).isZero();
     }
 
     private static String sent(String email) {
-        return "If " + email + " has been added to Listing Guard, a sign-in link will arrive in a few minutes.";
+        return "If " + email + " has been added to Listing Guard, a link to set the password will arrive in a few minutes.";
     }
 
     /** What a reader of the page reads: no tags, single spaces. */
@@ -263,7 +266,7 @@ class ConsoleMagicLinkIntegrationTest {
         // UX-17 of PREVIEW-2: the field came back empty, so the person could not see which address the link went to; it keeps what was typed
         String email = "Kept-" + UUID.randomUUID() + "@Example.test";
 
-        MvcResult answer = mvc.perform(post("/login").with(csrf()).param("email", email))
+        MvcResult answer = mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -308,14 +311,14 @@ class ConsoleMagicLinkIntegrationTest {
         jdbc.update("UPDATE login_token SET created_at = now() - interval '16 minutes', "
                 + "expires_at = now() - interval '1 second' WHERE token_hash = ?", hash);
         assertThat(magicLinks.isValid(token)).isFalse();
-        assertThat(magicLinks.consume(token)).isEmpty();
+        assertThat(magicLinks.setPassword(token, PASSWORD)).isEmpty();
         retentionCleanup.runOnce();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM login_token WHERE token_hash = ?", Integer.class, hash))
                 .isZero();
     }
 
     private String requestLink(String email, String hostHeader) throws Exception {
-        mvc.perform(post("/login").with(csrf()).header("Host", hostHeader).param("email", email))
+        mvc.perform(post("/login/forgot").with(csrf()).header("Host", hostHeader).param("email", email))
                 .andExpect(status().isOk());
         var captor = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(captor.capture());

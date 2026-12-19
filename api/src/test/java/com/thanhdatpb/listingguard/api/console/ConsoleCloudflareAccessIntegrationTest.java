@@ -57,7 +57,7 @@ class ConsoleCloudflareAccessIntegrationTest {
     void theAccessOnlyCardHasOneButtonAndNoEmailForm() throws Exception {
         String html = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("href=\"/console/\">Sign in with company Google</a>")
+        assertThat(html).contains("href=\"/console/\"")
                 .doesNotContain("name=\"email\"").doesNotContain("lg-auth__divider");
     }
 
@@ -72,11 +72,10 @@ class ConsoleCloudflareAccessIntegrationTest {
                         .cookie(new jakarta.servlet.http.Cookie(ConsoleLocaleResolver.COOKIE, "vi")))
                 .andExpect(status().isForbidden()).andReturn().getResponse().getContentAsString();
 
-        assertThat(english).contains("Sign in with company Google").contains("Use the work email").doesNotContain("??");
-        assertThat(vietnamese).contains("Đăng nhập bằng Google công ty").contains("Dùng email công ty đã được Lead hoặc quản trị thêm vào project.")
-                .doesNotContain("Sign in with").doesNotContain("??");
+        assertThat(english).contains("Sign in with Google").contains("Sign in").doesNotContain("??");
+        assertThat(vietnamese).contains("Đăng nhập bằng Google").doesNotContain("Sign in with").doesNotContain("??");
         // refused with nobody named: the card, which says so
-        assertThat(deniedEnglish).contains("Cloudflare Access did not say who you are.").contains("Sign in with company Google");
+        assertThat(deniedEnglish).contains("Cloudflare Access did not say who you are.").contains("Sign in with Google");
         assertThat(deniedVietnamese).contains("Cloudflare Access chưa cho biết bạn là ai.");
     }
 }

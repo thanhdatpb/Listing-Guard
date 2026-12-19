@@ -4,7 +4,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const design = JSON.parse(read('../../docs/design/tokens.json'));
 const brand = read('../../api/src/main/resources/static/brand/tokens.css');
 const colors = design.color.tokens;
-const themed = [...colors, ...design.shadow.tokens];
+const themed = [...colors, ...design.shadow.tokens, ...design.overlay.tokens];
 const common = [
   ...design.spacing.tokens,
   ...design.radius.tokens,

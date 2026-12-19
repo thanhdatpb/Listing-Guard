@@ -99,7 +99,7 @@ class ConsoleLocalizationIntegrationTest {
         String page = result.getResponse().getContentAsString();
 
         assertRendered(page, "vi", "login");
-        assertThat(page).contains("<h1 class=\"lg-auth__title\">Đăng nhập</h1>").doesNotContain("Work email");
+        assertThat(page).contains("<h1 class=\"lg-auth__title\">Đăng nhập</h1>").doesNotContain("Forgot password?");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).hasSize(1).first().asString()
                 .startsWith("lg_lang=vi;").contains("HttpOnly").contains("SameSite=Lax");
     }
@@ -108,39 +108,39 @@ class ConsoleLocalizationIntegrationTest {
     void theCookieKeepsTheLanguageOnTheNextPagesAndAPlainRequestSetsNoCookie() throws Exception {
         MvcResult result = perform(in(get("/login"), "vi"), 200);
 
-        assertThat(result.getResponse().getContentAsString()).contains("Email công ty");
+        assertThat(result.getResponse().getContentAsString()).contains("Mật khẩu");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(cookie -> cookie.startsWith("lg_lang"));
-        assertThat(html(in(get("/login").param("lang", "en"), "vi"))).contains("Work email");
+        assertThat(html(in(get("/login").param("lang", "en"), "vi"))).contains("Password");
     }
 
     @Test
     void aLanguageThatIsNotOfferedChangesNothingAndSetsNoCookie() throws Exception {
         MvcResult result = perform(in(get("/login").param("lang", "fr"), "vi"), 200);
 
-        assertThat(result.getResponse().getContentAsString()).contains("Email công ty");
+        assertThat(result.getResponse().getContentAsString()).contains("Mật khẩu");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(cookie -> cookie.startsWith("lg_lang"));
-        assertThat(html(get("/login").param("lang", "fr"))).contains("Work email");
+        assertThat(html(get("/login").param("lang", "fr"))).contains("Password");
     }
 
     @Test
     void theBrowsersAcceptLanguageDoesNotChangeAConsolePage() throws Exception {
-        assertThat(html(get("/login").header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))).contains("Work email");
+        assertThat(html(get("/login").header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))).contains("Password");
     }
 
     @Test
     void theSignInRequestAnswersAndSendsItsMailInTheLanguageOfThePage() throws Exception {
         String email = "vi-" + UUID.randomUUID() + "@example.test";
 
-        String page = html(in(post("/login").with(csrf()).param("email", email), "vi"));
+        String page = html(in(post("/login/forgot").with(csrf()).param("email", email), "vi"));
 
         assertThat(page.replaceAll("<[^>]+>", "").replaceAll("\\s+", " "))
-                .contains("Nếu " + email + " đã được thêm vào Listing Guard, link đăng nhập sẽ tới trong vài phút.");
+                .contains("Nếu " + email + " đã được thêm vào Listing Guard, link đặt mật khẩu sẽ tới trong vài phút.");
         assertThat(page).contains("value=\"" + email + "\"");
         ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(mail.capture());
-        assertThat(mail.getValue().getSubject()).isEqualTo("Liên kết đăng nhập Listing Guard của bạn");
+        assertThat(mail.getValue().getSubject()).isEqualTo("Đặt mật khẩu Listing Guard");
         assertThat(mail.getValue().getText()).contains("15 phút").contains("https://console.example.test/login/verify?token=");
-        assertThat(html(in(post("/login").with(csrf()).param("email", "not an email"), "vi")))
+        assertThat(html(in(post("/login/forgot").with(csrf()).param("email", "not an email"), "vi")))
                 .contains("Hãy nhập địa chỉ email hợp lệ.");
     }
 

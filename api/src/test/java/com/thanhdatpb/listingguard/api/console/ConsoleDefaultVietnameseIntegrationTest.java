@@ -58,8 +58,8 @@ class ConsoleDefaultVietnameseIntegrationTest {
         String next = body(mvc.perform(get("/login").cookie(new Cookie(ConsoleLocaleResolver.COOKIE, "en")))
                 .andExpect(status().isOk()).andReturn());
 
-        assertThat(body(chosen)).contains("<html lang=\"en\"").contains("Send sign-in link");
+        assertThat(body(chosen)).contains("<html lang=\"en\"").contains("Forgot password?");
         assertThat(chosen.getResponse().getHeader(HttpHeaders.SET_COOKIE)).startsWith("lg_lang=en;");
-        assertThat(next).contains("<html lang=\"en\"").contains("Send sign-in link");
+        assertThat(next).contains("<html lang=\"en\"").contains("Forgot password?");
     }
 }

@@ -51,21 +51,35 @@ class SignInPages {
         return web.getIfAvailable() != null && shell.exists();
     }
 
-    String card(HttpServletRequest request, HttpServletResponse response, boolean accessEnabled, boolean magicEnabled, String accessHref,
-                String message, String error, String typed, String emailError) {
+    String card(HttpServletRequest request, HttpServletResponse response, boolean accessEnabled, boolean passwordEnabled,
+                String accessHref, String message, String error, String typed, String emailError, String passwordError) {
         Page page = new Page(Kind.CARD, "login.title", messages.get("login.heading"));
-        page.lead = messages.get("login.intro");
         page.message = message;
         page.error = error;
-        page.help = messages.get("login.help");
         if (accessEnabled) {
             page.access = new SignInView.Link(accessHref, messages.get(frame.accessKey("login.access.")));
+            page.google = frame.accessKey("").equals("google");
         }
-        if (magicEnabled) {
+        if (passwordEnabled) {
             page.or = accessEnabled ? messages.get("login.or") : null;
-            page.form = form(typed, emailError, "login.submit");
+            page.form = new SignInView.Form(request.getContextPath() + "/login", messages.get("login.email.label"),
+                    messages.get("login.email.placeholder"), typed == null ? "" : typed, emailError, messages.get("login.submit"),
+                    password("login.password.label", passwordError),
+                    new SignInView.Link(request.getContextPath() + "/login/forgot", messages.get("login.forgot")));
         }
         return write(request, response, page);
+    }
+
+    String forgot(HttpServletRequest request, HttpServletResponse response, String typed, String emailError) {
+        Page page = new Page(Kind.FORGOT, "forgot.title", messages.get("forgot.heading"));
+        page.lead = messages.get("forgot.lead");
+        page.form = linkForm(request, typed, emailError, "forgot.submit");
+        return write(request, response, page);
+    }
+
+    private SignInView.Password password(String labelKey, String error) {
+        return new SignInView.Password(messages.get(labelKey), error, messages.get("login.password.show"),
+                messages.get("login.password.hide"));
     }
 
     String sent(HttpServletRequest request, HttpServletResponse response, String email, MagicLinkService.LinkRequest link, int limit,
@@ -81,10 +95,11 @@ class SignInPages {
         return write(request, response, page);
     }
 
-    String verify(HttpServletRequest request, HttpServletResponse response, String token) {
+    String verify(HttpServletRequest request, HttpServletResponse response, String token, String passwordError, String confirmError) {
         Page page = new Page(Kind.VERIFY, "verify.title", messages.get("verify.heading"));
-        page.lead = messages.get("verify.valid");
-        page.verify = new SignInView.Verify(token, messages.get("verify.submit"));
+        page.lead = messages.get("verify.valid", MagicLinkService.MIN_PASSWORD_LENGTH);
+        page.verify = new SignInView.Verify(token, messages.get("verify.submit"),
+                password("password.new.label", passwordError), password("password.confirm.label", confirmError));
         return write(request, response, page);
     }
 
@@ -92,7 +107,7 @@ class SignInPages {
         Page page = new Page(Kind.EXPIRED, "login.expired.title", messages.get("login.expired.heading"));
         page.lead = messages.get("login.expired.lead");
         if (magicEnabled) {
-            page.form = form(typed, null, "login.expired.send");
+            page.form = linkForm(request, typed, null, "login.expired.send");
         } else {
             page.access = new SignInView.Link(request.getContextPath() + "/login", messages.get("login.expired.back"));
         }
@@ -114,9 +129,9 @@ class SignInPages {
         return write(request, response, page);
     }
 
-    private SignInView.Form form(String typed, String error, String submit) {
-        return new SignInView.Form(messages.get("login.email.label"), messages.get("login.email.placeholder"),
-                typed == null ? "" : typed, error, messages.get(submit));
+    private SignInView.Form linkForm(HttpServletRequest request, String typed, String error, String submit) {
+        return new SignInView.Form(request.getContextPath() + "/login/forgot", messages.get("login.email.label"),
+                messages.get("login.email.placeholder"), typed == null ? "" : typed, error, messages.get(submit), null, null);
     }
 
     /** The parts a page fills; the rest of the view is the same for every page. */
@@ -135,6 +150,7 @@ class SignInPages {
         private SignInView.Verify verify;
         private SignInView.Refused refused;
         private List<SignInView.Choice> projects;
+        private boolean google;
 
         private Page(Kind kind, String titleKey, String heading) {
             this.kind = kind;
@@ -155,7 +171,7 @@ class SignInPages {
                 messages.get("login.footer.version", frame.version()));
         var view = new SignInView(page.kind, page.title, messages.get("brand.name"), page.heading, page.lead, page.message, page.error,
                 page.help, new SignInView.Csrf(csrf.getParameterName(), csrf.getToken()), page.access, page.or, page.form, page.sent,
-                page.verify, page.refused, page.projects, foot, demo);
+                page.verify, page.refused, page.projects, foot, demo, intro(), page.google, messages.get("login.expired.back"));
         try {
             String language = HtmlUtils.htmlEscape(LocaleContextHolder.getLocale().getLanguage());
             String html = shell.getContentAsString(StandardCharsets.UTF_8)
@@ -170,6 +186,12 @@ class SignInPages {
             throw new UncheckedIOException(e);
         }
         return null;
+    }
+
+    private SignInView.Intro intro() {
+        return new SignInView.Intro(messages.get("login.intro.label"), messages.get("login.intro.headline.line1"),
+                messages.get("login.intro.headline.line2"), messages.get("login.intro.lead"), messages.get("login.intro.point.lookup"),
+                messages.get("login.intro.point.fix"), messages.get("login.intro.point.history"));
     }
 
     private String json(SignInView view) {

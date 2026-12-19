@@ -43,9 +43,9 @@ def open_page(page, url, demo=True):
 
 def log_in(page, origin, email, env_file):
     since = datetime.now(UTC).isoformat(timespec="seconds")
-    open_page(page, f"{origin}/login?lang=vi", demo=False)
+    open_page(page, f"{origin}/login/forgot?lang=vi", demo=False)
     page.locator("#email").fill(email)
-    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.locator('form[action="/login/forgot"] button[type="submit"]').click()
     token = None
     for _ in range(15):
         logs = subprocess.run(
@@ -68,6 +68,9 @@ def log_in(page, origin, email, env_file):
         raise RuntimeError("Không tìm thấy magic link. Kiểm tra email đã seed và profile dev.")
     try:
         page.goto(f"{origin}/login/verify?{urlencode({'token': token})}", wait_until="domcontentloaded")
+        # the demo account takes this password; the script runs only against the local demo
+        page.locator("#password").fill("synthetic-password-1")
+        page.locator("#confirm").fill("synthetic-password-1")
         page.locator('form[action="/login/verify"] button[type="submit"]').click()
     except Exception:
         raise RuntimeError("Magic link hết hạn hoặc không hợp lệ.") from None

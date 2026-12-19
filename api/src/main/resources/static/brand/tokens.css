@@ -110,6 +110,7 @@
   --surface-0: #f7f7f5;  /* Nền trang, trắng ấm. */
   --surface-1: #ffffff;  /* Thẻ, bảng, ô nhập, panel. */
   --border: #e3e2de;  /* Viền 1px của thẻ, bảng, ô nhập. */
+  --control-border: #8f8e89;
   --danger: #c2361f;  /* Lỗi phải sửa (ERROR): chữ, icon, viền. Cùng họ đỏ son với accent, có chủ ý: đỏ = vấn đề bị chặn. */
   --danger-subtle: #fcebe7;  /* Nền badge/hàng lỗi; chữ trên nền này dùng danger. */
   --warning: #9a5b00;  /* Rủi ro trademark và cảnh báo (WARNING): chữ, icon. */
@@ -127,6 +128,8 @@
   --radius-lg: 14px;  /* Thẻ, panel. Biểu tượng logo dùng tỉ lệ 22% cạnh. */
   --radius-full: 9999px;  /* Pill trạng thái, avatar. */
   --shadow-card: 0 1px 2px rgba(17,17,17,0.05), 0 2px 8px rgba(17,17,17,0.05);
+  --shadow-raised: 0 1px 2px rgba(17,17,17,0.05), 0 12px 32px rgba(31,63,191,0.10);
+  --page-overlay: transparent;
   --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -145,6 +148,7 @@
     --surface-0: #111214;
     --surface-1: #1a1b1e;
     --border: #2c2d31;
+    --control-border: #6e6f74;
     --danger: #ff8a78;
     --danger-subtle: #3a1a15;
     --warning: #f2b53d;
@@ -152,6 +156,8 @@
     --success: #5cc98a;
     --success-subtle: #12301f;
     --shadow-card: 0 1px 2px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3);
+    --shadow-raised: 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px rgba(0,0,0,0.4);
+    --page-overlay: rgba(17,18,20,0.9);
   }
 }
 

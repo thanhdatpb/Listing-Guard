@@ -12,7 +12,7 @@ Client `demo` có dữ liệu POD tự đặt để trình bày Listing Guard. C
    powershell -ExecutionPolicy Bypass -File .\scripts\demo-local.ps1 -AdminEmail demo-admin@example.test
    ```
 
-3. Mở `http://localhost:8088/console`, nhập email ở bước 2 và tìm dòng `Development sign-in link` bằng lệnh dưới đây. Mở link trên chính máy demo và xác nhận đăng nhập. Giữ log bên máy demo vì link là thông tin đăng nhập dùng một lần.
+3. Mở `http://localhost:8088/console`, nhập email ở bước 2 và tìm dòng `Development sign-in link` bằng lệnh dưới đây. Yêu cầu link tại `http://localhost:8088/login/forgot`, mở link trên chính máy demo và đặt mật khẩu (ít nhất 10 ký tự). Giữ log bên máy demo vì link là thông tin đăng nhập dùng một lần.
 
    ```powershell
    docker compose --env-file .env.demo logs --tail=100 api

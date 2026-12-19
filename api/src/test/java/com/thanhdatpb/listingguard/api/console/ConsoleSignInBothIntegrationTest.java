@@ -48,13 +48,12 @@ class ConsoleSignInBothIntegrationTest {
     JavaMailSender mailSender;
 
     @Test
-    void theAccessButtonComesFirstAndTheEmailLinkIsTheSecondWay() throws Exception {
+    void thePasswordFormComesFirstAndTheAccessButtonIsTheSecondWay() throws Exception {
         String html = html(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn());
 
-        assertThat(html).contains("<a class=\"lg-btn lg-btn--primary lg-btn--block\" href=\"/console/\">Sign in with company email</a>")
-                .contains("or get a link by email").contains("Send sign-in link").doesNotContain("autofocus")
-                .doesNotContainPattern("<button type=\"submit\" class=\"[^\"]*lg-btn--primary");
-        assertThat(html.indexOf("Sign in with company email")).isLessThan(html.indexOf("name=\"email\""));
+        assertThat(html).contains("<a class=\"lg-btn lg-btn--block\" href=\"/console/\">").contains("Sign in with company email")
+                .contains("lg-auth__divider").containsPattern("<button type=\"submit\" class=\"[^\"]*lg-btn--primary");
+        assertThat(html.indexOf("name=\"password\"")).isLessThan(html.indexOf("Sign in with company email"));
     }
 
     @Test

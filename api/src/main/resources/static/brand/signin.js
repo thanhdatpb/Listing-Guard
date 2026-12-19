@@ -19,6 +19,18 @@
     tick();
   }
 
+  for (const eye of document.querySelectorAll('[data-reveal]')) {
+    const input = document.getElementById(eye.dataset.reveal);
+    const show = eye.getAttribute('aria-label');
+    eye.hidden = false;
+    eye.addEventListener('click', () => {
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', String(reveal));
+      eye.setAttribute('aria-label', reveal ? eye.dataset.hide : show);
+    });
+  }
+
   const copy = document.querySelector('[data-copy]');
   if (copy && navigator.clipboard) {
     const done = document.querySelector('[data-copied]');

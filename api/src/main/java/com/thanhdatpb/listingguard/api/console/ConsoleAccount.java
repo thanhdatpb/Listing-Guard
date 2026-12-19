@@ -36,6 +36,10 @@ public class ConsoleAccount {
     @Column(nullable = false, length = 16)
     private ConsoleRole role = ConsoleRole.MEMBER;
 
+    /** BCrypt, or null until a password is set (ADR-103). */
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
     protected ConsoleAccount() {
     }
 
@@ -55,6 +59,14 @@ public class ConsoleAccount {
 
     public void setRole(ConsoleRole role) {
         this.role = role;
+    }
+
+    String getPasswordHash() {
+        return passwordHash;
+    }
+
+    void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public UUID getId() {
