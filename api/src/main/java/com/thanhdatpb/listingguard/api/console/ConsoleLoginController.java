@@ -134,6 +134,16 @@ public class ConsoleLoginController {
         return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
+    /** Where {@code /app} leaves somebody who is signed in while its screens are switched off. */
+    @GetMapping("/login/app-off")
+    public String appOff(Model model, HttpServletResponse response) {
+        frame.addTo(model);
+        model.addAttribute("settings", List.of("LISTING_GUARD_APP_NAV_ENABLED=true", "LISTING_GUARD_WORKSPACE_ENABLED=true",
+                "LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true", "LISTING_GUARD_CONSOLE_MODE=workspace"));
+        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        return "console/app-off";
+    }
+
     @GetMapping("/login/verify")
     public String verifyPage(@RequestParam(required = false) String token, HttpServletRequest request, HttpServletResponse response,
                              Model model) {

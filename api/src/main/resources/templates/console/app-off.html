@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{login.appoff.title}"></title>
+    <th:block th:replace="~{console/components/auth :: head}"></th:block>
+</head>
+<body>
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<!-- Signed in while the screens of /app are off: the settings that turn them on, for whoever runs the server, and the way out. -->
+<main class="lg-auth">
+    <span th:replace="~{console/layout :: logo('lg-auth__logo')}"></span>
+    <div class="lg-card lg-card--raised lg-auth__card">
+        <h1 class="lg-auth__title" th:text="#{login.appoff.heading}"></h1>
+        <p class="lg-auth__lead" th:text="#{login.appoff.lead}"></p>
+        <p class="lg-auth__note" th:each="setting : ${settings}"><code th:text="${setting}"></code></p>
+        <div class="lg-auth__actions">
+            <form method="post" th:action="@{/logout}">
+                <button type="submit" class="lg-btn" th:text="#{login.refused.signout}"></button>
+            </form>
+        </div>
+        <div th:replace="~{console/components/auth :: foot}"></div>
+    </div>
+    <p th:replace="~{console/components/auth :: below}"></p>
+</main>
+</body>
+</html>

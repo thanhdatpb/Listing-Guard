@@ -67,7 +67,17 @@ class AppNavOffIntegrationTest {
 
     @Test
     void theWebSwitchDefaultsOff() throws Exception {
-        assertThat(ask(admin(), "/app/listings").getResponse().getRedirectedUrl()).isEqualTo("/console");
+        // sending a signed-in person back to /console looped: /console/ answers 301 to /app (ADR-094)
+        ConsoleUser who = admin();
+        assertThat(ask(who, "/console/").getResponse().getRedirectedUrl()).isEqualTo("/app");
+        MvcResult app = ask(who, "/app/listings");
+        assertThat(app.getResponse().getRedirectedUrl()).isNull();
+        assertThat(app.getResponse().getForwardedUrl()).isEqualTo("/login/app-off");
+        MvcResult off = ask(who, "/login/app-off");
+        assertThat(off.getResponse().getStatus()).isEqualTo(503);
+        assertThat(off.getResponse().getContentAsString()).contains("LISTING_GUARD_APP_NAV_ENABLED").contains("action=\"/logout\"");
+        // nobody signed in still goes the way of the sign-in
+        assertThat(mvc.perform(get("/app")).andReturn().getResponse().getRedirectedUrl()).isEqualTo("/console");
         assertThat(ask(admin(), "/app-api/nav").getResponse().getStatus()).isEqualTo(404);
     }
 
