@@ -1,0 +1,4 @@
+Seller SKU	Severity	Error Code	Error Message	Field
+DEMO-1	ERROR	E-1	Invented error	Title
+DEMO-1	WARNING	W-1	Invented warning	Bullet
+OUTSIDE-1	INFO		Invented notice	

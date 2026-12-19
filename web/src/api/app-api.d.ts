@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/feed-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["accounts"];
+        put?: never;
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/export/sets/preview": {
         parameters: {
             query?: never;
@@ -1740,6 +1756,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["importStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/feed-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["result"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/feed-reports/listings/{listingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2857,6 +2905,39 @@ export interface components {
         ImportStage: {
             /** Format: uuid */
             stage: string;
+        };
+        AppResponseResult: {
+            data: components["schemas"]["Result"];
+            meta: components["schemas"]["Meta"];
+        };
+        Item: {
+            sku: string;
+            listingId: string;
+            severity: string;
+            code: string;
+            message: string;
+            field: string;
+            edited: boolean;
+            hint: string;
+        };
+        Result: {
+            /** Format: int64 */
+            id: number;
+            layout: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            /** Format: int32 */
+            matched: number;
+            /** Format: int32 */
+            unmatched: number;
+            listings: {
+                [key: string]: components["schemas"]["Item"][];
+            };
+            unknownSkus: components["schemas"]["Item"][];
         };
         ExportSetChoice: {
             members: string[];
@@ -4142,6 +4223,7 @@ export interface components {
             updatedLabel: string;
             action: components["schemas"]["Action"];
             level: components["schemas"]["Coded"];
+            amazonError: boolean;
         };
         StatusTab: {
             code: string;
@@ -4462,6 +4544,18 @@ export interface components {
             maxMegabytes: number;
             canTemplate: boolean;
             chooseOwner: boolean;
+        };
+        AccountOption: {
+            id: string;
+            name: string;
+        };
+        AppResponseListAccountOption: {
+            data: components["schemas"]["AccountOption"][];
+            meta: components["schemas"]["Meta"];
+        };
+        AppResponseListItem: {
+            data: components["schemas"]["Item"][];
+            meta: components["schemas"]["Meta"];
         };
         AppResponseFalsePositiveReview: {
             data: components["schemas"]["FalsePositiveReview"];
@@ -6324,6 +6418,56 @@ export interface operations {
             };
         };
     };
+    accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListAccountOption"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query: {
+                account: string;
+                encoding?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseResult"];
+                };
+            };
+        };
+    };
     exportSetsPreview: {
         parameters: {
             query?: never;
@@ -7964,6 +8108,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseImportStart"];
+                };
+            };
+        };
+    };
+    result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseResult"];
+                };
+            };
+        };
+    };
+    listing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListItem"];
                 };
             };
         };

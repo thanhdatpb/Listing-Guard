@@ -1,5 +1,8 @@
 # Unreleased changes
 
+- The `/app` export area accepts a manually downloaded Processing Report, matches messages to workspace listings by account and SKU, and keeps unknown SKUs separate (V92, ADR-098). Report layouts remain unverified pending a real company file check.
+- Workspace history now retains entries within the newest 20 versions or newer than 14 days by default. The `/app` seller guide covers import, review, export and report feedback.
+
 Changes for the next release after [v0.11.0](v0.11.0.md). Changes prepared for v0.11.0 are in those release notes.
 The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 contract is published and a separate PR advances them.
 

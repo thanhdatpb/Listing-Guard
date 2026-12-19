@@ -1,0 +1,2 @@
+Seller SKU	Severity	Error Code	Error Message	Field
+DEMO-1	ERROR		Café issue	

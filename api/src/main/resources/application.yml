@@ -33,6 +33,7 @@ listing-guard:
     import-max-bytes: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES:20MB}
     import-max-rows: ${LISTING_GUARD_WORKSPACE_IMPORT_MAX_ROWS:10000}
     history-keep: ${LISTING_GUARD_WORKSPACE_HISTORY_KEEP:20}
+    history-keep-days: ${LISTING_GUARD_WORKSPACE_HISTORY_KEEP_DAYS:14}
     # ADR-062, adjusted by ADR-063: a listing the background audit calls an error (an ERROR of the rules or a HIGH trademark risk), has not checked, or whose
     # trademark part did not run for a cause that may pass (a catalog being loaded, a failed rule) cannot go from draft to "ready to export" nor be exported
     # until an ADMIN opens the block with a reason. A client with no trademark set-up is not held back and its listings are said to be unchecked for trademark.

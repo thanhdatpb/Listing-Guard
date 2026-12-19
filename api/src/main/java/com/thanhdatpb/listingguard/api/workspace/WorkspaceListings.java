@@ -259,7 +259,7 @@ public class WorkspaceListings {
         });
     }
 
-    /** Keeps the newest {@code history-keep} entries of each listing. */
+    /** Keeps entries within the newest version count or the configured age window. */
     void trimHistory(UUID clientId, Collection<UUID> listingIds) {
         if (listingIds.isEmpty()) {
             return;
@@ -267,8 +267,9 @@ public class WorkspaceListings {
         List<UUID> all = new ArrayList<>(listingIds);
         for (int from = 0; from < all.size(); from += 1000) {
             jdbc.update("DELETE FROM workspace_listing_history WHERE id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY listing_id "
-                    + "ORDER BY id DESC) AS rn FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?)) ranked WHERE rn > ?)",
-                    clientId, all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new), properties.historyKeep());
+                    + "ORDER BY id DESC) AS rn, changed_at FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?)) ranked "
+                    + "WHERE rn > ? AND changed_at < now() - make_interval(days => ?))",
+                    clientId, all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new), properties.historyKeep(), properties.historyKeepDays());
         }
     }
 

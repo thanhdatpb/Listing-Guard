@@ -183,6 +183,7 @@ public class ListingIndexScreen {
         String group = "";
         Scope scope;
         List<UUID> only;
+        List<UUID> feedErrors = List.of();
     }
 
     private Loaded load(Viewer viewer, ListingIndexQuery query, int number, int size) {
@@ -216,7 +217,9 @@ public class ListingIndexScreen {
                 brandAccounts, filters.store().isEmpty() ? null : filters.store());
         loaded.scope = narrowed;
         List<UUID> needing = ListingAttention.ordered(loaded.attention);
-        List<UUID> byCause = "all".equals(filters.issue()) ? null : cause(filters.issue(), loaded.attention);
+        loaded.feedErrors = store.feedErrorIds(actor.clientId(), loaded.projectIds);
+        List<UUID> byCause = "all".equals(filters.issue()) ? null : "AMAZON_ERROR".equals(filters.issue())
+                ? loaded.feedErrors : cause(filters.issue(), loaded.attention);
         loaded.counts = store.counts(narrowed, needing, byCause);
         loaded.header = store.header(actor.clientId(), loaded.projectIds, actor.accountId());
         boolean attentionTab = "ATTENTION".equals(loaded.tab);
@@ -264,7 +267,7 @@ public class ListingIndexScreen {
         if (accountId != null && !loaded.accounts.containsKey(accountId)) {
             accountId = null;
         }
-        issue = "all".equalsIgnoreCase(issue) || cause(issue) == null ? "all" : issue.toUpperCase(Locale.ROOT);
+        issue = "all".equalsIgnoreCase(issue) || (cause(issue) == null && !"AMAZON_ERROR".equalsIgnoreCase(issue)) ? "all" : issue.toUpperCase(Locale.ROOT);
         if (kept != null && query.namesFilters()) {
             String text = "owner=" + owner + ";account=" + (accountId == null ? "" : accountId) + ";issue=" + issue;
             if (!text.equals(stored)) {
@@ -390,6 +393,7 @@ public class ListingIndexScreen {
         for (Cause cause : Cause.values()) {
             issues.add(new Option(cause.name(), messages.get("app.listings.cause." + cause.name().toLowerCase(Locale.ROOT))));
         }
+        issues.add(new Option("AMAZON_ERROR", messages.get("app.feed.filter")));
         Applied applied = loaded.filters;
         List<Option> brands = new ArrayList<>();
         brands.add(new Option("", messages.get("app.listings.brand.all")));
@@ -444,7 +448,7 @@ public class ListingIndexScreen {
         return new Row(row.id().toString(), row.sku(), row.title() == null ? "" : row.title(), row.variants(),
                 new Account(row.accountId().toString(), account == null ? row.accountName() : accountName(account), market), issue,
                 Math.max(0, items.size() - 1), status(row.status()), row.updatedAt() == null ? null : row.updatedAt().truncatedTo(ChronoUnit.SECONDS).toString(),
-                row.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, row.updatedAt()), action(row, attention), level(row.unchecked(), attention));
+                row.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, row.updatedAt()), action(row, attention), level(row.unchecked(), attention), loaded.feedErrors.contains(row.id()));
     }
 
     /** "Chưa kiểm" before anything an older result said; then "Cần sửa ngay" for a cause to fix now, "Nên xem" for any other, else "Ổn". */

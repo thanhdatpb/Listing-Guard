@@ -209,6 +209,26 @@ public class ListingIndexStore {
                         rs.getLong("watch"), rs.getLong("unchecked")), args.toArray());
     }
 
+    /** Roots with a current Amazon ERROR in their latest matched report. */
+    public List<UUID> feedErrorIds(UUID clientId, Collection<UUID> projectIds) {
+        return jdbc.queryForList("""
+                WITH latest AS (
+                  SELECT DISTINCT ON (r.listing_id) r.listing_id, r.report_id, r.matched_content_hash
+                  FROM workspace_feed_report_row r JOIN workspace_feed_report f ON f.id = r.report_id AND f.client_id = r.client_id
+                  WHERE r.client_id = ? AND r.listing_id IS NOT NULL
+                  ORDER BY r.listing_id, f.uploaded_at DESC, f.id DESC
+                )
+                SELECT DISTINCT COALESCE(parent.id, l.id) FROM latest x
+                JOIN workspace_listing l ON l.id = x.listing_id AND l.client_id = ? AND l.deleted_at IS NULL
+                JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+                LEFT JOIN workspace_listing parent ON parent.client_id = l.client_id AND parent.account_id = l.account_id
+                    AND parent.sku = l.parent_sku AND parent.deleted_at IS NULL
+                WHERE a.project_id = ANY (?) AND l.content_hash = x.matched_content_hash
+                  AND EXISTS (SELECT 1 FROM workspace_feed_report_row e WHERE e.client_id = l.client_id
+                      AND e.report_id = x.report_id AND e.listing_id = l.id AND e.severity = 'ERROR')
+                """, UUID.class, clientId, clientId, array(projectIds));
+    }
+
     /** The listings of the set of a root: itself and, for an Amazon parent, its variations. */
     public List<UUID> members(UUID clientId, UUID rootId) {
         return jdbc.queryForList("SELECT m.id FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "

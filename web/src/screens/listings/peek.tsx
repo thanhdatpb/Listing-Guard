@@ -9,6 +9,7 @@ import { levelPill } from '../../ui/level';
 import { get, post } from '../shared';
 
 type Row = ListingIndex['rows'][number];
+type AmazonItem = { sku: string; severity: string; code: string | null; message: string; field: string | null; edited: boolean; hint: string | null };
 
 const at = (id: string, rest = '') => '/listings/' + encodeURIComponent(id) + rest;
 
@@ -46,8 +47,13 @@ export function TitleEdit({ row, csrf, t, onClose, onSaved }: { row: Row; csrf: 
 }
 
 /** One listing beside the list: what it says, what the checks found on the current content and how it changed. Its page stays one press away. */
-export function Peek({ row, t, checking, onRecheck, onClose }: { row: Row; t: Translate; checking: boolean; onRecheck?: () => void; onClose: () => void }) {
+export function Peek({ row, t, csrf, checking, onRecheck, onClose }: { row: Row; t: Translate; csrf: string; checking: boolean; onRecheck?: () => void; onClose: () => void }) {
   const listing = useListing(row.id);
+  const client = useQueryClient();
+  const amazon = useQuery<AmazonItem[]>({ queryKey: ['listing', 'amazon', row.id], retry: false,
+    queryFn: ({ signal }) => get<AmazonItem[]>('/feed-reports/listings/' + encodeURIComponent(row.id), signal) });
+  const draft = useMutation({ mutationFn: () => post<object>(at(row.id, '/status'), { to: 'DRAFT', open: false, reason: '' }, csrf),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['listing'] }); void client.invalidateQueries({ queryKey: ['listings'] }); } });
   const findings = useQuery<ListingFindings>({ queryKey: ['listing', 'findings', row.id, row.id], retry: false,
     queryFn: ({ signal }) => get<ListingFindings>(at(row.id, '/findings/' + encodeURIComponent(row.id)), signal) });
   const history = useQuery<ListingHistory>({ queryKey: ['listing', 'history', row.id], retry: false,
@@ -77,6 +83,16 @@ export function Peek({ row, t, checking, onRecheck, onClose }: { row: Row; t: Tr
               <strong>{group.label}</strong><span>{finding.level} · {finding.message}</span>
               {finding.suggestion && <span className="text-ink-muted">{finding.suggestion}</span>}
             </li>))}</ul>}
+    </section>
+    <section><h3>{t('app.feed.listing.results')}</h3>
+      {amazon.error ? failed(amazon.error) : !amazon.data ? wait : amazon.data.length === 0 ? <p>{t('app.feed.listing.none')}</p>
+        : <><ul>{amazon.data.map((item, index) => <li key={index}>
+          <strong>{item.severity}{item.code && ' · ' + item.code}</strong> · {item.message}
+          {item.field && <> · {item.field}</>}{item.hint && <> · {item.hint}</>}{item.edited && <> · {t('app.feed.edited')}</>}
+        </li>)}</ul>
+        {amazon.data.some(item => item.severity === 'ERROR' && !item.edited) && <button type="button" className="btn btn-small"
+          disabled={draft.isPending} onClick={() => draft.mutate()}>{t('app.feed.draft')}</button>}
+        {draft.error && failed(draft.error)}</>}
     </section>
     <section><h3>{t('app.listings.drawer.history')}</h3>
       {history.error ? failed(history.error) : !history.data ? wait

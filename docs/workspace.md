@@ -20,7 +20,7 @@ làm **kho, template theo tài khoản và nhập dữ liệu**. **Rà nền, t�
 | **Trạng thái** | Nháp, Sẵn sàng xuất, Đã xuất, Đang bán. Listing mới nhập lấy trạng thái chọn ở bước 1 (mặc định Nháp); listing đã có giữ trạng thái cũ. |
 | **Nguồn** | Nhập từ file (`IMPORT`), nhân bản (`CLONE`), tạo mới (`NEW`) ([mục 11](#11-trình-soạn-tạo-mới-nhân-bản-adr-062)). |
 | **Customize** | Dòng của sheet Amazon Custom, nối với listing theo SKU khi đọc. Dòng chưa có listing vẫn được giữ và được báo. |
-| **Lịch sử** | N phiên bản gần nhất của mỗi listing (mặc định 20, `listing-guard.workspace.history-keep`). |
+| **Lịch sử** | Giữ bản ghi thuộc N phiên bản gần nhất (mặc định 20, `listing-guard.workspace.history-keep`) hoặc mới hơn số ngày giữ lịch sử (mặc định 14, `listing-guard.workspace.history-keep-days`, env `LISTING_GUARD_WORKSPACE_HISTORY_KEEP_DAYS`). |
 
 Kho là **nơi duy nhất** lưu text listing. API kiểm (`/api/v1/checks`...), Kiểm hàng loạt, chế độ sửa, rà định kỳ và báo cáo vẫn không lưu text listing và không đọc kho.
 
@@ -36,6 +36,7 @@ Tắt mặc định. Khi tắt: không có menu "Kho listing", mọi đường d
 | `LISTING_GUARD_WORKSPACE_IMPORT_MAX_BYTES` | `20MB` | File hoặc vùng dán lớn nhất của một lần nhập. |
 | `LISTING_GUARD_WORKSPACE_IMPORT_MAX_ROWS` | `10000` | Số dòng dữ liệu tối đa. Vượt trần thì từ chối cả file, không cắt. |
 | `LISTING_GUARD_WORKSPACE_HISTORY_KEEP` | `20` | Số phiên bản giữ cho mỗi listing. |
+| `LISTING_GUARD_WORKSPACE_HISTORY_KEEP_DAYS` | `14` | Giữ các bản mới hơn số ngày này dù vượt quá số phiên bản. |
 | `LISTING_GUARD_CONSOLE_MODE` | `classic` | `classic`: menu và trang chủ như mọi phiên bản trước. `workspace`: console bắt đầu từ kho (mục [14](#14-chế-độ-console-workspace-adr-064)); chỉ có hiệu lực khi kho bật. Đọc lúc khởi động. |
 | `LISTING_GUARD_CONSOLE_SHEET_TOOLS` | `false` ở `workspace` | `true`: giữ các công cụ Sheet (Kiểm tra hàng loạt, Sửa listing, Rà định kỳ, Lịch sử) ở chế độ `workspace`. Không đọc ở `classic`. |
 | `LISTING_GUARD_WORKSPACE_IMPORT_ROLES` | `ADMIN` ở `workspace`; `ADMIN,MEMBER` ở `classic` | Vai được nhập dữ liệu vào kho. ADMIN luôn được. |
@@ -852,7 +853,7 @@ không có script thì SKU là liên kết tới trang bộ). **Lọc và tìm k
   Có người lưu listing của bộ sau khi bạn mở và bạn đã đổi ô của nó thì **409, không ghi gì**, và trang liệt kê **mọi** ô trùng; chữ bạn gõ còn nguyên. Dòng người khác đổi mà bạn không đụng tới không bị ghi đè.
 - **Cổng**: "Chuyển cả bộ Sẵn sàng xuất" chỉ khi **mọi** listing của bộ qua cổng của ADR-062/067 (hay có lý do mở chặn còn hiệu lực, LEAD/OWNER); trang nêu từng listing bị chặn và vì sao. "Đưa cả bộ về Nháp" không qua cổng.
 - **Người phụ trách cả bộ**: chọn một người (người có quyền đổi người phụ trách của tài khoản).
-- **Lịch sử** `…/history`: các lượt lưu của bộ (lưu, đổi trạng thái, đổi người phụ trách) và, cho một lượt, khác biệt theo từng child và từng ô. Lịch sử của một listing giữ `history-keep` bản mới nhất; lượt cũ hơn nói rõ "không còn".
+- **Lịch sử** `…/history`: các lượt lưu của bộ (lưu, đổi trạng thái, đổi người phụ trách) và, cho một lượt, khác biệt theo từng child và từng ô. Lịch sử của một listing giữ các bản thuộc `history-keep` phiên bản mới nhất hoặc mới hơn `history-keep-days` ngày; lượt đã bị dọn nói rõ "không còn".
 - **Nhân bản bộ** mở luồng nhân bản có sẵn (kèm child, kế hoạch SKU, xem trước) rồi mở **thẳng trang của bộ mới**.
 
 ### 18.4 Ai làm được gì

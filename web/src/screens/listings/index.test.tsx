@@ -12,7 +12,7 @@ const row = (id: string, extra: Partial<ListingIndex['rows'][number]> = {}): Lis
   id, sku: 'SKU-' + id, title: 'Listing ' + id, variants: 3, account: { id: 'a1', name: 'Demo shop', marketplace: 'AMAZON' },
   issue: { code: 'TRADEMARK', label: 'Cần sửa ngay: Demomark', severity: 'NOW' }, moreIssues: 2,
   status: { code: 'DRAFT', label: 'Đang soạn' }, updatedAt: '2026-12-05T10:00:00Z', updatedLabel: '05/12 10:00',
-  action: { code: 'EDIT', label: 'Sửa', href: '/console/workspace/listings/' + id }, level: { code: 'FIX', label: 'Cần sửa ngay' }, ...extra,
+  action: { code: 'EDIT', label: 'Sửa', href: '/console/workspace/listings/' + id }, level: { code: 'FIX', label: 'Cần sửa ngay' }, amazonError: false, ...extra,
 });
 
 const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
@@ -37,6 +37,7 @@ function serve(answer: (url: string) => ListingIndex, extra?: (url: string, init
   fetched = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     fetched.push({ url, init });
+    if (url.startsWith('/app-api/feed-reports/listings/')) return Response.json({ data: [] });
     const special = extra?.(url, init);
     if (special) return special;
     return new Response(JSON.stringify({ data: answer(url), meta: {} }), { status: 200 });
@@ -57,6 +58,15 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+test('shows the Amazon error badge and sends the report filter', async () => {
+  serve(() => view({ rows: [row('1', { amazonError: true })],
+    filters: { ...view().filters, issues: [{ code: 'all', label: 'Mọi vấn đề' }, { code: 'AMAZON_ERROR', label: 'Amazon báo lỗi' }] } }));
+  show();
+  expect(await screen.findByText('app.feed.filter')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('app.listings.filter.issue'), { target: { value: 'AMAZON_ERROR' } });
+  await waitFor(() => expect(fetched.some(call => call.url.includes('issue=AMAZON_ERROR'))).toBe(true));
 });
 
 test('draws what the server decided: the strip, the tabs with counts, the first issue and the others', async () => {
