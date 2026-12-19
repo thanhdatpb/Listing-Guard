@@ -155,6 +155,16 @@ public class AdsSheets {
         values.put("operation",config.value(dialect,r.operation().name()));
         values.put("campaign", r.campaign());
         values.put("adGroup", r.adGroup());
+        // Old persisted maps may have treated an informational header as a writable name alias.
+        for (String field:List.of("campaign","adGroup")) {
+            Integer column=t.columns().get(field);
+            String value=values.get(field);
+            if (value!=null && !value.isEmpty() && column!=null
+                    && config.aliases().getOrDefault(field+"Info",List.of()).stream()
+                        .anyMatch(alias->alias.equalsIgnoreCase(t.headers().get(column).strip()))) {
+                throw AdsFailure.invalid("missing-column-"+field);
+            }
+        }
         if (r.operation() == Operation.UPDATE) {
             Indexed own = index.get(identity(r));
             if (own == null) { throw AdsFailure.invalid("update-id"); }

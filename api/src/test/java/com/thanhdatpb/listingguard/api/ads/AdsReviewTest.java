@@ -81,6 +81,14 @@ class AdsReviewTest {
         var report=new AdsValidator(sheets()).validate(batch(List.of(update(g,new BigDecimal("0.05"),null,null))),template(false),config().defaults(),indexed);
         assertThat(report.findings()).anyMatch(f->f.level()==Level.FIX && f.code().equals("index-parent-id"));
     }
+    @Test void oldPersistedMappingsCannotWriteNamesIntoInformationalOnlyColumns() {
+        var t=template(false);var headers=new ArrayList<>(t.headers());
+        headers.set(t.columns().get("campaign"),"Campaign Name (Informational only)");
+        var old=new Template(headers,t.columns(),t.validValues(),t.dialect());
+        refuses("missing-column-campaign",()->sheets().export(old,List.of(campaign("C")),Map.of()));
+        var report=new AdsValidator(sheets()).validate(batch(List.of(campaign("C"))),old,config().defaults(),Map.of());
+        assertThat(report.findings()).anyMatch(f->f.level()==Level.FIX && f.code().equals("missing-column-campaign"));
+    }
     @Test void everyAmbiguousAliasHasATranslatedProblemAndPolicyRemainsConfigurable() throws Exception {
         var en=new Properties();var vi=new Properties();
         try(var input=new java.io.InputStreamReader(getClass().getResourceAsStream("/messages.properties"),java.nio.charset.StandardCharsets.UTF_8)) { en.load(input); }
