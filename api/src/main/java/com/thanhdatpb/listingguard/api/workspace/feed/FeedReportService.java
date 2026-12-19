@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.workspace.feed;
 
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceProperties;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
@@ -114,6 +115,14 @@ public class FeedReportService {
     }
 
     /** The exports of the account a report can be put on, newest first: the first is the one taken when none is chosen. */
+    /** The Amazon accounts a report may be uploaded for: enabled, and the person may export them. */
+    public List<SellerAccount> uploadAccounts(WorkspaceAccess.Actor actor) {
+        return access.accounts(actor).stream()
+                .filter(a -> a.enabled() && a.marketplace() == Marketplace.AMAZON)
+                .filter(a -> access.can(actor, Operation.EXPORT, a.id(), actor.accountId()))
+                .toList();
+    }
+
     public List<ExportChoice> exports(WorkspaceAccess.Actor actor, UUID accountId, Function<Instant, String> time) {
         if (access.account(actor, accountId).isEmpty()) throw new IllegalArgumentException("Account không tồn tại");
         return jdbc.query("""
