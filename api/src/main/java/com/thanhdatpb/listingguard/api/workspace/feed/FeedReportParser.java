@@ -23,8 +23,10 @@ import java.util.Set;
 public final class FeedReportParser {
     public enum Layout { ROW_PER_MESSAGE, RETURNED_TEMPLATE }
     public enum Severity { ERROR, WARNING, INFO }
-    public record Row(String sku, Severity severity, String code, String message, String field) { }
-    public record Report(Layout layout, List<String> headers, List<Row> rows) { }
+    /** {@code rawLevel} is null for a recognised level; otherwise the report's own label and {@code severity} is WARNING. */
+    public record Row(String sku, Severity severity, String code, String message, String field, String rawLevel) { }
+    /** {@code fileMessages} are rows with a message and no SKU: they are about the whole file, so their {@code sku} is empty. */
+    public record Report(Layout layout, List<String> headers, List<Row> rows, List<Row> fileMessages) { }
 
     private final Map<String, Set<String>> aliases;
 
@@ -72,26 +74,31 @@ public final class FeedReportParser {
                 if (found != null) throw unknown(headers);
                 Layout layout = messageLayout ? Layout.ROW_PER_MESSAGE : Layout.RETURNED_TEMPLATE;
                 List<Row> rows = new ArrayList<>();
+                List<Row> fileMessages = new ArrayList<>();
                 for (int dataLine = line + 1; dataLine <= grid.rowCount(); dataLine++) {
                     List<String> cells = grid.row(dataLine);
                     if (cells.stream().allMatch(String::isBlank)) continue;
                     String sku = cell(cells, columns, "sku").trim();
                     String message = cell(cells, columns, "message");
                     if (sku.length() > 255) throw new IllegalArgumentException("SKU trong report quá dài");
-                    if (sku.isBlank() || message.isBlank()) {
+                    if (message.isBlank()) {
                         // A returned template can contain successful rows with no message.
-                        if (layout == Layout.RETURNED_TEMPLATE && message.isBlank()) continue;
+                        if (layout == Layout.RETURNED_TEMPLATE) continue;
                         throw unknown(headers);
                     }
                     String level = cell(cells, columns, messageLayout ? "severity" : "template_status").trim();
                     Severity severity = severity(level);
-                    if (severity == null) throw unknown(headers);
-                    rows.add(new Row(sku, severity, cap(blankToNull(cell(cells, columns, "code")), 255),
+                    (sku.isEmpty() ? fileMessages : rows).add(new Row(sku, severity == null ? Severity.WARNING : severity,
+                            cap(blankToNull(cell(cells, columns, "code")), 255),
                             message.length() > 4000 ? message.substring(0, 4000) : message,
-                            cap(blankToNull(cell(cells, columns, "field")), 255)));
-                    if (rows.size() > limits.maxRows()) throw new IllegalArgumentException("Report vượt quá giới hạn số dòng");
+                            cap(blankToNull(cell(cells, columns, "field")), 255),
+                            severity == null ? cap(level, 255) : null));
+                    if (rows.size() + fileMessages.size() > limits.maxRows()) {
+                        throw new IllegalArgumentException("Report vượt quá giới hạn số dòng");
+                    }
                 }
-                found = new Report(layout, List.copyOf(headers), List.copyOf(rows));
+                found = new Report(layout, List.copyOf(headers), List.copyOf(rows), List.copyOf(fileMessages));
+                break; // the rows under a header are data, never another header
             }
         }
         if (found == null) throw unknown(observed);
@@ -124,7 +131,7 @@ public final class FeedReportParser {
     }
 
     private static String normal(String value) {
-        return Normalizer.normalize(value.replace('\uFEFF', ' ').trim(), Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("[\\s_]+", " ");
+        return Normalizer.normalize(value.replace('\uFEFF', ' ').trim(), Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", " ");
     }
 
     private static String blankToNull(String value) { return value.isBlank() ? null : value; }

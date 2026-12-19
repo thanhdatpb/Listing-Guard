@@ -1,9 +1,12 @@
 package com.thanhdatpb.listingguard.api.app.api;
 
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.console.ConsoleDates;
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.feed.FeedReportService;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
@@ -37,7 +40,11 @@ class AppApiFeedReportController {
     private final ObjectProvider<FeedReportService> reports;
     private final ObjectProvider<WorkspaceAccess> access;
 
-    AppApiFeedReportController(AppApiSupport support, ObjectProvider<FeedReportService> reports, ObjectProvider<WorkspaceAccess> access) {
+    private final ConsoleMessages messages;
+
+    AppApiFeedReportController(AppApiSupport support, ObjectProvider<FeedReportService> reports, ObjectProvider<WorkspaceAccess> access,
+                               ConsoleMessages messages) {
+        this.messages = messages;
         this.support = support;
         this.reports = reports;
         this.access = access;
@@ -62,9 +69,25 @@ class AppApiFeedReportController {
         try {
             return support.ok(service.upload(support.viewer(user, request).actor(), account, file.getOriginalFilename(), file.getBytes(),
                     encoding == null || encoding.isBlank() ? null : TextEncoding.parse(encoding).orElseThrow(() -> new IllegalArgumentException("Encoding không hỗ trợ"))), request);
+        } catch (WorkspaceException e) {
+            if ("forbidden".equals(e.code())) {
+                throw support.forbidden("Không có quyền tải report cho tài khoản này");
+            }
+            throw e;
         } catch (IllegalArgumentException | SheetRejected e) {
             throw new ErrorResponseException(HttpStatus.UNPROCESSABLE_ENTITY,
                     Problems.of(HttpStatus.UNPROCESSABLE_ENTITY, "feed-report-unreadable", e.getMessage()), null);
+        }
+    }
+
+    @GetMapping(path = "/history", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<List<FeedReportService.Summary>>> history(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                           @RequestParam UUID account) {
+        try {
+            return support.ok(service().history(support.viewer(user, request).actor(), account,
+                    at -> ConsoleDates.dateTime(messages, at)), request);
+        } catch (IllegalArgumentException e) {
+            throw support.missing();
         }
     }
 

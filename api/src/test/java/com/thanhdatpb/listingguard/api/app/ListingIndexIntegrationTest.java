@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.app;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,8 +23,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.request.RequestContextHolder;
 
 /**
@@ -63,6 +66,7 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM workspace_feed_report WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_listing WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_template WHERE client_id = ?", CLIENT);
@@ -103,6 +107,73 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
             }
         }
         return -1;
+    }
+
+    /** A synthetic report: errors on the parent and its variation, a file-level line and a level nobody knows. */
+    private static final String REPORT = "Seller SKU\tSeverity\tError Code\tError Message\tField\n"
+            + "T-001\tERROR\tE-1\tInvented error\tTitle\n"
+            + "T-002\tERROR\tE-2\tInvented error of a variation\tTitle\n"
+            + "\tSEVERE-DEMO\tE-9\tInvented file problem\t\n";
+
+    private ResultActions upload(String who) throws Exception {
+        var session = new MockHttpSession();
+        String token = body(mvc.perform(get("/app-api/nav").session(session).with(signedIn(user(who)))).andReturn()).path("csrfToken").asText();
+        RequestContextHolder.resetRequestAttributes();
+        return mvc.perform(multipart("/app-api/feed-reports").file(new MockMultipartFile("file", "synthetic.txt", "text/plain",
+                        REPORT.getBytes(StandardCharsets.UTF_8))).param("account", SHOP_ONE.toString()).session(session)
+                .with(signedIn(user(who))).header("X-XSRF-TOKEN", token));
+    }
+
+    private JsonNode feed(String path) throws Exception {
+        RequestContextHolder.resetRequestAttributes();
+        return body(mvc.perform(get("/app-api/feed-reports" + path).with(signedIn(user("lead")))).andExpect(status().isOk()).andReturn()).path("data");
+    }
+
+    @Test
+    void theAmazonErrorFilterShowsASetOnceUntilItsListingsAreEdited() throws Exception {
+        upload("lead").andExpect(status().isOk());
+        String filtered = "?owner=all&tab=ALL&issue=AMAZON_ERROR";
+        assertThat(skus(list(user("lead"), filtered))).as("the parent and its variation both have an error").containsExactly("T-001");
+
+        jdbc.update("UPDATE workspace_listing SET content_hash = repeat('d', 64) WHERE id = ?", listingId(1));
+        assertThat(skus(list(user("lead"), filtered))).as("the variation is still as reported").containsExactly("T-001");
+        jdbc.update("UPDATE workspace_listing SET content_hash = repeat('e', 64) WHERE id = ?", listingId(2));
+        assertThat(skus(list(user("lead"), filtered))).isEmpty();
+    }
+
+    @Test
+    void thePastUploadsOfAnAccountHaveCountsOnlyAndAStoredResultOpensAgain() throws Exception {
+        upload("lead").andExpect(status().isOk());
+        upload("lead").andExpect(status().isOk());
+
+        JsonNode past = feed("/history?account=" + SHOP_ONE);
+        assertThat(past.size()).isEqualTo(2);
+        assertThat(past.get(0).path("id").asLong()).as("newest first").isGreaterThan(past.get(1).path("id").asLong());
+        assertThat(past.get(0).path("rows").asInt()).isEqualTo(3);
+        assertThat(past.get(0).path("errors").asInt()).isEqualTo(2);
+        assertThat(past.get(0).path("warnings").asInt()).isEqualTo(1);
+        assertThat(past.get(0).path("matched").asInt()).isEqualTo(2);
+        assertThat(past.get(0).path("unmatched").asInt()).isZero();
+        assertThat(past.get(0).path("unknownLevels").asInt()).isEqualTo(1);
+        assertThat(past.get(0).path("fileMessages").asInt()).isEqualTo(1);
+        assertThat(past.toString()).doesNotContain("T-001", "Invented");
+        assertThat(feed("/history?account=" + SHOP_TWO).size()).isZero();
+
+        JsonNode stored = feed("/" + past.get(1).path("id").asLong());
+        assertThat(stored.path("matched").asInt()).isEqualTo(2);
+        assertThat(stored.path("unknownSkus").size()).isZero();
+        assertThat(stored.path("fileMessages").size()).isEqualTo(1);
+        assertThat(stored.path("fileMessages").get(0).path("severity").asText()).isEqualTo("WARNING");
+        assertThat(stored.path("fileMessages").get(0).path("rawLevel").asText()).isEqualTo("SEVERE-DEMO");
+
+        RequestContextHolder.resetRequestAttributes();
+        mvc.perform(get("/app-api/feed-reports/history?account=" + OTHER_SHOP).with(signedIn(user("seller")))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aPersonWithoutTheExportPermissionIsRefusedWith403AndNothingIsStored() throws Exception {
+        upload("reviewer").andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_feed_report WHERE client_id = ?", Long.class, CLIENT)).isZero();
     }
 
     @Test

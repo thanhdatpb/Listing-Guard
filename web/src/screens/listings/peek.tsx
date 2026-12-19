@@ -9,7 +9,7 @@ import { levelPill } from '../../ui/level';
 import { get, post } from '../shared';
 
 type Row = ListingIndex['rows'][number];
-type AmazonItem = { sku: string; severity: string; code: string | null; message: string; field: string | null; edited: boolean; hint: string | null };
+type AmazonItem = { sku: string; severity: string; code: string | null; message: string; field: string | null; edited: boolean; hint: string | null; rawLevel: string | null };
 
 const at = (id: string, rest = '') => '/listings/' + encodeURIComponent(id) + rest;
 
@@ -87,7 +87,7 @@ export function Peek({ row, t, csrf, checking, onRecheck, onClose }: { row: Row;
     <section><h3>{t('app.feed.listing.results')}</h3>
       {amazon.error ? failed(amazon.error) : !amazon.data ? wait : amazon.data.length === 0 ? <p>{t('app.feed.listing.none')}</p>
         : <><ul>{amazon.data.map((item, index) => <li key={index}>
-          <strong>{item.severity}{item.code && ' · ' + item.code}</strong> · {item.message}
+          <strong>{item.severity}{item.code && ' · ' + item.code}</strong>{item.rawLevel && <> ({t('app.feed.unknown.level')}: {item.rawLevel})</>} · {item.message}
           {item.field && <> · {item.field}</>}{item.hint && <> · {item.hint}</>}{item.edited && <> · {t('app.feed.edited')}</>}
         </li>)}</ul>
         {amazon.data.some(item => item.severity === 'ERROR' && !item.edited) && <button type="button" className="btn btn-small"
