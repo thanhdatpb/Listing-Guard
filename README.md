@@ -97,4 +97,4 @@ See the [detailed status and project guide](docs/overview.md) for implemented be
 - [Third-party notices](THIRD-PARTY-NOTICES.md)
 - [Release notes](docs/releases/v0.11.0.md)
 
-Sponsored Products local bulksheets (backend, off by default): administrators can plan, validate and export SP campaigns for manual upload, then attach the downloaded errors. No Ads API or performance import. See [SP module](docs/ads-sp.md) and [ADR-097](docs/adr/ADR-097-sponsored-products-bulksheets.md).
+Sponsored Products local bulksheets (screen "Quảng cáo", off by default): project leads and sellers plan, check and export SP campaigns for manual upload, then attach the downloaded errors. No Ads API or performance import. See [SP module](docs/ads-sp.md), [ADR-097](docs/adr/ADR-097-sponsored-products-bulksheets.md) and [ADR-100](docs/adr/ADR-100-ads-screen-roles-suggested-bids.md).

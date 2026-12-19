@@ -6,7 +6,7 @@ Chưa có kịch bản nào được xác minh với file thật của Amazon: "
 ## 0. Chuẩn bị
 
 1. Làm theo [docs/demo.md](../demo.md): sao chép `deploy/env.demo-local.example` thành `.env.demo`, chạy `scripts/demo-local.ps1`.
-2. Kịch bản 8 cần thêm dòng `LISTING_GUARD_ADS_SP_ENABLED=true` vào `.env.demo` (chỉ trên máy thử), rồi chạy
+2. Kịch bản 8 cần thêm dòng `LISTING_GUARD_ADS_SP_ENABLED=true` (và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true`) vào `.env.demo` (chỉ trên máy thử), rồi chạy
    `docker compose --env-file .env.demo up -d --build api`.
 3. Đăng nhập bằng tài khoản quản trị demo. Trong project dùng để thử, gán cho mình vai trò Lead; mời thêm một người (email giả) làm Reviewer.
 4. Trong **Cài đặt**, tạo hai tài khoản bán Amazon thuộc project đó: **UAT Amazon A** và **UAT Amazon B**, định dạng xuất Excel.
@@ -17,6 +17,7 @@ Chưa có kịch bản nào được xác minh với file thật của Amazon: "
 | `docs/uat/fixtures/listing-import.xlsx` | 1–5, 7 | Template có `Delete` trong danh sách của cột `update_delete`; SKU `DEMO-1`, `DEMO-2`, `DEMO-3`, `DEMO-P`, `DEMO-P-S`, `DEMO-P-L` |
 | `docs/uat/fixtures/listing-import-no-delete.xlsx` | 7 | Template không có `Delete`; SKU `NODEL-1` |
 | `docs/uat/fixtures/ads-sp-template.xlsx` | 8 | Template Sponsored Products giả |
+| `docs/uat/fixtures/ads-sp-suggested-bids.csv` | 8 | Bid gợi ý giả |
 | `api/src/test/resources/feed-reports/*.txt` | 5–6 | Processing Report giả |
 
 Mức rủi ro trên màn hình chỉ có: **Cần sửa ngay**, **Nên xem**, **Ổn**, và **Chưa kiểm**.
@@ -89,40 +90,25 @@ Các file này ở `api/src/test/resources/feed-reports/`.
 | Chọn listing của cả A và B | Bị từ chối, yêu cầu chọn một tài khoản. |
 | Đăng nhập người không có quyền xuất tài khoản A | Bị từ chối. |
 
-## 8. File hàng loạt Sponsored Products (bật `LISTING_GUARD_ADS_SP_ENABLED=true`)
+## 8. Quảng cáo Sponsored Products (bật `LISTING_GUARD_ADS_SP_ENABLED=true`)
 
-Phần này chưa có màn hình ([docs/ads-sp.md](../ads-sp.md)). Đăng nhập tài khoản ADMIN, mở `/app/listings`, lọc **UAT Amazon A** và chép giá trị
-`account=` trên thanh địa chỉ. Mở DevTools → Console, thay `ID_TAI_KHOAN` rồi chạy:
+Cần thêm `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true` trong `.env.demo` để từ khóa được kiểm (không có thì từ khóa ghi **Cần sửa
+ngay** vì chưa kiểm được). Hướng dẫn từng bước: [docs/ads-sp.md](../ads-sp.md#hướng-dẫn-cho-người-mới). Mở menu **Quảng cáo**,
+chọn **UAT Amazon A**. Không file nào được gửi tới Amazon.
 
-```js
-var me = (await (await fetch('/app-api/me')).json()).data;
-var base = '/app-api/ads/accounts/ID_TAI_KHOAN';
-var call = (path, options = {}) => fetch(base + path, { ...options, headers: { 'X-XSRF-TOKEN': me.csrf.token, ...options.headers } });
-var picker = Object.assign(document.createElement('input'), { type: 'file', accept: '.xlsx' });
-picker.onchange = async () => {
-  const form = new FormData();
-  form.append('file', picker.files[0]);
-  form.append('sheet', 'Sponsored Products');
-  const answer = await call('/templates', { method: 'POST', body: form });
-  console.log(answer.status, await answer.json());
-};
-document.body.prepend(picker);
-```
-
-Bấm ô chọn file ở đầu trang, chọn `ads-sp-template.xlsx`. Khi Console in `200`, chạy tiếp:
-
-```js
-var day = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-var plan = { name: 'UAT plan', marketplace: 'US', rows: [{ id: crypto.randomUUID(), entity: 'CAMPAIGN', operation: 'CREATE',
-  campaign: 'UAT campaign', budget: 2, startDate: day, targeting: 'MANUAL', biddingStrategy: 'Synthetic Fixed', state: 'PAUSED' }] };
-var saved = (await (await call('/batches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan) })).json()).data;
-console.log((await (await call(`/batches/${saved.id}/validate`, { method: 'POST' })).json()).data.findings);
-var file = await call(`/batches/${saved.id}/export?version=1`, { method: 'POST' });
-console.log(file.status);
-Object.assign(document.createElement('a'), { href: URL.createObjectURL(await file.blob()), download: 'ads-sp.xlsx' }).click();
-```
-
-**Mong đợi:** phần kiểm chỉ có mức xem lại (tên campaign không theo mẫu đặt tên), không có mức chặn; `file.status` là `200`; `ads-sp.xlsx` có một
-dòng campaign, không có macro hay công thức. Tài khoản không phải ADMIN không tạo được batch. Không file nào được gửi tới Amazon.
+| Bước | Mong đợi |
+| --- | --- |
+| Lead: tab **Mẫu & chỉ mục**, chọn `ads-sp-template.xlsx`, trang tính `Sponsored Products`, dòng tiêu đề 1 | Bảng cột hiện cách đọc; không hỏi thêm giá trị. **Lưu mẫu** báo đã lưu. |
+| Tải `ads-sp-suggested-bids.csv` ở **Bid gợi ý** | Báo đã lưu 2 từ khóa và ngày tải. |
+| **Tạo đợt mới**: một chiến dịch `UAT campaign` (ngân sách 2, ngày bắt đầu sau hôm nay, MANUAL, `Synthetic Fixed`, Tạm dừng), một nhóm `UAT group` (bid 0.11) | Dòng được thêm; chưa bấm kiểm thì **Xuất file** bị mờ. |
+| Dán ba dòng `uat synthetic mug⇥Exact`, `uat synthetic cup⇥Exact`, `uat synthetic jug⇥Exact` (⇥ là phím tab) vào nhóm đó | Thêm ba từ khóa. |
+| Mức **Gợi ý**, **Điền bid theo gợi ý** | Bid `0.46`, `0.25`, `0.11`; báo đã điền 2, còn 1 chưa có gợi ý. |
+| **Lưu và kiểm** | Không có **Cần sửa ngay**. **Nên xem** có tên chưa theo mẫu và một "chưa có bid gợi ý". |
+| Mở "Chọn SKU từ listing", tìm `DEMO-1` | Listing chưa LIVE: không có nút Thêm, ghi "SKU này chưa LIVE trên sàn" (hoặc chưa kiểm). |
+| **Xuất file** | Tải `ads-sp.xlsx`; đợt ghi **Đã xuất**, mọi ô bị khóa. |
+| **Tạo đợt mới từ đợt này** | Bản nháp mới cùng các dòng, sửa được. |
+| Đăng nhập Reviewer, mở đợt đã xuất | Xem được; không có nút tạo, lưu, xuất. |
+| Đăng nhập Seller (mời thêm một email giả) | Không thấy đợt của người khác; tạo được đợt của mình; không đổi được mẫu và quy tắc. |
+| Lead giao đợt đã xuất cho Seller đó | Seller thấy đợt. |
 
 Tắt cờ sau khi thử.

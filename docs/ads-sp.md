@@ -1,17 +1,83 @@
-# Sponsored Products bulk files — backend Phase 1
+# Sponsored Products bulk files
 
-Disabled by default. No Ads credentials or network client is needed. [ADR-097](adr/ADR-097-sponsored-products-bulksheets.md)
-records the assumptions and unverified formats. The [flow diagram](images/ads-sp-flow.md) shows the local boundaries. The account must be an enabled Amazon workspace seller account.
+Disabled by default. No Ads credentials or network client is needed: the module writes a file that a person uploads in the
+Ads console. [ADR-097](adr/ADR-097-sponsored-products-bulksheets.md) records the plan and file formats and what is unverified;
+[ADR-100](adr/ADR-100-ads-screen-roles-suggested-bids.md) records the screen, the roles and the suggested bids. The
+[flow diagram](images/ads-sp-flow.md) shows the local boundaries. The account must be an enabled Amazon workspace seller account.
 
-Enable `listing-guard.ads.sp.enabled=true` with the existing workspace, Console, app nav, projects and Console workspace mode.
-Keywords also need `listing-guard.phrase-screening.enabled=true` and the existing trademark plan/quota. Session authentication,
-CSRF and current database roles are identical to other `/app-api` operations. `ads-export` defaults to ADMIN only.
-All routes below start with `/app-api/ads/accounts/{account}` and return the standard `AppResponse` envelope, except XLSX export
-and RFC 7807 failures. Account policy/template writes require ADMIN; batch writes, screening and export require `ads-export`.
+Enable `LISTING_GUARD_ADS_SP_ENABLED=true` (`listing-guard.ads.sp.enabled`) with the existing workspace, Console, app nav,
+projects and Console workspace mode. Only then does the menu show **Quảng cáo** (`/app/ads`). Keywords also need
+`listing-guard.phrase-screening.enabled=true` and the existing trademark plan and quota: without them a keyword is
+"Cần sửa ngay" and the file cannot be exported.
+
+## Hướng dẫn cho người mới
+
+Mở **Quảng cáo** trên menu, chọn tài khoản Amazon. Trang có ba tab: **Đợt quảng cáo**, **Mẫu & chỉ mục**, **Quy tắc**.
+
+### Trước lần đầu (trưởng dự án hoặc ADMIN)
+
+1. Tab **Mẫu & chỉ mục** > **Mẫu và chỉ mục thực thể**: chọn mẫu Sponsored Products (XLSX) tải từ Ads console.
+2. Chọn đúng **Trang tính** và **Dòng tiêu đề** (nhìn các dòng đầu hiện ra). Xem bảng **Cột trong tệp / Được hiểu là**: cột ghi
+   "Không dùng" sẽ để trống trong tệp xuất.
+3. Nếu trang hỏi "các giá trị cho phép" (kiểu khớp, chiến lược giá thầu), gõ đúng các giá trị Ads console dùng, cách nhau bằng dấu phẩy.
+4. Muốn **Cập nhật** quảng cáo đang chạy: tải tệp hiện có từ Ads console, đánh dấu "Tệp này tải từ Ads console…". Tệp đó trở thành
+   mẫu mới và chỉ mục thực thể mới. Số liệu chi tiêu trong tệp không được lưu.
+5. Bấm **Lưu mẫu**.
+6. (Không bắt buộc) **Bid gợi ý**: tải tệp XLSX hoặc CSV làm tay, có cột `Keyword`, `Low`, `Suggested`, `High`, thêm `Match Type`
+   nếu có; số dùng dấu chấm (0.45). Tệp mới thay tệp cũ. Định dạng này chưa được xác minh với tệp nào của Amazon.
+7. Tab **Quy tắc**: xem giới hạn ngân sách và bid, mẫu đặt tên, mức của từ khóa trùng tên thương hiệu, mức bid gợi ý mặc định.
+
+### Lập một đợt
+
+1. Tab **Đợt quảng cáo** > **Tạo đợt mới**. Đặt **Tên đợt**, chọn **Thị trường**.
+2. **Chiến dịch**: bấm **Thêm chiến dịch**, hoặc mở "Tạo tên chiến dịch theo mẫu". Điền ngân sách ngày, ngày bắt đầu, nhắm mục tiêu
+   (MANUAL nếu có từ khóa, AUTO nếu không), chiến lược giá thầu, trạng thái.
+3. **Nhóm quảng cáo**: thêm nhóm, chọn đúng tên chiến dịch, điền bid mặc định.
+4. **Quảng cáo sản phẩm**: mở "Chọn SKU từ listing", chọn chiến dịch và nhóm, tìm SKU. Mỗi SKU có mức và tình trạng trên sàn.
+   Không thêm được thì trang ghi lý do: chưa LIVE, chưa kiểm, còn mục Cần sửa ngay, là biến thể cha, hoặc thuộc tài khoản khác.
+5. **Từ khóa**: mở "Dán từ khóa từ bảng tính". Chép từ bảng tính ba cột: từ khóa, kiểu khớp, bid; dán vào, bấm **Thêm các từ khóa này**.
+6. (Không bắt buộc) Chọn mức Thấp / Gợi ý / Cao, bấm **Điền bid theo gợi ý**. Từ khóa không có gợi ý giữ bid đang có, hoặc lấy bid
+   mặc định của nhóm, và khi kiểm sẽ ghi **Nên xem** "chưa có bid gợi ý". Hệ thống không tự đặt bid.
+7. Bấm **Lưu và kiểm**. Bảng kết quả chia **Cần sửa ngay**, **Nên xem**, **Ổn**; bấm tên dòng để đến chỗ cần sửa.
+8. Khi không còn **Cần sửa ngay**, bấm **Xuất file**. Đợt chuyển sang chỉ xem. Muốn làm tiếp: **Tạo đợt mới từ đợt này**.
+9. Đăng tệp bằng tay lên Ads console.
+10. Ads console trả tệp kết quả: mở lại đợt > **Kết quả** > chọn tệp, **Tải tệp kết quả lên**. Lỗi khớp được hiện ngay dưới dòng;
+    lỗi không khớp hoặc khớp nhiều dòng được liệt kê riêng.
+
+Với đợt **Cập nhật**: đổi **Thao tác** của dòng sang "Cập nhật", gõ đúng tên như trong tệp đã tải, chỉ đổi bid, ngân sách hoặc
+trạng thái (Tạm dừng, Lưu trữ). Không có xóa.
+
+## Who may do what
+
+The account's policy setting **role mapping** (`roleMapping`, per account) is `PROJECT_ROLES` by default. A role is the one in the
+account's project; a client OWNER counts as lead. This mapping is provisional until the company confirms it. There is no approval step.
+
+| Who | Template, index, suggested bids, rules | Batches |
+| --- | --- | --- |
+| ADMIN | yes | all; assigns |
+| Lead | yes | all; assigns to a seller of the project |
+| Seller | no | creates; sees, edits, checks and exports only the ones they made or were given |
+| Reviewer | no | reads all |
+
+With `ADMIN_ONLY`, or without projects, only ADMIN writes; others who see the account read. A policy saved before ADR-100 (with
+`exportRoles`) is read as `PROJECT_ROLES`; choose `ADMIN_ONLY` to keep it to ADMIN.
+
+## Routes
+
+Session authentication, CSRF and current database roles are identical to other `/app-api` operations. `GET /app-api/ads/accounts`
+lists the accounts. The routes below start with `/app-api/ads/accounts/{account}` and return the standard `AppResponse` envelope,
+except XLSX export and RFC 7807 failures.
 
 | Method | Suffix | Input / result |
 | --- | --- | --- |
-| GET / PUT | `/policy` | Read / replace `AdsModels.Policy`: naming pattern, maximum campaigns/file, brand finding level, marketplace currency/budget/bid bounds, client roles allowed to export |
+| GET | `/setup` | Policy, the person's rights, template summary, index size, suggested-bid summary, sellers to assign (leads) |
+| GET / PUT | `/policy` | Read / replace `AdsModels.Policy`: naming pattern, maximum campaigns/file, brand finding level, marketplace currency/budget/bid bounds, role mapping, default bid level |
+| POST | `/preview` | Multipart XLSX `file`, `sheet`, `headerRow` → sheets, first rows, how columns are read; stores nothing |
+| POST | `/suggested-bids` | Multipart XLSX or CSV `file` → replaces the account's suggested bids |
+| POST | `/suggested-bids/fill` | `{marketplace, level, rows}` → rows with suggested bids, clamped and rounded to 0.01; saves nothing |
+| GET | `/skus` | `q`, `page` → SKUs of the account with level, live state and why one cannot be advertised |
+| POST | `/batches/{batch}/copy` | `{name}` → new draft with the same rows |
+| PUT | `/batches/{batch}/assignee` | `{assignee}` (a seller of the project, or null); leads and ADMIN |
 | POST | `/names` | Token-value JSON object → proposed name; does not save anything |
 | POST | `/templates` | Multipart `file`, `sheet`, `headerRow` (1-based, default 1), `index` (default false), optional JSON part `validValues` → immutable template ID/map and index count |
 | GET / POST | `/batches` | Summaries (newest 200) / `Draft` JSON → saved batch |
@@ -21,21 +87,12 @@ and RFC 7807 failures. Account policy/template writes require ADMIN; batch write
 | POST | `/batches/{batch}/results` | Multipart XLSX `file`, `sheet`, `headerRow` → matched/ambiguous/unmatched error rows |
 | GET | `/batches/{batch}/results/{result}` | Read an attached result, scoped to that batch/account |
 
-Workflow:
-
-1. An ADMIN uploads a blank template or downloaded bulk file. Set `index=true` only for a downloaded file containing real IDs.
-   This atomically replaces the account index after the whole file parses successfully. The template keeps headers/lists only.
-2. For absent dropdown definitions, supply the confirmed values, for example a synthetic list
-   `{"matchType":["Exact"],"biddingStrategy":["Synthetic Fixed"]}`. Never infer real values from this example.
-3. Create a draft with account marketplace code (US is the configured default marketplace, currency USD), name and rows.
-   Row entity is CAMPAIGN/AD_GROUP/PRODUCT_AD/KEYWORD; operation CREATE/UPDATE; state ENABLED/PAUSED/ARCHIVED.
-   A campaign Create needs budget, start date, targeting AUTO/MANUAL and a template-valid bidding strategy. Ad groups need
-   default bid; positive keywords need bid and a template-valid match type. Negative keywords use `negative=true`.
-   Product ads need a SKU passing the existing listing gate in this account. Campaign/group references are case sensitive.
-4. Inspect all findings; FIX blocks, WATCH advises. Export checks again, including keyword marks and configured marketplace limits.
-   Updates resolve IDs from the imported index and write only bid/budget/state changes, alongside identity columns.
-5. Upload the file by hand in Ads console. Upload the downloaded XLSX results here to attach errors. Import a new entity index
-   before planning later updates. Exported plans are immutable; this module never sends them to Amazon.
+Plan rules: row entity is CAMPAIGN/AD_GROUP/PRODUCT_AD/KEYWORD; operation CREATE/UPDATE; state ENABLED/PAUSED/ARCHIVED.
+A campaign Create needs budget, start date, targeting AUTO/MANUAL and a template-valid bidding strategy. Ad groups need a
+default bid; positive keywords need a bid and a template-valid match type. Negative keywords use `negative=true`. A product ad
+needs a SKU of this account that is live on the marketplace (not a variation parent, not discontinued) and whose current check
+has nothing to fix now. Campaign and ad group references are case sensitive. Export checks everything again. Updates resolve
+IDs from the imported index and write only bid, budget and state. Exported batches cannot change.
 
 Configuration lives in `api/src/main/resources/ads/`: aliases, dialect labels and initial policy. Account policy overrides the initial
 policy as a whole; preserve desired marketplace entries when replacing it. No non-US fallback exists. The naming example is provisional:
@@ -46,15 +103,17 @@ Uploads use the workspace's byte, row, column and zip bounds and require XLSX. S
 limits. JSON bodies retain the normal API body bound. No bulk file is partially imported or truncated. A template version is pinned to each
 batch; replacing a template affects new batches. Result messages are limited to 2,000 characters and codes to 200.
 
-The synthetic test suite covers both layouts, index projection, update restrictions, limits, account isolation, permission defaults,
-export state, clean-workbook output and error attachment. Use a scoped run:
+The synthetic test suite covers both layouts, index projection, update restrictions, limits, account isolation, the roles,
+suggested bids, export state, clean-workbook output and error attachment. Use a scoped run:
 
 ```sh
 ./mvnw -B -pl api -am -Dskip.web=true '-Dtest=Ads*Test' -Dsurefire.failIfNoSpecifiedTests=false test
+(cd web && npx vitest run src/screens/ads)
 ```
 
 Before production use: obtain a real template and results file, confirm all exported labels/date conventions in the Ads console,
-and resolve ad types, naming ownership, new-SKU bid source, brand keyword policy and export roles. Phase 2 is intentionally absent.
+and resolve ad types, naming ownership, the suggested-bid file format, brand keyword policy and the role mapping. Sponsored
+Brands, Sponsored Display, performance reports and bid optimisation are not part of this module.
 
 ## Review corrections after PR #300
 
