@@ -1796,6 +1796,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/feed-reports/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/false-positives": {
         parameters: {
             query?: never;
@@ -2919,6 +2935,7 @@ export interface components {
             field: string;
             edited: boolean;
             hint: string;
+            rawLevel: string;
         };
         Result: {
             /** Format: int64 */
@@ -2934,10 +2951,13 @@ export interface components {
             matched: number;
             /** Format: int32 */
             unmatched: number;
+            /** Format: int32 */
+            unknownLevels: number;
             listings: {
                 [key: string]: components["schemas"]["Item"][];
             };
             unknownSkus: components["schemas"]["Item"][];
+            fileMessages: components["schemas"]["Item"][];
         };
         ExportSetChoice: {
             members: string[];
@@ -4556,6 +4576,31 @@ export interface components {
         AppResponseListItem: {
             data: components["schemas"]["Item"][];
             meta: components["schemas"]["Meta"];
+        };
+        AppResponseListSummary: {
+            data: components["schemas"]["Summary"][];
+            meta: components["schemas"]["Meta"];
+        };
+        Summary: {
+            /** Format: int64 */
+            id: number;
+            fileName: string;
+            uploadedAt: string;
+            layout: string;
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            /** Format: int32 */
+            matched: number;
+            /** Format: int32 */
+            unmatched: number;
+            /** Format: int32 */
+            unknownLevels: number;
+            /** Format: int32 */
+            fileMessages: number;
         };
         AppResponseFalsePositiveReview: {
             data: components["schemas"]["FalsePositiveReview"];
@@ -8152,6 +8197,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListItem"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query: {
+                account: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListSummary"];
                 };
             };
         };

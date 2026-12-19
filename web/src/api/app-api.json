@@ -4259,6 +4259,33 @@
         }
       }
     },
+    "/app-api/feed-reports/history" : {
+      "get" : {
+        "tags" : [ "app-api-feed-report-controller" ],
+        "operationId" : "history",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/false-positives" : {
       "get" : {
         "tags" : [ "app-api-false-positives-controller" ],
@@ -7247,6 +7274,9 @@
           },
           "hint" : {
             "type" : "string"
+          },
+          "rawLevel" : {
+            "type" : "string"
           }
         }
       },
@@ -7280,6 +7310,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "unknownLevels" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "listings" : {
             "type" : "object",
             "additionalProperties" : {
@@ -7290,6 +7324,12 @@
             }
           },
           "unknownSkus" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
+            }
+          },
+          "fileMessages" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Item"
@@ -12056,6 +12096,66 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AppResponseListSummary" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Summary"
+            }
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Summary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "uploadedAt" : {
+            "type" : "string"
+          },
+          "layout" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warnings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "matched" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unmatched" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unknownLevels" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fileMessages" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

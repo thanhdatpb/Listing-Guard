@@ -30,3 +30,15 @@ sheet.append(["SKU", "Title", "Processing Status", "Message", "Code", "Field"])
 sheet.append(["DEMO-1", "Invented listing", "ERROR", "Invented issue", "E-1", "Title"])
 sheet.append(["DEMO-2", "Invented listing", "SUCCESS", "", "", ""])
 book.save(root / "returned-template.xlsx")
+
+# Hyphenated header names, a summary above the header (and a data row whose cells read like header names),
+# a message without a SKU, and a level nobody knows.
+(root / "hyphen-headers.txt").write_text(
+    "seller-sku\terror-code\terror-type\terror-message\nDEMO-1\tE-1\tError\tInvented error\n", encoding="utf-8")
+(root / "preamble.txt").write_text(
+    "Feed Processing Summary:\t\t\t\n\tNumber of records processed\t\t2\n\tNumber of records successful\t\t1\n\t\t\t\n"
+    "original-record-number\tsku\terror-code\terror-type\terror-message\n"
+    "1\tDEMO-1\tE-1\tError\tInvented error\n2\tsku\tE-2\tWarning\tmessage\n", encoding="utf-8")
+(root / "blank-sku.txt").write_text(header +
+    "\tERROR\tE-9\tInvented file problem\t\nDEMO-1\tERROR\tE-1\tInvented error\tTitle\n", encoding="utf-8")
+(root / "unknown-severity.txt").write_text(header + "DEMO-1\tSEVERE-DEMO\tE-1\tInvented message\tTitle\n", encoding="utf-8")

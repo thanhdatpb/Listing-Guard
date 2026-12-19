@@ -216,9 +216,12 @@ class WorkspaceRulesTest {
         String pictures = Files.readString(Path.of("src/main/resources/db/migration/V79__workspace_listing_assets.sql"), StandardCharsets.UTF_8);
         assertThat(pictures).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String ads = Files.readString(Path.of("src/main/resources/db/migration/V93__ads_sp_bulksheet.sql"), StandardCharsets.UTF_8);
-        String feed = Files.readString(Path.of("src/main/resources/db/migration/V92__workspace_feed_reports.sql"), StandardCharsets.UTF_8);
+        String feed = Files.readString(Path.of("src/main/resources/db/migration/V94__workspace_feed_reports.sql"), StandardCharsets.UTF_8);
         assertThat(feed).doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM").doesNotContainIgnoringCase("DROP TABLE");
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed;
+        // V95 (ADR-098) adds one nullable column to the rows of a report
+        String levels = Files.readString(Path.of("src/main/resources/db/migration/V95__workspace_feed_report_raw_level.sql"), StandardCharsets.UTF_8);
+        assertThat(levels).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

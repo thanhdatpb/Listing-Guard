@@ -1,0 +1,3 @@
+Seller SKU	Severity	Error Code	Error Message	Field
+	ERROR	E-9	Invented file problem	
+DEMO-1	ERROR	E-1	Invented error	Title

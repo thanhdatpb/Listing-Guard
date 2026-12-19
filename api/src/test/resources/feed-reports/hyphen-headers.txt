@@ -1,0 +1,2 @@
+seller-sku	error-code	error-type	error-message
+DEMO-1	E-1	Error	Invented error

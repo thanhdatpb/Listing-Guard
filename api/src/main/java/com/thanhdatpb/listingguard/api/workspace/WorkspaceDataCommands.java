@@ -820,7 +820,7 @@ public class WorkspaceDataCommands {
                 catch (IOException e) { throw new java.io.UncheckedIOException(e); }
             }, clientId);
             jdbc.query("""
-                    SELECT id, report_id, sku, severity, code, raw_message, field_name, listing_id, matched_content_hash
+                    SELECT id, report_id, sku, severity, code, raw_message, field_name, listing_id, matched_content_hash, raw_level
                     FROM workspace_feed_report_row WHERE client_id = ? ORDER BY report_id, id
                     """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
                 ObjectNode item = mapper.createObjectNode();
@@ -829,6 +829,7 @@ public class WorkspaceDataCommands {
                 item.put("sku", rs.getString("sku"));
                 item.put("severity", rs.getString("severity"));
                 item.put("code", rs.getString("code"));
+                item.put("raw_level", rs.getString("raw_level"));
                 item.put("raw_message", rs.getString("raw_message"));
                 item.put("field_name", rs.getString("field_name"));
                 item.put("listing_id", rs.getString("listing_id"));

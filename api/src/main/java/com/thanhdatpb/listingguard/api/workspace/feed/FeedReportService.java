@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.workspace.feed;
 
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceProperties;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
@@ -20,13 +21,23 @@ import java.util.Properties;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.io.IOException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.function.Function;
 
 @Component
 @ConditionalOnProperty(prefix = "listing-guard.workspace", name = "enabled", havingValue = "true")
 public class FeedReportService {
-    public record Item(String sku, String listingId, String severity, String code, String message, String field, boolean edited, String hint) { }
-    public record Result(long id, String layout, int rows, int errors, int warnings, int matched, int unmatched,
-                         Map<String, List<Item>> listings, List<Item> unknownSkus) { }
+    /** {@code rawLevel} is set only when the report's level was not a known one (the row is then WARNING). */
+    public record Item(String sku, String listingId, String severity, String code, String message, String field, boolean edited, String hint,
+                       String rawLevel) { }
+    public record Result(long id, String layout, int rows, int errors, int warnings, int matched, int unmatched, int unknownLevels,
+                         Map<String, List<Item>> listings, List<Item> unknownSkus, List<Item> fileMessages) { }
+    /** One past upload: what it was and how many, no row of it. */
+    public record Summary(long id, String fileName, String uploadedAt, String layout, int rows, int errors, int warnings, int matched,
+                          int unmatched, int unknownLevels, int fileMessages) { }
+
+    private static final int HISTORY_LIMIT = 50;
 
     private final WorkspaceAccess access;
     private final WorkspaceListings listings;
@@ -51,18 +62,25 @@ public class FeedReportService {
     @Transactional
     public Result upload(WorkspaceAccess.Actor actor, UUID accountId, String fileName, byte[] bytes, TextEncoding encoding) {
         var account = access.account(actor, accountId).orElseThrow(() -> new IllegalArgumentException("Account không tồn tại"));
-        if (account.marketplace() != Marketplace.AMAZON || !account.enabled() || !access.can(actor, Operation.EXPORT, accountId, actor.accountId())) {
-            throw new IllegalArgumentException("Không có quyền tải report cho tài khoản này");
+        if (!access.can(actor, Operation.EXPORT, accountId, actor.accountId())) {
+            throw new WorkspaceException("forbidden");
+        }
+        if (account.marketplace() != Marketplace.AMAZON || !account.enabled()) {
+            throw new IllegalArgumentException("Tài khoản không nhận Processing Report");
         }
         var report = parser.parse(bytes, properties.limits(false), encoding);
-        if (report.rows().size() > properties.importMaxRows()) {
+        List<FeedReportParser.Row> all = new ArrayList<>(report.fileMessages());
+        all.addAll(report.rows());
+        if (all.size() > properties.importMaxRows()) {
             throw new IllegalArgumentException("Report vượt quá giới hạn số dòng");
         }
         var matched = listings.existing(actor.clientId(), accountId, report.rows().stream().map(FeedReportParser.Row::sku).distinct().toList());
         int errors = 0, warnings = 0, unknown = 0;
-        for (var row : report.rows()) {
+        for (var row : all) {
             if (row.severity() == FeedReportParser.Severity.ERROR) errors++;
             if (row.severity() == FeedReportParser.Severity.WARNING) warnings++;
+        }
+        for (var row : report.rows()) {
             if (!matched.containsKey(row.sku())) unknown++;
         }
         String safeName = fileName == null ? "report" : fileName.replace('\\', '/');
@@ -75,17 +93,19 @@ public class FeedReportService {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
                     (SELECT id FROM workspace_export_log WHERE client_id = ? AND account_id = ? AND exported_at <= now()
                      ORDER BY exported_at DESC, id DESC LIMIT 1)) RETURNING id
-                """, Long.class, actor.clientId(), accountId, safeName, report.layout().name(), report.rows().size(), errors, warnings,
+                """, Long.class, actor.clientId(), accountId, safeName, report.layout().name(), all.size(), errors, warnings,
                 unknown, actor.accountId(), actor.clientId(), accountId);
         List<Object[]> insert = new ArrayList<>();
-        for (var row : report.rows()) {
-            var listing = matched.get(row.sku());
+        for (var row : all) {
+            // a file-level message has an empty SKU and never a listing
+            var listing = row.sku().isEmpty() ? null : matched.get(row.sku());
             insert.add(new Object[]{actor.clientId(), id, row.sku(), row.severity().name(), row.code(), row.message(), row.field(),
-                    listing == null ? null : listing.id(), listing == null ? null : listing.contentHash()});
+                    listing == null ? null : listing.id(), listing == null ? null : listing.contentHash(), row.rawLevel()});
         }
         jdbc.batchUpdate("""
-                INSERT INTO workspace_feed_report_row (client_id, report_id, sku, severity, code, raw_message, field_name, listing_id, matched_content_hash)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO workspace_feed_report_row (client_id, report_id, sku, severity, code, raw_message, field_name, listing_id,
+                    matched_content_hash, raw_level)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, insert);
         return result(actor, id);
     }
@@ -99,10 +119,29 @@ public class FeedReportService {
                 """, Long.class, actor.clientId(), listingId);
         if (latest.isEmpty()) return List.of();
         return jdbc.query("""
-                SELECT sku, severity, code, raw_message, field_name, matched_content_hash
+                SELECT sku, severity, code, raw_message, field_name, matched_content_hash, raw_level
                 FROM workspace_feed_report_row WHERE client_id = ? AND listing_id = ? AND report_id = ? ORDER BY id
                 """, (rs, n) -> new Item(rs.getString(1), listingId.toString(), rs.getString(2), rs.getString(3), rs.getString(4),
-                rs.getString(5), !listing.contentHash().equals(rs.getString(6)), hint(rs.getString(3))), actor.clientId(), listingId, latest.getFirst());
+                rs.getString(5), !listing.contentHash().equals(rs.getString(6)), hint(rs.getString(3)), rs.getString(7)), actor.clientId(), listingId, latest.getFirst());
+    }
+
+    /** The past uploads of an account the actor may see, newest first, with counts only. */
+    public List<Summary> history(WorkspaceAccess.Actor actor, UUID accountId, Function<Instant, String> time) {
+        if (access.account(actor, accountId).isEmpty()) throw new IllegalArgumentException("Account không tồn tại");
+        return jdbc.query("""
+                SELECT f.id, f.file_name, f.uploaded_at, f.layout, f.row_count, f.error_count, f.warning_count, f.unmatched_count,
+                       c.unknown_levels, c.file_messages
+                FROM (SELECT * FROM workspace_feed_report WHERE client_id = ? AND account_id = ? ORDER BY uploaded_at DESC, id DESC LIMIT ?) f
+                CROSS JOIN LATERAL (
+                    SELECT count(*) FILTER (WHERE r.raw_level IS NOT NULL) AS unknown_levels, count(*) FILTER (WHERE r.sku = '') AS file_messages
+                    FROM workspace_feed_report_row r WHERE r.client_id = f.client_id AND r.report_id = f.id
+                ) c
+                ORDER BY f.uploaded_at DESC, f.id DESC
+                """, (rs, n) -> {
+            Timestamp at = rs.getTimestamp(3);
+            return new Summary(rs.getLong(1), rs.getString(2), time.apply(at.toInstant()), rs.getString(4), rs.getInt(5), rs.getInt(6),
+                    rs.getInt(7), rs.getInt(5) - rs.getInt(8) - rs.getInt(10), rs.getInt(8), rs.getInt(9), rs.getInt(10));
+        }, actor.clientId(), accountId, HISTORY_LIMIT);
     }
 
     public Result result(WorkspaceAccess.Actor actor, long id) {
@@ -114,19 +153,24 @@ public class FeedReportService {
         if (access.account(actor, (UUID) h[0]).isEmpty()) throw new IllegalArgumentException("Report không tồn tại");
         Map<String, List<Item>> groups = new LinkedHashMap<>();
         List<Item> unmatched = new ArrayList<>();
+        List<Item> fileMessages = new ArrayList<>();
+        int[] unknownLevels = {0};
         jdbc.query("""
                 SELECT r.sku, r.listing_id, r.severity, r.code, r.raw_message, r.field_name,
-                       l.content_hash IS DISTINCT FROM r.matched_content_hash AS edited
+                       l.content_hash IS DISTINCT FROM r.matched_content_hash AS edited, r.raw_level
                 FROM workspace_feed_report_row r LEFT JOIN workspace_listing l ON l.id = r.listing_id AND l.client_id = r.client_id
                 WHERE r.client_id = ? AND r.report_id = ? ORDER BY r.id
                 """, rs -> {
             UUID listingId = rs.getObject(2, UUID.class);
             Item item = new Item(rs.getString(1), listingId == null ? null : listingId.toString(), rs.getString(3), rs.getString(4),
-                    rs.getString(5), rs.getString(6), rs.getBoolean(7), hint(rs.getString(4)));
-            if (listingId == null) unmatched.add(item);
+                    rs.getString(5), rs.getString(6), rs.getBoolean(7), hint(rs.getString(4)), rs.getString(8));
+            if (item.rawLevel() != null) unknownLevels[0]++;
+            if (item.sku().isEmpty()) fileMessages.add(item);
+            else if (listingId == null) unmatched.add(item);
             else groups.computeIfAbsent(listingId.toString(), ignored -> new ArrayList<>()).add(item);
         }, actor.clientId(), id);
-        return new Result(id, (String) h[1], (int) h[2], (int) h[3], (int) h[4], (int) h[2] - (int) h[5], (int) h[5], groups, unmatched);
+        return new Result(id, (String) h[1], (int) h[2], (int) h[3], (int) h[4], (int) h[2] - (int) h[5] - fileMessages.size(), (int) h[5], unknownLevels[0], groups, unmatched,
+                fileMessages);
     }
 
     private String hint(String code) { return code == null ? null : hints.getProperty(code); }

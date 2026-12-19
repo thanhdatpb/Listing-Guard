@@ -46,6 +46,33 @@ class FeedReportParserTest {
                 .hasMessageContaining("chưa đọc được report").hasMessageContaining("Identifier");
     }
 
+    @Test void readsHyphenatedHeaderNamesAndErrorType() throws IOException {
+        var report = parser.parse(file("hyphen-headers.txt"), LIMITS);
+        assertThat(report.rows()).containsExactly(
+                new FeedReportParser.Row("DEMO-1", FeedReportParser.Severity.ERROR, "E-1", "Invented error", null, null));
+    }
+
+    @Test void skipsASummaryAboveTheHeaderAndNeverReadsADataRowAsAHeader() throws IOException {
+        var report = parser.parse(file("preamble.txt"), LIMITS);
+        assertThat(report.headers()).contains("original-record-number", "error-message");
+        // the second data row holds the words "sku" and "message"
+        assertThat(report.rows()).extracting(FeedReportParser.Row::sku).containsExactly("DEMO-1", "sku");
+        assertThat(report.rows()).extracting(FeedReportParser.Row::message).containsExactly("Invented error", "message");
+    }
+
+    @Test void keepsAMessageWithoutSkuAsAMessageAboutTheFile() throws IOException {
+        var report = parser.parse(file("blank-sku.txt"), LIMITS);
+        assertThat(report.rows()).extracting(FeedReportParser.Row::sku).containsExactly("DEMO-1");
+        assertThat(report.fileMessages()).extracting(FeedReportParser.Row::sku, FeedReportParser.Row::message)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("", "Invented file problem"));
+    }
+
+    @Test void keepsTheLabelOfAnUnknownLevelAndCountsTheRowAsAWarning() throws IOException {
+        var row = parser.parse(file("unknown-severity.txt"), LIMITS).rows().getFirst();
+        assertThat(row.severity()).isEqualTo(FeedReportParser.Severity.WARNING);
+        assertThat(row.rawLevel()).isEqualTo("SEVERE-DEMO");
+    }
+
     @Test void readsFiveThousandRowsWithinWorkspaceLimits() throws IOException {
         assertThat(parser.parse(file("five-thousand.txt"), LIMITS).rows()).hasSize(5000);
     }

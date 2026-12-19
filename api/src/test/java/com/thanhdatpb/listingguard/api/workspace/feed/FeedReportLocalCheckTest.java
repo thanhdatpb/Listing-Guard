@@ -23,7 +23,9 @@ class FeedReportLocalCheckTest {
                 new SheetLimits(20 * 1024 * 1024, 10200, 1500, 0.01, 256 * 1024 * 1024, 64 * 1024 * 1024), encoding);
         long errors = report.rows().stream().filter(row -> row.severity() == FeedReportParser.Severity.ERROR).count();
         long warnings = report.rows().stream().filter(row -> row.severity() == FeedReportParser.Severity.WARNING).count();
-        System.out.printf("layout=%s rows=%d errors=%d warnings=%d headers=%s%n", report.layout(), report.rows().size(), errors, warnings,
-                report.headers());
+        long unknownLevels = report.rows().stream().filter(row -> row.rawLevel() != null).count();
+        // rows with a SKU; the messages about the whole file are counted apart
+        System.out.printf("layout=%s rows=%d errors=%d warnings=%d unknownLevels=%d fileMessages=%d headers=%s%n", report.layout(),
+                report.rows().size(), errors, warnings, unknownLevels, report.fileMessages().size(), report.headers());
     }
 }

@@ -1,0 +1,7 @@
+Feed Processing Summary:			
+	Number of records processed		2
+	Number of records successful		1
+			
+original-record-number	sku	error-code	error-type	error-message
+1	DEMO-1	E-1	Error	Invented error
+2	sku	E-2	Warning	message
