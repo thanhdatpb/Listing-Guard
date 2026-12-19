@@ -1175,6 +1175,19 @@ public class WorkspaceListings {
         return changed == 1;
     }
 
+    /**
+     * A listing left in a file that asks the marketplace to take it off: a new version and an EXPORT entry in its history. The status, the
+     * content and what is known of the last export stay as they are, since nobody has said the marketplace did it. Guarded by the version.
+     */
+    boolean recordRemoval(UUID clientId, UUID listingId, long expectedVersion, UUID changedBy) {
+        int changed = jdbc.update("UPDATE workspace_listing SET version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
+                + "AND deleted_at IS NULL", Timestamp.from(clock.instant()), listingId, clientId, expectedVersion);
+        if (changed == 1) {
+            snapshot(clientId, listingId, ChangeKind.EXPORT, changedBy);
+        }
+        return changed == 1;
+    }
+
     /** Saves manually entered marketplace metadata while the caller holds the account lock. */
     boolean updateMarketplaceState(Listing listing, String itemId, String storeName, LiveStatus status, UUID changedBy) {
         Timestamp now = Timestamp.from(clock.instant());

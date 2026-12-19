@@ -19,6 +19,7 @@ import com.thanhdatpb.listingguard.workspace.sheets.SheetCell;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetRejected;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetValidations;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetWriter;
+import com.thanhdatpb.listingguard.workspace.sheets.TemplateRequirements;
 import com.thanhdatpb.listingguard.workspace.sheets.TextEncoding;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -212,6 +213,14 @@ public class WorkspaceExports {
     private ReviewHooks reviewOf(Actor actor, UUID accountId) {
         ReviewHooks review = reviewProvider == null ? null : reviewProvider.getIfAvailable();
         return review != null && review.required(actor, accountId) ? review : null;
+    }
+
+    /** How the definition sheet of a template is read; the defaults unless the deployment configures the template requirements. */
+    private org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementProperties> definitionProvider;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDefinitions(org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementProperties> definitions) {
+        this.definitionProvider = definitions;
     }
 
     private static boolean removal(Request request, UUID id) {
@@ -744,6 +753,149 @@ public class WorkspaceExports {
         String clean = java.text.Normalizer.normalize(name.toLowerCase(Locale.ROOT).replace('đ', 'd'), java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
         return clean.isEmpty() ? "account" : clean.length() > 40 ? clean.substring(0, 40) : clean;
+    }
+
+    // ------------------------------------------------------------------ taking listings off Amazon
+
+    /**
+     * What a removal file of one account would hold.
+     *
+     * @param going    the listings that go, in file order
+     * @param skipped  the chosen listings the person may not export
+     * @param value    the value of the operation column, as the template's own list writes it
+     * @param required the other columns the definition sheet says a delete requires
+     */
+    public record Removal(SellerAccount account, Template template, List<Listing> going, int skipped, String skuKey, String operationKey,
+                          String value, List<String> required) {
+    }
+
+    /**
+     * Reads what a file that takes these listings off Amazon would hold. Nothing is written. It asks no gate and no approval: the file carries
+     * no content of a listing. The value of the delete is never guessed: without one in the template's list of the operation column this refuses.
+     *
+     * @throws WorkspaceException {@code export.accounts}, {@code export.too_many}, {@code forbidden}, {@code remove.*}, or a refused template file
+     */
+    public Removal removalPreview(Actor actor, Collection<UUID> listingIds) {
+        UUID clientId = actor.clientId();
+        Map<UUID, Listing> found = listings.findMany(clientId, listingIds);
+        if (found.isEmpty()) {
+            throw new WorkspaceException("remove.none");
+        }
+        List<UUID> accountIds = found.values().stream().map(Listing::accountId).distinct().toList();
+        if (accountIds.size() > 1) {
+            throw new WorkspaceException("export.accounts");
+        }
+        SellerAccount account = accounts.find(clientId, accountIds.get(0)).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        if (account.marketplace() != Marketplace.AMAZON) {
+            throw new WorkspaceException("remove.etsy");
+        }
+        if (found.size() > exportProperties.maxListings()) {
+            throw new WorkspaceException("export.too_many");
+        }
+        List<Listing> allowed = found.values().stream().filter(l -> access.can(actor,
+                com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())).toList();
+        if (allowed.isEmpty()) {
+            throw new WorkspaceException("forbidden");
+        }
+        Template template = templates.current(clientId, account.id(), TemplateKind.AMAZON_BULK)
+                .orElseThrow(() -> new WorkspaceException("remove.notemplate"));
+        String skuKey = template.mapping().targets().entrySet().stream().filter(e -> "sku".equals(e.getValue())).map(Map.Entry::getKey)
+                .findFirst().orElseThrow(() -> new WorkspaceException("remove.nosku"));
+        String operationKey = operationKey(template);
+        if (operationKey == null) {
+            throw new WorkspaceException("remove.nooperation");
+        }
+        byte[] file = templates.fileBytes(clientId, template.id()).orElseThrow(() -> new WorkspaceException("remove.nofile"));
+        var configured = definitionProvider == null ? null : definitionProvider.getIfAvailable();
+        TemplateRequirements.Report report;
+        try {
+            report = TemplateRequirements.read(file, template.sheetName(), template.headerRows(), template.fieldRow(), template.firstDataRow(),
+                    template.columns().size(), configured == null ? TemplateRequirements.Config.defaults() : configured.config(),
+                    properties.exportLimits());
+        } catch (SheetRejected e) {
+            throw new WorkspaceException("export.sheet." + e.reason().name().toLowerCase(Locale.ROOT));
+        }
+        TemplateColumn operation = template.columns().stream().filter(c -> c.key().equals(operationKey)).findFirst()
+                .orElseThrow(() -> new WorkspaceException("remove.nooperation"));
+        var list = report.lists().get(operation.index());
+        String value = list == null ? null : list.values().stream().filter(targets::isDeleteValue).findFirst().orElse(null);
+        if (value == null) {
+            throw new WorkspaceException("remove.novalue");
+        }
+        Set<Integer> requiredColumns = new HashSet<>();
+        report.requirements().stream().filter(r -> requiredForDelete(r.raw())).forEach(r -> requiredColumns.add(r.column()));
+        List<String> required = template.columns().stream().filter(c -> requiredColumns.contains(c.index())).map(TemplateColumn::key)
+                .filter(key -> !key.equals(skuKey) && !key.equals(operationKey)).toList();
+        return new Removal(account, template, inFileOrder(allowed), found.size() - allowed.size(), skuKey, operationKey, value, required);
+    }
+
+    /** A word of the definition sheet that names a delete as what requires the column ("Required for Delete"). */
+    static boolean requiredForDelete(String word) {
+        String clean = word == null ? "" : word.toLowerCase(Locale.ROOT);
+        return clean.contains("required") && clean.contains("delete") && !clean.contains("not required");
+    }
+
+    /**
+     * Makes the file: one row for each listing, with the SKU, the delete value and the columns the template requires for it, in the account's
+     * format. Each listing gets a history entry and the export log one row of counts, in one transaction; no status changes.
+     *
+     * @throws WorkspaceException {@code export.changed} when the listings are no longer the ones the person confirmed, or a refusal of the preview
+     */
+    @Transactional
+    public ExportFile removalExport(Actor actor, Collection<UUID> listingIds, Integer confirmCount) {
+        UUID clientId = actor.clientId();
+        listings.lockAccount(removalPreview(actor, listingIds).account().id());
+        Removal plan = removalPreview(actor, listingIds);
+        if (confirmCount == null || confirmCount != plan.going().size()) {
+            throw new WorkspaceException("export.changed");
+        }
+        Template template = plan.template();
+        boolean[] numeric = numericColumns(template);
+        List<List<SheetCell>> rows = new ArrayList<>(plan.going().size());
+        for (Listing l : plan.going()) {
+            Map<String, String> data = new LinkedHashMap<>();
+            plan.required().forEach(key -> data.put(key, l.data().get(key)));
+            data.put(plan.skuKey(), l.sku());
+            data.put(plan.operationKey(), plan.value());
+            rows.add(cells(template, data, numeric));
+        }
+        Instant now = clock.instant();
+        String name = slug(plan.account().name()) + "-remove-v" + template.version() + "-"
+                + com.thanhdatpb.listingguard.api.console.ConsoleDates.fileStamp(zone, now);
+        boolean excel = plan.account().exportFormat() == ExportFormat.XLSM
+                && ("XLSX".equals(template.sourceFormat()) || "XLSM".equals(template.sourceFormat()));
+        ExportFile made;
+        String encodingCode = null;
+        int replaced = 0;
+        try {
+            if (excel) {
+                byte[] file = templates.fileBytes(clientId, template.id()).orElseThrow(() -> new WorkspaceException("export.nofile"));
+                byte[] bytes = SheetWriter.workbook(file, template.sheetName(), template.firstDataRow(), rows, properties.exportLimits());
+                boolean macro = "XLSM".equals(template.sourceFormat());
+                made = new ExportFile(name + (macro ? ".xlsm" : ".xlsx"), macro ? "application/vnd.ms-excel.sheet.macroEnabled.12"
+                        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes, rows.size(),
+                        macro ? OutputFormat.XLSM : OutputFormat.XLSX);
+            } else {
+                TextEncoding encoding = exportProperties.encoding();
+                SheetWriter.TextFile text = SheetWriter.delimited(template.headerRows(), template.columns().size(), rows, encoding);
+                encodingCode = encoding.code();
+                replaced = text.replacedCells();
+                made = new ExportFile(name + ".txt", "text/plain; charset=" + encoding.charset().name(), text.bytes(), rows.size(), OutputFormat.TXT);
+            }
+        } catch (SheetRejected e) {
+            throw new WorkspaceException("export.sheet." + e.reason().name().toLowerCase(Locale.ROOT));
+        }
+        for (Listing l : plan.going()) {
+            if (!listings.recordRemoval(clientId, l.id(), l.version(), actor.accountId())) {
+                throw new WorkspaceException("export.changed");
+            }
+        }
+        exportLog.add(clientId, new WorkspaceExportLog.Entry(0, plan.account().id(), template.id(), template.version(), template.kind(),
+                made.format(), encodingCode, rows.size(), plan.skipped(), 0, 0, 0, replaced, actor.accountId(), now, 0,
+                WorkspaceExportLog.REMOVE_SCOPE), 0, WorkspaceExportLog.REMOVE_SCOPE);
+        log.info("Workspace removal file by account {} of client {}: {} listings, {} held back", actor.accountId(), clientId, rows.size(),
+                plan.skipped());
+        return made;
     }
 
     // ------------------------------------------------------------------ the Etsy listing posted by hand, and the live status

@@ -228,3 +228,31 @@ test('a title is saved through the edit of the listing, and the row says it is n
   const call = fetched.find(item => item.url.endsWith('/1/save'))!;
   expect(JSON.parse(String(call.init?.body))).toEqual({ rows: [{ id: '1', version: 4, values: { item_name: 'New title' } }] });
 });
+
+test('taking listings off Amazon asks first with the count and the account, then saves the file', async () => {
+  const question = { title: 'Gỡ 4 SKU khỏi Amazon, tài khoản Demo shop?', detail: 'File ghi “Delete” cho từng SKU.', skus: 4 };
+  serve(() => view(), url => {
+    if (url === '/app-api/listings/remove/preview') return Response.json({ data: question, meta: {} });
+    if (url === '/app-api/listings/remove/file') return new Response('file', { headers: { 'Content-Disposition': 'attachment; filename="demo-remove.txt"' } });
+    return undefined;
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  URL.createObjectURL = vi.fn(() => 'blob:demo');
+  URL.revokeObjectURL = vi.fn();
+  show();
+  await screen.findByText('Listing 1');
+  const written = () => fetched.filter(call => call.url === '/app-api/listings/remove/file');
+
+  fireEvent.click(screen.getAllByRole('checkbox')[1]);
+  fireEvent.click(screen.getByRole('button', { name: 'app.listings.bulk.remove' }));
+  const dialog = await screen.findByRole('dialog', { name: question.title });
+  expect(written()).toHaveLength(0);
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'app.listings.cancel' }));
+  expect(written()).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole('button', { name: 'app.listings.bulk.remove' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: question.title })).getByRole('button', { name: 'app.listings.remove.run' }));
+  await waitFor(() => expect(click).toHaveBeenCalled());
+  expect(JSON.parse(String(written()[0].init?.body))).toEqual({ ids: ['1'], confirm: 4 });
+});

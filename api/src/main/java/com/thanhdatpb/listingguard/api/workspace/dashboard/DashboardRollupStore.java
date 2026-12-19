@@ -188,7 +188,7 @@ public class DashboardRollupStore {
                 client, id, from);
         counted(account, "SELECT e.exported_at, v.metric, COALESCE(e.export_scope, ''), e.exported_by, v.value FROM workspace_export_log e "
                 + "CROSS JOIN LATERAL (VALUES ('export_files', 1), ('export_sets', e.set_count), ('export_rows', e.listing_count)) AS v(metric, value) "
-                + "WHERE e.client_id = ? AND e.account_id = ? AND e.exported_at >= ? AND v.value > 0", client, id, from);
+                + "WHERE e.client_id = ? AND e.account_id = ? AND e.exported_at >= ? AND v.value > 0 AND COALESCE(e.export_scope, '') <> 'REMOVE'", client, id, from);
         counted(account, "SELECT o.opened_at, 'gate_opened', '', o.opened_by, 1 FROM workspace_status_override o JOIN workspace_listing l "
                 + "ON l.id = o.listing_id AND l.client_id = o.client_id WHERE o.client_id = ? AND l.account_id = ? AND o.opened_at >= ?", client, id, from);
         counted(account, "SELECT w.updated_at, v.metric, w.pack_id || ':' || w.marketplace || ':' || w.rule_id, w.account_id, 1 "

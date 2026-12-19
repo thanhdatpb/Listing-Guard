@@ -5,6 +5,7 @@ export type Messages = components['schemas']['Messages'];
 export type Nav = components['schemas']['Nav'];
 export type ListingIndex = components['schemas']['ListingIndexView'];
 export type ListingActionResult = components['schemas']['ListingActionResult'];
+export type ListingRemoval = components['schemas']['ListingRemovalView'];
 export type ListingPage = components['schemas']['ListingPage'];
 export type ListingPageRow = components['schemas']['ListingPageRow'];
 export type ListingPageColumn = components['schemas']['ListingPageColumn'];

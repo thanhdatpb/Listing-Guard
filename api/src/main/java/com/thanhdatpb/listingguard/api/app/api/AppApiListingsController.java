@@ -3,6 +3,8 @@ package com.thanhdatpb.listingguard.api.app.api;
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.ViewerResolver;
+import com.thanhdatpb.listingguard.api.app.files.ExportScreen;
+import com.thanhdatpb.listingguard.api.app.listings.ListingRemovalView;
 import com.thanhdatpb.listingguard.api.app.listings.ListingActionResult;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexActions;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexQuery;
@@ -12,6 +14,8 @@ import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -21,6 +25,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.slf4j.MDC;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -59,13 +65,20 @@ class AppApiListingsController {
     record AssignRequest(List<UUID> ids, UUID owner) {
     }
 
+    /** @param confirm the number of SKUs the dialog showed */
+    record RemoveRequest(List<UUID> ids, Integer confirm) {
+    }
+
     private final ViewerResolver viewers;
+    private final ObjectProvider<ExportScreen> exports;
     private final ListingIndexScreen screen;
     private final ListingIndexActions actions;
     private final ConsoleMessages messages;
     private final Clock clock;
 
-    AppApiListingsController(ViewerResolver viewers, ListingIndexScreen screen, ListingIndexActions actions, ConsoleMessages messages, Clock clock) {
+    AppApiListingsController(ViewerResolver viewers, ListingIndexScreen screen, ListingIndexActions actions, ConsoleMessages messages, Clock clock,
+                             ObjectProvider<ExportScreen> exports) {
+        this.exports = exports;
         this.viewers = viewers;
         this.screen = screen;
         this.actions = actions;
@@ -126,6 +139,34 @@ class AppApiListingsController {
         Viewer viewer = viewer(user, request);
         ListingActionResult result = actions.recheck(viewer, ids(body.ids())).orElseThrow(this::missing);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(result, meta(request)));
+    }
+
+    @PostMapping(path = "/remove/preview", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingRemovalView>> removePreview(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                  @RequestBody SendRequest body) {
+        Viewer viewer = viewer(user, request);
+        ListingRemovalView view = refused(() -> actions.removal(viewer, ids(body.ids())).orElseThrow(this::missing));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(view, meta(request)));
+    }
+
+    /** The file that takes the chosen listings off Amazon; a person uploads it, nothing is sent from here. */
+    @PostMapping(path = "/remove/file", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<byte[]> removeFile(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @RequestBody RemoveRequest body) {
+        Viewer viewer = viewer(user, request);
+        WorkspaceExports.ExportFile file = refused(() -> actions.removalFile(viewer, ids(body.ids()), body.confirm()).orElseThrow(this::missing));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name()).build().toString())
+                .header("X-Content-Type-Options", "nosniff").cacheControl(CacheControl.noStore()).body(file.bytes());
+    }
+
+    /** A refusal of the export is a 422 with its words, as on the screen "Xuất file". */
+    private <T> T refused(Supplier<T> work) {
+        try {
+            return work.get();
+        } catch (WorkspaceException e) {
+            throw new ErrorResponseException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    Problems.of(HttpStatus.UNPROCESSABLE_ENTITY, e.code(), exports.getObject().refusal(e.code())), null);
+        }
     }
 
     private Viewer viewer(ConsoleUser user, HttpServletRequest request) {

@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
-import type { ListingActionResult, ListingIndex, Translate } from '../../api/client';
+import type { ListingActionResult, ListingIndex, ListingRemoval, Translate } from '../../api/client';
 import { AlertStrip } from '../../ui/AlertStrip';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { ErrorState } from '../../ui/ErrorState';
 import { IndexTable, type IndexRow } from '../../ui/IndexTable';
 import { Skeleton } from '../../ui/Skeleton';
+import { download } from '../export/parts';
 import { remember } from '../listing/neighbours';
 import { StatusPill, type ListingStatus } from '../../ui/StatusPill';
 import { Toast } from '../../ui/Toast';
@@ -82,6 +83,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
   const [assigning, setAssigning] = useState(false);
   const [sending, setSending] = useState<string[] | null>(null);
   const [owner, setOwner] = useState('');
+  const [removing, setRemoving] = useState<(ListingRemoval & { ids: string[] }) | null>(null);
   const [text, setText] = useState(params.get('q') ?? '');
   useEffect(() => setSelected(new Set()), [query]);
 
@@ -132,6 +134,23 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
       setNotice({ message: fill(t('app.listings.assign.done'), result.done), lines: result.lines.map(line => `${line.sku}: ${line.text}`) });
     },
     onError: () => setNotice({ message: t('app.web.failed'), lines: [] }),
+    onSettled: refresh,
+  });
+
+  const refused = (error: unknown) => setNotice({ message: error instanceof ApiError && error.detail ? error.detail : t('app.web.failed'), lines: [] });
+  // the question first: the server says how many SKUs of which account, and nothing is written until the person confirms
+  const askRemoval = useMutation({
+    mutationFn: (ids: string[]) => post<ListingRemoval>('/listings/remove/preview', { ids }),
+    onSuccess: (result, ids) => setRemoving({ ...result, ids }),
+    onError: refused,
+  });
+  const remove = useMutation({
+    mutationFn: ({ ids, skus }: { ids: string[]; skus: number }) => download('/listings/remove/file', { ids, confirm: skus }, csrf),
+    onSuccess: name => {
+      setSelected(new Set());
+      setNotice({ message: fill(t('app.listings.remove.done'), name), lines: [] });
+    },
+    onError: refused,
     onSettled: refresh,
   });
 
@@ -209,6 +228,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     ...(data.bulk.recheck ? [{ label: t('app.listings.bulk.recheck'), run: () => recheck.mutate(ids) }] : []),
     ...(data.bulk.send ? [{ label: t('app.listings.bulk.send'), run: () => setSending(ids) }] : []),
     ...(data.bulk.export ? [{ label: t('app.listings.bulk.export'), run: go(data.links.export + '?' + ids.map(id => 'member=' + id).join('&')) }] : []),
+    ...(data.bulk.export ? [{ label: t('app.listings.bulk.remove'), run: () => askRemoval.mutate(ids) }] : []),
     ...(data.bulk.copy ? [{ label: t('app.listings.bulk.clone'), run: () => navigate('/listings/clone?family=1&ids=' + ids.map(encodeURIComponent).join(',')) }] : []),
     ...(data.bulk.fix ? [{ label: t('app.listings.bulk.fix'), run: () => navigate('/listings/bulk-fix', { state: { ids } }) }] : []),
     ...(data.bulk.assign ? [{ label: t('app.listings.bulk.assign'), run: () => setAssigning(open => !open) }] : []),
@@ -267,6 +287,9 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     {sending && <ConfirmDialog title={fill(t('app.listings.send.confirm'), sending.length)} detail={t('app.listings.send.confirm.detail')}
       confirm={t('app.listings.bulk.send')} cancel={t('app.listings.cancel')} onCancel={() => setSending(null)}
       onConfirm={() => { send.mutate(sending); setSending(null); setSelected(new Set()); }} />}
+    {removing && <ConfirmDialog danger title={removing.title} detail={removing.detail} confirm={t('app.listings.remove.run')}
+      cancel={t('app.listings.cancel')} onCancel={() => setRemoving(null)}
+      onConfirm={() => { remove.mutate({ ids: removing.ids, skus: removing.skus }); setRemoving(null); }} />}
     {data.strip && <AlertStrip title={more.length ? lead + '.' : lead} detail={more.join('. ')} action={{ label: data.strip.action.label, run: go(data.strip.action.href) }} />}
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     {notice && notice.lines.length > 0 && <div><p>{fill(t('app.listings.problems'), notice.lines.length)}</p>
