@@ -55,3 +55,16 @@ export state, clean-workbook output and error attachment. Use a scoped run:
 
 Before production use: obtain a real template and results file, confirm all exported labels/date conventions in the Ads console,
 and resolve ad types, naming ownership, new-SKU bid source, brand keyword policy and export roles. Phase 2 is intentionally absent.
+
+## Review corrections after PR #300
+
+See the [requirement review](implementation/ads-sp-review.md). Keyword screening reuses the existing normalizer and preparation,
+checks a repeated normalized phrase once per validation, and applies findings to every matching plan row. Requests fit both phrase
+and fuzzy budgets. A fuzzy budget of zero still means incomplete catalog screening blocks export; no check is bypassed.
+Each screening request uses its own transaction: availability/plan/quota refusals become FIX findings without corrupting the batch
+transaction, and completed lookups consume the existing quota even if export later fails.
+
+Current-format index rows must explicitly name Sponsored Products in Product. Duplicate IDs and contradictory parent IDs are refused;
+reimport a corrected download if an older index fails validation. Informational campaign/group name columns can supply missing read values,
+while exports use the writable name columns. Result files may identify a row by Entity or unambiguous identity fields, and must contain
+Error Code or Error Message (aliases apply). Conflicting known IDs never fall back to a name match.

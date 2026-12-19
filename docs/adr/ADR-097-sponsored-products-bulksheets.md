@@ -37,7 +37,7 @@ This module must make no marketplace requests and must never retain downloaded s
 - `ads-export` is an independent permission, ADMIN only by default; template/policy management stays ADMIN only. Account visibility
   still goes through `WorkspaceAccess`, including project visibility. A policy can explicitly allow other client roles later.
 - All writes lock the seller account, as listing writes do. Draft edits require the batch version. Export validates current policy,
-  listing eligibility, template lists and keyword screening in the transaction, then writes XLSX, immutable batch state and a counts-only
+  listing eligibility and template lists in the transaction, and performs keyword screening in isolated transactions, then writes XLSX, immutable batch state and a counts-only
   log. A blocked export writes no export state/log. Exported batches cannot be edited or exported twice; create another batch instead.
 - Results are parsed through aliases and attach only to a unique kind + downloaded ID, or a complete exact name identity.
   Updates use the export-time identity snapshot, so later index replacements cannot retarget old results. Ambiguous/unmatched errors
@@ -57,3 +57,11 @@ UI, campaign budget recommendations, and new marketplace defaults require separa
 Open company questions: which ad types are used; who owns the naming rule; where bids for new SKUs come from;
 what the brand-keyword policy is; which roles may export. An account brand is not proof that a catalog mark belongs to the company;
 all catalog matches remain visible for review until a verified ownership policy exists.
+
+## Review correction after PR #300
+
+The [review](../implementation/ads-sp-review.md) records implementation bugs and regression coverage. Screening calls use independent
+transactions so a proxied service refusal cannot leave batch validation rollback-only; successful lookups keep their existing quota charge
+when a later export is blocked. The adapter reuses phrase preparation/normalization and fans out normalized results to repeated keywords
+across groups, with chunks bounded by the fuzzy budget. Index imports and later validation reject inconsistent IDs. Informational names
+are read fallbacks, not writable aliases. Results may match unambiguously without Entity or without Error Message when Error Code exists.

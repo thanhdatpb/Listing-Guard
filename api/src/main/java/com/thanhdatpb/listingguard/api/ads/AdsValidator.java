@@ -13,6 +13,8 @@ public class AdsValidator {
     public AdsValidator(AdsSheets sheets) { this.sheets = sheets; }
     public Validation validate(Batch batch, Template template, Policy policy, Map<String, Indexed> index) {
         List<Finding> findings = new ArrayList<>();
+        try { AdsSheets.validateIndex(index.values()); }
+        catch (AdsFailure failure) { add(findings,null,Level.FIX,failure.getBody().getDetail().replace("ads.","")); }
         Limits limits = policy.marketplaces().get(batch.marketplace());
         if (limits == null) { add(findings,null,Level.FIX,"marketplace-unconfigured"); }
         long campaigns = batch.rows().stream().map(Row::campaign).distinct().count();
@@ -23,13 +25,14 @@ public class AdsValidator {
         for (Row row:batch.rows()) {
             if (identities.putIfAbsent(AdsSheets.identity(row),row) != null) { add(findings,row.id(),Level.FIX,"duplicate-entity"); }
             if (row.entity() == Entity.KEYWORD && !keywords.add(AdsSheets.key(row.campaign(),row.adGroup(),
-                    row.keyword()==null?"":row.keyword().toLowerCase(Locale.ROOT),row.matchType()==null?"":row.matchType().toLowerCase(Locale.ROOT)))) {
+                    row.keyword()==null?"":row.keyword().strip().toLowerCase(Locale.ROOT),row.matchType()==null?"":row.matchType().toLowerCase(Locale.ROOT)))) {
                 add(findings,row.id(),Level.FIX,"duplicate-keyword");
             }
         }
         for (Row row:batch.rows()) {
             UUID id=row.id();
             if (blank(row.campaign())) { add(findings,id,Level.FIX,"campaign-required"); }
+            if (row.entity()==Entity.CAMPAIGN && !blank(row.adGroup())) { add(findings,id,Level.FIX,"campaign-ad-group"); }
             if (row.entity()!=Entity.CAMPAIGN && blank(row.adGroup())) { add(findings,id,Level.FIX,"ad-group-required"); }
             if (row.entity()==Entity.CAMPAIGN || row.entity()==Entity.AD_GROUP) {
                 if (!AdsNaming.matches(policy.namingPattern(),row.entity()==Entity.CAMPAIGN?row.campaign():row.adGroup())) { add(findings,id,Level.WATCH,"naming"); }
@@ -81,7 +84,8 @@ public class AdsValidator {
                 for(var entry:values.entrySet()) {
                     if (entry.getValue()!=null && !entry.getValue().isEmpty()) {
                         // Product/operation are optional only for the legacy layout. Never silently drop a requested change.
-                        if (template.dialect().equals("legacy") && Set.of("operation","product").contains(entry.getKey()) || entry.getKey().equals("product")) { continue; }
+                        if (template.dialect().equals("legacy") && !template.columns().containsKey(entry.getKey())
+                                && Set.of("operation","product").contains(entry.getKey())) { continue; }
                         sheets.require(template,entry.getKey());
                         Set<String> allowed=template.validValues().get(entry.getKey());
                         if (allowed!=null && !allowed.contains(entry.getValue())) { add(findings,id,Level.FIX,"template-value-"+entry.getKey()); }

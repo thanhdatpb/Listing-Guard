@@ -29,6 +29,7 @@ class AdsListingEligibilityTest {
         when(verdict.mayGo()).thenReturn(true);when(verdict.state()).thenReturn("CLEAN");when(verdict.blocks()).thenReturn(Set.of());
         when(audit.trademarkReason()).thenReturn(AuditTypes.TrademarkReason.RAN);
         assertThat(adapter.eligible(actor,account,List.of("SYNTH","MISSING"))).containsEntry("SYNTH",true).containsEntry("MISSING",false);
+        when(verdict.state()).thenReturn("INCOMPLETE");assertThat(adapter.eligible(actor,account,List.of("SYNTH"))).containsEntry("SYNTH",false);
         when(verdict.state()).thenReturn("STALE");assertThat(adapter.eligible(actor,account,List.of("SYNTH"))).containsEntry("SYNTH",false);
         when(verdict.state()).thenReturn("ERROR");when(audit.errorCount()).thenReturn(1);
         assertThat(adapter.eligible(actor,account,List.of("SYNTH"))).containsEntry("SYNTH",false);

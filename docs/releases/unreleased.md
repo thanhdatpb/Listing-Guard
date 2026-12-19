@@ -9,8 +9,10 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 ## Sponsored Products local bulksheets (backend Phase 1, ADR-097)
 
 - Off by default: account-scoped SP plans, template alias maps, identity-only console-download index, configurable naming/marketplace limits, existing listing and keyword gates, XLSX export for manual upload, and result error attachment. `ads-export` is ADMIN only by default. No Ads API or performance import.
-- Additive migration V93; V92 is reserved for the referenced processing-report feature, whose remote branch was absent at verification. Recheck numbering before merge. No UI screen; the internal app API contract/types are refreshed.
+- Additive migration V93 is merged history and is not edited by the follow-up review. The referenced processing-report branch was absent at verification. No UI screen; the internal app API contract/types are refreshed.
 - Current `/api/v1` contract and input schema are unchanged by this feature. Compatibility verification against v0.10.0 passed with zero breaking changes. The additive/non-breaking lines below describe the accumulated release delta, including earlier main changes.
+
+- Follow-up [requirement review](../implementation/ads-sp-review.md): fix keyword transaction/refusal handling, repeated-phrase mapping and fuzzy-budget chunking; reject inconsistent index IDs and invalid template values; support informational name columns and unambiguous ID/code-only result layouts; keep incomplete listings blocked and complete VI/EN findings.
 
 <details>
 <summary>Compatibility report against v0.10.0</summary>
