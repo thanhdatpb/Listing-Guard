@@ -255,6 +255,152 @@
         }
       }
     },
+    "/app-api/tracking-import/values" : {
+      "post" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingValues",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrackingChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrackingValues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/tracking-import/sheet" : {
+      "post" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingSheet",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrackingChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrackingSheetStep"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/tracking-import/preview" : {
+      "post" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingPreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrackingChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrackingPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/tracking-import/files" : {
+      "post" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingUpload",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseImportStage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/tracking-import/commit" : {
+      "post" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingCommit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrackingChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrackingDone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/{page}/{action}" : {
       "post" : {
         "tags" : [ "app-api-settings-controller" ],
@@ -3302,6 +3448,59 @@
         }
       }
     },
+    "/app-api/tracking-import" : {
+      "get" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingStart",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrackingStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/tracking-import/listings/{id}" : {
+      "get" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingRows",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseTrackingRows"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/watchlist" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],
@@ -5512,6 +5711,26 @@
         }
       }
     },
+    "/app-api/tracking-import/files/{stage}" : {
+      "delete" : {
+        "tags" : [ "app-api-tracking-import-controller" ],
+        "operationId" : "trackingCancel",
+        "parameters" : [ {
+          "name" : "stage",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
     "/app-api/import/files/{stage}" : {
       "delete" : {
         "tags" : [ "app-api-import-controller" ],
@@ -5817,6 +6036,328 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrackingChoice" : {
+        "type" : "object",
+        "properties" : {
+          "stage" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "headerRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "columns" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "statuses" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "lives" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "updateContent" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseTrackingValues" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrackingValues"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrackingValue" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "choice" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrackingValueColumn" : {
+        "type" : "object",
+        "properties" : {
+          "target" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrackingValue"
+            }
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "more" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "TrackingValues" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrackingValueColumn"
+            }
+          }
+        }
+      },
+      "AppResponseTrackingSheetStep" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrackingSheetStep"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportPreviewRow" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "TrackingColumn" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "header" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrackingSheetStep" : {
+        "type" : "object",
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "headerRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preview" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportPreviewRow"
+            }
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrackingColumn"
+            }
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          }
+        }
+      },
+      "AppResponseTrackingPlan" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrackingPlan"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrackingPlan" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "created" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unchanged" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrackingProblem"
+            }
+          },
+          "moreProblems" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unknownOwners" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ignored" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "TrackingProblem" : {
+        "type" : "object",
+        "properties" : {
+          "line" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "skipped" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseImportStage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImportStage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ImportStage" : {
+        "type" : "object",
+        "properties" : {
+          "stage" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "AppResponseTrackingDone" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrackingDone"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrackingDone" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "plan" : {
+            "$ref" : "#/components/schemas/TrackingPlan"
           }
         }
       },
@@ -7541,21 +8082,6 @@
           }
         }
       },
-      "ImportPreviewRow" : {
-        "type" : "object",
-        "properties" : {
-          "number" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "cells" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
       "ImportSheet" : {
         "type" : "object",
         "properties" : {
@@ -7801,17 +8327,6 @@
           }
         }
       },
-      "ImportOption" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          }
-        }
-      },
       "ImportSeparator" : {
         "type" : "object",
         "properties" : {
@@ -7823,26 +8338,6 @@
           },
           "chosen" : {
             "type" : "string"
-          }
-        }
-      },
-      "AppResponseImportStage" : {
-        "type" : "object",
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/ImportStage"
-          },
-          "meta" : {
-            "$ref" : "#/components/schemas/Meta"
-          }
-        }
-      },
-      "ImportStage" : {
-        "type" : "object",
-        "properties" : {
-          "stage" : {
-            "type" : "string",
-            "format" : "uuid"
           }
         }
       },
@@ -10366,6 +10861,78 @@
           "count" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "AppResponseTrackingStart" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrackingStart"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrackingStart" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportOption"
+            }
+          },
+          "maxRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxMegabytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AppResponseTrackingRows" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrackingRows"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrackingRow" : {
+        "type" : "object",
+        "properties" : {
+          "rowId" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "design" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "postedOn" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrackingRows" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrackingRow"
+            }
           }
         }
       },

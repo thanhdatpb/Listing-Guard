@@ -136,7 +136,10 @@ class AppWebIntegrationTest extends AppApiTestBase {
                 .andExpect(status().isOk()).andReturn();
         var spec = body(response);
         assertThat(spec.path("paths").propertyStream().map(Map.Entry::getKey))
-                .containsExactlyInAnyOrder("/app-api/me", "/app-api/nav", "/app-api/messages", "/app-api/listings", "/app-api/listings/export",
+                .containsExactlyInAnyOrder("/app-api/me", "/app-api/tracking-import", "/app-api/tracking-import/listings/{id}", "/app-api/tracking-import/files",
+                        "/app-api/tracking-import/files/{stage}", "/app-api/tracking-import/sheet", "/app-api/tracking-import/values",
+                        "/app-api/tracking-import/preview", "/app-api/tracking-import/commit",
+                        "/app-api/nav", "/app-api/messages", "/app-api/listings", "/app-api/listings/export",
                         "/app-api/listings/send", "/app-api/listings/assign", "/app-api/listings/recheck", "/app-api/listings/remove/preview", "/app-api/listings/remove/file", "/app-api/listings/{id}", "/app-api/listings/{id}/findings/{rowId}", "/app-api/listings/{id}/save", "/app-api/listings/{id}/check",
                 "/app-api/listings/{id}/marketplace", "/app-api/listings/{id}/findings/{rowId}/acknowledge", "/app-api/listings/{id}/status", "/app-api/listings/{id}/owner",
                 "/app-api/listings/{id}/columns", "/app-api/listings/{id}/operation", "/app-api/listings/{id}/customize", "/app-api/listings/{id}/children",

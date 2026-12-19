@@ -102,7 +102,9 @@ public class WorkspaceDataCommands {
             "workspace_brand", "workspace_listing_transfer", "workspace_project_pref", "workspace_project_watchlist_entry", "workspace_project_watchlist",
             // ADR-067 (V64): the history, the allowlist, the levels and the profile come before the project they point to
             "workspace_rule_event", "workspace_rule_allow", "workspace_rule_level", "workspace_rule_profile",
-            "workspace_project_setting", "workspace_project_member", "workspace_project");
+            "workspace_project_setting", "workspace_project_member",
+            // V98: the maps of the tracking import, by project id (no foreign key to the project)
+            "workspace_tracking_map", "workspace_project");
 
     private final JdbcTemplate jdbc;
     private final ClientRepository clients;
@@ -458,6 +460,10 @@ public class WorkspaceDataCommands {
         if (writeErrorHints(clientId, emails, directory)) {
             manifest.put("error_hints", "error-hints.json");
         }
+        // what the tracking import was told about the headers and words of a sheet (V98); no listing text
+        if (writeTrackingMaps(clientId, directory)) {
+            manifest.put("tracking_maps", "tracking-maps.json");
+        }
         if (writeSkuCounters(clientId, directory)) {
             manifest.put("sku_counters", "sku-counters.json");
         }
@@ -799,6 +805,24 @@ public class WorkspaceDataCommands {
         return true;
     }
 
+    private boolean writeTrackingMaps(UUID clientId, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        var maps = root.putArray("tracking_maps");
+        jdbc.query("SELECT project_key::text, columns::text, status_values::text, live_values::text FROM workspace_tracking_map "
+                + "WHERE client_id = ? ORDER BY project_key", (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    ObjectNode map = maps.addObject().put("project_id", rs.getString(1));
+                    map.set("columns", parse(rs.getString(2)));
+                    map.set("status_values", parse(rs.getString(3)));
+                    map.set("live_values", parse(rs.getString(4)));
+                }, clientId);
+        if (maps.isEmpty()) {
+            return false;
+        }
+        Files.writeString(directory.resolve("tracking-maps.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root),
+                StandardCharsets.UTF_8);
+        return true;
+    }
+
     /** The hints the leaders wrote for error codes (ADR-101). */
     private boolean writeErrorHints(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
         ObjectNode root = mapper.createObjectNode();
@@ -908,7 +932,7 @@ public class WorkspaceDataCommands {
         long[] count = {0};
         jdbc.query("SELECT l.id, l.sku, l.parent_sku, l.role, l.data::text AS data, l.fields::text AS fields, l.owner_account_id, l.status, "
                 + "l.source, l.cloned_from, l.version, l.created_at, l.updated_at, l.deleted_at, l.exported_at, l.exported_hash, l.added_at, l.discontinued_at, a.state AS audit_state, a.trademark_reason AS audit_reason, "
-                + "l.marketplace_item_id, l.store_account_name, l.live_status, l.live_status_at, a.audited_at AS audit_at, a.catalog_version AS audit_catalog, a.watchlist_version AS audit_watchlist, "
+                + "l.marketplace_item_id, l.store_account_name, l.live_status, l.live_status_at, l.design_ref, l.tracking_note, l.posted_on::text AS posted_on, a.audited_at AS audit_at, a.catalog_version AS audit_catalog, a.watchlist_version AS audit_watchlist, "
                 + "(SELECT COALESCE(json_agg(json_build_object('rule', f.rule_id, 'level', f.level, 'source', f.source, 'field', f.field, "
                 + "'start', f.span_start, 'end', f.span_end, 'mark', f.mark, 'serial', f.serial, 'new', f.is_new) ORDER BY f.position)::text, '[]') "
                 + "FROM workspace_listing_finding f WHERE f.listing_id = l.id AND f.client_id = l.client_id) AS audit_findings, "
@@ -928,7 +952,8 @@ public class WorkspaceDataCommands {
                 row.add(key.equals(itemIdColumn) ? java.util.Objects.toString(itemId, "") : data.path(key).asText(""));
             }
             ObjectNode json = mapper.createObjectNode();
-            for (String column : List.of("marketplace_item_id", "store_account_name", "live_status", "live_status_at")) {
+            for (String column : List.of("marketplace_item_id", "store_account_name", "live_status", "live_status_at", "design_ref", "tracking_note",
+                    "posted_on")) {
                 String value = rs.getString(column);
                 if (value != null) {
                     json.put(column, value);

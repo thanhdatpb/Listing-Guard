@@ -10,6 +10,7 @@ import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
 import { CellEditor, Conflict, Market } from './edit';
+import { Tracking } from './tracking';
 import { EditorHead } from './head';
 import ReviewPanelView from './review';
 import { neighbours } from './neighbours';
@@ -459,6 +460,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
 
     {single && page.marketplace && only && <Market key={only.version} market={page.marketplace} editable={canEdit} busy={market.isPending} t={t}
       onSave={value => market.mutate(value)} />}
+
+    <Tracking id={id} t={t} />
 
     </div>
     <aside className="editor-side" aria-label={t('app.listing.check.title')}>
