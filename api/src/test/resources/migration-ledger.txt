@@ -91,3 +91,4 @@ V96__ads_sp_screen.sql
 V97__workspace_file_status_hints.sql
 V98__workspace_tracking_import.sql
 V99__ads_sb_sd.sql
+V100__console_account_password.sql

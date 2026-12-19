@@ -53,15 +53,25 @@
     </ul>
 </section>
 
-<!-- Under the card: the language the page speaks (links, no script). Light or dark follows the system. -->
-<div th:fragment="foot" class="lg-auth__foot">
-    <div class="lg-auth__pref">
-        <span th:text="#{login.language}"></span>
-        <div th:replace="~{console/layout :: languageSwitch}"></div>
-    </div>
+<!-- A password field with the button that shows it; signin.js unhides the button. -->
+<div th:fragment="password(id, label, autocomplete, error)" class="lg-field">
+    <label class="lg-field__label" th:for="${id}" th:text="${label}"></label>
+    <span class="lg-auth__secret">
+        <input class="lg-input" type="password" th:id="${id}" th:name="${id}" required
+               th:attr="autocomplete=${autocomplete},aria-invalid=${error != null ? 'true' : null},aria-describedby=${error != null ? id + '-error' : null}">
+        <button type="button" class="lg-auth__eye" hidden th:attr="data-reveal=${id},aria-label=#{login.password.show},data-hide=#{login.password.hide}" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+    </span>
+    <p class="lg-field__error" th:id="${id + '-error'}" th:if="${error}" th:text="${error}" role="alert"></p>
 </div>
 
-<!-- The line under the card: whose workspace this is (workspaceName, or null) and the version of the server (serverVersion). SignInFrame gives both. -->
+<!-- Under the card: the language the page speaks (links, no script). Light or dark follows the system. -->
+<div th:fragment="foot" class="lg-auth__foot" role="group" th:attr="aria-label=#{login.language}">
+    <div th:replace="~{console/layout :: languageSwitch}"></div>
+</div>
+
+<!-- The line under a page that is not the card: whose workspace this is (workspaceName, or null) and the version of the server. -->
 <p th:fragment="below" class="lg-auth__below">
     <th:block th:if="${workspaceName != null}"><span th:text="#{login.footer.workspace(${workspaceName})}"></span> · </th:block><span th:text="#{login.footer.version(${serverVersion})}"></span>
 </p>

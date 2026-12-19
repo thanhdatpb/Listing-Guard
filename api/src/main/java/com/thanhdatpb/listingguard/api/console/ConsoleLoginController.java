@@ -94,23 +94,60 @@ public class ConsoleLoginController {
             EmailForm typed = (EmailForm) model.getAttribute("emailForm");
             return pages.card(request, response, properties.cloudflareAccessEnabled(), properties.magicLinkEnabled(), accessHref,
                     (String) model.getAttribute("message"), (String) model.getAttribute("error"), typed == null ? "" : typed.email(),
-                    (String) model.getAttribute("emailError"));
+                    (String) model.getAttribute("emailError"), (String) model.getAttribute("passwordError"));
         }
         frame.addTo(model);
         model.addAttribute("accessEnabled", properties.cloudflareAccessEnabled());
-        model.addAttribute("magicEnabled", properties.magicLinkEnabled());
+        model.addAttribute("passwordEnabled", properties.magicLinkEnabled());
         model.addAttribute("accessLabel", messages.get(frame.accessKey("login.access.")));
+        model.addAttribute("accessGoogle", frame.accessKey("").equals("google"));
         model.addAttribute("accessHref", accessHref);
         return "console/login";
     }
 
     @PostMapping("/login")
+    public String signIn(@Valid @ModelAttribute("emailForm") EmailForm form, BindingResult binding,
+                         @RequestParam(required = false) String password, HttpServletRequest request,
+                         HttpServletResponse response, Model model) throws java.io.IOException {
+        if (!properties.magicLinkEnabled()) return "redirect:/login";
+        boolean missing = password == null || password.isEmpty();
+        if (binding.hasErrors() || missing) {
+            if (binding.hasErrors()) model.addAttribute("emailError", messages.get("login.error.email"));
+            if (missing) model.addAttribute("passwordError", messages.get("login.error.password.required"));
+            return card(model, request, response);
+        }
+        SignInSession.typed(request, form.email().strip());
+        MagicLinkService.Attempt attempt = magicLinks.getObject().signIn(form.email(), password, request.getRemoteAddr());
+        if (attempt.user().isEmpty()) {
+            model.addAttribute("error", messages.get(attempt.limited() ? "login.error.limit" : "login.error.credentials"));
+            return card(model, request, response);
+        }
+        return enter(attempt.user().get(), request, response);
+    }
+
+    @GetMapping("/login/forgot")
+    public String forgot(Model model, HttpServletRequest request, HttpServletResponse response) {
+        if (!properties.magicLinkEnabled()) return "redirect:/login";
+        model.addAttribute("emailForm", new EmailForm(SignInSession.typed(request.getSession(false)).orElse("")));
+        return forgotCard(model, request, response);
+    }
+
+    private String forgotCard(Model model, HttpServletRequest request, HttpServletResponse response) {
+        if (pages.on()) {
+            EmailForm typed = (EmailForm) model.getAttribute("emailForm");
+            return pages.forgot(request, response, typed.email(), (String) model.getAttribute("emailError"));
+        }
+        frame.addTo(model);
+        return "console/forgot";
+    }
+
+    @PostMapping("/login/forgot")
     public String requestLink(@Valid @ModelAttribute("emailForm") EmailForm form, BindingResult binding,
                               HttpServletRequest request, HttpServletResponse response, Model model) {
         if (!properties.magicLinkEnabled()) return "redirect:/login";
         if (binding.hasErrors()) {
             model.addAttribute("emailError", messages.get("login.error.email"));
-            return card(model, request, response);
+            return forgotCard(model, request, response);
         }
         MagicLinkService.LinkRequest link = magicLinks.getObject().requestSignIn(form.email(), request.getRemoteAddr());
         // The page names the address as typed (UX-17): the person sees where the link went and can correct a typo. Nothing on it depends on
@@ -139,7 +176,14 @@ public class ConsoleLoginController {
                              Model model) {
         MagicLinkService service = magicLinks.getIfAvailable();
         if (service == null || !service.isValid(token)) return unusable(request, response, model);
-        if (pages.on()) return pages.verify(request, response, token);
+        return setPasswordCard(token, request, response, model);
+    }
+
+    private String setPasswordCard(String token, HttpServletRequest request, HttpServletResponse response, Model model) {
+        if (pages.on()) {
+            return pages.verify(request, response, token, (String) model.getAttribute("passwordError"),
+                    (String) model.getAttribute("confirmError"));
+        }
         frame.addTo(model);
         model.addAttribute("valid", true);
         model.addAttribute("token", token);
@@ -158,15 +202,30 @@ public class ConsoleLoginController {
     }
 
     @PostMapping("/login/verify")
-    public String verify(@RequestParam(required = false) String token, HttpServletRequest request,
+    public String verify(@RequestParam(required = false) String token, @RequestParam(required = false) String password,
+                         @RequestParam(required = false) String confirm, HttpServletRequest request,
                          HttpServletResponse response, Model model) throws java.io.IOException {
         MagicLinkService service = magicLinks.getIfAvailable();
-        Optional<ConsoleUser> user = service == null ? Optional.empty() : service.consume(token);
+        if (service == null || !service.isValid(token)) return unusable(request, response, model);
+        // a refused password leaves the link unused
+        if (!MagicLinkService.acceptable(password)) {
+            model.addAttribute("passwordError", messages.get("password.error.length", MagicLinkService.MIN_PASSWORD_LENGTH));
+            return setPasswordCard(token, request, response, model);
+        }
+        if (!password.equals(confirm)) {
+            model.addAttribute("confirmError", messages.get("password.error.mismatch"));
+            return setPasswordCard(token, request, response, model);
+        }
+        Optional<ConsoleUser> user = service.setPassword(token, password);
         if (user.isEmpty()) return unusable(request, response, model);
+        return enter(user.get(), request, response);
+    }
+
+    private String enter(ConsoleUser user, HttpServletRequest request, HttpServletResponse response) throws java.io.IOException {
         HttpSession session = request.getSession(true);
         request.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.get(), null,
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null,
                 List.of(new SimpleGrantedAuthority("ROLE_CONSOLE"))));
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);

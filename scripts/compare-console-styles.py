@@ -79,7 +79,7 @@ def launch(playwright):
 
 def sign_in(page, base, log, email):
     before = Path(log).read_text(errors="replace") if Path(log).exists() else ""
-    page.goto(base + "/login", wait_until="domcontentloaded")
+    page.goto(base + "/login/forgot", wait_until="domcontentloaded")
     page.fill("#email", email)
     page.click("button[type=submit]")
     link = None
@@ -94,7 +94,9 @@ def sign_in(page, base, log, email):
     if link is None:
         raise SystemExit("no sign-in link in the server log: is the server on the dev profile with the magic-link sign-in?")
     page.goto(link, wait_until="domcontentloaded")
-    page.click("button[type=submit]")
+    page.fill("input[name=password]", "synthetic-password-1")
+    page.fill("input[name=confirm]", "synthetic-password-1")
+    page.click("form[action$='/login/verify'] button[type=submit]")
     page.wait_for_url(re.compile(r".*/console/?$"))
 
 

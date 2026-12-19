@@ -178,6 +178,14 @@
   .lg-auth__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 96px; padding: 48px 64px; }
   .lg-auth__intro { display: flex; flex: 1 1 420px; flex-direction: column; gap: var(--space-8); max-width: 520px; min-width: 0; }
   .lg-auth__column { display: flex; flex: 0 1 440px; flex-direction: column; align-items: center; gap: 20px; min-width: 0; }
+  .lg-auth__secret { position: relative; display: block; }
+  .lg-auth__secret .lg-input { width: 100%; padding-right: 48px; }
+  .lg-auth__eye { position: absolute; top: 50%; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); cursor: pointer; transform: translateY(-50%); }
+  .lg-auth__eye[hidden] { display: none; }
+  .lg-auth__eye svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .lg-auth__forgot { margin: 0 0 var(--space-4); text-align: right; font-size: 14px; font-weight: 600; }
+  .lg-auth__forgot a { text-decoration: none; }
+  .lg-auth__google { margin-right: var(--space-2); }
   .lg-auth__logo { display: flex; align-items: center; gap: var(--space-3); }
   .lg-auth__tile { display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--radius-lg); background: var(--surface-1);
     box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 6px 16px color-mix(in srgb, var(--brand) 12%, transparent); }
@@ -232,7 +240,12 @@
   .lg-auth__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
   .lg-auth__pref { display: flex; align-items: center; gap: var(--space-2); }
   .lg-auth__foot .lang { display: flex; gap: var(--space-1); }
-  .lg-auth__foot .lang a[aria-current="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .lg-auth__foot .lang a { font-weight: 600; text-decoration: none; }
+  .lg-auth__foot .lang a[aria-current="true"] { color: var(--ink); }
+  /* Vietnamese first and a dot between, whatever order the list of languages has */
+  .lg-auth__foot .lang a[lang="vi"] { order: -1; }
+  .lg-auth__foot .lang a[lang="en"]::before { content: "\00B7"; margin-right: var(--space-2); color: var(--ink-muted); }
+  .lg-auth__foot .lang span { display: none; }
   .lg-auth__below { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }
   /* Under a table: how much is shown, and the way to the next page. */
   .lg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }

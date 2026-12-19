@@ -1,11 +1,13 @@
-import { Briefcase, Clock, Lock, Mail } from 'lucide-react';
+import { Briefcase, Clock, Eye, Lock, Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import './sign-in.css';
 
+type Secret = { label: string; error: string | null; show: string; hide: string };
+
 /** What the server writes into the page (SignInView.java): finished words and what the page may do. */
 export type SignInView = {
-  kind: 'CARD' | 'SENT' | 'VERIFY' | 'EXPIRED' | 'REFUSED' | 'PROJECT';
+  kind: 'CARD' | 'FORGOT' | 'SENT' | 'VERIFY' | 'EXPIRED' | 'REFUSED' | 'PROJECT';
   title: string;
   brand: string;
   heading: string;
@@ -16,7 +18,12 @@ export type SignInView = {
   csrf: { name: string; token: string };
   access: { href: string; label: string } | null;
   or: string | null;
-  form: { label: string; placeholder: string; value: string; error: string | null; submit: string } | null;
+  form: {
+    action: string; label: string; placeholder: string; value: string; error: string | null; submit: string;
+    password: Secret | null; forgot: { href: string; label: string } | null;
+  } | null;
+  google: boolean;
+  back: string;
   sent: {
     before: string;
     email: string;
@@ -30,7 +37,7 @@ export type SignInView = {
     limit: string;
     other: { href: string; label: string };
   } | null;
-  verify: { token: string; submit: string } | null;
+  verify: { token: string; submit: string; password: Secret; confirm: Secret } | null;
   refused: { email: string; copy: string; copied: string; signOut: string } | null;
   projects: { id: string; name: string }[] | null;
   foot: {
@@ -51,6 +58,33 @@ function Post({ action, csrf, children, className }: { action: string; csrf: Sig
       <input type="hidden" name={csrf.name} value={csrf.token} />
       {children}
     </form>
+  );
+}
+
+function Password({ name, secret, autoComplete }: { name: string; secret: Secret; autoComplete: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <>
+      <label htmlFor={name}>{secret.label}</label>
+      <span className="signin-secret">
+        <input id={name} name={name} type={shown ? 'text' : 'password'} required autoComplete={autoComplete}
+          aria-invalid={secret.error ? true : undefined} aria-describedby={secret.error ? `${name}-error` : undefined} />
+        <button type="button" className="signin-eye" aria-label={shown ? secret.hide : secret.show} aria-pressed={shown}
+          onClick={() => setShown(!shown)}><Eye aria-hidden="true" /></button>
+      </span>
+      {secret.error && <p className="signin-field-error" id={`${name}-error`} role="alert">{secret.error}</p>}
+    </>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }
 
@@ -77,7 +111,7 @@ function Sent({ sent, csrf }: { sent: NonNullable<SignInView['sent']>; csrf: Sig
       <ul className="signin-notes">{sent.notes.map(note => <li key={note}>{note}</li>)}</ul>
       <div className="signin-pair">
         {sent.gmail && <a className="signin-button main" href="https://mail.google.com/" rel="noopener noreferrer">{sent.gmail}</a>}
-        <Post action="/login" csrf={csrf}>
+        <Post action="/login/forgot" csrf={csrf}>
           <input type="hidden" name="email" value={sent.email} />
           <button type="submit" className={sent.gmail ? 'signin-button' : 'signin-button main'} disabled={waiting} aria-describedby="resend-note">
             {sent.resend}
@@ -162,24 +196,33 @@ export default function SignIn({ view }: { view: SignInView }) {
               {view.lead && <p className="signin-lead">{view.lead}</p>}
               {view.message && <p className="signin-message" role="status">{view.message}</p>}
               {view.error && <p className="signin-error" role="alert">{view.error}</p>}
-              {access && <a className="signin-button main block" href={access.href}>{access.label}</a>}
-              {view.or && <p className="signin-or"><span>{view.or}</span></p>}
               {form && (
-                <Post action="/login" csrf={csrf}>
+                <Post action={form.action} csrf={csrf}>
                   <label htmlFor="email">{form.label}</label>
-                  <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" placeholder={form.placeholder}
-                    defaultValue={form.value} autoFocus={!access || !!form.error}
+                  <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" placeholder={form.placeholder}
+                    defaultValue={form.value} autoFocus
                     aria-invalid={form.error ? true : undefined} aria-describedby={form.error ? 'email-error' : undefined} />
                   {form.error && <p className="signin-field-error" id="email-error" role="alert">{form.error}</p>}
-                  <button type="submit" className={access ? 'signin-button block' : 'signin-button main block'}>{form.submit}</button>
+                  {form.password && <Password name="password" secret={form.password} autoComplete="current-password" />}
+                  {form.forgot && <p className="signin-forgot"><a href={form.forgot.href}>{form.forgot.label}</a></p>}
+                  <button type="submit" className="signin-button main block">{form.submit}</button>
                 </Post>
+              )}
+              {view.or && <p className="signin-or"><span>{view.or}</span></p>}
+              {access && (
+                <a className={form ? 'signin-button block' : 'signin-button main block'} href={access.href}>
+                  {view.google && <GoogleMark />}{access.label}
+                </a>
               )}
               {view.verify && (
                 <Post action="/login/verify" csrf={csrf}>
                   <input type="hidden" name="token" value={view.verify.token} />
-                  <button type="submit" className="signin-button main block" autoFocus>{view.verify.submit}</button>
+                  <Password name="password" secret={view.verify.password} autoComplete="new-password" />
+                  <Password name="confirm" secret={view.verify.confirm} autoComplete="new-password" />
+                  <button type="submit" className="signin-button main block">{view.verify.submit}</button>
                 </Post>
               )}
+              {view.kind === 'FORGOT' && <p className="signin-other"><a href="/login">{view.back}</a></p>}
               {view.sent && <Sent sent={view.sent} csrf={csrf} />}
               {view.refused && <Refused refused={view.refused} csrf={csrf} />}
               {view.projects && (
@@ -193,17 +236,14 @@ export default function SignIn({ view }: { view: SignInView }) {
               )}
               {view.help && <p className="signin-help">{view.help}</p>}
             </div>
-            <div className="signin-foot">
-              <span>{foot.languageLabel}</span>
-              <span role="group" aria-label={foot.languageLabel}>
-                {foot.languages.map(language => (
-                  <a key={language.code} href={language.href} lang={language.code} hrefLang={language.code} aria-current={language.current || undefined}>
-                    {language.name}
-                  </a>
-                ))}
-              </span>
+            <div className="signin-foot" role="group" aria-label={foot.languageLabel}>
+              {foot.languages.map(language => (
+                <a key={language.code} href={language.href} lang={language.code} hrefLang={language.code} aria-current={language.current || undefined}>
+                  {language.name}
+                </a>
+              ))}
             </div>
-            <p className="signin-below">{foot.workspace && <>{foot.workspace} · </>}{foot.version}</p>
+            {view.kind !== 'CARD' && <p className="signin-below">{foot.workspace && <>{foot.workspace} · </>}{foot.version}</p>}
           </div>
         </div>
       </main>

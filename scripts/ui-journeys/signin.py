@@ -21,6 +21,14 @@ EMAIL = "input[name=email]"
 SEND = "main form:has(input[name=email]) button[type=submit]"
 CONFIRM = "main form[action$='/login/verify'] button[type=submit]"
 CHOOSER = "/console/start"
+# every link sets this password; synthetic accounts of a throwaway database only
+PASSWORD = "synthetic-password-1"
+FORGOT = "main a[href$='/login/forgot']"
+
+
+def set_password(page):
+    page.fill("input[name=password]", PASSWORD)
+    page.fill("input[name=confirm]", PASSWORD)
 # the order matters on one database: "first" is the only one that leaves a chosen project behind
 ORDER = ("return", "used-link", "nojs", "first")
 
@@ -36,7 +44,10 @@ class Journey:
         self.notes = {}
 
     def request(self, email):
-        """Types the address, unless the page already holds it, and sends the form."""
+        """Types the address, unless the page already holds it, and asks for a password link."""
+        if self.page.locator("input[name=password]").count():
+            with self.page.expect_navigation(wait_until="load"):
+                self.driver.click(FORGOT)
         field = self.driver.locate(EMAIL)
         if not field.count():
             raise Blocked("Không có ô email.")
@@ -71,6 +82,7 @@ class Journey:
             self.waited += monotonic() - started
 
     def confirm(self):
+        set_password(self.page)
         with self.page.expect_navigation(wait_until="load"):
             self.driver.click(CONFIRM)
 
@@ -102,6 +114,7 @@ class Journey:
         with other() as context:
             elsewhere = context.new_page()
             elsewhere.goto(link, wait_until="load")
+            set_password(elsewhere)
             with elsewhere.expect_navigation(wait_until="load"):
                 elsewhere.locator(CONFIRM).click()
         self.page.goto(link, wait_until="load")

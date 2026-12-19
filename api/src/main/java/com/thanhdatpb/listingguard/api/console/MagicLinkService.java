@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -31,6 +32,14 @@ public class MagicLinkService {
     /** The pause the sign-in page asks for between two links; the limits of the window are what is enforced. */
     private static final Duration RESEND_PAUSE = Duration.ofSeconds(60);
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    /** ADR-103: shorter is refused; BCrypt reads no more than 72 bytes, so longer is refused rather than cut. */
+    static final int MIN_PASSWORD_LENGTH = 10;
+    static final int MAX_PASSWORD_BYTES = 72;
+
+    private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
+    /** Compared when there is no account or no password, so that the answer takes the same time. */
+    private final String noPassword = passwords.encode(newToken());
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -94,6 +103,50 @@ public class MagicLinkService {
         return issued.answer();
     }
 
+    /** A sign-in by password: the user, or why not. {@code limited} comes from the attempts alone, never from the accounts. */
+    public record Attempt(Optional<ConsoleUser> user, boolean limited) {
+    }
+
+    /**
+     * Only failures stay counted: the attempt is counted before the password is read, so that requests side by side cannot pass the limit,
+     * and a right one gives its count back.
+     */
+    public Attempt signIn(String submittedEmail, String password, String remoteAddress) {
+        String email = normalizeEmail(submittedEmail);
+        String emailKey = sha256Hex("password:" + email);
+        String addressKey = sha256Hex("password:" + remoteAddress);
+        Instant windowStart = windowStart(clock.instant(), properties.rateWindow());
+        boolean allowed = Boolean.TRUE.equals(transactions.execute(status -> {
+            if (incrementRateLimit("EMAIL", emailKey, windowStart, properties.emailLimit()) == null
+                    || incrementRateLimit("IP", addressKey, windowStart, properties.ipLimit()) == null) {
+                status.setRollbackOnly();
+                return false;
+            }
+            return true;
+        }));
+        if (!allowed) {
+            return new Attempt(Optional.empty(), true);
+        }
+        Optional<ConsoleAccount> account = accounts.findByEmail(email);
+        String hash = account.map(ConsoleAccount::getPasswordHash).orElse(null);
+        boolean matches = fits(password) && passwords.matches(password, hash == null ? noPassword : hash);
+        if (!matches || hash == null) {
+            return new Attempt(Optional.empty(), false);
+        }
+        jdbc.update("DELETE FROM console_login_rate_limit WHERE scope = 'EMAIL' AND key_hash = ?", emailKey);
+        jdbc.update("UPDATE console_login_rate_limit SET attempts = attempts - 1 "
+                + "WHERE scope = 'IP' AND key_hash = ? AND window_start = ? AND attempts > 1", addressKey, Timestamp.from(windowStart));
+        return new Attempt(account.map(found -> new ConsoleUser(found.getEmail(), found.getClientId())), false);
+    }
+
+    static boolean acceptable(String password) {
+        return password != null && password.length() >= MIN_PASSWORD_LENGTH && fits(password);
+    }
+
+    private static boolean fits(String password) {
+        return password != null && password.getBytes(StandardCharsets.UTF_8).length <= MAX_PASSWORD_BYTES;
+    }
+
     public boolean isValid(String token) {
         if (!validTokenShape(token)) {
             return false;
@@ -103,13 +156,24 @@ public class MagicLinkService {
         return found != null;
     }
 
-    public Optional<ConsoleUser> consume(String token) {
-        if (!validTokenShape(token)) {
+    /** Uses the link once: sets the password of its address, and ends the other links of that address. */
+    public Optional<ConsoleUser> setPassword(String token, String password) {
+        if (!validTokenShape(token) || !acceptable(password)) {
             return Optional.empty();
         }
         return Optional.ofNullable(transactions.execute(status -> {
             Instant now = clock.instant();
             String tokenHash = sha256Hex(token);
+            // the lock of the address comes before any token row, so that two links of one address wait for each other and never deadlock
+            String asked = jdbc.query("SELECT email FROM login_token WHERE token_hash = ?",
+                    rs -> rs.next() ? rs.getString("email") : null, tokenHash);
+            if (asked == null) {
+                return null;
+            }
+            jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
+                rs.next();
+                return null;
+            }, "console-account:" + asked);
             String email = jdbc.query("UPDATE login_token SET consumed_at = ? "
                             + "WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING email",
                     rs -> rs.next() ? rs.getString("email") : null,
@@ -118,17 +182,15 @@ public class MagicLinkService {
                 return null;
             }
 
-            jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
-                rs.next();
-                return null;
-            }, "console-account:" + email);
-
             ConsoleAccount account = accounts.findByEmail(email).orElseGet(() -> {
                 String clientName = "web-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
                 Client client = clients.saveAndFlush(new Client(clientName));
                 // the account owns the client made for it, so it administers it (ADR-031)
                 return accounts.saveAndFlush(new ConsoleAccount(email, client.getId(), ConsoleRole.ADMIN));
             });
+            account.setPasswordHash(passwords.encode(password));
+            accounts.saveAndFlush(account);
+            jdbc.update("UPDATE login_token SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL", Timestamp.from(now), email);
             return new ConsoleUser(account.getEmail(), account.getClientId());
         }));
     }
