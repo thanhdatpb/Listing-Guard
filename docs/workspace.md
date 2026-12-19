@@ -958,6 +958,9 @@ docker compose ... admin workspace roundtrip --file=/data/template.xlsm --field-
 Lệnh dựng đúng file mà phạm vi "mới hoặc đã đổi" sẽ dựng từ **file thật của bạn** (các child nêu tên, parent đi kèm trừ khi `--simulate-no-parent`, cột thao tác điền giá trị), ghi `simulate.xlsm|xlsx` và `simulate.txt` vào thư mục tạm, in từng dòng
 với giá trị cột thao tác. Không DB, không mạng. Hãy tải thử file đó lên sàn trước khi tin vào các giá trị mặc định.
 
+Thêm `--simulate-only-changed-cells --simulate-previous=/data/lan-xuat-truoc.xlsm` (ADR-101, xem §30.3) thì mỗi dòng tìm thấy trong file lần xuất trước chỉ ghi ô khóa, ô bắt buộc và ô đã đổi, và lệnh in **từng ô sẽ được ghi**. Dòng không có trong file trước được
+ghi đủ. Template không có giá trị cập nhật một phần thì lệnh nói vậy và không dựng file. **Chưa xác minh bằng một lần tải lên thật.**
+
 ### 19.8 Sao lưu, xuất, xoá
 
 `workspace purge` xoá `workspace_sku_counter` (trước brand và project). `workspace export` ghi `sku-counters.json` (số kế tiếp của từng brand và tháng) và `added_at`/`discontinued_at` trong JSON của listing (chỉ khi có). Không bảng nào có text listing.
@@ -1295,3 +1298,29 @@ cosine). So **trong một client, cùng marketplace, theo quyền project**; lis
 - Xem ở tab "Trùng nội bộ" của Workbench (§28; tải khi mở, test giữ ≤ 8 câu SQL) và `GET /app-api/listings/{id}/duplicates`.
 - Quản trị: `workspace duplicates status|rebuild [--client=<id|tên>]`.
 - Số đo thời gian truy vấn: [ocr-and-embedding-measurement.md](ocr-and-embedding-measurement.md). p95 của tab qua HTTP **chưa đo**.
+
+## 30. Trạng thái file, gợi ý xử lý lỗi, chỉ ghi ô đã đổi (ADR-101)
+
+### 30.1 Trạng thái file (**Xuất file → Trạng thái file**)
+
+Mỗi file đã xuất (file hàng loạt, file gỡ, file quảng cáo) một dòng, mới nhất trước, tối đa 200: thời điểm, người, tài khoản, loại, số dòng, trạng thái. Lọc theo tài khoản, loại, trạng thái. Trạng thái **suy ra, không ai nhập tay**:
+
+| Trạng thái | Khi nào |
+| --- | --- |
+| **Đã xuất, chờ kết quả Amazon** | chưa gắn Processing Report (hoặc file kết quả quảng cáo) |
+| **Hoàn tất** | report mới nhất của file không có dòng `ERROR` |
+| **Có lỗi (n)** | report mới nhất có n dòng `ERROR`; bấm để mở report hoặc kết quả đã lưu |
+
+Khi tải Processing Report, chọn **lần xuất mà report thuộc về** (mặc định là lần xuất gần nhất trước đó). Nhật ký xuất vẫn chỉ có số lượng, không có SKU. Trạng thái chỉ nói điều đã được tải vào Listing Guard, không phải điều Amazon đã làm.
+
+### 30.2 Gợi ý xử lý lỗi (**Cài đặt → Gợi ý xử lý lỗi**)
+
+Lead (project của mình) và ADMIN/OWNER (mọi project và cả công ty) thêm, sửa, xoá gợi ý: nguồn (Processing Report hoặc kết quả quảng cáo), **mã lỗi** (bắt buộc), "message chứa" (tuỳ chọn), gợi ý tiếng Việt. Từ một dòng report hoặc kết quả có nút
+**Thêm gợi ý cho mã lỗi này**. Gợi ý luôn đứng **cạnh message gốc của Amazon**, không thay message. Hệ thống không cài sẵn gợi ý nào: chỉ nhập từ ca thật, và đừng dán dữ liệu người mua. Gợi ý của project thắng gợi ý cả công ty.
+`workspace export` ghi `error-hints.json`; `workspace purge` xoá bảng `workspace_error_hint`.
+
+### 30.3 Chỉ ghi ô đã đổi
+
+Ở hộp xuất theo bộ (§19.4), phạm vi **mới hoặc đã đổi**, loại file hàng loạt, khi danh sách của cột thao tác trong template có giá trị cập nhật một phần: đánh dấu **Chỉ ghi ô đã đổi**. Mỗi dòng ghi cột khóa (SKU, parent SKU, parent/child,
+variation theme, loại sản phẩm, thao tác), cột mà *Data Definitions* ghi là bắt buộc, và ô khác với **bản lúc xuất**; ô khác để trống. Dòng chưa từng xuất được ghi đủ. Mất bản lúc xuất trong lịch sử thì ghi đủ dòng và bản xem trước nêu SKU.
+Ô đã xoá trắng vẫn để trống nên Amazon giữ giá trị cũ; bản xem trước đếm các ô này. **Chưa xác minh bằng một lần tải lên thật**: kiểm bằng §19.7 và một lần tải thử trước khi dựa vào.

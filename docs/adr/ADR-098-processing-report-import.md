@@ -16,4 +16,4 @@ A row with a message and no SKU is a message about the whole file. It is stored 
 
 ## Consequences and follow up
 
-The raw Amazon message is always shown. Hints start empty and require review against company reports. Synthetic fixtures prove parser behavior, not actual Seller Central compatibility. A reviewer must run the local header and count check against a real report outside the repository before declaring format support. The report import has no marketplace network access.
+Since ADR-101 the hints are a table that leads fill, and the uploader chooses the export a report belongs to. The raw Amazon message is always shown. Hints start empty and require review against company reports. Synthetic fixtures prove parser behavior, not actual Seller Central compatibility. A reviewer must run the local header and count check against a real report outside the repository before declaring format support. The report import has no marketplace network access.
