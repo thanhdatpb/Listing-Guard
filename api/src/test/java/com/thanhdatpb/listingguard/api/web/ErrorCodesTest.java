@@ -2,11 +2,13 @@ package com.thanhdatpb.listingguard.api.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thanhdatpb.listingguard.api.ads.AdsModels.SkuState;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,6 +43,30 @@ class ErrorCodesTest {
         stale.removeAll(scanned);
         assertThat(stale).as("codes in docs/api/error-codes.md that no longer exist in api/src/main/java")
                 .isEmpty();
+    }
+
+    /** An ads code is {@code ads-} and a suffix (AdsFailure), so the scan above sees the prefix only: the row of the family has to name each suffix. */
+    @Test
+    void theRowOfTheAdsFamilyNamesEverySuffixOfTheSource() throws IOException {
+        Path root = repoRoot();
+        String row = Files.readAllLines(root.resolve("docs/api/error-codes.md")).stream().filter(line -> line.contains("| `ads-` |")).findFirst().orElseThrow();
+        Set<String> suffixes = new HashSet<>();
+        try (Stream<Path> files = Files.list(root.resolve("api/src/main/java/com/thanhdatpb/listingguard/api/ads"))) {
+            for (Path file : files.toList()) {
+                String text = Files.readString(file);
+                // AdsFailure.invalid("x"), new AdsFailure(status, "x"), row("x", line), require(rights, "x") and the permission constant
+                addAll(text, Pattern.compile("(?:AdsFailure\\.invalid\\(|new\\s+AdsFailure\\([\\w.]+,|\\brow\\(|\\(\\)\\),|EXPORT_PERMISSION =)\\s*\"([a-z][a-z0-9-]*)\""), suffixes);
+            }
+        }
+        for (SkuState state : SkuState.values()) {
+            if (state != SkuState.OK) {
+                suffixes.add("sku-" + state.name().toLowerCase(Locale.ROOT).replace('_', '-'));
+            }
+        }
+        assertThat(suffixes).as("the scan of the ads package found too few codes").hasSizeGreaterThan(30);
+        // a suffix that ends with a hyphen is completed by the name of a field
+        assertThat(suffixes.stream().filter(s -> !row.contains("`" + s + (s.endsWith("-") ? "" : "`"))).toList())
+                .as("ads codes missing from the `ads-` row of docs/api/error-codes.md").isEmpty();
     }
 
     private static Path repoRoot() {
