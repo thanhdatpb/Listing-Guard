@@ -9,13 +9,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * The contract of {@code /app-api} (ADR-080 §2): what each role is answered, held against a sample file. The values that change by run (the request id, the time,
  * the CSRF token) are replaced before the comparison; the ids are those of the sample client. To take the files again after a deliberate change, run with
  * {@code -Dapp-api.update=true} and put the difference in the pull request: it is what another frontend relies on.
+ *
+ * <p>It takes a context of its own: the {@code csrf()} helper of another test leaves its token repository, with another header name, on the shared CSRF filter.
  */
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 class AppApiContractTest extends AppApiTestBase {
 
     @org.junit.jupiter.api.Test

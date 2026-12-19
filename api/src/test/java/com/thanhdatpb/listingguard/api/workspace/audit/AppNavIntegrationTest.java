@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.assertj.core.api.Assertions.entry;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -21,6 +22,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
@@ -185,6 +187,7 @@ class AppNavIntegrationTest extends DashboardBase {
 
     @Test
     void theSignInPageNamesTheProduct() throws Exception {
+        assumeTrue(new ClassPathResource("META-INF/resources/app/index.html").exists(), "the web build is not on the classpath (-Dskip.web=true)");
         String login = mvc.perform(get("/login?lang=vi")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         // the page is the shell of /app with its view model in a meta element; the words come from the bundle through /app-api/messages
         assertThat(login).contains("lg-sign-in").doesNotContain("console-theme", "??");

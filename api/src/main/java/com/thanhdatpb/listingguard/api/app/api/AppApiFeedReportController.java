@@ -5,11 +5,8 @@ import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
-import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
-import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.feed.FeedReportService;
-import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetRejected;
 import com.thanhdatpb.listingguard.workspace.sheets.TextEncoding;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,25 +35,20 @@ class AppApiFeedReportController {
     record AccountOption(String id, String name) { }
     private final AppApiSupport support;
     private final ObjectProvider<FeedReportService> reports;
-    private final ObjectProvider<WorkspaceAccess> access;
 
     private final ConsoleMessages messages;
 
-    AppApiFeedReportController(AppApiSupport support, ObjectProvider<FeedReportService> reports, ObjectProvider<WorkspaceAccess> access,
-                               ConsoleMessages messages) {
+    AppApiFeedReportController(AppApiSupport support, ObjectProvider<FeedReportService> reports, ConsoleMessages messages) {
         this.messages = messages;
         this.support = support;
         this.reports = reports;
-        this.access = access;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<List<AccountOption>>> accounts(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
         FeedReportService service = service();
         var actor = support.viewer(user, request).actor();
-        List<AccountOption> options = access.getObject().accounts(actor).stream()
-                .filter(a -> a.enabled() && a.marketplace() == Marketplace.AMAZON)
-                .filter(a -> access.getObject().can(actor, Operation.EXPORT, a.id(), actor.accountId()))
+        List<AccountOption> options = service.uploadAccounts(actor).stream()
                 .map(a -> new AccountOption(a.id().toString(), a.name())).toList();
         return support.ok(options, request);
     }
