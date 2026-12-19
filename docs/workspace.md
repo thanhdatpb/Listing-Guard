@@ -1324,3 +1324,31 @@ Lead (project của mình) và ADMIN/OWNER (mọi project và cả công ty) th�
 Ở hộp xuất theo bộ (§19.4), phạm vi **mới hoặc đã đổi**, loại file hàng loạt, khi danh sách của cột thao tác trong template có giá trị cập nhật một phần: đánh dấu **Chỉ ghi ô đã đổi**. Mỗi dòng ghi cột khóa (SKU, parent SKU, parent/child,
 variation theme, loại sản phẩm, thao tác), cột mà *Data Definitions* ghi là bắt buộc, và ô khác với **bản lúc xuất**; ô khác để trống. Dòng chưa từng xuất được ghi đủ. Mất bản lúc xuất trong lịch sử thì ghi đủ dòng và bản xem trước nêu SKU.
 Ô đã xoá trắng vẫn để trống nên Amazon giữ giá trị cũ; bản xem trước đếm các ô này. **Chưa xác minh bằng một lần tải lên thật**: kiểm bằng §19.7 và một lần tải thử trước khi dựa vào.
+
+## 31. Nhập sheet theo dõi listing
+
+Dùng khi công ty đang theo dõi listing bằng một sheet riêng (Excel hoặc Google Sheet tải về `.xlsx` hoặc `.csv`), không biết trước tên cột. Đây không phải file
+flat của Amazon (mục 5). Cần quyền nhập như mục 5. Mở **Nhập file → Nhập sheet theo dõi** (`/app/import/tracking`).
+
+1. Tải file. Hệ thống đoán sheet và dòng tiêu đề cột; sửa được.
+2. Chọn mỗi cột đưa vào đâu: SKU (bắt buộc), tài khoản hoặc cửa hàng, ASIN, người phụ trách, tiêu đề, loại sản phẩm, trạng thái listing, trạng thái trên sàn,
+   link hoặc mã design, ghi chú, ngày đăng. Cột không chọn bị bỏ qua và được liệt kê. Không có cột tài khoản thì chọn một tài khoản cho cả file.
+3. Với cột trạng thái và trạng thái trên sàn, chọn ý nghĩa của từng giá trị (tối đa 50) hoặc **Bỏ qua**.
+4. **Xem trước**: số dòng mới, cập nhật, không đổi, không ghi, và lý do từng dòng. Chưa có gì được ghi.
+5. **Ghi vào kho**.
+
+Quy tắc:
+
+- Một listing là (tài khoản, SKU). Nhập lại cùng sheet không tạo trùng. Ô trống không xoá giá trị đã có.
+- Lựa chọn cột và giá trị được lưu theo project và được gợi ý lại lần sau.
+- Listing đã có: chỉ cập nhật người phụ trách, ASIN, trạng thái trên sàn, design, ghi chú, ngày đăng. Tiêu đề và loại sản phẩm chỉ ghi khi đánh dấu
+  **Cập nhật nội dung**. Trạng thái listing (quy trình) chỉ đặt cho listing mới.
+- Listing chỉ thành **Đang đăng** khi một giá trị được bạn gán như vậy. Project bật duyệt: listing mới chỉ có thể là Nháp, Đã xuất hoặc Đang bán; giá trị khác ghi là Nháp
+  và có cảnh báo.
+- Người phụ trách khớp theo email, hoặc theo tên hiển thị khi chỉ một người có tên đó. Tên không khớp được liệt kê, không tạo người mới.
+- Tài khoản và người phụ trách trong ô gộp dọc áp cho mọi dòng của ô gộp; cột khác không tự điền.
+- Ngày viết `dd/mm/yyyy` hoặc `yyyy-mm-dd`. Nếu cả cột chỉ đọc được theo tháng trước ngày thì đọc như vậy.
+- Tài khoản Amazon chưa có template: listing mới dùng một template tối thiểu (SKU, tiêu đề, loại sản phẩm). Nó không xuất được thành file Amazon thật;
+  tải template của Amazon (mục 4) trước khi cần xuất.
+- Thay đổi vào lịch sử như một lần nhập, và rà nền chạy như nhập file. Người phụ trách, ASIN, design, ghi chú, ngày đăng không có bản lịch sử riêng.
+- Design, ghi chú, ngày đăng hiện ở khối **Theo dõi** của trang listing.

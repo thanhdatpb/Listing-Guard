@@ -123,3 +123,17 @@ Tắt cờ sau khi thử.
 | Sửa title một listing đã xuất, duyệt lại, xuất theo bộ, phạm vi mới hoặc đã đổi, đánh dấu **Chỉ ghi ô đã đổi** | Dòng chỉ có SKU, cột thao tác `PartialUpdate`, cột bắt buộc và title; các cột khác trống. |
 
 Xoá gợi ý thử sau khi thử.
+
+## 10. Nhập sheet theo dõi listing
+
+Dữ liệu giả ở [`fixtures/listing-tracking.csv`](fixtures/listing-tracking.csv). Cần hai tài khoản bán tên **Synthetic shop** và **Second shop** trong cùng project.
+
+| Bước | Mong đợi |
+| --- | --- |
+| Lead: **Nhập file → Nhập sheet theo dõi**, tải file | Dòng tiêu đề đoán đúng; `Mã SKU`, `Người phụ trách`, `Trạng thái`, `Link design` được gợi ý; `Cột lạ` để bỏ qua. |
+| Ở bước giá trị: `Đã đăng` = Đang bán, `Đang bán` (trạng thái trên sàn) = Đang đăng, `đang làm??` = Bỏ qua | Xem trước: 3 mới; 4 không ghi (SKU trùng 2 dòng, thiếu SKU, không có tài khoản); tên `Nobody Known` không tìm thấy. |
+| **Ghi vào kho** | 3 listing mới. `TR-1` ở Đang bán, trang listing có khối **Theo dõi** với link design, ghi chú, ngày đăng 2026-01-15. |
+| Tải lại đúng file đó | Cột và giá trị được nhớ; 0 mới, 0 cập nhật, 3 không đổi. |
+| Sửa ghi chú và tiêu đề trong file, nhập lại không đánh dấu **Cập nhật nội dung** | Ghi chú đổi, tiêu đề giữ nguyên. |
+
+Sau khi thử, xoá ba listing giả.
