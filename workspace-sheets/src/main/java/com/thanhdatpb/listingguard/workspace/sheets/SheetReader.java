@@ -61,6 +61,11 @@ public final class SheetReader {
         return DelimitedReader.read(bytes, limits, 0);
     }
 
+    /** The merged ranges of one sheet; a text table has none. */
+    public static List<SheetMerge> merges(byte[] bytes, String sheetName, SheetLimits limits) {
+        return detect(bytes, limits).isExcel() ? XlsxReader.merges(bytes, sheetName, limits) : List.of();
+    }
+
     /** An OLE container with an {@code EncryptedPackage} stream is an .xlsx that a password protects. */
     private static boolean encrypted(byte[] bytes) {
         try (org.apache.poi.poifs.filesystem.POIFSFileSystem fs =

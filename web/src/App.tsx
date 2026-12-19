@@ -25,6 +25,7 @@ const BulkFixRun = lazy(() => import('./screens/bulk-fix/runs').then(module => (
 const Trademark = lazy(() => import('./screens/trademark'));
 const Check = lazy(() => import('./screens/check'));
 const Import = lazy(() => import('./screens/import'));
+const TrackingImport = lazy(() => import('./screens/import/tracking'));
 const Export = lazy(() => import('./screens/export'));
 const ExportSets = lazy(() => import('./screens/export/sets'));
 const ExportChanges = lazy(() => import('./screens/export/changes'));
@@ -41,7 +42,7 @@ const Ads = lazy(() => import('./screens/ads'));
 
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
-  '/overview': Overview, '/overview/report': OverviewReport, '/listings': Listings, '/import': Import, '/export': Export, '/export/sets': ExportSets, '/export/changes': ExportChanges,
+  '/overview': Overview, '/overview/report': OverviewReport, '/listings': Listings, '/import': Import, '/import/tracking': TrackingImport, '/export': Export, '/export/sets': ExportSets, '/export/changes': ExportChanges,
   '/export/posted': ExportPosted, '/export/feed-report': FeedReport, '/export/files': ProducedFiles, '/trademark': Trademark, '/check': Check, '/check/keywords': Check, '/check/history': Check, '/check/reaudit': Check,
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,

@@ -190,6 +190,7 @@ export default function Import({ t, csrf }: { t: Translate; csrf: string }) {
 
     {step.name === 'file' && <form className="files-card" onSubmit={submitFile}>
       <p className="files-note">{t('app.import.intro')}</p>
+      <Link to={'/import/tracking' + (project ? '?project=' + encodeURIComponent(project) : '')}>{t('app.tracking.page')}</Link>
       {data.canTemplate && <label className="files-check">
         <input type="checkbox" checked={template} onChange={event => {
           const next = new URLSearchParams(params);

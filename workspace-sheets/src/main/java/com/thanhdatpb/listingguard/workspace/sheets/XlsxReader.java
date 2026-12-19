@@ -99,6 +99,34 @@ final class XlsxReader {
         });
     }
 
+    /** The merged ranges of a sheet, zero-based and inclusive; empty when the sheet has none. */
+    static List<SheetMerge> merges(byte[] bytes, String sheetName, SheetLimits limits) {
+        return withPackage(bytes, limits, (pkg, format) -> {
+            XSSFReader reader = new XSSFReader(pkg);
+            XSSFReader.SheetIterator iterator = (XSSFReader.SheetIterator) reader.getSheetsData();
+            while (iterator.hasNext()) {
+                try (InputStream sheet = iterator.next()) {
+                    if (iterator.getSheetName().equals(sheetName)) {
+                        List<SheetMerge> found = new ArrayList<>();
+                        XMLReader parser = XMLHelper.newXMLReader();
+                        parser.setContentHandler(new org.xml.sax.helpers.DefaultHandler() {
+                            @Override
+                            public void startElement(String uri, String localName, String qName, org.xml.sax.Attributes attributes) {
+                                if ("mergeCell".equals(localName) && attributes.getValue("ref") != null && found.size() < limits.maxRows()) {
+                                    var range = org.apache.poi.ss.util.CellRangeAddress.valueOf(attributes.getValue("ref"));
+                                    found.add(new SheetMerge(range.getFirstRow(), range.getLastRow(), range.getFirstColumn(), range.getLastColumn()));
+                                }
+                            }
+                        });
+                        parser.parse(new InputSource(sheet));
+                        return List.copyOf(found);
+                    }
+                }
+            }
+            return List.<SheetMerge>of();
+        });
+    }
+
     /** Sets POI's zip-bomb guard from the limits. The caller holds {@link #LOCK}. */
     static void configure(SheetLimits limits) {
         ZipSecureFile.setMinInflateRatio(limits.minInflateRatio());

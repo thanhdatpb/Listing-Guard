@@ -84,6 +84,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/tracking-import/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackingValues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/tracking-import/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackingSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/tracking-import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackingPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/tracking-import/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackingUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/tracking-import/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["trackingCommit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/{page}/{action}": {
         parameters: {
             query?: never;
@@ -1348,6 +1428,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/tracking-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackingStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/tracking-import/listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trackingRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/watchlist": {
         parameters: {
             query?: never;
@@ -2324,6 +2436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/tracking-import/files/{stage}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["trackingCancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/import/files/{stage}": {
         parameters: {
             query?: never;
@@ -2455,6 +2583,121 @@ export interface components {
         AppResponseTrademarkEmailRequest: {
             data: components["schemas"]["TrademarkEmailRequest"];
             meta: components["schemas"]["Meta"];
+        };
+        TrackingChoice: {
+            /** Format: uuid */
+            stage: string;
+            project: string;
+            /** Format: uuid */
+            account: string;
+            sheet: string;
+            /** Format: int32 */
+            headerRow: number;
+            columns: {
+                [key: string]: string;
+            };
+            statuses: {
+                [key: string]: string;
+            };
+            lives: {
+                [key: string]: string;
+            };
+            updateContent: boolean;
+        };
+        AppResponseTrackingValues: {
+            data: components["schemas"]["TrackingValues"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportOption: {
+            code: string;
+            label: string;
+        };
+        TrackingValue: {
+            key: string;
+            text: string;
+            choice: string;
+        };
+        TrackingValueColumn: {
+            target: string;
+            label: string;
+            values: components["schemas"]["TrackingValue"][];
+            options: components["schemas"]["ImportOption"][];
+            /** Format: int32 */
+            more: number;
+        };
+        TrackingValues: {
+            columns: components["schemas"]["TrackingValueColumn"][];
+        };
+        AppResponseTrackingSheetStep: {
+            data: components["schemas"]["TrackingSheetStep"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportPreviewRow: {
+            /** Format: int32 */
+            number: number;
+            cells: string[];
+        };
+        TrackingColumn: {
+            /** Format: int32 */
+            index: number;
+            letters: string;
+            header: string;
+            target: string;
+            origin: string;
+        };
+        TrackingSheetStep: {
+            fileName: string;
+            sheets: string[];
+            sheet: string;
+            /** Format: int32 */
+            headerRow: number;
+            preview: components["schemas"]["ImportPreviewRow"][];
+            columns: components["schemas"]["TrackingColumn"][];
+            targets: components["schemas"]["ImportOption"][];
+        };
+        AppResponseTrackingPlan: {
+            data: components["schemas"]["TrackingPlan"];
+            meta: components["schemas"]["Meta"];
+        };
+        TrackingPlan: {
+            /** Format: int32 */
+            rows: number;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            skipped: number;
+            problems: components["schemas"]["TrackingProblem"][];
+            /** Format: int32 */
+            moreProblems: number;
+            unknownOwners: string[];
+            ignored: string[];
+        };
+        TrackingProblem: {
+            /** Format: int32 */
+            line: number;
+            sku: string;
+            text: string;
+            skipped: boolean;
+        };
+        AppResponseImportStage: {
+            data: components["schemas"]["ImportStage"];
+            meta: components["schemas"]["Meta"];
+        };
+        ImportStage: {
+            /** Format: uuid */
+            stage: string;
+        };
+        AppResponseTrackingDone: {
+            data: components["schemas"]["TrackingDone"];
+            meta: components["schemas"]["Meta"];
+        };
+        TrackingDone: {
+            message: string;
+            plan: components["schemas"]["TrackingPlan"];
         };
         SettingsAction: {
             values: {
@@ -3057,11 +3300,6 @@ export interface components {
             index: number;
             label: string;
         };
-        ImportPreviewRow: {
-            /** Format: int32 */
-            number: number;
-            cells: string[];
-        };
         ImportSheet: {
             fileName: string;
             sheets: string[];
@@ -3143,22 +3381,10 @@ export interface components {
             target: string;
             origin: string;
         };
-        ImportOption: {
-            code: string;
-            label: string;
-        };
         ImportSeparator: {
             target: string;
             label: string;
             chosen: string;
-        };
-        AppResponseImportStage: {
-            data: components["schemas"]["ImportStage"];
-            meta: components["schemas"]["Meta"];
-        };
-        ImportStage: {
-            /** Format: uuid */
-            stage: string;
         };
         AppResponseResult: {
             data: components["schemas"]["Result"];
@@ -4027,6 +4253,31 @@ export interface components {
             label: string;
             /** Format: int32 */
             count: number;
+        };
+        AppResponseTrackingStart: {
+            data: components["schemas"]["TrackingStart"];
+            meta: components["schemas"]["Meta"];
+        };
+        TrackingStart: {
+            accounts: components["schemas"]["ImportOption"][];
+            /** Format: int32 */
+            maxRows: number;
+            /** Format: int64 */
+            maxMegabytes: number;
+        };
+        AppResponseTrackingRows: {
+            data: components["schemas"]["TrackingRows"];
+            meta: components["schemas"]["Meta"];
+        };
+        TrackingRow: {
+            rowId: string;
+            sku: string;
+            design: string;
+            note: string;
+            postedOn: string;
+        };
+        TrackingRows: {
+            rows: components["schemas"]["TrackingRow"][];
         };
         AppResponseSettingsPage: {
             data: components["schemas"]["SettingsPage"];
@@ -5809,6 +6060,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseTrademarkEmailRequest"];
+                };
+            };
+        };
+    };
+    trackingValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackingChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrackingValues"];
+                };
+            };
+        };
+    };
+    trackingSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackingChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrackingSheetStep"];
+                };
+            };
+        };
+    };
+    trackingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackingChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrackingPlan"];
+                };
+            };
+        };
+    };
+    trackingUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseImportStage"];
+                };
+            };
+        };
+    };
+    trackingCommit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackingChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrackingDone"];
                 };
             };
         };
@@ -8020,6 +8394,50 @@ export interface operations {
             };
         };
     };
+    trackingStart: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrackingStart"];
+                };
+            };
+        };
+    };
+    trackingRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseTrackingRows"];
+                };
+            };
+        };
+    };
     settingsWatchlist: {
         parameters: {
             query?: {
@@ -9436,6 +9854,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AppResponseAdsSpUploadResult"];
                 };
+            };
+        };
+    };
+    trackingCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

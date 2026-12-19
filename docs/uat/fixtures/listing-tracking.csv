@@ -1,0 +1,9 @@
+﻿Mã SKU,Cửa hàng,ASIN,Người phụ trách,Tiêu đề,Loại sản phẩm,Trạng thái,Trạng thái trên sàn,Link design,Ghi chú,Ngày đăng,Cột lạ
+TR-1,Synthetic shop,SYN0000001,,Synthetic mug one,MUG,Đã đăng,Đang bán,https://example.test/design/1,ghi chú thử,15/01/2026,x
+TR-2,Synthetic shop,,Nobody Known,Synthetic mug two,MUG,đang làm??,,D-2,,,
+,,,,,,,,,,,
+TR-3,Second shop,,,Synthetic mug three,MUG,,,,,,
+TR-3,Second shop,,,Synthetic mug three again,MUG,,,,,,
+TR-1,Second shop,,,Synthetic mug one elsewhere,MUG,,,,,,
+,Synthetic shop,,,No SKU here,,,,,,,
+TR-5,Ghost shop,,,Unknown shop,,,,,,,
