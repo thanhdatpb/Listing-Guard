@@ -424,10 +424,15 @@
   .lg-main__line > .lg-mark { margin-top: 7px; }
   .lg-table td.lg-sku { white-space: nowrap; }
   .lg-counts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .lg-auth__card { width: 100%; max-width: 420px; margin: 0; padding: 36px var(--space-8); }
+  .lg-auth__card { width: 100%; margin: 0; padding: 36px; box-shadow: var(--shadow-raised); }
+  .lg-auth__card .lg-input { border-color: var(--control-border); }
+  .lg-auth__card .lg-input[aria-invalid="true"] { border-color: var(--danger); }
   /* On the way in a person has one thing to press: it is taller than a button of a work page. */
   .lg-auth__card .lg-btn { min-height: 44px; }
-  @media (max-width: 480px) { .lg-auth__card { padding: var(--space-6); } }
+  @media (max-width: 600px) {
+    .lg-auth__card { padding: var(--space-6) 20px; }
+    .lg-auth__card .lg-input { font-size: 16px; }
+  }
   /* ---------- manage pages: the filter row, the pager, table helpers (ADR-042) ---------- */
   /* A row of filters over a table. A control is as small as a chip; every one has a name for a screen reader (aria-label). */
   .lg-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); }

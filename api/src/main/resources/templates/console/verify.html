@@ -11,32 +11,36 @@
 <!-- What a sign-in link opens (ADR-040, UX-7). The link only shows this page; the POST below signs in, with its CSRF field, as before. A link
      that is used or expired offers a new one, to the address typed in this browser when there is one. -->
 <main class="lg-auth">
-    <span th:replace="~{console/layout :: logo('lg-auth__logo')}"></span>
-    <div class="lg-card lg-card--raised lg-auth__card">
-        <th:block th:if="${valid}">
-            <h1 class="lg-auth__title" th:text="#{verify.heading}"></h1>
-            <p class="lg-auth__lead" th:text="#{verify.valid}"></p>
-            <form method="post" th:action="@{/login/verify}">
-                <input type="hidden" name="token" th:value="${token}">
-                <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" autofocus th:text="#{verify.submit}"></button>
-            </form>
-        </th:block>
-        <th:block th:unless="${valid}">
-            <span th:replace="~{console/components/auth :: icon('warning', 'clock')}"></span>
-            <h1 class="lg-auth__title" th:text="#{login.expired.heading}"></h1>
-            <p class="lg-auth__lead" th:text="#{login.expired.lead}"></p>
-            <form th:if="${magicEnabled}" method="post" th:action="@{/login}">
-                <div class="lg-field">
-                    <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>
-                    <input class="lg-input" id="email" type="email" name="email" th:value="${email}" autocomplete="email" maxlength="254" required autofocus th:placeholder="#{login.email.placeholder}">
-                </div>
-                <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{login.expired.send}"></button>
-            </form>
-            <a class="lg-btn lg-btn--primary lg-btn--block" th:unless="${magicEnabled}" th:href="@{/login}" th:text="#{login.expired.back}"></a>
-        </th:block>
-        <div th:replace="~{console/components/auth :: foot}"></div>
+    <div class="lg-auth__row">
+        <section th:replace="~{console/components/auth :: intro}"></section>
+        <div class="lg-auth__column">
+            <div class="lg-card lg-card--raised lg-auth__card">
+                <th:block th:if="${valid}">
+                    <h1 class="lg-auth__title" th:text="#{verify.heading}"></h1>
+                    <p class="lg-auth__lead" th:text="#{verify.valid}"></p>
+                    <form method="post" th:action="@{/login/verify}">
+                        <input type="hidden" name="token" th:value="${token}">
+                        <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" autofocus th:text="#{verify.submit}"></button>
+                    </form>
+                </th:block>
+                <th:block th:unless="${valid}">
+                    <span th:replace="~{console/components/auth :: icon('warning', 'clock')}"></span>
+                    <h1 class="lg-auth__title" th:text="#{login.expired.heading}"></h1>
+                    <p class="lg-auth__lead" th:text="#{login.expired.lead}"></p>
+                    <form th:if="${magicEnabled}" method="post" th:action="@{/login}">
+                        <div class="lg-field">
+                            <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>
+                            <input class="lg-input" id="email" type="email" name="email" th:value="${email}" autocomplete="email" maxlength="254" required autofocus th:placeholder="#{login.email.placeholder}">
+                        </div>
+                        <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{login.expired.send}"></button>
+                    </form>
+                    <a class="lg-btn lg-btn--primary lg-btn--block" th:unless="${magicEnabled}" th:href="@{/login}" th:text="#{login.expired.back}"></a>
+                </th:block>
+            </div>
+            <div th:replace="~{console/components/auth :: foot}"></div>
+            <p th:replace="~{console/components/auth :: below}"></p>
+        </div>
     </div>
-    <p th:replace="~{console/components/auth :: below}"></p>
 </main>
 </body>
 </html>

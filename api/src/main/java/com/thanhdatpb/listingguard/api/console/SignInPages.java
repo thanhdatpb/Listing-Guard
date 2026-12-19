@@ -155,7 +155,7 @@ class SignInPages {
                 messages.get("login.footer.version", frame.version()));
         var view = new SignInView(page.kind, page.title, messages.get("brand.name"), page.heading, page.lead, page.message, page.error,
                 page.help, new SignInView.Csrf(csrf.getParameterName(), csrf.getToken()), page.access, page.or, page.form, page.sent,
-                page.verify, page.refused, page.projects, foot, demo);
+                page.verify, page.refused, page.projects, foot, demo, intro());
         try {
             String language = HtmlUtils.htmlEscape(LocaleContextHolder.getLocale().getLanguage());
             String html = shell.getContentAsString(StandardCharsets.UTF_8)
@@ -170,6 +170,12 @@ class SignInPages {
             throw new UncheckedIOException(e);
         }
         return null;
+    }
+
+    private SignInView.Intro intro() {
+        return new SignInView.Intro(messages.get("login.intro.label"), messages.get("login.intro.headline.line1"),
+                messages.get("login.intro.headline.line2"), messages.get("login.intro.lead"), messages.get("login.intro.point.lookup"),
+                messages.get("login.intro.point.fix"), messages.get("login.intro.point.history"));
     }
 
     private String json(SignInView view) {
