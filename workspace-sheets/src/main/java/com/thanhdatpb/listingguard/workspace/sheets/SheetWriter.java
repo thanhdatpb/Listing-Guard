@@ -43,6 +43,28 @@ public final class SheetWriter {
 
     // ------------------------------------------------------------------ a workbook
 
+    /** A fresh XLSX table. Carries no uploaded sheets, formulas, links, metadata or performance data. */
+    public static byte[] table(List<String> headers, List<List<SheetCell>> rows, SheetLimits limits) {
+        if (headers.isEmpty() || headers.size() > limits.maxColumns()) {
+            throw new SheetRejected(Reason.TOO_MANY_COLUMNS, "The table header width is invalid.");
+        }
+        byte[] template;
+        try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Row header = book.createSheet("Sponsored Products").createRow(0);
+            for (int c = 0; c < headers.size(); c++) {
+                if (headers.get(c).length() > MAX_CELL_CHARS) {
+                    throw new SheetRejected(Reason.CELL_TOO_LONG, "A header is too long.");
+                }
+                header.createCell(c).setCellValue(headers.get(c));
+            }
+            book.write(out);
+            template = out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw XlsxReader.map(e);
+        }
+        return workbook(template, "Sponsored Products", 2, rows, limits);
+    }
+
     /**
      * A copy of {@code template} (an {@code .xlsx} or {@code .xlsm}) whose sheet {@code sheetName} has every row from {@code firstDataRow}
      * (1-based) down replaced by {@code rows}. The rows above, the other sheets, the data validations, the defined names, the formats of the

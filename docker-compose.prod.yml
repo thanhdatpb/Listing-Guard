@@ -94,6 +94,7 @@ services:
       # The listing workspace (ADR-059, docs/workspace.md): the one place that stores listing text. Off by default. An import larger than the
       # multipart limit stops the start-up, so raise the two multipart variables together with the import limits.
       LISTING_GUARD_WORKSPACE_ENABLED: ${LISTING_GUARD_WORKSPACE_ENABLED:-false}
+      LISTING_GUARD_ADS_SP_ENABLED: ${LISTING_GUARD_ADS_SP_ENABLED:-false}
       # The pictures of stored listings (ADR-081); off. On: true and the folder /data/assets, which the volume of this service keeps.
       LISTING_GUARD_WORKSPACE_ASSETS_ENABLED: ${LISTING_GUARD_WORKSPACE_ASSETS_ENABLED:-false}
       LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-}

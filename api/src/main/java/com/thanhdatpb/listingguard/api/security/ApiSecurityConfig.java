@@ -94,7 +94,7 @@ public class ApiSecurityConfig {
                                                                    ConsoleProperties console, BulkProperties bulk,
                                                                    PhraseScreeningProperties phrases,
                                                                    com.thanhdatpb.listingguard.api.workspace.WorkspaceProperties workspace,
-                                                                   ObjectMapper mapper) {
+                                                                   org.springframework.core.env.Environment environment, ObjectMapper mapper) {
         // the image endpoint takes a multipart body of its own, larger limit, but only while image checks are enabled: when
         // they are off a large upload gets the ordinary 413 and is never staged (ADR-008). The POSTs of the console's bulk
         // check and of its periodic re-audit do the same, only while the console is on (ADR-029, ADR-035)
@@ -109,6 +109,10 @@ public class ApiSecurityConfig {
         if (console.enabled() && workspace.enabled()) {
             // the workspace's upload step takes a file or pasted cells up to the larger of its two limits (ADR-059)
             uploads.put("/app-api/import/files", workspace.requestLimitBytes());
+            if (environment.getProperty("listing-guard.ads.sp.enabled", Boolean.class, false)) {
+                uploads.put("/app-api/ads/accounts/{account}/templates", workspace.requestLimitBytes());
+                uploads.put("/app-api/ads/accounts/{account}/batches/{batch}/results", workspace.requestLimitBytes());
+            }
         }
         Map<String, Long> jsonLimits = new LinkedHashMap<>();
         if (phrases.enabled()) {

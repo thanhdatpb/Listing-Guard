@@ -1,0 +1,34 @@
+{
+  "current": {
+    "CAMPAIGN": "Campaign",
+    "AD_GROUP": "Ad Group",
+    "PRODUCT_AD": "Product Ad",
+    "KEYWORD": "Keyword",
+    "NEGATIVE_KEYWORD": "Negative Keyword",
+    "CREATE": "Create",
+    "UPDATE": "Update",
+    "ENABLED": "Enabled",
+    "PAUSED": "Paused",
+    "ARCHIVED": "Archived",
+    "AUTO": "Auto",
+    "MANUAL": "Manual",
+    "SP": "Sponsored Products",
+    "DATE_PATTERN": "yyyyMMdd"
+  },
+  "legacy": {
+    "CAMPAIGN": "Campaign",
+    "AD_GROUP": "Ad Group",
+    "PRODUCT_AD": "Ad",
+    "KEYWORD": "Keyword",
+    "NEGATIVE_KEYWORD": "Negative Keyword",
+    "CREATE": "Create",
+    "UPDATE": "Update",
+    "ENABLED": "Enabled",
+    "PAUSED": "Paused",
+    "ARCHIVED": "Archived",
+    "AUTO": "Auto",
+    "MANUAL": "Manual",
+    "SP": "Sponsored Products",
+    "DATE_PATTERN": "yyyyMMdd"
+  }
+}
