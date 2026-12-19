@@ -53,6 +53,36 @@ public class AdsSheets {
         }
         return new Parsed(new Template(List.copyOf(headers), Map.copyOf(columns), Map.copyOf(values), dialect), grid, headerRow);
     }
+    @io.swagger.v3.oas.annotations.media.Schema(name="AdsSpPreviewColumn")
+    public record PreviewColumn(String header, @io.swagger.v3.oas.annotations.media.Schema(nullable=true) String field) {}
+    /** The first rows of one sheet and how the chosen header row would be read. {@code problem} is a message key when it cannot be. */
+    @io.swagger.v3.oas.annotations.media.Schema(name="AdsSpPreview")
+    public record Preview(List<String> sheets, String sheet, int headerRow, List<List<String>> rows, List<PreviewColumn> columns,
+                          List<String> missingLists, @io.swagger.v3.oas.annotations.media.Schema(nullable=true) String problem) {}
+    /** Nothing is stored: a person reads this, then uploads the file with the sheet and header row they chose. */
+    public Preview preview(byte[] bytes, String sheet, int headerRow) {
+        if (SheetReader.detect(bytes, limits) != SheetFormat.XLSX) { throw AdsFailure.invalid("xlsx-required"); }
+        var info = SheetReader.inspect(bytes, limits);
+        var names = info.sheets().stream().map(WorkbookInfo.SheetInfo::name).toList();
+        String chosen = sheet != null && names.contains(sheet) ? sheet : names.contains("Sponsored Products") ? "Sponsored Products" : names.getFirst();
+        var grid = info.sheets().get(names.indexOf(chosen)).preview();
+        var rows = new ArrayList<List<String>>();
+        for (int n = 1; n <= Math.min(10, grid.rowCount()); n++) { rows.add(grid.row(n)); }
+        var columns = new ArrayList<PreviewColumn>();
+        var missing = new ArrayList<String>();
+        String problem = null;
+        try {
+            var template = parse(bytes, chosen, headerRow, Map.of()).template();
+            var fields = new HashMap<Integer, String>();
+            template.columns().forEach((field, column) -> fields.put(column, field));
+            for (int c = 0; c < template.headers().size(); c++) { columns.add(new PreviewColumn(template.headers().get(c), fields.get(c))); }
+            for (String list : List.of("matchType", "biddingStrategy")) {
+                if (template.columns().containsKey(list) && !template.validValues().containsKey(list)) { missing.add(list); }
+            }
+        } catch (AdsFailure failure) { problem = failure.getBody().getDetail(); }
+        return new Preview(names, chosen, headerRow, List.copyOf(rows), List.copyOf(columns), List.copyOf(missing), problem);
+    }
+
     public void require(Template t, String... fields) {
         for (String field : fields) {
             if (!t.columns().containsKey(field)) { throw AdsFailure.invalid("missing-column-" + field); }

@@ -75,7 +75,7 @@ public class WorkspaceDataCommands {
     public static final List<String> TABLES = List.of(
             // ADR-097: ads belong to seller accounts; remove them before workspace_account.
             "ads_upload_result_row", "ads_upload_result", "ads_export_log", "ads_keyword", "ads_product_ad", "ads_ad_group", "ads_campaign",
-            "ads_batch", "ads_entity_index", "ads_policy", "ads_template",
+            "ads_batch", "ads_entity_index", "ads_policy", "ads_template", "ads_bid_suggestion",
             // ADR-077 (V72): what was sent and the false positives before the alerts, the alerts before their groups, all before the listings and the projects
             "workspace_alert_delivery", "workspace_alert_dismissal", "workspace_alert", "workspace_alert_group",
             // ADR-074 (V71): the counts of the dashboards, before the listings, the accounts and the projects they point to

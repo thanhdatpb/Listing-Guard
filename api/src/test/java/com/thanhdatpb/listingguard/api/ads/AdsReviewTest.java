@@ -101,9 +101,9 @@ class AdsReviewTest {
                 });
         }
         var original=config().defaults();
-        assertThatCode(()->config().validate(new Policy(original.namingPattern(),20001,original.brandKeywordLevel(),original.marketplaces(),original.exportRoles())))
+        assertThatCode(()->config().validate(new Policy(original.namingPattern(),20001,original.brandKeywordLevel(),original.marketplaces(),original.roleMapping(),original.suggestedBidLevel())))
             .doesNotThrowAnyException();
-        refuses("policy",()->config().validate(new Policy(original.namingPattern(),200,original.brandKeywordLevel(),Map.of("us",original.marketplaces().get("US")),original.exportRoles())));
+        refuses("policy",()->config().validate(new Policy(original.namingPattern(),200,original.brandKeywordLevel(),Map.of("us",original.marketplaces().get("US")),original.roleMapping(),original.suggestedBidLevel())));
     }
     @Test void everyLiteralAdsFailureAndFindingHasBothMessageTranslations() throws Exception {
         var en=new Properties();var vi=new Properties();

@@ -1,5 +1,8 @@
 # ADR-097: Template-driven Sponsored Products bulksheets
 
+Amended by [ADR-100](ADR-100-ads-screen-roles-suggested-bids.md): the screen, roles (replacing the ADMIN-only `ads-export`
+default) and suggested bids.
+
 ## Context
 
 The company mindmap's branch B needs local campaign planning and a file that a person uploads in the Ads console.

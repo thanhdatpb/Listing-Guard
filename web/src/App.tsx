@@ -36,6 +36,7 @@ const Notices = lazy(() => import('./screens/review/notices'));
 const Overview = lazy(() => import('./screens/overview'));
 const OverviewReport = lazy(() => import('./screens/overview/report'));
 const Settings = lazy(() => import('./screens/settings'));
+const Ads = lazy(() => import('./screens/ads'));
 
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
@@ -44,6 +45,7 @@ const SCREENS = {
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,
   '/projects/accounts': Settings, '/projects/requirements': Settings, '/projects/audit': Settings, '/projects/watchlist': Settings, '/projects/keys': Settings,
+  '/ads': Ads,
 } as const;
 
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {

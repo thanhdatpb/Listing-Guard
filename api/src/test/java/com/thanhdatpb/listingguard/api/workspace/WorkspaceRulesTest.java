@@ -221,7 +221,10 @@ class WorkspaceRulesTest {
         // V95 (ADR-098) adds one nullable column to the rows of a report
         String levels = Files.readString(Path.of("src/main/resources/db/migration/V95__workspace_feed_report_raw_level.sql"), StandardCharsets.UTF_8);
         assertThat(levels).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels;
+        // V96 (ADR-100) adds the suggested bids of the ads screen (with client_id) and two nullable columns of a batch
+        String screen = Files.readString(Path.of("src/main/resources/db/migration/V96__ads_sp_screen.sql"), StandardCharsets.UTF_8);
+        assertThat(screen).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

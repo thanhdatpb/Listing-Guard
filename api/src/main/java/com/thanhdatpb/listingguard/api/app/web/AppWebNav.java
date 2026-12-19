@@ -58,6 +58,7 @@ public class AppWebNav {
     private static final String PHRASES = "PHRASES";
     private static final String EXPORT = "EXPORT";
     private static final String SETTINGS = "SETTINGS";
+    private static final String ADS = "ADS";
     /** The screens of the admin group that are pages of "Cài đặt", by code. */
     private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit", "API_KEYS", "/keys");
     private static final String REPORT = "REPORT";
@@ -146,19 +147,19 @@ public class AppWebNav {
     /** The entries of the role, in the order of the sketches. A person with several roles has the first that fits: owner, lead, seller, reviewer. */
     private List<String> order(Viewer viewer) {
         if (viewer.owner()) {
-            return List.of(PROJECT_STATUS, TRADEMARK, REPORT);
+            return List.of(PROJECT_STATUS, TRADEMARK, ADS, REPORT);
         }
         if (viewer.has(ProjectRole.LEAD)) {
-            return List.of(PROJECT_STATUS, REVIEW, LISTINGS, TRADEMARK, SETTINGS);
+            return List.of(PROJECT_STATUS, REVIEW, LISTINGS, ADS, TRADEMARK, SETTINGS);
         }
         if (viewer.has(ProjectRole.SELLER)) {
             // a seller who also reviews somewhere keeps the way to that work
-            return viewer.has(ProjectRole.REVIEWER) ? List.of(LISTINGS, TRADEMARK, PHRASES, EXPORT, REVIEW) : List.of(LISTINGS, TRADEMARK, PHRASES, EXPORT);
+            return viewer.has(ProjectRole.REVIEWER) ? List.of(LISTINGS, ADS, TRADEMARK, PHRASES, EXPORT, REVIEW) : List.of(LISTINGS, ADS, TRADEMARK, PHRASES, EXPORT);
         }
         if (viewer.has(ProjectRole.REVIEWER)) {
-            return List.of(REVIEW, LISTINGS);
+            return List.of(REVIEW, LISTINGS, ADS);
         }
-        return viewer.admin() ? List.of() : List.of(LISTINGS);
+        return viewer.admin() ? List.of(ADS) : List.of(LISTINGS);
     }
 
     private List<Group> menu(Viewer viewer, MeView view, String project) {
@@ -189,6 +190,8 @@ public class AppWebNav {
             case LISTINGS -> link(viewer, tabs.get(ScreenId.LISTINGS.name()), project, "app.web.nav.listings");
             case EXPORT -> link(viewer, tabs.get(ScreenId.EXPORT.name()), project, "app.web.nav.export");
             case SETTINGS -> link(viewer, settings(tabs), project, "app.nav.settings");
+            // there only while the module is switched on: without it no page of the menu holds the screen
+            case ADS -> link(viewer, tabs.get(ScreenId.ADS.name()), project, "app.web.nav.ads");
             // the trademark entry is the listings that have a trademark finding to look at, until the screen of the alerts is built (ADR-077)
             case TRADEMARK -> trademark(viewer, project);
             case PHRASES -> screens.open(viewer, ScreenId.PHRASES) ? quickCheck(viewer) : null;

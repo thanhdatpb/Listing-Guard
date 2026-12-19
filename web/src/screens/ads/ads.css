@@ -1,0 +1,10 @@
+/* "Quảng cáo": on top of files.css, only what a plan of rows needs. */
+.ads-plain { margin: 0; padding: 0; border: 0; min-width: 0; }
+.files table.ads-rows { min-width: 100%; width: max-content; }
+.files .ads-rows input:not([type="checkbox"], [type="date"]) { width: 12rem; }
+.files .ads-rows input.ads-money { width: 7rem; }
+.ads-rows tr:focus { outline: 2px solid var(--brand); outline-offset: -2px; }
+.ads-list { margin: 0; padding-inline-start: var(--space-4); }
+.ads-link { display: inline; padding: 0; min-height: 24px; color: var(--brand-text); background: none; border: 0; text-decoration: underline; text-align: start; }
+.files summary { min-height: 32px; }
+.files tr[aria-current="true"] { font-weight: 600; background: var(--surface-0); }

@@ -112,6 +112,8 @@ public class ApiSecurityConfig {
             if (environment.getProperty("listing-guard.ads.sp.enabled", Boolean.class, false)) {
                 uploads.put("/app-api/ads/accounts/{account}/templates", workspace.requestLimitBytes());
                 uploads.put("/app-api/ads/accounts/{account}/batches/{batch}/results", workspace.requestLimitBytes());
+                uploads.put("/app-api/ads/accounts/{account}/preview", workspace.requestLimitBytes());
+                uploads.put("/app-api/ads/accounts/{account}/suggested-bids", workspace.requestLimitBytes());
             }
         }
         Map<String, Long> jsonLimits = new LinkedHashMap<>();

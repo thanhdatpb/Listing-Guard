@@ -39,8 +39,7 @@ public class AdsConfiguration {
     }
     public void validate(Policy p) {
         if (p == null || p.maxCampaigns() < 1 || p.brandKeywordLevel() == null
-                || p.brandKeywordLevel() == Level.OK || p.exportRoles() == null || p.exportRoles().isEmpty()
-                || !Set.of("ADMIN", "OWNER", "MEMBER").containsAll(p.exportRoles()) || p.marketplaces() == null) {
+                || p.brandKeywordLevel() == Level.OK || p.marketplaces() == null) {
             throw AdsFailure.invalid("policy");
         }
         AdsNaming.validatePattern(p.namingPattern());

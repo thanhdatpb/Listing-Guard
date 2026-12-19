@@ -47,9 +47,10 @@ listings("listing-import-no-delete.xlsx", ["Update", "PartialUpdate"], [row("NOD
 ads = Workbook()
 sheet = ads.active
 sheet.title = "Sponsored Products"
-sheet.append(["Product", "Entity", "Operation", "Campaign ID", "Campaign Name", "Ad Group Name", "SKU", "Daily Budget", "Bid",
-              "Start Date", "Targeting Type", "Bidding Strategy", "State"])
-strategy = DataValidation(type="list", formula1='"Synthetic Fixed"', allow_blank=True)
-sheet.add_data_validation(strategy)
-strategy.add("L2:L1000")
+sheet.append(["Product", "Entity", "Operation", "Campaign ID", "Campaign Name", "Ad Group Name", "SKU", "Keyword Text", "Match Type",
+              "Daily Budget", "Bid", "Start Date", "Targeting Type", "Bidding Strategy", "State"])
+for column, values in (("I", "Exact,Phrase,Broad"), ("N", "Synthetic Fixed")):
+    listed = DataValidation(type="list", formula1=f'"{values}"', allow_blank=True)
+    sheet.add_data_validation(listed)
+    listed.add(f"{column}2:{column}1000")
 ads.save(root / "ads-sp-template.xlsx")
