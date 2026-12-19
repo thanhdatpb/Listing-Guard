@@ -32,6 +32,8 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
 
     private static final Pattern VIEW = Pattern.compile("<meta name=\"lg-sign-in\" content=\"([^\"]*)\">");
 
+    private static final String PASSWORD = "synthetic-password-1";
+
     @BeforeEach
     void freshLimits() {
         jdbc.update("DELETE FROM console_login_rate_limit");
@@ -51,7 +53,9 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
         assertThat(view.path("kind").asText()).isEqualTo("CARD");
         assertThat(view.path("intro").path("line2").asText()).isEqualTo("trước khi đăng");
         assertThat(view.path("intro").path("lookup").asText()).isEqualTo("Tra cứu nhãn hiệu");
-        assertThat(view.path("form").path("submit").asText()).isNotBlank();
+        assertThat(view.path("form").path("action").asText()).isEqualTo("/login");
+        assertThat(view.path("form").path("password").path("label").asText()).isEqualTo("Mật khẩu");
+        assertThat(view.path("form").path("forgot").path("href").asText()).isEqualTo("/login/forgot");
         assertThat(view.path("csrf").path("name").asText()).isEqualTo("_csrf");
         assertThat(view.path("csrf").path("token").asText()).isNotBlank();
         assertThat(view.path("access").isNull()).isTrue();
@@ -59,7 +63,7 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
 
     @Test
     void aWrongAddressStaysInItsFieldAndSendsNothing() throws Exception {
-        JsonNode view = view(mvc.perform(post("/login").with(csrf()).param("email", "\"><script>x</script>"))
+        JsonNode view = view(mvc.perform(post("/login/forgot").with(csrf()).param("email", "\"><script>x</script>"))
                 .andExpect(status().isOk()).andReturn());
 
         assertThat(view.path("form").path("value").asText()).isEqualTo("\"><script>x</script>");
@@ -78,14 +82,14 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
     @Test
     void theLinkSignsInOnlyByItsButtonAndOnlyOnce() throws Exception {
         MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/login").session(session).with(csrf()).param("email", user("owner").email())).andExpect(status().isOk());
+        mvc.perform(post("/login/forgot").session(session).with(csrf()).param("email", user("owner").email())).andExpect(status().isOk());
         String token = mailedToken();
 
         JsonNode valid = view(mvc.perform(get("/login/verify").session(session).param("token", token)).andReturn());
         assertThat(valid.path("kind").asText()).isEqualTo("VERIFY");
         assertThat(valid.path("verify").path("token").asText()).isEqualTo(token);
 
-        mvc.perform(post("/login/verify").session(session).with(csrf()).param("token", token)).andExpect(status().is3xxRedirection());
+        mvc.perform(post("/login/verify").session(session).with(csrf()).param("token", token).param("password", PASSWORD).param("confirm", PASSWORD)).andExpect(status().is3xxRedirection());
 
         JsonNode used = view(mvc.perform(get("/login/verify").param("token", token)).andReturn());
         assertThat(used.path("kind").asText()).isEqualTo("EXPIRED");
@@ -95,14 +99,14 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
 
     @Test
     void aPostWithoutTheTokenIsRefused() throws Exception {
-        mvc.perform(post("/login").param("email", user("owner").email())).andExpect(status().isForbidden());
+        mvc.perform(post("/login/forgot").param("email", user("owner").email())).andExpect(status().isForbidden());
         verify(mailSender, never()).send(any(SimpleMailMessage.class));
     }
 
     /** The "check your inbox" view without what is particular to one request: the address and the CSRF token. */
     private JsonNode sent(String email) throws Exception {
         ObjectNode view = (ObjectNode) view(
-                mvc.perform(post("/login").with(csrf()).param("email", email)).andExpect(status().isOk()).andReturn());
+                mvc.perform(post("/login/forgot").with(csrf()).param("email", email)).andExpect(status().isOk()).andReturn());
         assertThat(view.path("kind").asText()).isEqualTo("SENT");
         assertThat(view.path("sent").path("email").asText()).isEqualTo(email);
         ((ObjectNode) view.path("sent")).remove("email");

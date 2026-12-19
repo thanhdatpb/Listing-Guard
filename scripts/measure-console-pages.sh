@@ -55,7 +55,7 @@ csrf_of() { sed -n 's/.*name="_csrf"[^>]*value="\([^"]*\)".*/\1/p;s/.*value="\([
 # --- sign in with the link of the development profile
 before_lines="$(wc -l < "$LOG")"
 token="$(curl -s -c "$JAR" -b "$JAR" "$URL/login" | csrf_of)"
-curl -s -o /dev/null -c "$JAR" -b "$JAR" --data-urlencode "email=$EMAIL" --data-urlencode "_csrf=$token" "$URL/login"
+curl -s -o /dev/null -c "$JAR" -b "$JAR" --data-urlencode "email=$EMAIL" --data-urlencode "_csrf=$token" "$URL/login/forgot"
 link=""
 for _ in $(seq 1 40); do
   link="$(tail -n +"$((before_lines + 1))" "$LOG" | sed -n 's/.*Development sign-in link: \([^ ]*\).*/\1/p' | tail -1)"
@@ -66,7 +66,7 @@ done
 verify_page="$(curl -s -c "$JAR" -b "$JAR" "$link")"
 login_token="$(printf '%s' "$verify_page" | sed -n 's/.*name="token"[^>]*value="\([^"]*\)".*/\1/p' | head -1)"
 login_csrf="$(printf '%s' "$verify_page" | csrf_of)"
-code="$(curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" --data-urlencode "token=$login_token" --data-urlencode "_csrf=$login_csrf" "$URL/login/verify")"
+code="$(curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" --data-urlencode "token=$login_token" --data-urlencode "password=synthetic-password-1" --data-urlencode "confirm=synthetic-password-1" --data-urlencode "_csrf=$login_csrf" "$URL/login/verify")"
 [ "$code" = "302" ] || { echo "measure-console-pages: sign-in failed (HTTP $code)" >&2; exit 1; }
 
 # --- the pages: name|path|budget in ms (0: none)

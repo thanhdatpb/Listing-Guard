@@ -42,8 +42,8 @@ class ConsoleMailDeliveryTest {
     void anEnglishPageGetsTheMailTheConsoleSentBeforeItWasTranslated() {
         SimpleMailMessage mail = sent(Locale.ENGLISH);
 
-        assertThat(mail.getSubject()).isEqualTo("Your Listing Guard sign-in link");
-        assertThat(mail.getText()).isEqualTo("Use this link to sign in to Listing Guard. It expires in 15 minutes:\n\n" + LINK
+        assertThat(mail.getSubject()).isEqualTo("Set your Listing Guard password");
+        assertThat(mail.getText()).isEqualTo("Use this link to set your Listing Guard password. It expires after 15 minutes:\n\n" + LINK
                 + "\n\nIf you did not request this link, you can ignore this email.");
         assertThat(mail.getFrom()).isEqualTo("noreply@example.test");
         assertThat(mail.getTo()).containsExactly("seller@example.test");
@@ -53,7 +53,7 @@ class ConsoleMailDeliveryTest {
     void aVietnamesePageGetsAVietnameseMailWithTheSameLinkOnce() {
         SimpleMailMessage mail = sent(Locale.forLanguageTag("vi"));
 
-        assertThat(mail.getSubject()).isEqualTo("Liên kết đăng nhập Listing Guard của bạn");
+        assertThat(mail.getSubject()).isEqualTo("Đặt mật khẩu Listing Guard");
         assertThat(mail.getText()).contains("15 phút").contains("bỏ qua email này");
         assertThat(mail.getText().split(Pattern.quote(LINK), -1)).hasSize(2);
     }

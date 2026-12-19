@@ -234,6 +234,9 @@ Verify using one identity in the allowlist and one outside it:
    Cloudflare's sign-in/deny response, not the console. Never send a fabricated `Cf-Access-Authenticated-User-Email`
    header as a test of identity: the application does not trust it.
 
+Since ADR-103, `MAGIC_LINK` means sign-in by e-mail and password, and the e-mail link only sets the password. Each person sets the
+first one through "Forgot password?" on `/login`; `/login/forgot` needs the same route as `/login`.
+
 If login mode is `MAGIC_LINK` or `BOTH`, configure `SPRING_MAIL_HOST`, `LISTING_GUARD_CONSOLE_MAIL_FROM` and the
 remaining `SPRING_MAIL_*` values as before. Access-only deployments may leave all SMTP settings empty.
 

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{forgot.title}"></title>
+    <th:block th:replace="~{console/components/auth :: head}"></th:block>
+</head>
+<body>
+<div th:replace="~{console/layout :: demoBanner}"></div>
+<!-- The forgotten password (ADR-103), also the way to a first password. -->
+<main class="lg-auth">
+    <div class="lg-auth__row">
+        <section th:replace="~{console/components/auth :: intro}"></section>
+        <div class="lg-auth__column">
+            <div class="lg-card lg-card--raised lg-auth__card">
+                <h1 class="lg-auth__title" th:text="#{forgot.heading}"></h1>
+                <p class="lg-auth__lead" th:text="#{forgot.lead}"></p>
+                <form method="post" th:action="@{/login/forgot}" th:object="${emailForm}">
+                    <div class="lg-field">
+                        <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>
+                        <input class="lg-input" id="email" type="email" th:field="*{email}" autocomplete="username" maxlength="254" required autofocus
+                               th:placeholder="#{login.email.placeholder}"
+                               th:attr="aria-invalid=${emailError != null ? 'true' : null},aria-describedby=${emailError != null ? 'email-error' : null}">
+                        <p class="lg-field__error" id="email-error" th:if="${emailError}" th:text="${emailError}" role="alert"></p>
+                    </div>
+                    <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{forgot.submit}"></button>
+                </form>
+                <p class="lg-auth__other"><a th:href="@{/login}" th:text="#{login.expired.back}"></a></p>
+            </div>
+            <div th:replace="~{console/components/auth :: foot}"></div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

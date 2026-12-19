@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SignIn from '.';
 import type { SignInView } from '.';
@@ -6,13 +6,17 @@ import type { SignInView } from '.';
 const view = (overrides: Partial<SignInView>): SignInView => ({
   kind: 'CARD', title: 'Đăng nhập', brand: 'Listing Guard', heading: 'Đăng nhập', lead: null, message: null, error: null, help: null,
   csrf: { name: '_csrf', token: 'synthetic-token' }, access: null, or: null, form: null, sent: null, verify: null, refused: null,
-  projects: null, demo: null,
+  projects: null, demo: null, google: false, back: 'Về đăng nhập',
   intro: { label: 'Giới thiệu', line1: 'Kiểm tra listing', line2: 'trước khi đăng', lead: 'Dẫn', lookup: 'Tra cứu', fix: 'Cần sửa', history: 'Lịch sử' },
   foot: { languageLabel: 'Ngôn ngữ', languages: [{ code: 'vi', name: 'Tiếng Việt', href: '/login?lang=vi', current: true }], workspace: null, version: 'Listing Guard dev' },
   ...overrides,
 });
 
-const email = { label: 'Email công việc', placeholder: 'ten@congty.vn', value: '', error: null, submit: 'Gửi link' };
+const secret = { label: 'Mật khẩu', error: null, show: 'Hiện mật khẩu', hide: 'Ẩn mật khẩu' };
+const email = {
+  action: '/login', label: 'Email', placeholder: 'ten@congty.com', value: '', error: null, submit: 'Đăng nhập', password: secret,
+  forgot: { href: '/login/forgot', label: 'Quên mật khẩu?' },
+};
 
 afterEach(() => {
   cleanup();
@@ -25,12 +29,23 @@ const posted = (button: string) => {
 };
 
 describe('the pages on the way in', () => {
-  it('posts the address to /login with the token, and keeps one primary button', () => {
-    const { container } = render(<SignIn view={view({ access: { href: '/console/', label: 'Google công ty' }, or: 'hoặc', form: email })} />);
+  it('posts the address and the password to /login with the token, and keeps one primary button', () => {
+    const { container } = render(<SignIn view={view({ access: { href: '/console/', label: 'Google' }, google: true, or: 'hoặc', form: email })} />);
 
-    expect(screen.getByRole('link', { name: 'Google công ty' }).getAttribute('href')).toBe('/console/');
-    expect(posted('Gửi link')).toEqual({ action: '/login', method: 'post', data: { _csrf: 'synthetic-token', email: '' } });
+    expect(screen.getByRole('link', { name: 'Google' }).getAttribute('href')).toBe('/console/');
+    expect(screen.getByRole('link', { name: 'Quên mật khẩu?' }).getAttribute('href')).toBe('/login/forgot');
+    expect(posted('Đăng nhập')).toEqual({ action: '/login', method: 'post', data: { _csrf: 'synthetic-token', email: '', password: '' } });
     expect(container.querySelectorAll('.main')).toHaveLength(1);
+  });
+
+  it('shows the password only while asked to', () => {
+    render(<SignIn view={view({ form: email })} />);
+    const field = screen.getByLabelText('Mật khẩu') as HTMLInputElement;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    expect(field.type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
+    expect(field.type).toBe('password');
   });
 
   it('introduces the product beside the card, which keeps the only heading', () => {
@@ -43,15 +58,20 @@ describe('the pages on the way in', () => {
   it('names the wrong address field to a screen reader', () => {
     render(<SignIn view={view({ form: { ...email, value: 'sai', error: 'Email không hợp lệ' } })} />);
 
-    const field = screen.getByLabelText('Email công việc');
+    const field = screen.getByLabelText('Email');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(field.getAttribute('aria-describedby')!)!.textContent).toBe('Email không hợp lệ');
   });
 
-  it('signs in only by the button of a valid link', () => {
-    render(<SignIn view={view({ kind: 'VERIFY', verify: { token: 'synthetic-link', submit: 'Đăng nhập' } })} />);
+  it('sets a new password only by the form of a valid link', () => {
+    render(<SignIn view={view({
+      kind: 'VERIFY',
+      verify: { token: 'synthetic-link', submit: 'Lưu', password: { ...secret, label: 'Mật khẩu mới' }, confirm: { ...secret, label: 'Nhập lại' } },
+    })} />);
 
-    expect(posted('Đăng nhập')).toEqual({ action: '/login/verify', method: 'post', data: { _csrf: 'synthetic-token', token: 'synthetic-link' } });
+    expect(posted('Lưu')).toEqual({
+      action: '/login/verify', method: 'post', data: { _csrf: 'synthetic-token', token: 'synthetic-link', password: '', confirm: '' },
+    });
   });
 
   it('counts down before it offers to send again', () => {
