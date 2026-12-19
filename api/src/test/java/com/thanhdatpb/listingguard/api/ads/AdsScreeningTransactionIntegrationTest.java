@@ -37,7 +37,7 @@ class AdsScreeningTransactionIntegrationTest {
         var user=users.saveAndFlush(new ConsoleAccount("ads-tx-"+UUID.randomUUID()+"@example.test",client.getId(),ConsoleRole.ADMIN));
         var actor=access.actor(new ConsoleUser(user.getEmail(),client.getId())).orElseThrow();
         var account=accounts.create(client.getId(),Marketplace.AMAZON,"Synthetic transaction account",null,ExportFormat.XLSM);
-        service.template(actor,account.id(),workbook(CURRENT,List.of()),"Sponsored Products",1,VALUES,false);
+        service.template(actor,account.id(),Product.SP,workbook(CURRENT,List.of()),"Sponsored Products",1,VALUES,false);
         Row c=campaign("C"),g=group("C","G"),k=keyword("C","G","synthetic phrase","Exact");
         var b=service.create(actor,account.id(),new Draft("Synthetic","US",List.of(c,g,k)));
         transaction.executeWithoutResult(status->{

@@ -1,0 +1,101 @@
+{
+  "entity": [
+    "Entity"
+  ],
+  "operation": [
+    "Operation"
+  ],
+  "campaignId": [
+    "Campaign ID"
+  ],
+  "adGroupId": [
+    "Ad Group ID"
+  ],
+  "productAdId": [
+    "Ad ID",
+    "Product Ad ID"
+  ],
+  "campaign": [
+    "Campaign Name",
+    "Campaign"
+  ],
+  "adGroup": [
+    "Ad Group Name",
+    "Ad Group"
+  ],
+  "budget": [
+    "Budget",
+    "Daily Budget",
+    "Campaign Daily Budget"
+  ],
+  "bid": [
+    "Bid",
+    "Max Bid"
+  ],
+  "sku": [
+    "SKU"
+  ],
+  "state": [
+    "State",
+    "Status"
+  ],
+  "startDate": [
+    "Start Date",
+    "Campaign Start Date"
+  ],
+  "endDate": [
+    "End Date",
+    "Campaign End Date"
+  ],
+  "product": [
+    "Product"
+  ],
+  "errorCode": [
+    "Error Code",
+    "Error code"
+  ],
+  "errorMessage": [
+    "Error Message",
+    "Error",
+    "Error Description"
+  ],
+  "resultStatus": [
+    "Result",
+    "Result Status",
+    "Upload Status"
+  ],
+  "defaultBid": [
+    "Ad Group Default Bid",
+    "Default Bid"
+  ],
+  "campaignInfo": [
+    "Campaign Name (Informational only)"
+  ],
+  "adGroupInfo": [
+    "Ad Group Name (Informational only)"
+  ],
+  "budgetType": [
+    "Budget Type"
+  ],
+  "targetId": [
+    "Product Targeting ID",
+    "Targeting ID"
+  ],
+  "targetingExpression": [
+    "Targeting Expression",
+    "Product Targeting Expression"
+  ],
+  "tactic": [
+    "Tactic"
+  ],
+  "costType": [
+    "Cost Type"
+  ],
+  "bidOptimisation": [
+    "Bid Optimization",
+    "Bid Optimisation"
+  ],
+  "audienceId": [
+    "Audience ID"
+  ]
+}

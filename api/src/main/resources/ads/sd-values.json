@@ -1,0 +1,16 @@
+{
+  "current": {
+    "CAMPAIGN": "Campaign",
+    "AD_GROUP": "Ad Group",
+    "PRODUCT_AD": "Product Ad",
+    "CREATE": "Create",
+    "UPDATE": "Update",
+    "ENABLED": "Enabled",
+    "PAUSED": "Paused",
+    "ARCHIVED": "Archived",
+    "DATE_PATTERN": "yyyyMMdd",
+    "TARGET": "Contextual Targeting",
+    "AUDIENCE_TARGET": "Audience Targeting",
+    "PRODUCT": "Sponsored Display"
+  }
+}

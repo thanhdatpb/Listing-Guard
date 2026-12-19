@@ -60,7 +60,7 @@ class AppWebController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
         }
-        if (("/ads".equals(path) || path != null && path.startsWith("/ads/")) && !environment.getProperty("listing-guard.ads.sp.enabled", Boolean.class, false)) {
+        if (("/ads".equals(path) || path != null && path.startsWith("/ads/")) && !com.thanhdatpb.listingguard.api.ads.AdsProducts.anyEnabled(environment)) {
             // switched off (ADR-097): the screen is not there, as its menu entry and its API are not
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }

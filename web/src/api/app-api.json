@@ -2844,6 +2844,14 @@
             "type" : "boolean",
             "default" : false
           }
+        }, {
+          "name" : "product",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -3008,6 +3016,14 @@
             "type" : "integer",
             "format" : "int32",
             "default" : 1
+          }
+        }, {
+          "name" : "product",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
           }
         } ],
         "requestBody" : {
@@ -5653,6 +5669,14 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "name" : "product",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
+          }
         } ],
         "responses" : {
           "200" : {
@@ -5801,6 +5825,15 @@
           "suggestedBidLevel" : {
             "type" : "string",
             "enum" : [ "LOW", "SUGGESTED", "HIGH" ]
+          },
+          "productLimits" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "object",
+              "additionalProperties" : {
+                "$ref" : "#/components/schemas/AdsSpLimits"
+              }
+            }
           }
         }
       },
@@ -5853,6 +5886,10 @@
           "bidLevel" : {
             "type" : [ "string", "null" ],
             "enum" : [ "LOW", "SUGGESTED", "HIGH" ]
+          },
+          "product" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
           }
         }
       },
@@ -5865,7 +5902,7 @@
           },
           "entity" : {
             "type" : "string",
-            "enum" : [ "CAMPAIGN", "AD_GROUP", "PRODUCT_AD", "KEYWORD" ]
+            "enum" : [ "CAMPAIGN", "AD_GROUP", "PRODUCT_AD", "KEYWORD", "TARGET" ]
           },
           "operation" : {
             "type" : "string",
@@ -5913,6 +5950,12 @@
           "state" : {
             "type" : [ "string", "null" ],
             "enum" : [ "ENABLED", "PAUSED", "ARCHIVED" ]
+          },
+          "extra" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -5958,6 +6001,10 @@
           "assignedTo" : {
             "type" : [ "string", "null" ],
             "format" : "uuid"
+          },
+          "product" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
           }
         }
       },
@@ -10351,6 +10398,10 @@
             "items" : {
               "$ref" : "#/components/schemas/AdsSpRow"
             }
+          },
+          "product" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "SP", "SB", "SD" ]
           }
         }
       },
@@ -15382,6 +15433,17 @@
             "items" : {
               "$ref" : "#/components/schemas/AdsSpPerson"
             }
+          },
+          "product" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
+          },
+          "products" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SP", "SB", "SD" ]
+            }
           }
         }
       },
@@ -15456,6 +15518,10 @@
           },
           "assignee" : {
             "type" : [ "string", "null" ]
+          },
+          "product" : {
+            "type" : "string",
+            "enum" : [ "SP", "SB", "SD" ]
           }
         }
       },

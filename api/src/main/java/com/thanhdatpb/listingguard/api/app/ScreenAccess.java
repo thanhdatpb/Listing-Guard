@@ -92,7 +92,7 @@ public class ScreenAccess {
             case CASE_REVIEW -> when(pilot.review());
             case POD -> when(pilot.pod());
             case PHRASES -> when(flag("listing-guard.phrase-screening.enabled"));
-            case ADS -> when(flag("listing-guard.ads.sp.enabled"));
+            case ADS -> when(flag("listing-guard.ads.sp.enabled") || flag("listing-guard.ads.sb.enabled") || flag("listing-guard.ads.sd.enabled"));
             case STYLE_GUIDE -> flag("listing-guard.console.style-guide.enabled") ? allowed(viewer.admin()) : Decision.HIDDEN;
             case BULK_CHECK, EDIT_COMPARE, HISTORY, REAUDIT -> when(!mode.sheetToolsHidden());
         };

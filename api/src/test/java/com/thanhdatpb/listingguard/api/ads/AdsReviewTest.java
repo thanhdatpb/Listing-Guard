@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class AdsReviewTest {
     private AdsSheets.Parsed parse(List<String> headers,List<Map<String,String>> rows) {
-        return sheets().parse(workbook(headers,rows),"Sponsored Products",1,VALUES);
+        return sheets().parse(Product.SP,workbook(headers,rows),"Sponsored Products",1,VALUES);
     }
     private void refuses(String code,Runnable action) {
         assertThatThrownBy(action::run).isInstanceOf(AdsFailure.class)
@@ -66,7 +66,7 @@ class AdsReviewTest {
             "Campaign Name (Informational only)","Exact Case")));
         assertThat(sheets().index(parsed).getFirst().campaign()).isEqualTo("Exact Case");
         var c=campaign("Writable name");
-        var output=SheetReader.read(sheets().export(parsed.template(),List.of(c),Map.of()),"Sponsored Products",SheetLimits.defaults());
+        var output=SheetReader.read(sheets().export(Product.SP,parsed.template(),List.of(c),Map.of()),"Sponsored Products",SheetLimits.defaults());
         assertThat(output.row(2).get(parsed.template().columns().get("campaign"))).isEqualTo("Writable name");
         assertThat(output.row(2).size()).isLessThanOrEqualTo(parsed.template().columns().get("campaignInfo"));
         parsed=parse(headers,List.of(Map.of("Product","Sponsored Products","Entity","Campaign","Campaign ID","100","State","Enabled",
@@ -85,7 +85,7 @@ class AdsReviewTest {
         var t=template(false);var headers=new ArrayList<>(t.headers());
         headers.set(t.columns().get("campaign"),"Campaign Name (Informational only)");
         var old=new Template(headers,t.columns(),t.validValues(),t.dialect());
-        refuses("missing-column-campaign",()->sheets().export(old,List.of(campaign("C")),Map.of()));
+        refuses("missing-column-campaign",()->sheets().export(Product.SP,old,List.of(campaign("C")),Map.of()));
         var report=new AdsValidator(sheets()).validate(batch(List.of(campaign("C"))),old,config().defaults(),Map.of());
         assertThat(report.findings()).anyMatch(f->f.level()==Level.FIX && f.code().equals("missing-column-campaign"));
     }
@@ -93,7 +93,7 @@ class AdsReviewTest {
         var en=new Properties();var vi=new Properties();
         try(var input=new java.io.InputStreamReader(getClass().getResourceAsStream("/messages.properties"),java.nio.charset.StandardCharsets.UTF_8)) { en.load(input); }
         try(var input=new java.io.InputStreamReader(getClass().getResourceAsStream("/messages_vi.properties"),java.nio.charset.StandardCharsets.UTF_8)) { vi.load(input); }
-        for(var alias:config().aliases().entrySet()) {
+        for(var alias:config().aliases(Product.SP).entrySet()) {
             assertThatThrownBy(()->parse(List.of(alias.getValue().getFirst(),alias.getValue().getFirst()),List.of())).isInstanceOf(AdsFailure.class)
                 .satisfies(error->{
                     String key=((AdsFailure)error).getBody().getDetail();
