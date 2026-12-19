@@ -1,7 +1,6 @@
 {
   "entity": [
-    "Entity",
-    "Record Type"
+    "Entity"
   ],
   "operation": [
     "Operation"
@@ -24,13 +23,11 @@
   ],
   "campaign": [
     "Campaign Name",
-    "Campaign",
-    "Campaign Name (Informational only)"
+    "Campaign"
   ],
   "adGroup": [
     "Ad Group Name",
-    "Ad Group",
-    "Ad Group Name (Informational only)"
+    "Ad Group"
   ],
   "budget": [
     "Daily Budget",
@@ -90,5 +87,14 @@
   "defaultBid": [
     "Ad Group Default Bid",
     "Default Bid"
+  ],
+  "legacyEntity": [
+    "Record Type"
+  ],
+  "campaignInfo": [
+    "Campaign Name (Informational only)"
+  ],
+  "adGroupInfo": [
+    "Ad Group Name (Informational only)"
   ]
 }

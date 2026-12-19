@@ -78,7 +78,7 @@ class AdsServiceIntegrationTest {
         var output=service.export(t.admin(),t.account(),b.id(),1);
         assertThat(sheets().cell(AdsFixtures.template(false),SheetReader.read(output.bytes(),"Sponsored Products",SheetLimits.defaults()).row(2),"campaignId")).isEqualTo("00100");
         assertThat(jdbc.queryForObject("SELECT entity_id FROM ads_entity_index WHERE client_id=? AND account_id=?",String.class,t.admin().clientId(),t.account())).isEqualTo("00100");
-        download=workbook(CURRENT,List.of(Map.of("Entity","Campaign","Campaign Name","Another campaign","Campaign ID","999","State","Enabled")));
+        download=workbook(CURRENT,List.of(Map.of("Product","Sponsored Products","Entity","Campaign","Campaign Name","Another campaign","Campaign ID","999","State","Enabled")));
         service.template(t.admin(),t.account(),download,"Sponsored Products",1,VALUES,true);
         var headers=new ArrayList<>(CURRENT);headers.add("Error Message");
         var result=service.results(t.admin(),t.account(),b.id(),workbook(headers,List.of(Map.of("Entity","Campaign","Campaign ID","00100","Error Message","Synthetic error"))),"Sponsored Products",1);
@@ -106,7 +106,7 @@ class AdsServiceIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ads_export_log WHERE client_id=? AND batch_id=?",Integer.class,t.admin().clientId(),b.id())).isZero();
     }    @Test void tenantExportAndPurgeIncludeAdsWithoutDownloadedPerformance(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
         Team t=team(),other=team();
-        byte[] download=workbook(CURRENT,List.of(Map.of("Entity","Campaign","Campaign Name","Synthetic campaign","Campaign ID","100","State","Enabled","Spend","12345.67")));
+        byte[] download=workbook(CURRENT,List.of(Map.of("Product","Sponsored Products","Entity","Campaign","Campaign Name","Synthetic campaign","Campaign ID","100","State","Enabled","Spend","12345.67")));
         service.template(t.admin(),t.account(),download,"Sponsored Products",1,VALUES,true);
         var b=service.create(t.admin(),t.account(),new Draft("Synthetic plan","US",List.of(campaign("New synthetic campaign"))));
         template(other);

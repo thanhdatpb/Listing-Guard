@@ -42,7 +42,7 @@ public class AdsListingEligibility {
             var a=e==null?null:stored.get(e.id());
             var concerns=e==null?null:attention.get(e.id());
             // An override cannot turn a current FIX/UNCHECKED listing into an eligible ad.
-            boolean ready=v!=null && v.mayGo() && !Set.of("NONE","STALE").contains(v.state()) && v.blocks().isEmpty()
+            boolean ready=v!=null && v.mayGo() && Set.of("CLEAN","WARNING","NEW_RISK").contains(v.state()) && v.blocks().isEmpty()
                 && a!=null && a.errorCount()==0 && a.trademarkReason()!=null && !a.trademarkReason().holdsBack()
                 && (concerns==null || concerns.items().stream().noneMatch(i->i.severity()==ListingAttention.Severity.NOW));
             result.put(sku,ready);

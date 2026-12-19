@@ -31,7 +31,10 @@ public class AdsSheets {
                 }
             }
         }
-        String dialect = columns.containsKey("recordId") && !columns.containsKey("operation") ? "legacy" : "current";
+        boolean legacy=columns.containsKey("legacyEntity") || columns.containsKey("recordId") && !columns.containsKey("operation");
+        Integer legacyEntity=columns.remove("legacyEntity");
+        if (legacyEntity!=null && columns.putIfAbsent("entity",legacyEntity)!=null) { throw AdsFailure.invalid("ambiguous-column-entity"); }
+        String dialect=legacy ? "legacy" : "current";
         var report = SheetValidations.read(bytes, sheet, headerRow + 1, limits);
         var values = new LinkedHashMap<String, Set<String>>();
         columns.forEach((field, c) -> {
@@ -57,19 +60,26 @@ public class AdsSheets {
     }
     public String cell(Template t, List<String> row, String field) {
         Integer col = t.columns().get(field);
-        return col == null || col >= row.size() ? "" : row.get(col);
+        String value=col == null || col >= row.size() ? "" : row.get(col);
+        if (value.isBlank() && (field.equals("campaign") || field.equals("adGroup"))) {
+            Integer informational=t.columns().get(field+"Info");
+            if (informational!=null && informational<row.size()) { return row.get(informational); }
+        }
+        return value;
     }
     public List<Indexed> index(Parsed parsed) {
         Template t = parsed.template();
         require(t, "entity", "campaign", "state");
         var found = new ArrayList<Indexed>();
         var keys = new HashSet<String>();
+        var ids = new HashSet<String>();
         for (int n = parsed.headerRow() + 1; n <= parsed.grid().rowCount(); n++) {
             List<String> row = parsed.grid().row(n);
             if (row.stream().allMatch(String::isBlank)) { continue; }
             String product = cell(t, row, "product");
             if (!product.isBlank() && !config.value(t.dialect(), "SP").equalsIgnoreCase(product)) { continue; }
             String entityKey = config.key(t.dialect(), cell(t, row, "entity"));
+            if (product.isBlank() && !t.dialect().equals("legacy") && !entityKey.isEmpty()) { throw AdsFailure.invalid("index-product"); }
             Entity entity;
             try { entity = entityKey.equals("NEGATIVE_KEYWORD") ? Entity.KEYWORD : Entity.valueOf(entityKey); }
             catch (IllegalArgumentException unsupported) { continue; }
@@ -79,6 +89,7 @@ public class AdsSheets {
                 case KEYWORD -> "keywordId";
                 case PRODUCT_AD -> "productAdId";
             };
+            require(t,t.dialect().equals("legacy") ? "recordId" : idField);
             String id = cell(t, row, t.dialect().equals("legacy") ? "recordId" : idField);
             if (id.isBlank()) { throw AdsFailure.invalid("index-id"); }
             var entry = new Indexed(entity, entityKey.equals("NEGATIVE_KEYWORD"), cell(t,row,"campaign"), cell(t,row,"adGroup"), cell(t,row,"keyword"),
@@ -86,11 +97,30 @@ public class AdsSheets {
             if (entry.campaign().isBlank() || entity != Entity.CAMPAIGN && entry.adGroup().isBlank()
                     || entity == Entity.KEYWORD && (entry.keyword().isBlank() || entry.matchType().isBlank())
                     || entity == Entity.PRODUCT_AD && entry.sku().isBlank()) { throw AdsFailure.invalid("index-identity"); }
-            if (!keys.add(identity(entry))) { throw AdsFailure.invalid("index-ambiguous"); }
+            if (!ids.add(key(entity.name(),id)) || !keys.add(identity(entry))) { throw AdsFailure.invalid("index-ambiguous"); }
             found.add(entry);
         }
         if (found.isEmpty()) { throw AdsFailure.invalid("index-empty"); }
+        validateIndex(found);
         return List.copyOf(found);
+    }
+    /** Also checks indexes saved by an older application version before they can supply Update IDs. */
+    public static void validateIndex(Collection<Indexed> found) {
+        Map<String,String> campaigns=new HashMap<>(), groups=new HashMap<>();
+        Set<String> ids=new HashSet<>();
+        for (Indexed entry:found) {
+            if (!ids.add(key(entry.entity().name(),entry.entityId()))) { throw AdsFailure.invalid("index-ambiguous"); }
+            consistent(campaigns,key(entry.campaign()),entry.campaignId());
+            if (entry.entity()==Entity.CAMPAIGN) { consistent(campaigns,key(entry.campaign()),entry.entityId()); }
+            if (entry.entity()!=Entity.CAMPAIGN) { consistent(groups,key(entry.campaign(),entry.adGroup()),entry.adGroupId()); }
+            if (entry.entity()==Entity.AD_GROUP) { consistent(groups,key(entry.campaign(),entry.adGroup()),entry.entityId()); }
+        }
+    }
+    private static void consistent(Map<String,String> known, String name, String id) {
+        if (!id.isBlank()) {
+            String existing=known.putIfAbsent(name,id);
+            if (existing!=null && !existing.equals(id)) { throw AdsFailure.invalid("index-parent-id"); }
+        }
     }
     public static String identity(Indexed i) {
         // Length-prefix components: names may contain any separator, and equality must be case sensitive.
@@ -151,7 +181,9 @@ public class AdsSheets {
     }
     /** Unverified result format: only unique identity/ID matches are attached; row numbers alone are never trusted. */
     public List<ResultRow> results(Parsed p, List<Row> rows, Map<String, Indexed> index) {
-        require(p.template(), "entity", "errorMessage");
+        if (!p.template().columns().containsKey("errorMessage") && !p.template().columns().containsKey("errorCode")) {
+            throw AdsFailure.invalid("result-errors-required");
+        }
         var result = new ArrayList<ResultRow>();
         Template t = p.template();
         for (int n = p.headerRow() + 1; n <= p.grid().rowCount(); n++) {
@@ -161,20 +193,39 @@ public class AdsSheets {
             String message = cell(t,cells,"errorMessage");
             String code = cell(t,cells,"errorCode");
             if (message.isBlank() && code.isBlank()) { continue; }
-            String entity = config.key(t.dialect(),cell(t,cells,"entity"));
-            List<Row> matches = rows.stream().filter(r -> (r.negative() ? "NEGATIVE_KEYWORD" : r.entity().name()).equals(entity))
+            String entity = cell(t,cells,"entity");
+            List<Row> matches = rows.stream().filter(r -> resultKind(t,cells,r,entity))
                 .filter(r -> resultMatches(t,cells,r,index)).toList();
             result.add(new ResultRow(n, matches.size() == 1 ? matches.getFirst().id() : null,
                 bounded(code,200), bounded(message,2000), matches.size() == 1 ? "MATCHED" : matches.isEmpty() ? "UNMATCHED" : "AMBIGUOUS"));
         }
         return List.copyOf(result);
     }
+    private boolean resultKind(Template t,List<String> cells,Row row,String entity) {
+        if (!entity.isBlank()) { return (row.negative() ? "NEGATIVE_KEYWORD" : row.entity().name()).equals(config.key(t.dialect(),entity)); }
+        if (!cell(t,cells,"recordId").isBlank()) { return true; }
+        // Prefer the most specific identity supplied. A parent ID alone must never attach to all its children.
+        boolean keyword=!cell(t,cells,"keywordId").isBlank() || !cell(t,cells,"keyword").isBlank() || !cell(t,cells,"matchType").isBlank();
+        boolean product=!cell(t,cells,"productAdId").isBlank() || !cell(t,cells,"sku").isBlank();
+        if (keyword && product) { return false; }
+        if (keyword) { return row.entity()==Entity.KEYWORD; }
+        if (product) { return row.entity()==Entity.PRODUCT_AD; }
+        if (!cell(t,cells,"adGroupId").isBlank() || !cell(t,cells,"adGroup").isBlank()) { return row.entity()==Entity.AD_GROUP; }
+        if (!cell(t,cells,"campaignId").isBlank() || !cell(t,cells,"campaign").isBlank()) { return row.entity()==Entity.CAMPAIGN; }
+        return !cell(t,cells,"recordId").isBlank();
+    }
+    private static boolean conflicts(String supplied,String known) { return !supplied.isBlank() && !known.isBlank() && !supplied.equals(known); }
     private boolean resultMatches(Template t, List<String> cells, Row r, Map<String, Indexed> index) {
         Indexed known = index.get(identity(r));
-        String id = cell(t,cells, t.dialect().equals("legacy") ? "recordId" : switch(r.entity()) {
+        String id = cell(t,cells,t.columns().containsKey("recordId") ? "recordId" : switch(r.entity()) {
             case CAMPAIGN -> "campaignId"; case AD_GROUP -> "adGroupId"; case KEYWORD -> "keywordId"; case PRODUCT_AD -> "productAdId";
         });
-        if (!id.isBlank() && known != null) { return id.equals(known.entityId()); }
+        if (known!=null) {
+            String campaignId=r.entity()==Entity.CAMPAIGN ? known.entityId() : known.campaignId();
+            String groupId=r.entity()==Entity.AD_GROUP ? known.entityId() : known.adGroupId();
+            if (conflicts(cell(t,cells,"campaignId"),campaignId) || conflicts(cell(t,cells,"adGroupId"),groupId)) { return false; }
+            if (!id.isBlank()) { return id.equals(known.entityId()); }
+        }
         if (!Objects.equals(cell(t,cells,"campaign"),r.campaign())) { return false; }
         if (r.entity() != Entity.CAMPAIGN && !Objects.equals(cell(t,cells,"adGroup"),r.adGroup())) { return false; }
         return switch(r.entity()) {
