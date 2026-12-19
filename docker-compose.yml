@@ -155,6 +155,8 @@ services:
       # Console mode (ADR-064): "workspace" starts the console from the listing workspace and hides the Sheet tools; it needs LISTING_GUARD_WORKSPACE_ENABLED=true.
       LISTING_GUARD_CONSOLE_MODE: ${LISTING_GUARD_CONSOLE_MODE:-classic}
       # The app frame of ADR-080: the menu by role and /app-api/me; it needs the console mode "workspace" and the projects. Off by default.
+      # Sponsored Products bulk files (ADR-097); off, and it needs the workspace.
+      LISTING_GUARD_ADS_SP_ENABLED: ${LISTING_GUARD_ADS_SP_ENABLED:-false}
       LISTING_GUARD_APP_NAV_ENABLED: ${LISTING_GUARD_APP_NAV_ENABLED:-false}
       LISTING_GUARD_APP_WEB_ENABLED: ${LISTING_GUARD_APP_WEB_ENABLED:-true}
       LISTING_GUARD_APP_LISTINGS_ENABLED: ${LISTING_GUARD_APP_LISTINGS_ENABLED:-true}

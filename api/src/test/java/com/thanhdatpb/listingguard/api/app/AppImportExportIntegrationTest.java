@@ -390,6 +390,41 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
         refused(team.outsider(), jsonPost("/app-api/listings/remove/preview", chosen(team)), 404, null);
     }
 
+    /** The workbooks of the UAT pack go through the steps of the screen, so what docs/uat says about them holds. */
+    private void importUat(Team team, String file) throws Exception {
+        byte[] bytes = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../docs/uat/fixtures", file));
+        String stage = ok(team.lead(), multipart("/app-api/import/files")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", file, "application/octet-stream", bytes))
+                .param("mode", "import").param("account", team.account().toString()).param("kind", "AMAZON_BULK")).path("stage").asText();
+        Map<String, Object> choice = map("stage", stage, "mode", "import", "account", team.account(), "kind", "AMAZON_BULK", "sheet", "Template",
+                "fieldRow", 3, "firstDataRow", 4, "skuColumn", 0);
+        JsonNode mapping = ok(team.lead(), jsonPost("/app-api/import/mapping", choice));
+        ObjectNode full = json.valueToTree(choice);
+        ObjectNode columns = full.putObject("columns");
+        mapping.path("rows").forEach(row -> columns.put(row.path("index").asText(), row.path("target").asText()));
+        full.put("status", "READY_TO_EXPORT");
+        ok(team.lead(), jsonPost("/app-api/import/commit", full));
+        audits.drain();
+    }
+
+    @Test
+    void theWorkbooksOfTheUatPackBehaveAsItsScenariosSay() throws Exception {
+        Team team = team();
+        importUat(team, "listing-import.xlsx");
+
+        JsonNode rows = ok(team.lead(), get("/app-api/listings").param("tab", "ALL").param("owner", "all")).path("rows");
+        Map<String, String> levels = new LinkedHashMap<>();
+        rows.forEach(row -> levels.put(row.path("sku").asText(), row.path("level").path("code").asText()));
+        assertThat(levels).containsEntry("DEMO-1", "OK").containsEntry("DEMO-2", "WATCH").containsEntry("DEMO-3", "FIX").containsKey("DEMO-P");
+
+        JsonNode question = ok(team.lead(), jsonPost("/app-api/listings/remove/preview", map("ids", List.of(listing(team, "DEMO-P")))));
+        assertThat(question.path("skus").asInt()).isEqualTo(3);
+
+        Team other = team();
+        importUat(other, "listing-import-no-delete.xlsx");
+        refused(other.lead(), jsonPost("/app-api/listings/remove/preview", map("ids", List.of(listing(other, "NODEL-1")))), 422, "remove.novalue");
+    }
+
     private UUID listing(Team team, String sku) {
         return jdbc.queryForObject("SELECT id FROM workspace_listing WHERE client_id = ? AND sku = ?", UUID.class, team.client(), sku);
     }

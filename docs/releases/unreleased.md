@@ -692,3 +692,5 @@ The scorer is off by default (`listing-guard.trademark.scorer.enabled=false`) an
 
 - The list of listings can make a removal file for the chosen listings of one Amazon account. It changes no status and sends nothing.
 - Internal `/app-api/listings/remove/preview` and `/app-api/listings/remove/file` are new. `/api/v1` is unchanged.
+- `LISTING_GUARD_ADS_SP_ENABLED` is now read by `application.yml` and passed by `docker-compose.yml`; default off.
+- Manual test pack with synthetic files: `docs/uat/`.

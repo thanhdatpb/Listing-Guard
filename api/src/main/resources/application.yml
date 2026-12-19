@@ -22,6 +22,10 @@ listing-guard:
     catalog-dir: ${LISTING_GUARD_DEMO_CATALOG_DIR:catalogs/demo}
     feedback-percent: ${LISTING_GUARD_DEMO_FEEDBACK_PERCENT:35}
     false-positive-percent: ${LISTING_GUARD_DEMO_FALSE_POSITIVE_PERCENT:25}
+  # Sponsored Products bulk files (ADR-097); off, and it needs the workspace.
+  ads:
+    sp:
+      enabled: ${LISTING_GUARD_ADS_SP_ENABLED:false}
   # The listing workspace (ADR-059): the one place that stores listing text. Off by default; while it is off no bean exists, the Console has no
   # menu entry and every /console/workspace path is a 404. An import larger than spring.servlet.multipart.max-file-size is refused at start-up:
   # raise LISTING_GUARD_MULTIPART_MAX_FILE_SIZE and LISTING_GUARD_MULTIPART_MAX_REQUEST_SIZE together with import-max-bytes.

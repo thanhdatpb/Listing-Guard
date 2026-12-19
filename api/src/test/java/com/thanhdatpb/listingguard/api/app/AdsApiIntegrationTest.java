@@ -54,6 +54,19 @@ class AdsApiIntegrationTest extends AppApiTestBase {
                 .andExpect(status().isNotFound());
         } finally { jdbc.update("UPDATE account SET role='ADMIN' WHERE id=?",account("admin")); }
     }
+    @Test void theAdsTemplateOfTheUatPackTakesOneCampaignToAFile() throws Exception {
+        String base=path();
+        byte[] file=java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../docs/uat/fixtures/ads-sp-template.xlsx"));
+        mvc.perform(multipart(base+"/templates").file(new MockMultipartFile("file","ads-sp-template.xlsx","application/octet-stream",file))
+            .param("sheet","Sponsored Products").with(authorized("admin"))).andExpect(status().isOk());
+        String input=json.writeValueAsString(Map.of("name","UAT plan","marketplace","US","rows",List.of(Map.of(
+            "id",UUID.randomUUID().toString(),"entity","CAMPAIGN","operation","CREATE","campaign","UAT campaign","budget",2,
+            "startDate","2026-12-31","targeting","MANUAL","biddingStrategy","Synthetic Fixed","state","PAUSED"))));
+        var created=mvc.perform(post(base+"/batches").with(authorized("admin")).contentType("application/json").content(input))
+            .andExpect(status().isOk()).andReturn();
+        String id=body(created).path("data").path("id").asText();
+        mvc.perform(post(base+"/batches/"+id+"/export").param("version","1").with(authorized("admin"))).andExpect(status().isOk());
+    }
     @Test void invisibleProjectAndMissingColumnsReturnScopedProblems() throws Exception {
         String base=path();
         mvc.perform(get(base+"/batches").with(signedIn(user("outsider")))).andExpect(status().isNotFound());
