@@ -46,7 +46,8 @@ class AppWebController {
     String page(HttpServletRequest request, HttpServletResponse response, @PathVariable(required = false) String path,
                 @AuthenticationPrincipal ConsoleUser user) {
         if (nav.getIfAvailable() == null) {
-            return "redirect:/console";
+            // the Console sends its addresses here (ADR-094), so somebody signed in is told that the screens are off, never sent back
+            return user == null ? "redirect:/console" : "forward:/login/app-off";
         }
         if (path != null && (path.startsWith("/assets/") || path.substring(path.lastIndexOf('/') + 1).contains("."))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
