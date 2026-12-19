@@ -24,6 +24,9 @@ api/src/main/resources/static/brand/favicon.ico binary
 # The synthetic trademark fixture is pinned by its byte hash.
 eval/listing/trademark/cases.tsv text eol=lf
 
+# The frozen held-out matching sets are pinned by their byte hash (Heldout2027IntegrityTest); CRLF changes it
+trademark-scanner/src/test/resources/matching/*.jsonl text eol=lf
+
 # The UI sketches are binaries: never converted on checkout or commit
 docs/design/sketches/**/*.png binary -text
 docs/design/sketches/**/*.jpg binary -text
