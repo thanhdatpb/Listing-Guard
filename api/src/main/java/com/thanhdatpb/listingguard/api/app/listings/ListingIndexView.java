@@ -62,7 +62,7 @@ public record ListingIndexView(String project, Header header, Strip strip, Strin
 
     /** A set: {@code id} is that of its parent (or of the listing that stands alone); {@code issue} is the worst cause, null when there is none. */
     public record Row(String id, String sku, String title, int variants, Account account, Issue issue, int moreIssues, Coded status, String updatedAt,
-                      String updatedLabel, Action action, Coded level) {
+                      String updatedLabel, Action action, Coded level, boolean amazonError) {
     }
 
     /** What the person may do with the sets they choose; a button the person may not use is not here, one that needs something first still answers. */

@@ -87,6 +87,7 @@ public class WorkspaceDataCommands {
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
             // ADR-081 (V79): the pictures point at the listings
             "workspace_listing_asset",
+            "workspace_feed_report_row", "workspace_feed_report",
             // ADR-069 (V66): the history rows say which family save they are part of (the save is set null on delete), and the save points at its root listing
             "workspace_family_save", "workspace_family_pref", "workspace_listing_history", "workspace_customization", "workspace_listing",
             "workspace_export_log",
@@ -438,6 +439,10 @@ public class WorkspaceDataCommands {
         if (exportRows > 0) {
             manifest.put("export_log_rows", exportRows).put("export_log", "export-log.tsv");
         }
+        if (writeFeedReports(clientId, directory)) {
+            manifest.put("feed_reports", "feed-reports.jsonl");
+            manifest.put("feed_report_rows", "feed-report-rows.jsonl");
+        }
         // the projects (ADR-066): a client that never used them has no file and no member
         if (writeProjects(clientId, emails, directory)) {
             manifest.put("projects", "projects.json");
@@ -785,6 +790,55 @@ public class WorkspaceDataCommands {
             return false;
         }
         Files.writeString(directory.resolve("sku-counters.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
+    /** Full tenant export of imported report facts; the original uploaded bytes were never retained. */
+    private boolean writeFeedReports(UUID clientId, Path directory) throws IOException {
+        Long count = jdbc.queryForObject("SELECT count(*) FROM workspace_feed_report WHERE client_id = ?", Long.class, clientId);
+        if (count == null || count == 0) return false;
+        try (var reports = Files.newBufferedWriter(directory.resolve("feed-reports.jsonl"), StandardCharsets.UTF_8);
+             var rows = Files.newBufferedWriter(directory.resolve("feed-report-rows.jsonl"), StandardCharsets.UTF_8)) {
+            jdbc.query("""
+                    SELECT id, account_id, file_name, layout, row_count, error_count, warning_count, unmatched_count,
+                           uploaded_by, uploaded_at::text AS uploaded_at, export_log_id
+                    FROM workspace_feed_report WHERE client_id = ? ORDER BY id
+                    """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                ObjectNode item = mapper.createObjectNode();
+                item.put("id", rs.getLong("id"));
+                item.put("account_id", rs.getString("account_id"));
+                item.put("file_name", rs.getString("file_name"));
+                item.put("layout", rs.getString("layout"));
+                item.put("row_count", rs.getInt("row_count"));
+                item.put("error_count", rs.getInt("error_count"));
+                item.put("warning_count", rs.getInt("warning_count"));
+                item.put("unmatched_count", rs.getInt("unmatched_count"));
+                item.put("uploaded_by", rs.getString("uploaded_by"));
+                item.put("uploaded_at", rs.getString("uploaded_at"));
+                if (rs.getObject("export_log_id") != null) item.put("export_log_id", rs.getLong("export_log_id"));
+                try { reports.write(mapper.writeValueAsString(item)); reports.newLine(); }
+                catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            }, clientId);
+            jdbc.query("""
+                    SELECT id, report_id, sku, severity, code, raw_message, field_name, listing_id, matched_content_hash
+                    FROM workspace_feed_report_row WHERE client_id = ? ORDER BY report_id, id
+                    """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                ObjectNode item = mapper.createObjectNode();
+                item.put("id", rs.getLong("id"));
+                item.put("report_id", rs.getLong("report_id"));
+                item.put("sku", rs.getString("sku"));
+                item.put("severity", rs.getString("severity"));
+                item.put("code", rs.getString("code"));
+                item.put("raw_message", rs.getString("raw_message"));
+                item.put("field_name", rs.getString("field_name"));
+                item.put("listing_id", rs.getString("listing_id"));
+                item.put("matched_content_hash", rs.getString("matched_content_hash"));
+                try { rows.write(mapper.writeValueAsString(item)); rows.newLine(); }
+                catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            }, clientId);
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
+        }
         return true;
     }
 

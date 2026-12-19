@@ -1,0 +1,2 @@
+Seller SKU	Severity	Error Code	Error Message	Field
+O-P1	ERROR	E-1	Invented export error	Title

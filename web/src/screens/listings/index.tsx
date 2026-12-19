@@ -47,10 +47,10 @@ type Notice = { message: string; lines: readonly string[] };
 const severity: Record<string, string> = { NOW: 'pill-danger', FEEDBACK: 'pill-warning', WATCH: 'pill-brand' };
 
 function Issue({ row, t }: { row: ListingIndex['rows'][number]; t: Translate }) {
-  if (!row.issue) return null;
   return <span className="flex flex-wrap items-center gap-2">
-    <span className={`pill ${severity[row.issue.severity] ?? severity.WATCH}`}>{row.issue.label}</span>
-    {row.moreIssues > 0 && <span className="text-ink-muted">{fill(t('app.listings.more'), row.moreIssues)}</span>}
+    {row.issue && <span className={`pill ${severity[row.issue.severity] ?? severity.WATCH}`}>{row.issue.label}</span>}
+    {row.issue && row.moreIssues > 0 && <span className="text-ink-muted">{fill(t('app.listings.more'), row.moreIssues)}</span>}
+    {row.amazonError && <span className="pill pill-danger">{t('app.feed.filter')}</span>}
   </span>;
 }
 
@@ -74,7 +74,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     refetchInterval: current => Date.now() < waiting.current.until
       && current.state.data?.rows.some(row => waiting.current.ids.has(row.id) && row.level.code === 'UNCHECKED') ? 4000 : false,
   });
-  const [peeked, setPeeked] = useState<string | null>(null);
+  const [peeked, setPeeked] = useState<string | null>(params.get('peek'));
   const [editing, setEditing] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const arrived = (useLocation().state as { notice?: string } | null)?.notice;
@@ -308,7 +308,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
         selected: count => fill(t('app.listings.bulk.selected'), count), attention: t('app.listings.col.issue'),
         actions: t('app.listings.col.action'), previous: t('app.listings.page.previous'), next: t('app.listings.page.next'), loading: t('app.web.loading'),
       }} />
-    {peeked && data.rows.filter(row => row.id === peeked).map(row => <Peek key={row.id} row={row} t={t} checking={recheck.isPending}
+    {peeked && data.rows.filter(row => row.id === peeked).map(row => <Peek key={row.id} row={row} t={t} csrf={csrf} checking={recheck.isPending}
       onRecheck={data.bulk.recheck ? () => { recheck.mutate([row.id]); setPeeked(null); } : undefined} onClose={() => setPeeked(null)} />)}
   </div>;
 }

@@ -67,7 +67,7 @@ final class PlanFixtures {
     }
 
     static WorkspaceProperties properties(EditScope scope) {
-        return new WorkspaceProperties(true, scope, DataSize.ofMegabytes(10), DataSize.ofMegabytes(20), 10_000, 1500, 20, Duration.ofHours(1),
+        return new WorkspaceProperties(true, scope, DataSize.ofMegabytes(10), DataSize.ofMegabytes(20), 10_000, 1500, 20, 14, Duration.ofHours(1),
                 0.01, DataSize.ofMegabytes(256), DataSize.ofMegabytes(64));
     }
 

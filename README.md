@@ -30,6 +30,7 @@ Ngoài phạm vi: tự sửa listing, đăng bài hay ghi lên sàn, tối ưu S
 Java 21, Spring Boot 4, Maven nhiều module, PostgreSQL 16 + pgvector, Flyway. Giao diện: Console (Thymeleaf + htmx) và `/app`
 (React/TypeScript), cả hai nằm trong một JAR. Tách bạch: luật xác định (`rule-engine`), quét trademark (`trademark-scanner`),
 bằng chứng chính sách (`rag-analyzer`), kho listing (`workspace-sheets`, `api`). Dịch vụ AI (OCR, embedding) là tuỳ chọn, tắt mặc định.
+Processing Report được tải thủ công từ Seller Central và nạp tại `/app/export/feed-report`; thông báo khớp listing theo tài khoản và SKU, không tự đổi trạng thái ([luồng](docs/images/processing-report-flow.svg), [hướng dẫn](docs/processing-report.md)).
 Mỗi khách một bản cài riêng (một client, dữ liệu của khách nằm trên máy của khách), có thể mở rộng nhiều khách trên một bản cài sau này
 ([ADR-091](docs/adr/ADR-091-proprietary-license-and-per-customer-deployment.md)). Chi tiết: [hướng dẫn dự án](docs/overview.md),
 [tham chiếu sản phẩm](docs/product-reference.md).

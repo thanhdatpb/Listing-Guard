@@ -1704,6 +1704,72 @@
         }
       }
     },
+    "/app-api/feed-reports" : {
+      "get" : {
+        "tags" : [ "app-api-feed-report-controller" ],
+        "operationId" : "accounts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListAccountOption"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-feed-report-controller" ],
+        "operationId" : "upload",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "encoding",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/export/sets/preview" : {
       "post" : {
         "tags" : [ "app-api-export-controller" ],
@@ -4132,6 +4198,60 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseImportStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/feed-reports/{id}" : {
+      "get" : {
+        "tags" : [ "app-api-feed-report-controller" ],
+        "operationId" : "result",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/feed-reports/listings/{listingId}" : {
+      "get" : {
+        "tags" : [ "app-api-feed-report-controller" ],
+        "operationId" : "listing",
+        "parameters" : [ {
+          "name" : "listingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListItem"
                 }
               }
             }
@@ -7087,6 +7207,93 @@
           "stage" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "AppResponseResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/Result"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Item" : {
+        "type" : "object",
+        "properties" : {
+          "sku" : {
+            "type" : "string"
+          },
+          "listingId" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "edited" : {
+            "type" : "boolean"
+          },
+          "hint" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Result" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "layout" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warnings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "matched" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unmatched" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "listings" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/Item"
+              }
+            }
+          },
+          "unknownSkus" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
+            }
           }
         }
       },
@@ -10860,6 +11067,9 @@
           },
           "level" : {
             "$ref" : "#/components/schemas/Coded"
+          },
+          "amazonError" : {
+            "type" : "boolean"
           }
         }
       },
@@ -11807,6 +12017,45 @@
           },
           "chooseOwner" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "AccountOption" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseListAccountOption" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AccountOption"
+            }
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AppResponseListItem" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
+            }
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
           }
         }
       },

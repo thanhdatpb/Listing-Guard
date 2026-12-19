@@ -27,6 +27,7 @@ public record WorkspaceProperties(
         @DefaultValue("10000") int importMaxRows,
         @DefaultValue("1500") int maxColumns,
         @DefaultValue("20") int historyKeep,
+        @DefaultValue("14") int historyKeepDays,
         @DefaultValue("1h") Duration stageTtl,
         @DefaultValue("0.01") double minInflateRatio,
         @DefaultValue("256MB") DataSize maxEntrySize,
@@ -42,7 +43,7 @@ public record WorkspaceProperties(
     }
 
     public WorkspaceProperties {
-        if (importMaxRows < 1 || maxColumns < 1 || historyKeep < 1) {
+        if (importMaxRows < 1 || maxColumns < 1 || historyKeep < 1 || historyKeepDays < 1) {
             throw new IllegalArgumentException("listing-guard.workspace: import-max-rows, max-columns and history-keep must be at least 1.");
         }
         if (importMaxBytes.toBytes() < 1024 || maxTemplateBytes.toBytes() < 1024) {

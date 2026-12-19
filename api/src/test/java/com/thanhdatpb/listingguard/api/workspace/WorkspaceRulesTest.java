@@ -85,6 +85,7 @@ class WorkspaceRulesTest {
         assertThat(bound.importMaxBytes()).isEqualTo(DataSize.ofMegabytes(20));
         assertThat(bound.maxTemplateBytes()).isEqualTo(DataSize.ofMegabytes(10));
         assertThat(bound.historyKeep()).isEqualTo(20);
+        assertThat(bound.historyKeepDays()).isEqualTo(14);
         String yaml = Files.readString(Path.of("src/main/resources/application.yml"), StandardCharsets.UTF_8);
         assertThat(yaml).contains("enabled: ${LISTING_GUARD_WORKSPACE_ENABLED:false}")
                 .contains("member-edit-scope: ${LISTING_GUARD_WORKSPACE_MEMBER_EDIT_SCOPE:own}");
@@ -98,7 +99,7 @@ class WorkspaceRulesTest {
         assertThat(properties.limits(true).maxBytes()).isEqualTo(10L << 20);
         assertThat(properties.limits(false).maxRows()).isEqualTo(10_000 + WorkspaceProperties.HEADER_ALLOWANCE);
         assertThat(properties.limits(false).minInflateRatio()).isEqualTo(0.01);
-        assertThatThrownBy(() -> new WorkspaceProperties(true, EditScope.OWN, DataSize.ofMegabytes(1), DataSize.ofMegabytes(1), 0, 1, 1,
+        assertThatThrownBy(() -> new WorkspaceProperties(true, EditScope.OWN, DataSize.ofMegabytes(1), DataSize.ofMegabytes(1), 0, 1, 1, 14,
                 Duration.ofHours(1), 0.01, DataSize.ofMegabytes(1), DataSize.ofMegabytes(1))).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -215,7 +216,9 @@ class WorkspaceRulesTest {
         String pictures = Files.readString(Path.of("src/main/resources/db/migration/V79__workspace_listing_assets.sql"), StandardCharsets.UTF_8);
         assertThat(pictures).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String ads = Files.readString(Path.of("src/main/resources/db/migration/V93__ads_sp_bulksheet.sql"), StandardCharsets.UTF_8);
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads;
+        String feed = Files.readString(Path.of("src/main/resources/db/migration/V92__workspace_feed_reports.sql"), StandardCharsets.UTF_8);
+        assertThat(feed).doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM").doesNotContainIgnoringCase("DROP TABLE");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

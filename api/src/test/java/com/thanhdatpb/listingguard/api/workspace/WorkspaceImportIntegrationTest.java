@@ -47,6 +47,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.thanhdatpb.listingguard.api.workspace.feed.FeedReportService;
+import com.thanhdatpb.listingguard.workspace.sheets.TextEncoding;
 
 /**
  * The workspace against a real database (ADR-059): the first import and the template it makes, the same file again, a changed cell, a
@@ -91,6 +93,8 @@ class WorkspaceImportIntegrationTest {
     TemplateService templateService;
     @Autowired
     WorkspaceProperties properties;
+    @Autowired
+    FeedReportService feedReports;
     @Autowired
     JdbcTemplate jdbc;
     @Autowired
@@ -149,6 +153,31 @@ class WorkspaceImportIntegrationTest {
         UUID id = jdbc.queryForObject("SELECT id FROM workspace_listing WHERE client_id = ? AND account_id = ? AND sku = ? AND deleted_at IS NULL",
                 UUID.class, team.client().getId(), account.id(), sku);
         return listings.find(team.client().getId(), id).orElseThrow();
+    }
+
+    @Test
+    void processingReportMatchesOnlySkusOfTheChosenAccountWithoutChangingListingStatus() throws IOException {
+        Team team = team();
+        SellerAccount account = account(team, Marketplace.AMAZON, "Synthetic feed shop");
+        run(team.admin(), account, TemplateKind.AMAZON_BULK, WorkspaceFixtures.flatFile("FEED-"), "Template", 3, null);
+        Listing before = listing(team, account, "FEED-P1");
+        byte[] report = Files.readAllBytes(Path.of("src/test/resources/feed-reports/service-match.txt"));
+
+        FeedReportService.Result result = feedReports.upload(team.admin(), account.id(), "synthetic.txt", report, TextEncoding.UTF_8);
+
+        assertThat(result.rows()).isEqualTo(3);
+        assertThat(result.errors()).isEqualTo(2);
+        assertThat(result.warnings()).isEqualTo(1);
+        assertThat(result.matched()).isEqualTo(2);
+        assertThat(result.unmatched()).isEqualTo(1);
+        assertThat(result.listings()).containsKey(before.id().toString());
+        assertThat(result.unknownSkus()).extracting(FeedReportService.Item::sku).containsExactly("OUTSIDE-1");
+        assertThat(feedReports.latestForListing(team.admin(), before.id())).hasSize(2);
+        assertThat(listing(team, account, "FEED-P1").status()).isEqualTo(before.status());
+        assertThat(count("workspace_feed_report", team.client().getId())).isEqualTo(1);
+        assertThat(count("workspace_feed_report_row", team.client().getId())).isEqualTo(3);
+        jdbc.update("UPDATE workspace_listing SET content_hash = ? WHERE client_id = ? AND id = ?", "synthetic-edited-hash", team.client().getId(), before.id());
+        assertThat(feedReports.latestForListing(team.admin(), before.id())).allMatch(FeedReportService.Item::edited);
     }
 
     // ------------------------------------------------------------------ first import and the template it makes
@@ -237,7 +266,7 @@ class WorkspaceImportIntegrationTest {
     }
 
     @Test
-    void historyKeepsOnlyTheLatestVersions() throws IOException {
+    void historyKeepsRecentEntriesOrTheLatestVersions() throws IOException {
         Team team = team();
         SellerAccount account = account(team, Marketplace.AMAZON, "Shop D");
         for (int i = 0; i < 6; i++) {
@@ -248,6 +277,10 @@ class WorkspaceImportIntegrationTest {
         Listing listing = listing(team, account, "D-1");
 
         assertThat(listing.version()).isEqualTo(5);
+        assertThat(listings.history(team.client().getId(), listing.id())).extracting(HistoryEntry::version).containsExactly(5L, 4L, 3L, 2L, 1L, 0L);
+
+        jdbc.update("UPDATE workspace_listing_history SET changed_at = now() - interval '20 days' WHERE client_id = ? AND listing_id = ?", team.client().getId(), listing.id());
+        listings.trimHistory(team.client().getId(), List.of(listing.id()));
         assertThat(listings.history(team.client().getId(), listing.id())).extracting(HistoryEntry::version).containsExactly(5L, 4L, 3L);
     }
 
@@ -530,10 +563,13 @@ class WorkspaceImportIntegrationTest {
         byte[] file = WorkspaceFixtures.asMacroEnabled(WorkspaceFixtures.flatFile("O-"));
         run(one.admin(), account, TemplateKind.AMAZON_BULK, file, "Template", 3, one.member().accountId());
         run(two.admin(), other, TemplateKind.AMAZON_BULK, WorkspaceFixtures.flatFile("P-"), "Template", 3, null);
+        feedReports.upload(one.admin(), account.id(), "synthetic.txt", Files.readAllBytes(Path.of("src/test/resources/feed-reports/export-match.txt")), TextEncoding.UTF_8);
         java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
         WorkspaceDataCommands commands = new WorkspaceDataCommands(jdbc, clients, mapper, transaction, new java.io.PrintStream(captured));
 
         Path directory = commands.export(one.client(), temp.resolve("export").toString(), false);
+        assertThat(Files.readString(directory.resolve("feed-reports.jsonl"))).contains("synthetic.txt");
+        assertThat(Files.readString(directory.resolve("feed-report-rows.jsonl"))).contains("O-P1").doesNotContain("P-P1");
 
         String tsv = Files.readString(directory.resolve("Shop_O__AMAZON_BULK__v1.tsv"), StandardCharsets.UTF_8);
         String[] lines = tsv.split("\n");

@@ -1,5 +1,7 @@
 # Detailed project guide
 
+Processing Report import is an optional workspace flow in `/app`. The seller downloads the report from Seller Central and uploads it locally. The API reads it through `workspace-sheets`, stores messages in `workspace_feed_report*`, and shows them beside listings. See [the flow](images/processing-report-flow.svg) and [the format limits](processing-report.md).
+
 ## Status
 
 Working end to end:
