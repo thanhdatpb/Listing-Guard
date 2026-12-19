@@ -41,6 +41,7 @@ const listingRow = (id: string, sku: string, title: string, variants: number, sh
   status: [string, string], updated: string, action: string) => ({
   id, sku, title, variants, account: account(shop), issue: { code: severity, label: issue, severity }, moreIssues: more,
   status: coded(status[0], status[1]), updatedAt: '2026-12-02T02:15:00Z', updatedLabel: updated, action: { code: 'EDIT', label: action, href: '/app/listings/' + id },
+  level: severity === 'NOW' ? coded('FIX', 'Cần sửa ngay') : severity === 'WATCH' ? coded('UNCHECKED', 'Chưa kiểm') : coded('WATCH', 'Nên xem'),
 });
 
 export const listings = {
@@ -50,7 +51,10 @@ export const listings = {
   tabs: [{ code: 'ATTENTION', label: 'Cần xử lý', count: 4 }, { code: 'DRAFT', label: 'Đang soạn', count: 6 }, { code: 'REVIEW', label: 'Chờ duyệt', count: 2 },
     { code: 'READY', label: 'Sẵn sàng xuất', count: 4 }, { code: 'LIVE', label: 'Đang bán', count: 128 }, { code: 'ALL', label: 'Tất cả', count: 144 }],
   filters: { q: '', account: '', owner: 'me', issue: 'all', accounts: [{ code: '', label: 'Mọi tài khoản' }], owners: [{ code: 'me', label: 'Tôi phụ trách' }],
-    issues: [{ code: 'all', label: 'Mọi vấn đề' }] },
+    issues: [{ code: 'all', label: 'Mọi vấn đề' }], brand: '', store: '', brands: [{ code: '', label: 'Mọi brand' }, { code: 'Kestrel Lane', label: 'Kestrel Lane' }],
+    stores: [{ code: '', label: 'Mọi store' }, { code: 'Kestrel US', label: 'Kestrel US' }],
+    groups: [{ code: '', label: 'Không nhóm' }, { code: 'account', label: 'Nhóm theo tài khoản' }, { code: 'brand', label: 'Nhóm theo brand' }] },
+  group: 'brand', groups: [{ filter: 'Kestrel Lane', label: 'Kestrel Lane', listings: 92, fix: 1, watch: 3, unchecked: 2 }, { filter: '', label: 'Không có brand', listings: 52, fix: 1, watch: 0, unchecked: 4 }],
   rows: [
     listingRow('jrs', 'JRS-0412', 'Áo jersey crop top nữ', 6, 'Kestrel Lane', 'NOW', 'Cần sửa ngay: trademark SUNVALE', 1, ['LIVE', 'Đang bán'], 'hôm nay 09:15', 'Sửa'),
     listingRow('mug', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 2, 'Northwind Tees', 'NOW', 'Cần sửa ngay: trademark Northpeak', 0, ['LIVE', 'Đang bán'], 'hôm qua', 'Sửa'),
@@ -58,7 +62,7 @@ export const listings = {
     listingRow('hat', 'HAT-0315', 'Mũ lưỡi trai thêu chữ', 3, 'Northwind Tees', 'WATCH', 'Thiếu cột bắt buộc (1 dòng)', 0, ['DRAFT', 'Đang soạn'], '2 ngày trước', 'Điền'),
   ],
   page: { number: 1, size: 50, totalItems: 4, totalPages: 1 },
-  bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [] },
+  bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [], recheck: true },
   links: { create: '/app/listings/new', importFile: '/app/import', export: '/app/export/sets', sheet: '/app-api/listings/export' },
   empty: { code: 'NONE' },
 };
@@ -86,8 +90,16 @@ export const listingPage = {
     { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Thiếu product_description ở 1 child', rows: 1, field: 'description', template: false },
     { id: 'AMAZON:trademark_fuzzy', severity: 'caution', levelLabel: 'Nên xem', message: "Cụm 'Sun Vale' ở bullet_point giống nhãn hiệu 'SUNVALE' với độ tương đồng 92%.", rows: 1, field: 'title', template: false }],
   can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false },
-  focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [],
+  focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name',
 };
+
+// the drawer of the first row of the list: the same page, with the row of that listing
+export const peekPage = { ...listingPage, rows: [{ ...pageRow('JRS-0412', 'Red', 'S', '$24.99', true), id: 'jrs' }] };
+export const peekFindings = { risk: risk('FIX', 'Cần sửa ngay'), checkedAt: '02/12 09:15', stale: false, trademarkRan: true, total: 1, newRisk: false,
+  groups: [{ field: 'title', label: 'Title', column: 'item_name', template: false, findings: [{ severity: 'severe', level: 'Cần sửa ngay',
+    message: "Từ 'Sunvale' trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", suggestion: '', mark: 'SUNVALE', source: '', rule: 'AMAZON:trademark', start: 0, end: 7, merged: false }] }] };
+export const peekHistory = { versions: [{ version: 2, kind: 'Sửa', status: 'Đang bán', by: 'lan@example.test', when: '02/12 09:00', current: true, restorable: false, run: '' },
+  { version: 1, kind: 'Nhập', status: 'Đang soạn', by: 'lan@example.test', when: '01/12 14:00', current: false, restorable: true, run: '' }] };
 
 export const listingImages = {
   id: 'jrs', sku: 'JRS-0412', canEdit: true, canAdd: true, max: 12, maxMegabytes: 10, maxMegapixels: 40,
@@ -128,20 +140,35 @@ export const keywordContext = {
 };
 
 const phrase = (text: string, volume: number, match: string, reason: string, finding: number) =>
-  ({ phrase: text, volume, match, reason, url: 'https://tsdr.uspto.gov/#caseNumber=98765432', finding, unchecked: false });
+  ({ phrase: text, volume, match, reason, url: 'https://tsdr.uspto.gov/#caseNumber=98765432', finding, unchecked: false, row: finding });
 
 export const keywordResult = {
   id: 'k', marketplace: 'AMAZON', catalogDate: '02/12/2026', complete: true, disclaimer: 'Kết quả nhãn hiệu chỉ để tham khảo, không phải kết luận pháp lý.',
   summary: { phrases: 2000, duplicates: 0, dropped: 0, fuzzySkipped: 0 },
   groups: [
-    { code: 'BLOCK', label: 'Không dùng', count: 12, rows: [phrase('sunvale jersey women', 2400, 'SUNVALE · nhãn đã đăng ký', 'Trùng nguyên từ; nhóm Nice 25', 0),
+    { code: 'BLOCK', label: 'Cần sửa ngay', count: 12, rows: [phrase('sunvale jersey women', 2400, 'SUNVALE · nhãn đã đăng ký', 'Trùng nguyên từ; nhóm Nice 25', 0),
       phrase('northpeak hiking mug', 880, 'Northpeak · watchlist', 'Từ trong watchlist của project', 1), phrase('kickoff kings tee', 590, 'KICKOFF KINGS · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 2),
       phrase('gridiron gals shirt', 410, 'GRIDIRON GALS · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 3), phrase('sunvale retro top', 120, 'SUNVALE · nhãn đã đăng ký', 'Viết khác đi: gần giống SUNVALE', 4),
       phrase('touchdown queen hoodie', 95, 'TOUCHDOWN QUEEN · nhãn đã đăng ký', 'Trùng cụm 2 từ; nhóm Nice 25', 5)] },
-    { code: 'REVIEW', label: 'Cần xem', count: 37, rows: [] },
-    { code: 'CLEAR', label: 'Dùng được', count: 1951, rows: [] },
+    { code: 'REVIEW', label: 'Nên xem', count: 37, rows: [] },
+    { code: 'CLEAR', label: 'Ổn', count: 1951, rows: [] },
+    { code: 'UNCHECKED', label: 'Chưa kiểm', count: 0, rows: [] },
   ],
   sheet: '/app-api/check/keywords/k/sheet', report: '/app-api/check/keywords/k/report',
+};
+
+export const keywordDetail = {
+  phrase: 'sunvale jersey women', level: coded('FIX', 'Cần sửa ngay'), catalogDate: '02/12/2026',
+  marks: [{ mark: 'SUNVALE', serial: '98765432', owner: 'Example Apparel Co.', classes: '25', live: true, status: 'Đã đăng ký', url: 'https://tsdr.uspto.gov/#caseNumber=98765432' },
+    { mark: 'SUNVALE SPORT', serial: '87654321', classes: '25', live: false, status: 'Hết hiệu lực' }],
+  reasons: [{ code: 'TM_EXACT', text: 'Trùng nguyên từ; nhóm Nice 25' }],
+  listings: [{ id: 'jrs', sku: 'JRS-0412', title: 'Áo jersey crop top nữ', account: 'Kestrel Lane', status: 'Đang bán', level: coded('FIX', 'Cần sửa ngay'), places: 'Title, Gạch đầu dòng', href: '/app/listings/jrs' }],
+  moreListings: false,
+};
+export const keywordPast = {
+  rows: [{ phrase: 'sunvale jersey women', level: coded('FIX', 'Cần sửa ngay'), marketplace: 'AMAZON', catalogDate: '02/12/2026', checker: 'lan@example.test', checkedAt: '02/12 09:15' },
+    { phrase: 'retro football tee', level: coded('OK', 'Ổn'), marketplace: 'AMAZON', catalogDate: '02/12/2026', checker: 'lan@example.test', checkedAt: '01/12 16:40' }],
+  total: 2, page: 0, pages: 1, retentionDays: 90,
 };
 
 const queueLine = (id: string, sku: string, title: string, sentBy: string, age: string, why: string | null, warnings = 0) => ({

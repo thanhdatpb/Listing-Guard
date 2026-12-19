@@ -4,7 +4,10 @@ import { Tabs } from './Tabs';
 import { Skeleton } from './Skeleton';
 
 export type IndexRow = {
-  id: string; title: string; subtitle: string; image?: string; attention?: ReactNode; action: Action;
+  id: string; title: string; subtitle: string;
+  /** Drawn in place of the title, and under the subtitle. */
+  heading?: ReactNode; extra?: ReactNode;
+  image?: string; attention?: ReactNode; action: Action;
   /** The cells of the extra columns, by column id. */
   cells?: Readonly<Record<string, ReactNode>>;
 };
@@ -57,7 +60,7 @@ export function IndexTable(props: IndexTableProps) {
         {props.filters}
         {props.selected.size > 0 && <div data-actionbar tabIndex={-1} className="table-bulk flex flex-wrap items-center gap-2 bg-brand-subtle">
           <span role="status">{text.selected(props.selected.size)}</span>
-          {props.bulkActions.slice(0, 3).map(action => <ActionButton key={action.label} action={action} />)}
+          {props.bulkActions.map(action => <ActionButton key={action.label} action={action} />)}
         </div>}
         {props.loading ? <div className="my-3"><Skeleton label={text.loading} /></div>
           : rows.length === 0 ? props.empty : <>
@@ -75,6 +78,8 @@ export function IndexTable(props: IndexTableProps) {
                 </tr></thead>
                 <tbody role="rowgroup">{rows.map((row, index) => <tr role="row" key={row.id} className="border-t border-border" onKeyDown={event => {
                   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                  // a letter typed in a field of the row is text, not a shortcut
+                  if (event.target instanceof HTMLInputElement && event.target.type !== 'checkbox') return;
                   const key = event.key.toLowerCase();
                   if (key === 'x') {
                     event.preventDefault();
@@ -92,7 +97,7 @@ export function IndexTable(props: IndexTableProps) {
                   <th role="rowheader" scope="row"><span className="flex items-center gap-4">
                     {row.image ? <img src={row.image} alt="" className="h-12 w-10 rounded object-cover" />
                       : props.thumbs && <span aria-hidden="true" className="index-thumb h-12 w-10 shrink-0 rounded bg-border" />}
-                    <span>{row.title}<span className="block font-normal text-ink-muted">{row.subtitle}</span></span>
+                    <span className="min-w-0">{row.heading ?? row.title}<span className="block font-normal text-ink-muted">{row.subtitle}</span>{row.extra}</span>
                   </span></th>
                   {columns.slice(0, at).map(column => <td role="cell" data-label={column.label} key={column.id}>{row.cells?.[column.id]}</td>)}
                   <td role="cell">{attention(row)}</td>

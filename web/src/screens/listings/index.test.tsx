@@ -12,7 +12,7 @@ const row = (id: string, extra: Partial<ListingIndex['rows'][number]> = {}): Lis
   id, sku: 'SKU-' + id, title: 'Listing ' + id, variants: 3, account: { id: 'a1', name: 'Demo shop', marketplace: 'AMAZON' },
   issue: { code: 'TRADEMARK', label: 'Cần sửa ngay: Demomark', severity: 'NOW' }, moreIssues: 2,
   status: { code: 'DRAFT', label: 'Đang soạn' }, updatedAt: '2026-12-05T10:00:00Z', updatedLabel: '05/12 10:00',
-  action: { code: 'EDIT', label: 'Sửa', href: '/console/workspace/listings/' + id }, ...extra,
+  action: { code: 'EDIT', label: 'Sửa', href: '/console/workspace/listings/' + id }, level: { code: 'FIX', label: 'Cần sửa ngay' }, ...extra,
 });
 
 const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
@@ -20,10 +20,12 @@ const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
   tab: 'ATTENTION',
   tabs: [{ code: 'ATTENTION', label: 'Cần xử lý', count: 2 }, { code: 'DRAFT', label: 'Đang soạn', count: 4 }, { code: 'ALL', label: 'Tất cả', count: 9 }],
   filters: { q: '', account: '', owner: 'me', issue: 'all', accounts: [{ code: '', label: 'Mọi tài khoản' }], owners: [{ code: 'me', label: 'Tôi phụ trách' }],
-    issues: [{ code: 'all', label: 'Mọi vấn đề' }] },
+    issues: [{ code: 'all', label: 'Mọi vấn đề' }], brand: '', store: '', brands: [{ code: '', label: 'Mọi brand' }], stores: [{ code: '', label: 'Mọi store' }],
+    groups: [{ code: '', label: 'Không nhóm' }, { code: 'brand', label: 'Theo brand' }] },
+  group: '', groups: [],
   rows: [row('1'), row('2', { issue: { code: 'FEEDBACK', label: 'Có góp ý', severity: 'FEEDBACK' }, moreIssues: 0 })],
   page: { number: 1, size: 50, totalItems: 2, totalPages: 1 },
-  bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [] },
+  bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [], recheck: true },
   links: { create: '/app/listings/new', importFile: '/console/workspace/import', export: '/console/workspace/families/export', sheet: '/app-api/listings/export' },
   empty: { code: 'NONE' },
   ...extra,
@@ -161,4 +163,58 @@ test('cloning the chosen sets goes to the clone page with their ids', async () =
   fireEvent.click(screen.getByRole('checkbox', { name: 'app.listings.col.select Listing 2' }));
   fireEvent.click(await screen.findByRole('button', { name: 'app.listings.bulk.clone' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/listings\/clone\?family=1&ids=[^,]+,[^,]+$/));
+});
+
+const page = {
+  titleColumn: 'item_name', columns: [{ key: 'item_name', label: 'Title', mode: 'chars' }],
+  rows: [{ id: '1', version: 4, editable: true, cells: [{ name: 'item_name', value: 'Listing 1', editable: true }] }],
+};
+
+test('brand, store and grouping stay in the address; the subtotals are the ones the server counted', async () => {
+  const base = view();
+  serve(() => view({ group: 'brand', groups: [{ filter: 'acme', label: 'Acme', listings: 5, fix: 2, watch: 1, unchecked: 1 }],
+    filters: { ...base.filters, brands: [{ code: '', label: 'Mọi brand' }, { code: 'acme', label: 'Acme' }] } }));
+  show('/listings?group=brand');
+  const table = await screen.findByRole('table', { name: 'app.listings.group.caption' });
+  expect(fetched[0].url).toBe('/app-api/listings?group=brand');
+  expect(within(table).getByRole('row', { name: /Acme/ }).textContent).toBe('Acme5211');
+  fireEvent.click(within(table).getByRole('button', { name: 'Acme' }));
+  await waitFor(() => expect(fetched.some(call => call.url.includes('brand=acme') && call.url.includes('group=brand'))).toBe(true));
+});
+
+test('the drawer of a row shows its content and findings, and checks it again', async () => {
+  serve(() => view(), url => {
+    const json = (data: unknown) => new Response(JSON.stringify({ data, meta: {} }), { status: 200 });
+    if (url === '/app-api/listings/1') return json(page);
+    if (url.includes('/findings/')) return json({ stale: false, checkedAt: 'x', total: 1, groups: [{ field: 'title', label: 'Title', findings: [{ level: 'Error', message: 'Too long' }] }] });
+    if (url.endsWith('/history')) return json({ versions: [{ version: 4, kind: 'Edit', status: 'Draft', by: 'lan', when: 'today' }] });
+    if (url.endsWith('/recheck')) return json({ done: 1, rows: 1, lines: [] });
+    return undefined;
+  });
+  show();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'app.listings.drawer.open' }))[0]);
+  const drawer = await screen.findByRole('dialog');
+  expect(await within(drawer).findByText('Error · Too long')).toBeTruthy();
+  expect(within(drawer).getByText('lan · today')).toBeTruthy();
+  fireEvent.click(within(drawer).getByRole('button', { name: 'app.listings.bulk.recheck' }));
+  await waitFor(() => expect(fetched.some(call => call.url.endsWith('/listings/recheck') && String(call.init?.body) === '{"ids":["1"]}')).toBe(true));
+});
+
+test('a title is saved through the edit of the listing, and the row says it is not checked until the audit answers', async () => {
+  let saved = false;
+  serve(() => saved ? view({ rows: [row('1', { title: 'New title', level: { code: 'UNCHECKED', label: 'Chưa kiểm' } })] }) : view(), url => {
+    const json = (data: unknown) => new Response(JSON.stringify({ data, meta: {} }), { status: 200 });
+    if (url === '/app-api/listings/1') return json(page);
+    if (url.endsWith('/1/save')) { saved = true; return json({ outcome: 'SAVED', notice: '' }); }
+    return undefined;
+  });
+  show();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'app.listings.title.edit' }))[0]);
+  const input = await screen.findByRole('textbox', { name: 'app.listings.title.label' });
+  await waitFor(() => expect((input as HTMLInputElement).value).toBe('Listing 1'));
+  fireEvent.change(input, { target: { value: 'New title' } });
+  fireEvent.submit(input.closest('form')!);
+  expect(await screen.findByText('Chưa kiểm')).toBeTruthy();
+  const call = fetched.find(item => item.url.endsWith('/1/save'))!;
+  expect(JSON.parse(String(call.init?.body))).toEqual({ rows: [{ id: '1', version: 4, values: { item_name: 'New title' } }] });
 });

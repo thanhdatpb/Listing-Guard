@@ -24,13 +24,21 @@ import org.springframework.stereotype.Repository;
 @AppNavEnabled
 public class ListingIndexStore {
 
-    /** What narrows the list: the person's filters and the projects they may see. */
-    public record Scope(UUID clientId, Collection<UUID> projectIds, UUID accountId, UUID ownerId, boolean noOwner, String query) {
+    /**
+     * What narrows the list: the person's filters and the projects they may see. {@code brandAccounts} are the accounts of the chosen brand, null for every
+     * brand; {@code store} is the name of a store as it was saved on a listing, null for every store.
+     */
+    public record Scope(UUID clientId, Collection<UUID> projectIds, UUID accountId, UUID ownerId, boolean noOwner, String query, Collection<UUID> brandAccounts,
+                        String store) {
+    }
+
+    /** The sets of one account under the list's filters, and how many of them are at each level (ADR-096). */
+    public record AccountLevels(UUID accountId, long listings, long fix, long watch, long unchecked) {
     }
 
     /** One set of the page. {@code variants} are the variations of an Amazon parent; {@code updatedAt} the latest change of the set. */
     public record Row(UUID id, UUID accountId, String accountName, Marketplace marketplace, String sku, String title, ListingStatus status, UUID ownerId,
-                      int variants, Instant updatedAt) {
+                      int variants, Instant updatedAt, boolean unchecked) {
     }
 
     public record PageOf(List<Row> rows, long total) {
@@ -53,11 +61,23 @@ public class ListingIndexStore {
     }
 
     /** What the person has in the projects, without any filter: the accounts, the ones they are responsible for, and whether there is any listing at all. */
-    public record Header(int accounts, int mine, boolean any) {
+    public record Header(int accounts, int mine, boolean any, List<String> stores) {
     }
 
     private static final String ROOT = "(a.marketplace <> 'AMAZON' OR l.parent_sku IS NULL)";
     private static final String FROM = " FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id";
+
+    /** A listing {@code m} with its audit {@code au} that no current result answers for: none, one of older content, or one whose trademark part is owed. */
+    private static final String STALE = "(au.listing_id IS NULL OR au.content_hash IS DISTINCT FROM m.content_hash OR au.trademark_reason IS NULL "
+            + "OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE'))";
+    private static final String AUDIT_OF_M = " FROM workspace_listing m LEFT JOIN workspace_listing_audit au ON au.listing_id = m.id AND au.client_id = m.client_id ";
+
+    /** Whether the set whose root is {@code root} (an alias with id, client_id, account_id, sku and marketplace) holds a listing that was not checked. */
+    private static String unchecked(String root, String marketplace) {
+        return "(EXISTS (SELECT 1" + AUDIT_OF_M + "WHERE m.client_id = " + root + ".client_id AND m.id = " + root + ".id AND " + STALE + ") OR (" + marketplace
+                + " = 'AMAZON' AND EXISTS (SELECT 1" + AUDIT_OF_M + "WHERE m.client_id = " + root + ".client_id AND m.account_id = " + root
+                + ".account_id AND m.parent_sku = " + root + ".sku AND m.deleted_at IS NULL AND " + STALE + ")))";
+    }
 
     private final JdbcTemplate jdbc;
 
@@ -81,6 +101,14 @@ public class ListingIndexStore {
         if (scope.accountId() != null) {
             where.append(" AND l.account_id = ?");
             args.add(scope.accountId());
+        }
+        if (scope.brandAccounts() != null) {
+            where.append(" AND l.account_id = ANY (?)");
+            args.add(array(scope.brandAccounts()));
+        }
+        if (scope.store() != null) {
+            where.append(" AND l.store_account_name = ?");
+            args.add(scope.store());
         }
         if (scope.noOwner()) {
             where.append(" AND l.owner_account_id IS NULL");
@@ -117,7 +145,8 @@ public class ListingIndexStore {
         args.add(size);
         args.add((long) Math.max(0, number - 1) * size);
         String order = "(w.ord IS NULL), w.ord, l.updated_at DESC, l.sku, l.id";
-        String sql = "SELECT p.*, v.variants, v.changed FROM (SELECT l.id, l.account_id, a.name AS account_name, a.marketplace, l.sku, l.title, l.status, "
+        String sql = "SELECT p.*, v.variants, v.changed, " + unchecked("p", "p.marketplace") + " AS unchecked FROM (SELECT l.client_id, l.id, l.account_id, "
+                + "a.name AS account_name, a.marketplace, l.sku, l.title, l.status, "
                 + "l.owner_account_id, l.updated_at, COUNT(*) OVER () AS total, row_number() OVER (ORDER BY " + order + ") AS rn" + FROM
                 + (only ? " JOIN " : " LEFT JOIN ") + "unnest(?::uuid[]) WITH ORDINALITY AS w(id, ord) ON w.id = l.id" + where + " ORDER BY " + order
                 + " LIMIT ? OFFSET ?) p LEFT JOIN LATERAL (SELECT count(*) AS variants, max(c.updated_at) AS changed FROM workspace_listing c "
@@ -131,7 +160,8 @@ public class ListingIndexStore {
             Instant child = instant(rs.getObject("changed", OffsetDateTime.class));
             return new Row(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class), rs.getString("account_name"),
                     Marketplace.valueOf(rs.getString("marketplace")), rs.getString("sku"), rs.getString("title"), ListingStatus.valueOf(rs.getString("status")),
-                    rs.getObject("owner_account_id", UUID.class), rs.getInt("variants"), child != null && child.isAfter(own) ? child : own);
+                    rs.getObject("owner_account_id", UUID.class), rs.getInt("variants"), child != null && child.isAfter(own) ? child : own,
+                    rs.getBoolean("unchecked"));
         }, args.toArray());
         return new PageOf(rows, rows.isEmpty() ? 0 : total[0]);
     }
@@ -155,10 +185,43 @@ public class ListingIndexStore {
         return new Counts(found);
     }
 
+    /**
+     * The levels of the sets of each account under the scope and the statuses of the tab, in one statement. {@code fix} and {@code watch} are the sets the work
+     * queue says so of; a set that was not checked counts as unchecked only, whatever an older result said of it.
+     */
+    public List<AccountLevels> levels(Scope scope, Collection<ListingStatus> statuses, List<UUID> only, List<UUID> fix, List<UUID> watch) {
+        List<Object> args = new ArrayList<>();
+        args.add(array(fix));
+        args.add(array(watch));
+        String where = where(scope, args);
+        if (!statuses.isEmpty()) {
+            where += " AND l.status = ANY (?)";
+            args.add(statuses.stream().map(ListingStatus::name).toArray(String[]::new));
+        }
+        if (only != null) {
+            where += " AND l.id = ANY (?)";
+            args.add(array(only));
+        }
+        return jdbc.query("SELECT s.account_id, count(*) AS n, count(*) FILTER (WHERE NOT s.unchecked AND s.fix) AS fix, "
+                + "count(*) FILTER (WHERE NOT s.unchecked AND s.watch) AS watch, count(*) FILTER (WHERE s.unchecked) AS unchecked FROM (SELECT l.account_id, "
+                + "l.id = ANY (?) AS fix, l.id = ANY (?) AS watch, " + unchecked("l", "a.marketplace") + " AS unchecked" + FROM + where
+                + ") s GROUP BY s.account_id", (rs, n) -> new AccountLevels(rs.getObject("account_id", UUID.class), rs.getLong("n"), rs.getLong("fix"),
+                        rs.getLong("watch"), rs.getLong("unchecked")), args.toArray());
+    }
+
+    /** The listings of the set of a root: itself and, for an Amazon parent, its variations. */
+    public List<UUID> members(UUID clientId, UUID rootId) {
+        return jdbc.queryForList("SELECT m.id FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
+                + "JOIN workspace_listing m ON m.client_id = l.client_id AND m.account_id = l.account_id AND m.deleted_at IS NULL AND (m.id = l.id "
+                + "OR (a.marketplace = 'AMAZON' AND m.parent_sku = l.sku)) WHERE l.id = ? AND l.client_id = ?", UUID.class, rootId, clientId);
+    }
+
     /** The accounts of the projects, the ones the person is responsible for a listing of, and whether the projects hold any listing. */
     public Header header(UUID clientId, Collection<UUID> projectIds, UUID personId) {
         return jdbc.queryForObject("SELECT count(DISTINCT l.account_id) AS accounts, count(DISTINCT l.account_id) FILTER (WHERE l.owner_account_id = ?) AS mine, "
-                + "count(*) > 0 AS any" + FROM + " WHERE l.client_id = ? AND l.deleted_at IS NULL AND a.project_id = ANY (?)",
-                (rs, n) -> new Header(rs.getInt("accounts"), rs.getInt("mine"), rs.getBoolean("any")), personId, clientId, array(projectIds));
+                + "count(*) > 0 AS any, array_agg(DISTINCT l.store_account_name) FILTER (WHERE l.store_account_name IS NOT NULL) AS stores" + FROM + " WHERE l.client_id = ? AND l.deleted_at IS NULL AND a.project_id = ANY (?)",
+                (rs, n) -> new Header(rs.getInt("accounts"), rs.getInt("mine"), rs.getBoolean("any"), rs.getArray("stores") == null ? List.of()
+                        : java.util.Arrays.stream((String[]) rs.getArray("stores").getArray()).sorted(String.CASE_INSENSITIVE_ORDER).toList()),
+                personId, clientId, array(projectIds));
     }
 }

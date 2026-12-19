@@ -1189,6 +1189,34 @@
         }
       }
     },
+    "/app-api/listings/recheck" : {
+      "post" : {
+        "tags" : [ "app-api-listings-controller" ],
+        "operationId" : "recheck",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/new" : {
       "get" : {
         "tags" : [ "app-api-listing-create-controller" ],
@@ -3336,6 +3364,27 @@
             "format" : "int32",
             "default" : 0
           }
+        }, {
+          "name" : "brand",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "store",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "group",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -3549,6 +3598,20 @@
           }
         }, {
           "name" : "issue",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "brand",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "store",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -3868,6 +3931,76 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/keywords/{id}/phrase/{row}" : {
+      "get" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "phrase",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "row",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseKeywordCheckDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/check/keywords/history" : {
+      "get" : {
+        "tags" : [ "app-api-check-controller" ],
+        "operationId" : "past",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseKeywordCheckPastPage"
                 }
               }
             }
@@ -7638,6 +7771,10 @@
           },
           "unchecked" : {
             "type" : "boolean"
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -9601,6 +9738,9 @@
             "items" : {
               "$ref" : "#/components/schemas/Option"
             }
+          },
+          "recheck" : {
+            "type" : "boolean"
           }
         }
       },
@@ -9640,6 +9780,30 @@
             }
           },
           "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "brand" : {
+            "type" : "string"
+          },
+          "store" : {
+            "type" : "string"
+          },
+          "brands" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "stores" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "groups" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Option"
@@ -9686,6 +9850,33 @@
           }
         }
       },
+      "ListingIndexGroup" : {
+        "type" : "object",
+        "properties" : {
+          "filter" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fix" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "watch" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unchecked" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ListingIndexView" : {
         "type" : "object",
         "properties" : {
@@ -9727,6 +9918,15 @@
           },
           "empty" : {
             "$ref" : "#/components/schemas/Empty"
+          },
+          "group" : {
+            "type" : "string"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingIndexGroup"
+            }
           }
         }
       },
@@ -9799,6 +9999,9 @@
           },
           "action" : {
             "$ref" : "#/components/schemas/Action"
+          },
+          "level" : {
+            "$ref" : "#/components/schemas/Coded"
           }
         }
       },
@@ -9938,6 +10141,9 @@
             "items" : {
               "$ref" : "#/components/schemas/ListingColumnChoice"
             }
+          },
+          "titleColumn" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -11487,6 +11693,179 @@
           },
           "runLink" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseKeywordCheckDetail" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/KeywordCheckDetail"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "KeywordCheckDetail" : {
+        "type" : "object",
+        "properties" : {
+          "phrase" : {
+            "type" : "string"
+          },
+          "level" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "catalogDate" : {
+            "type" : [ "string", "null" ]
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckMark"
+            }
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckReason"
+            }
+          },
+          "listings" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckUse"
+            }
+          },
+          "moreListings" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "KeywordCheckMark" : {
+        "type" : "object",
+        "properties" : {
+          "mark" : {
+            "type" : "string"
+          },
+          "serial" : {
+            "type" : [ "string", "null" ]
+          },
+          "owner" : {
+            "type" : [ "string", "null" ]
+          },
+          "classes" : {
+            "type" : "string"
+          },
+          "live" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "KeywordCheckReason" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KeywordCheckUse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "level" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "places" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseKeywordCheckPastPage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/KeywordCheckPastPage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "KeywordCheckPast" : {
+        "type" : "object",
+        "properties" : {
+          "phrase" : {
+            "type" : "string"
+          },
+          "level" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "catalogDate" : {
+            "type" : [ "string", "null" ]
+          },
+          "checker" : {
+            "type" : [ "string", "null" ]
+          },
+          "checkedAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KeywordCheckPastPage" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeywordCheckPast"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "retentionDays" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

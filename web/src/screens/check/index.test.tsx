@@ -17,9 +17,9 @@ const result = (): KeywordResult => ({
   id: '00000000-0000-4000-8000-0000000000aa', marketplace: 'ETSY', catalogDate: '05/12/2026', complete: true, disclaimer: 'Chỉ là cảnh báo tham khảo.',
   summary: { phrases: 3, duplicates: 0, dropped: 0, fuzzySkipped: 0 },
   groups: [
-    { code: 'BLOCK', label: 'Không dùng', count: 1, rows: [{ phrase: 'demomark mug', volume: 900, match: 'DEMOMARK · nhãn đã đăng ký', reason: 'Trùng nguyên từ', url: 'https://tsdr.uspto.gov/#caseNumber=99000001', finding: 0, unchecked: false }] },
-    { code: 'REVIEW', label: 'Cần xem', count: 1, rows: [{ phrase: 'demomrk', volume: 10, match: 'DEMOMARK', reason: 'Viết khác đi: gần giống DEMOMARK', url: null, finding: 1, unchecked: false }] },
-    { code: 'CLEAR', label: 'Dùng được', count: 1, rows: [{ phrase: 'linen tumbler', volume: 40, match: null, reason: null, url: null, finding: null, unchecked: false }] },
+    { code: 'BLOCK', label: 'Không dùng', count: 1, rows: [{ phrase: 'demomark mug', volume: 900, match: 'DEMOMARK · nhãn đã đăng ký', reason: 'Trùng nguyên từ', url: 'https://tsdr.uspto.gov/#caseNumber=99000001', finding: 0, unchecked: false, row: 0 }] },
+    { code: 'REVIEW', label: 'Cần xem', count: 1, rows: [{ phrase: 'demomrk', volume: 10, match: 'DEMOMARK', reason: 'Viết khác đi: gần giống DEMOMARK', url: null, finding: 1, unchecked: false, row: 1 }] },
+    { code: 'CLEAR', label: 'Dùng được', count: 1, rows: [{ phrase: 'linen tumbler', volume: 40, match: null, reason: null, url: null, finding: null, unchecked: false, row: 2 }] },
   ],
   sheet: '/app-api/check/keywords/aa/sheet', report: '/app-api/check/keywords/aa/report',
 });
@@ -35,6 +35,7 @@ function serve(ctx: KeywordContext, run?: () => Response, text = '') {
     if (init?.method === 'POST' && url.endsWith('/report')) return new Response(JSON.stringify({ data: { saved: true }, meta: {} }), { status: 200 });
     if (init?.method === 'POST') return run?.() ?? new Response(JSON.stringify({ data: result(), meta: {} }), { status: 200 });
     if (url.includes('/sheet')) return new Response(text, { status: 200 });
+    if (url.includes('/history')) return new Response('{}', { status: 403 });
     return new Response(JSON.stringify({ data: ctx, meta: {} }), { status: 200 });
   }));
 }

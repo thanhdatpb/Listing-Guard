@@ -18,6 +18,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Action;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Bulk;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Empty;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Filters;
+import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Group;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Header;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Issue;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.StripLink;
@@ -58,10 +59,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
+import com.thanhdatpb.listingguard.api.workspace.audit.WorkspaceAudit;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -100,7 +104,7 @@ public class ListingIndexScreen {
     }
 
     /** The filters once the request, what the person kept and the defaults of their role are put together. */
-    private record Applied(String q, UUID account, String owner, String issue) {
+    private record Applied(String q, UUID account, String owner, String issue, String brand, String store) {
 
         UUID ownerId(Actor actor) {
             return switch (owner) {
@@ -111,7 +115,7 @@ public class ListingIndexScreen {
         }
 
         boolean narrowed() {
-            return !q.isEmpty() || account != null || !"all".equals(issue) || !"all".equals(owner);
+            return !q.isEmpty() || account != null || !"all".equals(issue) || !"all".equals(owner) || !brand.isEmpty() || !store.isEmpty();
         }
     }
 
@@ -125,6 +129,7 @@ public class ListingIndexScreen {
     private final ObjectProvider<ReviewService> review;
     private final ObjectProvider<QueueProperties> queueProperties;
     private final ScreenAccess screens;
+    private final ObjectProvider<WorkspaceAudit> audit;
     private final Environment environment;
     private final Clock clock;
     private final Map<UUID, Counted> badges = new ConcurrentHashMap<>();
@@ -133,7 +138,7 @@ public class ListingIndexScreen {
     public ListingIndexScreen(ListingIndexStore store, ObjectProvider<QueueService> queue, WorkspaceAccess access,
                               ObjectProvider<WorkspaceFamilies> preferences, ObjectProvider<ProjectStore> projects, ConsoleMessages messages,
                               ObjectProvider<CatalogActivations> catalogs, ObjectProvider<ReviewService> review,
-                              ObjectProvider<QueueProperties> queueProperties, ScreenAccess screens, Environment environment, Clock clock) {
+                              ObjectProvider<QueueProperties> queueProperties, ScreenAccess screens, ObjectProvider<WorkspaceAudit> audit, Environment environment, Clock clock) {
         this.store = store;
         this.queue = queue;
         this.access = access;
@@ -144,6 +149,7 @@ public class ListingIndexScreen {
         this.review = review;
         this.queueProperties = queueProperties;
         this.screens = screens;
+        this.audit = audit;
         this.environment = environment;
         this.clock = clock;
     }
@@ -154,7 +160,7 @@ public class ListingIndexScreen {
         Loaded loaded = load(viewer, query, query.page(), query.size());
         long total = loaded.page.total();
         return new ListingIndexView(loaded.projectParam, header(viewer, loaded), loaded.strip, loaded.tab, tabs(loaded), filters(viewer, loaded), loaded.rows,
-                Page.of(query.page(), query.size(), total), bulk(viewer, loaded), links(viewer, loaded), empty(loaded, total));
+                Page.of(query.page(), query.size(), total), bulk(viewer, loaded), links(viewer, loaded), empty(loaded, total), loaded.group, groups(loaded));
     }
 
     /** Everything one question reads, so the page and the sheet are made of the same sets. */
@@ -174,6 +180,9 @@ public class ListingIndexScreen {
         Map<UUID, SellerAccount> accounts = Map.of();
         List<Member> members = List.of();
         boolean queueOn;
+        String group = "";
+        Scope scope;
+        List<UUID> only;
     }
 
     private Loaded load(Viewer viewer, ListingIndexQuery query, int number, int size) {
@@ -191,7 +200,7 @@ public class ListingIndexScreen {
         loaded.filters = applied(viewer, query, loaded);
         if (loaded.projectIds.isEmpty()) {
             loaded.counts = new Counts(Map.of());
-            loaded.header = new ListingIndexStore.Header(0, 0, false);
+            loaded.header = new ListingIndexStore.Header(0, 0, false, List.of());
             loaded.page = new PageOf(List.of(), 0);
             return loaded;
         }
@@ -201,7 +210,11 @@ public class ListingIndexScreen {
             loaded.attention = ListingAttention.of(loaded.units, now);
         }
         Applied filters = loaded.filters;
-        Scope narrowed = new Scope(actor.clientId(), loaded.projectIds, filters.account(), filters.ownerId(actor), "none".equals(filters.owner()), filters.q());
+        List<UUID> brandAccounts = filters.brand().isEmpty() ? null : loaded.accounts.values().stream()
+                .filter(account -> filters.brand().equalsIgnoreCase(brandOf(account))).map(SellerAccount::id).toList();
+        Scope narrowed = new Scope(actor.clientId(), loaded.projectIds, filters.account(), filters.ownerId(actor), "none".equals(filters.owner()), filters.q(),
+                brandAccounts, filters.store().isEmpty() ? null : filters.store());
+        loaded.scope = narrowed;
         List<UUID> needing = ListingAttention.ordered(loaded.attention);
         List<UUID> byCause = "all".equals(filters.issue()) ? null : cause(filters.issue(), loaded.attention);
         loaded.counts = store.counts(narrowed, needing, byCause);
@@ -209,6 +222,10 @@ public class ListingIndexScreen {
         boolean attentionTab = "ATTENTION".equals(loaded.tab);
         List<UUID> ranked = byCause != null ? (attentionTab ? byCause.stream().filter(needing::contains).toList() : byCause) : needing;
         loaded.page = store.page(narrowed, TABS.get(loaded.tab), ranked, attentionTab || byCause != null, number, size);
+        loaded.group = "account".equals(query.group()) || "brand".equals(query.group()) ? query.group() : "";
+        if (byCause != null || attentionTab) {
+            loaded.only = ranked;
+        }
         loaded.members = members(viewer, loaded);
         loaded.rows = loaded.page.rows().stream().map(row -> row(loaded, row)).toList();
         loaded.strip = strip(loaded, now);
@@ -255,7 +272,8 @@ public class ListingIndexScreen {
             }
         }
         String q = query.q() == null ? "" : query.q().strip();
-        return new Applied(q.length() > 120 ? q.substring(0, 120) : q, accountId, owner, issue);
+        return new Applied(q.length() > 120 ? q.substring(0, 120) : q, accountId, owner, issue, query.brand() == null ? "" : query.brand().strip(),
+                query.store() == null ? "" : query.store().strip());
     }
 
     private static String pick(String requested, String saved, String fallback) {
@@ -373,8 +391,44 @@ public class ListingIndexScreen {
             issues.add(new Option(cause.name(), messages.get("app.listings.cause." + cause.name().toLowerCase(Locale.ROOT))));
         }
         Applied applied = loaded.filters;
+        List<Option> brands = new ArrayList<>();
+        brands.add(new Option("", messages.get("app.listings.brand.all")));
+        loaded.accounts.values().stream().map(ListingIndexScreen::brandOf).filter(brand -> !brand.isEmpty()).sorted(String.CASE_INSENSITIVE_ORDER)
+                .collect(Collectors.toCollection(() -> new TreeSet<>(String.CASE_INSENSITIVE_ORDER))).forEach(brand -> brands.add(new Option(brand, brand)));
+        List<Option> stores = new ArrayList<>();
+        if (!loaded.header.stores().isEmpty()) {
+            stores.add(new Option("", messages.get("app.listings.store.all")));
+            loaded.header.stores().forEach(store -> stores.add(new Option(store, store)));
+        }
+        List<Option> groups = List.of(new Option("", messages.get("app.listings.group.none")), new Option("account", messages.get("app.listings.group.account")),
+                new Option("brand", messages.get("app.listings.group.brand")));
         return new Filters(applied.q(), applied.account() == null ? "" : applied.account().toString(), applied.owner(), applied.issue(), List.copyOf(accounts),
-                List.copyOf(owners), List.copyOf(issues));
+                List.copyOf(owners), List.copyOf(issues), applied.brand(), applied.store(), List.copyOf(brands), List.copyOf(stores), groups);
+    }
+
+    private static String brandOf(SellerAccount account) {
+        return account.brand() == null ? "" : account.brand().strip();
+    }
+
+    /** The subtotals by account or by brand, when the person asked for them: one statement, whatever the number of groups. */
+    private List<Group> groups(Loaded loaded) {
+        if (loaded.group.isEmpty() || loaded.scope == null) {
+            return List.of();
+        }
+        List<UUID> fix = loaded.attention.values().stream().filter(set -> set.items().stream().anyMatch(item -> item.severity() == ListingAttention.Severity.NOW))
+                .map(SetAttention::rootId).toList();
+        List<UUID> watch = loaded.attention.keySet().stream().filter(id -> !fix.contains(id)).toList();
+        boolean byBrand = "brand".equals(loaded.group);
+        Map<String, Group> found = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (ListingIndexStore.AccountLevels levels : store.levels(loaded.scope, TABS.get(loaded.tab), loaded.only, fix, watch)) {
+            SellerAccount account = loaded.accounts.get(levels.accountId());
+            String filter = byBrand ? (account == null ? "" : brandOf(account)) : levels.accountId().toString();
+            String label = byBrand ? (filter.isEmpty() ? messages.get("app.listings.group.nobrand") : filter)
+                    : account == null ? "" : accountName(account);
+            found.merge(byBrand ? filter : label + filter, new Group(filter, label, levels.listings(), levels.fix(), levels.watch(), levels.unchecked()),
+                    (a, b) -> new Group(a.filter(), a.label(), a.listings() + b.listings(), a.fix() + b.fix(), a.watch() + b.watch(), a.unchecked() + b.unchecked()));
+        }
+        return List.copyOf(found.values());
     }
 
     private String accountName(SellerAccount account) {
@@ -390,7 +444,14 @@ public class ListingIndexScreen {
         return new Row(row.id().toString(), row.sku(), row.title() == null ? "" : row.title(), row.variants(),
                 new Account(row.accountId().toString(), account == null ? row.accountName() : accountName(account), market), issue,
                 Math.max(0, items.size() - 1), status(row.status()), row.updatedAt() == null ? null : row.updatedAt().truncatedTo(ChronoUnit.SECONDS).toString(),
-                row.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, row.updatedAt()), action(row, attention));
+                row.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, row.updatedAt()), action(row, attention), level(row.unchecked(), attention));
+    }
+
+    /** "Chưa kiểm" before anything an older result said; then "Cần sửa ngay" for a cause to fix now, "Nên xem" for any other, else "Ổn". */
+    private Coded level(boolean unchecked, SetAttention attention) {
+        String code = unchecked ? "UNCHECKED" : attention == null ? "OK"
+                : attention.items().stream().anyMatch(item -> item.severity() == ListingAttention.Severity.NOW) ? "FIX" : "WATCH";
+        return new Coded(code, messages.get("app.level." + code.toLowerCase(Locale.ROOT)));
     }
 
     private Coded status(ListingStatus status) {
@@ -501,7 +562,7 @@ public class ListingIndexScreen {
         boolean export = access.projects() != null && access.projects().canAnywhere(actor, Operation.EXPORT);
         boolean copy = access.projects() != null && access.projects().canAnywhere(actor, Operation.IMPORT);
         boolean fix = work != null && loaded.projectIds.stream().anyMatch(project -> work.mayFix(actor, project, true));
-        return new Bulk(send, assign, export, copy, fix, assignees);
+        return new Bulk(send, assign, export, copy, fix, assignees, edits && audit.getIfAvailable() != null);
     }
 
     private Links links(Viewer viewer, Loaded loaded) {

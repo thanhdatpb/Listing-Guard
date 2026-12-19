@@ -231,6 +231,7 @@ public class ListingAuditor {
         // an audit stored before V60 has no trademark reason: it is made again once, so the gate knows why its trademark part did not run
         if (prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
                 && prior.get().trademarkReason() != null) {
+            store.confirmContent(env.clientId, listing.id(), listing.version());
             return new Result(Outcome.SKIPPED, prior.get());
         }
         CheckRequest request = new CheckRequest(env.marketplace.name(), fields);

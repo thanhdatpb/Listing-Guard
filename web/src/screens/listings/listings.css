@@ -1,0 +1,6 @@
+.listing-row-tools { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.listing-link { min-height: 24px; padding: 0; border: 0; background: none; color: var(--brand-text); font: inherit; font-weight: 400; text-align: start;
+  text-decoration: underline; cursor: pointer; }
+.listing-title-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.listing-title-edit input { flex: 1 1 14rem; min-width: 0; }
+.listing-groups { min-width: 0; }

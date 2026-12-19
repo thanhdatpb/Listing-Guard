@@ -152,3 +152,5 @@ export function translator(messages: Record<string, string>) {
 }
 
 export type Translate = ReturnType<typeof translator>;
+export type KeywordDetail = components['schemas']['KeywordCheckDetail'];
+export type KeywordPastPage = components['schemas']['KeywordCheckPastPage'];

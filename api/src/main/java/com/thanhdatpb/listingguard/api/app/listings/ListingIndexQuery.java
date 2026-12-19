@@ -8,8 +8,12 @@ package com.thanhdatpb.listingguard.api.app.listings;
  * @param tab     {@code ATTENTION}, {@code DRAFT}, {@code REVIEW}, {@code READY}, {@code LIVE} or {@code ALL}
  * @param owner   {@code me}, {@code all}, {@code none} or the id of a person
  * @param issue   {@code all} or a cause: {@code TRADEMARK}, {@code MISSING}, {@code FEEDBACK}, {@code BLOCKED}, {@code ERROR}, {@code WATCH}
+ * @param brand   the name of a brand; missing or blank is every brand. Not kept from one visit to the next
+ * @param store   the name of a store; missing or blank is every store. Not kept from one visit to the next
+ * @param group   {@code account} or {@code brand} for the subtotals of each; missing is none
  */
-public record ListingIndexQuery(String project, String tab, String q, String account, String owner, String issue, int page, int size) {
+public record ListingIndexQuery(String project, String tab, String q, String account, String owner, String issue, int page, int size, String brand, String store,
+                                String group) {
 
     public static final int DEFAULT_SIZE = 50;
     public static final int MAX_SIZE = 200;
