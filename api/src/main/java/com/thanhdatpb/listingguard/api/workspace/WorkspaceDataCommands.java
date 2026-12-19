@@ -37,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * spreadsheet, so open the files as data, not by double-click.
  *
  * <p>Purge is two steps. Without {@code --confirm} it only counts and prints a code that depends on those counts; with that code it
- * deletes, in one transaction, every {@code workspace_*} row of the client (listings, history, Amazon Custom rows, templates with their
+ * deletes, in one transaction, every {@code workspace_*} and {@code ads_*} row of the client (listings, history, Amazon Custom rows, templates with their
  * files, staged uploads, seller accounts). Nothing outside those tables is touched. If anything changed meanwhile the code no longer fits
  * and the command refuses, so the operator sees the new counts first.
  */
@@ -73,6 +73,9 @@ public class WorkspaceDataCommands {
 
     /** The workspace tables in delete order (children first). */
     public static final List<String> TABLES = List.of(
+            // ADR-097: ads belong to seller accounts; remove them before workspace_account.
+            "ads_upload_result_row", "ads_upload_result", "ads_export_log", "ads_keyword", "ads_product_ad", "ads_ad_group", "ads_campaign",
+            "ads_batch", "ads_entity_index", "ads_policy", "ads_template",
             // ADR-077 (V72): what was sent and the false positives before the alerts, the alerts before their groups, all before the listings and the projects
             "workspace_alert_delivery", "workspace_alert_dismissal", "workspace_alert", "workspace_alert_group",
             // ADR-074 (V71): the counts of the dashboards, before the listings, the accounts and the projects they point to
@@ -426,6 +429,10 @@ public class WorkspaceDataCommands {
         }
         manifest.put("listing_rows", listingRows);
         manifest.put("customization_rows", customizationRows);
+        // ADR-097: ads hold plans and identity projections only; export the same tenant scope that purge counts.
+        if (writeAds(clientId, directory)) {
+            manifest.put("ads", "ads.json");
+        }
         // the export log (ADR-063): counts only; a workspace that never exported has no file and no member
         long exportRows = writeExportLog(clientId, emails, directory);
         if (exportRows > 0) {
@@ -592,6 +599,21 @@ public class WorkspaceDataCommands {
      * The saves of the families of the client in {@code family-saves.json} (ADR-069): the account, the parent SKU, what kind of save, when, by whom (by e-mail) and how
      * many listings it wrote and left. Counts only: the text of the listings is in the TSV of their template and in their history. No file when there is no save.
      */
+    private boolean writeAds(UUID clientId, Path directory) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        for (String table : TABLES.stream().filter(name -> name.startsWith("ads_")).toList()) {
+            List<String> rows = jdbc.query("SELECT to_jsonb(t)::text FROM " + table + " t WHERE client_id = ? ORDER BY to_jsonb(t)::text",
+                    (rs, n) -> rs.getString(1), clientId);
+            if (!rows.isEmpty()) {
+                var array = root.putArray(table);
+                for (String row : rows) { array.add(mapper.readTree(row)); }
+            }
+        }
+        if (root.isEmpty()) { return false; }
+        Files.writeString(directory.resolve("ads.json"), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+        return true;
+    }
+
     private boolean writeFamilySaves(UUID clientId, Map<UUID, String> emails, Path directory) throws IOException {
         ObjectNode root = mapper.createObjectNode();
         var saves = root.putArray("family_saves");

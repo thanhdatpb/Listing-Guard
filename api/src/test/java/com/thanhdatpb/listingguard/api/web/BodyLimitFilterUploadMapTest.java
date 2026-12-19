@@ -59,6 +59,22 @@ class BodyLimitFilterUploadMapTest {
     }
 
     @Test
+    void accountUploadPatternsMatchOnlyTheCompleteRoute() throws Exception {
+        var scoped = new BodyLimitFilter(ORDINARY, new ObjectMapper(),
+                Map.of("/app-api/ads/accounts/{account}/templates", 20_000L));
+        for (String path : java.util.List.of("/app-api/ads/accounts/one/templates", "/app-api/ads/accounts/one/templates/extra",
+                "/app-api/ads/accounts/one/batches", "/app-api/ads/accounts/one/two/templates")) {
+            var request = new MockHttpServletRequest("POST", path);
+            request.setContentType("multipart/form-data; boundary=x");
+            request.setContent(new byte[5_000]);
+            var response = new MockHttpServletResponse();
+            var chain = new MockFilterChain();
+            scoped.doFilter(request, response, chain);
+            assertThat(chain.getRequest() != null).isEqualTo(path.equals("/app-api/ads/accounts/one/templates"));
+        }
+    }
+
+    @Test
     void anEmptyMapLeavesNoException() throws Exception {
         BodyLimitFilter plain = new BodyLimitFilter(ORDINARY, new ObjectMapper(), Map.of());
         MockHttpServletRequest request = new MockHttpServletRequest("POST", PREPARE);

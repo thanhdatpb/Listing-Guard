@@ -6,6 +6,154 @@
   },
   "security" : [ ],
   "paths" : {
+    "/app-api/ads/accounts/{account}/policy" : {
+      "get" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpPolicy",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpPolicy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpSavePolicy",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdsSpPolicy"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpPolicy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/ads/accounts/{account}/batches/{batch}" : {
+      "get" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpGetBatch",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "batch",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpBatch"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpSaveBatch",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "batch",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "version",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdsSpDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpBatch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/trademark/report" : {
       "post" : {
         "tags" : [ "app-api-trademark-controller" ],
@@ -2338,6 +2486,331 @@
         }
       }
     },
+    "/app-api/ads/accounts/{account}/templates" : {
+      "post" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpUploadTemplate",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "sheet",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "headerRow",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "index",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  },
+                  "validValues" : {
+                    "type" : "object",
+                    "additionalProperties" : {
+                      "type" : "array",
+                      "items" : {
+                        "type" : "string"
+                      },
+                      "uniqueItems" : true
+                    }
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpTemplateSaved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/ads/accounts/{account}/names" : {
+      "post" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpGenerateName",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/ads/accounts/{account}/batches" : {
+      "get" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpListBatches",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListAdsSpBatch"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpCreateBatch",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdsSpDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpBatch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/ads/accounts/{account}/batches/{batch}/validate" : {
+      "post" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpValidateBatch",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "batch",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpValidation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/ads/accounts/{account}/batches/{batch}/results" : {
+      "post" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpUploadResults",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "batch",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "sheet",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "headerRow",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpUploadResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/ads/accounts/{account}/batches/{batch}/export" : {
+      "post" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpExportBatch",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "batch",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "version",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/trademark" : {
       "get" : {
         "tags" : [ "app-api-trademark-controller" ],
@@ -4308,6 +4781,49 @@
         }
       }
     },
+    "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}" : {
+      "get" : {
+        "tags" : [ "app-api-ads-controller" ],
+        "operationId" : "adsSpGetResults",
+        "parameters" : [ {
+          "name" : "account",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "batch",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "result",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseAdsSpUploadResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/import/files/{stage}" : {
       "delete" : {
         "tags" : [ "app-api-import-controller" ],
@@ -4331,26 +4847,60 @@
   },
   "components" : {
     "schemas" : {
-      "TrademarkReportRequest" : {
+      "AdsSpLimits" : {
         "type" : "object",
         "properties" : {
-          "ids" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "format" : "uuid"
-            }
-          },
-          "reason" : {
+          "currency" : {
             "type" : "string"
+          },
+          "budgetMin" : {
+            "type" : "number"
+          },
+          "budgetMax" : {
+            "type" : "number"
+          },
+          "bidMin" : {
+            "type" : "number"
+          },
+          "bidMax" : {
+            "type" : "number"
           }
         }
       },
-      "AppResponseTrademarkReportResult" : {
+      "AdsSpPolicy" : {
+        "type" : "object",
+        "properties" : {
+          "namingPattern" : {
+            "type" : "string"
+          },
+          "maxCampaigns" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "brandKeywordLevel" : {
+            "type" : "string",
+            "enum" : [ "FIX", "WATCH", "OK" ]
+          },
+          "marketplaces" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/AdsSpLimits"
+            }
+          },
+          "exportRoles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          }
+        }
+      },
+      "AppResponseAdsSpPolicy" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/TrademarkReportResult"
+            "$ref" : "#/components/schemas/AdsSpPolicy"
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
@@ -4374,6 +4924,153 @@
           },
           "generatedAt" : {
             "type" : "string"
+          }
+        }
+      },
+      "AdsSpDraft" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdsSpRow"
+            }
+          }
+        }
+      },
+      "AdsSpRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "entity" : {
+            "type" : "string",
+            "enum" : [ "CAMPAIGN", "AD_GROUP", "PRODUCT_AD", "KEYWORD" ]
+          },
+          "operation" : {
+            "type" : "string",
+            "enum" : [ "CREATE", "UPDATE" ]
+          },
+          "campaign" : {
+            "type" : "string"
+          },
+          "adGroup" : {
+            "type" : [ "string", "null" ]
+          },
+          "sku" : {
+            "type" : [ "string", "null" ]
+          },
+          "keyword" : {
+            "type" : [ "string", "null" ]
+          },
+          "matchType" : {
+            "type" : [ "string", "null" ]
+          },
+          "negative" : {
+            "type" : "boolean"
+          },
+          "bid" : {
+            "type" : [ "number", "null" ]
+          },
+          "budget" : {
+            "type" : [ "number", "null" ]
+          },
+          "startDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "endDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "targeting" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "AUTO", "MANUAL" ]
+          },
+          "biddingStrategy" : {
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ENABLED", "PAUSED", "ARCHIVED" ]
+          }
+        }
+      },
+      "AdsSpBatch" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "accountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "EXPORTED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdsSpRow"
+            }
+          }
+        }
+      },
+      "AppResponseAdsSpBatch" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdsSpBatch"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "TrademarkReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseTrademarkReportResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TrademarkReportResult"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
           }
         }
       },
@@ -8192,6 +8889,167 @@
           },
           "run" : {
             "type" : "string"
+          }
+        }
+      },
+      "AdsSpTemplate" : {
+        "type" : "object",
+        "properties" : {
+          "headers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "columns" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "validValues" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              },
+              "uniqueItems" : true
+            }
+          },
+          "dialect" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdsSpTemplateSaved" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "template" : {
+            "$ref" : "#/components/schemas/AdsSpTemplate"
+          },
+          "indexedEntities" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseAdsSpTemplateSaved" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdsSpTemplateSaved"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AppResponseString" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AdsSpFinding" : {
+        "type" : "object",
+        "properties" : {
+          "rowId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "FIX", "WATCH", "OK" ]
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "messageKey" : {
+            "type" : "string"
+          },
+          "matchedMark" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "AdsSpValidation" : {
+        "type" : "object",
+        "properties" : {
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdsSpFinding"
+            }
+          }
+        }
+      },
+      "AppResponseAdsSpValidation" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdsSpValidation"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AdsSpResultRow" : {
+        "type" : "object",
+        "properties" : {
+          "fileRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rowId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "resolution" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdsSpUploadResult" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdsSpResultRow"
+            }
+          }
+        }
+      },
+      "AppResponseAdsSpUploadResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdsSpUploadResult"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
           }
         }
       },
@@ -12569,6 +13427,20 @@
           },
           "fix" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseListAdsSpBatch" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdsSpBatch"
+            }
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
           }
         }
       }

@@ -27,6 +27,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 @Import({com.thanhdatpb.listingguard.api.TestcontainersConfig.class, CountingDataSourceConfig.class})
 @TestPropertySource(properties = {
         "listing-guard.app.web.enabled=true",
+        "listing-guard.ads.sp.enabled=true",
         "listing-guard.app.web.export-openapi=true",
         "listing-guard.app.import.enabled=false",
         "listing-guard.workspace.listing-review.enabled=true",
@@ -159,7 +160,12 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/review/{id}/sentences", "/app-api/review/notices", "/app-api/review/notices/read",
                         "/app-api/review/notices/preference", "/app-api/overview", "/app-api/overview/report", "/app-api/overview/report/verdicts", "/app-api/overview/report.csv",
                         "/app-api/settings/projects", "/app-api/settings/projects/{id}", "/app-api/settings/members", "/app-api/settings/brands", "/app-api/settings/nice-classes", "/app-api/settings/sku-patterns", "/app-api/settings/rules", "/app-api/settings/accounts", "/app-api/settings/requirements", "/app-api/settings/templates/{id}/file", "/app-api/settings/audit", "/app-api/settings/watchlist", "/app-api/settings/watchlist/export.csv", "/app-api/settings/keys",
-                        "/app-api/settings/{page}/{action}");
+                        "/app-api/settings/{page}/{action}",
+                        "/app-api/ads/accounts/{account}/policy", "/app-api/ads/accounts/{account}/names",
+                        "/app-api/ads/accounts/{account}/templates", "/app-api/ads/accounts/{account}/batches",
+                        "/app-api/ads/accounts/{account}/batches/{batch}", "/app-api/ads/accounts/{account}/batches/{batch}/validate",
+                        "/app-api/ads/accounts/{account}/batches/{batch}/export", "/app-api/ads/accounts/{account}/batches/{batch}/results",
+                        "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}");
         // the pretty printer ends its lines as the system does; the committed file is compared with "\n"
         String generated = (json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n").replace("\r\n", "\n");
         Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");

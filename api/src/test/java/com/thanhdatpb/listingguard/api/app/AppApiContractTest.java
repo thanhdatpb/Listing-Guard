@@ -18,6 +18,13 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 class AppApiContractTest extends AppApiTestBase {
 
+    @org.junit.jupiter.api.Test
+    void adsRoutesAreAbsentByDefault() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/app-api/ads/accounts/" + ALPHA + "/batches")
+                .with(com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn(user("admin"))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+    }
+
     private static final Path SAMPLES = Path.of("src/test/resources/app-api/me");
     private static final String MASKED = "<masked>";
 

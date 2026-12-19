@@ -1,0 +1,17 @@
+{
+  "namingPattern": "[SKU][ddmmyy][firstname][type]-[subtype]-[kw/ASIN][desc]",
+  "maxCampaigns": 200,
+  "brandKeywordLevel": "WATCH",
+  "marketplaces": {
+    "US": {
+      "currency": "USD",
+      "budgetMin": 1,
+      "budgetMax": 1000000,
+      "bidMin": 0.02,
+      "bidMax": 1000
+    }
+  },
+  "exportRoles": [
+    "ADMIN"
+  ]
+}

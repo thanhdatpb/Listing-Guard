@@ -214,8 +214,9 @@ class WorkspaceRulesTest {
         // V79 (ADR-081) creates the table of the pictures of the listings (workspace_*, with client_id); it changes no table. V78 only adds columns to the listings
         String pictures = Files.readString(Path.of("src/main/resources/db/migration/V79__workspace_listing_assets.sql"), StandardCharsets.UTF_8);
         assertThat(pictures).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts + "\n" + pictures;
-        Matcher tables = Pattern.compile("CREATE TABLE (workspace_\\w+)").matcher(all);
+        String ads = Files.readString(Path.of("src/main/resources/db/migration/V93__ads_sp_bulksheet.sql"), StandardCharsets.UTF_8);
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads;
+        Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
             created.add(tables.group(1));
@@ -267,7 +268,9 @@ class WorkspaceRulesTest {
 
     @Test
     void thePurgeDeletesNothingOutsideTheWorkspaceTables() {
-        assertThat(WorkspaceDataCommands.TABLES).allSatisfy(table -> assertThat(table).startsWith("workspace_"));
+        assertThat(WorkspaceDataCommands.TABLES).allSatisfy(table -> assertThat(table).matches("(?:workspace|ads)_[a-z_]+"));
+        assertThat(WorkspaceDataCommands.TABLES.indexOf("ads_batch")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_account"));
+        assertThat(WorkspaceDataCommands.TABLES.indexOf("ads_keyword")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("ads_batch"));
         // children first, so a foreign key never blocks the delete
         assertThat(WorkspaceDataCommands.TABLES.indexOf("workspace_listing_history")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_listing"));
         assertThat(WorkspaceDataCommands.TABLES.indexOf("workspace_listing")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_template"));

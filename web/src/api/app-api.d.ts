@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/app-api/ads/accounts/{account}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpPolicy"];
+        put: operations["adsSpSavePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/batches/{batch}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpGetBatch"];
+        put: operations["adsSpSaveBatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/trademark/report": {
         parameters: {
             query?: never;
@@ -1060,6 +1092,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/ads/accounts/{account}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpUploadTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpGenerateName"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpListBatches"];
+        put?: never;
+        post: operations["adsSpCreateBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/batches/{batch}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpValidateBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/batches/{batch}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpUploadResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/ads/accounts/{account}/batches/{batch}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["adsSpExportBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/trademark": {
         parameters: {
             query?: never;
@@ -1908,6 +2036,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adsSpGetResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/import/files/{stage}": {
         parameters: {
             query?: never;
@@ -1928,12 +2072,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        TrademarkReportRequest: {
-            ids: string[];
-            reason: string;
+        AdsSpLimits: {
+            currency: string;
+            budgetMin: number;
+            budgetMax: number;
+            bidMin: number;
+            bidMax: number;
         };
-        AppResponseTrademarkReportResult: {
-            data: components["schemas"]["TrademarkReportResult"];
+        AdsSpPolicy: {
+            namingPattern: string;
+            /** Format: int32 */
+            maxCampaigns: number;
+            /** @enum {string} */
+            brandKeywordLevel: "FIX" | "WATCH" | "OK";
+            marketplaces: {
+                [key: string]: components["schemas"]["AdsSpLimits"];
+            };
+            exportRoles: string[];
+        };
+        AppResponseAdsSpPolicy: {
+            data: components["schemas"]["AdsSpPolicy"];
             meta: components["schemas"]["Meta"];
         };
         Meta: {
@@ -1942,6 +2100,61 @@ export interface components {
             timeZone: string;
             zoneLabel: string;
             generatedAt: string;
+        };
+        AdsSpDraft: {
+            name: string;
+            marketplace: string;
+            rows: components["schemas"]["AdsSpRow"][];
+        };
+        AdsSpRow: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity: "CAMPAIGN" | "AD_GROUP" | "PRODUCT_AD" | "KEYWORD";
+            /** @enum {string} */
+            operation: "CREATE" | "UPDATE";
+            campaign: string;
+            adGroup: string | null;
+            sku: string | null;
+            keyword: string | null;
+            matchType: string | null;
+            negative: boolean;
+            bid: number | null;
+            budget: number | null;
+            /** Format: date */
+            startDate: string | null;
+            /** Format: date */
+            endDate: string | null;
+            /** @enum {string|null} */
+            targeting: "AUTO" | "MANUAL" | null;
+            biddingStrategy: string | null;
+            /** @enum {string|null} */
+            state: "ENABLED" | "PAUSED" | "ARCHIVED" | null;
+        };
+        AdsSpBatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            accountId: string;
+            name: string;
+            marketplace: string;
+            /** @enum {string} */
+            status: "DRAFT" | "EXPORTED";
+            /** Format: int64 */
+            version: number;
+            rows: components["schemas"]["AdsSpRow"][];
+        };
+        AppResponseAdsSpBatch: {
+            data: components["schemas"]["AdsSpBatch"];
+            meta: components["schemas"]["Meta"];
+        };
+        TrademarkReportRequest: {
+            ids: string[];
+            reason: string;
+        };
+        AppResponseTrademarkReportResult: {
+            data: components["schemas"]["TrademarkReportResult"];
+            meta: components["schemas"]["Meta"];
         };
         TrademarkReportResult: {
             /** Format: int32 */
@@ -3259,6 +3472,65 @@ export interface components {
             outcome: string;
             notice: string;
             run: string;
+        };
+        AdsSpTemplate: {
+            headers: string[];
+            columns: {
+                [key: string]: number;
+            };
+            validValues: {
+                [key: string]: string[];
+            };
+            dialect: string;
+        };
+        AdsSpTemplateSaved: {
+            /** Format: uuid */
+            id: string;
+            template: components["schemas"]["AdsSpTemplate"];
+            /** Format: int32 */
+            indexedEntities: number;
+        };
+        AppResponseAdsSpTemplateSaved: {
+            data: components["schemas"]["AdsSpTemplateSaved"];
+            meta: components["schemas"]["Meta"];
+        };
+        AppResponseString: {
+            data: string;
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpFinding: {
+            /** Format: uuid */
+            rowId: string | null;
+            /** @enum {string} */
+            level: "FIX" | "WATCH" | "OK";
+            code: string;
+            messageKey: string;
+            matchedMark: string | null;
+        };
+        AdsSpValidation: {
+            findings: components["schemas"]["AdsSpFinding"][];
+        };
+        AppResponseAdsSpValidation: {
+            data: components["schemas"]["AdsSpValidation"];
+            meta: components["schemas"]["Meta"];
+        };
+        AdsSpResultRow: {
+            /** Format: int32 */
+            fileRow: number;
+            /** Format: uuid */
+            rowId: string | null;
+            code: string;
+            message: string;
+            resolution: string;
+        };
+        AdsSpUploadResult: {
+            /** Format: uuid */
+            id: string;
+            rows: components["schemas"]["AdsSpResultRow"][];
+        };
+        AppResponseAdsSpUploadResult: {
+            data: components["schemas"]["AdsSpUploadResult"];
+            meta: components["schemas"]["Meta"];
         };
         AppResponseTrademarkData: {
             data: components["schemas"]["TrademarkData"];
@@ -4792,6 +5064,10 @@ export interface components {
             impact: components["schemas"]["BulkFixImpact"];
             fix: string;
         };
+        AppResponseListAdsSpBatch: {
+            data: components["schemas"]["AdsSpBatch"][];
+            meta: components["schemas"]["Meta"];
+        };
     };
     responses: never;
     parameters: never;
@@ -4801,6 +5077,106 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adsSpPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpPolicy"];
+                };
+            };
+        };
+    };
+    adsSpSavePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdsSpPolicy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpPolicy"];
+                };
+            };
+        };
+    };
+    adsSpGetBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpBatch"];
+                };
+            };
+        };
+    };
+    adsSpSaveBatch: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdsSpDraft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpBatch"];
+                };
+            };
+        };
+    };
     report: {
         parameters: {
             query?: never;
@@ -6576,6 +6952,199 @@ export interface operations {
             };
         };
     };
+    adsSpUploadTemplate: {
+        parameters: {
+            query: {
+                sheet: string;
+                headerRow?: number;
+                index?: boolean;
+            };
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    validValues?: {
+                        [key: string]: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpTemplateSaved"];
+                };
+            };
+        };
+    };
+    adsSpGenerateName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseString"];
+                };
+            };
+        };
+    };
+    adsSpListBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseListAdsSpBatch"];
+                };
+            };
+        };
+    };
+    adsSpCreateBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdsSpDraft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpBatch"];
+                };
+            };
+        };
+    };
+    adsSpValidateBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpValidation"];
+                };
+            };
+        };
+    };
+    adsSpUploadResults: {
+        parameters: {
+            query: {
+                sheet: string;
+                headerRow?: number;
+            };
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpUploadResult"];
+                };
+            };
+        };
+    };
+    adsSpExportBatch: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     view: {
         parameters: {
             query?: {
@@ -7812,6 +8381,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseBulkFixGroupImpact"];
+                };
+            };
+        };
+    };
+    adsSpGetResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+                batch: string;
+                result: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppResponseAdsSpUploadResult"];
                 };
             };
         };

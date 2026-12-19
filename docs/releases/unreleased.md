@@ -6,6 +6,77 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Sponsored Products local bulksheets (backend Phase 1, ADR-097)
+
+- Off by default: account-scoped SP plans, template alias maps, identity-only console-download index, configurable naming/marketplace limits, existing listing and keyword gates, XLSX export for manual upload, and result error attachment. `ads-export` is ADMIN only by default. No Ads API or performance import.
+- Additive migration V93; V92 is reserved for the referenced processing-report feature, whose remote branch was absent at verification. Recheck numbering before merge. No UI screen; the internal app API contract/types are refreshed.
+- Current `/api/v1` contract and input schema are unchanged by this feature. Compatibility verification against v0.10.0 passed with zero breaking changes. The additive/non-breaking lines below describe the accumulated release delta, including earlier main changes.
+
+<details>
+<summary>Compatibility report against v0.10.0</summary>
+
+Current contract compared with the baseline of release `v0.10.0` (ADR-022).
+
+## `docs/api/openapi.json`
+
+### Breaking (0)
+
+None.
+
+### Additive (28)
+
+- `operation-added` at `GET /api/v1/data-versions`
+- `operation-added` at `GET /api/v1/marks/lookup`
+- `operation-added` at `POST /api/v1/marks/screen`
+- `operation-added` at `POST /api/v1/phrase-screenings`
+- `response-property-added` at `schema Capabilities.phraseScreening`
+- `response-property-added` at `schema ImageView.aiDisclosure`
+- `response-property-added` at `schema ImageView.aiProvenance`
+- `response-property-added` at `schema ImageView.containsAiPerson`
+- `response-property-added` at `schema RiskAdjustmentView.distinctiveness`
+- `response-property-added` at `schema RiskAdjustmentView.judgeEvidence`
+- `response-property-added` at `schema TrademarkCheckFindingView.floorReason`
+- `response-enum-value-added` at `schema TrademarkCheckFindingView.matchType enum PLURAL`
+- `response-enum-value-added` at `schema TrademarkCheckFindingView.matchType enum SOUND_ALIKE`
+- `response-enum-value-added` at `schema TrademarkCheckFindingView.matchType enum WORD_ORDER_VARIANT`
+- `response-property-added` at `schema TrademarkCheckFindingView.ownerCountSameMark`
+- `response-property-added` at `schema TrademarkCheckFindingView.proposedRiskLevel`
+- `response-property-added` at `schema TrademarkCheckFindingView.reasons`
+- `response-property-added` at `schema TrademarkCheckFindingView.riskScore`
+- `response-property-added` at `schema TrademarkCheckResult.dataVersions`
+- `response-enum-value-added` at `schema TrademarkFindingView.matchType enum PLURAL`
+- `response-enum-value-added` at `schema TrademarkFindingView.matchType enum SOUND_ALIKE`
+- `response-enum-value-added` at `schema TrademarkFindingView.matchType enum WORD_ORDER_VARIANT`
+- `response-property-added` at `schema TrademarkWatchlistEntry.matchType`
+- `response-property-added` at `schema TrademarkWatchlistEntry.safeContexts`
+- `request-optional-property-added` at `schema TrademarkWatchlistEntryInput.matchType`
+- `request-optional-property-added` at `schema TrademarkWatchlistEntryInput.safeContextReason`
+- `request-optional-property-added` at `schema TrademarkWatchlistEntryInput.safeContexts`
+- `response-property-added` at `schema TrademarkWatchlistLimits.maxSafeContexts`
+
+### Other non-breaking (0)
+
+None.
+
+## `docs/api/input-schema.json`
+
+### Breaking (0)
+
+None.
+
+### Additive (3)
+
+- `request-optional-property-added` at `schema ImageCheckImage.containsAiPerson`
+- `input-definition-added` at `schema PhraseInput`
+- `input-definition-added` at `schema PhraseScreeningRequest`
+
+### Other non-breaking (0)
+
+None.
+
+
+</details>
+
 ## Disclosure of AI-generated people in images (Amazon US, unverified)
 
 - The image reader notes XMP `dc:subject`, `Iptc4xmpExt:DigitalSourceType` and the presence of a C2PA manifest from the raw bytes (no signature check, no pixel is judged).

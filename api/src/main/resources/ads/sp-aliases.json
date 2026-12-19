@@ -1,0 +1,94 @@
+{
+  "entity": [
+    "Entity",
+    "Record Type"
+  ],
+  "operation": [
+    "Operation"
+  ],
+  "recordId": [
+    "Record ID"
+  ],
+  "campaignId": [
+    "Campaign ID"
+  ],
+  "adGroupId": [
+    "Ad Group ID"
+  ],
+  "keywordId": [
+    "Keyword ID"
+  ],
+  "productAdId": [
+    "Ad ID",
+    "Product Ad ID"
+  ],
+  "campaign": [
+    "Campaign Name",
+    "Campaign",
+    "Campaign Name (Informational only)"
+  ],
+  "adGroup": [
+    "Ad Group Name",
+    "Ad Group",
+    "Ad Group Name (Informational only)"
+  ],
+  "budget": [
+    "Daily Budget",
+    "Campaign Daily Budget"
+  ],
+  "bid": [
+    "Bid",
+    "Max Bid"
+  ],
+  "keyword": [
+    "Keyword Text",
+    "Keyword"
+  ],
+  "matchType": [
+    "Match Type"
+  ],
+  "sku": [
+    "SKU"
+  ],
+  "state": [
+    "State",
+    "Status"
+  ],
+  "targeting": [
+    "Targeting Type",
+    "Campaign Targeting Type"
+  ],
+  "startDate": [
+    "Start Date",
+    "Campaign Start Date"
+  ],
+  "endDate": [
+    "End Date",
+    "Campaign End Date"
+  ],
+  "biddingStrategy": [
+    "Bidding Strategy",
+    "Campaign Bidding Strategy"
+  ],
+  "product": [
+    "Product"
+  ],
+  "errorCode": [
+    "Error Code",
+    "Error code"
+  ],
+  "errorMessage": [
+    "Error Message",
+    "Error",
+    "Error Description"
+  ],
+  "resultStatus": [
+    "Result",
+    "Result Status",
+    "Upload Status"
+  ],
+  "defaultBid": [
+    "Ad Group Default Bid",
+    "Default Bid"
+  ]
+}

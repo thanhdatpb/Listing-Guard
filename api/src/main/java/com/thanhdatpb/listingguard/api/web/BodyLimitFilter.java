@@ -46,7 +46,7 @@ public final class BodyLimitFilter extends OncePerRequestFilter {
     /**
      * @param uploadLimits the paths whose {@code POST} may carry a {@code multipart/form-data} body up to the limit given for the
      *                     path: the image checks (ADR-008) and the two pages of the console's bulk check (ADR-029). A path is the
-     *                     whole request path, not a prefix. Every other request keeps {@code maxBytes}
+     *                     whole request path or an explicit URI-variable pattern, never a prefix. Every other request keeps {@code maxBytes}
      */
     public BodyLimitFilter(long maxBytes, ObjectMapper mapper, Map<String, Long> uploadLimits) {
         this(maxBytes, mapper, uploadLimits, Map.of());
@@ -65,14 +65,24 @@ public final class BodyLimitFilter extends OncePerRequestFilter {
         if ("POST".equals(request.getMethod()) && type != null) {
             String mediaType = type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
             if (type.toLowerCase(Locale.ROOT).startsWith("multipart/form-data")) {
-                return uploadLimits.getOrDefault(request.getRequestURI(), maxBytes);
+                return configuredLimit(uploadLimits, request.getRequestURI().substring(request.getContextPath().length()));
             }
             if ("application/json".equals(mediaType)) {
                 String path = request.getRequestURI().substring(request.getContextPath().length());
-                return jsonLimits.getOrDefault(path, maxBytes);
+                return configuredLimit(jsonLimits, path);
             }
         }
         return maxBytes;
+    }
+
+    private long configuredLimit(Map<String, Long> limits, String path) {
+        Long exact = limits.get(path);
+        if (exact != null) { return exact; }
+        // Bounded URI variables for account-scoped uploads; no prefix or wildcard grant.
+        return limits.entrySet().stream().filter(e -> e.getKey().contains("{"))
+                .filter(e -> org.springframework.web.util.pattern.PathPatternParser.defaultInstance.parse(e.getKey())
+                        .matches(org.springframework.http.server.PathContainer.parsePath(path)))
+                .mapToLong(Map.Entry::getValue).findFirst().orElse(maxBytes);
     }
 
     @Override

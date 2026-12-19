@@ -194,6 +194,8 @@ class ConsoleTextInTemplatesTest {
 
         Set<String> used = new TreeSet<>();
         Set<String> families = new TreeSet<>();
+        // ADR-097: ads messages are selected from service codes and alias field names, not template literals.
+        families.add("ads.");
         Matcher inTemplates = Pattern.compile("#\\{([A-Za-z0-9._-]+)").matcher(templatesText());
         while (inTemplates.find()) {
             used.add(inTemplates.group(1));
@@ -201,7 +203,7 @@ class ConsoleTextInTemplatesTest {
         Pattern literal = Pattern.compile("\"([a-z][a-z0-9]*(?:\\.[a-z0-9-]+)+\\.?)\"");
         // the e-mails of the workspace audit (ADR-061) and of the review (ADR-072) are written by classes outside the console package, in the same two bundles;
         // and so are those of the alerts by project (ADR-077); of the review package only the class of the e-mail is read, since the codes of its refusals look like keys and are not
-        for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA, ALERTS_JAVA, REVIEW_MAIL_JAVA, APP_JAVA)) {
+        for (Path root : List.of(CONSOLE_JAVA, AUDIT_JAVA, ALERTS_JAVA, REVIEW_MAIL_JAVA, APP_JAVA, Path.of("src/main/java/com/thanhdatpb/listingguard/api/ads"))) {
             try (Stream<Path> paths = Files.walk(root)) {
                 for (Path source : paths.filter(path -> path.toString().endsWith(".java")).toList()) {
                     String sourceText = read(source);
