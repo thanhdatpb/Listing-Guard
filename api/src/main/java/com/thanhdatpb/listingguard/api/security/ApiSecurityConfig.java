@@ -109,7 +109,7 @@ public class ApiSecurityConfig {
         if (console.enabled() && workspace.enabled()) {
             // the workspace's upload step takes a file or pasted cells up to the larger of its two limits (ADR-059)
             uploads.put("/app-api/import/files", workspace.requestLimitBytes());
-            if (environment.getProperty("listing-guard.ads.sp.enabled", Boolean.class, false)) {
+            if (com.thanhdatpb.listingguard.api.ads.AdsProducts.anyEnabled(environment)) {
                 uploads.put("/app-api/ads/accounts/{account}/templates", workspace.requestLimitBytes());
                 uploads.put("/app-api/ads/accounts/{account}/batches/{batch}/results", workspace.requestLimitBytes());
                 uploads.put("/app-api/ads/accounts/{account}/preview", workspace.requestLimitBytes());

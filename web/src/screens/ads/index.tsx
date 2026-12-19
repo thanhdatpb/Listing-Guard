@@ -6,13 +6,14 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { Tabs } from '../../ui/Tabs';
 import { accountPath, read } from './api';
-import type { Account, Batch, BatchLine, Setup } from './api';
+import type { Account, Batch, BatchLine, Product, Setup } from './api';
 import Editor from './editor';
+import { productKeys } from './parts';
 import { Files, Rules } from './setup';
 import '../files.css';
 import './ads.css';
 
-/** "Quảng cáo" (ADR-097, ADR-100): Sponsored Products plans that become a file for the Ads console. Nothing is sent to Amazon from here. */
+/** "Quảng cáo" (ADR-097, ADR-100, ADR-102): plans of one ad product that become a file for the Ads console. Nothing is sent to Amazon from here. */
 export default function Ads({ t, csrf }: { t: Translate; csrf: string }) {
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
@@ -23,12 +24,14 @@ export default function Ads({ t, csrf }: { t: Translate; csrf: string }) {
   const open = params.get('batch');
   // the batch this editor itself created keeps the editor that made it, so that what it shows (the check) stays
   const [made, setMade] = useState<string | null>(null);
-  const setup = useQuery({ queryKey: ['ads-setup', account], enabled: !!account, retry: false,
-    queryFn: ({ signal }) => read<Setup>(`${accountPath(account)}/setup`, signal) });
   const list = useQuery({ queryKey: ['ads-batches', account], enabled: !!account && !open, retry: false,
     queryFn: ({ signal }) => read<BatchLine[]>(`${accountPath(account)}/batches`, signal) });
   const batch = useQuery({ queryKey: ['ads-batch', account, open], enabled: !!account && !!open && open !== 'new', retry: false, staleTime: Infinity,
     queryFn: ({ signal }) => read<Batch>(`${accountPath(account)}/batches/${open}`, signal) });
+  // an open batch says which product it is; otherwise the address does, and without either the server picks one that is on
+  const asked = (batch.data?.product ?? params.get('product')) as Product | null;
+  const setup = useQuery({ queryKey: ['ads-setup', account, asked], enabled: !!account, retry: false,
+    queryFn: ({ signal }) => read<Setup>(`${accountPath(account)}/setup` + (asked ? '?product=' + asked : ''), signal) });
 
   // the address holds the account, the tab and the batch, so that a reload and "back" stay where the person was
   const go = (over: Record<string, string | null>) => {
@@ -53,19 +56,21 @@ export default function Ads({ t, csrf }: { t: Translate; csrf: string }) {
         initial={open === 'new' ? null : batch.data!} onSaved={saved => { keep(saved); if (open === 'new') { setMade(saved.id); go({ batch: saved.id }); } }}
         onOpen={saved => { keep(saved); go({ batch: saved.id }); }} onClose={() => { setMade(null); go({ batch: null }); }} />;
     }
+    // a line without a product is one of Sponsored Products
+    const lines = list.data?.filter(line => (line.product ?? 'SP') === (setup.data.product ?? 'SP'));
     return <div className="files">
       {setup.data.rights.write && (setup.data.template
         ? <div className="files-actions"><button type="button" className="primary" data-primary="true" onClick={() => go({ batch: 'new' })}>{t('app.ads.new_batch')}</button></div>
         : <p className="files-warn">{t('app.ads.no_template')}</p>)}
       {list.isPending && <Skeleton label={t('app.web.loading')} />}
       {list.isError && failed(() => { void list.refetch(); })}
-      {list.data && !list.data.length && <p className="files-note">{t('app.ads.no_batches')}</p>}
-      {!!list.data?.length && <div className="files-scroll"><table className="files-cards">
+      {lines && !lines.length && <p className="files-note">{t('app.ads.no_batches')}</p>}
+      {!!lines?.length && <div className="files-scroll"><table className="files-cards">
         <thead><tr>
           <th scope="col">{t('app.ads.batch_name')}</th><th scope="col">{t('app.ads.marketplace')}</th><th scope="col">{t('app.ads.status')}</th>
           <th scope="col">{t('app.ads.created')}</th><th scope="col">{t('app.ads.author')}</th><th scope="col">{t('app.ads.assignee')}</th>
         </tr></thead>
-        <tbody>{list.data.map(line => <tr key={line.id}>
+        <tbody>{lines.map(line => <tr key={line.id}>
           <th scope="row"><button type="button" className="ads-link" onClick={() => go({ batch: line.id })}>{line.name}</button></th>
           <td data-label={t('app.ads.marketplace')}>{line.marketplace}</td>
           <td data-label={t('app.ads.status')}>{line.status === 'EXPORTED' ? t('app.ads.exported') : t('app.ads.draft')}</td>
@@ -89,13 +94,18 @@ export default function Ads({ t, csrf }: { t: Translate; csrf: string }) {
           {shown.map(one => <option key={one.id} value={one.id}>{one.name}</option>)}
         </select>
       </label>
+      {(setup.data?.products?.length ?? 0) > 1 && <label className="files-field">{t('app.ads.product')}
+        <select value={setup.data!.product} onChange={event => go({ product: event.target.value })}>
+          {setup.data!.products.map(one => <option key={one} value={one}>{t(productKeys[one])}</option>)}
+        </select>
+      </label>}
     </div>}
     {accounts.data && !shown.length && <p className="files-note">{t('app.ads.no_account')}</p>}
     {!!account && setup.isPending && <Skeleton label={t('app.web.loading')} />}
     {setup.isError && failed(() => { void setup.refetch(); })}
     {/* an open batch stands alone, so that a tab cannot drop what is not saved yet */}
     {setup.data && open && batches()}
-    {setup.data && !open && <Tabs key={account} label={t('app.ads.title')} selected={params.get('tab') ?? 'batches'}
+    {setup.data && !open && <Tabs key={`${account}-${setup.data.product}`} label={t('app.ads.title')} selected={params.get('tab') ?? 'batches'}
       onSelect={tab => go({ tab })} items={[
         { id: 'batches', label: t('app.ads.tab_batches'), content: batches() },
         { id: 'files', label: t('app.ads.tab_files'), content: <Files t={t} csrf={csrf} account={account} setup={setup.data} onChanged={changed} /> },

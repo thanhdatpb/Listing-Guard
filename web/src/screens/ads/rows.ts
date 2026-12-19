@@ -1,17 +1,23 @@
-import type { Entity, Row } from './api';
+import type { Entity, Product, Row } from './api';
 
 /** A new row of a plan. A field that does not belong to the entity stays empty: the server refuses it otherwise. */
 export function newRow(entity: Entity, over: Partial<Row> = {}): Row {
   return {
     id: crypto.randomUUID(), entity, operation: 'CREATE', campaign: '', adGroup: null, sku: null, keyword: null, matchType: null, negative: false,
-    bid: null, budget: null, startDate: null, endDate: null, targeting: null, biddingStrategy: null, state: 'PAUSED', ...over,
+    bid: null, budget: null, startDate: null, endDate: null, targeting: null, biddingStrategy: null, state: 'PAUSED', extra: {}, ...over,
   };
 }
 
+/** The typed fields that say which target a row is: an Update keeps them to find its ID. */
+const identity = ['targetingExpression', 'audienceId'];
+
 /** Turns a row into an Update or back. An Update changes only bid, budget and state, so the other settings are cleared. */
-export function withOperation(row: Row, operation: Row['operation']): Row {
-  if (operation === 'CREATE') return { ...row, operation, state: row.state ?? 'PAUSED', targeting: row.entity === 'CAMPAIGN' ? 'MANUAL' : null };
-  return { ...row, operation, state: null, startDate: null, endDate: null, targeting: null, biddingStrategy: null };
+export function withOperation(row: Row, operation: Row['operation'], product: Product = 'SP'): Row {
+  if (operation === 'CREATE') {
+    return { ...row, operation, state: row.state ?? 'PAUSED', targeting: product === 'SP' && row.entity === 'CAMPAIGN' ? 'MANUAL' : null };
+  }
+  const extra = Object.fromEntries(Object.entries(row.extra).filter(([field]) => identity.includes(field)));
+  return { ...row, operation, state: null, startDate: null, endDate: null, targeting: null, biddingStrategy: null, extra };
 }
 
 /** An amount typed or pasted with a decimal point; anything else is no amount, never a guess. */

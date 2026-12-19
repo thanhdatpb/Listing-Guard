@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.ads;
 
+import com.thanhdatpb.listingguard.api.ads.AdsModels.Product;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.thanhdatpb.listingguard.api.localcheck.LocalCheck;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetGrid;
@@ -51,7 +52,7 @@ class AdsLocalCheckTest {
         SheetLimits limits = LocalCheck.limits();
         AdsConfiguration config = AdsFixtures.config();
         AdsSheets reader = AdsFixtures.sheets();
-        var known = config.aliases().values().stream().flatMap(List::stream).toList();
+        var known = config.aliases(Product.SP).values().stream().flatMap(List::stream).toList();
         WorkbookInfo info = SheetReader.inspect(bytes, limits);
         System.out.printf("format=%s sheets=%d%n", info.format(), info.sheets().size());
         for (int i = 0; i < info.sheets().size(); i++) {
@@ -67,7 +68,7 @@ class AdsLocalCheckTest {
                     grid.rows().stream().skip(headerRow).filter(r -> !r.stream().allMatch(String::isBlank)).count());
             System.out.println("headers=" + LocalCheck.safe(headers));
             try {
-                var parsed = reader.parse(bytes, sheet.name(), headerRow, Map.of());
+                var parsed = reader.parse(Product.SP,bytes, sheet.name(), headerRow, Map.of());
                 roles(config, parsed.template());
                 more.print(parsed);
             } catch (RuntimeException refused) {
@@ -81,7 +82,7 @@ class AdsLocalCheckTest {
         var mapped = new TreeMap<String, String>();
         template.columns().forEach((field, c) -> mapped.put(field, LocalCheck.safe(template.headers().get(c))));
         System.out.println("mapped=" + mapped);
-        System.out.println("missing=" + config.aliases().keySet().stream().filter(f -> !template.columns().containsKey(f)).sorted().toList());
+        System.out.println("missing=" + config.aliases(Product.SP).keySet().stream().filter(f -> !template.columns().containsKey(f)).sorted().toList());
         var unmapped = new ArrayList<String>();
         for (int c = 0; c < template.headers().size(); c++) {
             if (!template.columns().containsValue(c)) {
@@ -110,13 +111,13 @@ class AdsLocalCheckTest {
             System.out.println("usedValues " + field + "=" + LocalCheck.words(used));
             if (!field.equals("matchType") && !field.equals("biddingStrategy")) {
                 System.out.println("notInValueMap " + field + "=" + LocalCheck.words(used.stream()
-                        .filter(v -> config.key(template.dialect(), v).isEmpty()).toList()));
+                        .filter(v -> config.key(Product.SP,template.dialect(), v).isEmpty()).toList()));
             }
         }
         var kinds = new TreeMap<String, Integer>();
         var withId = new TreeMap<String, Integer>();
         for (var row : rows) {
-            String kind = config.key(template.dialect(), reader.cell(template, row, "entity"));
+            String kind = config.key(Product.SP,template.dialect(), reader.cell(template, row, "entity"));
             String label = kind.isEmpty() ? "UNRECOGNISED" : kind;
             kinds.merge(label, 1, Integer::sum);
             if (!ownId(reader, template, row, kind).isBlank()) {
@@ -148,7 +149,7 @@ class AdsLocalCheckTest {
                 continue;
             }
             withError++;
-            String kind = config.key(template.dialect(), reader.cell(template, row, "entity"));
+            String kind = config.key(Product.SP,template.dialect(), reader.cell(template, row, "entity"));
             if (!ownId(reader, template, row, kind).isBlank()) {
                 byId++;
             }

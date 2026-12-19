@@ -230,7 +230,10 @@ class WorkspaceRulesTest {
         // V98 creates the map of the tracking import (workspace_*, with client_id) and adds three nullable columns to the listings
         String tracking = Files.readString(Path.of("src/main/resources/db/migration/V98__workspace_tracking_import.sql"), StandardCharsets.UTF_8);
         assertThat(tracking).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n" + hints + "\n" + tracking;
+        // V99 (ADR-102) creates the targets of the ads (with client_id) and adds columns; its two drops replace the key of the entity index and its list of kinds
+        String products = Files.readString(Path.of("src/main/resources/db/migration/V99__ads_sb_sd.sql"), StandardCharsets.UTF_8);
+        assertThat(products).doesNotContain("DROP TABLE").doesNotContain("DROP COLUMN").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n" + hints + "\n" + tracking + "\n" + products;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

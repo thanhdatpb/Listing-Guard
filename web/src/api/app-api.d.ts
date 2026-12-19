@@ -2492,6 +2492,11 @@ export interface components {
             roleMapping: "PROJECT_ROLES" | "ADMIN_ONLY";
             /** @enum {string} */
             suggestedBidLevel: "LOW" | "SUGGESTED" | "HIGH";
+            productLimits: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["AdsSpLimits"];
+                };
+            };
         };
         AppResponseAdsSpPolicy: {
             data: components["schemas"]["AdsSpPolicy"];
@@ -2510,12 +2515,14 @@ export interface components {
             rows: components["schemas"]["AdsSpRow"][];
             /** @enum {string|null} */
             bidLevel: "LOW" | "SUGGESTED" | "HIGH" | null;
+            /** @enum {string} */
+            product: "SP" | "SB" | "SD";
         };
         AdsSpRow: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entity: "CAMPAIGN" | "AD_GROUP" | "PRODUCT_AD" | "KEYWORD";
+            entity: "CAMPAIGN" | "AD_GROUP" | "PRODUCT_AD" | "KEYWORD" | "TARGET";
             /** @enum {string} */
             operation: "CREATE" | "UPDATE";
             campaign: string;
@@ -2535,6 +2542,9 @@ export interface components {
             biddingStrategy: string | null;
             /** @enum {string|null} */
             state: "ENABLED" | "PAUSED" | "ARCHIVED" | null;
+            extra: {
+                [key: string]: string;
+            };
         };
         AdsSpBatch: {
             /** Format: uuid */
@@ -2554,6 +2564,8 @@ export interface components {
             createdBy: string | null;
             /** Format: uuid */
             assignedTo: string | null;
+            /** @enum {string} */
+            product: "SP" | "SB" | "SD";
         };
         AppResponseAdsSpBatch: {
             data: components["schemas"]["AdsSpBatch"];
@@ -4077,6 +4089,8 @@ export interface components {
             /** @enum {string} */
             level: "LOW" | "SUGGESTED" | "HIGH";
             rows: components["schemas"]["AdsSpRow"][];
+            /** @enum {string|null} */
+            product: "SP" | "SB" | "SD" | null;
         };
         AdsSpFilled: {
             rows: components["schemas"]["AdsSpRow"][];
@@ -5841,6 +5855,9 @@ export interface components {
             indexedEntities: number;
             bids: components["schemas"]["AdsSpBidFile"];
             sellers: components["schemas"]["AdsSpPerson"][];
+            /** @enum {string} */
+            product: "SP" | "SB" | "SD";
+            products: ("SP" | "SB" | "SD")[];
         };
         AdsSpTemplateView: {
             uploadedAt: string;
@@ -5868,6 +5885,8 @@ export interface components {
             /** Format: uuid */
             assignedTo: string | null;
             assignee: string | null;
+            /** @enum {string} */
+            product: "SP" | "SB" | "SD";
         };
         AppResponseListAdsSpBatchLine: {
             data: components["schemas"]["AdsSpBatchLine"][];
@@ -8019,6 +8038,7 @@ export interface operations {
                 sheet: string;
                 headerRow?: number;
                 index?: boolean;
+                product?: "SP" | "SB" | "SD";
             };
             header?: never;
             path: {
@@ -8112,6 +8132,7 @@ export interface operations {
             query?: {
                 sheet?: string;
                 headerRow?: number;
+                product?: "SP" | "SB" | "SD";
             };
             header?: never;
             path: {
@@ -9813,7 +9834,9 @@ export interface operations {
     };
     adsSpSetup: {
         parameters: {
-            query?: never;
+            query?: {
+                product?: "SP" | "SB" | "SD";
+            };
             header?: never;
             path: {
                 account: string;

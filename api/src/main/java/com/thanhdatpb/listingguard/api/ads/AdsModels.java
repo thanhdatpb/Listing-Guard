@@ -12,7 +12,10 @@ import java.util.*;
 public final class AdsModels {
     private AdsModels() {}
     @Schema(name="AdsSpEntity")
-    public enum Entity { CAMPAIGN, AD_GROUP, PRODUCT_AD, KEYWORD }
+    public enum Entity { CAMPAIGN, AD_GROUP, PRODUCT_AD, KEYWORD, TARGET }
+    /** A batch, its template and its entity index belong to one ad product (ADR-102). */
+    @Schema(name="AdsSpProduct")
+    public enum Product { SP, SB, SD }
     @Schema(name="AdsSpOperation")
     public enum Operation { CREATE, UPDATE }
     @Schema(name="AdsSpState")
@@ -42,31 +45,43 @@ public final class AdsModels {
     public record Row(UUID id, Entity entity, Operation operation, String campaign, @Schema(nullable=true) String adGroup,
                       @Schema(nullable=true) String sku, @Schema(nullable=true) String keyword, @Schema(nullable=true) String matchType, boolean negative,
                       @Schema(nullable=true) BigDecimal bid, @Schema(nullable=true) BigDecimal budget, @Schema(nullable=true) LocalDate startDate, @Schema(nullable=true) LocalDate endDate,
-                      @Schema(nullable=true) Targeting targeting, @Schema(nullable=true) String biddingStrategy, @Schema(nullable=true) State state) {
+                      @Schema(nullable=true) Targeting targeting, @Schema(nullable=true) String biddingStrategy, @Schema(nullable=true) State state,
+                      Map<String,String> extra) {
+        /** {@code extra}: the typed fields of SB and SD, by the name of the field in the alias file (ADR-102). Blank values are dropped. */
+        public Row {
+            var kept = new LinkedHashMap<String,String>();
+            if (extra != null) { extra.forEach((field,value) -> { if (field != null && value != null && !value.isBlank()) { kept.put(field,value); } }); }
+            extra = Collections.unmodifiableMap(kept);
+        }
+        public Row(UUID id, Entity entity, Operation operation, String campaign, String adGroup, String sku, String keyword, String matchType, boolean negative,
+                   BigDecimal bid, BigDecimal budget, LocalDate startDate, LocalDate endDate, Targeting targeting, String biddingStrategy, State state) {
+            this(id,entity,operation,campaign,adGroup,sku,keyword,matchType,negative,bid,budget,startDate,endDate,targeting,biddingStrategy,state,Map.of());
+        }
+        public String field(String name) { return extra.getOrDefault(name,""); }
         public Row withBid(BigDecimal value) {
-            return new Row(id,entity,operation,campaign,adGroup,sku,keyword,matchType,negative,value,budget,startDate,endDate,targeting,biddingStrategy,state);
+            return new Row(id,entity,operation,campaign,adGroup,sku,keyword,matchType,negative,value,budget,startDate,endDate,targeting,biddingStrategy,state,extra);
         }
         public Row withId(UUID value) {
-            return new Row(value,entity,operation,campaign,adGroup,sku,keyword,matchType,negative,bid,budget,startDate,endDate,targeting,biddingStrategy,state);
+            return new Row(value,entity,operation,campaign,adGroup,sku,keyword,matchType,negative,bid,budget,startDate,endDate,targeting,biddingStrategy,state,extra);
         }
     }
     /** {@code bidLevel} is set once a person filled the bids from the suggestions: keywords without one are then reported. */
     @Schema(name="AdsSpDraft")
-    public record Draft(String name, String marketplace, List<Row> rows, @Schema(nullable=true) BidLevel bidLevel) {
+    public record Draft(String name, String marketplace, List<Row> rows, @Schema(nullable=true) BidLevel bidLevel, Product product) {
         @JsonCreator
-        public Draft { rows = rows == null ? List.of() : List.copyOf(rows); }
-        public Draft(String name, String marketplace, List<Row> rows) { this(name, marketplace, rows, null); }
+        public Draft { rows = rows == null ? List.of() : List.copyOf(rows); product = product == null ? Product.SP : product; }
+        public Draft(String name, String marketplace, List<Row> rows) { this(name, marketplace, rows, null, null); }
     }
     @Schema(name="AdsSpBatch")
     public record Batch(UUID id, UUID accountId, String name, String marketplace, Status status, long version, List<Row> rows,
-                        @Schema(nullable=true) BidLevel bidLevel, @Schema(nullable=true) UUID createdBy, @Schema(nullable=true) UUID assignedTo) {
+                        @Schema(nullable=true) BidLevel bidLevel, @Schema(nullable=true) UUID createdBy, @Schema(nullable=true) UUID assignedTo, Product product) {
         public Batch(UUID id, UUID accountId, String name, String marketplace, Status status, long version, List<Row> rows) {
-            this(id, accountId, name, marketplace, status, version, rows, null, null, null);
+            this(id, accountId, name, marketplace, status, version, rows, null, null, null, Product.SP);
         }
     }
     /** A batch in the list: no rows. */
     public record Summary(UUID id, String name, String marketplace, Status status, long version, Instant createdAt,
-                          UUID createdBy, UUID assignedTo, String author, String assignee) {}
+                          UUID createdBy, UUID assignedTo, String author, String assignee, Product product) {}
     @Schema(name="AdsSpFinding")
     public record Finding(@Schema(nullable=true) UUID rowId, Level level, String code, String messageKey, @Schema(nullable=true) String matchedMark) {}
     @Schema(name="AdsSpValidation")
@@ -79,10 +94,20 @@ public final class AdsModels {
     @Schema(name="AdsSpPolicy")
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Policy(String namingPattern, int maxCampaigns, Level brandKeywordLevel, Map<String, Limits> marketplaces,
-                         RoleMapping roleMapping, BidLevel suggestedBidLevel) {
+                         RoleMapping roleMapping, BidLevel suggestedBidLevel, Map<String, Map<String, Limits>> productLimits) {
+        /** {@code marketplaces} holds the limits of SP; {@code productLimits} those of SB and SD, by product and marketplace. Neither has a default for them. */
         public Policy {
+            productLimits = productLimits == null ? Map.of() : productLimits;
             roleMapping = roleMapping == null ? RoleMapping.PROJECT_ROLES : roleMapping;
             suggestedBidLevel = suggestedBidLevel == null ? BidLevel.SUGGESTED : suggestedBidLevel;
+        }
+        public Policy(String namingPattern, int maxCampaigns, Level brandKeywordLevel, Map<String, Limits> marketplaces, RoleMapping roleMapping,
+                      BidLevel suggestedBidLevel) {
+            this(namingPattern,maxCampaigns,brandKeywordLevel,marketplaces,roleMapping,suggestedBidLevel,null);
+        }
+        /** Null when nothing is configured for this product and marketplace: such a batch cannot be exported. */
+        public Limits limits(Product product, String marketplace) {
+            return product == Product.SP ? marketplaces.get(marketplace) : productLimits.getOrDefault(product.name(),Map.of()).get(marketplace);
         }
     }
     /** Columns and list values only; uploaded workbooks and performance cells are never stored. */
@@ -101,7 +126,7 @@ public final class AdsModels {
         public UploadResult(UUID id, List<ResultRow> rows) { this(id,rows,null,false); }
     }
     @Schema(name="AdsSpExported")
-    public record Exported(byte[] bytes, int campaigns, int rows) {}
+    public record Exported(byte[] bytes, int campaigns, int rows, Product product) {}
     /** One suggested-bid line of the hand-made file: the keyword, its match type ("" for any) and the three levels. */
     public record Bid(String keyword, String matchType, BigDecimal low, BigDecimal suggested, BigDecimal high) {
         public BigDecimal at(BidLevel level) {

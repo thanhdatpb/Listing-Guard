@@ -15,7 +15,8 @@ public class AdsValidator {
         List<Finding> findings = new ArrayList<>();
         try { AdsSheets.validateIndex(index.values()); }
         catch (AdsFailure failure) { add(findings,null,Level.FIX,failure.getBody().getDetail().replace("ads.","")); }
-        Limits limits = policy.marketplaces().get(batch.marketplace());
+        Product product = batch.product();
+        Limits limits = policy.limits(product,batch.marketplace());
         if (limits == null) { add(findings,null,Level.FIX,"marketplace-unconfigured"); }
         long campaigns = batch.rows().stream().map(Row::campaign).distinct().count();
         if (campaigns > policy.maxCampaigns()) { add(findings,null,Level.FIX,"campaign-limit"); }
@@ -31,6 +32,9 @@ public class AdsValidator {
         }
         for (Row row:batch.rows()) {
             UUID id=row.id();
+            if (!AdsProducts.allows(product,row.entity())) { add(findings,id,Level.FIX,"entity-product"); continue; }
+            if (!AdsProducts.fields(product,row.entity()).containsAll(row.extra().keySet())
+                    || product!=Product.SP && (row.targeting()!=null || !blank(row.biddingStrategy()))) { add(findings,id,Level.FIX,"field-product"); continue; }
             if (blank(row.campaign())) { add(findings,id,Level.FIX,"campaign-required"); }
             if (row.entity()==Entity.CAMPAIGN && !blank(row.adGroup())) { add(findings,id,Level.FIX,"campaign-ad-group"); }
             if (row.entity()!=Entity.CAMPAIGN && blank(row.adGroup())) { add(findings,id,Level.FIX,"ad-group-required"); }
@@ -38,21 +42,41 @@ public class AdsValidator {
                 if (!AdsNaming.matches(policy.namingPattern(),row.entity()==Entity.CAMPAIGN?row.campaign():row.adGroup())) { add(findings,id,Level.WATCH,"naming"); }
             }
             if (row.entity()!=Entity.CAMPAIGN && !parent(row,Entity.CAMPAIGN,identities,index)) { add(findings,id,Level.FIX,"campaign-parent"); }
-            if ((row.entity()==Entity.KEYWORD || row.entity()==Entity.PRODUCT_AD) && !parent(row,Entity.AD_GROUP,identities,index)) {
+            if ((row.entity()==Entity.KEYWORD || row.entity()==Entity.PRODUCT_AD || row.entity()==Entity.TARGET) && !parent(row,Entity.AD_GROUP,identities,index)) {
                 add(findings,id,Level.FIX,"ad-group-parent");
             }
             if (row.entity()==Entity.KEYWORD && (blank(row.keyword()) || blank(row.matchType()))) { add(findings,id,Level.FIX,"keyword-required"); }
             if (row.entity()==Entity.PRODUCT_AD && blank(row.sku())) { add(findings,id,Level.FIX,"sku-required"); }
+            // One expression or one audience, typed by the person: never both, never neither.
+            if (row.entity()==Entity.TARGET && row.field("targetingExpression").isEmpty()==row.field("audienceId").isEmpty()) {
+                add(findings,id,Level.FIX,"target-required");
+            }
+            String url=row.field("landingPageUrl");
+            if (!url.isEmpty() && !url.matches("https://\\S+")) { add(findings,id,Level.FIX,"landing-url"); }
             if (row.negative() && row.entity()!=Entity.KEYWORD) { add(findings,id,Level.FIX,"negative-entity"); }
             if (row.operation()==Operation.CREATE) {
                 if (index.containsKey(AdsSheets.identity(row))) { add(findings,id,Level.FIX,"entity-exists"); }
                 if (row.state()==null) { add(findings,id,Level.FIX,"state-required"); }
-                if (row.entity()==Entity.CAMPAIGN && (row.budget()==null || row.startDate()==null || row.targeting()==null || blank(row.biddingStrategy()))) {
-                    add(findings,id,Level.FIX,"campaign-fields");
+                if (row.entity()==Entity.CAMPAIGN && (row.budget()==null || row.startDate()==null
+                        || product==Product.SP && (row.targeting()==null || blank(row.biddingStrategy())))) {
+                    add(findings,id,Level.FIX,product==Product.SP?"campaign-fields":"campaign-budget-date");
                 }
-                if ((row.entity()==Entity.AD_GROUP || row.entity()==Entity.KEYWORD && !row.negative()) && row.bid()==null) { add(findings,id,Level.FIX,"bid-required"); }
+                // SB bids sit on keywords and targets; an SB ad group may be left without one.
+                if ((row.entity()==Entity.AD_GROUP && product!=Product.SB || row.entity()==Entity.TARGET || row.entity()==Entity.KEYWORD && !row.negative())
+                        && row.bid()==null) { add(findings,id,Level.FIX,"bid-required"); }
+                for (String field:AdsProducts.required(product,row.entity())) {
+                    if (row.field(field).isEmpty()) { add(findings,id,Level.FIX,"field-required-"+field); }
+                }
+                for (String field:AdsProducts.fields(product,row.entity())) {
+                    if (AdsProducts.LISTED.contains(field) && !row.field(field).isEmpty()) { validValue(findings,id,template,field,row.field(field)); }
+                }
+                // The landing page is a store page address, or the products of the campaign.
+                if (product==Product.SB && row.entity()==Entity.CAMPAIGN && url.isEmpty()
+                        && batch.rows().stream().noneMatch(r->r.entity()==Entity.PRODUCT_AD && Objects.equals(r.campaign(),row.campaign()))) {
+                    add(findings,id,Level.FIX,"landing-page");
+                }
                 if (row.entity()==Entity.KEYWORD) { validValue(findings,id,template,"matchType",row.matchType()); }
-                if (row.entity()==Entity.CAMPAIGN) { validValue(findings,id,template,"biddingStrategy",row.biddingStrategy()); }
+                if (row.entity()==Entity.CAMPAIGN && product==Product.SP) { validValue(findings,id,template,"biddingStrategy",row.biddingStrategy()); }
             } else {
                 Indexed own=index.get(AdsSheets.identity(row));
                 if (own==null || own.entityId().isBlank()) { add(findings,id,Level.FIX,"update-id"); }
@@ -60,12 +84,13 @@ public class AdsValidator {
                         || (row.entity()==Entity.PRODUCT_AD || row.entity()==Entity.KEYWORD) && own.adGroupId().isBlank())) {
                     add(findings,id,Level.FIX,"update-parent-id");
                 }
-                if (row.startDate()!=null || row.endDate()!=null || row.targeting()!=null || !blank(row.biddingStrategy()) ) {
+                if (row.startDate()!=null || row.endDate()!=null || row.targeting()!=null || !blank(row.biddingStrategy())
+                        || !AdsProducts.IDENTITY.containsAll(row.extra().keySet())) {
                     add(findings,id,Level.FIX,"update-fields");
                 }
                 if (row.bid()==null && row.budget()==null && row.state()==null) { add(findings,id,Level.FIX,"empty-update"); }
             }
-            if (row.bid()!=null && (row.entity()!=Entity.AD_GROUP && row.entity()!=Entity.KEYWORD || row.negative())) { add(findings,id,Level.FIX,"bid-entity"); }
+            if (row.bid()!=null && (row.entity()!=Entity.AD_GROUP && row.entity()!=Entity.KEYWORD && row.entity()!=Entity.TARGET || row.negative())) { add(findings,id,Level.FIX,"bid-entity"); }
             if (row.budget()!=null && row.entity()!=Entity.CAMPAIGN) { add(findings,id,Level.FIX,"budget-entity"); }
             if (row.entity()!=Entity.CAMPAIGN && (row.targeting()!=null || row.startDate()!=null || row.endDate()!=null || !blank(row.biddingStrategy()))) {
                 add(findings,id,Level.FIX,"campaign-only-fields");
@@ -80,7 +105,7 @@ public class AdsValidator {
             Row campaign=identities.values().stream().filter(r -> r.entity()==Entity.CAMPAIGN && Objects.equals(r.campaign(),row.campaign())).findFirst().orElse(null);
             if (row.entity()==Entity.KEYWORD && !row.negative() && campaign!=null && campaign.targeting()==Targeting.AUTO) { add(findings,id,Level.FIX,"auto-keyword"); }
             try {
-                Map<String,String> values=sheets.values(template,row,index);
+                Map<String,String> values=sheets.values(product,template,row,index);
                 for(var entry:values.entrySet()) {
                     if (entry.getValue()!=null && !entry.getValue().isEmpty()) {
                         // Product/operation are optional only for the legacy layout. Never silently drop a requested change.

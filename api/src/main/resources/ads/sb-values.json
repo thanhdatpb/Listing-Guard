@@ -1,0 +1,17 @@
+{
+  "current": {
+    "CAMPAIGN": "Campaign",
+    "AD_GROUP": "Ad Group",
+    "PRODUCT_AD": "Product Ad",
+    "CREATE": "Create",
+    "UPDATE": "Update",
+    "ENABLED": "Enabled",
+    "PAUSED": "Paused",
+    "ARCHIVED": "Archived",
+    "DATE_PATTERN": "yyyyMMdd",
+    "KEYWORD": "Keyword",
+    "NEGATIVE_KEYWORD": "Negative Keyword",
+    "TARGET": "Product Targeting",
+    "PRODUCT": "Sponsored Brands"
+  }
+}

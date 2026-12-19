@@ -26,7 +26,7 @@ public enum ScreenId {
     /** The overview of the trademark risk, for an OWNER (UI-2): not built yet. */
     RISK_OVERVIEW(null, null, null, "app.nav.risk"),
 
-    /** "Quảng cáo" (ADR-100): a screen of the React app, open while {@code listing-guard.ads.sp.enabled} is on. */
+    /** "Quảng cáo" (ADR-100): a screen of the React app, open while one of the {@code listing-guard.ads.*.enabled} switches is on. */
     ADS("/app/ads", "ads", null, "app.nav.ads"),
 
     PROJECTS("/console/projects", "projects", null, "nav.project.projects"),

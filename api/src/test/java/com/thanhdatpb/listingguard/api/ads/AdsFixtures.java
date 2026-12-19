@@ -26,7 +26,7 @@ final class AdsFixtures {
     static byte[] workbook(List<String> headers,List<Map<String,String>> values) {
         return SheetWriter.table(headers,values.stream().map(row->headers.stream().map(h->SheetCell.text(row.get(h))).toList()).toList(),SheetLimits.defaults());
     }
-    static Template template(boolean legacy) { return sheets().parse(workbook(legacy?LEGACY:CURRENT,List.of()),"Sponsored Products",1,VALUES).template(); }
+    static Template template(boolean legacy) { return sheets().parse(Product.SP,workbook(legacy?LEGACY:CURRENT,List.of()),"Sponsored Products",1,VALUES).template(); }
     static Row campaign(String name) {
         return new Row(UUID.randomUUID(),Entity.CAMPAIGN,Operation.CREATE,name,null,null,null,null,false,null,new BigDecimal("2"),
             LocalDate.of(2026,1,2),null,Targeting.MANUAL,"Synthetic Fixed",State.ENABLED);
@@ -46,7 +46,7 @@ final class AdsFixtures {
         for(Row r:rows) {
             var entry=new Indexed(r.entity(),r.negative(),r.campaign(),Objects.requireNonNullElse(r.adGroup(),""),Objects.requireNonNullElse(r.keyword(),""),
                 Objects.requireNonNullElse(r.matchType(),""),Objects.requireNonNullElse(r.sku(),""),"900","901",switch(r.entity()){
-                    case CAMPAIGN->"900";case AD_GROUP->"901";case KEYWORD->"902";case PRODUCT_AD->"903";},"Enabled");
+                    case CAMPAIGN->"900";case AD_GROUP->"901";case KEYWORD->"902";case PRODUCT_AD->"903";case TARGET->"904";},"Enabled");
             result.put(AdsSheets.identity(entry),entry);
         }
         return result;

@@ -12,8 +12,8 @@
     "ARCHIVED": "Archived",
     "AUTO": "Auto",
     "MANUAL": "Manual",
-    "SP": "Sponsored Products",
-    "DATE_PATTERN": "yyyyMMdd"
+    "DATE_PATTERN": "yyyyMMdd",
+    "PRODUCT": "Sponsored Products"
   },
   "legacy": {
     "CAMPAIGN": "Campaign",
@@ -28,7 +28,7 @@
     "ARCHIVED": "Archived",
     "AUTO": "Auto",
     "MANUAL": "Manual",
-    "SP": "Sponsored Products",
-    "DATE_PATTERN": "yyyyMMdd"
+    "DATE_PATTERN": "yyyyMMdd",
+    "PRODUCT": "Sponsored Products"
   }
 }

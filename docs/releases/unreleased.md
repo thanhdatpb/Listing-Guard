@@ -9,6 +9,10 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Sponsored Brands and Display bulksheets (ADR-102)
+
+- Off by default (`LISTING_GUARD_ADS_SB_ENABLED`, `LISTING_GUARD_ADS_SD_ENABLED`): each ad batch now has one ad product with its own template, aliases, labels, entity index and limits. Additive migration V99. The internal app API gains `product`; `/api/v1` is unchanged. Layouts are built from synthetic templates and are unverified. See [ads bulk files](../ads.md).
+
 ## Sponsored Products local bulksheets (backend Phase 1, ADR-097)
 
 - Off by default: account-scoped SP plans, template alias maps, identity-only console-download index, configurable naming/marketplace limits, existing listing and keyword gates, XLSX export for manual upload, and result error attachment. `ads-export` is ADMIN only by default. No Ads API or performance import.

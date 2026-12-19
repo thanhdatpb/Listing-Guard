@@ -32,14 +32,14 @@ class AppApiAdsController {
     record BidFileView(int keywords, String uploadedAt) {}
     @Schema(name="AdsSpSetup")
     record SetupView(Policy policy, AdsService.Rights rights, @Schema(nullable=true) TemplateView template, int indexedEntities,
-                     @Schema(nullable=true) BidFileView bids, List<AdsService.Person> sellers) {}
+                     @Schema(nullable=true) BidFileView bids, List<AdsService.Person> sellers, Product product, List<Product> products) {}
     @Schema(name="AdsSpSkuChoice")
     record SkuView(String sku, SkuState state, Risk risk, boolean live, boolean usable, @Schema(nullable=true) String reason) {}
     @Schema(name="AdsSpSkuPage")
     record SkuPageView(List<SkuView> items, long total, int page, int pages) {}
     @Schema(name="AdsSpBatchLine")
     record BatchLine(UUID id, String name, String marketplace, Status status, long version, String created,
-                     @Schema(nullable=true) String author, @Schema(nullable=true) UUID assignedTo, @Schema(nullable=true) String assignee) {}
+                     @Schema(nullable=true) String author, @Schema(nullable=true) UUID assignedTo, @Schema(nullable=true) String assignee, Product product) {}
     @Schema(name="AdsSpFindingView")
     record FindingView(@Schema(nullable=true) UUID rowId, Level level, String code, String message, @Schema(nullable=true) String matchedMark) {}
     @Schema(name="AdsSpValidationView")
@@ -47,7 +47,7 @@ class AppApiAdsController {
     @Schema(name="AdsSpLatestResults")
     record LatestResults(@Schema(nullable=true) UploadResult result) {}
     @Schema(name="AdsSpFillRequest")
-    record FillRequest(String marketplace, BidLevel level, List<Row> rows) {}
+    record FillRequest(String marketplace, BidLevel level, List<Row> rows, @Schema(nullable=true) Product product) {}
     @Schema(name="AdsSpFilled")
     record FilledView(List<Row> rows, List<UUID> missing, int filled) {}
     @Schema(name="AdsSpCopyRequest")
@@ -75,8 +75,9 @@ class AppApiAdsController {
     }
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpSetup")
     @GetMapping(ACCOUNT+"/setup")
-    ResponseEntity<AppResponse<SetupView>> setup(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account) {
-        var setup=ads.setup(support.viewer(user,request).actor(),account);
+    ResponseEntity<AppResponse<SetupView>> setup(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account,
+            @RequestParam(required=false) Product product) {
+        var setup=ads.setup(support.viewer(user,request).actor(),account,product);
         TemplateView template=null;
         if(setup.template()!=null) {
             var stored=setup.template().template();
@@ -87,7 +88,7 @@ class AppApiAdsController {
             template=new TemplateView(ConsoleDates.dateTime(messages,setup.template().uploadedAt()),stored.dialect(),columns,stored.validValues());
         }
         var bids=setup.bids()==null?null:new BidFileView(setup.bids().count(),ConsoleDates.dateTime(messages,setup.bids().uploadedAt()));
-        return support.ok(new SetupView(setup.policy(),setup.rights(),template,setup.indexedEntities(),bids,setup.sellers()),request);
+        return support.ok(new SetupView(setup.policy(),setup.rights(),template,setup.indexedEntities(),bids,setup.sellers(),setup.product(),setup.products()),request);
     }
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpPolicy")
     @GetMapping(ACCOUNT+"/policy")
@@ -107,8 +108,9 @@ class AppApiAdsController {
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpPreviewFile")
     @PostMapping(path=ACCOUNT+"/preview",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<AppResponse<AdsSheets.Preview>> preview(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account,
-            @RequestParam MultipartFile file,@RequestParam(required=false) String sheet,@RequestParam(defaultValue="1") int headerRow) throws IOException {
-        var read=ads.preview(support.viewer(user,request).actor(),account,file.getBytes(),sheet,headerRow);
+            @RequestParam MultipartFile file,@RequestParam(required=false) String sheet,@RequestParam(defaultValue="1") int headerRow,
+            @RequestParam(required=false) Product product) throws IOException {
+        var read=ads.preview(support.viewer(user,request).actor(),account,product,file.getBytes(),sheet,headerRow);
         if(read.problem()!=null) {
             read=new AdsSheets.Preview(read.sheets(),read.sheet(),read.headerRow(),read.rows(),read.columns(),read.missingLists(),text(request,read.problem()));
         }
@@ -118,8 +120,9 @@ class AppApiAdsController {
     @PostMapping(path=ACCOUNT+"/templates",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<AppResponse<AdsService.TemplateSaved>> template(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account,
             @RequestParam MultipartFile file,@RequestParam String sheet,@RequestParam(defaultValue="1") int headerRow,
-            @RequestParam(defaultValue="false") boolean index,@RequestPart(required=false) Map<String,Set<String>> validValues) throws IOException {
-        return support.ok(ads.template(support.viewer(user,request).actor(),account,file.getBytes(),sheet,headerRow,validValues,index),request);
+            @RequestParam(defaultValue="false") boolean index,@RequestPart(required=false) Map<String,Set<String>> validValues,
+            @RequestParam(required=false) Product product) throws IOException {
+        return support.ok(ads.template(support.viewer(user,request).actor(),account,product,file.getBytes(),sheet,headerRow,validValues,index),request);
     }
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpUploadSuggestedBids")
     @PostMapping(path=ACCOUNT+"/suggested-bids",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -130,7 +133,7 @@ class AppApiAdsController {
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpFillBids")
     @PostMapping(ACCOUNT+"/suggested-bids/fill")
     ResponseEntity<AppResponse<FilledView>> fill(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account,@RequestBody FillRequest body) {
-        var filled=ads.fill(support.viewer(user,request).actor(),account,body.marketplace(),body.level(),body.rows());
+        var filled=ads.fill(support.viewer(user,request).actor(),account,body.product(),body.marketplace(),body.level(),body.rows());
         return support.ok(new FilledView(filled.rows(),filled.missing(),filled.filled()),request);
     }
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpSkus")
@@ -149,7 +152,7 @@ class AppApiAdsController {
     @GetMapping(ACCOUNT+"/batches")
     ResponseEntity<AppResponse<List<BatchLine>>> list(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account) {
         return support.ok(ads.list(support.viewer(user,request).actor(),account).stream().map(b->new BatchLine(b.id(),b.name(),b.marketplace(),b.status(),b.version(),
-            ConsoleDates.dateTime(messages,b.createdAt()),b.author(),b.assignedTo(),b.assignee())).toList(),request);
+            ConsoleDates.dateTime(messages,b.createdAt()),b.author(),b.assignedTo(),b.assignee(),b.product())).toList(),request);
     }
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpCreateBatch")
     @PostMapping(ACCOUNT+"/batches")
@@ -191,7 +194,7 @@ class AppApiAdsController {
     ResponseEntity<byte[]> export(@AuthenticationPrincipal ConsoleUser user,HttpServletRequest request,@PathVariable UUID account,@PathVariable UUID batch,@RequestParam long version) {
         var exported=ads.export(support.viewer(user,request).actor(),account,batch,version);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-            .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=ads-sp.xlsx").body(exported.bytes());
+            .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=ads-"+exported.product().name().toLowerCase(Locale.ROOT)+".xlsx").body(exported.bytes());
     }
     @io.swagger.v3.oas.annotations.Operation(operationId="adsSpUploadResults")
     @PostMapping(path=ACCOUNT+"/batches/{batch}/results",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)

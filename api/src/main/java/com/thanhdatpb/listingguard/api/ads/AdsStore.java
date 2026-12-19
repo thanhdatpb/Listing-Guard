@@ -29,19 +29,19 @@ public class AdsStore {
             throw AdsFailure.missing();
         }
     }
-    public UUID template(UUID client, UUID account, UUID actor, Template template) {
+    public UUID template(UUID client, UUID account, UUID actor, Product product, Template template) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO ads_template(id,client_id,account_id,created_by,schema) VALUES(?,?,?,?,?::jsonb)",id,client,account,actor,json(template));
+        jdbc.update("INSERT INTO ads_template(id,client_id,account_id,created_by,product,schema) VALUES(?,?,?,?,?,?::jsonb)",id,client,account,actor,product.name(),json(template));
         return id;
     }
-    public UUID latestTemplate(UUID client, UUID account) {
-        return currentTemplate(client,account).map(Stored::id).orElseThrow(()->AdsFailure.invalid("template-required"));
+    public UUID latestTemplate(UUID client, UUID account, Product product) {
+        return currentTemplate(client,account,product).map(Stored::id).orElseThrow(()->AdsFailure.invalid("template-required"));
     }
     /** The template new batches take, with when it was uploaded. */
     public record Stored(UUID id, Template template, java.time.Instant uploadedAt) {}
-    public Optional<Stored> currentTemplate(UUID client, UUID account) {
-        return jdbc.query("SELECT id,schema,created_at FROM ads_template WHERE client_id=? AND account_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
-            (rs,n)->new Stored(rs.getObject(1,UUID.class),read(rs.getString(2),Template.class),instant(rs,"created_at")),client,account).stream().findFirst();
+    public Optional<Stored> currentTemplate(UUID client, UUID account, Product product) {
+        return jdbc.query("SELECT id,schema,created_at FROM ads_template WHERE client_id=? AND account_id=? AND product=? ORDER BY created_at DESC,id DESC LIMIT 1",
+            (rs,n)->new Stored(rs.getObject(1,UUID.class),read(rs.getString(2),Template.class),instant(rs,"created_at")),client,account,product.name()).stream().findFirst();
     }
     public Template template(UUID client, UUID account, UUID batch) {
         return jdbc.query("SELECT t.schema FROM ads_template t JOIN ads_batch b ON b.template_id=t.id AND b.client_id=t.client_id AND b.account_id=t.account_id "
@@ -56,16 +56,16 @@ public class AdsStore {
         jdbc.update("INSERT INTO ads_policy(client_id,account_id,policy) VALUES(?,?,?::jsonb) ON CONFLICT(client_id,account_id) DO UPDATE SET policy=EXCLUDED.policy",
             client,account,json(policy));
     }
-    public void replaceIndex(UUID client, UUID account, List<Indexed> entries) {
-        jdbc.update("DELETE FROM ads_entity_index WHERE client_id=? AND account_id=?",client,account);
+    public void replaceIndex(UUID client, UUID account, Product product, List<Indexed> entries) {
+        jdbc.update("DELETE FROM ads_entity_index WHERE client_id=? AND account_id=? AND product=?",client,account,product.name());
         for (var i:entries) {
-            jdbc.update("INSERT INTO ads_entity_index(client_id,account_id,identity,entity,negative,campaign,ad_group,keyword,match_type,sku,campaign_id,ad_group_id,entity_id,state) "
-                + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",client,account,indexKey(i),i.entity().name(),i.negative(),i.campaign(),i.adGroup(),i.keyword(),i.matchType(),i.sku(),
+            jdbc.update("INSERT INTO ads_entity_index(client_id,account_id,product,identity,entity,negative,campaign,ad_group,keyword,match_type,sku,campaign_id,ad_group_id,entity_id,state) "
+                + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",client,account,product.name(),indexKey(i),i.entity().name(),i.negative(),i.campaign(),i.adGroup(),i.keyword(),i.matchType(),i.sku(),
                 i.campaignId(),i.adGroupId(),i.entityId(),i.state());
         }
     }
-    public int indexSize(UUID client, UUID account) {
-        return jdbc.queryForObject("SELECT count(*) FROM ads_entity_index WHERE client_id=? AND account_id=?",Integer.class,client,account);
+    public int indexSize(UUID client, UUID account, Product product) {
+        return jdbc.queryForObject("SELECT count(*) FROM ads_entity_index WHERE client_id=? AND account_id=? AND product=?",Integer.class,client,account,product.name());
     }
     private static String indexKey(Indexed entry) {
         try {
@@ -73,13 +73,13 @@ public class AdsStore {
                 .digest(AdsSheets.identity(entry).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
-    public Map<String,Indexed> index(UUID client, UUID account) {
+    public Map<String,Indexed> index(UUID client, UUID account, Product product) {
         var result = new LinkedHashMap<String,Indexed>();
-        jdbc.query("SELECT * FROM ads_entity_index WHERE client_id=? AND account_id=?",(org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+        jdbc.query("SELECT * FROM ads_entity_index WHERE client_id=? AND account_id=? AND product=?",(org.springframework.jdbc.core.RowCallbackHandler) rs -> {
             var i = new Indexed(Entity.valueOf(rs.getString("entity")),rs.getBoolean("negative"),rs.getString("campaign"),rs.getString("ad_group"),rs.getString("keyword"),rs.getString("match_type"),
                 rs.getString("sku"),rs.getString("campaign_id"),rs.getString("ad_group_id"),rs.getString("entity_id"),rs.getString("state"));
             result.put(AdsSheets.identity(i),i);
-        },client,account);
+        },client,account,product.name());
         return result;
     }
     /** Replaces the suggested bids of the account: a new file is the whole truth, as the entity index is. */
@@ -105,8 +105,8 @@ public class AdsStore {
     }
     public UUID create(UUID client, UUID account, UUID actor, Draft draft) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO ads_batch(id,client_id,account_id,template_id,name,marketplace,status,created_by,bid_level) VALUES(?,?,?,?,?,?,'DRAFT',?,?)",
-            id,client,account,latestTemplate(client,account),draft.name(),draft.marketplace(),actor,draft.bidLevel()==null?null:draft.bidLevel().name());
+        jdbc.update("INSERT INTO ads_batch(id,client_id,account_id,template_id,product,name,marketplace,status,created_by,bid_level) VALUES(?,?,?,?,?,?,?,'DRAFT',?,?)",
+            id,client,account,latestTemplate(client,account,draft.product()),draft.product().name(),draft.name(),draft.marketplace(),actor,draft.bidLevel()==null?null:draft.bidLevel().name());
         writeRows(client,account,id,draft.rows());
         return id;
     }
@@ -128,16 +128,17 @@ public class AdsStore {
         int n = 0;
         for (Row r:rows) {
             jdbc.update("INSERT INTO " + table(r.entity()) + "(id,client_id,account_id,batch_id,position,operation,campaign,ad_group,sku,keyword,match_type,negative,bid,budget,"
-                + "start_date,end_date,targeting,bidding_strategy,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",r.id(),client,account,batch,n++,r.operation().name(),
+                + "start_date,end_date,targeting,bidding_strategy,state,extra) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",r.id(),client,account,batch,n++,r.operation().name(),
                 r.campaign(),r.adGroup(),r.sku(),r.keyword(),r.matchType(),r.negative(),r.bid(),r.budget(),r.startDate(),r.endDate(),
-                r.targeting()==null?null:r.targeting().name(),r.biddingStrategy(),r.state()==null?null:r.state().name());
+                r.targeting()==null?null:r.targeting().name(),r.biddingStrategy(),r.state()==null?null:r.state().name(),r.extra().isEmpty()?null:json(r.extra()));
         }
     }
     private static String table(Entity e) { return "ads_" + e.name().toLowerCase(Locale.ROOT); }
     public Batch batch(UUID client, UUID account, UUID id) {
         Batch b = jdbc.query("SELECT * FROM ads_batch WHERE client_id=? AND account_id=? AND id=?",(rs,n)->new Batch(id,account,rs.getString("name"),
             rs.getString("marketplace"),Status.valueOf(rs.getString("status")),rs.getLong("version"),List.of(),
-            rs.getString("bid_level")==null?null:BidLevel.valueOf(rs.getString("bid_level")),rs.getObject("created_by",UUID.class),rs.getObject("assigned_to",UUID.class)),
+            rs.getString("bid_level")==null?null:BidLevel.valueOf(rs.getString("bid_level")),rs.getObject("created_by",UUID.class),rs.getObject("assigned_to",UUID.class),
+            Product.valueOf(rs.getString("product"))),
             client,account,id).stream().findFirst().orElseThrow(AdsFailure::missing);
         record Positioned(int position, Row row) {}
         var rows = new ArrayList<Positioned>();
@@ -145,18 +146,19 @@ public class AdsStore {
             rows.addAll(jdbc.query("SELECT * FROM " + table(e) + " WHERE client_id=? AND account_id=? AND batch_id=?",(rs,n)->new Positioned(rs.getInt("position"),row(rs,e)),client,account,id));
         }
         rows.sort(Comparator.comparingInt(Positioned::position));
-        return new Batch(id,account,b.name(),b.marketplace(),b.status(),b.version(),rows.stream().map(Positioned::row).toList(),b.bidLevel(),b.createdBy(),b.assignedTo());
+        return new Batch(id,account,b.name(),b.marketplace(),b.status(),b.version(),rows.stream().map(Positioned::row).toList(),b.bidLevel(),b.createdBy(),b.assignedTo(),b.product());
     }
     /** Summaries without row reads, newest first, at most 200. {@code only} keeps the batches a person made or was given; null keeps all. */
     public List<Summary> list(UUID client, UUID account, UUID only) {
         String mine = only == null ? "" : " AND (b.created_by=? OR b.assigned_to=?)";
         var args = new ArrayList<Object>(List.of(client,account));
         if (only != null) { args.add(only); args.add(only); }
-        return jdbc.query("SELECT b.id,b.name,b.marketplace,b.status,b.version,b.created_at,b.created_by,b.assigned_to,c.email AS author,a.email AS assignee "
+        return jdbc.query("SELECT b.id,b.name,b.marketplace,b.status,b.version,b.created_at,b.created_by,b.assigned_to,b.product,c.email AS author,a.email AS assignee "
             + "FROM ads_batch b LEFT JOIN account c ON c.id=b.created_by LEFT JOIN account a ON a.id=b.assigned_to "
             + "WHERE b.client_id=? AND b.account_id=?" + mine + " ORDER BY b.created_at DESC,b.id DESC LIMIT 200",
             (rs,n)->new Summary(rs.getObject("id",UUID.class),rs.getString("name"),rs.getString("marketplace"),Status.valueOf(rs.getString("status")),rs.getLong("version"),
-                instant(rs,"created_at"),rs.getObject("created_by",UUID.class),rs.getObject("assigned_to",UUID.class),rs.getString("author"),rs.getString("assignee")),
+                instant(rs,"created_at"),rs.getObject("created_by",UUID.class),rs.getObject("assigned_to",UUID.class),rs.getString("author"),rs.getString("assignee"),
+                Product.valueOf(rs.getString("product"))),
             args.toArray());
     }
     private static java.time.Instant instant(ResultSet rs, String column) throws SQLException {
@@ -167,7 +169,12 @@ public class AdsStore {
         return new Row(rs.getObject("id",UUID.class),e,Operation.valueOf(rs.getString("operation")),rs.getString("campaign"),rs.getString("ad_group"),
             rs.getString("sku"),rs.getString("keyword"),rs.getString("match_type"),rs.getBoolean("negative"),rs.getBigDecimal("bid"),rs.getBigDecimal("budget"),
             rs.getObject("start_date",java.time.LocalDate.class),rs.getObject("end_date",java.time.LocalDate.class),targeting==null?null:Targeting.valueOf(targeting),
-            rs.getString("bidding_strategy"),state==null?null:State.valueOf(state));
+            rs.getString("bidding_strategy"),state==null?null:State.valueOf(state),extra(rs.getString("extra")));
+    }
+    private Map<String,String> extra(String value) {
+        if (value == null) { return Map.of(); }
+        try { return mapper.readValue(value,new TypeReference<>() {}); }
+        catch (java.io.IOException e) { throw new IllegalStateException("Ads stored data is invalid"); }
     }
     public void exported(UUID client, UUID account, Batch b, Map<String,Indexed> index, int campaigns, UUID actor) {
         jdbc.update("UPDATE ads_batch SET status='EXPORTED',version=version+1,export_index=?::jsonb WHERE client_id=? AND account_id=? AND id=? AND status='DRAFT'",

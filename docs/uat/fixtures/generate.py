@@ -54,3 +54,28 @@ for column, values in (("I", "Exact,Phrase,Broad"), ("N", "Synthetic Fixed")):
     sheet.add_data_validation(listed)
     listed.add(f"{column}2:{column}1000")
 ads.save(root / "ads-sp-template.xlsx")
+
+
+def ads_template(name, title, columns, lists):
+    """A synthetic layout of Sponsored Brands or Display (ADR-102): headers and values are invented, not the Ads console's."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = title
+    sheet.append(columns)
+    for column, values in lists.items():
+        letter = sheet.cell(1, columns.index(column) + 1).column_letter
+        listed = DataValidation(type="list", formula1=f'"{values}"', allow_blank=True)
+        sheet.add_data_validation(listed)
+        listed.add(f"{letter}2:{letter}1000")
+    book.save(root / name)
+
+
+SHARED = ["Product", "Entity", "Operation", "Campaign ID", "Ad Group ID", "Ad ID", "Campaign Name", "Ad Group Name", "SKU", "Bid",
+          "Budget Type", "Budget", "State", "Start Date", "End Date"]
+ads_template("ads-sb-template.xlsx", "Sponsored Brands", SHARED + [
+    "Keyword ID", "Product Targeting ID", "Keyword Text", "Match Type", "Targeting Expression", "Ad Format", "Landing Page URL",
+    "Brand Entity ID", "Brand Name", "Headline", "Logo Asset ID", "Custom Image Asset ID", "Video Asset ID"],
+    {"Match Type": "Exact,Phrase,Broad", "Budget Type": "Synthetic Daily", "Ad Format": "Synthetic Format"})
+ads_template("ads-sd-template.xlsx", "Sponsored Display", SHARED + [
+    "Targeting ID", "Targeting Expression", "Audience ID", "Tactic", "Cost Type", "Bid Optimization"],
+    {"Budget Type": "Synthetic Daily", "Tactic": "T00", "Cost Type": "cpx", "Bid Optimization": "Synthetic Goal"})
