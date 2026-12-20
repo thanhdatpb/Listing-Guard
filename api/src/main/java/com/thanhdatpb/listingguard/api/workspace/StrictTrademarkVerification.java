@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.State;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.TrademarkReason;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditWorker;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -99,15 +100,18 @@ public class StrictTrademarkVerification {
     private final JdbcTemplate jdbc;
     private final TrademarkCatalogRuntime catalog;
     private final ObjectProvider<AuditContexts> auditContexts;
+    private final ObjectProvider<AuditWorker> workers;
     private final WorkspaceListings listings;
     private final WorkspaceTemplates templates;
     private final ObjectMapper mapper;
 
     public StrictTrademarkVerification(JdbcTemplate jdbc, TrademarkCatalogRuntime catalog, ObjectProvider<AuditContexts> auditContexts,
+                                       ObjectProvider<AuditWorker> workers,
                                        WorkspaceListings listings, WorkspaceTemplates templates, ObjectMapper mapper) {
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.auditContexts = auditContexts;
+        this.workers = workers;
         this.listings = listings;
         this.templates = templates;
         this.mapper = mapper;
@@ -221,7 +225,9 @@ public class StrictTrademarkVerification {
         Map<UUID, Context> contexts = new HashMap<>();
         Map<UUID, String> keys = new HashMap<>();
         AuditContexts source = auditContexts.getIfAvailable();
-        String generation = auditAvailable && source != null ? generation() : null;
+        AuditWorker worker = workers.getIfAvailable();
+        boolean backgroundAvailable = auditAvailable && source != null && worker != null && worker.backgroundAvailable();
+        String generation = backgroundAvailable ? generation() : null;
         if (generation != null) {
             Map<UUID, Template> byTemplate = new HashMap<>();
             Map<Scope, AuditContexts.Context> byScope = new HashMap<>();
@@ -243,9 +249,9 @@ public class StrictTrademarkVerification {
                 }
             });
         }
-        Map<UUID, Evidence> evidence = auditAvailable ? evidence(clientId, rows.stream()
+        Map<UUID, Evidence> evidence = backgroundAvailable ? evidence(clientId, rows.stream()
                 .filter(row -> policies.containsKey(row.accountId())).map(Listing::id).toList()) : Map.of();
-        return new Batch(contexts, policies.keySet(), keys, evidence, auditAvailable && source != null);
+        return new Batch(contexts, policies.keySet(), keys, evidence, backgroundAvailable);
     }
 
     private Map<UUID, Evidence> evidence(UUID clientId, List<UUID> ids) {

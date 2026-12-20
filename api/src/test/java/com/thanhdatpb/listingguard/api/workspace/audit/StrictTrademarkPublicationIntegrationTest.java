@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
 
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService.Block;
@@ -20,17 +21,25 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
 
     @Autowired private ProjectService projectService;
     @Autowired private WorkspaceOverrides overrides;
     @Autowired private com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates templates;
+    @MockitoSpyBean private AuditWorker background;
+
+    @BeforeEach
+    void workerIsAvailableWhileTheTestDrainsItsQueue() {
+        doReturn(true).when(background).backgroundAvailable();
+    }
 
     private void policy(Set_ s, TrademarkVerification policy) {
         projectService.putSetting(actorOf(s.w().owner()), s.w().alpha().id(), ProjectSettings.TRADEMARK_VERIFICATION, policy.name());
@@ -82,8 +91,10 @@ class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
         var result = familyExports.export(actorOf(s.w().seller()), List.of(s.parent().id()), options(WorkspaceExports.Medium.CLIPBOARD), 2);
         assertThat(result.clipboard()).contains(s.parent().sku(), s.child(1).sku());
 
-        // Existing finding overrides remain possible after a complete audit.
-        jdbc.update("UPDATE workspace_listing_audit SET error_count = 1 WHERE listing_id = ?", s.parent().id());
+        // Hold the persisted verification evidence fixed and exercise the business severity decisions.
+        jdbc.update("UPDATE workspace_listing_audit SET warning_count = 1, state = 'WARNING' WHERE listing_id = ?", s.parent().id());
+        assertThat(verdict(fresh(s.parent())).mayGo()).isTrue();
+        jdbc.update("UPDATE workspace_listing_audit SET error_count = 1, state = 'ERROR' WHERE listing_id = ?", s.parent().id());
         assertThat(verdict(fresh(s.parent())).blocks()).contains(Block.ERROR);
         overrides.add(s.w().client(), s.parent().id(), s.w().owner().getId(), "fixture", fresh(s.parent()).contentHash(), "ERROR", "ERROR");
         assertThat(verdict(fresh(s.parent())).mayGo()).isTrue();
@@ -106,6 +117,63 @@ class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
         assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isZero();
         assertThatThrownBy(() -> familyExports.export(actor, roots, options, 2)).isInstanceOf(WorkspaceException.class);
         assertThat(statusesOf(s)).containsOnly("APPROVED");
+    }
+
+    @Test
+    void aCurrentPreviewCannotSurviveWithdrawnApproval() {
+        Set_ s = cleanSet(1);
+        policy(s, TrademarkVerification.REQUIRE_COMPLETE_CATALOG);
+        serve("strict-withdraw", "Unrelatedfictionalmark");
+        audit();
+        sent(s);
+        assertThat(approve(s.w().reviewer(), s).done()).isTrue();
+
+        var actor = actorOf(s.w().seller());
+        var roots = List.of(s.parent().id());
+        var options = options(WorkspaceExports.Medium.CLIPBOARD);
+        assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isEqualTo(2);
+        reviews.withdraw(actor, s.parent().id());
+        assertThat(verdict(s.parent()).mandatoryBlock()).isFalse();
+        assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isZero();
+        assertThatThrownBy(() -> familyExports.export(actor, roots, options, 2)).isInstanceOf(WorkspaceException.class);
+    }
+
+    @Test
+    void aCompletedAuditCannotAuthorizeAnExportWhileTheBackgroundWorkerIsUnavailable() {
+        Set_ s = cleanSet(1);
+        policy(s, TrademarkVerification.REQUIRE_COMPLETE_CATALOG);
+        serve("strict-worker", "Unrelatedfictionalmark");
+        audit();
+        assertThat(verdict(s.parent()).mayGo()).isTrue();
+
+        doReturn(false).when(background).backgroundAvailable();
+        assertThat(verdict(s.parent()).blocks()).contains(Block.TRADEMARK_SERVICE_UNAVAILABLE);
+        assertThat(verdict(s.parent()).mayGo()).isFalse();
+    }
+
+    @Test
+    void profileChangesHoldAReadyListingInANonReviewedProject() {
+        Set_ s = cleanSet(1);
+        projectStore.putSetting(s.w().client(), s.w().alpha().id(), ProjectSettings.REVIEW_REQUIRED_DEFINITION, "false", null);
+        policy(s, TrademarkVerification.REQUIRE_COMPLETE_CATALOG);
+
+        var actor = actorOf(s.w().seller());
+        var roots = List.of(s.parent().id());
+        var options = options(WorkspaceExports.Medium.CLIPBOARD);
+        assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isZero();
+        serve("strict-profile", "Unrelatedfictionalmark");
+        audit();
+        statuses.markReady(actor, s.family().stream().map(Listing::id).toList(), false, null);
+        assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isEqualTo(2);
+
+        profileService.setLevel(actorOf(s.w().lead()), s.w().alpha().id(), "listing-rules:AMAZON:title_length", "OFF", "Fixture policy");
+        nextRequest();
+        assertThat(verdict(s.parent()).mandatoryBlock()).isTrue();
+        assertThatThrownBy(() -> familyExports.export(actor, roots, options, 2)).isInstanceOf(WorkspaceException.class);
+
+        audit();
+        var result = familyExports.export(actor, roots, options, 2);
+        assertThat(result.clipboard()).contains(s.parent().sku(), s.child(1).sku());
     }
 
     @Test

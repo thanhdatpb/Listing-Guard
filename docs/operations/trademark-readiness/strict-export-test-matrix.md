@@ -11,10 +11,11 @@ Các ca PostgreSQL dùng catalog và listing tổng hợp. Kiểm thử chính s
 | Catalog đổi sau preview hoặc catalog trống | Từ chối xác nhận cũ. Kiểm lại trên bản hiện hành |
 | Nội dung, chữ in, ảnh, profile/template hoặc watchlist đổi | Bằng chứng cũ hết hiệu lực |
 | Chuyển policy sau khi duyệt và quyền ghi cài đặt | Chặn lần xuất tới khi có xác minh mới. Seller và người ngoài project không chỉnh được policy |
+| Thu hồi duyệt sau preview | Dừng xuất dù bằng chứng xác minh vẫn đủ |
 | Duyệt/gửi duyệt có yêu cầu mở chặn khi thiếu xác minh | Không chuyển trạng thái |
 | Dòng Amazon Custom xuất riêng | Phải kiểm phần chữ và payload Custom hiện hành |
 | Family có cả dòng đủ và không đủ | File chỉ chứa tập dòng đủ điều kiện theo xác nhận cuối |
 | Dòng gỡ hợp lệ | Giữ khâu xác nhận gỡ. Với family strict, dòng gỡ chỉ chứa khóa và operation |
-| Gate nghiệp vụ tắt hoặc audit service tắt | Yêu cầu xác minh strict vẫn giữ nguyên |
+| Gate nghiệp vụ tắt, audit service tắt hoặc worker nền dừng | Yêu cầu xác minh strict vẫn giữ nguyên. Worker nền dừng sẽ giữ dòng dù lượt audit trước đã hoàn tất |
 
 Các ca đặc tả hiện hành và các lớp hồi quy đã có giải thích các luồng sẵn sàng, duyệt lô, cập nhật ảnh, template và lịch sử. Chạy Maven verify để chạy backend, contract, frontend và các check cấu hình của repo. [Kiểm thử strict](../../../api/src/test/java/com/thanhdatpb/listingguard/api/workspace/audit/StrictTrademarkPublicationIntegrationTest.java)

@@ -122,4 +122,10 @@ public class AuditWorker implements SmartLifecycle {
     public boolean isRunning() {
         return running;
     }
+
+    /** Whether the background executor can take queued verification work. */
+    public boolean backgroundAvailable() {
+        ExecutorService pool = executor;
+        return running && pool != null && !pool.isShutdown();
+    }
 }
