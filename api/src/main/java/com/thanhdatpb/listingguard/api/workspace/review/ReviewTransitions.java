@@ -278,9 +278,9 @@ public class ReviewTransitions implements ReviewHooks {
             if (head.status() == ListingStatus.IN_REVIEW) {
                 endWaiting(actor, unit);
             }
-            boolean legacyReady = !stillRequired && head.status() == ListingStatus.APPROVED && !strictAccounts.computeIfAbsent(unit.accountId(), id -> {
-                verification.lockPolicies(actor.clientId(), List.of(id));
-                return verification.required(actor.clientId(), id);
+            boolean legacyReady = !stillRequired && head.status() == ListingStatus.APPROVED && !strictAccounts.computeIfAbsent(unit.accountId(), sellerAccountId -> {
+                verification.lockPolicies(actor.clientId(), List.of(sellerAccountId));
+                return verification.required(actor.clientId(), sellerAccountId);
             });
             move(actor, unit, legacyReady ? ListingStatus.READY_TO_EXPORT : ListingStatus.DRAFT, null);
         }
