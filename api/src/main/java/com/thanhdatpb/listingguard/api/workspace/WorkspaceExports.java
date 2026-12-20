@@ -406,6 +406,7 @@ public class WorkspaceExports {
                     continue;
                 }
                 String key = operationKey(template);
+                List<String> deleteColumns = null;
                 for (Listing l : entry.getValue()) {
                     String action = request.family().actions().get(l.id());
                     if (action == null || action.isBlank()) {
@@ -421,12 +422,24 @@ public class WorkspaceExports {
                     if (verdicts.get(l.id()).requiresTrademarkVerification() && safeTakedown(request, l.id())) {
                         String skuKey = template.mapping().targets().entrySet().stream().filter(e -> "sku".equals(e.getValue()))
                                 .map(Map.Entry::getKey).findFirst().orElse(null);
-                        if (skuKey == null || !targets.isDeleteValue(action)) {
-                            problems.add("remove.novalue");
-                            continue;
+                        if (skuKey == null) {
+                            problems.add("remove.nosku");
+                            break;
+                        }
+                        if (deleteColumns == null) {
+                            try {
+                                deleteColumns = templates.fileBytes(clientId, template.id())
+                                        .map(file -> deleteRequired(template, definition(file, template), skuKey, key)).orElse(List.of());
+                            } catch (SheetRejected e) {
+                                problems.add("remove.definition");
+                                break;
+                            }
                         }
                         plan.keep.remove(l.id());
                         data = new LinkedHashMap<>();
+                        for (String column : deleteColumns) {
+                            data.put(column, l.data().get(column));
+                        }
                         data.put(skuKey, l.sku());
                     } else {
                         data = new LinkedHashMap<>(l.data());
@@ -880,11 +893,15 @@ public class WorkspaceExports {
         if (value == null) {
             throw new WorkspaceException("remove.novalue");
         }
+        List<String> required = deleteRequired(template, report, skuKey, operationKey);
+        return new Removal(account, template, inFileOrder(allowed), found.size() - allowed.size(), skuKey, operationKey, value, required);
+    }
+
+    private static List<String> deleteRequired(Template template, TemplateRequirements.Report report, String skuKey, String operationKey) {
         Set<Integer> requiredColumns = new HashSet<>();
         report.requirements().stream().filter(r -> requiredForDelete(r.raw())).forEach(r -> requiredColumns.add(r.column()));
-        List<String> required = template.columns().stream().filter(c -> requiredColumns.contains(c.index())).map(TemplateColumn::key)
+        return template.columns().stream().filter(c -> requiredColumns.contains(c.index())).map(TemplateColumn::key)
                 .filter(key -> !key.equals(skuKey) && !key.equals(operationKey)).toList();
-        return new Removal(account, template, inFileOrder(allowed), found.size() - allowed.size(), skuKey, operationKey, value, required);
     }
 
     /** What the Data Definitions and the list validations of a template say. */
