@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingAnswer, ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingOperated, ListingOperationBody, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate } from '../../api/client';
@@ -17,6 +17,8 @@ import { neighbours } from './neighbours';
 import { Columns, Delete, Operations, Owner, Status, Stop } from './tools';
 import type { Move } from './tools';
 import './listing.css';
+
+const DesignPanel = lazy(() => import('../design/panel'));
 
 type Span = { start: number; end: number; severity: string };
 type Spans = Record<string, Record<string, Span[]>>;
@@ -522,6 +524,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
           onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}
       </section>;
     })}
+    <Suspense fallback={null}><DesignPanel key={page.id} id={page.id} csrf={csrf} t={t} stamp={view.dataUpdatedAt}
+      onChanged={() => { void refresh(); }} /></Suspense>
     <ReviewPanelView id={page.id} csrf={csrf} t={t} onChanged={() => { void refresh(); }} />
       {canEdit && <p className="files-note editor-keys">{t('app.listing.edit.keys')}</p>}
     </aside>
