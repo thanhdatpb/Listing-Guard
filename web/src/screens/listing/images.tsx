@@ -14,6 +14,28 @@ import { EditorHead } from './head';
 
 type Envelope<T> = { data: T };
 
+/** What was read from the text on one picture, and what the check of the listing found in it. */
+function PictureText({ t, text, number, busy, again }: {
+  t: Translate; text: NonNullable<ListingImages['items'][number]['text']>; number: number; busy: boolean; again: () => void;
+}) {
+  return <div className="image-text">
+    <p><strong>{t('app.images.text.title')}</strong></p>
+    <p className={text.status === 'DONE' || text.status === 'EMPTY' ? 'files-note' : 'files-warn'}>{text.statusLabel}</p>
+    {text.lines.length > 0 && <>
+      <p className="files-note">{t('app.images.text.caveat')}</p>
+      <ul className="image-text-lines">{text.lines.map((line, at) => <li key={at}>{line.text}
+        {line.unsure && <span className="files-note"> ({t('app.images.text.unsure')})</span>}</li>)}</ul>
+      {!text.checked ? <p className="files-note">{t('app.images.text.checking')}</p>
+        : text.findings.length === 0 ? <p className="files-note">{t('app.images.text.nofindings')}</p>
+          : <ul className="listing-rules">{text.findings.map((finding, at) => <li key={at} className="listing-rule" data-severity={finding.severity}>
+            <span className="listing-chip" data-severity={finding.severity}>{finding.level}</span> <span>{finding.message}</span>
+            {finding.mark && <> <q>{finding.mark}</q></>} <span className="files-note">{finding.source}</span></li>)}</ul>}
+    </>}
+    {text.canReread && <button type="button" className="btn btn-small" disabled={busy} aria-label={fill(t('app.images.text.reread.aria'), number)} onClick={again}>
+      {t('app.images.text.reread')}</button>}
+  </div>;
+}
+
 /**
  * "Ảnh" of a listing: the mockups and designs kept with it, adding one and removing one. The picture is read by the server, which judges it by what it
  * contains and not by its name; the limits it says are the ones it applies. Nothing is kept in the browser.
@@ -31,6 +53,8 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     queryFn: ({ signal }) => get<ListingImages>(base, signal),
     refetchOnWindowFocus: false,
     retry: false,
+    // while a picture is still to be read or checked, ask again for about two minutes
+    refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000 : false,
   });
   // the head of the editor and what the checks found: the same answer the content tab reads
   const listing = useQuery({
@@ -69,6 +93,20 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
       await answered(answer);
     },
     onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+  });
+
+  const reread = useMutation({
+    mutationFn: (asset: string) => post<ListingImageAnswer>(base + '/' + encodeURIComponent(asset) + '/read', {}, csrf),
+    onSuccess: async answer => {
+      await answered(answer);
+      // the check of the listing reads the new text too
+      await client.invalidateQueries({ queryKey: ['listing', id] });
+    },
+    onError: error => setSaid({
+      text: t(error instanceof ApiError && error.status === 503 ? 'app.images.text.busy'
+        : error instanceof ApiError && error.status === 429 ? 'app.images.text.limited' : 'app.images.failed'),
+      error: true,
+    }),
   });
 
   const back = <Link to={'/listings/' + id}>{t('app.images.back')}</Link>;
@@ -124,6 +162,7 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
           {page.aiDeclaration && <label>{t('app.images.ai.label')} <select className={field} value={answer(item.containsAiPerson)} disabled={!page.canEdit || declare.isPending}
             onChange={event => declare.mutate({ asset: item.id, value: event.target.value === '' ? null : event.target.value === 'true' })}>{choices}</select></label>}
           {item.aiFinding && <p><span className="listing-chip" data-severity={item.aiFinding.level}>{item.aiFinding.levelLabel}</span> {item.aiFinding.message}</p>}
+          {item.text && <PictureText t={t} text={item.text} number={index + 1} busy={reread.isPending} again={() => { setSaid(null); reread.mutate(item.id); }} />}
           {page.canEdit && (removing === item.id ? <div className="files-actions">
             <button type="button" className="btn btn-small btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>{t('app.images.delete.confirm')}</button>
             <button type="button" className="btn btn-small" onClick={() => setRemoving('')}>{t('app.images.delete.cancel')}</button></div>

@@ -62,8 +62,8 @@ function Cell({ row, shown, column, index, spans, edit }: {
   </td>;
 }
 
-function Findings({ findings, columns, goTo, draft, t }: {
-  findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void; draft: boolean; t: Translate;
+function Findings({ id, findings, columns, goTo, draft, t }: {
+  id: string; findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void; draft: boolean; t: Translate;
 }) {
   const label = (key: string | null | undefined) => columns.find(column => column.key === key)?.label;
   return <div className="listing-findings">
@@ -82,6 +82,7 @@ function Findings({ findings, columns, goTo, draft, t }: {
         {finding.mark && <> <q>{finding.mark}</q></>}
         {finding.suggestion && <span className="listing-suggestion">{fill(t('app.listing.findings.suggestion'), finding.suggestion)}</span>}
         <span className="files-note" title={finding.rule}> {finding.source}</span>
+        {finding.image && <> <Link className="listing-link" to={'/listings/' + id + '/images'}>{t('app.listing.findings.image')}</Link></>}
         {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '', finding.start ?? null, finding.end ?? null)}>
           {fill(t('app.listing.findings.goto'), label(group.column) ?? group.column)}</button></>}
       </li>)}</ul>
@@ -486,7 +487,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         <h2>{fill(t('app.listing.findings.title'), row.sku)}</h2>
         {!entry.draft && result.isLoading && <Skeleton label={t('app.web.loading')} />}
         {!entry.draft && result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
-        {entry.data && <Findings findings={entry.data} columns={page.columns} draft={entry.draft} t={t}
+        {entry.data && <Findings id={id} findings={entry.data} columns={page.columns} draft={entry.draft} t={t}
           goTo={(column, start, end) => goTo(rowId, column, start, end)} />}
         {!entry.draft && entry.data?.newRisk && <p className="files-warn">{t('app.listing.findings.new')} {row.editable && <button type="button" className={button} disabled={acknowledge.isPending}
           onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}

@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/images/{assetId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readListingImageText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/images/{assetId}/delete": {
         parameters: {
             query?: never;
@@ -3098,6 +3114,7 @@ export interface components {
             /** Format: int32 */
             end: number;
             merged: boolean;
+            image: string | null;
         };
         ListingFindingGroup: {
             field: string;
@@ -4952,12 +4969,32 @@ export interface components {
             kilobytes: number;
             containsAiPerson: boolean | null;
             aiFinding: components["schemas"]["ListingImageAiFinding"];
+            text: components["schemas"]["ListingImageText"];
         };
         ListingImageAiFinding: {
             reason: string;
             level: string;
             levelLabel: string;
             message: string;
+        };
+        ListingImageLine: {
+            text: string;
+            unsure: boolean;
+        };
+        ListingImageText: {
+            status: string;
+            statusLabel: string;
+            canReread: boolean;
+            lines: components["schemas"]["ListingImageLine"][];
+            checked: boolean;
+            findings: components["schemas"]["ListingImageTextFinding"][];
+        };
+        ListingImageTextFinding: {
+            severity: string;
+            level: string;
+            message: string;
+            source: string;
+            mark: string | null;
         };
         ListingImages: {
             id: string;
@@ -4971,6 +5008,7 @@ export interface components {
             /** Format: int64 */
             maxMegapixels: number;
             aiDeclaration: boolean;
+            pending: boolean;
             items: components["schemas"]["ListingImage"][];
         };
         AppResponseListingHistory: {
@@ -6700,6 +6738,29 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    readListingImageText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

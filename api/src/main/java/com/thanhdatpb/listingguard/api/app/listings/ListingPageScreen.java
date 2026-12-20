@@ -357,7 +357,7 @@ public class ListingPageScreen {
             List<Finding> items = group.entries().stream().map(entry -> {
                 FindingsPanel.Item item = entry.primary();
                 return new Finding(item.severity(), item.levelLabel(), item.message(), item.suggestion(), item.mark(), item.sourceLabel(), item.ruleId(),
-                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged());
+                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged(), item.image());
             }).toList();
             groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
         }

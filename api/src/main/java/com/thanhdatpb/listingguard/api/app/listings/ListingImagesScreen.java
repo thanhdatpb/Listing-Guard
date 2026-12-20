@@ -6,13 +6,19 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Image;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ImageAiFinding;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ImageAnswer;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ImageText;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadFinding;
+import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadLine;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetProperties;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
+import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Asset;
@@ -20,8 +26,10 @@ import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.AssetExcep
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Content;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Kind;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -47,9 +55,14 @@ public class ListingImagesScreen {
     private final ConsoleMessages messages;
     private final AiDisclosure disclosure;
     private final ObjectProvider<ImageTextReader> reader;
+    private final ObjectProvider<AuditStore> audits;
+    private final ObjectProvider<WorkspaceAuditViews> auditViews;
 
     ListingImagesScreen(ListingPageScreen pages, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties, WorkspaceAccess access,
-                        ConsoleMessages messages, AiDisclosure disclosure, ObjectProvider<ImageTextReader> reader) {
+                        ConsoleMessages messages, AiDisclosure disclosure, ObjectProvider<ImageTextReader> reader, ObjectProvider<AuditStore> audits,
+                        ObjectProvider<WorkspaceAuditViews> auditViews) {
+        this.audits = audits;
+        this.auditViews = auditViews;
         this.reader = reader;
         this.disclosure = disclosure;
         this.pages = pages;
@@ -98,10 +111,33 @@ public class ListingImagesScreen {
         boolean edit = canEdit(actor, listing);
         // the disclosure is a rule of Amazon US: other marketplaces are neither asked nor judged
         boolean amazon = found.get().account().marketplace().name().equals("AMAZON");
-        return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon,
+        Map<UUID, ImageText> texts = texts(service, actor, listing, edit);
+        // the screen asks again while a picture is still to be read or its text still to be checked
+        boolean pending = texts.values().stream().anyMatch(text -> text.status().equals("UNREAD") || !text.checked());
+        return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon, pending,
                 kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
                         asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
-                        amazon ? aiFinding(asset) : null)).toList()));
+                        amazon ? aiFinding(asset) : null, texts.get(asset.id()))).toList()));
+    }
+
+    private Map<UUID, ImageText> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {
+        AuditStore store = audits.getIfAvailable();
+        WorkspaceAuditViews views = auditViews.getIfAvailable();
+        Optional<AuditStore.AuditAndFindings> audit = store == null || views == null ? Optional.empty() : store.auditAndFindings(actor.clientId(), listing.id());
+        boolean checked = audit.isPresent() && !audit.get().audit().picturesChanged();
+        boolean on = reader.getIfAvailable() != null;
+        Map<UUID, ImageText> texts = new HashMap<>();
+        for (ListingAssets.Reading reading : service.readings(actor, listing)) {
+            String status = reading.status() != null ? reading.status() : on ? "UNREAD" : "OFF";
+            List<ReadFinding> findings = !checked ? List.of() : audit.get().findings().stream()
+                    .filter(f -> reading.assetId().equals(f.assetId()) && !ListingAuditor.PICTURE_PACK.equals(f.pack()))
+                    .map(views::pictureLine)
+                    .map(line -> new ReadFinding(line.severity(), line.level(), line.message(), line.source(), line.mark())).toList();
+            texts.put(reading.assetId(), new ImageText(status, messages.get("workspace.image.status." + status.toLowerCase(Locale.ROOT)), edit && on,
+                    com.thanhdatpb.listingguard.image.ocr.ImageText.lines(reading.text()).stream().map(line -> new ReadLine(line.text(), line.unsure())).toList(),
+                    checked, findings));
+        }
+        return texts;
     }
 
     private ImageAiFinding aiFinding(Asset asset) {

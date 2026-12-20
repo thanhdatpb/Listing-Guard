@@ -26,13 +26,21 @@ public record FindingsPanel(boolean draft, boolean stale, String checkedAt, Stat
     /** One finding. {@code target} is the address of its feedback widget, null when there is none (a draft, or a result of text that has since changed). */
     public record Item(int number, String level, String severity, String levelLabel, String fieldLabel, String message, String suggestion, String mark,
                        String sourceLabel, String ruleId, String ruleSource, String levelNote, boolean fresh, String serial, String tsdrUrl,
-                       FeedbackTarget target, String evidence) {
+                       FeedbackTarget target, String evidence, String image) {
+
+        /** A finding of the listing's own content: of no picture. */
+        public Item(int number, String level, String severity, String levelLabel, String fieldLabel, String message, String suggestion, String mark,
+                    String sourceLabel, String ruleId, String ruleSource, String levelNote, boolean fresh, String serial, String tsdrUrl, FeedbackTarget target,
+                    String evidence) {
+            this(number, level, severity, levelLabel, fieldLabel, message, suggestion, mark, sourceLabel, ruleId, ruleSource, levelNote, fresh, serial, tsdrUrl,
+                    target, evidence, null);
+        }
 
         /** A finding without the address of its evidence (ADR-073): the work queue is off, or the finding is not stored. */
         public Item(int number, String level, String severity, String levelLabel, String fieldLabel, String message, String suggestion, String mark,
                     String sourceLabel, String ruleId, String ruleSource, String levelNote, boolean fresh, String serial, String tsdrUrl, FeedbackTarget target) {
             this(number, level, severity, levelLabel, fieldLabel, message, suggestion, mark, sourceLabel, ruleId, ruleSource, levelNote, fresh, serial, tsdrUrl,
-                    target, null);
+                    target, null, null);
         }
     }
 

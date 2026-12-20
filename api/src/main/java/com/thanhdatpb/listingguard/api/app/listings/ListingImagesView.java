@@ -18,13 +18,32 @@ public final class ListingImagesView {
      */
     @Schema(name = "ListingImages")
     public record Images(String id, String sku, boolean canEdit, boolean canAdd, int max, long maxMegabytes, long maxMegapixels, boolean aiDeclaration,
-                         List<Image> items) {
+                         boolean pending, List<Image> items) {
     }
 
     /** A picture: its kind ({@code MOCKUP} or {@code DESIGN}) and the word for it, the type found in its bytes, its size in pixels and in kilobytes. */
     @Schema(name = "ListingImage")
     public record Image(String id, String kind, String kindLabel, String mime, int width, int height, long kilobytes,
-                        @Schema(nullable = true) Boolean containsAiPerson, @Schema(nullable = true) ImageAiFinding aiFinding) {
+                        @Schema(nullable = true) Boolean containsAiPerson, @Schema(nullable = true) ImageAiFinding aiFinding,
+                        @Schema(nullable = true) ImageText text) {
+    }
+
+    /**
+     * What was read from the text on a picture (ADR-104). {@code status} is DONE, EMPTY, INCOMPLETE, FAILED, UNREAD or OFF (unread, and reading is not
+     * turned on) and {@code statusLabel} says it. {@code checked} is false until the listing's audit has seen this reading: {@code findings} is empty then.
+     */
+    @Schema(name = "ListingImageText")
+    public record ImageText(String status, String statusLabel, boolean canReread, List<ReadLine> lines, boolean checked, List<ReadFinding> findings) {
+    }
+
+    /** A line of the text read; {@code unsure} when the reader had little confidence in it. */
+    @Schema(name = "ListingImageLine")
+    public record ReadLine(String text, boolean unsure) {
+    }
+
+    /** A mark found in the text of a picture. */
+    @Schema(name = "ListingImageTextFinding")
+    public record ReadFinding(String severity, String level, String message, String source, @Schema(nullable = true) String mark) {
     }
 
     /** What the AI-person disclosure says about a picture: {@code level} is ERROR or WARNING, {@code reason} a stable code. */

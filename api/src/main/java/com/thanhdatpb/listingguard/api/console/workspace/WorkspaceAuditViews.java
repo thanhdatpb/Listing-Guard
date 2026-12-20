@@ -218,7 +218,7 @@ public class WorkspaceAuditViews {
     /** A finding the test of unsaved text found, in the shape of a stored one (no id; the position is its place in the test's list). */
     public static StoredFinding stored(int position, com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding f) {
         return new StoredFinding(0, position, f.pack(), f.ruleId(), f.level(), f.source(), f.field(), f.spanStart(), f.spanEnd(), f.mark(), f.serial(),
-                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew());
+                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew(), f.assetId());
     }
 
     /**
@@ -263,7 +263,8 @@ public class WorkspaceAuditViews {
                     items.add(new FindingsPanel.Item(++number, f.level().name().toLowerCase(Locale.ROOT), WorkspaceHighlights.severity(f.level().code()),
                             messages.get("reaudit.level." + f.level().code()), path.isEmpty() ? "" : fieldLabel(f), text(f), f.suggestion(), f.mark(),
                             sourceLabel(f), f.ruleId(), described[0], described[1],
-                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target, addressable ? evidenceHref(listing.id(), f, inputHash) : null));
+                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target, addressable ? evidenceHref(listing.id(), f, inputHash) : null,
+                            f.assetId() == null ? null : f.assetId().toString()));
                 }
                 StoredFinding head = findings.get(indexes.get(0));
                 boolean place = !stale && binding != null && !binding.whole() && head.hasSpan() && FindingsPanel.marks(head);
@@ -292,6 +293,15 @@ public class WorkspaceAuditViews {
         TemplateFinding t = facts.get();
         // the message of each rule is the key "workspace.tpl.finding." and its id; the column and the word of the file are its arguments
         return messages.get("workspace.tpl.finding." + t.rule(), t.column(), t.raw() == null ? "—" : t.raw());
+    }
+
+    /** One mark found in the text of a picture, in the words of the request. */
+    public record PictureLine(String severity, String level, String message, String source, String mark) {
+    }
+
+    public PictureLine pictureLine(StoredFinding f) {
+        return new PictureLine(WorkspaceHighlights.severity(f.level().code()), messages.get("reaudit.level." + f.level().code()), text(f), sourceLabel(f),
+                f.mark());
     }
 
     /** Where a finding comes from: the text on a picture says so, whatever found it there (ADR-104). */
