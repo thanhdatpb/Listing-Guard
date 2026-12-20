@@ -2,7 +2,6 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
@@ -13,8 +12,6 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Asset;
-import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
-import com.thanhdatpb.listingguard.api.workspace.project.ProjectStore;
 import com.thanhdatpb.listingguard.image.ocr.OcrReader;
 import com.thanhdatpb.listingguard.image.sidecar.SidecarState;
 import java.awt.Color;
@@ -27,11 +24,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /** ADR-104: the job reads a picture, the mark in it is a finding of the audit and holds the listing back. The reader is a fake; every mark is made up. */
 @TestPropertySource(properties = {"listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
-        "listing-guard.workspace.image-text.auto-start=false", "listing-guard.workspace.projects.enabled=true"})
+        "listing-guard.workspace.image-text.auto-start=false"})
 class ImageTextGateIntegrationTest extends AuditIntegrationBase {
 
     private static final String FOLDER = ImageTextFixtures.folder();
@@ -49,12 +45,8 @@ class ImageTextGateIntegrationTest extends AuditIntegrationBase {
     ListingStatusService statusService;
     @Autowired
     WorkspaceAccess access;
-    @Autowired
-    ProjectStore projects;
     @MockitoBean
     OcrReader ocr;
-    @MockitoSpyBean
-    AuditWorker background;
 
     @BeforeEach
     void aReadySidecar() {
@@ -136,30 +128,5 @@ class ImageTextGateIntegrationTest extends AuditIntegrationBase {
         assertThat(pictureFindings(listing)).singleElement().satisfies(f -> assertThat((String) f.get("mark")).isEqualToIgnoringCase("quorra vale"));
         jdbc.update("UPDATE workspace_listing_audit SET readings_hash = NULL WHERE listing_id = ?", listing.id());
         assertThat(verdict(team, listing).blocks()).containsExactly(ListingStatusService.Block.UNCHECKED);
-    }
-
-    @Test
-    void strictListingNeedsAnotherCompleteAuditAfterAnImageIsAdded() {
-        doReturn(true).when(background).backgroundAvailable();
-        Team team = team();
-        var clientId = team.client().getId();
-        var project = projects.createProject(clientId, "Strict pictures", "PICTURES", null);
-        Listing listing = aListing(team, "IT-STRICT");
-        jdbc.update("UPDATE workspace_account SET project_id = ? WHERE client_id = ? AND id = ?", project.id(), clientId, listing.accountId());
-        projects.putSetting(clientId, project.id(), ProjectSettings.find(ProjectSettings.TRADEMARK_VERIFICATION).orElseThrow(),
-                ProjectSettings.TrademarkVerification.REQUIRE_COMPLETE_CATALOG.name(), team.adminAccount().getId());
-        serve("strict-picture", "Unrelatedfictionalmark");
-        audit();
-        assertThat(verdict(team, listing).mayGo()).isTrue();
-
-        assets.add(admin(team), listing.id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(Color.GREEN));
-        assertThat(verdict(team, listing).mandatoryBlock()).isTrue();
-        audit();
-        assertThat(verdict(team, listing).blocks()).contains(ListingStatusService.Block.TRADEMARK_UNVERIFIED);
-
-        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("PLAIN FIXTURE TEXT"));
-        readAll();
-        audit();
-        assertThat(verdict(team, listing).mayGo()).isTrue();
     }
 }

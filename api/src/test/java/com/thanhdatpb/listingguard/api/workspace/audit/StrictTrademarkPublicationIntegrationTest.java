@@ -2,7 +2,9 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
 
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService.Block;
@@ -10,6 +12,8 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceOverrides;
+import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.TrademarkReason;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyExports;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
@@ -17,6 +21,9 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectService;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings.TrademarkVerification;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewService.SubmitResult;
+import com.thanhdatpb.listingguard.image.ocr.OcrReader;
+import com.thanhdatpb.listingguard.image.sidecar.SidecarState;
+import java.awt.Color;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -27,14 +34,30 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+@TestPropertySource(properties = {"listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
+        "listing-guard.workspace.image-text.auto-start=false"})
 class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
+
+    private static final String PICTURES = ImageTextFixtures.folder();
+
+    @DynamicPropertySource
+    static void picturesDirectory(DynamicPropertyRegistry registry) {
+        registry.add("listing-guard.workspace.assets.directory", () -> PICTURES);
+    }
 
     @Autowired private ProjectService projectService;
     @Autowired private WorkspaceOverrides overrides;
     @Autowired private com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates templates;
+    @Autowired private ListingAssets assets;
+    @Autowired private ImageTextReader imageReader;
     @MockitoSpyBean private AuditWorker background;
+    @MockitoBean private OcrReader ocr;
 
     @BeforeEach
     void workerIsAvailableWhileTheTestDrainsItsQueue() {
@@ -235,6 +258,28 @@ class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
 
         jdbc.update("UPDATE workspace_listing SET content_hash = ? WHERE id = ?", "b".repeat(64), s.parent().id());
         assertThat(verdict(s.parent()).mandatoryBlock()).isTrue();
+    }
+
+    @Test
+    void addingAPictureRequiresAnotherCompleteAuditIncludingOcr() {
+        Set_ s = cleanSet(1);
+        policy(s, TrademarkVerification.REQUIRE_COMPLETE_CATALOG);
+        serve("strict-picture", "Unrelatedfictionalmark");
+        audit();
+        assertThat(verdict(s.child(1)).mayGo()).isTrue();
+
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        assets.add(actorOf(s.w().owner()), s.child(1).id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(Color.GREEN));
+        assertThat(verdict(s.child(1)).mandatoryBlock()).isTrue();
+        audit();
+        assertThat(verdict(s.child(1)).blocks()).contains(Block.TRADEMARK_UNVERIFIED);
+
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("PLAIN FIXTURE TEXT"));
+        for (int i = 0; i < 100 && imageReader.readNext(); i++) {
+            // Drain queued images, including any remaining shared PostgreSQL fixtures.
+        }
+        audit();
+        assertThat(verdict(s.child(1)).mayGo()).isTrue();
     }
 
     @Test
