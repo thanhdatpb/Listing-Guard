@@ -233,7 +233,10 @@ class WorkspaceRulesTest {
         // V99 (ADR-102) creates the targets of the ads (with client_id) and adds columns; its two drops replace the key of the entity index and its list of kinds
         String products = Files.readString(Path.of("src/main/resources/db/migration/V99__ads_sb_sd.sql"), StandardCharsets.UTF_8);
         assertThat(products).doesNotContain("DROP TABLE").doesNotContain("DROP COLUMN").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n" + hints + "\n" + tracking + "\n" + products;
+        // V104 (ADR-107) creates the statement and the confirmations of a printed design (workspace_*, each with client_id); it changes no table
+        String design = Files.readString(Path.of("src/main/resources/db/migration/V104__workspace_design_review.sql"), StandardCharsets.UTF_8);
+        assertThat(design).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n" + hints + "\n" + tracking + "\n" + products + "\n" + design;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

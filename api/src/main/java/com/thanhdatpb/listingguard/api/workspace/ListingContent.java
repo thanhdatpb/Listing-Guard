@@ -52,6 +52,22 @@ public class ListingContent {
     }
 
     /**
+     * Whether a version of the history is the content with hash {@code wanted}. The history keeps no role, so it is when it hashes to it with the row's
+     * role now, or with another.
+     */
+    public static boolean matches(WorkspaceListings.Past past, ListingRole now, String wanted) {
+        if (hash(past.data(), now, past.designText()).equals(wanted)) {
+            return true;
+        }
+        for (ListingRole role : ListingRole.values()) {
+            if (role != now && hash(past.data(), role, past.designText()).equals(wanted)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The text printed on the product as it is stored: line breaks as {@code \n}, stripped, null when blank.
      *
      * @throws WorkspaceException {@code design_text.too_long} over {@value #DESIGN_TEXT_MAX} characters

@@ -12,13 +12,16 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.State;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.TrademarkReason;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditWorker;
+import com.thanhdatpb.listingguard.api.workspace.design.DesignReviews;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
@@ -39,10 +42,27 @@ public class StrictTrademarkVerification {
     public record AuditInput(boolean required, Context context) {}
 
     record Batch(Map<UUID, Context> contexts, Collection<UUID> requiredAccounts,
-                        Map<UUID, String> expectedKeys, Map<UUID, Evidence> evidence, boolean auditAvailable) {
+                        Map<UUID, String> expectedKeys, Map<UUID, Evidence> evidence, boolean auditAvailable,
+                        Collection<UUID> designAccounts, Map<UUID, DesignReviews.Design> designs) {
 
         static Batch legacy() {
-            return new Batch(Map.of(), List.of(), Map.of(), Map.of(), false);
+            return new Batch(Map.of(), List.of(), Map.of(), Map.of(), false, List.of(), Map.of());
+        }
+
+        /** What the project's policy on the printed design holds against the listing (ADR-107), or null. */
+        Block design(Listing listing) {
+            if (!designAccounts.contains(listing.accountId())) {
+                return null;
+            }
+            DesignReviews.Design design = designs.get(listing.id());
+            if (design == null || !design.stated()) {
+                return Block.DESIGN_TEXT_MISSING;
+            }
+            return switch (design.state()) {
+                case CONFIRMED -> null;
+                case CHANGED -> Block.DESIGN_CHANGED;
+                case NOT_REVIEWED -> Block.DESIGN_UNCONFIRMED;
+            };
         }
 
         boolean required(UUID accountId) {
@@ -104,10 +124,12 @@ public class StrictTrademarkVerification {
     private final WorkspaceListings listings;
     private final WorkspaceTemplates templates;
     private final ObjectMapper mapper;
+    private final DesignReviews designReviews;
 
     public StrictTrademarkVerification(JdbcTemplate jdbc, TrademarkCatalogRuntime catalog, ObjectProvider<AuditContexts> auditContexts,
                                        ObjectProvider<AuditWorker> workers,
-                                       WorkspaceListings listings, WorkspaceTemplates templates, ObjectMapper mapper) {
+                                       WorkspaceListings listings, WorkspaceTemplates templates, ObjectMapper mapper, DesignReviews designReviews) {
+        this.designReviews = designReviews;
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.auditContexts = auditContexts;
@@ -144,7 +166,7 @@ public class StrictTrademarkVerification {
 
     /** Hold the listing rows while a strict export renders. Image/OCR changes update those same rows. */
     public void lockExportRows(UUID clientId, UUID accountId, Collection<UUID> ids) {
-        if (ids.isEmpty() || policies(clientId, List.of(accountId)).isEmpty()) {
+        if (ids.isEmpty() || publicationPolicies(clientId, List.of(accountId)).isEmpty()) {
             return;
         }
         jdbc.query("""
@@ -163,25 +185,45 @@ public class StrictTrademarkVerification {
     }
 
     private Map<UUID, Policy> policies(UUID clientId, Collection<UUID> accounts) {
-        if (accounts.isEmpty()) {
-            return Map.of();
+        return publicationPolicies(clientId, accounts).trademark();
+    }
+
+    /** The accounts whose project asks for something before publication: the complete trademark check, or a human look at the design. */
+    private record Publication(Map<UUID, Policy> trademark, Set<UUID> design) {
+        boolean isEmpty() {
+            return trademark.isEmpty() && design.isEmpty();
         }
-        Map<UUID, Policy> result = new HashMap<>();
+    }
+
+    private Publication publicationPolicies(UUID clientId, Collection<UUID> accounts) {
+        Map<UUID, Policy> trademark = new HashMap<>();
+        Set<UUID> design = new HashSet<>();
+        if (accounts.isEmpty()) {
+            return new Publication(trademark, design);
+        }
         jdbc.query("""
-                SELECT a.id, a.project_id, a.marketplace, s.updated_at
+                SELECT a.id, a.project_id, a.marketplace, s.updated_at, s.setting_key
                 FROM workspace_account a JOIN workspace_project_setting s
                   ON s.client_id = a.client_id AND s.project_id = a.project_id
-                WHERE a.client_id = ? AND a.id = ANY (?) AND s.setting_key = ? AND s.setting_value <> ?
+                WHERE a.client_id = ? AND a.id = ANY (?)
+                  AND (s.setting_key = ? AND s.setting_value <> ? OR s.setting_key = ? AND s.setting_value <> ?)
                 """, ps -> {
             ps.setObject(1, clientId);
             ps.setArray(2, ps.getConnection().createArrayOf("uuid", accounts.toArray()));
             ps.setString(3, ProjectSettings.TRADEMARK_VERIFICATION);
             ps.setString(4, ProjectSettings.TrademarkVerification.LEGACY.name());
-        }, rs -> {
-            result.put(rs.getObject("id", UUID.class), new Policy(rs.getObject("project_id", UUID.class),
-                    rs.getString("marketplace"), rs.getObject("updated_at", OffsetDateTime.class).toInstant().toString()));
+            ps.setString(5, ProjectSettings.DESIGN_REVIEW);
+            ps.setString(6, ProjectSettings.DesignReview.OFF.name());
+        }, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+            UUID account = rs.getObject("id", UUID.class);
+            if (ProjectSettings.DESIGN_REVIEW.equals(rs.getString("setting_key"))) {
+                design.add(account);
+            } else {
+                trademark.put(account, new Policy(rs.getObject("project_id", UUID.class),
+                        rs.getString("marketplace"), rs.getObject("updated_at", OffsetDateTime.class).toInstant().toString()));
+            }
         });
-        return result;
+        return new Publication(trademark, design);
     }
 
     private Context context(UUID clientId, Policy policy, AuditContexts.Context context, String generation) {
@@ -218,16 +260,19 @@ public class StrictTrademarkVerification {
 
     public Batch read(UUID clientId, Collection<Listing> rows, boolean auditAvailable) {
         Map<UUID, List<Listing>> byAccount = rows.stream().collect(Collectors.groupingBy(Listing::accountId));
-        Map<UUID, Policy> policies = policies(clientId, byAccount.keySet());
-        if (policies.isEmpty()) {
+        Publication publication = publicationPolicies(clientId, byAccount.keySet());
+        if (publication.isEmpty()) {
             return Batch.legacy();
         }
+        Map<UUID, Policy> policies = publication.trademark();
+        Map<UUID, DesignReviews.Design> designs = designReviews.read(clientId,
+                rows.stream().filter(row -> publication.design().contains(row.accountId())).toList());
         Map<UUID, Context> contexts = new HashMap<>();
         Map<UUID, String> keys = new HashMap<>();
         AuditContexts source = auditContexts.getIfAvailable();
         AuditWorker worker = workers.getIfAvailable();
         boolean backgroundAvailable = auditAvailable && source != null && worker != null && worker.backgroundAvailable();
-        String generation = backgroundAvailable ? generation() : null;
+        String generation = backgroundAvailable && !policies.isEmpty() ? generation() : null;
         if (generation != null) {
             Map<UUID, Template> byTemplate = new HashMap<>();
             Map<Scope, AuditContexts.Context> byScope = new HashMap<>();
@@ -249,9 +294,9 @@ public class StrictTrademarkVerification {
                 }
             });
         }
-        Map<UUID, Evidence> evidence = backgroundAvailable ? evidence(clientId, rows.stream()
+        Map<UUID, Evidence> evidence = backgroundAvailable && !policies.isEmpty() ? evidence(clientId, rows.stream()
                 .filter(row -> policies.containsKey(row.accountId())).map(Listing::id).toList()) : Map.of();
-        return new Batch(contexts, policies.keySet(), keys, evidence, backgroundAvailable);
+        return new Batch(contexts, policies.keySet(), keys, evidence, backgroundAvailable, publication.design(), designs);
     }
 
     private Map<UUID, Evidence> evidence(UUID clientId, List<UUID> ids) {

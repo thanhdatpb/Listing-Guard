@@ -225,8 +225,10 @@ public class ReviewService {
         // the gate is asked of the rows to be approved only: a stopped child and a row approved as it is are not in them (ADR-072 §3)
         gate.lockTrademarkPolicies(actor.clientId(), List.of(unit.accountId()));
         Map<UUID, Verdict> verdicts = gate.verdictsOf(actor.clientId(), waiting);
-        List<Blocker> blockers = blockers(waiting, verdicts);
-        if (!blockers.isEmpty() && (!open || hasMandatoryBlock(blockers) || !access.canOpenGate(actor, unit.accountId()))) {
+        // a design confirmation is the reviewer's to give, on the set that waits (ADR-107): it does not keep the set from being sent
+        List<Blocker> blockers = blockers(waiting, verdicts).stream().filter(b -> !b.verdict().mayBeSent()).toList();
+        if (!blockers.isEmpty() && (!open || blockers.stream().anyMatch(b -> b.verdict().mandatoryBlockToSend())
+                || !access.canOpenGate(actor, unit.accountId()))) {
             return new SubmitOutcome(unit.rootId(), sku, SubmitResult.BLOCKED, waiting.size(), blockers);
         }
         keepReasons(actor, blockers, waiting, why);

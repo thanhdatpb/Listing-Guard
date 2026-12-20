@@ -12,7 +12,6 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
-import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
@@ -125,7 +124,7 @@ public class ReviewPageViews {
             Map<UUID, List<WorkspaceListings.Past>> pasts = listings.pasts(actor.clientId(), parts.changed().stream().map(Listing::id).toList());
             for (Listing row : parts.changed()) {
                 String wanted = states.get(row.id()).approvedHash();
-                pasts.getOrDefault(row.id(), List.of()).stream().filter(past -> matches(past, row.role(), wanted)).findFirst()
+                pasts.getOrDefault(row.id(), List.of()).stream().filter(past -> ListingContent.matches(past, row.role(), wanted)).findFirst()
                         .ifPresent(past -> approved.put(row.id(), past.data()));
             }
         }
@@ -270,18 +269,5 @@ public class ReviewPageViews {
     private static String value(Map<String, String> data, String key) {
         String found = data.get(key);
         return found == null ? "" : found.replace("\r\n", "\n");
-    }
-
-    /** The history keeps no role, so a version is the approved one when its content hashes to the approved hash with the row's role now, or with another. */
-    private static boolean matches(WorkspaceListings.Past past, ListingRole now, String wanted) {
-        if (ListingContent.hash(past.data(), now, past.designText()).equals(wanted)) {
-            return true;
-        }
-        for (ListingRole role : ListingRole.values()) {
-            if (role != now && ListingContent.hash(past.data(), role, past.designText()).equals(wanted)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

@@ -340,13 +340,14 @@ public class WorkspaceExports {
             if (request.kind() == Kind.CUSTOM && custom.containsKey(l.sku())) {
                 templateId = custom.get(l.sku()).templateId();
             }
-            boolean takedown = verdict.requiresTrademarkVerification() && safeTakedown(request, l.id());
+            boolean strict = verdict.requiresTrademarkVerification() || verdict.designBlock();
+            boolean takedown = strict && safeTakedown(request, l.id());
             String why = null;
             if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
                 why = "forbidden";
             } else if (verdict.mandatoryBlock() && !takedown) {
                 why = "gate";
-            } else if (review != null && !(verdict.requiresTrademarkVerification() ? takedown : removal(request, l.id()))
+            } else if (review != null && !(strict ? takedown : removal(request, l.id()))
                     && !l.contentHash().equals(approved.get(l.id()))) {
                 why = "not_approved";
             } else if (review == null && (request.family() == null ? l.status() != ListingStatus.READY_TO_EXPORT : l.status() == ListingStatus.DRAFT)) {
@@ -419,7 +420,7 @@ public class WorkspaceExports {
                         break;
                     }
                     Map<String, String> data;
-                    if (verdicts.get(l.id()).requiresTrademarkVerification() && safeTakedown(request, l.id())) {
+                    if ((verdicts.get(l.id()).requiresTrademarkVerification() || verdicts.get(l.id()).designBlock()) && safeTakedown(request, l.id())) {
                         String skuKey = template.mapping().targets().entrySet().stream().filter(e -> "sku".equals(e.getValue()))
                                 .map(Map.Entry::getKey).findFirst().orElse(null);
                         if (skuKey == null) {
@@ -707,7 +708,7 @@ public class WorkspaceExports {
                 // the listings leave "ready" first, guarded by their version: one that was changed meanwhile is not in the file
                 List<Listing> released = new ArrayList<>();
                 for (Listing l : going) {
-                    boolean remove = plan.verdicts.get(l.id()).requiresTrademarkVerification()
+                    boolean remove = plan.verdicts.get(l.id()).requiresTrademarkVerification() || plan.verdicts.get(l.id()).designBlock()
                             ? safeTakedown(request, l.id()) : removal(request, l.id());
                     if (review != null ? listings.exportApproved(clientId, l.id(), !remove, l.version(), actor.accountId())
                             : request.family() == null ? listings.release(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())

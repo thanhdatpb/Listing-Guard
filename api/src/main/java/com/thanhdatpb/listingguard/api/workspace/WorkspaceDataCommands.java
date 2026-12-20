@@ -87,6 +87,8 @@ public class WorkspaceDataCommands {
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
             // ADR-081 (V79): the pictures point at the listings
             "workspace_listing_asset",
+            // ADR-107 (V104): the design declarations and reviews point at the listings
+            "workspace_design_review", "workspace_design_declaration",
             "workspace_feed_report_row", "workspace_feed_report",
             // ADR-101 (V97): the hints of the leaders, before the projects they may point to
             "workspace_error_hint",

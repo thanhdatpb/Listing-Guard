@@ -1256,6 +1256,107 @@
         }
       }
     },
+    "/app-api/listings/{id}/design/revoke" : {
+      "post" : {
+        "tags" : [ "app-api-design-controller" ],
+        "operationId" : "revokeDesignConfirmation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/design/no-text" : {
+      "post" : {
+        "tags" : [ "app-api-design-controller" ],
+        "operationId" : "declareDesignNoText",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NoText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/design/confirm" : {
+      "post" : {
+        "tags" : [ "app-api-design-controller" ],
+        "operationId" : "confirmDesign",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Confirmation"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/delete" : {
       "post" : {
         "tags" : [ "app-api-listing-tools-controller" ],
@@ -4721,6 +4822,41 @@
         }
       }
     },
+    "/app-api/listings/{id}/design" : {
+      "get" : {
+        "tags" : [ "app-api-design-controller" ],
+        "operationId" : "readDesign",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "row",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesign"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/export" : {
       "get" : {
         "tags" : [ "app-api-listings-controller" ],
@@ -7201,6 +7337,44 @@
         "properties" : {
           "containsAiPerson" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseDesignAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "DesignAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        }
+      },
+      "NoText" : {
+        "type" : "object",
+        "properties" : {
+          "declared" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Confirmation" : {
+        "type" : "object",
+        "properties" : {
+          "identity" : {
+            "type" : "string"
           }
         }
       },
@@ -13295,6 +13469,183 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "AppResponseDesign" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/Design"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "Design" : {
+        "type" : "object",
+        "properties" : {
+          "required" : {
+            "type" : "boolean"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignRow"
+            }
+          },
+          "selected" : {
+            "$ref" : "#/components/schemas/DesignDetail"
+          }
+        }
+      },
+      "DesignDecision" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "noText" : {
+            "type" : "boolean"
+          },
+          "pictures" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "DesignDetail" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "textState" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "state" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "noText" : {
+            "type" : "boolean"
+          },
+          "approved" : {
+            "type" : "boolean"
+          },
+          "approvedAt" : {
+            "type" : [ "string", "null" ]
+          },
+          "previousKnown" : {
+            "type" : "boolean"
+          },
+          "previousText" : {
+            "type" : [ "string", "null" ]
+          },
+          "diff" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignLine"
+            }
+          },
+          "pictures" : {
+            "$ref" : "#/components/schemas/DesignPictures"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Coded"
+            }
+          },
+          "canDeclare" : {
+            "type" : "boolean"
+          },
+          "canConfirm" : {
+            "type" : "boolean"
+          },
+          "canRevoke" : {
+            "type" : "boolean"
+          },
+          "whyNot" : {
+            "type" : [ "string", "null" ]
+          },
+          "identity" : {
+            "type" : "string"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignDecision"
+            }
+          }
+        }
+      },
+      "DesignLine" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignPictures" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "addedSinceApproval" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "removedSinceApproval" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "addedSinceReview" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "removedSinceReview" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "DesignRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "state" : {
+            "$ref" : "#/components/schemas/Coded"
           }
         }
       },
