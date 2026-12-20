@@ -459,8 +459,9 @@ public class ListingCloner {
             ListingRole role = ListingContent.role(built, newParentSkus.contains(sku));
             UUID id = UUID.randomUUID();
             Listing state = new Listing(id, actor.clientId(), preview.target().id(), destination.id(), sku,
-                    built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(), ListingContent.hash(data, role),
-                    actor.accountId(), ListingStatus.DRAFT, ListingSource.CLONE, source.id(), 0, null, null, null);
+                    built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(),
+                    ListingContent.hash(data, role, source.designText()), actor.accountId(), ListingStatus.DRAFT, ListingSource.CLONE, source.id(), 0,
+                    null, null, null).withDesignText(source.designText());
             writes.add(new Write(id, state, ChangeKind.CLONE, actor.accountId(), 0));
             ids.add(id);
         }

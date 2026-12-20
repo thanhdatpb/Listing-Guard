@@ -118,7 +118,7 @@ public class FamilyDiffs {
         }
         for (Past past : kept) {
             for (ListingRole candidate : roles) {
-                if (hash.equals(ListingContent.hash(past.data(), candidate))) {
+                if (hash.equals(ListingContent.hash(past.data(), candidate, past.designText()))) {
                     return past;
                 }
             }

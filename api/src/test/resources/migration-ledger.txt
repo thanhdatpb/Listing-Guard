@@ -93,3 +93,4 @@ V98__workspace_tracking_import.sql
 V99__ads_sb_sd.sql
 V100__console_account_password.sql
 V101__listing_image_text.sql
+V102__listing_design_text.sql

@@ -122,7 +122,7 @@ public class ListingHistoryScreen {
             if (a == null || b == null) {
                 unknown = true;
             } else {
-                changes = changes(template, a.data(), b.data());
+                changes = changes(template, a, b);
             }
         }
         return new History(listing.id().toString(), "SINGLE", listing.sku(), properties.historyKeep(), listing.version(), canEdit, versions, left, right,
@@ -151,7 +151,7 @@ public class ListingHistoryScreen {
                 HistorySnapshot after = listings.historyEntry(actor.clientId(), saved.listingId(), saved.version()).orElse(null);
                 HistorySnapshot before = saved.version() > 0 ? listings.historyEntry(actor.clientId(), saved.listingId(), saved.version() - 1).orElse(null) : null;
                 boolean edit = "EDIT".equals(saved.kind());
-                List<Change> changes = after != null && before != null && edit ? changes(template, before.data(), after.data()) : List.of();
+                List<Change> changes = after != null && before != null && edit ? changes(template, before, after) : List.of();
                 built.add(new ChildChange(saved.listingId().toString(), saved.sku(), messages.get("workspace.change." + saved.kind().toLowerCase(Locale.ROOT)),
                         after == null ? null : status(after.status()), after == null || (edit && before == null), changes));
             }
@@ -161,9 +161,14 @@ public class ListingHistoryScreen {
                 List.of(), rows, open == null ? null : open.toString(), children);
     }
 
-    private List<Change> changes(Template template, Map<String, String> before, Map<String, String> after) {
-        return ListingHistory.diff(template, before, after).stream().map(change -> new Change(change.header(),
-                change.target() == null ? "" : messages.get("workspace.target." + (change.target().isEmpty() ? "skip" : change.target())), change.before(), change.after())).toList();
+    private List<Change> changes(Template template, HistorySnapshot before, HistorySnapshot after) {
+        List<Change> changes = new ArrayList<>(ListingHistory.diff(template, before.data(), after.data()).stream().map(change -> new Change(change.header(),
+                change.target() == null ? "" : messages.get("workspace.target." + (change.target().isEmpty() ? "skip" : change.target())), change.before(), change.after())).toList());
+        if (!java.util.Objects.equals(before.designText(), after.designText())) {
+            // no column of the template (ADR-105): it is listed after the columns
+            changes.add(new Change(messages.get("workspace.audit.field.design_text"), "", before.designText(), after.designText()));
+        }
+        return changes;
     }
 
     private String status(ListingStatus status) {
