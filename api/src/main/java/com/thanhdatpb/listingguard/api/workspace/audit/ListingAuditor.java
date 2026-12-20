@@ -224,7 +224,7 @@ public class ListingAuditor {
             throw new IllegalArgumentException("The listing does not belong to the client and the account of this audit.");
         }
         JsonNode fields = listing.fields();
-        String inputHash = env.requirements == null ? AuditHasher.input(fields) : AuditHasher.input(fields, TemplateChecks.signature(env.requirements, listing));
+        String inputHash = AuditHasher.input(fields, env.requirements == null ? null : TemplateChecks.signature(env.requirements, listing), listing.designText());
         // a clone is also compared with its original while the pack clone-leftover is on (ADR-039 §4); its analysis version then holds the pack and what
         // of the original decides the result, so it is audited again once when the switch is turned on and when its original changes. With the switch off,
         // or for a listing that is no clone, the analysis version is the one every listing had
@@ -300,12 +300,13 @@ public class ListingAuditor {
         }
 
         try {
-            if (!pictureFindings(env, pictures, found) && trademarkReason == TrademarkReason.RAN) {
+            boolean designRead = designFindings(env, listing.designText(), texts, found);
+            if (!(pictureFindings(env, pictures, found) && designRead) && trademarkReason == TrademarkReason.RAN) {
                 trademarkReason = TrademarkReason.INCOMPLETE;
                 trademarkRan = false;
             }
         } catch (RuntimeException e) {
-            log.warn("Audit of listing {}: the check of the text on its pictures failed ({})", listing.id(), e.getClass().getSimpleName());
+            log.warn("Audit of listing {}: the check of the printed text or the text on its pictures failed ({})", listing.id(), e.getClass().getSimpleName());
             return new Result(Outcome.FAILED, null);
         }
 
@@ -397,7 +398,8 @@ public class ListingAuditor {
                 reason = TrademarkReason.UNAVAILABLE;
             }
         }
-        if (!pictureFindings(env, store.pictures(env.clientId, listing.id()), found) && reason == TrademarkReason.RAN) {
+        boolean designRead = designFindings(env, listing.designText(), texts, found);
+        if (!(pictureFindings(env, store.pictures(env.clientId, listing.id()), found) && designRead) && reason == TrademarkReason.RAN) {
             reason = TrademarkReason.INCOMPLETE;
             trademarkRan = false;
         }
@@ -407,6 +409,48 @@ public class ListingAuditor {
         int warnings = count(kept, mergedKept, 2);
         State state = errors > 0 ? State.ERROR : warnings > 0 ? State.WARNING : !trademarkRan ? State.INCOMPLETE : State.CLEAN;
         return new Draft(kept, trademarkRan, reason, state, texts);
+    }
+
+    // ------------------------------------------------------------------ the text printed on the product (ADR-105)
+
+    /** The field of a finding of the text the seller says is printed on the product. */
+    public static final String DESIGN_TEXT_FIELD = "design_text";
+
+    /**
+     * The marks in the text printed on the product, by the path of the test of unsaved text (the catalog, both watchlists, the allowlist; nothing stored,
+     * no quota). Printed text is the most brand-like use of a word, so there is **no noise reduction**. The scanner reads it as a title; the finding and its
+     * sentences say {@code design_text}. Puts the text in {@code texts}. Returns false when it could not be checked in full. The text is never logged.
+     */
+    private boolean designFindings(Env env, String designText, Map<String, String> texts, List<NewFinding> found) {
+        if (designText == null) {
+            return true;
+        }
+        texts.put(DESIGN_TEXT_FIELD, designText);
+        if (!trademarks.available(env.clientId, env.context.projectId())) {
+            return true;
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        fields.put("title", designText);
+        try {
+            TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), new CheckRequest(env.marketplace.name(), fields));
+            for (TrademarkFinding finding : result.findings()) {
+                Hit hit = hit(finding, DESIGN_TEXT_FIELD, false);
+                acceptTrademark(env, hit.saying(onDesign(finding.message()), onDesign(finding.suggestion())), result.catalogVersion(), texts, found);
+            }
+            return result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
+        } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
+            // the same failure of the check of the listing already said why the trademark part did not run
+            log.debug("No trademark check of the printed text ({})", e.getClass().getSimpleName());
+            return true;
+        }
+    }
+
+    private static String onDesign(String sentence) {
+        if (sentence == null) {
+            return null;
+        }
+        String said = sentence.replace("ở title", "ở chữ in trên thiết kế");
+        return said.startsWith("title ") ? "Chữ in trên thiết kế " + said.substring("title ".length()) : said;
     }
 
     // ------------------------------------------------------------------ the text on the pictures (ADR-104)
@@ -668,6 +712,10 @@ public class ListingAuditor {
     /** One trademark finding as the two scans give it, before the rules of the workspace look at it: {@code catalogMark} is the mark of the catalog, {@code mark} what is shown. */
     private record Hit(String ruleId, RiskLevel risk, Source source, String field, int start, int end, String catalogMark, String mark, String serial,
                        UUID watchlistEntry, String url, String message, String suggestion, boolean lowered) {
+
+        Hit saying(String newMessage, String newSuggestion) {
+            return new Hit(ruleId, risk, source, field, start, end, catalogMark, mark, serial, watchlistEntry, url, newMessage, newSuggestion, lowered);
+        }
     }
 
     /** The two reasons of ADR-082 that lower a finding because of what the listing is. */

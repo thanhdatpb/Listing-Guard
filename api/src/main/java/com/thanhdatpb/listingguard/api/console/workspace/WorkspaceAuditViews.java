@@ -117,6 +117,9 @@ public class WorkspaceAuditViews {
         }
         List<StoredFinding> findings = store.findings(clientId, listing.id());
         Map<String, String> texts = FieldTexts.of(listing.fields());
+        if (listing.designText() != null) {
+            texts.put(com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor.DESIGN_TEXT_FIELD, listing.designText());
+        }
         List<WorkspaceHighlights.Field> highlighted = WorkspaceHighlights.build(texts, findings);
         List<FieldView> fields = new ArrayList<>();
         for (WorkspaceHighlights.Field field : highlighted) {
