@@ -163,7 +163,7 @@ class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
         assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isZero();
         serve("strict-profile", "Unrelatedfictionalmark");
         audit();
-        statuses.markReady(actor, s.family().stream().map(Listing::id).toList(), false, null);
+        assertThat(families.markReady(actor, s.parent().id(), false, null).moved()).isTrue();
         assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isEqualTo(2);
 
         profileService.setLevel(actorOf(s.w().lead()), s.w().alpha().id(), "listing-rules:AMAZON:title_length", "OFF", "Fixture policy");
