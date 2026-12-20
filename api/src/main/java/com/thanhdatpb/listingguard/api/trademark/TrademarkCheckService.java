@@ -10,12 +10,15 @@ import com.thanhdatpb.listingguard.api.trademark.judge.JudgeContext;
 import com.thanhdatpb.listingguard.api.trademark.judge.TrademarkContextJudge;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistService;
 import com.thanhdatpb.listingguard.core.listing.Listing;
+import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.trademark.CanonicalInput;
 import com.thanhdatpb.listingguard.trademark.Completeness;
 import com.thanhdatpb.listingguard.trademark.TrademarkCheckInput;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
+import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistEntry;
+import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
@@ -304,6 +307,35 @@ public class TrademarkCheckService {
         return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
                 .orElseGet(() -> prepare(marketplace, watchlist, components).scanner())
                 .scan(input(listing, null), watchlist.watchlist(), classes);
+    }
+
+    /**
+     * The catalog marks and watched marks of several words that a text writes without its spaces ({@code JUSTDOIT}), as they are written with them, so
+     * that the text can be scanned with them added (ADR-104). The scanner and its matching rules are not changed. Nothing is stored or counted.
+     *
+     * @param joined the words and lines of the text with their spaces removed, in lower case
+     * @param splits those forms written as several words, to look up in the catalog
+     */
+    public Set<String> marksWrittenWithoutSpaces(UUID clientId, UUID projectId, String marketplace, Set<String> joined, Set<String> splits) {
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        String name = normalizers.get(marketplace).marketplace().toUpperCase(Locale.ROOT);
+        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
+        var components = watchlist.watchlist().fingerprintComponents();
+        TrademarkScanner scanner = runtime.demoServing(clientId, name, components).map(TrademarkCatalogRuntime.Serving::scanner)
+                .orElseGet(() -> prepare(name, watchlist, components).scanner());
+        Set<String> found = new java.util.LinkedHashSet<>();
+        if (scanner.catalog() != null) {
+            List<String> forms = splits.stream().filter(form -> form.indexOf(' ') > 0).toList();
+            for (int from = 0; from < forms.size(); from += 5_000) {
+                found.addAll(scanner.catalog().findExact(forms.subList(from, Math.min(forms.size(), from + 5_000))).keySet());
+            }
+        }
+        for (WatchlistEntry entry : watchlist.watchlist().entries()) {
+            java.util.stream.Stream.concat(java.util.stream.Stream.of(entry.mark()), entry.aliases().stream())
+                    .filter(mark -> mark.strip().indexOf(' ') > 0 && joined.contains(ImageText.join(mark)))
+                    .forEach(found::add);
+        }
+        return found;
     }
 
     /**

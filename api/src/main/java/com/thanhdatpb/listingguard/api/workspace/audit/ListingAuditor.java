@@ -27,6 +27,7 @@ import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
 import com.thanhdatpb.listingguard.api.workspace.requirements.RequirementModels;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateChecks;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
+import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts.Context;
@@ -63,6 +64,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -146,6 +148,8 @@ public class ListingAuditor {
     }
 
     private final CheckService checks;
+    /** Without the pictures a finding of one could be neither seen nor put right, so none is made. */
+    private final boolean picturesKept;
     private final TrademarkCheckService trademarks;
     private final AuditStore store;
     private final ReauditBaselines baselines;
@@ -163,7 +167,9 @@ public class ListingAuditor {
                           StandardTargets targets, EtsyFields etsyFields, AuditProperties properties, TrademarkRulesets rulesets, Clock clock,
                           ListingComparison comparison, CloneLeftoverPack clonePack,
                           org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles,
-                          org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements) {
+                          org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements,
+                          @Value("${listing-guard.workspace.assets.enabled:false}") boolean picturesKept) {
+        this.picturesKept = picturesKept;
         this.templateRequirements = templateRequirements;
         this.profiles = profiles;
         this.comparison = comparison;
@@ -237,6 +243,7 @@ public class ListingAuditor {
         CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
         Map<String, String> texts = FieldTexts.of(fields);
         List<NewFinding> found = new ArrayList<>();
+        AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
         String rulesAnalysis;
         try {
             ScopedCheckResult scoped = checks.checkDetailed(env.clientId, request, CheckScope.content(env.scopeFields));
@@ -290,6 +297,16 @@ public class ListingAuditor {
                 log.warn("Audit of listing {}: the trademark check failed ({})", listing.id(), e.getClass().getSimpleName());
                 return new Result(Outcome.FAILED, null);
             }
+        }
+
+        try {
+            if (!pictureFindings(env, pictures, found) && trademarkReason == TrademarkReason.RAN) {
+                trademarkReason = TrademarkReason.INCOMPLETE;
+                trademarkRan = false;
+            }
+        } catch (RuntimeException e) {
+            log.warn("Audit of listing {}: the check of the text on its pictures failed ({})", listing.id(), e.getClass().getSimpleName());
+            return new Result(Outcome.FAILED, null);
         }
 
         Instant now = clock.instant();
@@ -371,28 +388,18 @@ public class ListingAuditor {
                 reason = trademarkRan ? TrademarkReason.RAN : served ? TrademarkReason.INCOMPLETE
                         : env.context.catalogAvailability() == Context.CatalogAvailability.UNAVAILABLE ? TrademarkReason.UNAVAILABLE : TrademarkReason.WATCHLIST_ONLY;
                 for (TrademarkFinding finding : result.findings()) {
-                    Evidence evidence = finding.evidence();
-                    WatchlistMatch watchlist = evidence.watchlist();
-                    UUID entry = null;
-                    if (watchlist != null) {
-                        try {
-                            entry = UUID.fromString(watchlist.entryId());
-                        } catch (IllegalArgumentException e) {
-                            entry = null;
-                        }
-                    }
-                    String url = evidence.sourceLinks().isEmpty() ? null : evidence.sourceLinks().get(0).url();
-                    acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), evidence.field(), evidence.start(),
-                            evidence.end(), evidence.matchedMark(), watchlist != null ? watchlist.mark() : evidence.matchedMark(),
-                            watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()), entry, url, finding.message(), finding.suggestion(),
-                            evidence.riskAdjustments().stream().anyMatch(a -> loweredByListing(a.reason().code()))),
-                            result.catalogVersion(), texts, found);
+                    boolean lowered = finding.evidence().riskAdjustments().stream().anyMatch(a -> loweredByListing(a.reason().code()));
+                    acceptTrademark(env, hit(finding, finding.evidence().field(), lowered), result.catalogVersion(), texts, found);
                 }
             } catch (PlanNotAllowedException e) {
                 reason = TrademarkReason.NO_PLAN;
             } catch (TrademarkUnavailableException e) {
                 reason = TrademarkReason.UNAVAILABLE;
             }
+        }
+        if (!pictureFindings(env, store.pictures(env.clientId, listing.id()), found) && reason == TrademarkReason.RAN) {
+            reason = TrademarkReason.INCOMPLETE;
+            trademarkRan = false;
         }
         List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
         boolean[] mergedKept = mergedAway(kept);
@@ -402,45 +409,98 @@ public class ListingAuditor {
         return new Draft(kept, trademarkRan, reason, state, texts);
     }
 
-    /** The field a finding of the text read from pictures is in (ADR-082 §2): it is no field of the listing, so no stored audit has a finding there. */
+    // ------------------------------------------------------------------ the text on the pictures (ADR-104)
+
+    /** The field of a finding of the text on a picture: it is no field of the listing, and the finding says which picture ({@code assetId}). */
     public static final String IMAGE_OCR_FIELD = "image_ocr";
+    /** The pack of the notes about a picture that was not read in full. */
+    public static final String PICTURE_PACK = "image-text";
+    public static final String PICTURE_UNREAD = "image_text_unread";
+    public static final String PICTURE_INCOMPLETE = "image_text_incomplete";
 
     /**
-     * The trademark findings of the text read from the pictures of a listing (ADR-082 §2), by the path of the test of unsaved text: the catalog, the watchlist of the
-     * client and of the project and the allowlist, nothing stored, no quota, no model. The text is scanned as it is: **no noise reduction** (no project default, no
-     * product type), so a finding keeps the level of its rule, and only HIGH and MEDIUM are kept, as in {@link #evaluate}. Empty when no check can run (no plan, no
-     * catalog) or the text is blank. The text is never logged.
+     * What the pictures of a listing add to its findings: the marks in the text read from each, by the path of the test of unsaved text (the catalog, the
+     * watchlist of the client and of the project, the allowlist; nothing stored, no quota, no model), and a WARNING for a picture that was not read in
+     * full. The text is scanned as it is, with **no noise reduction**, so a finding keeps the level of its rule. A picture read and holding no text adds
+     * nothing. Returns false when a text could not be checked in full. The text is never logged.
      */
-    public List<NewFinding> evaluateOcr(Env env, String ocrText) {
-        if (ocrText == null || ocrText.isBlank() || !trademarks.available(env.clientId, env.context.projectId())) {
-            return List.of();
+    private boolean pictureFindings(Env env, AuditStore.Pictures pictures, List<NewFinding> found) {
+        if (!picturesKept) {
+            return true;
         }
-        com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
-        fields.put("description", ocrText);
-        List<NewFinding> found = new ArrayList<>();
-        try {
-            TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), new CheckRequest(env.marketplace.name(), fields));
-            String catalogVersion = result.catalogVersion();
-            for (TrademarkFinding finding : result.findings()) {
-                Evidence evidence = finding.evidence();
-                WatchlistMatch watchlist = evidence.watchlist();
-                UUID entry = null;
-                if (watchlist != null) {
-                    try {
-                        entry = UUID.fromString(watchlist.entryId());
-                    } catch (IllegalArgumentException e) {
-                        entry = null;
-                    }
-                }
-                String url = evidence.sourceLinks().isEmpty() ? null : evidence.sourceLinks().get(0).url();
-                acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), IMAGE_OCR_FIELD, evidence.start(), evidence.end(),
-                        evidence.matchedMark(), watchlist != null ? watchlist.mark() : evidence.matchedMark(), watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()),
-                        entry, url, finding.message(), finding.suggestion(), false), catalogVersion, Map.of(IMAGE_OCR_FIELD, ocrText.strip()), found);
+        boolean complete = true;
+        boolean checks = trademarks.available(env.clientId, env.context.projectId());
+        for (AuditStore.Picture picture : pictures.items()) {
+            String note = picture.status() == null ? PICTURE_UNREAD
+                    : picture.status().equals(ImageText.Status.FAILED.name()) || picture.status().equals(ImageText.Status.INCOMPLETE.name()) ? PICTURE_INCOMPLETE : null;
+            if (note != null) {
+                found.add(new NewFinding(PICTURE_PACK, note, Level.WARNING, Source.RULE, IMAGE_OCR_FIELD, null, null, null, null, null, null, null,
+                        "Chưa đọc hết chữ trên ảnh", null, false, picture.id()));
             }
-        } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
-            return List.of();
+            String text = ImageText.plain(picture.text());
+            if (!checks || text.isBlank()) {
+                continue;
+            }
+            try {
+                complete &= scanPicture(env, picture.id(), text, found);
+            } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
+                log.debug("No trademark check of the text on a picture ({})", e.getClass().getSimpleName());
+            }
         }
-        return found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+        return complete;
+    }
+
+    private boolean scanPicture(Env env, UUID picture, String text, List<NewFinding> found) {
+        // a stylised font loses the spaces of a mark: the marks the text writes that way are scanned with it, written with their spaces
+        Set<String> joined = ImageText.joinedForms(text);
+        Set<String> restored = trademarks.marksWrittenWithoutSpaces(env.clientId, env.context.projectId(), env.marketplace.name(), joined,
+                ImageText.splits(joined));
+        String scanned = restored.isEmpty() ? text : text + "\n" + String.join("\n", restored);
+        com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        fields.put("description", scanned);
+        TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), new CheckRequest(env.marketplace.name(), fields));
+        List<NewFinding> here = new ArrayList<>();
+        for (TrademarkFinding finding : result.findings()) {
+            acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(), here);
+        }
+        Set<String> said = new HashSet<>();
+        here.stream().filter(f -> said.add(f.identity()))
+                .map(f -> onPicture(f).ofPicture(picture))
+                .forEach(found::add);
+        // without a served catalog only the watchlist was asked, which is what the text of the listing gets too
+        return result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
+    }
+
+    /** The scanner was given the text as a description; its sentences are made to say where the text is. */
+    private static NewFinding onPicture(NewFinding f) {
+        return new NewFinding(f.pack(), f.ruleId(), f.level(), f.source(), f.field(), null, null, f.mark(), f.serial(), f.catalogVersion(),
+                f.watchlistEntry(), f.tsdrUrl(), onPicture(f.message()), onPicture(f.suggestion()), f.isNew());
+    }
+
+    private static String onPicture(String sentence) {
+        if (sentence == null) {
+            return null;
+        }
+        String said = sentence.replace("ở description", "ở chữ trên ảnh");
+        return said.startsWith("description ") ? "Chữ trên ảnh " + said.substring("description ".length()) : said;
+    }
+
+    /** A finding of the scanner as the rules of the workspace take it. */
+    private static Hit hit(TrademarkFinding finding, String field, boolean lowered) {
+        Evidence evidence = finding.evidence();
+        WatchlistMatch watchlist = evidence.watchlist();
+        UUID entry = null;
+        if (watchlist != null) {
+            try {
+                entry = UUID.fromString(watchlist.entryId());
+            } catch (IllegalArgumentException e) {
+                entry = null;
+            }
+        }
+        String url = evidence.sourceLinks().isEmpty() ? null : evidence.sourceLinks().get(0).url();
+        return new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), field, evidence.start(), evidence.end(),
+                evidence.matchedMark(), watchlist != null ? watchlist.mark() : evidence.matchedMark(),
+                watchlist != null ? watchlist.serialNumber() : serial(evidence.sourceIds()), entry, url, finding.message(), finding.suggestion(), lowered);
     }
 
     /**

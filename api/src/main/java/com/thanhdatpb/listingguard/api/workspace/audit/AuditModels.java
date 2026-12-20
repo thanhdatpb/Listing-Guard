@@ -41,7 +41,15 @@ public final class AuditModels {
     /** One finding of a listing's latest audit. */
     public record StoredFinding(long id, int position, String pack, String ruleId, Level level, Source source, String field, Integer spanStart,
                                 Integer spanEnd, String mark, String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl,
-                                String message, String suggestion, boolean isNew) {
+                                String message, String suggestion, boolean isNew, UUID assetId) {
+
+        /** A finding of the listing's own content: of no picture. */
+        public StoredFinding(long id, int position, String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd,
+                             String mark, String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl, String message, String suggestion,
+                             boolean isNew) {
+            this(id, position, pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl, message,
+                    suggestion, isNew, null);
+        }
 
         public boolean hasSpan() {
             return spanStart != null && spanEnd != null;
@@ -57,11 +65,23 @@ public final class AuditModels {
     /** A finding as an audit makes it, before it is stored. */
     public record NewFinding(String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd,
                              String mark, String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl, String message,
-                             String suggestion, boolean isNew) {
+                             String suggestion, boolean isNew, UUID assetId) {
+
+        /** A finding of the listing's own content: of no picture. */
+        public NewFinding(String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd, String mark,
+                          String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl, String message, String suggestion, boolean isNew) {
+            this(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl, message, suggestion,
+                    isNew, null);
+        }
+
+        public NewFinding ofPicture(UUID picture) {
+            return new NewFinding(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl,
+                    message, suggestion, isNew, picture);
+        }
 
         public NewFinding withNew(boolean flag) {
             return new NewFinding(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry,
-                    tsdrUrl, message, suggestion, flag);
+                    tsdrUrl, message, suggestion, flag, assetId);
         }
 
         public String identity() {
