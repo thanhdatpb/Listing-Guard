@@ -209,6 +209,7 @@ public class ListingEditor {
 
     /** The same with the typed text printed on the product (ADR-105): null leaves the stored one. */
     public Listing draftOf(Listing listing, Template template, SellerAccount account, Map<String, String> posted, String typedDesignText) {
+        typedDesignText = typedDesignText == null ? posted.get(DESIGN_KEY) : typedDesignText;
         String designText = typedDesignText == null ? listing.designText() : ListingContent.designText(typedDesignText);
         Layout layout = layout(template, account, listing.data(), false);
         Map<String, String> data = merge(template, listing.data(), layout, posted);
@@ -252,6 +253,7 @@ public class ListingEditor {
     @Transactional
     public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted, String typedDesignText, UUID familySaveId,
                       boolean announce) {
+        typedDesignText = typedDesignText == null ? posted.get(DESIGN_KEY) : typedDesignText;
         Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
@@ -377,6 +379,12 @@ public class ListingEditor {
      * the import drops a blank cell); a value that only differs by the line break a browser sends (CR LF for LF) is the stored value; every
      * other column is as it was. The result is in the order of the template.
      */
+    /**
+     * The key the text printed on the product (ADR-105) is typed under, among the columns of what a page sends: it is no column of any template, so
+     * {@link #merge} does not read it. A page that does not send it keeps the stored text.
+     */
+    public static final String DESIGN_KEY = "@design";
+
     static Map<String, String> merge(Template template, Map<String, String> old, Layout layout, Map<String, String> posted) {
         Map<String, String> data = new LinkedHashMap<>(old);
         for (Field field : layout.all()) {

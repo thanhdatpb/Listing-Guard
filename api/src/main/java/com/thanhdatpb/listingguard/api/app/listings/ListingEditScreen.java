@@ -161,14 +161,16 @@ public class ListingEditScreen {
     }
 
     private ConflictCell conflictCell(CellConflict cell) {
-        return new ConflictCell(cell.key(), cell.header() == null || cell.header().isBlank() ? cell.key() : cell.header(), cell.base(), cell.yours(), cell.theirs(),
+        return new ConflictCell(cell.key(), ListingEditor.DESIGN_KEY.equals(cell.key()) ? messages.get("workspace.audit.field.design_text")
+                : cell.header() == null || cell.header().isBlank() ? cell.key() : cell.header(), cell.base(), cell.yours(), cell.theirs(),
                 cell.yoursChanged(), cell.theirsChanged());
     }
 
     /** The cells of a listing that stands alone that two people changed: what it was when the page was opened, what was typed and what is stored now. */
     private ConflictRow conflictRow(Actor actor, Listing current, SellerAccount account, EditRow row) {
         Template template = templates.find(actor.clientId(), current.templateId()).orElseThrow();
-        Map<String, String> was = history.snapshot(actor.clientId(), current.id(), row.version()).map(HistorySnapshot::data).orElse(null);
+        Optional<HistorySnapshot> snapshot = history.snapshot(actor.clientId(), current.id(), row.version());
+        Map<String, String> was = snapshot.map(HistorySnapshot::data).orElse(null);
         Map<String, String> typed = row.values() == null ? Map.of() : row.values();
         List<ConflictCell> cells = new ArrayList<>();
         for (ListingEditor.Field field : editor.layout(template, account, current.data(), false).all()) {
@@ -183,6 +185,16 @@ public class ListingEditScreen {
             if (theirsChanged || yoursChanged) {
                 cells.add(new ConflictCell(field.key(), field.header().isBlank() ? field.key() : field.header(), before, yours, theirs, yoursChanged, theirsChanged));
             }
+        }
+        String typedDesign = typed.get(ListingEditor.DESIGN_KEY);
+        String theirDesign = normalized(current.designText());
+        String yourDesign = typedDesign == null ? theirDesign : normalized(typedDesign).strip();
+        String designBefore = snapshot.map(s -> normalized(s.designText())).orElse(null);
+        boolean theirDesignChanged = designBefore != null && !designBefore.equals(theirDesign);
+        boolean yourDesignChanged = designBefore == null ? !yourDesign.equals(theirDesign) : !yourDesign.equals(designBefore);
+        if (theirDesignChanged || yourDesignChanged) {
+            cells.add(new ConflictCell(ListingEditor.DESIGN_KEY, messages.get("workspace.audit.field.design_text"), designBefore, yourDesign, theirDesign,
+                    yourDesignChanged, theirDesignChanged));
         }
         return new ConflictRow(current.id().toString(), current.sku(), cells);
     }
@@ -217,7 +229,8 @@ public class ListingEditScreen {
             }
             boolean changed = false;
             for (Map.Entry<String, String> cell : row.entrySet()) {
-                changed |= !normalized(cell.getValue()).equals(normalized(member.data().getOrDefault(cell.getKey(), "")));
+                String stored = ListingEditor.DESIGN_KEY.equals(cell.getKey()) ? member.designText() : member.data().get(cell.getKey());
+                changed |= !normalized(cell.getValue()).equals(normalized(stored));
             }
             if (changed) {
                 drafts.add(new DraftChecker.Draft(member.id(), row));
@@ -248,9 +261,15 @@ public class ListingEditScreen {
             FindingsPanel panel = page.draftPanels().get(row.id());
             String error = item.valid() ? null : messages.get("workspace.error." + item.errorCode());
             ListingPageView.Findings findings = panel == null ? null : pages.findingsOf(panel, shown, pages.risk(row.auditCode()), panel.checkedAt(), false);
-            rows.add(new CheckedRow(pages.row(row), findings, item.valid(), error));
+            rows.add(new CheckedRow(pages.row(row, typedDesign(typed, family, row.id())), findings, item.valid(), error));
         }
         return Optional.of(new Checked("CHECKED", messages.get("workspace.family.check.done", rows.size()), null, rows));
+    }
+
+    /** The printed text a tested row shows: what was typed, else what is stored. */
+    private static String typedDesign(Map<UUID, Map<String, String>> typed, Family family, UUID id) {
+        String value = typed.getOrDefault(id, Map.of()).get(ListingEditor.DESIGN_KEY);
+        return value != null ? value : ListingPageScreen.printed(family).getOrDefault(id, "");
     }
 
     private static String normalized(String text) {

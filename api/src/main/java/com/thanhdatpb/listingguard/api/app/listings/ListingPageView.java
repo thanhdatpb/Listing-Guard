@@ -67,16 +67,17 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     /**
      * One row, a listing. {@code version} is the version the page was made from (a save sends it back). {@code rules} are the rules that found something in the
      * row, the ids of {@link Rule}. {@code cells} are in the order of the columns. {@code added} is a child nobody exported yet, in a set that was exported,
-     * and {@code stopped} a child that was stopped (it stays in the set; nothing is deleted).
+     * and {@code stopped} a child that was stopped (it stays in the set; nothing is deleted). {@code designText} is the text printed on the product (ADR-105),
+     * empty when there is none.
      */
     @Schema(name = "ListingPageRow")
     public record Row(String id, String sku, boolean parent, String title, Coded status, Risk risk, long version, boolean editable, boolean divergent,
                       boolean stale, boolean otherTemplate, boolean needsExport, int errors, int warnings, List<String> rules, List<Cell> cells,
-                      boolean hasFindings, boolean added, boolean stopped) {
+                      boolean hasFindings, boolean added, boolean stopped, String designText) {
 
         Row marked(boolean added, boolean stopped) {
             return new Row(id, sku, parent, title, status, risk, version, editable, divergent, stale, otherTemplate, needsExport, errors, warnings, rules, cells,
-                    hasFindings, added, stopped);
+                    hasFindings, added, stopped, designText);
         }
     }
 
@@ -133,7 +134,7 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Edit(List<EditRow> rows) {
     }
 
-    /** The changed columns of one row, by the key of the column. */
+    /** The changed columns of one row, by the key of the column; the text printed on the product (ADR-105) is under {@code @design}. */
     @Schema(name = "ListingEditRow")
     public record EditRow(String id, long version, java.util.Map<String, String> values) {
     }

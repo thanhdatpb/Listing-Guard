@@ -12,7 +12,7 @@ const risk = (code: string, label: string) => ({ code, label });
 const cell = (name: string, value: string, mark: string | null = null, editable = true) => ({ name, value, mark, markLabel: mark ? 'Mark ' + mark : null, editable });
 const row = (id: string, sku: string, extra: object = {}) => ({
   id, sku, parent: false, title: 'Mug ' + sku, status: { code: 'DRAFT', label: 'Draft' }, risk: risk('NONE', 'Not checked'), version: 1, editable: true, divergent: false,
-  stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, rules: [], hasFindings: true, added: false, stopped: false,
+  stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, rules: [], hasFindings: true, added: false, stopped: false, designText: '',
   cells: [cell(`v.${id}.item_name`, 'Plain mug ' + sku), cell(`v.${id}.bullet_point1`, 'Holds hot drinks')], ...extra,
 });
 const page = (extra: object = {}) => ({
@@ -28,7 +28,7 @@ const page = (extra: object = {}) => ({
     row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
   rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
   can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false, images: false, delete: false }, focus: null,
-  links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], ...extra,
+  links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name', ...extra,
 });
 const findings = (extra: object = {}) => ({
   risk: risk('FIX', 'Fix now'), checkedAt: '01/01 10:05', stale: false, trademarkRan: true, total: 1,
@@ -387,4 +387,30 @@ it('offers no delete for a set', async () => {
   show(() => json(page({ can: { ...mine.can, delete: false } })));
   await screen.findByRole('table');
   expect(screen.queryByRole('button', { name: 'app.listing.delete.do' })).toBeNull();
+});
+
+it('lets a person type the printed text in a set, beside the title, and saves it under its own key', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? saved() : json(page(mine)));
+  await screen.findByRole('table');
+  expect(screen.getAllByRole('columnheader').map(header => header.textContent?.trim()).slice(1, 3))
+    .toEqual(['Title app.listing.required', 'app.listing.design.label']);
+  typeInto('app.listing.design.label (MUG-P-01)', 'ZORVEX CLUB\nsince 1999');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.save' }));
+  await waitFor(() => expect(posted(fetcher, 'save')).not.toBeNull());
+  expect(posted(fetcher, 'save')).toEqual({ rows: [{ id: 'c1', version: 1, values: { '@design': 'ZORVEX CLUB\nsince 1999' } }] });
+});
+
+it('shows the printed text of a listing that stands alone with its help, and a finding leads to it', async () => {
+  const printed = findings({ groups: [{ field: 'design_text', label: 'app.listing.design.label', column: '@design', template: false,
+    findings: [{ severity: 'severe', level: 'Error', message: 'Mark in the printed text', suggestion: null, mark: 'zorvex', source: 'Rule', rule: 'watchlist', start: 0, end: 6, merged: false }] }] });
+  const single = page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, designText: 'ZORVEX CLUB' })], rules: [], gate: { active: false, lines: [] }, ...mine });
+  const { container } = show(path => path.includes('/findings/') ? json(printed) : json(single));
+  const box = await screen.findByRole('textbox', { name: 'app.listing.design.label (ETSY-1)' }) as HTMLTextAreaElement;
+  expect(box.value).toBe('ZORVEX CLUB');
+  expect(screen.getByText('app.listing.design.help')).toBeDefined();
+  // the goto button of the finding puts the focus into the box and selects the mark
+  fireEvent.click(await screen.findByRole('button', { name: 'app.listing.findings.goto' }));
+  expect(document.activeElement).toBe(box);
+  expect([box.selectionStart, box.selectionEnd]).toEqual([0, 6]);
+  expect((await axe(container)).violations).toEqual([]);
 });
