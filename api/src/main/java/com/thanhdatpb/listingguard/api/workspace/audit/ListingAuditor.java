@@ -463,8 +463,10 @@ public class ListingAuditor {
         for (TrademarkFinding finding : result.findings()) {
             acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(), here);
         }
+        // one finding a mark and picture, the worst: a mark written without its spaces is also near to itself
         Set<String> said = new HashSet<>();
-        here.stream().filter(f -> said.add(f.identity()))
+        here.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight()))
+                .filter(f -> said.add(f.mark() == null ? f.identity() : f.source() + "|" + f.mark().toLowerCase(java.util.Locale.ROOT)))
                 .map(f -> onPicture(f).ofPicture(picture))
                 .forEach(found::add);
         // without a served catalog only the watchlist was asked, which is what the text of the listing gets too
