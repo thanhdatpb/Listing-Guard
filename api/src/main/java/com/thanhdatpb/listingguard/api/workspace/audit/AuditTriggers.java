@@ -8,9 +8,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.support.CronExpression;
@@ -61,6 +63,16 @@ public class AuditTriggers {
                     k -> contexts.of(account.clientId(), account.marketplace(), account.projectId()));
             Optional<Run> last = store.lastFinished(account.clientId(), account.accountId());
             Reason reason = last.isEmpty() ? Reason.IMPORT : reasonOf(last.get(), now);
+            if (reason == null) {
+                // a change of pictures asks for its audit itself; this finds the one that was lost, and the listings V101 marked
+                List<UUID> stale = store.staleReadings(account.clientId(), account.accountId());
+                if (!stale.isEmpty()) {
+                    store.enqueue(account.clientId(), account.accountId(), Reason.SAVE, stale, null);
+                    queued++;
+                    log.info("Audit queued for {} listings of account {} of client {}: their pictures changed", stale.size(), account.accountId(),
+                            account.clientId());
+                }
+            }
             if (reason != null) {
                 store.enqueue(account.clientId(), account.accountId(), reason, null, null);
                 queued++;

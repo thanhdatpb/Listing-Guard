@@ -68,6 +68,7 @@ public class PhraseUsage {
                 + "(SELECT string_agg(s.ocr_text, E'\\n') FROM workspace_listing_asset s WHERE s.client_id = m.client_id AND s.listing_id = m.id "
                 + "AND s.deleted_at IS NULL) AS images, "
                 + "CASE WHEN au.listing_id IS NULL OR au.content_hash IS DISTINCT FROM m.content_hash OR au.trademark_reason IS NULL "
+                + "OR au.readings_hash IS DISTINCT FROM m.readings_hash "
                 + "OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE') THEN 'UNCHECKED' WHEN au.error_count > 0 THEN 'FIX' "
                 + "WHEN au.warning_count > 0 THEN 'WATCH' ELSE 'OK' END AS level "
                 + "FROM (SELECT id FROM workspace_listing WHERE client_id = ? AND deleted_at IS NULL AND fields::text ILIKE ? "

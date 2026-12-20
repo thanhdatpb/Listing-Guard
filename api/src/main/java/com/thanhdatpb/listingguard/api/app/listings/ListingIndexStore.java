@@ -69,6 +69,7 @@ public class ListingIndexStore {
 
     /** A listing {@code m} with its audit {@code au} that no current result answers for: none, one of older content, or one whose trademark part is owed. */
     private static final String STALE = "(au.listing_id IS NULL OR au.content_hash IS DISTINCT FROM m.content_hash OR au.trademark_reason IS NULL "
+            + "OR au.readings_hash IS DISTINCT FROM m.readings_hash "
             + "OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE'))";
     private static final String AUDIT_OF_M = " FROM workspace_listing m LEFT JOIN workspace_listing_audit au ON au.listing_id = m.id AND au.client_id = m.client_id ";
 

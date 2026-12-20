@@ -74,6 +74,10 @@ public class AuditStore {
                 (Long) rs.getObject("watchlist_revision"), rs.getString("ruleset_versions"), instant(rs.getObject("created_at", OffsetDateTime.class)),
                 instant(rs.getObject("started_at", OffsetDateTime.class)), instant(rs.getObject("finished_at", OffsetDateTime.class)));
     };
+    /** Whether the pictures of the listing of audit {@code a}, or what was read from them, changed since it was made (ADR-104). */
+    private static final String PICTURES_CHANGED = "(a.readings_hash IS DISTINCT FROM (SELECT ml.readings_hash FROM workspace_listing ml "
+            + "WHERE ml.id = a.listing_id AND ml.client_id = a.client_id)) AS pictures_changed";
+
     private final RowMapper<StoredAudit> auditMapper = (rs, n) -> new StoredAudit(rs.getObject("listing_id", UUID.class),
             rs.getObject("client_id", UUID.class), rs.getObject("account_id", UUID.class), rs.getObject("run_id", UUID.class),
             State.valueOf(rs.getString("state")), rs.getString("input_hash").strip(), rs.getString("analysis_version").strip(),
@@ -82,7 +86,8 @@ public class AuditStore {
             rs.getInt("new_count"), instant(rs.getObject("audited_at", OffsetDateTime.class)),
             instant(rs.getObject("alerted_at", OffsetDateTime.class)), instant(rs.getObject("ack_at", OffsetDateTime.class)),
             rs.getString("trademark_reason") == null ? null : AuditTypes.TrademarkReason.valueOf(rs.getString("trademark_reason")),
-            (Integer) rs.getObject("rule_profile_version"), (Integer) rs.getObject("template_requirements_version"));
+            (Integer) rs.getObject("rule_profile_version"), (Integer) rs.getObject("template_requirements_version"),
+            rs.getString("readings_hash"), rs.getBoolean("pictures_changed"));
 
     public AuditStore(JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock) {
         this.jdbc = jdbc;
@@ -295,8 +300,38 @@ public class AuditStore {
 
     // ------------------------------------------------------------------ the latest result of a listing
 
+    /** A picture kept with a listing, with what was read from it; {@code status} is null while nobody has read it. */
+    public record Picture(UUID id, String status, String text) {
+    }
+
+    /** The pictures of a listing and the hash of their readings, taken together so that an audit is marked with what it read (ADR-104). */
+    public record Pictures(String readingsHash, List<Picture> items) {
+    }
+
+    public Pictures pictures(UUID clientId, UUID listingId) {
+        List<Picture> items = new ArrayList<>();
+        String[] hash = new String[1];
+        jdbc.query("SELECT l.readings_hash, a.id, a.ocr_status, a.ocr_text FROM workspace_listing l LEFT JOIN workspace_listing_asset a "
+                + "ON a.listing_id = l.id AND a.client_id = l.client_id AND a.deleted_at IS NULL WHERE l.id = ? AND l.client_id = ? ORDER BY a.position, a.id",
+                (RowCallbackHandler) rs -> {
+                    hash[0] = rs.getString("readings_hash");
+                    UUID id = rs.getObject("id", UUID.class);
+                    if (id != null) {
+                        items.add(new Picture(id, rs.getString("ocr_status"), rs.getString("ocr_text")));
+                    }
+                }, listingId, clientId);
+        return new Pictures(hash[0], items);
+    }
+
+    /** The listings of one account whose stored audit read other pictures than the listing has now. */
+    public List<UUID> staleReadings(UUID clientId, UUID accountId) {
+        return jdbc.queryForList("SELECT l.id FROM workspace_listing l JOIN workspace_listing_audit a ON a.listing_id = l.id AND a.client_id = l.client_id "
+                + "WHERE l.client_id = ? AND l.account_id = ? AND l.deleted_at IS NULL AND a.readings_hash IS DISTINCT FROM l.readings_hash",
+                UUID.class, clientId, accountId);
+    }
+
     public Optional<StoredAudit> audit(UUID clientId, UUID listingId) {
-        return jdbc.query("SELECT * FROM workspace_listing_audit WHERE listing_id = ? AND client_id = ?", auditMapper, listingId, clientId)
+        return jdbc.query("SELECT a.*, " + PICTURES_CHANGED + " FROM workspace_listing_audit a WHERE a.listing_id = ? AND a.client_id = ?", auditMapper, listingId, clientId)
                 .stream().findFirst();
     }
 
@@ -311,10 +346,10 @@ public class AuditStore {
     public Optional<AuditAndFindings> auditAndFindings(UUID clientId, UUID listingId) {
         StoredAudit[] audit = new StoredAudit[1];
         List<StoredFinding> findings = new ArrayList<>();
-        jdbc.query("SELECT a.*, f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
+        jdbc.query("SELECT a.*, " + PICTURES_CHANGED + ", f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
                 + "f.field AS f_field, f.span_start AS f_span_start, f.span_end AS f_span_end, f.mark AS f_mark, f.serial AS f_serial, "
                 + "f.catalog_version AS f_catalog_version, f.watchlist_entry AS f_watchlist_entry, f.tsdr_url AS f_tsdr_url, f.message AS f_message, "
-                + "f.suggestion AS f_suggestion, f.is_new AS f_is_new FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
+                + "f.suggestion AS f_suggestion, f.is_new AS f_is_new, f.asset_id AS f_asset_id FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
                 + "ON f.listing_id = a.listing_id AND f.client_id = a.client_id WHERE a.listing_id = ? AND a.client_id = ? ORDER BY f.position",
                 (RowCallbackHandler) rs -> {
                     if (audit[0] == null) {
@@ -325,7 +360,8 @@ public class AuditStore {
                                 Level.of(rs.getString("f_level")).orElseThrow(), Source.valueOf(rs.getString("f_source")), rs.getString("f_field"),
                                 (Integer) rs.getObject("f_span_start"), (Integer) rs.getObject("f_span_end"), rs.getString("f_mark"), rs.getString("f_serial"),
                                 rs.getString("f_catalog_version"), rs.getObject("f_watchlist_entry", UUID.class), rs.getString("f_tsdr_url"),
-                                rs.getString("f_message"), rs.getString("f_suggestion"), rs.getBoolean("f_is_new")));
+                                rs.getString("f_message"), rs.getString("f_suggestion"), rs.getBoolean("f_is_new"),
+                                rs.getObject("f_asset_id", UUID.class)));
                     }
                 }, listingId, clientId);
         return audit[0] == null ? Optional.empty() : Optional.of(new AuditAndFindings(audit[0], List.copyOf(findings)));
@@ -336,7 +372,7 @@ public class AuditStore {
         List<UUID> all = new ArrayList<>(listingIds);
         for (int from = 0; from < all.size(); from += 1000) {
             List<UUID> chunk = all.subList(from, Math.min(all.size(), from + 1000));
-            jdbc.query("SELECT * FROM workspace_listing_audit WHERE client_id = ? AND listing_id = ANY (?)", (PreparedStatementSetter) ps -> {
+            jdbc.query("SELECT a.*, " + PICTURES_CHANGED + " FROM workspace_listing_audit a WHERE a.client_id = ? AND a.listing_id = ANY (?)", (PreparedStatementSetter) ps -> {
                 ps.setObject(1, clientId);
                 ps.setArray(2, ps.getConnection().createArrayOf("uuid", chunk.toArray()));
             }, (RowCallbackHandler) rs -> {
@@ -361,7 +397,7 @@ public class AuditStore {
                         Level.of(rs.getString("level")).orElseThrow(), Source.valueOf(rs.getString("source")), rs.getString("field"),
                         (Integer) rs.getObject("span_start"), (Integer) rs.getObject("span_end"), rs.getString("mark"), rs.getString("serial"),
                         rs.getString("catalog_version"), rs.getObject("watchlist_entry", UUID.class), rs.getString("tsdr_url"),
-                        rs.getString("message"), rs.getString("suggestion"), rs.getBoolean("is_new")), clientId, listingId);
+                        rs.getString("message"), rs.getString("suggestion"), rs.getBoolean("is_new"), rs.getObject("asset_id", UUID.class)), clientId, listingId);
     }
 
     /** The audits and the findings of many listings, read together. */
@@ -378,10 +414,10 @@ public class AuditStore {
         List<UUID> all = new ArrayList<>(listingIds);
         for (int from = 0; from < all.size(); from += 1000) {
             UUID[] chunk = all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new);
-            jdbc.query("SELECT a.*, f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
+            jdbc.query("SELECT a.*, " + PICTURES_CHANGED + ", f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
                     + "f.field AS f_field, f.span_start AS f_span_start, f.span_end AS f_span_end, f.mark AS f_mark, f.serial AS f_serial, "
                     + "f.catalog_version AS f_catalog_version, f.watchlist_entry AS f_watchlist_entry, f.tsdr_url AS f_tsdr_url, f.message AS f_message, "
-                    + "f.suggestion AS f_suggestion, f.is_new AS f_is_new FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
+                    + "f.suggestion AS f_suggestion, f.is_new AS f_is_new, f.asset_id AS f_asset_id FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
                     + "ON f.listing_id = a.listing_id AND f.client_id = a.client_id WHERE a.client_id = ? AND a.listing_id = ANY (?) ORDER BY a.listing_id, f.position",
                     (RowCallbackHandler) rs -> {
                         UUID id = rs.getObject("listing_id", UUID.class);
@@ -393,7 +429,7 @@ public class AuditStore {
                                     rs.getString("f_rule_id"), Level.of(rs.getString("f_level")).orElseThrow(), Source.valueOf(rs.getString("f_source")), rs.getString("f_field"),
                                     (Integer) rs.getObject("f_span_start"), (Integer) rs.getObject("f_span_end"), rs.getString("f_mark"), rs.getString("f_serial"),
                                     rs.getString("f_catalog_version"), rs.getObject("f_watchlist_entry", UUID.class), rs.getString("f_tsdr_url"), rs.getString("f_message"),
-                                    rs.getString("f_suggestion"), rs.getBoolean("f_is_new")));
+                                    rs.getString("f_suggestion"), rs.getBoolean("f_is_new"), rs.getObject("f_asset_id", UUID.class)));
                         }
                     }, clientId, chunk);
         }
@@ -412,7 +448,7 @@ public class AuditStore {
                             Source.valueOf(rs.getString("source")), rs.getString("field"), (Integer) rs.getObject("span_start"),
                             (Integer) rs.getObject("span_end"), rs.getString("mark"), rs.getString("serial"), rs.getString("catalog_version"),
                             rs.getObject("watchlist_entry", UUID.class), rs.getString("tsdr_url"), rs.getString("message"), rs.getString("suggestion"),
-                            rs.getBoolean("is_new"))), clientId, chunk);
+                            rs.getBoolean("is_new"), rs.getObject("asset_id", UUID.class))), clientId, chunk);
         }
         return found;
     }
@@ -427,7 +463,7 @@ public class AuditStore {
             Map<String, Instant> firstSeen = keepFirstSeen ? firstSeen(audit.clientId(), audit.listingId()) : null;
             int written =jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, run_id, state, input_hash, analysis_version, "
                     + "rules_analysis, trademark_analysis, trademark_ran, listing_version, catalog_version, watchlist_version, error_count, warning_count, "
-                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, content_hash) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash "
+                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, readings_hash, content_hash) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash "
                     + "FROM workspace_listing l WHERE l.id = ? AND l.client_id = ? AND l.version = ? AND l.deleted_at IS NULL "
                     + "ON CONFLICT (listing_id) DO UPDATE SET run_id = EXCLUDED.run_id, state = EXCLUDED.state, input_hash = EXCLUDED.input_hash, "
                     + "analysis_version = EXCLUDED.analysis_version, rules_analysis = EXCLUDED.rules_analysis, trademark_analysis = EXCLUDED.trademark_analysis, "
@@ -435,11 +471,12 @@ public class AuditStore {
                     + "watchlist_version = EXCLUDED.watchlist_version, error_count = EXCLUDED.error_count, warning_count = EXCLUDED.warning_count, "
                     + "new_count = EXCLUDED.new_count, audited_at = EXCLUDED.audited_at, alerted_at = EXCLUDED.alerted_at, ack_at = EXCLUDED.ack_at, "
                     + "trademark_reason = EXCLUDED.trademark_reason, rule_profile_version = EXCLUDED.rule_profile_version, "
-                    + "template_requirements_version = EXCLUDED.template_requirements_version, content_hash = EXCLUDED.content_hash",
+                    + "template_requirements_version = EXCLUDED.template_requirements_version, readings_hash = EXCLUDED.readings_hash, content_hash = EXCLUDED.content_hash",
                     audit.runId(), audit.state().name(), audit.inputHash(), audit.analysisVersion(), audit.rulesAnalysis(), audit.trademarkAnalysis(),
                     audit.trademarkRan(), audit.catalogVersion(), audit.watchlistVersion(), audit.errorCount(), audit.warningCount(), audit.newCount(),
                     ts(audit.auditedAt()), ts(audit.alertedAt()), ts(audit.ackAt()),
                     audit.trademarkReason() == null ? null : audit.trademarkReason().name(), audit.ruleProfileVersion(), audit.templateRequirementsVersion(),
+                    audit.readingsHash(),
                     audit.listingId(), audit.clientId(), audit.listingVersion());
             if (written == 0) {
                 status.setRollbackOnly();
@@ -448,8 +485,8 @@ public class AuditStore {
             jdbc.update("DELETE FROM workspace_listing_finding WHERE listing_id = ? AND client_id = ?", audit.listingId(), audit.clientId());
             int[] position = {0};
             jdbc.batchUpdate("INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, span_start, "
-                    + "span_end, mark, serial, catalog_version, watchlist_entry, tsdr_url, message, suggestion, is_new) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", findings, 200, (ps, f) -> {
+                    + "span_end, mark, serial, catalog_version, watchlist_entry, tsdr_url, message, suggestion, is_new, asset_id) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", findings, 200, (ps, f) -> {
                 ps.setObject(1, audit.clientId());
                 ps.setObject(2, audit.listingId());
                 ps.setInt(3, position[0]++);
@@ -468,6 +505,7 @@ public class AuditStore {
                 ps.setString(16, f.message());
                 ps.setString(17, f.suggestion());
                 ps.setBoolean(18, f.isNew());
+                ps.setObject(19, f.assetId());
             });
             if (firstSeen != null) {
                 int[] at = {0};

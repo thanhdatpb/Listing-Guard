@@ -130,7 +130,8 @@ it('says there are no saves yet for a set that was never saved', async () => {
 
 // ---------------------------------------------------------------- images
 
-const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1 });
+const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1,
+  text: { status: 'EMPTY', statusLabel: 'No text', canReread: false, lines: [] as object[], checked: true, findings: [] as object[] } });
 const images = (extra: object = {}) => ({ id: 'l', sku: 'ETSY-1', canEdit: true, canAdd: true, max: 2, maxMegabytes: 10, maxMegapixels: 25, items: [image('a1', 'DESIGN')], ...extra });
 
 it('lists the pictures of a listing and shows each one from the server', async () => {
@@ -204,3 +205,28 @@ it('the images screen asks about an AI person on an Amazon listing and shows the
   expect(screen.getAllByRole('combobox', { name: 'app.images.ai.label' }).length).toBeGreaterThan(0);
 });
 
+const read = (extra: object) => ({ ...image('a1', 'MOCKUP'), text: { ...image('a1', 'MOCKUP').text, ...extra } });
+
+it.each([
+  ['DONE', 'Text read'], ['EMPTY', 'No text'], ['INCOMPLETE', 'Not read in full'], ['FAILED', 'Could not read'], ['OFF', 'Reading is off'],
+])('says of a picture that its text is %s', async (status, statusLabel) => {
+  show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ items: [read({ status, statusLabel })] })));
+  expect(await screen.findByText(statusLabel)).toBeTruthy();
+  expect(screen.queryByText('app.images.text.caveat')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'app.images.text.reread.aria' })).toBeNull();
+});
+
+it('shows the text read from a picture with what was found in it, and reads it again on request', async () => {
+  const picture = read({ status: 'DONE', statusLabel: 'Text read', canReread: true, lines: [{ text: 'ZORVEX', unsure: true }],
+    findings: [{ severity: 'severe', level: 'Fix now', message: 'Matches a mark', source: 'Picture', mark: 'zorvex' }] });
+  const { fetcher, container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images',
+    (path, init) => init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'Read again.' }) : json(images({ items: [picture] })));
+  expect(await screen.findByText('ZORVEX')).toBeTruthy();
+  expect(screen.getByText('app.images.text.caveat')).toBeTruthy();
+  expect(screen.getByText('Matches a mark')).toBeTruthy();
+  expect(screen.getByText('Fix now')).toBeTruthy();
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.text.reread.aria' }));
+  expect(await screen.findByText('Read again.')).toBeTruthy();
+  expect(posted(fetcher, '/images/a1/read')).toBeDefined();
+});

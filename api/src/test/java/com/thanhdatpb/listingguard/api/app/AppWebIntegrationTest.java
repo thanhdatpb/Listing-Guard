@@ -147,7 +147,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                 "/app-api/listings/clone/preview", "/app-api/bulk-fix", "/app-api/bulk-fix/impact", "/app-api/bulk-fix/selection", "/app-api/bulk-fix/preview", "/app-api/bulk-fix/preview/{token}",
                 "/app-api/bulk-fix/preview/{token}/cancel", "/app-api/bulk-fix/preview/{token}/select", "/app-api/bulk-fix/preview/{token}/apply",
                 "/app-api/bulk-fix/runs", "/app-api/bulk-fix/runs/{id}", "/app-api/bulk-fix/runs/{id}/undo",
-                "/app-api/listings/{id}/images", "/app-api/listings/{id}/images/{assetId}/file", "/app-api/listings/{id}/images/{assetId}/delete", "/app-api/listings/{id}/images/{assetId}/ai-person", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
+                "/app-api/listings/{id}/images", "/app-api/listings/{id}/images/{assetId}/file", "/app-api/listings/{id}/images/{assetId}/delete", "/app-api/listings/{id}/images/{assetId}/ai-person", "/app-api/listings/{id}/images/{assetId}/read", "/app-api/trademark", "/app-api/trademark/export", "/app-api/trademark/report",
                         "/app-api/trademark/email", "/app-api/check/keywords", "/app-api/check/keywords/columns", "/app-api/check/keywords/{id}/sheet", "/app-api/check/keywords/{id}/report", "/app-api/check/keywords/{id}/phrase/{row}", "/app-api/check/keywords/history",
                         "/app-api/check/listings", "/app-api/check/listings/sample", "/app-api/check/listings/scan",
                         "/app-api/check/listings/mapping", "/app-api/check/listings/preview-fix", "/app-api/check/listings/apply-fix",

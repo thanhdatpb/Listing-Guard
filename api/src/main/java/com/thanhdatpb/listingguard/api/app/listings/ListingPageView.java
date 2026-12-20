@@ -117,7 +117,7 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     /** One finding. {@code start} and {@code end} are the place in the text of the cell, null for a finding with no place. */
     @Schema(name = "ListingFinding")
     public record Finding(String severity, String level, String message, String suggestion, String mark, String source, String rule, Integer start,
-                          Integer end, boolean merged) {
+                          Integer end, boolean merged, @Schema(nullable = true) String image) {
     }
 
     /**

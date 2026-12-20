@@ -18,6 +18,7 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.State;
 import com.thanhdatpb.listingguard.api.workspace.audit.FieldTexts;
+import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.audit.WorkspaceHighlights;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -143,7 +144,7 @@ public class WorkspaceAuditViews {
             boolean marked = fields.stream().anyMatch(field -> field.segments().stream().anyMatch(s -> s.finding() == index));
             rows.add(new FindingRow(i + 1, tip(i), f.level().name().toLowerCase(Locale.ROOT), f.level().code(), WorkspaceHighlights.severity(f.level().code()),
                     messages.get("reaudit.level." + f.level().code()), f.field() == null ? "" : fieldLabel(f), f.mark(),
-                    messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), f.serial(), f.tsdrUrl(),
+                    sourceLabel(f), f.ruleId(), f.serial(), f.tsdrUrl(),
                     f.isNew(), marked, text(f), f.suggestion(), inText, ruleSource, levelNote));
         }
         StoredAudit a = audit.get();
@@ -217,7 +218,7 @@ public class WorkspaceAuditViews {
     /** A finding the test of unsaved text found, in the shape of a stored one (no id; the position is its place in the test's list). */
     public static StoredFinding stored(int position, com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding f) {
         return new StoredFinding(0, position, f.pack(), f.ruleId(), f.level(), f.source(), f.field(), f.spanStart(), f.spanEnd(), f.mark(), f.serial(),
-                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew());
+                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew(), f.assetId());
     }
 
     /**
@@ -261,8 +262,9 @@ public class WorkspaceAuditViews {
                             ? FeedbackTarget.workspace(f.pack(), listing.id(), f.position(), inputHash) : null;
                     items.add(new FindingsPanel.Item(++number, f.level().name().toLowerCase(Locale.ROOT), WorkspaceHighlights.severity(f.level().code()),
                             messages.get("reaudit.level." + f.level().code()), path.isEmpty() ? "" : fieldLabel(f), text(f), f.suggestion(), f.mark(),
-                            messages.get("workspace.audit.source." + f.source().name().toLowerCase(Locale.ROOT)), f.ruleId(), described[0], described[1],
-                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target, addressable ? evidenceHref(listing.id(), f, inputHash) : null));
+                            sourceLabel(f), f.ruleId(), described[0], described[1],
+                            f.isNew() && !draft, f.serial(), f.tsdrUrl(), target, addressable ? evidenceHref(listing.id(), f, inputHash) : null,
+                            f.assetId() == null ? null : f.assetId().toString()));
                 }
                 StoredFinding head = findings.get(indexes.get(0));
                 boolean place = !stale && binding != null && !binding.whole() && head.hasSpan() && FindingsPanel.marks(head);
@@ -278,7 +280,12 @@ public class WorkspaceAuditViews {
     // ------------------------------------------------------------------ the findings of the template's requirements (ADR-071 §6)
 
     /** The sentence of a finding in the language of the request: the text of a finding of the template's pack is made from its facts, any other is the stored text. */
-    String text(StoredFinding f) {
+    public String text(StoredFinding f) {
+        if (ListingAuditor.PICTURE_PACK.equals(f.pack())) {
+            // the note of a picture nobody has read says why when reading is not turned on
+            boolean off = !readingOn && ListingAuditor.PICTURE_UNREAD.equals(f.ruleId());
+            return messages.get("workspace.image.note." + f.ruleId() + (off ? ".off" : ""));
+        }
         Optional<TemplateFinding> facts = TemplateFinding.PACK.equals(f.pack()) ? TemplateFinding.decode(f.message()) : Optional.empty();
         if (facts.isEmpty()) {
             return f.message();
@@ -286,6 +293,28 @@ public class WorkspaceAuditViews {
         TemplateFinding t = facts.get();
         // the message of each rule is the key "workspace.tpl.finding." and its id; the column and the word of the file are its arguments
         return messages.get("workspace.tpl.finding." + t.rule(), t.column(), t.raw() == null ? "—" : t.raw());
+    }
+
+    /** One mark found in the text of a picture, in the words of the request. */
+    public record PictureLine(String severity, String level, String message, String source, String mark) {
+    }
+
+    public PictureLine pictureLine(StoredFinding f) {
+        return new PictureLine(WorkspaceHighlights.severity(f.level().code()), messages.get("reaudit.level." + f.level().code()), text(f), sourceLabel(f),
+                f.mark());
+    }
+
+    /** Where a finding comes from: the text on a picture says so, whatever found it there (ADR-104). */
+    String sourceLabel(StoredFinding f) {
+        return messages.get("workspace.audit.source." + (ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? f.field() : f.source().name().toLowerCase(Locale.ROOT)));
+    }
+
+    /** Whether pictures are read: only with an AI sidecar configured. */
+    private boolean readingOn;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSidecar(@org.springframework.beans.factory.annotation.Value("${listing-guard.ai.sidecar.base-url:}") String baseUrl) {
+        this.readingOn = !baseUrl.isBlank();
     }
 
     /** Where a requirement comes from: "Template X v3, sheet S, chữ gốc 'Required'", or the person's mark and its reason. */

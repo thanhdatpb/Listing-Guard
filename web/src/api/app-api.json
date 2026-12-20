@@ -1106,6 +1106,41 @@
         }
       }
     },
+    "/app-api/listings/{id}/images/{assetId}/read" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "readListingImageText",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "assetId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/images/{assetId}/delete" : {
       "post" : {
         "tags" : [ "app-api-listing-images-controller" ],
@@ -7511,6 +7546,9 @@
           },
           "merged" : {
             "type" : "boolean"
+          },
+          "image" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -12943,6 +12981,10 @@
           "aiFinding" : {
             "type" : "null",
             "$ref" : "#/components/schemas/ListingImageAiFinding"
+          },
+          "text" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ListingImageText"
           }
         }
       },
@@ -12960,6 +13002,66 @@
           },
           "message" : {
             "type" : "string"
+          }
+        }
+      },
+      "ListingImageLine" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "unsure" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingImageText" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "statusLabel" : {
+            "type" : "string"
+          },
+          "canReread" : {
+            "type" : "boolean"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingImageLine"
+            }
+          },
+          "checked" : {
+            "type" : "boolean"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingImageTextFinding"
+            }
+          }
+        }
+      },
+      "ListingImageTextFinding" : {
+        "type" : "object",
+        "properties" : {
+          "severity" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -12991,6 +13093,9 @@
             "format" : "int64"
           },
           "aiDeclaration" : {
+            "type" : "boolean"
+          },
+          "pending" : {
             "type" : "boolean"
           },
           "items" : {

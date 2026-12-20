@@ -334,7 +334,7 @@ public class FamilyPageViews {
                 continue;
             }
             StoredAudit a = stored.get(member.id());
-            boolean current = a != null && a.inputHash().equals(statusService.inputHash(actor.clientId(), member));
+            boolean current = a != null && !a.picturesChanged() && a.inputHash().equals(statusService.inputHash(actor.clientId(), member));
             stale.put(member.id(), a != null && !current);
             rowFindings.put(member.id(), current ? findings.getOrDefault(member.id(), List.of()) : List.of());
         }

@@ -310,7 +310,7 @@ public class ListingPageScreen {
             return Optional.empty();
         }
         Optional<AuditStore.AuditAndFindings> read = store.auditAndFindings(actor.clientId(), rowId);
-        if (read.isEmpty() || !read.get().audit().inputHash().equals(statusService.inputHash(actor.clientId(), listing))) {
+        if (read.isEmpty() || read.get().audit().picturesChanged() || !read.get().audit().inputHash().equals(statusService.inputHash(actor.clientId(), listing))) {
             return Optional.of(new Findings(risk("none"), null, read.isPresent(), false, 0, List.of(), false));
         }
         FamilyPageViews.Shown shown = views.shown(actor, family, found.get().account());
@@ -357,7 +357,7 @@ public class ListingPageScreen {
             List<Finding> items = group.entries().stream().map(entry -> {
                 FindingsPanel.Item item = entry.primary();
                 return new Finding(item.severity(), item.levelLabel(), item.message(), item.suggestion(), item.mark(), item.sourceLabel(), item.ruleId(),
-                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged());
+                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged(), item.image());
             }).toList();
             groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
         }
