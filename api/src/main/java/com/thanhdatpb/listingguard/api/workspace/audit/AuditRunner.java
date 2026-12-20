@@ -90,12 +90,14 @@ public class AuditRunner {
 
     void process(Run run) {
         UUID clientId = run.clientId();
+        store.invalidateVerification(clientId, run.accountId(), run.listingIds());
         Optional<SellerAccount> account = accounts.find(clientId, run.accountId());
         if (account.isEmpty() || !account.get().enabled()) {
             store.finish(clientId, run.id(), Progress.start(0), NOTE_ACCOUNT, null, null, null, null, null);
             return;
         }
         Context context = contexts.of(clientId, account.get().marketplace().name(), account.get().projectId());
+        var verification = auditor.verificationInput(clientId, run.accountId(), context);
         List<UUID> ids = store.liveListingIds(clientId, run.accountId(), run.listingIds());
         Progress progress = Progress.start(ids.size());
         int done = 0;
@@ -120,11 +122,12 @@ public class AuditRunner {
                 }
                 Template template = templateCache.computeIfAbsent(listing.get().templateId(), t -> templates.find(clientId, t).orElse(null));
                 if (template == null) {
+                    store.invalidateVerification(clientId, id);
                     result = new ListingAuditor.Result(ListingAuditor.Outcome.FAILED, null);
                     break;
                 }
                 ListingAuditor.Env env = envs.computeIfAbsent(template.id(),
-                        t -> auditor.env(clientId, run.accountId(), account.get().marketplace(), template, context, entryTimes));
+                        t -> auditor.env(clientId, run.accountId(), account.get().marketplace(), template, context, entryTimes, verification));
                 result = auditor.audit(env, listing.get(), run.id());
             }
             switch (result.outcome()) {

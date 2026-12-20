@@ -296,6 +296,44 @@ public class TrademarkCheckService {
         return scanOnly(clientId, projectId, request, null);
     }
 
+    /** Captures one catalog and one watchlist for all supplemental scans of a strict workspace audit. */
+    public VerificationScan verificationScan(UUID clientId, UUID projectId, String marketplace, String catalogVersion,
+                                               String watchlistVersion) {
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        Normalizer normalizer = normalizers.get(marketplace);
+        String name = normalizer.marketplace().toUpperCase(Locale.ROOT);
+        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
+        var active = watchlist.watchlist();
+        TrademarkCatalogRuntime.Serving serving = runtime.serving(name, active.fingerprintComponents());
+        if (!serving.catalogVersion().equals(catalogVersion)
+                || !java.util.Objects.equals(watchlistVersion, active.isEmpty() ? null : active.contentHash())) {
+            throw new TrademarkUnavailableException("Trademark verification context changed.");
+        }
+        return new VerificationScan(normalizer, serving.scanner(), watchlist);
+    }
+
+    public final class VerificationScan {
+        private final Normalizer normalizer;
+        private final TrademarkScanner scanner;
+        private final WatchlistService.Active watchlist;
+
+        private VerificationScan(Normalizer normalizer, TrademarkScanner scanner, WatchlistService.Active watchlist) {
+            this.normalizer = normalizer;
+            this.scanner = scanner;
+            this.watchlist = watchlist;
+        }
+
+        public TrademarkResult scan(CheckRequest request, Set<Integer> projectDefault) {
+            Listing listing = normalizer.normalize(request.listing());
+            var classes = listingClasses(normalizer.marketplace().toUpperCase(Locale.ROOT), listing, projectDefault).orElse(null);
+            return scanner.scan(input(listing, null), watchlist.watchlist(), classes);
+        }
+
+        public Set<String> restoreSpaces(Set<String> joined, Set<String> splits) {
+            return TrademarkCheckService.restoreSpaces(scanner, watchlist, joined, splits);
+        }
+    }
+
     private TrademarkResult scanOnly(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
@@ -323,6 +361,10 @@ public class TrademarkCheckService {
         var components = watchlist.watchlist().fingerprintComponents();
         TrademarkScanner scanner = runtime.demoServing(clientId, name, components).map(TrademarkCatalogRuntime.Serving::scanner)
                 .orElseGet(() -> prepare(name, watchlist, components).scanner());
+        return restoreSpaces(scanner, watchlist, joined, splits);
+    }
+
+    private static Set<String> restoreSpaces(TrademarkScanner scanner, WatchlistService.Active watchlist, Set<String> joined, Set<String> splits) {
         Set<String> found = new java.util.LinkedHashSet<>();
         if (scanner.catalog() != null) {
             List<String> forms = splits.stream().filter(form -> form.indexOf(' ') > 0).toList();
