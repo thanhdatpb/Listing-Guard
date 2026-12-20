@@ -102,7 +102,7 @@ public class TrackingImportService {
     }
 
     private record Draft(SellerAccount account, String sku, Listing existing, boolean content, String title, String productType, UUID owner,
-                         String itemId, String live, ListingStatus status, Fields fields) {
+                         String itemId, String live, ListingStatus status, Fields fields, String designText) {
     }
 
     private static final class Prepared {
@@ -350,6 +350,8 @@ public class TrackingImportService {
             String title = row.get(Target.TITLE).isEmpty() ? null : row.get(Target.TITLE);
             String productType = row.get(Target.PRODUCT_TYPE).isEmpty() ? null : row.get(Target.PRODUCT_TYPE);
 
+            // the text printed on the product (ADR-105) is content like the title: a new listing gets it, an existing one only with "update content"
+            String designText = ListingContent.designText(within(prepared, line, sku, row.get(Target.DESIGN_TEXT), ListingContent.DESIGN_TEXT_MAX));
             boolean content = false;
             ListingStatus status = null;
             if (old == null) {
@@ -365,7 +367,8 @@ public class TrackingImportService {
                 if (!params.updateContent()) {
                     title = null;
                     productType = null;
-                } else if (title != null || productType != null) {
+                    designText = null;
+                } else if (title != null || productType != null || designText != null) {
                     Template template = templatesById.computeIfAbsent(old.templateId(), id -> template(actor.clientId(), id));
                     Shape shape = shapeOf(template);
                     if (title != null && shape.keyOf("title").isEmpty()) {
@@ -377,7 +380,8 @@ public class TrackingImportService {
                         productType = null;
                     }
                     content = title != null && !title.equals(old.title())
-                            || productType != null && !productType.equals(old.data().get(shape.keyOf("product_type").orElseThrow()));
+                            || productType != null && !productType.equals(old.data().get(shape.keyOf("product_type").orElseThrow()))
+                            || designText != null && !designText.equals(old.designText());
                 }
                 Fields kept = tracked.getOrDefault(old.id(), Fields.EMPTY);
                 LiveStatus was = old.marketplaceState().liveStatus();
@@ -397,7 +401,7 @@ public class TrackingImportService {
                 prepared.updated++;
             }
             prepared.drafts.add(new Draft(account, sku, old, content, title, productType, owner, itemId, live, status,
-                    new Fields(design, note, posted)));
+                    new Fields(design, note, posted), designText));
         }
         return prepared;
     }
@@ -554,8 +558,8 @@ public class TrackingImportService {
                 .map(c -> new ColumnUse(c.key(), c.header(), template.mapping().targets().get(c.key()))).toList();
         Built built = standardFields.build(d.account().marketplace(), uses, data, template.mapping().separators());
         return new Listing(UUID.randomUUID(), client, d.account().id(), template.id(), d.sku(), null, ListingRole.STANDALONE, built.title(),
-                data, built.fields(), ListingContent.hash(data, ListingRole.STANDALONE), d.owner(), d.status(), ListingSource.IMPORT, null, 0,
-                null, null, null, new MarketplaceState(d.itemId(), null, null, null));
+                data, built.fields(), ListingContent.hash(data, ListingRole.STANDALONE, d.designText()), d.owner(), d.status(), ListingSource.IMPORT, null, 0,
+                null, null, null, new MarketplaceState(d.itemId(), null, null, null)).withDesignText(d.designText());
     }
 
     private Listing updated(UUID client, Draft d) {
@@ -575,9 +579,11 @@ public class TrackingImportService {
                 fields.put("product_type", d.productType());
             }
         }
+        // an empty cell never empties the text
+        String designText = d.designText() != null ? d.designText() : old.designText();
         return new Listing(old.id(), client, old.accountId(), old.templateId(), old.sku(), old.parentSku(), old.role(), title, data, fields,
-                d.content() ? ListingContent.hash(data, old.role()) : old.contentHash(), d.owner(), old.status(), old.source(),
+                d.content() ? ListingContent.hash(data, old.role(), designText) : old.contentHash(), d.owner(), old.status(), old.source(),
                 old.clonedFrom(), old.version(), old.createdAt(), old.updatedAt(), null,
-                new MarketplaceState(d.itemId(), null, null, null));
+                new MarketplaceState(d.itemId(), null, null, null)).withDesignText(designText);
     }
 }
