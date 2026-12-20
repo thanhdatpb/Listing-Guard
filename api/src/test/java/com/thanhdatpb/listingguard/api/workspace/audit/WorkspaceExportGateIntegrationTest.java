@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thanhdatpb.listingguard.api.workspace.ImportModels.Params;
 import com.thanhdatpb.listingguard.api.workspace.ListingImportService;
@@ -16,6 +17,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.Kind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceExports.Medium;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceProperties;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ExportFormat;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
@@ -37,6 +39,9 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -350,6 +355,77 @@ class WorkspaceExportGateIntegrationTest extends AuditIntegrationBase {
             assertThat(h.blocks()).containsExactly(Block.UNCHECKED);
         });
         assertThat(preview.canExport()).isFalse();
+    }
+
+    @Test
+    void currentPolicyExportsAnOlderCatalogAuditBeforeTheDriftWorkerRechecksIt() throws IOException {
+        Team team = team();
+        String auditedVersion = serve("before-export", "Zorvex");
+        SellerAccount account = importFile(team, "Catalog Drift", file("D-", List.of("Quorra vale ceramic mug", "Another plain mug")));
+        Listing first = find(team, account, "D-1");
+        Listing second = find(team, account, "D-2");
+        List<UUID> ids = List.of(first.id(), second.id());
+
+        assertThat(store.audit(team.client().getId(), first.id())).get().satisfies(audit -> {
+            assertThat(audit.catalogVersion()).isEqualTo(auditedVersion);
+            assertThat(audit.trademarkReason()).isEqualTo(AuditTypes.TrademarkReason.RAN);
+        });
+        assertThat(statusService.markReady(member(team), ids, false, null)).extracting(ListingStatusService.Outcome::result)
+                .containsOnly(Result.MOVED);
+        assertThat(exports.preview(member(team), request(account, ids)).exportable()).isEqualTo(2);
+
+        String newVersion = serve("after-export-preview", "Quorra vale");
+        assertThat(newVersion).isNotEqualTo(auditedVersion);
+        var result = exports.export(member(team), new WorkspaceExports.Request(account.id(), Kind.BULK, Medium.TXT, null, null, ids,
+                false, false, 2));
+        assertThat(result.exported()).isEqualTo(2);
+        assertThat(result.untrademarked()).isZero();
+        assertThat(store.audit(team.client().getId(), first.id())).get()
+                .satisfies(audit -> assertThat(audit.catalogVersion()).isEqualTo(auditedVersion));
+
+        audit();
+        assertThat(store.audit(team.client().getId(), first.id())).get()
+                .satisfies(audit -> assertThat(audit.catalogVersion()).isEqualTo(newVersion));
+        assertThat(statusService.verdicts(team.client().getId(), ids).get(first.id()).blocks()).contains(Block.HIGH);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"UNAVAILABLE", "INCOMPLETE"})
+    void currentPolicyRechecksTheGateAndRefusesTheOldCountAfterAnAuditBecomesBlocking(String reason) throws IOException {
+        Team team = team();
+        SellerAccount account = importFile(team, "Changed Audit", file("C-", List.of("Plain ceramic mug one", "Plain ceramic mug two")));
+        List<UUID> ids = idsOf(team, account);
+        assertThat(statusService.markReady(member(team), ids, false, null)).extracting(ListingStatusService.Outcome::result)
+                .containsOnly(Result.MOVED);
+        int confirmed = exports.preview(member(team), request(account, ids)).exportable();
+        assertThat(confirmed).isEqualTo(2);
+
+        // Model a historical result or an audit replaced after the operator opened the preview.
+        jdbc.update("UPDATE workspace_listing_audit SET trademark_reason = ?, trademark_ran = false, state = 'INCOMPLETE' WHERE listing_id = ?",
+                reason, ids.getFirst());
+        assertThatThrownBy(() -> exports.export(member(team), new WorkspaceExports.Request(account.id(), Kind.BULK, Medium.TXT,
+                null, null, ids, false, false, confirmed)))
+                .isInstanceOf(WorkspaceException.class).extracting("code").isEqualTo("export.changed");
+        assertThat(exportLog.recent(team.client().getId(), account.id(), 1)).isEmpty();
+        assertThat(exports.preview(member(team), request(account, ids)).held()).singleElement()
+                .satisfies(held -> assertThat(held.blocks()).containsExactly(Block.INCOMPLETE));
+    }
+
+    @Test
+    void currentPolicyDiscardsAnExistingOverrideWhenTheContentHashChanges() throws IOException {
+        Team team = team();
+        SellerAccount account = importFile(team, "Override", file("O-", List.of("Plain ceramic mug")));
+        Listing listing = find(team, account, "O-1");
+        jdbc.update("DELETE FROM workspace_listing_audit WHERE listing_id = ?", listing.id());
+        assertThat(statusService.markReady(admin(team), List.of(listing.id()), true, "Synthetic exception"))
+                .extracting(ListingStatusService.Outcome::result).containsExactly(Result.MOVED_OPENED);
+        assertThat(exports.preview(admin(team), request(account, List.of(listing.id()))).opened()).isEqualTo(1);
+
+        edit(team, find(team, account, "O-1"), "Different ceramic mug");
+        assertThat(statusService.verdicts(team.client().getId(), List.of(listing.id())).get(listing.id()).opened()).isNull();
+        assertThat(exports.preview(admin(team), request(account, List.of(listing.id()))).held()).singleElement()
+                .satisfies(held -> assertThat(held.why()).isEqualTo("not_ready"));
     }
 
     @Test
