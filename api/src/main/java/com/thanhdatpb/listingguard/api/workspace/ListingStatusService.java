@@ -225,9 +225,15 @@ public class ListingStatusService {
     }
 
     public Map<UUID, Verdict> verdictsOf(UUID clientId, java.util.Collection<Listing> found) {
-        Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
         AuditStore store = audits.getIfAvailable();
         Map<UUID, StoredAudit> stored = store == null ? Map.of() : store.audits(clientId, found.stream().map(Listing::id).toList());
+        return verdictsOf(clientId, found, stored);
+    }
+
+    /** Reuses the persisted audits already loaded for the same batch. */
+    public Map<UUID, Verdict> verdictsOf(UUID clientId, java.util.Collection<Listing> found, Map<UUID, StoredAudit> stored) {
+        Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
+        AuditStore store = audits.getIfAvailable();
         Map<UUID, Override> opened = overrides.latest(clientId, found.stream().map(Listing::id).toList());
         // ADR-067 §6: with the rule profiles on, a result counts only if it applied the version of its project's profile that is current now (one statement
         // for the batch); a profile changed and not yet audited again holds the listing back as unchecked, so the gate never decides on levels the project

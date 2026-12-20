@@ -40,9 +40,9 @@ public class AdsListingEligibility {
     private Map<String,Sku> judge(Actor actor, WorkspaceModels.SellerAccount seller, Collection<String> skus, Map<String,UUID> ids) {
         UUID account=seller.id();
         var found=listings.findMany(actor.clientId(),ids.values());
-        var verdicts=gate.verdictsOf(actor.clientId(),found.values());
         AuditStore auditStore=audits.getIfAvailable();
         var stored=auditStore==null?Map.<UUID,com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit>of():auditStore.audits(actor.clientId(),found.keySet());
+        var verdicts=gate.verdictsOf(actor.clientId(),found.values(),stored);
         Map<UUID,ListingAttention.SetAttention> attention=Map.of();
         QueueService work=queue.getIfAvailable();
         if(work!=null && seller.projectId()!=null) { attention=ListingAttention.of(work.setUnits(actor,List.of(seller.projectId())),clock.instant()); }
