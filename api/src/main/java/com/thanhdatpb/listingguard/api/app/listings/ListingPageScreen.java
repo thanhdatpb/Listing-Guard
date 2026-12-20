@@ -170,7 +170,8 @@ public class ListingPageScreen {
         FamilyPageViews.Head counts = page.head();
         Listing parent = family.parent();
         boolean mayStatus = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId());
-        Can can = new Can(page.anyEditable(), mayStatus, access.canChangeOwner(actor, found.account().id()), access.canOpenGate(actor, found.account().id()),
+        Can can = new Can(page.anyEditable(), mayStatus, access.canChangeOwner(actor, found.account().id()), access.canOpenGate(actor, found.account().id())
+                        && page.verdicts().values().stream().noneMatch(com.thanhdatpb.listingguard.api.workspace.ListingStatusService.Verdict::mandatoryBlock),
                 access.can(actor, Operation.IMPORT, found.account().id(), null), access.can(actor, Operation.EXPORT, found.account().id(), owner),
                 page.anyEditable() && checker.getIfAvailable() != null && page.auditOn(), adding != null && !family.orphan(),
                 adding != null && adding.mayAdd(actor, family),

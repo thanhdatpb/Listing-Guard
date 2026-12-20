@@ -63,7 +63,7 @@ public class ReviewPageViews {
                            int errors, int warnings, int openComments, List<PlainCell> cells, List<PlainFinding> findings) {
     }
 
-    public record Plain(List<Column> columns, List<PlainRow> rows, int unapproved, int fresh, int changed, List<String> blockedRows,
+    public record Plain(List<Column> columns, List<PlainRow> rows, int unapproved, int fresh, int changed, List<String> blockedRows, boolean mandatoryBlock,
                         Map<String, String> headerOf) {
     }
 
@@ -80,7 +80,7 @@ public class ReviewPageViews {
     }
 
     record Page(List<Column> columns, List<Row> rows, Map<UUID, String> seen, int unapproved, int fresh, int changed, boolean allColumns, boolean blocked,
-                List<String> blockedRows, Map<String, String> headerOf) {
+                List<String> blockedRows, Map<String, String> headerOf, boolean mandatoryBlock) {
 
         public List<Row> grid() {
             return rows.stream().filter(Row::inGrid).toList();
@@ -165,7 +165,14 @@ public class ReviewPageViews {
         var profile = audit == null ? null : audit.profileOf(actor.clientId(), account);
         Map<UUID, ListingStatusService.Verdict> verdicts = statusService.verdictsRead(actor.clientId(), parts.unapproved(), audits, found,
                 profile == null ? null : profile.version(), profile != null);
-        List<String> blockedRows = parts.unapproved().stream().filter(l -> !verdicts.get(l.id()).mayGo()).map(Listing::sku).toList();
+        List<String> blockedRows = parts.unapproved().stream().filter(l -> !verdicts.get(l.id()).mayGo()).map(l -> {
+            var verdict = verdicts.get(l.id());
+            String reasons = verdict.blocks().stream().filter(ListingStatusService.Block::mandatory)
+                    .map(b -> messages.get("workspace.block." + b.name().toLowerCase(java.util.Locale.ROOT)))
+                    .collect(java.util.stream.Collectors.joining(", "));
+            return reasons.isEmpty() ? l.sku() : l.sku() + " — " + reasons;
+        }).toList();
+        boolean mandatoryBlock = verdicts.values().stream().anyMatch(ListingStatusService.Verdict::mandatoryBlock);
 
         List<Row> rows = new ArrayList<>();
         int index = 0;
@@ -231,7 +238,7 @@ public class ReviewPageViews {
             index++;
         }
         return new Page(columns, rows, parts.unapprovedHashes(), parts.unapproved().size(), parts.fresh().size(), parts.changed().size(), allColumns,
-                !blockedRows.isEmpty(), blockedRows, headerOf);
+                !blockedRows.isEmpty(), blockedRows, headerOf, mandatoryBlock);
     }
 
     public Plain plain(Actor actor, Unit unit, SellerAccount account, Map<UUID, RowState> states, boolean allColumns, UUID focus,
@@ -251,7 +258,7 @@ public class ReviewPageViews {
             rows.add(new PlainRow(row.id(), row.sku(), row.parent(), row.group(), row.groupLabel(), row.basis(), page.seen().get(row.id()),
                     row.inGrid(), row.errors(), row.warnings(), row.openComments(), cells, findings));
         }
-        return new Plain(page.columns(), rows, page.unapproved(), page.fresh(), page.changed(), page.blockedRows(), page.headerOf());
+        return new Plain(page.columns(), rows, page.unapproved(), page.fresh(), page.changed(), page.blockedRows(), page.mandatoryBlock(), page.headerOf());
     }
 
     private static Set<UUID> ids(List<Listing> rows) {

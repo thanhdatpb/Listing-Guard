@@ -437,8 +437,15 @@ public class FamilyPageViews {
         for (Listing member : members) {
             ListingStatusService.Verdict verdict = verdicts.get(member.id());
             if (verdict != null && !verdict.blocks().isEmpty()) {
-                gate.add(new GateLine(member.id(), member.sku(), verdict.blocks().stream().map(labels::block).toList(), verdict.opened() != null,
-                        verdict.opened() == null ? null : verdict.opened().reason()));
+                List<String> reasons = new ArrayList<>(verdict.blocks().stream().map(labels::block).toList());
+                var previous = stored.get(member.id());
+                if (verdict.mandatoryBlock() && previous != null && previous.trademarkRan() && previous.auditedAt() != null
+                        && previous.catalogVersion() != null) {
+                    reasons.add(messages.get("workspace.trademark.last_scan", ConsoleDates.dateTime(messages, previous.auditedAt()),
+                            previous.catalogVersion()));
+                }
+                gate.add(new GateLine(member.id(), member.sku(), List.copyOf(reasons), verdict.opened() != null && !verdict.mandatoryBlock(),
+                        verdict.opened() == null || verdict.mandatoryBlock() ? null : verdict.opened().reason()));
             }
         }
 
@@ -466,7 +473,8 @@ public class FamilyPageViews {
             projectName = rules2.visibleProjects(actor).stream().filter(p -> p.id().equals(account.projectId())).map(p -> p.name()).findFirst().orElse(null);
         }
         return new Page(family, account, template, cols, rows, rules, gate, new Head(family.children().size(), clean, warning, error, newRisk, unchecked),
-                head == null ? null : labels.status(head.status()), emails, verdicts, choices, chosen, statusService.gateActive(), audit != null, anyEditable, anyTyped,
+                head == null ? null : labels.status(head.status()), emails, verdicts, choices, chosen,
+                statusService.gateActive() || verdicts.values().stream().anyMatch(ListingStatusService.Verdict::requiresTrademarkVerification), audit != null, anyEditable, anyTyped,
                 otherTemplates, divergent.size(), ownerEmail, projectName, !drafts.isEmpty(), draftPanels, draftValid,
                 cols.stream().anyMatch(c -> c.listId() != null), rules.stream().anyMatch(RuleLine::template), anyMissing,
                 rules.stream().filter(r -> r.template() && "severe".equals(r.severity())).map(RuleLine::message).toList(), rules.stream().anyMatch(r -> !r.template()));

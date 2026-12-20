@@ -73,7 +73,8 @@ public class ListingIndexActions {
             }
             String why = messages.get("lrv.send.result." + outcome.result().name().toLowerCase(Locale.ROOT));
             if (!outcome.blockers().isEmpty() && !outcome.blockers().get(0).verdict().blocks().isEmpty()) {
-                var block = outcome.blockers().get(0).verdict().blocks().iterator().next();
+                var blocks = outcome.blockers().get(0).verdict().blocks();
+                var block = blocks.stream().filter(b -> b.mandatory()).findFirst().orElseGet(() -> blocks.iterator().next());
                 why += " (" + messages.get("workspace.block." + block.name().toLowerCase(Locale.ROOT)) + ")";
             }
             lines.add(new Line(outcome.rootId().toString(), outcome.sku(), why));
