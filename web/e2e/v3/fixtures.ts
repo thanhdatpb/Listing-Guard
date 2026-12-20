@@ -71,7 +71,7 @@ const risk = (code: string, label: string) => ({ code, label });
 const title = (color: string, size: string) => `Women's Crop Top Football Jersey, Sunvale Style Mesh Tee - ${color}, Size ${size}`;
 const pageRow = (sku: string, color: string, size: string, price: string, parent = false) => ({
   id: sku, sku, parent, title: title(color, size), status: coded('LIVE', 'Đang bán'), risk: risk('FIX', 'Cần sửa ngay'), version: 1, editable: true, divergent: false,
-  stale: false, otherTemplate: false, needsExport: false, errors: 1, warnings: 0, rules: ['AMAZON:title_length'], hasFindings: true, added: false, stopped: false,
+  stale: false, otherTemplate: false, needsExport: false, errors: 1, warnings: 0, rules: ['AMAZON:title_length'], hasFindings: true, added: false, stopped: false, designText: '',
   cells: [['item_name', title(color, size)], ['color', color], ['size', size], ['price', price]].map(([name, value]) => ({ name, value, mark: null, markLabel: null, editable: true })),
 });
 const column = (key: string, label: string, multiline = false) => ({ key, label, target: label, multiline, extra: false, required: key === 'item_name', requiredTip: null,
