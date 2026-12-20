@@ -62,6 +62,11 @@ listing-guard:
       directory: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:}
       max-per-listing: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING:20}
       concurrent-uploads: 2
+    # ADR-104: the text on those pictures. Read only with the pictures on and listing-guard.ai.sidecar.base-url set; one picture at a time.
+    image-text:
+      poll-interval: 15s
+      auto-start: true
+      per-minute: 5
     # ADR-082 §3: near duplicates inside a client. Off by default; needs the workspace. The vectors are made by a background job and only when the AI sidecar
     # (listing-guard.ai.sidecar.base-url) is set; without it the search still finds near copies of a title (pg_trgm) and says the rest is not on.
     # threshold is the cosine similarity from which a listing is shown (0.78 is a default, not a measure: docs/ocr-and-embedding-measurement.md).

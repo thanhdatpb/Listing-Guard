@@ -13,6 +13,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetProperties;
+import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Asset;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.AssetException;
@@ -45,9 +46,11 @@ public class ListingImagesScreen {
     private final WorkspaceAccess access;
     private final ConsoleMessages messages;
     private final AiDisclosure disclosure;
+    private final ObjectProvider<ImageTextReader> reader;
 
     ListingImagesScreen(ListingPageScreen pages, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties, WorkspaceAccess access,
-                        ConsoleMessages messages, AiDisclosure disclosure) {
+                        ConsoleMessages messages, AiDisclosure disclosure, ObjectProvider<ImageTextReader> reader) {
+        this.reader = reader;
         this.disclosure = disclosure;
         this.pages = pages;
         this.assets = assets;
@@ -195,6 +198,38 @@ public class ListingImagesScreen {
             throw new ResponseStatusException(e.reason() == AssetException.Reason.FORBIDDEN ? HttpStatus.FORBIDDEN : HttpStatus.NOT_FOUND);
         }
         return Optional.of(new ImageAnswer("DONE", messages.get("workspace.asset.deleted")));
+    }
+
+    /** What asking to read a picture again came to: an {@code answer} to show, or else {@code retryAfter} seconds to wait, {@code busy} or asked too often. */
+    public record Reread(ImageAnswer answer, long retryAfter, boolean busy) {
+    }
+
+    /** Reads the text on one picture again (ADR-104), with the rights of adding one. */
+    public Optional<Reread> readAgain(Viewer viewer, UUID id, UUID assetId) {
+        service();
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!canEdit(found.get().actor(), found.get().listing())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        ImageTextReader text = reader.getIfAvailable();
+        if (text == null) {
+            return Optional.of(new Reread(new ImageAnswer("REJECTED", messages.get("workspace.asset.read.off")), 0, false));
+        }
+        ImageTextReader.Answer answer;
+        try {
+            answer = text.readAgain(found.get().actor(), found.get().listing(), assetId);
+        } catch (AssetException e) {
+            throw new ResponseStatusException(e.reason() == AssetException.Reason.FORBIDDEN ? HttpStatus.FORBIDDEN : HttpStatus.NOT_FOUND);
+        }
+        return Optional.of(switch (answer.outcome()) {
+            case READ -> new Reread(new ImageAnswer("DONE", messages.get("workspace.asset.read.done")), 0, false);
+            case NOT_READY -> new Reread(new ImageAnswer("REJECTED", messages.get("workspace.asset.read.not-ready")), 0, false);
+            case BUSY -> new Reread(null, answer.retryAfter(), true);
+            case LIMITED -> new Reread(null, answer.retryAfter(), false);
+        });
     }
 
     private ImageAnswer refused(String reason) {

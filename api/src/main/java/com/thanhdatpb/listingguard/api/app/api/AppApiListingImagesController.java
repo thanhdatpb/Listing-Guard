@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.web.Problems;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,9 +13,11 @@ import java.io.IOException;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -87,6 +90,22 @@ class AppApiListingImagesController {
                                                                                   @PathVariable UUID id, @PathVariable UUID assetId) {
         Viewer viewer = support.viewer(user, request);
         return support.ok(screen().remove(viewer, id, assetId).orElseThrow(support::missing), request);
+    }
+
+    /** Reads the text on one picture again (ADR-104). Busy is a 503 and asked too often a 429, both with {@code Retry-After}. */
+    @PostMapping(path = "/{id}/images/{assetId}/read", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> readListingImageText(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                    @PathVariable UUID id, @PathVariable UUID assetId) {
+        Viewer viewer = support.viewer(user, request);
+        ListingImagesScreen.Reread read = screen().readAgain(viewer, id, assetId).orElseThrow(support::missing);
+        if (read.answer() == null) {
+            HttpStatus status = read.busy() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.TOO_MANY_REQUESTS;
+            String code = read.busy() ? "image-read-busy" : "rate-limited";
+            ErrorResponseException refusal = new ErrorResponseException(status, Problems.of(status, code, "Try again later."), null);
+            refusal.getHeaders().set(HttpHeaders.RETRY_AFTER, Long.toString(read.retryAfter()));
+            throw refusal;
+        }
+        return support.ok(read.answer(), request);
     }
 
     /** The uploader's statement: {@code containsAiPerson} true, false, or null (not declared). */

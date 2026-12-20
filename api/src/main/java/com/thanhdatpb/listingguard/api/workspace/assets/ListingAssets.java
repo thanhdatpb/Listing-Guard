@@ -3,7 +3,9 @@ package com.thanhdatpb.listingguard.api.workspace.assets;
 import com.thanhdatpb.listingguard.api.aidisclosure.AiDisclosure;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceEvents;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,6 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -60,7 +63,13 @@ public class ListingAssets {
     private static final Logger log = LoggerFactory.getLogger(ListingAssets.class);
 
     /** The longest text the column keeps (V79). */
-    public static final int OCR_TEXT_MAX = 10_000;
+    public static final int OCR_TEXT_MAX = ImageText.MAX_CHARS;
+
+    /** What {@code readings_hash} of a listing is made of (ADR-104); V101 made the first ones with the same expression. */
+    private static final String READINGS_HASH = "UPDATE workspace_listing l SET readings_hash = (SELECT encode(sha256(convert_to(string_agg(a.id::text || ' ' "
+            + "|| a.sha256 || ' ' || COALESCE(a.ocr_status, '-') || ' ' || encode(sha256(convert_to(COALESCE(a.ocr_text, ''), 'UTF8')), 'hex'), ',' "
+            + "ORDER BY a.position, a.id), 'UTF8')), 'hex') FROM workspace_listing_asset a WHERE a.client_id = l.client_id AND a.listing_id = l.id "
+            + "AND a.deleted_at IS NULL) WHERE l.client_id = ? AND l.id = ?";
 
     private static final String COLUMNS = "id, listing_id, kind, mime, bytes, width, height, position, sha256, created_at, "
             + "contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa";
@@ -79,9 +88,12 @@ public class ListingAssets {
     private final Clock clock;
     private final Semaphore uploads;
     private final AiDisclosure disclosure;
+    private final ApplicationEventPublisher events;
 
-    ListingAssets(AssetProperties properties, AssetStore store, WorkspaceAccess access, JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock, AiDisclosure disclosure) {
+    ListingAssets(AssetProperties properties, AssetStore store, WorkspaceAccess access, JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock, AiDisclosure disclosure,
+                  ApplicationEventPublisher events) {
         this.disclosure = disclosure;
+        this.events = events;
         this.properties = properties;
         this.store = store;
         this.access = access;
@@ -151,19 +163,20 @@ public class ListingAssets {
 
     /** As {@link #add(Actor, UUID, Kind, byte[])}, with the uploader's statement about an AI-generated person (null: none). */
     public Asset add(Actor actor, UUID listingId, Kind kind, byte[] bytes, Boolean containsAiPerson) {
-        editable(actor, listingId);
+        Listing listing = editable(actor, listingId);
         if (!uploads.tryAcquire()) {
             throw new AssetException(AssetException.Reason.BUSY);
         }
         try {
             UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_A_PICTURE));
-            return keep(actor, listingId, kind, image, bytes, containsAiPerson);
+            return keep(actor, listing, kind, image, bytes, containsAiPerson);
         } finally {
             uploads.release();
         }
     }
 
-    private Asset keep(Actor actor, UUID listingId, Kind kind, UploadedImage image, byte[] bytes, Boolean containsAiPerson) {
+    private Asset keep(Actor actor, Listing listing, Kind kind, UploadedImage image, byte[] bytes, Boolean containsAiPerson) {
+        UUID listingId = listing.id();
         AiDisclosure.Facts facts = disclosure.read(bytes);
         String sha = sha256(bytes);
         UUID id = UUID.randomUUID();
@@ -195,6 +208,7 @@ public class ListingAssets {
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
                         store.storage(), key.path(), sha, image.mime(), (long) bytes.length, image.width(), image.height(), position, actor.accountId(),
                         Timestamp.from(now), containsAiPerson, facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent());
+                changed(actor.clientId(), listing.accountId(), listingId, actor.accountId());
                 store.put(key, bytes);
                 written[0] = true;
                 log.info("Asset {} added to listing {} by account {}", id, listingId, actor.accountId());
@@ -256,8 +270,7 @@ public class ListingAssets {
      * @throws AssetException the listing is not seen, is not editable by the person, or has no such picture
      */
     public void keepReading(Actor actor, UUID listingId, UUID assetId, String status, String engine, String text) {
-        editable(actor, listingId);
-        write(actor, listingId, assetId, status, engine, text);
+        write(actor, editable(actor, listingId), assetId, status, engine, text);
     }
 
     /**
@@ -273,26 +286,90 @@ public class ListingAssets {
         if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
             throw new AssetException(AssetException.Reason.FORBIDDEN);
         }
-        write(actor, listing.id(), assetId, status, engine, text);
+        write(actor, listing, assetId, status, engine, text);
     }
 
-    private void write(Actor actor, UUID listingId, UUID assetId, String status, String engine, String text) {
-        String kept = text == null ? null : text.length() > OCR_TEXT_MAX ? text.substring(0, OCR_TEXT_MAX) : text;
-        int changed = jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? AND listing_id = ? AND id = ? "
-                + "AND deleted_at IS NULL", status, engine == null ? null : engine.length() > 255 ? engine.substring(0, 255) : engine, kept, actor.clientId(),
-                listingId, assetId);
-        if (changed == 0) {
+    private void write(Actor actor, Listing listing, UUID assetId, String status, String engine, String text) {
+        if (!save(actor.clientId(), listing.accountId(), listing.id(), assetId, actor.accountId(), status, engine, text, false)) {
             throw new AssetException(AssetException.Reason.NOT_FOUND);
         }
-        log.info("Reading {} kept for asset {} of listing {} by account {}", status, assetId, listingId, actor.accountId());
+        log.info("Reading {} kept for asset {} of listing {} by account {}", status, assetId, listing.id(), actor.accountId());
+    }
+
+    private boolean save(UUID clientId, UUID accountId, UUID listingId, UUID assetId, UUID actorId, String status, String engine, String text, boolean onlyUnread) {
+        String kept = text == null ? null : text.length() > OCR_TEXT_MAX ? text.substring(0, OCR_TEXT_MAX) : text;
+        return Boolean.TRUE.equals(transactions.execute(tx -> {
+            lock(clientId, listingId);
+            int changed = jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? AND listing_id = ? "
+                    + "AND id = ? AND deleted_at IS NULL" + (onlyUnread ? " AND ocr_status IS NULL" : ""), status,
+                    engine == null ? null : engine.length() > 255 ? engine.substring(0, 255) : engine, kept, clientId, listingId, assetId);
+            if (changed == 0) {
+                return false;
+            }
+            changed(clientId, accountId, listingId, actorId);
+            return true;
+        }));
+    }
+
+    /** One change at a time for the pictures of a listing, so that the hash of its readings is made from what is there. */
+    private void lock(UUID clientId, UUID listingId) {
+        jdbc.queryForList("SELECT id FROM workspace_listing WHERE client_id = ? AND id = ? FOR UPDATE", UUID.class, clientId, listingId);
+    }
+
+    /** The pictures of a listing changed, inside the transaction that changed them: its hash is made again and the listing is audited after the commit. */
+    private void changed(UUID clientId, UUID accountId, UUID listingId, UUID actorId) {
+        jdbc.update(READINGS_HASH, clientId, listingId);
+        events.publishEvent(new WorkspaceEvents.ListingsChanged(clientId, accountId, List.of(listingId), actorId));
+    }
+
+    /** A picture nobody has read. */
+    record Unread(UUID assetId, UUID clientId, UUID accountId, UUID listingId) {
+    }
+
+    /** The oldest picture of any client that was never read; for the reading job, whose writes are scoped by what this returns. */
+    Optional<Unread> nextUnread() {
+        return jdbc.query("SELECT a.id, a.client_id, l.account_id, a.listing_id FROM workspace_listing_asset a JOIN workspace_listing l ON l.id = a.listing_id "
+                + "AND l.client_id = a.client_id WHERE a.deleted_at IS NULL AND a.ocr_status IS NULL AND l.deleted_at IS NULL ORDER BY a.created_at, a.id LIMIT 1",
+                (rs, n) -> new Unread(rs.getObject("id", UUID.class), rs.getObject("client_id", UUID.class), rs.getObject("account_id", UUID.class),
+                        rs.getObject("listing_id", UUID.class))).stream().findFirst();
+    }
+
+    Optional<byte[]> bytes(Unread unread) {
+        return store.read(new AssetStore.Key(unread.clientId(), unread.listingId(), unread.assetId()));
+    }
+
+    /** Keeps what the job read, unless the picture was read or removed meanwhile. */
+    void keepRead(Unread unread, ImageText.Assembled read) {
+        if (save(unread.clientId(), unread.accountId(), unread.listingId(), unread.assetId(), null, read.status().name(), read.engine(), read.text(), true)) {
+            log.info("Reading {} kept for asset {} of listing {}", read.status(), unread.assetId(), unread.listingId());
+        }
+    }
+
+    /** The bytes of a picture the person may have read again: one of a listing they may edit. */
+    byte[] toRead(Actor actor, Listing listing, UUID assetId) {
+        if (!readable(actor, listing)) {
+            throw new AssetException(AssetException.Reason.NOT_FOUND);
+        }
+        if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
+            throw new AssetException(AssetException.Reason.FORBIDDEN);
+        }
+        return content(actor, listing.id(), assetId).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_FOUND)).bytes();
     }
 
     /** Removes a picture: its object is deleted, its row stays marked as deleted, without the text read from it. */
     public boolean remove(Actor actor, UUID listingId, UUID assetId) {
-        editable(actor, listingId);
-        int changed = jdbc.update("UPDATE workspace_listing_asset SET deleted_at = ?, ocr_text = NULL WHERE client_id = ? AND listing_id = ? AND id = ? "
-                + "AND deleted_at IS NULL", Timestamp.from(clock.instant()), actor.clientId(), listingId, assetId);
-        if (changed == 0) {
+        Listing listing = editable(actor, listingId);
+        boolean removed = Boolean.TRUE.equals(transactions.execute(tx -> {
+            lock(actor.clientId(), listingId);
+            int changed = jdbc.update("UPDATE workspace_listing_asset SET deleted_at = ?, ocr_text = NULL WHERE client_id = ? AND listing_id = ? AND id = ? "
+                    + "AND deleted_at IS NULL", Timestamp.from(clock.instant()), actor.clientId(), listingId, assetId);
+            if (changed == 0) {
+                return false;
+            }
+            changed(actor.clientId(), listing.accountId(), listingId, actor.accountId());
+            return true;
+        }));
+        if (!removed) {
             return false;
         }
         store.delete(new AssetStore.Key(actor.clientId(), listingId, assetId));
