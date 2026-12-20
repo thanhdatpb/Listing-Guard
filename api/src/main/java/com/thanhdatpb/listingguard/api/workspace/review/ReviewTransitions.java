@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccountRepository;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.workspace.ReviewHooks;
+import com.thanhdatpb.listingguard.api.workspace.StrictTrademarkVerification;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
@@ -51,15 +52,17 @@ public class ReviewTransitions implements ReviewHooks {
     private final ReviewStore store;
     private final ProjectStore projects;
     private final ConsoleAccountRepository people;
+    private final StrictTrademarkVerification verification;
 
     public ReviewTransitions(WorkspaceAccess access, WorkspaceListings listings, WorkspaceFamilies families, ReviewStore store, ProjectStore projects,
-                             ConsoleAccountRepository people) {
+                             ConsoleAccountRepository people, StrictTrademarkVerification verification) {
         this.access = access;
         this.listings = listings;
         this.families = families;
         this.store = store;
         this.projects = projects;
         this.people = people;
+        this.verification = verification;
     }
 
     // ------------------------------------------------------------------ the setting
@@ -234,6 +237,7 @@ public class ReviewTransitions implements ReviewHooks {
     @Transactional
     public int toDraft(Actor actor, Listing listing) {
         listings.lockAccount(listing.accountId());
+        verification.lockPolicies(actor.clientId(), List.of(listing.accountId()));
         Unit unit = unitOf(listing).orElse(null);
         if (unit == null) {
             return 0;
@@ -241,18 +245,28 @@ public class ReviewTransitions implements ReviewHooks {
         if (unit.root() != null && unit.root().status() == ListingStatus.IN_REVIEW) {
             endWaiting(actor, unit);
         }
-        return move(actor, unit, ListingStatus.DRAFT, null);
+        int moved = move(actor, unit, ListingStatus.DRAFT, null);
+        if (!verification.required(actor.clientId(), unit.accountId())) {
+            return moved;
+        }
+        int revoked = store.revokeApprovals(actor.clientId(), unit.accountId(), unit.members().stream().map(Listing::id).toList());
+        if (revoked > 0) {
+            log.info("Review approval withdrawn client={} account={} listing={} actor={} rows={}",
+                    actor.clientId(), unit.accountId(), unit.rootId(), actor.accountId(), revoked);
+        }
+        return Math.max(moved, revoked);
     }
 
     // ------------------------------------------------------------------ the review stops being asked for
 
     /**
      * A project stopped asking for a review (or an account moved to one that does not): nothing may stay in a status the other flow does not know. Units that wait or
-     * were sent back are drafts again; approved ones are "ready to export", which the gate of that flow asks about again when they are exported.
+     * were sent back are drafts again. Approved ones are "ready to export" in legacy mode. A strict account uses its ordinary readiness action.
      */
     @Transactional
     public void release(Actor actor, UUID projectId, UUID accountId, boolean stillRequired) {
         List<String> statuses = stillRequired ? List.of("IN_REVIEW") : List.of("IN_REVIEW", "CHANGES_REQUESTED", "APPROVED");
+        Map<UUID, Boolean> strictAccounts = new java.util.HashMap<>();
         for (UUID id : store.listingsIn(actor.clientId(), projectId, accountId, statuses)) {
             Listing found = listings.find(actor.clientId(), id).orElse(null);
             if (found == null) {
@@ -264,7 +278,11 @@ public class ReviewTransitions implements ReviewHooks {
             if (head.status() == ListingStatus.IN_REVIEW) {
                 endWaiting(actor, unit);
             }
-            move(actor, unit, !stillRequired && head.status() == ListingStatus.APPROVED ? ListingStatus.READY_TO_EXPORT : ListingStatus.DRAFT, null);
+            boolean legacyReady = !stillRequired && head.status() == ListingStatus.APPROVED && !strictAccounts.computeIfAbsent(unit.accountId(), id -> {
+                verification.lockPolicies(actor.clientId(), List.of(id));
+                return verification.required(actor.clientId(), id);
+            });
+            move(actor, unit, legacyReady ? ListingStatus.READY_TO_EXPORT : ListingStatus.DRAFT, null);
         }
     }
 

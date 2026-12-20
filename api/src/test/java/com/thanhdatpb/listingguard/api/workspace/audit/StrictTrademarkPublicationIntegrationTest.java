@@ -159,6 +159,10 @@ class StrictTrademarkPublicationIntegrationTest extends ReviewBase {
         assertThat(verdict(s.parent()).mandatoryBlock()).isFalse();
         assertThat(familyExports.plan(actor, roots, options).preview().exportable()).isZero();
         assertThatThrownBy(() -> familyExports.export(actor, roots, options, 2)).isInstanceOf(WorkspaceException.class);
+
+        sent(s);
+        assertThat(approve(s.w().reviewer(), s).done()).isTrue();
+        assertThat(familyExports.export(actor, roots, options, 2).clipboard()).contains(s.parent().sku(), s.child(1).sku());
     }
 
     @Test

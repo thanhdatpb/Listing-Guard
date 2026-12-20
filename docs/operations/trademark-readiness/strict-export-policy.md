@@ -20,3 +20,5 @@ Catalog kỹ thuật hợp lệ cần snapshot đang phục vụ, có metadata n
 [ADR](../../adr/ADR-106-complete-trademark-verification-for-publication.md) · [Rollout](strict-export-rollout.md)
 
 Approval hiện hành vẫn gắn với hash listing. Payload Custom thay đổi phải kiểm lại trước khi xuất, kể cả khi approval của listing gốc vẫn còn. Chính sách xác minh không thay đổi quy cách duyệt của từng tài khoản.
+
+Trong project strict, thao tác rút về bản nháp thu hồi approval hiện hành của các dòng liên quan. Gửi và duyệt lại trước khi xuất. Lịch sử duyệt vẫn hiển thị quyết định cũ.
