@@ -112,6 +112,20 @@ public class AuditStore {
                 listingId, clientId, version);
     }
 
+    /** An explicitly queued or retried run supersedes proof for the listing rows it covers. */
+    public void invalidateVerification(UUID clientId, UUID accountId, Collection<UUID> listingIds) {
+        jdbc.update("""
+                UPDATE workspace_listing_audit SET trademark_verification_key = NULL
+                WHERE client_id = ? AND account_id = ? AND trademark_verification_key IS NOT NULL
+                  AND (? OR listing_id = ANY (?))
+                """, ps -> {
+            ps.setObject(1, clientId);
+            ps.setObject(2, accountId);
+            ps.setBoolean(3, listingIds == null);
+            ps.setArray(4, ps.getConnection().createArrayOf("uuid", listingIds == null ? new UUID[0] : listingIds.toArray()));
+        });
+    }
+
     /**
      * Puts a run in the queue. Runs of one account that wait are merged: a request for the whole account widens a waiting run to the whole
      * account, a request for some listings adds them to a waiting run (or does nothing when that run already covers the account). A run
@@ -124,6 +138,7 @@ public class AuditStore {
         return transactions.execute(status -> {
             jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
             }, "workspace-audit:" + accountId);
+            invalidateVerification(clientId, accountId, listingIds);
             List<Run> waiting = jdbc.query("SELECT " + RUN_COLUMNS + " FROM workspace_audit_run WHERE client_id = ? AND account_id = ? "
                     + "AND status = 'QUEUED' ORDER BY created_at LIMIT 1", runMapper, clientId, accountId);
             if (!waiting.isEmpty()) {
@@ -453,17 +468,27 @@ public class AuditStore {
         return found;
     }
 
+    /** A started attempt supersedes old strict evidence, including if a dependency fails before saving. */
+    public void invalidateVerification(UUID clientId, UUID listingId) {
+        jdbc.update("UPDATE workspace_listing_audit SET trademark_verification_key = NULL "
+                + "WHERE client_id = ? AND listing_id = ? AND trademark_verification_key IS NOT NULL", clientId, listingId);
+    }
+
     /**
      * Stores the latest audit of a listing and replaces its findings, in one transaction, only if the listing is still at {@code listingVersion}
      * and not deleted. Returns false when the listing changed meanwhile (the caller reads it again); nothing was written then.
      */
     public boolean save(StoredAudit audit, List<NewFinding> findings) {
+        return save(audit, findings, null);
+    }
+
+    public boolean save(StoredAudit audit, List<NewFinding> findings, String verificationKey) {
         return Boolean.TRUE.equals(transactions.execute(status -> {
             // ADR-073 §3: while the work queue is on, a finding keeps the time it first appeared on its listing; read before the audit row is replaced
             Map<String, Instant> firstSeen = keepFirstSeen ? firstSeen(audit.clientId(), audit.listingId()) : null;
             int written =jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, run_id, state, input_hash, analysis_version, "
                     + "rules_analysis, trademark_analysis, trademark_ran, listing_version, catalog_version, watchlist_version, error_count, warning_count, "
-                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, readings_hash, content_hash) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash "
+                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, readings_hash, content_hash, trademark_verification_key) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash, ? "
                     + "FROM workspace_listing l WHERE l.id = ? AND l.client_id = ? AND l.version = ? AND l.deleted_at IS NULL "
                     + "ON CONFLICT (listing_id) DO UPDATE SET run_id = EXCLUDED.run_id, state = EXCLUDED.state, input_hash = EXCLUDED.input_hash, "
                     + "analysis_version = EXCLUDED.analysis_version, rules_analysis = EXCLUDED.rules_analysis, trademark_analysis = EXCLUDED.trademark_analysis, "
@@ -471,12 +496,13 @@ public class AuditStore {
                     + "watchlist_version = EXCLUDED.watchlist_version, error_count = EXCLUDED.error_count, warning_count = EXCLUDED.warning_count, "
                     + "new_count = EXCLUDED.new_count, audited_at = EXCLUDED.audited_at, alerted_at = EXCLUDED.alerted_at, ack_at = EXCLUDED.ack_at, "
                     + "trademark_reason = EXCLUDED.trademark_reason, rule_profile_version = EXCLUDED.rule_profile_version, "
-                    + "template_requirements_version = EXCLUDED.template_requirements_version, readings_hash = EXCLUDED.readings_hash, content_hash = EXCLUDED.content_hash",
+                    + "template_requirements_version = EXCLUDED.template_requirements_version, readings_hash = EXCLUDED.readings_hash, content_hash = EXCLUDED.content_hash, "
+                    + "trademark_verification_key = EXCLUDED.trademark_verification_key",
                     audit.runId(), audit.state().name(), audit.inputHash(), audit.analysisVersion(), audit.rulesAnalysis(), audit.trademarkAnalysis(),
                     audit.trademarkRan(), audit.catalogVersion(), audit.watchlistVersion(), audit.errorCount(), audit.warningCount(), audit.newCount(),
                     ts(audit.auditedAt()), ts(audit.alertedAt()), ts(audit.ackAt()),
                     audit.trademarkReason() == null ? null : audit.trademarkReason().name(), audit.ruleProfileVersion(), audit.templateRequirementsVersion(),
-                    audit.readingsHash(),
+                    audit.readingsHash(), verificationKey,
                     audit.listingId(), audit.clientId(), audit.listingVersion());
             if (written == 0) {
                 status.setRollbackOnly();

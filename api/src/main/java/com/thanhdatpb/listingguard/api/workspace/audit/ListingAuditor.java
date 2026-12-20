@@ -11,12 +11,15 @@ import com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException;
 import com.thanhdatpb.listingguard.api.plan.QuotaExceededException;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckResult;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService.VerificationScan;
 import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.api.workspace.EtsyFields;
 import com.thanhdatpb.listingguard.api.workspace.ListingComparison;
 import com.thanhdatpb.listingguard.api.workspace.StandardTargets;
+import com.thanhdatpb.listingguard.api.workspace.StrictTrademarkVerification;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings.CustomizationRow;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
@@ -109,6 +112,7 @@ public class ListingAuditor {
         final Context context;
         final String analysisVersion;
         final Template template;
+        final StrictTrademarkVerification.AuditInput verification;
         private final Supplier<Map<UUID, Instant>> entryTimes;
         /** The project's rule profile (ADR-067), read once for the run; null with the profiles off or for an account without a project. */
         final RuleProfiles.View profile;
@@ -121,7 +125,9 @@ public class ListingAuditor {
         }
 
         Env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Set<String> scopeFields, Context context,
-            Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile, RequirementModels.Snapshot requirements) {
+            Supplier<Map<UUID, Instant>> entryTimes, RuleProfiles.View profile, RequirementModels.Snapshot requirements,
+            StrictTrademarkVerification.AuditInput verification) {
+            this.verification = verification;
             this.profile = profile;
             this.requirements = requirements;
             this.template = template;
@@ -152,6 +158,7 @@ public class ListingAuditor {
     private final boolean picturesKept;
     private final TrademarkCheckService trademarks;
     private final AuditStore store;
+    private final StrictTrademarkVerification verification;
     private final ReauditBaselines baselines;
     private final StandardTargets targets;
     private final EtsyFields etsyFields;
@@ -164,12 +171,14 @@ public class ListingAuditor {
     private final org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements;
 
     public ListingAuditor(CheckService checks, TrademarkCheckService trademarks, AuditStore store, ReauditBaselines baselines,
+                          StrictTrademarkVerification verification,
                           StandardTargets targets, EtsyFields etsyFields, AuditProperties properties, TrademarkRulesets rulesets, Clock clock,
                           ListingComparison comparison, CloneLeftoverPack clonePack,
                           org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles,
                           org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements,
                           @Value("${listing-guard.workspace.assets.enabled:false}") boolean picturesKept) {
         this.picturesKept = picturesKept;
+        this.verification = verification;
         this.templateRequirements = templateRequirements;
         this.profiles = profiles;
         this.comparison = comparison;
@@ -209,13 +218,23 @@ public class ListingAuditor {
 
     public Env env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Context context,
                    Supplier<Map<UUID, Instant>> entryTimes) {
+        return env(clientId, accountId, marketplace, template, context, entryTimes, verificationInput(clientId, accountId, context));
+    }
+
+    StrictTrademarkVerification.AuditInput verificationInput(UUID clientId, UUID accountId, Context context) {
+        return verification.auditInput(clientId, accountId, context);
+    }
+
+    Env env(UUID clientId, UUID accountId, Marketplace marketplace, Template template, Context context,
+            Supplier<Map<UUID, Instant>> entryTimes, StrictTrademarkVerification.AuditInput verificationInput) {
         // ADR-067: the profile of the account's project, read once here. The context says whether there is one (its token is set only then)
         RuleProfiles ruleProfiles = context.ruleProfile() == null || context.projectId() == null ? null : profiles.getIfAvailable();
         RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.view(clientId, context.projectId());
         // ADR-071: the requirements of the account's Amazon template, read once here (from the cache, never from the file); null when they are off
         TemplateRequirementService requirementService = TemplateRequirementService.applies(template) ? templateRequirements.getIfAvailable() : null;
         RequirementModels.Snapshot requirements = requirementService == null ? null : requirementService.snapshot(clientId, template.id()).orElse(null);
-        return new Env(clientId, accountId, marketplace, template, scopeFields(marketplace, template), context, entryTimes, profile, requirements);
+        return new Env(clientId, accountId, marketplace, template, scopeFields(marketplace, template), context, entryTimes, profile, requirements,
+                verificationInput);
     }
 
     /** Audits {@code listing} (a live listing of {@code env}'s client and account) and stores the result, unless it is already up to date. */
@@ -236,19 +255,24 @@ public class ListingAuditor {
         Optional<StoredAudit> prior = store.audit(env.clientId, listing.id());
         AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
         // an audit stored before V60 has no trademark reason: it is made again once, so the gate knows why its trademark part did not run
-        if (prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
+        if (!env.verification.required() && prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
                 && prior.get().trademarkReason() != null && Objects.equals(prior.get().readingsHash(), pictures.readingsHash())) {
             store.confirmContent(env.clientId, listing.id(), listing.version());
             return new Result(Outcome.SKIPPED, prior.get());
+        }
+        if (env.verification.required()) {
+            store.invalidateVerification(env.clientId, listing.id());
         }
         CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
         Map<String, String> texts = FieldTexts.of(fields);
         List<NewFinding> found = new ArrayList<>();
         String rulesAnalysis;
+        boolean rulesComplete;
         try {
             ScopedCheckResult scoped = checks.checkDetailed(env.clientId, request, CheckScope.content(env.scopeFields));
             CheckResult result = scoped.result();
             rulesAnalysis = result.analysisVersion();
+            rulesComplete = result.readiness() != null && !"INCOMPLETE".equals(result.readiness().status());
             ruleFindings(env, request, result, texts, found);
             alignment.ifPresent(a -> cloneFindings(env, a, listing, texts, found));
             templateFindings(env, listing, found);
@@ -263,6 +287,8 @@ public class ListingAuditor {
         }
 
         boolean trademarkRan = false;
+        boolean primaryVerified = false;
+        VerificationScan snapshot = null;
         TrademarkReason trademarkReason = unavailableReason(env);
         String trademarkAnalysis = null;
         String catalogVersion = env.context.catalogVersion();
@@ -283,6 +309,14 @@ public class ListingAuditor {
                     watchlistVersion = result.watchlist().version();
                 }
                 trademarkFindings(env, result, texts, found);
+                var required = env.verification.context();
+                if (required != null && trademarkRan && required.catalogVersion().equals(result.catalogVersion())
+                        && Objects.equals(required.watchlistVersion(), result.watchlist() == null ? null : result.watchlist().version())
+                        && env.context.trademarkRuleset().equals(result.rulesetVersion()) && result.failedRuleIds().isEmpty()) {
+                    snapshot = trademarks.verificationScan(env.clientId, env.context.projectId(), env.marketplace.name(),
+                            required.catalogVersion(), required.watchlistVersion());
+                    primaryVerified = !result.cached() || verifiedScan(env, snapshot.scan(request, env.context.defaultNiceClasses()));
+                }
             } catch (QuotaExceededException e) {
                 return new Result(Outcome.QUOTA, null);
             } catch (PlanNotAllowedException e) {
@@ -292,6 +326,7 @@ public class ListingAuditor {
             } catch (TrademarkUnavailableException e) {
                 // this part did not run; the listing is not called clean for it
                 trademarkReason = TrademarkReason.UNAVAILABLE;
+                trademarkRan = false;
                 log.debug("Audit of listing {}: no trademark part ({})", listing.id(), e.getClass().getSimpleName());
             } catch (RuntimeException e) {
                 log.warn("Audit of listing {}: the trademark check failed ({})", listing.id(), e.getClass().getSimpleName());
@@ -299,9 +334,19 @@ public class ListingAuditor {
             }
         }
 
+        CustomizationRow custom = null;
+        boolean requiredInputsComplete = false;
         try {
-            boolean designRead = designFindings(env, listing.designText(), texts, found);
-            if (!(pictureFindings(env, pictures, found) && designRead) && trademarkReason == TrademarkReason.RAN) {
+            var supplemental = new Supplemental(env.verification.required(), snapshot);
+            boolean designRead = designFindings(env, listing.designText(), texts, found, supplemental);
+            boolean picturesRead = pictureFindings(env, pictures, found, supplemental);
+            boolean customRead = true;
+            if (env.verification.required() && env.marketplace == Marketplace.AMAZON) {
+                custom = verification.customization(listing);
+                customRead = custom == null || customFindings(env, custom, found, snapshot);
+            }
+            requiredInputsComplete = designRead && picturesRead && customRead;
+            if (!requiredInputsComplete && trademarkReason == TrademarkReason.RAN) {
                 trademarkReason = TrademarkReason.INCOMPLETE;
                 trademarkRan = false;
             }
@@ -324,7 +369,9 @@ public class ListingAuditor {
                 fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
                 env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version(), pictures.readingsHash(), false);
         List<NewFinding> kept = findings.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
-        boolean saved = store.save(audit, kept);
+        String verificationKey = rulesComplete && primaryVerified && requiredInputsComplete && trademarkReason == TrademarkReason.RAN
+                ? verification.key(env.verification.context(), listing, env.template, custom) : null;
+        boolean saved = store.save(audit, kept, verificationKey);
         return new Result(saved ? Outcome.AUDITED : Outcome.STALE, saved ? audit : null);
     }
 
@@ -398,8 +445,8 @@ public class ListingAuditor {
                 reason = TrademarkReason.UNAVAILABLE;
             }
         }
-        boolean designRead = designFindings(env, listing.designText(), texts, found);
-        if (!(pictureFindings(env, store.pictures(env.clientId, listing.id()), found) && designRead) && reason == TrademarkReason.RAN) {
+        boolean designRead = designFindings(env, listing.designText(), texts, found, Supplemental.LEGACY);
+        if (!(pictureFindings(env, store.pictures(env.clientId, listing.id()), found, Supplemental.LEGACY) && designRead) && reason == TrademarkReason.RAN) {
             reason = TrademarkReason.INCOMPLETE;
             trademarkRan = false;
         }
@@ -421,28 +468,69 @@ public class ListingAuditor {
      * no quota). Printed text is the most brand-like use of a word, so there is **no noise reduction**. The scanner reads it as a title; the finding and its
      * sentences say {@code design_text}. Puts the text in {@code texts}. Returns false when it could not be checked in full. The text is never logged.
      */
-    private boolean designFindings(Env env, String designText, Map<String, String> texts, List<NewFinding> found) {
+    private record Supplemental(boolean strict, VerificationScan snapshot) {
+        private static final Supplemental LEGACY = new Supplemental(false, null);
+
+        boolean canVerify() {
+            return !strict || snapshot != null;
+        }
+    }
+
+    private boolean designFindings(Env env, String designText, Map<String, String> texts, List<NewFinding> found, Supplemental supplemental) {
         if (designText == null) {
             return true;
         }
         texts.put(DESIGN_TEXT_FIELD, designText);
         if (!trademarks.available(env.clientId, env.context.projectId())) {
-            return true;
+            return !supplemental.strict();
         }
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         fields.put("title", designText);
         try {
-            TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), new CheckRequest(env.marketplace.name(), fields));
+            TrademarkResult result = supplementalScan(env, supplemental, fields);
             for (TrademarkFinding finding : result.findings()) {
                 Hit hit = hit(finding, DESIGN_TEXT_FIELD, false);
                 acceptTrademark(env, hit.saying(onDesign(finding.message()), onDesign(finding.suggestion())), result.catalogVersion(), texts, found);
             }
-            return result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
+            return supplemental.strict() ? supplemental.canVerify() && verifiedScan(env, result) : result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
         } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
             // the same failure of the check of the listing already said why the trademark part did not run
             log.debug("No trademark check of the printed text ({})", e.getClass().getSimpleName());
-            return true;
+            return !supplemental.strict();
         }
+    }
+
+    private TrademarkResult supplementalScan(Env env, Supplemental supplemental, JsonNode fields) {
+        CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
+        return supplemental.snapshot() == null ? trademarks.evaluate(env.clientId, env.context.projectId(), request)
+                : supplemental.snapshot().scan(request, null);
+    }
+
+    private boolean verifiedScan(Env env, TrademarkResult result) {
+        return env.verification.context() != null && result.completeness() == Completeness.COMPLETE
+                && result.failedRuleIds().isEmpty()
+                && env.verification.context().catalogVersion().equals(result.catalogVersion())
+                && env.context.trademarkRuleset().equals(result.rulesetVersion());
+    }
+
+    private boolean customFindings(Env env, CustomizationRow custom, List<NewFinding> found, VerificationScan snapshot) {
+        if (snapshot == null) {
+            return false;
+        }
+        boolean complete = true;
+        for (String value : custom.data().values().stream().filter(Objects::nonNull).distinct().sorted().toList()) {
+            if (value.isBlank()) {
+                continue;
+            }
+            var fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+            fields.put("description", value);
+            TrademarkResult result = snapshot.scan(new CheckRequest(env.marketplace.name(), fields), null);
+            complete &= verifiedScan(env, result);
+            for (TrademarkFinding finding : result.findings()) {
+                acceptTrademark(env, hit(finding, "amazon_custom", false), result.catalogVersion(), Map.of(), found);
+            }
+        }
+        return complete;
     }
 
     private static String onDesign(String sentence) {
@@ -468,7 +556,7 @@ public class ListingAuditor {
      * full. The text is scanned as it is, with **no noise reduction**, so a finding keeps the level of its rule. A picture read and holding no text adds
      * nothing. Returns false when a text could not be checked in full. The text is never logged.
      */
-    private boolean pictureFindings(Env env, AuditStore.Pictures pictures, List<NewFinding> found) {
+    private boolean pictureFindings(Env env, AuditStore.Pictures pictures, List<NewFinding> found, Supplemental supplemental) {
         if (!picturesKept) {
             return true;
         }
@@ -478,31 +566,36 @@ public class ListingAuditor {
             String note = picture.status() == null ? PICTURE_UNREAD
                     : picture.status().equals(ImageText.Status.FAILED.name()) || picture.status().equals(ImageText.Status.INCOMPLETE.name()) ? PICTURE_INCOMPLETE : null;
             if (note != null) {
+                complete &= !supplemental.strict();
                 found.add(new NewFinding(PICTURE_PACK, note, Level.WARNING, Source.RULE, IMAGE_OCR_FIELD, null, null, null, null, null, null, null,
                         "Chưa đọc hết chữ trên ảnh", null, false, picture.id()));
             }
             String text = ImageText.plain(picture.text());
             if (!checks || text.isBlank()) {
+                complete &= !supplemental.strict() || text.isBlank();
                 continue;
             }
             try {
-                complete &= scanPicture(env, picture.id(), text, found);
+                complete &= scanPicture(env, picture.id(), text, found, supplemental);
             } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
+                complete &= !supplemental.strict();
                 log.debug("No trademark check of the text on a picture ({})", e.getClass().getSimpleName());
             }
         }
         return complete;
     }
 
-    private boolean scanPicture(Env env, UUID picture, String text, List<NewFinding> found) {
+    private boolean scanPicture(Env env, UUID picture, String text, List<NewFinding> found, Supplemental supplemental) {
         // a stylised font loses the spaces of a mark: the marks the text writes that way are scanned with it, written with their spaces
         Set<String> joined = ImageText.joinedForms(text);
-        Set<String> restored = trademarks.marksWrittenWithoutSpaces(env.clientId, env.context.projectId(), env.marketplace.name(), joined,
-                ImageText.splits(joined));
+        Set<String> splits = ImageText.splits(joined);
+        Set<String> restored = supplemental.snapshot() == null
+                ? trademarks.marksWrittenWithoutSpaces(env.clientId, env.context.projectId(), env.marketplace.name(), joined, splits)
+                : supplemental.snapshot().restoreSpaces(joined, splits);
         String scanned = restored.isEmpty() ? text : text + "\n" + String.join("\n", restored);
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         fields.put("description", scanned);
-        TrademarkResult result = trademarks.evaluate(env.clientId, env.context.projectId(), new CheckRequest(env.marketplace.name(), fields));
+        TrademarkResult result = supplementalScan(env, supplemental, fields);
         List<NewFinding> here = new ArrayList<>();
         for (TrademarkFinding finding : result.findings()) {
             acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(), here);
@@ -514,7 +607,7 @@ public class ListingAuditor {
                 .map(f -> onPicture(f).ofPicture(picture))
                 .forEach(found::add);
         // without a served catalog only the watchlist was asked, which is what the text of the listing gets too
-        return result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
+        return supplemental.strict() ? supplemental.canVerify() && verifiedScan(env, result) : result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
     }
 
     /** The scanner was given the text as a description; its sentences are made to say where the text is. */

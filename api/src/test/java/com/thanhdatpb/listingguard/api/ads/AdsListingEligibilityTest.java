@@ -26,8 +26,9 @@ class AdsListingEligibilityTest {
         when(listing.role()).thenReturn(WorkspaceTypes.ListingRole.CHILD);when(listing.status()).thenReturn(WorkspaceTypes.ListingStatus.LIVE);
         when(listings.existing(eq(actor.clientId()),eq(account),anyCollection())).thenReturn(Map.of("SYNTH",new WorkspaceListings.Existing(id,UUID.randomUUID(),"hash",actor.accountId(),1,"STANDALONE")));
         when(listings.findMany(eq(actor.clientId()),anyCollection())).thenReturn(Map.of(id,listing));
-        when(gate.verdictsOf(eq(actor.clientId()),anyCollection())).thenReturn(Map.of(id,verdict));
-        when(store.audits(eq(actor.clientId()),anyCollection())).thenReturn(Map.of(id,audit));
+        var stored=Map.of(id,audit);
+        when(store.audits(eq(actor.clientId()),anyCollection())).thenReturn(stored);
+        when(gate.verdictsOf(eq(actor.clientId()),anyCollection(),eq(stored))).thenReturn(Map.of(id,verdict));
         var seller=mock(WorkspaceModels.SellerAccount.class);when(seller.id()).thenReturn(account);when(access.account(actor,account)).thenReturn(Optional.of(seller));
         when(verdict.mayGo()).thenReturn(true);when(verdict.state()).thenReturn("CLEAN");when(verdict.blocks()).thenReturn(Set.of());
         when(audit.trademarkReason()).thenReturn(AuditTypes.TrademarkReason.RAN);

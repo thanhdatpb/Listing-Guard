@@ -37,6 +37,7 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectService;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectsEnabled;
 import com.thanhdatpb.listingguard.api.workspace.requirements.RequirementModels;
 import com.thanhdatpb.listingguard.api.workspace.requirements.RequirementModels.Row;
@@ -155,6 +156,12 @@ public class SettingsAccounts {
                 List.of(), List.of(), blocks));
     }
 
+    /** The download handler independently checks current policy under the account and project locks. */
+    private boolean showOriginalDownload(Actor actor, UUID projectId) {
+        String policy = access.projects().storedSettings(actor, projectId).get(ProjectSettings.TRADEMARK_VERIFICATION);
+        return policy == null || ProjectSettings.TrademarkVerification.LEGACY.name().equals(policy);
+    }
+
     private Block accountBlock(Actor actor, SellerAccount account, boolean admin, boolean requirementsOn, List<Choice> places, List<Choice> formats) {
         boolean manage = access.canManage(actor, account.id());
         boolean etsy = account.marketplace() == Marketplace.ETSY;
@@ -173,8 +180,10 @@ public class SettingsAccounts {
             newest.merge(t.kind(), t.version(), Math::max);
         }
         List<List<Cell>> rows = new ArrayList<>();
+        boolean canDownload = admin && manage && all.stream().anyMatch(Template::hasFile)
+                && showOriginalDownload(actor, account.projectId());
         for (Template t : all) {
-            Cell download = admin && manage && t.hasFile()
+            Cell download = canDownload && t.hasFile()
                     ? Cell.link(messages.get("workspace.tpl.download"), "/app-api/settings/templates/" + t.id() + "/file") : Cell.text("");
             Cell reqs = requirementsOn && t.kind() == TemplateKind.AMAZON_BULK && TemplateRequirementService.applies(t)
                     ? Cell.link(messages.get("tplreq.tab.requirements"), PROJECTS + "/requirements?template=" + t.id()) : Cell.text("");
@@ -221,7 +230,7 @@ public class SettingsAccounts {
         if (!access.canManage(actor, template.accountId())) {
             throw new ProjectException(access.account(actor, template.accountId()).isPresent() ? "forbidden" : "not-found");
         }
-        byte[] bytes = templates.fileBytes(actor.clientId(), id).orElseThrow(() -> new ProjectException("not-found"));
+        byte[] bytes = templates.downloadableOriginal(actor.clientId(), template).orElseThrow(() -> new ProjectException("not-found"));
         return new File("template-v" + template.version() + "." + ("XLSM".equals(template.sourceFormat()) ? "xlsm" : "xlsx"), bytes);
     }
 
@@ -271,7 +280,10 @@ public class SettingsAccounts {
                     "NEVER".equals(status) ? messages.get("tplreq.read") : messages.get("tplreq.refresh.open"),
                     "NEVER".equals(status) ? null : messages.get("tplreq.refresh.text", String.valueOf(listingCount)) + " " + messages.get("tplreq.refresh.keep"),
                     List.of(Field.hidden("template", templateId.toString()))));
-            coverage = coverage.forms(actions).links(List.of(new Tab(messages.get("workspace.tpl.download"), "/app-api/settings/templates/" + templateId + "/file", false)));
+            coverage = coverage.forms(actions);
+            if (showOriginalDownload(actor, account.projectId())) {
+                coverage = coverage.links(List.of(new Tab(messages.get("workspace.tpl.download"), "/app-api/settings/templates/" + templateId + "/file", false)));
+            }
         }
         blocks.add(coverage);
 

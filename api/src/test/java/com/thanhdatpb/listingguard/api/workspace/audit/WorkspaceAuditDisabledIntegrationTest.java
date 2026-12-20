@@ -13,7 +13,9 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRepository;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.TemplateService;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceEvents;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
@@ -98,6 +100,24 @@ class WorkspaceAuditDisabledIntegrationTest {
                 com.thanhdatpb.listingguard.api.console.workspace.AuditHomeCard.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
+    }
+
+    @Test
+    void existingStrictPolicyStillHoldsListingsWithoutTheAuditBeans() {
+        ConsoleUser actor = admin();
+        Listing listing = listing(actor);
+        UUID project = jdbc.queryForObject("""
+                INSERT INTO workspace_project (client_id, name, code) VALUES (?, 'Strict fixture', 'STRICT') RETURNING id
+                """, UUID.class, actor.clientId());
+        jdbc.update("UPDATE workspace_account SET project_id = ? WHERE id = ? AND client_id = ?", project, listing.accountId(), actor.clientId());
+        jdbc.update("""
+                INSERT INTO workspace_project_setting (client_id, project_id, setting_key, value_type, setting_value)
+                VALUES (?, ?, ?, 'ENUM', 'REQUIRE_COMPLETE_CATALOG')
+                """, actor.clientId(), project, ProjectSettings.TRADEMARK_VERIFICATION);
+
+        var verdict = context.getBean(ListingStatusService.class).verdicts(actor.clientId(), List.of(listing.id())).get(listing.id());
+        assertThat(verdict.blocks()).contains(ListingStatusService.Block.TRADEMARK_SERVICE_UNAVAILABLE);
+        assertThat(verdict.mayGo()).isFalse();
     }
 
     private ConsoleUser admin() {

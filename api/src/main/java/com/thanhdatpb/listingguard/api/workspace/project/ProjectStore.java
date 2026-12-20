@@ -157,6 +157,11 @@ public class ProjectStore {
         return values;
     }
 
+    public void lockSettings(UUID clientId, UUID projectId) {
+        jdbc.query("SELECT id FROM workspace_project WHERE client_id = ? AND id = ? FOR UPDATE",
+                rs -> {}, clientId, projectId);
+    }
+
     public void putSetting(UUID clientId, UUID projectId, ProjectSettings.Definition definition, String value, UUID by) {
         jdbc.update("INSERT INTO workspace_project_setting (client_id, project_id, setting_key, value_type, setting_value, updated_at, updated_by) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (project_id, setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, "

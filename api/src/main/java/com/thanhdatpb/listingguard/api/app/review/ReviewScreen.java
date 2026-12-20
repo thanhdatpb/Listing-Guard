@@ -186,7 +186,7 @@ public class ReviewScreen {
                 messages.get("workspace.marketplace." + lower(account.marketplace())), account.brand(), lower(head.status()),
                 messages.get("workspace.status." + lower(head.status())), round == null ? null : round.id(),
                 round == null || round.submittedBy() == null ? "" : emails.getOrDefault(round.submittedBy(), ""),
-                round == null ? "" : ConsoleDates.dateTime(messages, round.submittedAt()), own, access.canOpenGate(actor, unit.accountId()),
+                round == null ? "" : ConsoleDates.dateTime(messages, round.submittedAt()), own, access.canOpenGate(actor, unit.accountId()) && !page.mandatoryBlock(),
                 page.blockedRows(), page.unapproved(), page.fresh(), page.changed(), newComments, allColumns,
                 page.columns().stream().map(c -> new ReviewViews.Column(c.key(), c.header(), c.longText())).toList(),
                 page.rows().stream().map(r -> new ReviewViews.RowLine(r.id(), r.sku(), r.parent(), r.group(), r.groupLabel(), r.errors(),

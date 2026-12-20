@@ -107,6 +107,13 @@ public class ReviewStore {
                 + "AND content_hash = ? AND deleted_at IS NULL", now(), by, listingId, clientId, seenHash) == 1;
     }
 
+    /** Clears the current approval while keeping the review rounds and published history. */
+    int revokeApprovals(UUID clientId, UUID accountId, Collection<UUID> ids) {
+        return jdbc.update("UPDATE workspace_listing SET approved_hash = NULL, approved_at = NULL, approved_by = NULL "
+                        + "WHERE client_id = ? AND account_id = ? AND id = ANY (?) AND approved_hash IS NOT NULL AND deleted_at IS NULL",
+                clientId, accountId, array(ids));
+    }
+
     /**
      * For each of these sets (by account and key, as the list by family names them), how many of its rows that are not stopped are approved as they are and how many
      * are not. A set is the row whose SKU is the key and, in an Amazon account, the rows that name it as their parent. One statement.

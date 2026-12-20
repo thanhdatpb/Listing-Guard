@@ -314,6 +314,29 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         return current == null ? Optional.empty() : Optional.of(current.catalogVersionId());
     }
 
+    /** Snapshot eligible for workspace verification. The database must still agree with the in-process snapshot. */
+    public Optional<String> verificationGeneration() {
+        Snapshot observed = snapshot;
+        Ready ready = observed.ready();
+        if (ready == null || TrademarkProperties.isDemo(ready.catalogVersion())) {
+            return Optional.empty();
+        }
+        Boolean usable = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM trademark_catalog_version v
+                    WHERE v.id = ? AND v.version = ? AND v.records_loaded > 0
+                      AND EXISTS (SELECT 1 FROM trademark_catalog_source s WHERE s.catalog_version_id = v.id)
+                      AND EXISTS (SELECT 1 FROM trademark_entry e WHERE e.catalog_version_id = v.id
+                                  AND btrim(e.normalized) <> '' AND cardinality(e.nice_classes) > 0
+                                  AND e.status IN ('REGISTERED', 'PENDING'))
+                ) AND (NOT ? OR ? IS NOT DISTINCT FROM (SELECT max(id) FROM trademark_catalog_activation))
+                """, Boolean.class, ready.catalogVersionId(), ready.catalogVersion(), activation.follow(), observed.activationId());
+        if (!Boolean.TRUE.equals(usable) || observed != snapshot) {
+            return Optional.empty();
+        }
+        return Optional.of(ready.catalogVersionId() + ":" + observed.activationId() + ":" + ready.fileSha256());
+    }
+
     public String activeRulesetVersion() {
         return rulesets.ruleset().version();
     }

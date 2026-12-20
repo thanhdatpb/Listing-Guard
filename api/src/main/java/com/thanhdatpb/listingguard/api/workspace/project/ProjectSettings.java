@@ -25,6 +25,9 @@ public final class ProjectSettings {
     public static final String OWNER_AFTER_APPROVAL = "OWNER_AFTER_APPROVAL";
     public static final String LEAD_ONLY = "LEAD_ONLY";
     public static final String ANY_SELLER = "ANY_SELLER";
+    public static final String TRADEMARK_VERIFICATION = "trademark.verification";
+    public enum TrademarkVerification { LEGACY, REQUIRE_COMPLETE_CATALOG }
+
     /** Whether a person may approve their own listing (read by the review, ADR-072). */
     public static final String REVIEW_SELF_APPROVE = "review.self-approve";
 
@@ -79,6 +82,8 @@ public final class ProjectSettings {
 
     static {
         add(new Definition(EXPORT_PERMISSION, Type.ENUM, OWNER_AFTER_APPROVAL, List.of(OWNER_AFTER_APPROVAL, LEAD_ONLY, ANY_SELLER)));
+        add(new Definition(TRADEMARK_VERIFICATION, Type.ENUM, TrademarkVerification.LEGACY.name(),
+                List.of(TrademarkVerification.LEGACY.name(), TrademarkVerification.REQUIRE_COMPLETE_CATALOG.name())));
         add(new Definition(REVIEW_SELF_APPROVE, Type.BOOLEAN, "false", List.of()));
         PATTERNS.put(SKU_PARENT_PATTERN, new Definition(SKU_PARENT_PATTERN, Type.STRING, "", List.of()));
         PATTERNS.put(SKU_CHILD_PATTERN, new Definition(SKU_CHILD_PATTERN, Type.STRING, "", List.of()));

@@ -81,6 +81,7 @@ public class WorkspaceAudit {
             Optional<SellerAccount> account = accounts.find(clientId, listing.get().accountId());
             Optional<Template> template = templates.find(clientId, listing.get().templateId());
             if (account.isEmpty() || template.isEmpty()) {
+                store.invalidateVerification(clientId, listingId);
                 return Optional.empty();
             }
             AuditContexts.Context context = contexts.of(clientId, account.get().marketplace().name(), account.get().projectId());

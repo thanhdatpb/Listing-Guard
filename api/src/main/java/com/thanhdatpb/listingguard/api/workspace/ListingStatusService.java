@@ -48,7 +48,16 @@ public class ListingStatusService {
 
     /** Why a listing is held back; the words of {@code workspace.status.block.<name>}. */
     public enum Block {
-        ERROR, HIGH, UNCHECKED, INCOMPLETE
+        ERROR, HIGH, UNCHECKED, INCOMPLETE,
+        TRADEMARK_UNCHECKED, TRADEMARK_PENDING, TRADEMARK_CONTENT_CHANGED, TRADEMARK_UNVERIFIED,
+        TRADEMARK_WATCHLIST_ONLY, TRADEMARK_CATALOG_UNAVAILABLE, TRADEMARK_CATALOG_CHANGED, TRADEMARK_SERVICE_UNAVAILABLE;
+
+        public boolean mandatory() {
+            return switch (this) {
+                case ERROR, HIGH, UNCHECKED, INCOMPLETE -> false;
+                default -> true;
+            };
+        }
     }
 
     public enum Result {
@@ -78,11 +87,15 @@ public class ListingStatusService {
      * {@code trademarkReason} is why it did not, when there is an audit of this content (null otherwise).
      */
     public record Verdict(UUID id, String sku, Set<Block> blocks, String state, Override opened, boolean trademarkChecked,
-                          TrademarkReason trademarkReason) {
+                          TrademarkReason trademarkReason, boolean requiresTrademarkVerification) {
 
         /** True when the listing may go now: nothing blocks it, or a reason of an ADMIN is valid for this very content. */
         public boolean mayGo() {
-            return blocks.isEmpty() || opened != null;
+            return blocks.isEmpty() || opened != null && !mandatoryBlock();
+        }
+
+        public boolean mandatoryBlock() {
+            return blocks.stream().anyMatch(Block::mandatory);
         }
 
         /**
@@ -174,6 +187,25 @@ public class ListingStatusService {
         this.blockOnError = blockOnError;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private StrictTrademarkVerification verification;
+
+    private StrictTrademarkVerification.Batch verificationFor(UUID clientId, java.util.Collection<Listing> rows) {
+        return verification == null ? StrictTrademarkVerification.Batch.legacy() : verification.read(clientId, rows, auditActive());
+    }
+
+    public void lockTrademarkPolicies(UUID clientId, java.util.Collection<UUID> accountIds) {
+        if (verification != null) {
+            verification.lockPolicies(clientId, accountIds);
+        }
+    }
+
+    public void lockStrictExportRows(UUID clientId, UUID accountId, java.util.Collection<UUID> ids) {
+        if (verification != null) {
+            verification.lockExportRows(clientId, accountId, ids);
+        }
+    }
+
     /** Whether the gate can hold anything back: {@code block-on-error} is not switched off. */
     public boolean gateActive() {
         return blockOnError;
@@ -193,17 +225,24 @@ public class ListingStatusService {
     }
 
     public Map<UUID, Verdict> verdictsOf(UUID clientId, java.util.Collection<Listing> found) {
-        Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
         AuditStore store = audits.getIfAvailable();
         Map<UUID, StoredAudit> stored = store == null ? Map.of() : store.audits(clientId, found.stream().map(Listing::id).toList());
+        return verdictsOf(clientId, found, stored);
+    }
+
+    /** Reuses the persisted audits already loaded for the same batch. */
+    public Map<UUID, Verdict> verdictsOf(UUID clientId, java.util.Collection<Listing> found, Map<UUID, StoredAudit> stored) {
+        Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
+        AuditStore store = audits.getIfAvailable();
         Map<UUID, Override> opened = overrides.latest(clientId, found.stream().map(Listing::id).toList());
         // ADR-067 §6: with the rule profiles on, a result counts only if it applied the version of its project's profile that is current now (one statement
         // for the batch); a profile changed and not yet audited again holds the listing back as unchecked, so the gate never decides on levels the project
         // no longer has. Off: every result is as fresh as its text, as before
         var ruleProfiles = profiles.getIfAvailable();
         Map<UUID, Integer> profileVersions = ruleProfiles == null || found.isEmpty() ? Map.of() : ruleProfiles.versionsByAccount(clientId);
+        var strict = verificationFor(clientId, found);
         for (Listing l : found) {
-            verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), opened.get(l.id()), store, null, ruleProfiles != null, profileVersions.get(l.accountId())));
+            verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), opened.get(l.id()), store, null, ruleProfiles != null, profileVersions.get(l.accountId()), strict));
         }
         return verdicts;
     }
@@ -222,9 +261,10 @@ public class ListingStatusService {
         AuditStore store = audits.getIfAvailable();
         Map<UUID, Verdict> verdicts = new LinkedHashMap<>();
         List<UUID> held = new ArrayList<>();
+        var strict = verificationFor(clientId, found);
         for (Listing l : found) {
             Verdict first = verdictFor(clientId, l, stored.get(l.id()), null, store, findings == null ? null : findings.getOrDefault(l.id(), List.of()), profilesOn,
-                    profileVersion);
+                    profileVersion, strict);
             verdicts.put(l.id(), first);
             if (!first.blocks().isEmpty()) {
                 held.add(l.id());
@@ -235,7 +275,7 @@ public class ListingStatusService {
             for (Listing l : found) {
                 if (reasons.containsKey(l.id())) {
                     verdicts.put(l.id(), verdictFor(clientId, l, stored.get(l.id()), reasons.get(l.id()), store, findings == null ? null : findings.getOrDefault(l.id(), List.of()),
-                            profilesOn, profileVersion));
+                            profilesOn, profileVersion, strict));
                 }
             }
         }
@@ -252,17 +292,18 @@ public class ListingStatusService {
      */
     public Verdict verdictOf(UUID clientId, Listing listing, StoredAudit audit, List<StoredFinding> findings, Integer profileVersion, boolean profilesOn) {
         AuditStore store = audits.getIfAvailable();
-        Verdict first = verdictFor(clientId, listing, audit, null, store, findings, profilesOn, profileVersion);
+        var strict = verificationFor(clientId, List.of(listing));
+        Verdict first = verdictFor(clientId, listing, audit, null, store, findings, profilesOn, profileVersion, strict);
         if (first.blocks().isEmpty()) {
             return first;
         }
         Override reason = overrides.latest(clientId, List.of(listing.id())).get(listing.id());
-        return verdictFor(clientId, listing, audit, reason, store, findings, profilesOn, profileVersion);
+        return verdictFor(clientId, listing, audit, reason, store, findings, profilesOn, profileVersion, strict);
     }
 
     /** {@code findings}: the findings of {@code audit} when the caller has them, null to read them when they are needed (an error: whether one is HIGH). */
     private Verdict verdictFor(UUID clientId, Listing l, StoredAudit audit, Override reason, AuditStore store, List<StoredFinding> findings, boolean profilesOn,
-                               Integer profileVersion) {
+                               Integer profileVersion, StrictTrademarkVerification.Batch strict) {
         Set<Block> blocks = EnumSet.noneOf(Block.class);
         boolean current = audit != null && !audit.picturesChanged() && audit.inputHash().equals(inputHash(clientId, l))
                 && (!profilesOn || java.util.Objects.equals(audit.ruleProfileVersion(), profileVersion)) && requirementsCurrent(clientId, l, audit);
@@ -284,8 +325,12 @@ public class ListingStatusService {
                 }
             }
         }
+        Block mandatory = strict.block(l, audit, current);
+        if (mandatory != null) {
+            blocks.add(mandatory);
+        }
         return new Verdict(l.id(), l.sku(), blocks, state, reason != null && reason.contentHash().equals(l.contentHash()) ? reason : null,
-                current && audit.trademarkRan(), current ? audit.trademarkReason() : null);
+                mandatory == null && current && audit.trademarkRan(), current ? audit.trademarkReason() : null, strict.required(l.accountId()));
     }
 
     /**
@@ -318,6 +363,10 @@ public class ListingStatusService {
         }
         Set<UUID> wanted = new LinkedHashSet<>(ids);
         Map<UUID, Listing> found = access.listings(actor, wanted);
+        List<UUID> accounts = found.values().stream().map(Listing::accountId).distinct().sorted().toList();
+        accounts.forEach(listings::lockAccount);
+        lockTrademarkPolicies(actor.clientId(), accounts);
+        found = access.listings(actor, wanted);
         Map<UUID, Verdict> verdicts = verdictsOf(actor.clientId(), found.values());
         List<Outcome> outcomes = new ArrayList<>();
         for (UUID id : wanted) {
@@ -336,7 +385,7 @@ public class ListingStatusService {
                 result = Result.FORBIDDEN;
             } else if (l.status() != ListingStatus.DRAFT) {
                 result = Result.NOT_DRAFT;
-            } else if (!verdict.mayGo() && !open) {
+            } else if (verdict.mandatoryBlock() || !verdict.mayGo() && !open) {
                 result = Result.BLOCKED;
             } else if (!verdict.mayGo() && !access.canOpenGate(actor, l.accountId())) {
                 // the person may open a gate somewhere, not in this listing's project

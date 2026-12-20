@@ -309,6 +309,7 @@ public class FamilyService {
         if (!access.canEdit(actor, family.accountId(), family.parent().ownerAccountId())) {
             throw new WorkspaceException("forbidden");
         }
+        statusService.lockTrademarkPolicies(actor.clientId(), List.of(family.accountId()));
         Map<UUID, Verdict> verdicts = gate(actor, family);
         List<Blocker> blockers = new ArrayList<>();
         for (Listing member : family.members()) {
@@ -317,7 +318,7 @@ public class FamilyService {
                 blockers.add(new Blocker(member.id(), member.sku(), verdict));
             }
         }
-        if (!blockers.isEmpty() && !open) {
+        if (!blockers.isEmpty() && (!open || blockers.stream().anyMatch(blocker -> blocker.verdict().mandatoryBlock()))) {
             return new StatusResult(false, false, blockers);
         }
         List<UUID> drafts = family.members().stream().filter(m -> m.status() == ListingStatus.DRAFT).map(Listing::id).toList();

@@ -117,7 +117,7 @@ public class ExportScreen {
     }
 
     private List<ExportViews.TemplateFile> templateFiles(Actor actor, SellerAccount account) {
-        if (!access.canManage(actor, account.id())) {
+        if (!access.canManage(actor, account.id()) || !templates.canDownloadOriginal(actor.clientId(), account.id())) {
             return List.of();
         }
         return templates.list(actor.clientId(), account.id()).stream().filter(Template::hasFile)
@@ -138,7 +138,7 @@ public class ExportScreen {
             throw new WorkspaceException("forbidden");
         }
         String extension = "XLSM".equals(template.sourceFormat()) ? "xlsm" : "xlsx";
-        return templates.fileBytes(actor.clientId(), id)
+        return templates.downloadableOriginal(actor.clientId(), template)
                 .map(bytes -> new File("template-v" + template.version() + "." + extension, "application/octet-stream", bytes));
     }
 
