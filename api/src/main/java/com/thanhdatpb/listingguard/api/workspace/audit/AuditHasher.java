@@ -44,6 +44,17 @@ public final class AuditHasher {
         return sha256(canonical.toString());
     }
 
+    /**
+     * The same for a listing with text printed on the product (ADR-105): {@code extra} and the text together. Without a text it is exactly the hash of
+     * {@link #input(JsonNode, String)}, so no listing without one is audited again.
+     */
+    public static String input(JsonNode fields, String extra, String designText) {
+        if (designText == null || designText.isBlank()) {
+            return input(fields, extra);
+        }
+        return input(fields, (extra == null ? "" : extra) + "\u001ddesign_text:" + Normalizer.normalize(designText, Normalizer.Form.NFC).strip());
+    }
+
     public static String analysis(Collection<String> parts) {
         return sha256(String.join("\u001f", parts));
     }

@@ -121,6 +121,22 @@ class ListingContentTest {
     }
 
     @Test
+    void thePrintedTextChangesTheHashOnlyWhenItIsNotBlank() {
+        Map<String, String> data = Map.of("item_sku", "A-1", "item_name", "A title");
+        String before = ListingContent.hash(data, ListingRole.STANDALONE);
+
+        assertThat(ListingContent.hash(data, ListingRole.STANDALONE, null)).isEqualTo(before);
+        assertThat(ListingContent.hash(data, ListingRole.STANDALONE, "")).isEqualTo(before);
+        assertThat(ListingContent.hash(data, ListingRole.STANDALONE, "  \n ")).isEqualTo(before);
+        assertThat(ListingContent.hash(data, ListingRole.STANDALONE, "ZORVEX CLUB")).isNotEqualTo(before)
+                .isNotEqualTo(ListingContent.hash(data, ListingRole.STANDALONE, "ZORVEX TEAM"));
+        assertThat(ListingContent.designText(" \r\n ")).isNull();
+        assertThat(ListingContent.designText(" line one\r\nline two ")).isEqualTo("line one\nline two");
+        assertThatThrownBy(() -> ListingContent.designText("x".repeat(ListingContent.DESIGN_TEXT_MAX + 1)))
+                .isInstanceOf(WorkspaceException.class).extracting("code").isEqualTo("design_text.too_long");
+    }
+
+    @Test
     void theColumnsComeBackInTheOrderOfTheTemplate() {
         PlanFixtures f = new PlanFixtures(EditScope.OWN);
         f.account(Marketplace.AMAZON);

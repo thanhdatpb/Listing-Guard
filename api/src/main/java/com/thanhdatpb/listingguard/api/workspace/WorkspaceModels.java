@@ -85,11 +85,29 @@ public final class WorkspaceModels {
         }
     }
 
-    /** A listing of the workspace. {@code data} holds every column by key, in the template's order; {@code fields} the standard fields. */
+    /**
+     * A listing of the workspace. {@code data} holds every column by key, in the template's order; {@code fields} the standard fields.
+     * {@code designText} is the text printed on the product (ADR-105), null for none: it is no column of the template and is never exported.
+     * A copy of a listing keeps it with {@link #withDesignText}.
+     */
     public record Listing(UUID id, UUID clientId, UUID accountId, UUID templateId, String sku, String parentSku, ListingRole role,
                           String title, Map<String, String> data, JsonNode fields, String contentHash, UUID ownerAccountId,
                           ListingStatus status, ListingSource source, UUID clonedFrom, long version, Instant createdAt,
-                          Instant updatedAt, Instant deletedAt, MarketplaceState marketplaceState) {
+                          Instant updatedAt, Instant deletedAt, MarketplaceState marketplaceState, String designText) {
+
+        public Listing(UUID id, UUID clientId, UUID accountId, UUID templateId, String sku, String parentSku, ListingRole role,
+                       String title, Map<String, String> data, JsonNode fields, String contentHash, UUID ownerAccountId,
+                       ListingStatus status, ListingSource source, UUID clonedFrom, long version, Instant createdAt,
+                       Instant updatedAt, Instant deletedAt, MarketplaceState marketplaceState) {
+            this(id, clientId, accountId, templateId, sku, parentSku, role, title, data, fields, contentHash, ownerAccountId,
+                    status, source, clonedFrom, version, createdAt, updatedAt, deletedAt, marketplaceState, null);
+        }
+
+        /** The same listing with this text on the product; the content hash is the caller's, made with the same text. */
+        public Listing withDesignText(String text) {
+            return new Listing(id, clientId, accountId, templateId, sku, parentSku, role, title, data, fields, contentHash, ownerAccountId,
+                    status, source, clonedFrom, version, createdAt, updatedAt, deletedAt, marketplaceState, text);
+        }
 
         public Listing(UUID id, UUID clientId, UUID accountId, UUID templateId, String sku, String parentSku, ListingRole role,
                        String title, Map<String, String> data, JsonNode fields, String contentHash, UUID ownerAccountId,

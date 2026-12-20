@@ -3167,6 +3167,7 @@ export interface components {
             hasFindings: boolean;
             added: boolean;
             stopped: boolean;
+            designText: string;
         };
         SendRequest: {
             ids: string[];

@@ -47,6 +47,10 @@ function Marked({ value, spans }: { value: string; spans: Span[] }) {
 
 const cellId = (row: string, column: string) => 'cell-' + row + '-' + column;
 
+/** The key the text printed on the product is typed and pointed at under: it is no column of the template (ADR-105). */
+const DESIGN = '@design';
+const DESIGN_MAX = 2000;
+
 type Typed = Record<string, Record<string, string>>;
 
 function Cell({ row, shown, column, index, spans, edit }: {
@@ -59,6 +63,14 @@ function Cell({ row, shown, column, index, spans, edit }: {
   return <td id={cellId(row.id, column.key) + (editing ? '-cell' : '')} tabIndex={-1} data-mark={cell.mark ?? undefined} title={cell.markLabel ?? undefined}
     className={column.multiline ? 'listing-long' : undefined}>
     {editing ? edit(row, column, stored.value) : spans.length > 0 ? <Marked value={stored.value} spans={spans} /> : stored.value}
+  </td>;
+}
+
+/** The printed text in the grid of a set: typed into like a long cell, marked where a finding points when it is only read. */
+function DesignCell({ row, spans, edit }: { row: ListingPageRow; spans: Span[]; edit: ((row: ListingPageRow) => ReactNode) | null }) {
+  const editing = row.editable && edit !== null;
+  return <td id={cellId(row.id, DESIGN) + (editing ? '-cell' : '')} tabIndex={-1} className="listing-long">
+    {editing ? edit(row) : spans.length > 0 ? <Marked value={row.designText} spans={spans} /> : row.designText}
   </td>;
 }
 
@@ -343,6 +355,10 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const only = page.rows[0];
   const canEdit = page.can.edit;
   const shownRow = (row: ListingPageRow) => checked[row.id]?.row ?? row;
+  const design: ListingPageColumn = { key: DESIGN, label: t('app.listing.design.label'), target: 'design_text', multiline: true, extra: false,
+    required: false, requiredTip: '', options: [], mode: 'chars', limit: DESIGN_MAX };
+  // the printed text is shown right after the title, or first when the template has no title column
+  const designAt = page.columns.findIndex(column => column.key === page.titleColumn) + 1;
   const label = (row: ListingPageRow, column: ListingPageColumn) => column.label + ' (' + row.sku + ')';
   const editor = canEdit ? (row: ListingPageRow, column: ListingPageColumn, stored: string) => {
     const value = typed[row.id]?.[column.key] ?? stored;
@@ -350,6 +366,17 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
       long={column.multiline || value.includes('\n')} onChange={text => type(row, column.key, stored, text)} onBlur={testOnBlur}
       onExpand={() => setWide({ row: row.id, column: column.key })} />;
   } : null;
+  const designEditor = editor ? (row: ListingPageRow) => <>
+    {editor(row, design, row.designText)}
+    <p className="files-note">{t('app.listing.design.help')}</p>
+  </> : null;
+  const designField = only && <div key={DESIGN}>
+    <dt>{design.label}</dt>
+    <dd id={cellId(only.id, DESIGN) + (canEdit && only.editable ? '-cell' : '')} tabIndex={-1} data-outlined={outlined === cellId(only.id, DESIGN) || undefined}>
+      {only.editable && designEditor ? designEditor(only)
+        : spans[only.id]?.[DESIGN] ? <Marked value={only.designText} spans={spans[only.id][DESIGN]} /> : only.designText || <span className="files-note">—</span>}
+    </dd>
+  </div>;
   const wideRow = wide ? page.rows.find(row => row.id === wide.row) : undefined;
   const wideColumn = wide ? page.columns.find(column => column.key === wide.column) : undefined;
   const wideStored = wideRow && wideColumn ? wideRow.cells[page.columns.indexOf(wideColumn)].value : '';
@@ -389,7 +416,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
 
     {single && only ? <section className="files-card" aria-label={t('app.listing.fields')}>
       <h2>{t('app.listing.fields')}</h2>
-      <dl className="listing-fields">{page.columns.map((column, index) => {
+      <dl className="listing-fields">{(() => { const fields = page.columns.map((column, index) => {
         const cell = shownRow(only).cells[index] ?? only.cells[index];
         const stored = only.cells[index];
         const id = cellId(only.id, column.key);
@@ -402,7 +429,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
               : marked.length > 0 ? <Marked value={stored.value} spans={marked} /> : stored.value || <span className="files-note">—</span>}
           </dd>
         </div>;
-      })}</dl>
+      }); fields.splice(designAt, 0, designField); return fields; })()}</dl>
     </section> : <div className="files-card listing-grid">
       <div>
         <h2>{t('app.listing.variants.title')} <span className="tab-count">{counts.children}</span></h2>
@@ -411,7 +438,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
       <div className="files-scroll" tabIndex={0} role="region" aria-label={t('app.listing.grid')}>
         <table>
           <thead><tr><th scope="col">{t('app.listing.col.row')}</th>
-            {page.columns.map(column => <th scope="col" key={column.key} className={column.multiline ? 'listing-long' : undefined}>
+            {[...page.columns.slice(0, designAt), design, ...page.columns.slice(designAt)].map(column => <th scope="col" key={column.key} className={column.multiline ? 'listing-long' : undefined}>
               {column.label}{column.required && <> <span className="listing-chip" title={column.requiredTip ?? undefined}>{t('app.listing.required')}</span></>}
             </th>)}</tr></thead>
           <tbody>{rows.map(row => {
@@ -431,8 +458,10 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
                 <button type="button" className="listing-link" aria-expanded={open.includes(row.id)} onClick={() => toggle(row.id)}>
                   {open.includes(row.id) ? t('app.listing.findings.hide') : t('app.listing.findings.show')}</button>
               </th>
-              {page.columns.map((column, index) => <Cell key={column.key} row={row} shown={current} column={column} index={index}
-                spans={spans[row.id]?.[column.key] ?? []} edit={editor} />)}
+              {(() => { const cells = page.columns.map((column, index) => <Cell key={column.key} row={row} shown={current} column={column} index={index}
+                spans={spans[row.id]?.[column.key] ?? []} edit={editor} />);
+                cells.splice(designAt, 0, <DesignCell key={DESIGN} row={row} spans={spans[row.id]?.[DESIGN] ?? []} edit={designEditor} />);
+                return cells; })()}
             </tr>;
           })}</tbody>
         </table>
@@ -487,7 +516,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         <h2>{fill(t('app.listing.findings.title'), row.sku)}</h2>
         {!entry.draft && result.isLoading && <Skeleton label={t('app.web.loading')} />}
         {!entry.draft && result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
-        {entry.data && <Findings id={id} findings={entry.data} columns={page.columns} draft={entry.draft} t={t}
+        {entry.data && <Findings id={id} findings={entry.data} columns={[...page.columns, design]} draft={entry.draft} t={t}
           goTo={(column, start, end) => goTo(rowId, column, start, end)} />}
         {!entry.draft && entry.data?.newRisk && <p className="files-warn">{t('app.listing.findings.new')} {row.editable && <button type="button" className={button} disabled={acknowledge.isPending}
           onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}

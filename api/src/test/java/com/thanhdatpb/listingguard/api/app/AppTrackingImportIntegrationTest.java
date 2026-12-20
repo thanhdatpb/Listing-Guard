@@ -197,6 +197,34 @@ class AppTrackingImportIntegrationTest extends AppApiTestBase {
     }
 
     @Test
+    void aColumnOfTheSheetFillsThePrintedTextAndAnEmptyCellKeepsIt() throws Exception {
+        Team team = team();
+        String header = "SKU,Account,Title,Chữ in trên thiết kế\n";
+        String query = "SELECT design_text FROM workspace_listing WHERE client_id = ? AND sku = 'TX-1'";
+        byte[] first = (header + "TX-1,Synthetic shop,Synthetic mug,ZORVEX CLUB\n").getBytes(StandardCharsets.UTF_8);
+        ObjectNode choice = prepare(team, "tracking.csv", first, Map.of(), Map.of());
+        assertThat(choice.path("columns").properties().stream().map(e -> e.getValue().asText()).toList())
+                .containsExactly("SKU", "ACCOUNT", "TITLE", "DESIGN_TEXT");
+        step(team.lead(), "/commit", choice);
+        assertThat(jdbc.queryForObject(query, String.class, team.client())).isEqualTo("ZORVEX CLUB");
+
+        // another text is content: it is written only when asked
+        byte[] changed = (header + "TX-1,Synthetic shop,Synthetic mug,ZORVEX TEAM\n").getBytes(StandardCharsets.UTF_8);
+        step(team.lead(), "/commit", prepare(team, "tracking.csv", changed, Map.of(), Map.of()));
+        assertThat(jdbc.queryForObject(query, String.class, team.client())).isEqualTo("ZORVEX CLUB");
+        ObjectNode content = prepare(team, "tracking.csv", changed, Map.of(), Map.of());
+        content.put("updateContent", true);
+        step(team.lead(), "/commit", content);
+        assertThat(jdbc.queryForObject(query, String.class, team.client())).isEqualTo("ZORVEX TEAM");
+
+        byte[] empty = (header + "TX-1,Synthetic shop,Synthetic mug,\n").getBytes(StandardCharsets.UTF_8);
+        ObjectNode again = prepare(team, "tracking.csv", empty, Map.of(), Map.of());
+        again.put("updateContent", true);
+        step(team.lead(), "/commit", again);
+        assertThat(jdbc.queryForObject(query, String.class, team.client())).isEqualTo("ZORVEX TEAM");
+    }
+
+    @Test
     void anEnglishCsvWithoutAnAccountColumnUsesTheChosenAccount() throws Exception {
         Team team = team();
         String text = "SKU,Title,Status,Notes,Posted date\nEN-1,\"Synthetic, mug\",Published,,2026-02-03\nEN-2,Synthetic mug,Whatever,a note,\n";

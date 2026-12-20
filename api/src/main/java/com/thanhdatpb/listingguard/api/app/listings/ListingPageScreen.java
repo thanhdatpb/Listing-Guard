@@ -1,5 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.listings;
 
+import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
+import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.Viewer;
@@ -150,7 +152,8 @@ public class ListingPageScreen {
         Map<UUID, Marks> marks = adding == null ? null : listings.marks(actor.clientId(), family.members().stream().map(Listing::id).toList());
         boolean exported = marks != null && marks.values().stream().anyMatch(FamilyChanges::exportedBefore);
         FamilyPageViews.Page page = views.build(actor, family, found.account(), FamilyPageViews.Typed.none(), Map.of(), focus, marks);
-        List<Row> rows = page.rows().stream().map(row -> marked(row(row), marks, exported)).toList();
+        Map<UUID, String> printed = printed(family);
+        List<Row> rows = page.rows().stream().map(row -> marked(row(row, printed.getOrDefault(row.id(), "")), marks, exported)).toList();
         int pending = exported ? (int) rows.stream().filter(row -> row.added() || pendingChange(marks, row)).count() : 0;
         EditorViews editor = editorViews.getIfAvailable();
         EditorLimits limits = editor == null ? null : editor.limits(found.account(), head);
@@ -181,6 +184,13 @@ public class ListingPageScreen {
                         rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
                 found.single() ? List.of() : choices(page),
                 columns.stream().map(Column::key).filter(key -> "title".equals(targets.get(key))).findFirst().orElse(null));
+    }
+
+    /** The text printed on the product of each member that has one (ADR-105). */
+    static Map<UUID, String> printed(Family family) {
+        Map<UUID, String> printed = new java.util.HashMap<>();
+        family.members().stream().filter(member -> member.designText() != null).forEach(member -> printed.put(member.id(), member.designText()));
+        return printed;
     }
 
     /** The people a listing of the account may be given to, in the order of their addresses. */
@@ -230,13 +240,13 @@ public class ListingPageScreen {
                 state.liveStatus() == null ? "" : state.liveStatus().name(), statuses);
     }
 
-    Row row(FamilyPageViews.GridRow row) {
+    Row row(FamilyPageViews.GridRow row, String designText) {
         List<Cell> cells = row.cells().stream().map(cell -> new Cell(cell.name(), cell.value(), cell.mark(), cell.markLabel(), cell.editable())).toList();
         List<String> rules = row.rules().isBlank() ? List.of() : List.of(row.rules().split(" "));
         ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
         return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
                 row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), rules, cells,
-                row.findingsHref() != null, false, false);
+                row.findingsHref() != null, false, false, designText);
     }
 
     /** A child nobody exported yet in a set that was exported is {@code added}; a child that was stopped is {@code stopped}, exported or not. */
@@ -353,7 +363,8 @@ public class ListingPageScreen {
     Findings findingsOf(FindingsPanel panel, FamilyPageViews.Shown shown, Risk risk, String checkedAt, boolean newRisk) {
         List<FindingGroup> groups = new ArrayList<>();
         for (FindingsPanel.Group group : panel.groups()) {
-            String column = columnOf(group.inputId(), shown);
+            // the printed text is no column of the template: the page draws it on its own, under this key
+            String column = ListingAuditor.DESIGN_TEXT_FIELD.equals(group.field()) ? ListingEditor.DESIGN_KEY : columnOf(group.inputId(), shown);
             List<Finding> items = group.entries().stream().map(entry -> {
                 FindingsPanel.Item item = entry.primary();
                 return new Finding(item.severity(), item.levelLabel(), item.message(), item.suggestion(), item.mark(), item.sourceLabel(), item.ruleId(),

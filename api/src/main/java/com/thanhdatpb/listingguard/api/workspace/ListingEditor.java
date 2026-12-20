@@ -204,14 +204,21 @@ public class ListingEditor {
      * @throws WorkspaceException a cell is longer than a sheet holds
      */
     public Listing draftOf(Listing listing, Template template, SellerAccount account, Map<String, String> posted) {
+        return draftOf(listing, template, account, posted, null);
+    }
+
+    /** The same with the typed text printed on the product (ADR-105): null leaves the stored one. */
+    public Listing draftOf(Listing listing, Template template, SellerAccount account, Map<String, String> posted, String typedDesignText) {
+        typedDesignText = typedDesignText == null ? posted.get(DESIGN_KEY) : typedDesignText;
+        String designText = typedDesignText == null ? listing.designText() : ListingContent.designText(typedDesignText);
         Layout layout = layout(template, account, listing.data(), false);
         Map<String, String> data = merge(template, listing.data(), layout, posted);
         Built built = content.build(account.marketplace(), template, data);
         ListingRole role = ListingContent.role(built, listing.role() == ListingRole.PARENT);
         return new Listing(listing.id(), listing.clientId(), listing.accountId(), listing.templateId(), listing.sku(),
-                built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(), ListingContent.hash(data, role),
-                listing.ownerAccountId(), listing.status(), listing.source(), listing.clonedFrom(), listing.version(), listing.createdAt(),
-                listing.updatedAt(), null);
+                built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(),
+                ListingContent.hash(data, role, designText), listing.ownerAccountId(), listing.status(), listing.source(), listing.clonedFrom(),
+                listing.version(), listing.createdAt(), listing.updatedAt(), null).withDesignText(designText);
     }
 
     // ------------------------------------------------------------------ save
@@ -239,6 +246,14 @@ public class ListingEditor {
      */
     @Transactional
     public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted, UUID familySaveId, boolean announce) {
+        return save(actor, listingId, expectedVersion, posted, null, familySaveId, announce);
+    }
+
+    /** The same with the typed text printed on the product (ADR-105): null leaves the stored one, blank removes it. */
+    @Transactional
+    public Saved save(Actor actor, UUID listingId, long expectedVersion, Map<String, String> posted, String typedDesignText, UUID familySaveId,
+                      boolean announce) {
+        typedDesignText = typedDesignText == null ? posted.get(DESIGN_KEY) : typedDesignText;
         Listing first = access.listing(actor, listingId).orElseThrow(() -> new WorkspaceException("listing.unknown"));
         if (!access.canEdit(actor, first.accountId(), first.ownerAccountId())) {
             throw new WorkspaceException("forbidden");
@@ -252,10 +267,11 @@ public class ListingEditor {
         SellerAccount account = accounts.find(actor.clientId(), listing.accountId()).orElseThrow(() -> new WorkspaceException("account.unknown"));
         Layout layout = layout(template, account, listing.data(), false);
         Map<String, String> data = merge(template, listing.data(), layout, posted);
-        if (data.equals(listing.data())) {
+        String designText = typedDesignText == null ? listing.designText() : ListingContent.designText(typedDesignText);
+        if (data.equals(listing.data()) && Objects.equals(designText, listing.designText())) {
             return new Saved(listing, false, false);
         }
-        return write(actor, listing, template, account, data, ChangeKind.EDIT, expectedVersion, familySaveId, announce);
+        return write(actor, listing, template, account, data, designText, ChangeKind.EDIT, expectedVersion, familySaveId, announce);
     }
 
     /** Updates metadata with the same account lock, permissions and version guard as a content edit. */
@@ -307,14 +323,19 @@ public class ListingEditor {
 
     Saved write(Actor actor, Listing listing, Template template, SellerAccount account, Map<String, String> data, ChangeKind kind,
                 long expectedVersion, UUID familySaveId, boolean announce) {
+        return write(actor, listing, template, account, data, listing.designText(), kind, expectedVersion, familySaveId, announce);
+    }
+
+    Saved write(Actor actor, Listing listing, Template template, SellerAccount account, Map<String, String> data, String designText, ChangeKind kind,
+                long expectedVersion, UUID familySaveId, boolean announce) {
         Built built = content.build(account.marketplace(), template, data);
         ListingRole role = checkedRole(actor, account, listing.sku(), built);
         boolean wasReady = listing.status() == ListingStatus.READY_TO_EXPORT;
         ListingStatus status = wasReady ? ListingStatus.DRAFT : listing.status();
         Listing state = new Listing(listing.id(), listing.clientId(), listing.accountId(), listing.templateId(), listing.sku(),
-                built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(), ListingContent.hash(data, role),
-                listing.ownerAccountId(), status, listing.source(), listing.clonedFrom(), listing.version(), listing.createdAt(),
-                listing.updatedAt(), null);
+                built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(),
+                ListingContent.hash(data, role, designText), listing.ownerAccountId(), status, listing.source(), listing.clonedFrom(), listing.version(),
+                listing.createdAt(), listing.updatedAt(), null).withDesignText(designText);
         if (!listings.updateContent(actor.clientId(), new Write(listing.id(), state, kind, actor.accountId(), expectedVersion), familySaveId)) {
             throw new VersionConflict(access.listing(actor, listing.id()).orElseThrow(() -> new WorkspaceException("listing.unknown")));
         }
@@ -358,6 +379,12 @@ public class ListingEditor {
      * the import drops a blank cell); a value that only differs by the line break a browser sends (CR LF for LF) is the stored value; every
      * other column is as it was. The result is in the order of the template.
      */
+    /**
+     * The key the text printed on the product (ADR-105) is typed under, among the columns of what a page sends: it is no column of any template, so
+     * {@link #merge} does not read it. A page that does not send it keeps the stored text.
+     */
+    public static final String DESIGN_KEY = "@design";
+
     static Map<String, String> merge(Template template, Map<String, String> old, Layout layout, Map<String, String> posted) {
         Map<String, String> data = new LinkedHashMap<>(old);
         for (Field field : layout.all()) {
@@ -417,7 +444,8 @@ public class ListingEditor {
         Built built = content.build(account.marketplace(), template, ordered);
         ListingRole role = ListingContent.role(built, false);
         return new Listing(UUID.randomUUID(), sample.clientId(), sample.accountId(), template.id(), sku, built.parentSku().isEmpty() ? null : built.parentSku(), role,
-                built.title(), ordered, built.fields(), ListingContent.hash(ordered, role), ownerId, status, ListingSource.CLONE, sample.id(), 0, null, null, null);
+                built.title(), ordered, built.fields(), ListingContent.hash(ordered, role, sample.designText()), ownerId, status, ListingSource.CLONE,
+                sample.id(), 0, null, null, null).withDesignText(sample.designText());
     }
 
     /**

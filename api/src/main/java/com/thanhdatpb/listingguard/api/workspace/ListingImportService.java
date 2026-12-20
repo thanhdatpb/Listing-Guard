@@ -470,7 +470,8 @@ public class ListingImportService {
                     : !built.parentSku().isEmpty() ? ListingRole.CHILD
                     : parentRefs.contains(built.sku()) || referencedByExisting.contains(built.sku()) ? ListingRole.PARENT
                     : ListingRole.STANDALONE;
-            String hash = hash(row.data(), role);
+            // a file has no printed text (ADR-105): the listing keeps its own, which is part of its hash
+            String hash = ListingContent.hash(row.data(), role, old == null ? null : old.designText());
             boolean same = old != null && old.contentHash().equals(hash) && templateId != null && templateId.equals(old.templateId())
                     && (!explicit || java.util.Objects.equals(owner, old.ownerAccountId()));
             WorkspaceListings.Edited inWorkspace = old != null && !same ? editedInWorkspace.get(old.id()) : null;
@@ -671,10 +672,11 @@ public class ListingImportService {
                 continue;
             }
             boolean isNew = d.existing() == null;
+            String designText = isNew ? null : d.existing().designText();
             Listing state = new Listing(isNew ? UUID.randomUUID() : d.existing().id(), actor.clientId(), p.accountId(), template.id(), d.sku(),
-                    d.parentSku(), d.role(), d.title(), d.data(), d.fields(), hash(d.data(), d.role()), d.owner(),
+                    d.parentSku(), d.role(), d.title(), d.data(), d.fields(), ListingContent.hash(d.data(), d.role(), designText), d.owner(),
                     newStatus, ListingSource.IMPORT, null, 0, null, null, null,
-                    new WorkspaceModels.MarketplaceState(d.marketplaceItemId(), null, null, null));
+                    new WorkspaceModels.MarketplaceState(d.marketplaceItemId(), null, null, null), designText);
             Write write = new Write(state.id(), state, ChangeKind.IMPORT, actor.accountId(), isNew ? 0 : d.existing().version());
             (isNew ? inserts : updates).add(write);
         }

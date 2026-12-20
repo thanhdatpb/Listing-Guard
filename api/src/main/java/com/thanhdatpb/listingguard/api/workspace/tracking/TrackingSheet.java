@@ -21,7 +21,7 @@ public final class TrackingSheet {
 
     /** What a column of the sheet may feed. The order is the order a screen offers them. */
     public enum Target {
-        SKU, ACCOUNT, ITEM_ID, OWNER, TITLE, PRODUCT_TYPE, STATUS, LIVE_STATE, DESIGN, NOTE, POSTED_ON
+        SKU, ACCOUNT, ITEM_ID, OWNER, TITLE, PRODUCT_TYPE, STATUS, LIVE_STATE, DESIGN, DESIGN_TEXT, NOTE, POSTED_ON
     }
 
     private static final Map<Target, Set<String>> NAMES = new LinkedHashMap<>();
@@ -40,6 +40,8 @@ public final class TrackingSheet {
                 "trangthaitrensan", "trangthailive", "tinhtranglive"));
         NAMES.put(Target.DESIGN, Set.of("design", "designlink", "linkdesign", "designcode", "madesign", "filedesign", "linkthietke",
                 "mathietke", "thietke"));
+        NAMES.put(Target.DESIGN_TEXT, Set.of("designtext", "textondesign", "textonproduct", "printedtext", "chuinthietke", "chuintrenthietke",
+                "chutrenthietke", "chuin"));
         NAMES.put(Target.NOTE, Set.of("note", "notes", "comment", "comments", "ghichu", "luuy"));
         NAMES.put(Target.POSTED_ON, Set.of("posteddate", "dateposted", "postdate", "publishdate", "listeddate", "ngaydang", "ngayup",
                 "ngaylist", "ngaylenlisting", "ngaydanglisting"));

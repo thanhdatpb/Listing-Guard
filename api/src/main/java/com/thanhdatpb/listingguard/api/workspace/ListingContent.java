@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.workspace.StandardFields.Built;
 import com.thanhdatpb.listingguard.api.workspace.StandardFields.ColumnUse;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.TemplateColumn;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
@@ -37,9 +38,33 @@ public class ListingContent {
         this.standardFields = new StandardFields(targets, mapper);
     }
 
+    /** The most characters (code points) of the text printed on the product (ADR-105). */
+    public static final int DESIGN_TEXT_MAX = 2000;
+
     /** The identity of a listing's content: its columns (keys in code point order) and its role. The import writes the same hash. */
     public static String hash(Map<String, String> data, ListingRole role) {
-        return WorkspaceJson.contentHash(new TreeMap<>(data), role.name());
+        return hash(data, role, null);
+    }
+
+    /** The same with the text printed on the product, as {@link #designText} gives it: without one it is the hash of before the field existed. */
+    public static String hash(Map<String, String> data, ListingRole role, String designText) {
+        return WorkspaceJson.contentHash(new TreeMap<>(data), role.name(), designText);
+    }
+
+    /**
+     * The text printed on the product as it is stored: line breaks as {@code \n}, stripped, null when blank.
+     *
+     * @throws WorkspaceException {@code design_text.too_long} over {@value #DESIGN_TEXT_MAX} characters
+     */
+    public static String designText(String typed) {
+        if (typed == null) {
+            return null;
+        }
+        String text = typed.replace("\r\n", "\n").replace('\r', '\n').replace("\u0000", "").strip();
+        if (text.codePointCount(0, text.length()) > DESIGN_TEXT_MAX) {
+            throw new WorkspaceException("design_text.too_long");
+        }
+        return text.isEmpty() ? null : text;
     }
 
     /** The identity of the content of an Amazon Custom row (ADR-062 §4): its columns, in code point order of their keys. Written the same way by the import, the clone and the customization of a set. */

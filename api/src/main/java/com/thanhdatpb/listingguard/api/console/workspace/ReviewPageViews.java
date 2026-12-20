@@ -125,7 +125,7 @@ public class ReviewPageViews {
             Map<UUID, List<WorkspaceListings.Past>> pasts = listings.pasts(actor.clientId(), parts.changed().stream().map(Listing::id).toList());
             for (Listing row : parts.changed()) {
                 String wanted = states.get(row.id()).approvedHash();
-                pasts.getOrDefault(row.id(), List.of()).stream().filter(past -> matches(past.data(), row.role(), wanted)).findFirst()
+                pasts.getOrDefault(row.id(), List.of()).stream().filter(past -> matches(past, row.role(), wanted)).findFirst()
                         .ifPresent(past -> approved.put(row.id(), past.data()));
             }
         }
@@ -266,12 +266,12 @@ public class ReviewPageViews {
     }
 
     /** The history keeps no role, so a version is the approved one when its content hashes to the approved hash with the row's role now, or with another. */
-    private static boolean matches(Map<String, String> data, ListingRole now, String wanted) {
-        if (ListingContent.hash(data, now).equals(wanted)) {
+    private static boolean matches(WorkspaceListings.Past past, ListingRole now, String wanted) {
+        if (ListingContent.hash(past.data(), now, past.designText()).equals(wanted)) {
             return true;
         }
         for (ListingRole role : ListingRole.values()) {
-            if (role != now && ListingContent.hash(data, role).equals(wanted)) {
+            if (role != now && ListingContent.hash(past.data(), role, past.designText()).equals(wanted)) {
                 return true;
             }
         }

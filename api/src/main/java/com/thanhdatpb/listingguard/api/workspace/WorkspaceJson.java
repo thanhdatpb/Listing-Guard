@@ -73,8 +73,16 @@ final class WorkspaceJson {
 
     /** The identity of a listing's content: its columns in order and its role. Owner and status are not content. */
     static String contentHash(Map<String, String> data, String role) {
+        return contentHash(data, role, null);
+    }
+
+    /** The same with the text printed on the product (ADR-105), which is part of the content only when there is one. */
+    static String contentHash(Map<String, String> data, String role, String designText) {
         StringBuilder builder = new StringBuilder(role).append('\u0003');
         data.forEach((key, value) -> builder.append(key).append('\u0001').append(value).append('\u0002'));
+        if (designText != null && !designText.isBlank()) {
+            builder.append('\u0004').append(designText);
+        }
         return sha256(builder.toString());
     }
 

@@ -145,10 +145,11 @@ public class ListingHistory {
             }
         }
         Map<String, String> ordered = ListingContent.ordered(template, data);
-        if (ordered.equals(listing.data())) {
+        if (ordered.equals(listing.data()) && java.util.Objects.equals(old.designText(), listing.designText())) {
             throw new WorkspaceException("restore.same");
         }
-        ListingEditor.Saved saved = editor.write(actor, listing, template, account, ordered, ChangeKind.RESTORE, expectedVersion, familySaveId, announce);
+        ListingEditor.Saved saved = editor.write(actor, listing, template, account, ordered, old.designText(), ChangeKind.RESTORE, expectedVersion,
+                familySaveId, announce);
         return new Restored(saved.listing(), dropped);
     }
 

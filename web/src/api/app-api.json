@@ -7704,6 +7704,9 @@
           },
           "stopped" : {
             "type" : "boolean"
+          },
+          "designText" : {
+            "type" : "string"
           }
         }
       },

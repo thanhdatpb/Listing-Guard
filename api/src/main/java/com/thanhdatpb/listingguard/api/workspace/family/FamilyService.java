@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -182,7 +183,7 @@ public class FamilyService {
             } catch (WorkspaceException e) {
                 throw new RowFailure(stored.id(), stored.sku(), e.code());
             }
-            if (built.data().equals(stored.data())) {
+            if (built.data().equals(stored.data()) && Objects.equals(built.designText(), stored.designText())) {
                 unchanged++;
             } else {
                 changed.add(input);
@@ -242,7 +243,8 @@ public class FamilyService {
 
     /** The cells of a listing that the person changed since the page they saved from was opened, with what is stored now; empty when they changed none. */
     private Optional<RowConflict> conflictOf(Actor actor, Listing current, Template template, SellerAccount account, RowInput input) {
-        Map<String, String> was = history.snapshot(actor.clientId(), current.id(), input.version()).map(HistorySnapshot::data).orElse(null);
+        Optional<HistorySnapshot> snapshot = history.snapshot(actor.clientId(), current.id(), input.version());
+        Map<String, String> was = snapshot.map(HistorySnapshot::data).orElse(null);
         List<CellConflict> cells = new ArrayList<>();
         for (ListingEditor.Field field : editor.layout(template, account, current.data(), false).all()) {
             if (field.readOnly() || !input.typed().containsKey(field.key())) {
@@ -256,6 +258,16 @@ public class FamilyService {
             boolean yoursChanged = before == null ? !yours.equals(theirs) : !yours.equals(before);
             if (yoursChanged) {
                 cells.add(new CellConflict(field.key(), field.header().isBlank() ? field.key() : field.header(), before, yours, theirs, true, theirsChanged));
+            }
+        }
+        String typedDesign = input.typed().get(ListingEditor.DESIGN_KEY);
+        if (typedDesign != null) {
+            String theirs = Objects.requireNonNullElse(current.designText(), "");
+            String yours = typedDesign.replace("\r\n", "\n").strip();
+            String before = snapshot.map(s -> Objects.requireNonNullElse(s.designText(), "")).orElse(null);
+            boolean theirsChanged = before != null && !before.equals(theirs);
+            if (before == null ? !yours.equals(theirs) : !yours.equals(before)) {
+                cells.add(new CellConflict(ListingEditor.DESIGN_KEY, "", before, yours, theirs, true, theirsChanged));
             }
         }
         return cells.isEmpty() ? Optional.empty() : Optional.of(new RowConflict(current.id(), current.sku(), cells));

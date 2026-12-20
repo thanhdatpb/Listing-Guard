@@ -41,10 +41,16 @@ public class WorkspaceListings {
 
     private static final String COLUMNS = "id, client_id, account_id, template_id, sku, parent_sku, role, title, data::text AS data, "
             + "fields::text AS fields, content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at, deleted_at, "
-            + "marketplace_item_id, store_account_name, live_status, live_status_at";
+            + "marketplace_item_id, store_account_name, live_status, live_status_at, design_text";
 
     /** What an import needs to know of a listing that exists. */
-    public record Existing(UUID id, UUID templateId, String contentHash, UUID ownerAccountId, long version, String role) {
+    public record Existing(UUID id, UUID templateId, String contentHash, UUID ownerAccountId, long version, String role,
+                           String designText) {
+
+        /** A listing with no printed text. */
+        public Existing(UUID id, UUID templateId, String contentHash, UUID ownerAccountId, long version, String role) {
+            this(id, templateId, contentHash, ownerAccountId, version, role, null);
+        }
     }
 
     /** One row to write: the new state of a listing, with its history entry's author. */
@@ -72,7 +78,8 @@ public class WorkspaceListings {
                 instant(rs.getObject("created_at", OffsetDateTime.class)), instant(rs.getObject("updated_at", OffsetDateTime.class)),
                 instant(rs.getObject("deleted_at", OffsetDateTime.class)),
                 new MarketplaceState(rs.getString("marketplace_item_id"), rs.getString("store_account_name"),
-                        liveStatus(rs.getString("live_status")), instant(rs.getObject("live_status_at", OffsetDateTime.class))));
+                        liveStatus(rs.getString("live_status")), instant(rs.getObject("live_status_at", OffsetDateTime.class))),
+                rs.getString("design_text"));
     }
 
     private static LiveStatus liveStatus(String value) {
@@ -115,11 +122,11 @@ public class WorkspaceListings {
         List<String> all = new ArrayList<>(skus);
         for (int from = 0; from < all.size(); from += 1000) {
             List<String> chunk = all.subList(from, Math.min(all.size(), from + 1000));
-            jdbc.query("SELECT id, sku, template_id, content_hash, owner_account_id, version, role FROM workspace_listing "
+            jdbc.query("SELECT id, sku, template_id, content_hash, owner_account_id, version, role, design_text FROM workspace_listing "
                     + "WHERE client_id = ? AND account_id = ? AND deleted_at IS NULL AND sku = ANY (?)", rs -> {
                 found.put(rs.getString("sku"), new Existing(rs.getObject("id", UUID.class), rs.getObject("template_id", UUID.class),
                         rs.getString("content_hash"), rs.getObject("owner_account_id", UUID.class), rs.getLong("version"),
-                        rs.getString("role")));
+                        rs.getString("role"), rs.getString("design_text")));
             }, clientId, accountId, chunk.toArray(String[]::new));
         }
         return found;
@@ -158,8 +165,8 @@ public class WorkspaceListings {
         }
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.batchUpdate("INSERT INTO workspace_listing (id, client_id, account_id, template_id, sku, parent_sku, role, title, data, fields, "
-                + "content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at, marketplace_item_id) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, 0, ?, ?, ?)", writes, 500, (ps, w) -> {
+                + "content_hash, owner_account_id, status, source, cloned_from, version, created_at, updated_at, marketplace_item_id, design_text) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)", writes, 500, (ps, w) -> {
             Listing l = w.state();
             int i = 1;
             ps.setObject(i++, w.id());
@@ -179,7 +186,8 @@ public class WorkspaceListings {
             ps.setObject(i++, l.clonedFrom());
             ps.setTimestamp(i++, now);
             ps.setTimestamp(i++, now);
-            ps.setString(i, l.marketplaceState().itemId());
+            ps.setString(i++, l.marketplaceState().itemId());
+            ps.setString(i, l.designText());
         });
         writeHistory(clientId, writes, w -> 0L);
     }
@@ -194,7 +202,8 @@ public class WorkspaceListings {
         }
         Timestamp now = Timestamp.from(clock.instant());
         int[][] counts = jdbc.batchUpdate("UPDATE workspace_listing SET template_id = ?, parent_sku = ?, role = ?, title = ?, data = ?::jsonb, "
-                + "fields = ?::jsonb, content_hash = ?, owner_account_id = ?, marketplace_item_id = COALESCE(?, marketplace_item_id), version = version + 1, updated_at = ? "
+                + "fields = ?::jsonb, content_hash = ?, owner_account_id = ?, marketplace_item_id = COALESCE(?, marketplace_item_id), design_text = ?, "
+                + "version = version + 1, updated_at = ? "
                 + "WHERE id = ? AND client_id = ? AND version = ? AND deleted_at IS NULL", writes, 500, (ps, w) -> {
             Listing l = w.state();
             int i = 1;
@@ -207,6 +216,7 @@ public class WorkspaceListings {
             ps.setString(i++, l.contentHash());
             ps.setObject(i++, l.ownerAccountId());
             ps.setString(i++, l.marketplaceState().itemId());
+            ps.setString(i++, l.designText());
             ps.setTimestamp(i++, now);
             ps.setObject(i++, w.id());
             ps.setObject(i++, clientId);
@@ -244,7 +254,7 @@ public class WorkspaceListings {
         writes.stream().map(w -> w.state().accountId()).distinct().forEach(accountId -> touched(clientId, accountId, null));
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.batchUpdate("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, "
-                + "owner_account_id, changed_by, changed_at) VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?)", writes, 500, (ps, w) -> {
+                + "owner_account_id, changed_by, changed_at, design_text) VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?)", writes, 500, (ps, w) -> {
             Listing l = w.state();
             ps.setObject(1, clientId);
             ps.setObject(2, w.id());
@@ -256,6 +266,7 @@ public class WorkspaceListings {
             ps.setObject(8, l.ownerAccountId());
             ps.setObject(9, w.changedBy());
             ps.setTimestamp(10, now);
+            ps.setString(11, l.designText());
         });
     }
 
@@ -342,7 +353,7 @@ public class WorkspaceListings {
         for (int at = 0; at < moved.size(); at += 1000) {
             UUID[] chunk = moved.subList(at, Math.min(moved.size(), at + 1000)).toArray(UUID[]::new);
             jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
-                    + "changed_by, changed_at) SELECT client_id, id, version, 'OWNER', data, fields, status, owner_account_id, ?, ? FROM workspace_listing "
+                    + "changed_by, changed_at, design_text) SELECT client_id, id, version, 'OWNER', data, fields, status, owner_account_id, ?, ?, design_text FROM workspace_listing "
                     + "WHERE client_id = ? AND id = ANY (?)", changedBy, Timestamp.from(clock.instant()), clientId, chunk);
         }
         trimHistory(clientId, moved);
@@ -356,7 +367,7 @@ public class WorkspaceListings {
                 Timestamp.from(clock.instant()), listingId, clientId, expectedVersion);
         if (changed == 1) {
             jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, "
-                    + "owner_account_id, changed_by, changed_at) SELECT client_id, id, version, 'DELETE', data, fields, status, owner_account_id, ?, ? "
+                    + "owner_account_id, changed_by, changed_at, design_text) SELECT client_id, id, version, 'DELETE', data, fields, status, owner_account_id, ?, ?, design_text "
                     + "FROM workspace_listing WHERE id = ? AND client_id = ?", changedBy, Timestamp.from(clock.instant()), listingId, clientId);
             trimHistory(clientId, List.of(listingId));
         }
@@ -372,14 +383,14 @@ public class WorkspaceListings {
         touched(clientId, null, listingId);
         if (familySaveId != null) {
             jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
-                    + "changed_by, changed_at, family_save_id) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ?, ? "
+                    + "changed_by, changed_at, family_save_id, design_text) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ?, ?, design_text "
                     + "FROM workspace_listing WHERE id = ? AND client_id = ?", kind.name(), changedBy, Timestamp.from(clock.instant()), familySaveId,
                     listingId, clientId);
             trimHistory(clientId, List.of(listingId));
             return;
         }
         jdbc.update("INSERT INTO workspace_listing_history (client_id, listing_id, version, change_kind, data, fields, status, owner_account_id, "
-                + "changed_by, changed_at) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ? FROM workspace_listing "
+                + "changed_by, changed_at, design_text) SELECT client_id, id, version, ?, data, fields, status, owner_account_id, ?, ?, design_text FROM workspace_listing "
                 + "WHERE id = ? AND client_id = ?", kind.name(), changedBy, Timestamp.from(clock.instant()), listingId, clientId);
         trimHistory(clientId, List.of(listingId));
     }
@@ -778,9 +789,9 @@ public class WorkspaceListings {
     public boolean updateContent(UUID clientId, Write write, UUID familySaveId) {
         Listing l = write.state();
         int changed = jdbc.update("UPDATE workspace_listing SET parent_sku = ?, role = ?, title = ?, data = ?::jsonb, fields = ?::jsonb, "
-                + "content_hash = ?, status = ?, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
+                + "content_hash = ?, status = ?, design_text = ?, version = version + 1, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? "
                 + "AND deleted_at IS NULL", l.parentSku(), l.role().name(), l.title(), json.write(l.data()), json.write(l.fields()),
-                l.contentHash(), l.status().name(), Timestamp.from(clock.instant()), write.id(), clientId, write.expectedVersion());
+                l.contentHash(), l.status().name(), l.designText(), Timestamp.from(clock.instant()), write.id(), clientId, write.expectedVersion());
         if (changed == 1) {
             snapshot(clientId, write.id(), write.kind(), write.changedBy(), familySaveId);
         }
@@ -918,20 +929,20 @@ public class WorkspaceListings {
 
     /** One kept version of a listing, whole. */
     public record HistorySnapshot(long version, ChangeKind kind, Map<String, String> data, com.fasterxml.jackson.databind.JsonNode fields,
-                                  ListingStatus status, UUID ownerAccountId, UUID changedBy, Instant changedAt) {
+                                  ListingStatus status, UUID ownerAccountId, UUID changedBy, Instant changedAt, String designText) {
     }
 
     public Optional<HistorySnapshot> historyEntry(UUID clientId, UUID listingId, long version) {
         return jdbc.query("SELECT version, change_kind, data::text AS data, fields::text AS fields, status, owner_account_id, changed_by, "
-                + "changed_at FROM workspace_listing_history WHERE client_id = ? AND listing_id = ? AND version = ? ORDER BY id DESC LIMIT 1",
+                + "changed_at, design_text FROM workspace_listing_history WHERE client_id = ? AND listing_id = ? AND version = ? ORDER BY id DESC LIMIT 1",
                 (rs, n) -> new HistorySnapshot(rs.getLong("version"), ChangeKind.valueOf(rs.getString("change_kind")),
                         json.stringMap(rs.getString("data")), json.tree(rs.getString("fields")), ListingStatus.valueOf(rs.getString("status")),
                         rs.getObject("owner_account_id", UUID.class), rs.getObject("changed_by", UUID.class),
-                        rs.getObject("changed_at", OffsetDateTime.class).toInstant()), clientId, listingId, version).stream().findFirst();
+                        rs.getObject("changed_at", OffsetDateTime.class).toInstant(), rs.getString("design_text")), clientId, listingId, version).stream().findFirst();
     }
 
     /** A kept version of a listing: its number, what changed it and its columns. */
-    public record Past(long version, ChangeKind kind, Map<String, String> data) {
+    public record Past(long version, ChangeKind kind, Map<String, String> data, String designText) {
     }
 
     /**
@@ -942,9 +953,9 @@ public class WorkspaceListings {
         Map<UUID, List<Past>> found = new HashMap<>();
         List<UUID> all = new ArrayList<>(listingIds);
         for (int from = 0; from < all.size(); from += 1000) {
-            jdbc.query("SELECT listing_id, version, change_kind, data::text AS data FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?) "
+            jdbc.query("SELECT listing_id, version, change_kind, data::text AS data, design_text FROM workspace_listing_history WHERE client_id = ? AND listing_id = ANY (?) "
                     + "ORDER BY listing_id, id DESC", (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.computeIfAbsent(rs.getObject("listing_id", UUID.class),
-                    k -> new ArrayList<>()).add(new Past(rs.getLong("version"), ChangeKind.valueOf(rs.getString("change_kind")), json.stringMap(rs.getString("data")))),
+                    k -> new ArrayList<>()).add(new Past(rs.getLong("version"), ChangeKind.valueOf(rs.getString("change_kind")), json.stringMap(rs.getString("data")), rs.getString("design_text"))),
                     clientId, all.subList(from, Math.min(all.size(), from + 1000)).toArray(UUID[]::new));
         }
         return found;
