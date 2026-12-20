@@ -234,16 +234,16 @@ public class ListingAuditor {
                 ? env.withRequirements(env.context.cloneAnalysisVersion(env.scopeFields, alignment.map(a -> a.original().templateId() + ":" + a.original().contentHash()).orElse("none")))
                 : env.analysisVersion;
         Optional<StoredAudit> prior = store.audit(env.clientId, listing.id());
+        AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
         // an audit stored before V60 has no trademark reason: it is made again once, so the gate knows why its trademark part did not run
         if (prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
-                && prior.get().trademarkReason() != null) {
+                && prior.get().trademarkReason() != null && Objects.equals(prior.get().readingsHash(), pictures.readingsHash())) {
             store.confirmContent(env.clientId, listing.id(), listing.version());
             return new Result(Outcome.SKIPPED, prior.get());
         }
         CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
         Map<String, String> texts = FieldTexts.of(fields);
         List<NewFinding> found = new ArrayList<>();
-        AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
         String rulesAnalysis;
         try {
             ScopedCheckResult scoped = checks.checkDetailed(env.clientId, request, CheckScope.content(env.scopeFields));
@@ -321,7 +321,7 @@ public class ListingAuditor {
                 trademarkAnalysis, trademarkRan, listing.version(), catalogVersion, watchlistVersion, errors, warnings, fresh, now,
                 nothingNewlyNew ? prior.map(StoredAudit::alertedAt).orElse(null) : null,
                 fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
-                env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version());
+                env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version(), pictures.readingsHash(), false);
         List<NewFinding> kept = findings.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
         boolean saved = store.save(audit, kept);
         return new Result(saved ? Outcome.AUDITED : Outcome.STALE, saved ? audit : null);

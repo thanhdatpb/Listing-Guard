@@ -174,7 +174,7 @@ public class ReviewPageViews {
             boolean gridRow = inGrid.stream().anyMatch(l -> l.id().equals(member.id()));
             String group = stopped.contains(member.id()) ? "stopped" : fresh.contains(member.id()) ? "new" : changed.contains(member.id()) ? "changed" : "approved";
             StoredAudit a = audits.get(member.id());
-            List<StoredFinding> mine = a != null && a.inputHash().equals(statusService.inputHash(actor.clientId(), member)) ? found.getOrDefault(member.id(), List.of())
+            List<StoredFinding> mine = a != null && !a.picturesChanged() && a.inputHash().equals(statusService.inputHash(actor.clientId(), member)) ? found.getOrDefault(member.id(), List.of())
                     : List.of();
             Function<String, FindingsPanel.Binding> bindings = FamilyPageViews.bindingsFor(index, member, shown, Map.of(), template);
             Map<String, Integer> weights = new HashMap<>();

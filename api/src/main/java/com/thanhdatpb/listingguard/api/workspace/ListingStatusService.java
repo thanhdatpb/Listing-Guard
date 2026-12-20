@@ -264,7 +264,7 @@ public class ListingStatusService {
     private Verdict verdictFor(UUID clientId, Listing l, StoredAudit audit, Override reason, AuditStore store, List<StoredFinding> findings, boolean profilesOn,
                                Integer profileVersion) {
         Set<Block> blocks = EnumSet.noneOf(Block.class);
-        boolean current = audit != null && audit.inputHash().equals(inputHash(clientId, l))
+        boolean current = audit != null && !audit.picturesChanged() && audit.inputHash().equals(inputHash(clientId, l))
                 && (!profilesOn || java.util.Objects.equals(audit.ruleProfileVersion(), profileVersion)) && requirementsCurrent(clientId, l, audit);
         String state = audit == null ? "NONE" : current ? audit.state().name() : "STALE";
         if (gateActive()) {

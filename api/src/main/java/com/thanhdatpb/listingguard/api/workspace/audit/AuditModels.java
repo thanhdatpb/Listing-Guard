@@ -95,7 +95,17 @@ public final class AuditModels {
                               String rulesAnalysis, String trademarkAnalysis, boolean trademarkRan, long listingVersion,
                               String catalogVersion, String watchlistVersion, int errorCount, int warningCount, int newCount,
                               Instant auditedAt, Instant alertedAt, Instant ackAt, TrademarkReason trademarkReason, Integer ruleProfileVersion,
-                              Integer templateRequirementsVersion) {
+                              Integer templateRequirementsVersion, String readingsHash, boolean picturesChanged) {
+
+        /** An audit of a listing without pictures: it read none, and none changed since. */
+        public StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
+                           String rulesAnalysis, String trademarkAnalysis, boolean trademarkRan, long listingVersion, String catalogVersion,
+                           String watchlistVersion, int errorCount, int warningCount, int newCount, Instant auditedAt, Instant alertedAt,
+                           Instant ackAt, TrademarkReason trademarkReason, Integer ruleProfileVersion, Integer templateRequirementsVersion) {
+            this(listingId, clientId, accountId, runId, state, inputHash, analysisVersion, rulesAnalysis, trademarkAnalysis, trademarkRan,
+                    listingVersion, catalogVersion, watchlistVersion, errorCount, warningCount, newCount, auditedAt, alertedAt, ackAt, trademarkReason,
+                    ruleProfileVersion, templateRequirementsVersion, null, false);
+        }
 
         /** An audit made without the requirements of the template (ADR-071 is off, or the template has none): the version of them it applied is none. */
         public StoredAudit(UUID listingId, UUID clientId, UUID accountId, UUID runId, State state, String inputHash, String analysisVersion,
