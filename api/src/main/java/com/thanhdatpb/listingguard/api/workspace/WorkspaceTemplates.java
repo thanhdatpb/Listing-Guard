@@ -75,6 +75,26 @@ public class WorkspaceTemplates {
                 mapper, clientId, accountId);
     }
 
+    private StrictTrademarkVerification verification;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setVerification(@org.springframework.context.annotation.Lazy StrictTrademarkVerification verification) {
+        this.verification = verification;
+    }
+
+    public boolean canDownloadOriginal(UUID clientId, UUID accountId) {
+        return verification == null || !verification.required(clientId, accountId);
+    }
+
+    /** Raw uploads may contain listing rows. Strict projects can download generated exports instead. */
+    @org.springframework.transaction.annotation.Transactional
+    public Optional<byte[]> downloadableOriginal(UUID clientId, Template template) {
+        if (verification != null) {
+            verification.lockPolicies(clientId, List.of(template.accountId()));
+        }
+        return canDownloadOriginal(clientId, template.accountId()) ? fileBytes(clientId, template.id()) : Optional.empty();
+    }
+
     /** The original file of an Excel template, or empty when the template has none. */
     public Optional<byte[]> fileBytes(UUID clientId, UUID id) {
         return jdbc.query("SELECT file_bytes FROM workspace_template WHERE id = ? AND client_id = ? AND file_bytes IS NOT NULL",

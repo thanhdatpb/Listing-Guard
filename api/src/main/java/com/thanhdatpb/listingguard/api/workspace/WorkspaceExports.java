@@ -229,6 +229,11 @@ public class WorkspaceExports {
         return request.family() != null && request.family().removals().contains(id);
     }
 
+    private boolean safeTakedown(Request request, UUID id) {
+        return request.kind() == Kind.BULK && removal(request, id)
+                && targets.isDeleteValue(request.family().actions().get(id));
+    }
+
     public WorkspaceExports(WorkspaceAccess access, WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings,
                             ListingStatusService status, WorkspaceExportLog exportLog, StandardTargets targets, WorkspaceProperties properties,
                             WorkspaceExportProperties exportProperties, Clock clock,
@@ -335,14 +340,18 @@ public class WorkspaceExports {
             if (request.kind() == Kind.CUSTOM && custom.containsKey(l.sku())) {
                 templateId = custom.get(l.sku()).templateId();
             }
+            boolean takedown = verdict.requiresTrademarkVerification() && safeTakedown(request, l.id());
             String why = null;
             if (!access.can(actor, com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation.EXPORT, l.accountId(), l.ownerAccountId())) {
                 why = "forbidden";
-            } else if (review != null && !removal(request, l.id()) && !l.contentHash().equals(approved.get(l.id()))) {
+            } else if (verdict.mandatoryBlock() && !takedown) {
+                why = "gate";
+            } else if (review != null && !(verdict.requiresTrademarkVerification() ? takedown : removal(request, l.id()))
+                    && !l.contentHash().equals(approved.get(l.id()))) {
                 why = "not_approved";
             } else if (review == null && (request.family() == null ? l.status() != ListingStatus.READY_TO_EXPORT : l.status() == ListingStatus.DRAFT)) {
                 why = "not_ready";
-            } else if (!verdict.mayGo()) {
+            } else if (!takedown && !verdict.mayGo()) {
                 why = "gate";
             }
             if (why != null) {
@@ -408,7 +417,20 @@ public class WorkspaceExports {
                         }
                         break;
                     }
-                    Map<String, String> data = new LinkedHashMap<>(l.data());
+                    Map<String, String> data;
+                    if (verdicts.get(l.id()).requiresTrademarkVerification() && safeTakedown(request, l.id())) {
+                        String skuKey = template.mapping().targets().entrySet().stream().filter(e -> "sku".equals(e.getValue()))
+                                .map(Map.Entry::getKey).findFirst().orElse(null);
+                        if (skuKey == null || !targets.isDeleteValue(action)) {
+                            problems.add("remove.novalue");
+                            continue;
+                        }
+                        plan.keep.remove(l.id());
+                        data = new LinkedHashMap<>();
+                        data.put(skuKey, l.sku());
+                    } else {
+                        data = new LinkedHashMap<>(l.data());
+                    }
                     data.put(key, action.strip());
                     plan.customData.put(l.id(), data);
                 }
@@ -474,7 +496,8 @@ public class WorkspaceExports {
         held.sort(Comparator.comparing(Held::sku));
         plan.preview = new Preview(account, request.kind(), medium, fellBack, excelProblem, encoding, request.withHeader(), request.checkValues(),
                 groups, held, wanted.size(), exportable, opened, untrademarked, missingCustom, otherVersion, outside, problems,
-                status.gateActive(), status.auditActive(), uncatalogued, request.escapeFormulas());
+                status.gateActive() || verdicts.values().stream().anyMatch(Verdict::requiresTrademarkVerification),
+                status.auditActive(), uncatalogued, request.escapeFormulas());
         return plan;
     }
 
@@ -630,10 +653,21 @@ public class WorkspaceExports {
     public Result export(Actor actor, Request request) {
         UUID clientId = actor.clientId();
         listings.lockAccount(request.accountId());
+        status.lockTrademarkPolicies(clientId, List.of(request.accountId()));
+        if (request.listingIds().size() <= exportProperties.maxListings()) {
+            status.lockStrictExportRows(clientId, request.accountId(), request.listingIds());
+        }
         Plan plan = plan(actor, request);
         ReviewHooks review = reviewOf(actor, request.accountId());
         List<Listing> gone = new ArrayList<>();
+        List<Listing> strictOutput = new ArrayList<>();
         Preview preview = plan.preview;
+        var verificationBlocks = preview.held().stream().filter(held -> "gate".equals(held.why()))
+                .flatMap(held -> held.blocks().stream()).filter(Block::mandatory).distinct().sorted().toList();
+        if (!verificationBlocks.isEmpty()) {
+            log.info("Workspace export held for trademark verification client={} account={} actor={} reasons={}",
+                    clientId, request.accountId(), actor.accountId(), verificationBlocks);
+        }
         if (!preview.canExport()) {
             throw new WorkspaceException("export.blocked");
         }
@@ -660,7 +694,9 @@ public class WorkspaceExports {
                 // the listings leave "ready" first, guarded by their version: one that was changed meanwhile is not in the file
                 List<Listing> released = new ArrayList<>();
                 for (Listing l : going) {
-                    if (review != null ? listings.exportApproved(clientId, l.id(), !removal(request, l.id()), l.version(), actor.accountId())
+                    boolean remove = plan.verdicts.get(l.id()).requiresTrademarkVerification()
+                            ? safeTakedown(request, l.id()) : removal(request, l.id());
+                    if (review != null ? listings.exportApproved(clientId, l.id(), !remove, l.version(), actor.accountId())
                             : request.family() == null ? listings.release(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())
                             : listings.exportRow(clientId, l.id(), ListingStatus.EXPORTED, l.version(), actor.accountId())) {
                         released.add(l);
@@ -674,6 +710,8 @@ public class WorkspaceExports {
             if (going.isEmpty()) {
                 continue;
             }
+            going.stream().filter(row -> plan.verdicts.get(row.id()).requiresTrademarkVerification() && !safeTakedown(request, row.id()))
+                    .forEach(strictOutput::add);
             boolean[] numeric = numericColumns(template);
             List<List<SheetCell>> rows = new ArrayList<>(going.size());
             for (Listing l : going) {
@@ -745,6 +783,11 @@ public class WorkspaceExports {
             downloadName = slug + "-" + kindWord + "-" + stamp + ".zip";
             contentType = "application/zip";
             bytes = zip(files);
+        }
+        if (!strictOutput.isEmpty() && status.verdictsOf(clientId, strictOutput).values().stream().anyMatch(v -> !v.mayGo())) {
+            log.info("Workspace export revalidation failed client={} account={} actor={} reason=VERIFICATION_CHANGED",
+                    clientId, request.accountId(), actor.accountId());
+            throw new WorkspaceException("export.changed");
         }
         log.info("Workspace export by account {} of client {}: {} listings in {} files, {} held back", actor.accountId(), clientId, exported,
                 files.size(), preview.held().size());
@@ -973,6 +1016,13 @@ public class WorkspaceExports {
         if (l == null) {
             return new PostOutcome(PostResult.UNKNOWN, Set.of());
         }
+        listings.lockAccount(l.accountId());
+        status.lockTrademarkPolicies(actor.clientId(), List.of(l.accountId()));
+        l = access.listing(actor, id).orElse(null);
+        if (l == null) {
+            return new PostOutcome(PostResult.UNKNOWN, Set.of());
+        }
+        status.lockStrictExportRows(actor.clientId(), l.accountId(), List.of(id));
         SellerAccount account = accounts.find(actor.clientId(), l.accountId()).orElseThrow();
         if (account.marketplace() != Marketplace.ETSY) {
             return new PostOutcome(PostResult.NOT_ETSY, Set.of());
@@ -992,7 +1042,6 @@ public class WorkspaceExports {
         if (!verdict.mayGo()) {
             return new PostOutcome(PostResult.BLOCKED, verdict.blocks());
         }
-        listings.lockAccount(l.accountId());
         if (review != null ? !listings.exportApproved(actor.clientId(), id, true, l.version(), actor.accountId(), false)
                 : !listings.release(actor.clientId(), id, ListingStatus.LIVE, l.version(), actor.accountId())) {
             return new PostOutcome(PostResult.CONFLICT, Set.of());

@@ -223,9 +223,10 @@ public class ReviewService {
             return new SubmitOutcome(unit.rootId(), sku, SubmitResult.NOTHING, 0, List.of());
         }
         // the gate is asked of the rows to be approved only: a stopped child and a row approved as it is are not in them (ADR-072 §3)
+        gate.lockTrademarkPolicies(actor.clientId(), List.of(unit.accountId()));
         Map<UUID, Verdict> verdicts = gate.verdictsOf(actor.clientId(), waiting);
         List<Blocker> blockers = blockers(waiting, verdicts);
-        if (!blockers.isEmpty() && (!open || !access.canOpenGate(actor, unit.accountId()))) {
+        if (!blockers.isEmpty() && (!open || hasMandatoryBlock(blockers) || !access.canOpenGate(actor, unit.accountId()))) {
             return new SubmitOutcome(unit.rootId(), sku, SubmitResult.BLOCKED, waiting.size(), blockers);
         }
         keepReasons(actor, blockers, waiting, why);
@@ -239,6 +240,10 @@ public class ReviewService {
 
     private static List<Blocker> blockers(List<Listing> rows, Map<UUID, Verdict> verdicts) {
         return rows.stream().filter(l -> !verdicts.get(l.id()).mayGo()).map(l -> new Blocker(l.id(), l.sku(), verdicts.get(l.id()))).toList();
+    }
+
+    private static boolean hasMandatoryBlock(List<Blocker> blockers) {
+        return blockers.stream().anyMatch(blocker -> blocker.verdict().mandatoryBlock());
     }
 
     private void keepReasons(Actor actor, List<Blocker> blockers, List<Listing> rows, String why) {
@@ -273,9 +278,10 @@ public class ReviewService {
         }
         List<Listing> waiting = rows.unapproved();
         // the gate again: a rule or a template may have changed since the set was sent, and what is approved must be able to leave
+        gate.lockTrademarkPolicies(actor.clientId(), List.of(unit.accountId()));
         List<Blocker> blockers = blockers(waiting, gate.verdictsOf(actor.clientId(), waiting));
         if (!blockers.isEmpty()) {
-            if (!open || !access.canOpenGate(actor, unit.accountId())) {
+            if (!open || hasMandatoryBlock(blockers) || !access.canOpenGate(actor, unit.accountId())) {
                 return new Approval(0, blockers);
             }
             keepReasons(actor, blockers, waiting, why);
@@ -363,6 +369,7 @@ public class ReviewService {
         if (!ReviewModels.fingerprint(rows.unapprovedHashes()).equals(item.fingerprint())) {
             return new BulkOutcome(unit.rootId(), sku, BulkResult.CHANGED, 0);
         }
+        gate.lockTrademarkPolicies(actor.clientId(), List.of(unit.accountId()));
         if (!clean(actor, unit, rows.unapproved())) {
             return new BulkOutcome(unit.rootId(), sku, BulkResult.NOT_CLEAN, 0);
         }
