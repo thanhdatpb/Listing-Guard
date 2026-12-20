@@ -54,6 +54,11 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: VPS trademark and pilot diagnostics
+        run: |
+          bash scripts/vps/pilot-readiness-test.sh
+          bash scripts/vps/trademark-readiness-test.sh
+
       - name: Conflict audit regression tests
         run: python3 -m unittest discover -s trademark-scanner/src/test/resources/matching -p test_find_conflicts_v1_2.py -v
 
