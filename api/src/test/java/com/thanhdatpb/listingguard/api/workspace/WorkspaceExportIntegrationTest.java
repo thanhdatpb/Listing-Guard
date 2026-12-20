@@ -293,6 +293,19 @@ class WorkspaceExportIntegrationTest {
         assertThat(exports.preview(team.member(), request(account, ids, null)).exportable()).isZero();
     }
 
+    @Test
+    void thePrintedTextIsNeverWrittenToTheExportFile() throws IOException {
+        Team team = team();
+        SellerAccount account = readyAccount(team, "Shop One", ExportFormat.TXT, ExportFixtures.flatFileXlsm("X-"));
+        jdbc.update("UPDATE workspace_listing SET design_text = 'ZORVEX PRINTED WORDS' WHERE client_id = ?", team.client().getId());
+        List<UUID> ids = allIds(team, account);
+
+        WorkspaceExports.Result result = export(team.member(), request(account, ids, null));
+
+        assertThat(result.exported()).isEqualTo(5);
+        assertThat(new String(result.bytes(), java.nio.charset.StandardCharsets.UTF_8)).doesNotContain("ZORVEX").doesNotContain("design_text");
+    }
+
     // ------------------------------------------------------------------ the round trip: .txt
 
     @Test
