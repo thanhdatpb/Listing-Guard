@@ -158,15 +158,15 @@ public class ProjectService {
                         : com.thanhdatpb.listingguard.api.workspace.sku.SkuPattern.Kind.CHILD).valid()) {
             throw new ProjectException("setting.sku-pattern");
         }
-        if (ProjectSettings.TRADEMARK_VERIFICATION.equals(key)) {
+        if (ProjectSettings.TRADEMARK_VERIFICATION.equals(key) || ProjectSettings.DESIGN_REVIEW.equals(key)) {
             store.lockSettings(actor.clientId(), projectId);
             String previous = store.settings(actor.clientId(), projectId).getOrDefault(key, definition.defaultValue());
             if (previous.equals(normalized)) {
                 return;
             }
             store.putSetting(actor.clientId(), projectId, definition, normalized, actor.accountId());
-            log.info("Trademark verification policy changed client={} project={} actor={} previous={} current={}",
-                    actor.clientId(), projectId, actor.accountId(), previous, normalized);
+            log.info("Publication policy changed key={} client={} project={} actor={} previous={} current={}",
+                    key, actor.clientId(), projectId, actor.accountId(), previous, normalized);
             return;
         }
         store.putSetting(actor.clientId(), projectId, definition, normalized, actor.accountId());

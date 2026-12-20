@@ -50,7 +50,18 @@ public class ListingStatusService {
     public enum Block {
         ERROR, HIGH, UNCHECKED, INCOMPLETE,
         TRADEMARK_UNCHECKED, TRADEMARK_PENDING, TRADEMARK_CONTENT_CHANGED, TRADEMARK_UNVERIFIED,
-        TRADEMARK_WATCHLIST_ONLY, TRADEMARK_CATALOG_UNAVAILABLE, TRADEMARK_CATALOG_CHANGED, TRADEMARK_SERVICE_UNAVAILABLE;
+        TRADEMARK_WATCHLIST_ONLY, TRADEMARK_CATALOG_UNAVAILABLE, TRADEMARK_CATALOG_CHANGED, TRADEMARK_SERVICE_UNAVAILABLE,
+        /** the project asks for a human look at the printed design (ADR-107) */
+        DESIGN_TEXT_MISSING, DESIGN_UNCONFIRMED, DESIGN_CHANGED;
+
+        public boolean design() {
+            return this == DESIGN_TEXT_MISSING || this == DESIGN_UNCONFIRMED || this == DESIGN_CHANGED;
+        }
+
+        /** What a reviewer settles while the set waits for them: it does not keep a listing from being sent to the review. */
+        private boolean awaitsReviewer() {
+            return this == DESIGN_UNCONFIRMED || this == DESIGN_CHANGED;
+        }
 
         public boolean mandatory() {
             return switch (this) {
@@ -96,6 +107,21 @@ public class ListingStatusService {
 
         public boolean mandatoryBlock() {
             return blocks.stream().anyMatch(Block::mandatory);
+        }
+
+        public boolean designBlock() {
+            return blocks.stream().anyMatch(Block::design);
+        }
+
+        /** {@link #mayGo} for sending to the review: a confirmation the reviewer has still to give does not count against it (ADR-107). */
+        public boolean mayBeSent() {
+            List<Block> others = blocks.stream().filter(block -> !block.awaitsReviewer()).toList();
+            return others.isEmpty() || opened != null && others.stream().noneMatch(Block::mandatory);
+        }
+
+        /** Whether something that no reason can open keeps the listing from being sent. */
+        public boolean mandatoryBlockToSend() {
+            return blocks.stream().anyMatch(block -> block.mandatory() && !block.awaitsReviewer());
         }
 
         /**
@@ -328,6 +354,10 @@ public class ListingStatusService {
         Block mandatory = strict.block(l, audit, current);
         if (mandatory != null) {
             blocks.add(mandatory);
+        }
+        Block design = strict.design(l);
+        if (design != null) {
+            blocks.add(design);
         }
         return new Verdict(l.id(), l.sku(), blocks, state, reason != null && reason.contentHash().equals(l.contentHash()) ? reason : null,
                 mandatory == null && current && audit.trademarkRan(), current ? audit.trademarkReason() : null, strict.required(l.accountId()));

@@ -532,6 +532,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/design/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeDesignConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/design/no-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["declareDesignNoText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/design/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/delete": {
         parameters: {
             query?: never;
@@ -1988,6 +2036,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/export": {
         parameters: {
             query?: never;
@@ -2988,6 +3052,20 @@ export interface components {
         };
         AiPersonStatement: {
             containsAiPerson: boolean;
+        };
+        AppResponseDesignAnswer: {
+            data: components["schemas"]["DesignAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        DesignAnswer: {
+            outcome: string;
+            notice: string;
+        };
+        NoText: {
+            declared: boolean;
+        };
+        Confirmation: {
+            identity: string;
         };
         ListingDeleteChange: {
             /** Format: int64 */
@@ -5077,6 +5155,64 @@ export interface components {
             data: components["schemas"]["ListingFindings"];
             meta: components["schemas"]["Meta"];
         };
+        AppResponseDesign: {
+            data: components["schemas"]["Design"];
+            meta: components["schemas"]["Meta"];
+        };
+        Design: {
+            required: boolean;
+            rows: components["schemas"]["DesignRow"][];
+            selected: components["schemas"]["DesignDetail"];
+        };
+        DesignDecision: {
+            outcome: components["schemas"]["Coded"];
+            by: string;
+            at: string;
+            text: string | null;
+            noText: boolean;
+            /** Format: int32 */
+            pictures: number;
+        };
+        DesignDetail: {
+            id: string;
+            sku: string;
+            textState: components["schemas"]["Coded"];
+            state: components["schemas"]["Coded"];
+            text: string | null;
+            noText: boolean;
+            approved: boolean;
+            approvedAt: string | null;
+            previousKnown: boolean;
+            previousText: string | null;
+            diff: components["schemas"]["DesignLine"][];
+            pictures: components["schemas"]["DesignPictures"];
+            warnings: components["schemas"]["Coded"][];
+            canDeclare: boolean;
+            canConfirm: boolean;
+            canRevoke: boolean;
+            whyNot: string | null;
+            identity: string;
+            history: components["schemas"]["DesignDecision"][];
+        };
+        DesignLine: {
+            kind: string;
+            text: string;
+        };
+        DesignPictures: {
+            /** Format: int32 */
+            count: number;
+            addedSinceApproval: string[];
+            /** Format: int32 */
+            removedSinceApproval: number;
+            addedSinceReview: string[];
+            /** Format: int32 */
+            removedSinceReview: number;
+        };
+        DesignRow: {
+            id: string;
+            sku: string;
+            state: components["schemas"]["Coded"];
+        };
         AppResponseListingCustomize: {
             data: components["schemas"]["ListingCustomize"];
             meta: components["schemas"]["Meta"];
@@ -6843,6 +6979,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingAnswer"];
+                };
+            };
+        };
+    };
+    revokeDesignConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignAnswer"];
+                };
+            };
+        };
+    };
+    declareDesignNoText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignAnswer"];
+                };
+            };
+        };
+    };
+    confirmDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignAnswer"];
                 };
             };
         };
@@ -9263,6 +9473,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingFindings"];
+                };
+            };
+        };
+    };
+    readDesign: {
+        parameters: {
+            query?: {
+                row?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesign"];
                 };
             };
         };

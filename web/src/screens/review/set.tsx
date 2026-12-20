@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ReviewCell, ReviewDecision, ReviewGridRow, ReviewSaid, ReviewSet, Translate } from '../../api/client';
@@ -28,6 +28,8 @@ async function read(address: string, from: URLSearchParams, signal: AbortSignal)
   }
   return set;
 }
+
+const DesignPanel = lazy(() => import('../design/panel'));
 
 type Target = { row: string; column: string | null };
 type Open =
@@ -257,6 +259,8 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
 
       <Side set={set} busy={write.isPending} act={act} goTo={goTo} t={t} />
     </div>
+
+    <Suspense fallback={null}><DesignPanel key={set.id} id={set.id} csrf={csrf} t={t} open onChanged={refresh} /></Suspense>
 
     <div className="review-bar" role="toolbar" aria-label={t('app.review.actions')} tabIndex={-1} data-actionbar>
       <span>{fill(t('app.review.bar.count'), set.unapproved, set.fresh, set.changed)} · {fill(t('app.review.bar.comments'), set.newComments)}</span>

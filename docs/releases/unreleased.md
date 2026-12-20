@@ -4,6 +4,7 @@
 - Workspace history now retains entries within the newest 20 versions or newer than 14 days by default. The `/app` seller guide covers import, review, export and report feedback.
 - Thêm chẩn đoán catalog nhãn hiệu chỉ đọc, kiểm thử hành vi hiện tại và runbook đối chiếu trên VPS. [Hướng dẫn vận hành](../operations/trademark-readiness/05-vps-verification-runbook.md)
 - Thêm chính sách project yêu cầu kiểm tra đầy đủ với catalog nhãn hiệu trước khi phát hành listing. [ADR-106](../adr/ADR-106-complete-trademark-verification-for-publication.md)
+- Thêm mục "Chữ in trên thiết kế" trên listing và trang duyệt, người duyệt xác nhận thiết kế và chính sách project `design.review` (mặc định tắt). Migration V104. [ADR-107](../adr/ADR-107-design-review-and-human-confirmation.md), [hướng dẫn](../operations/trademark-reviewer/design-review.md)
 
 Changes for the next release after [v0.11.0](v0.11.0.md). Changes prepared for v0.11.0 are in those release notes.
 The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 contract is published and a separate PR advances them.

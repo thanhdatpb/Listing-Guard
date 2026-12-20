@@ -1,0 +1,21 @@
+/* "Chữ in trên thiết kế" (ADR-107). Loaded with the section, not with the shell. */
+.design > summary { min-height: 32px; font-weight: 600; cursor: pointer; }
+.design-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-3); }
+.design h3 { font-size: 14px; }
+.design-states { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.design-chip { display: inline-block; padding: 2px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; }
+.design-chip:is([data-state="CHANGED"], [data-state="NOT_PROVIDED"], [data-state="NOT_REVIEWED"]) { background: var(--warning-subtle); color: var(--warning); }
+/* a printed line stays a line */
+.design-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.design-warnings, .design-diff, .design-history, .design-pictures { margin: 0; list-style: none; overflow-wrap: anywhere; }
+.design-diff, .design-history, .design-pictures { padding: 0; }
+.design-diff li { white-space: pre-wrap; }
+.design-diff ins { text-decoration: none; background: var(--success-subtle); }
+.design-diff del { background: var(--danger-subtle); }
+.design-mark { font-size: 12px; font-weight: 600; }
+.design-history { display: grid; gap: var(--space-2); }
+.design-history li { display: grid; gap: 2px; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.design-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); gap: var(--space-4); }
+.design-pictures li { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.design-pictures p { margin: 0; font-size: 13px; }
+.design-pictures img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; border-radius: var(--radius-md); }
