@@ -107,6 +107,27 @@ class ReviewWorkflowIntegrationTest extends ReviewBase {
     }
 
     @Test
+    void currentPolicySubmitsApprovesAndExportsWithoutACatalogWhenTheStoredReasonAllowsIt() {
+        Set_ s = cleanSet(1);
+        // The family fixture supplies a valid current input hash. Exercise the real review and export
+        // services with the same stored reason the audit worker writes when no catalog is configured.
+        jdbc.update("""
+                UPDATE workspace_listing_audit SET trademark_reason = 'NOT_CONFIGURED',
+                    trademark_ran = false, catalog_version = NULL, state = 'INCOMPLETE' WHERE account_id = ?
+                """, s.shop().id());
+        sent(s);
+        assertThat(approve(s.w().reviewer(), s).done()).isTrue();
+
+        var whole = new FamilyExports.Options(FamilyExports.Scope.WHOLE, true, false, "", "", WorkspaceExports.Kind.BULK,
+                WorkspaceExports.Medium.TXT, null, false, false, false, null);
+        var seller = actorOf(s.w().seller());
+        var plan = familyExports.plan(seller, List.of(s.parent().id()), whole);
+        assertThat(plan.preview().untrademarked()).isEqualTo(2);
+        familyExports.export(seller, List.of(s.parent().id()), whole, 2);
+        assertThat(statusesOf(s)).containsOnly("EXPORTED");
+    }
+
+    @Test
     void aStoppedChildHoldsNothingBackAndIsNotApproved() {
         Set_ s = cleanSet(2);
         jdbc.update("UPDATE workspace_listing_audit SET error_count = 1, state = 'ERROR' WHERE listing_id = ?", s.child(2).id());
