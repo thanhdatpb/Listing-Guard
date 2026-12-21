@@ -3,7 +3,7 @@
  * server would send come from the Vietnamese bundle where the screen reads them as messages. The sentences of a view model are written here in the
  * form the server builds them (messages_vi.properties and the rulesets), not in the words of the sketches, so the pictures show what a person reads.
  */
-export type Role = 'seller' | 'lead';
+export type Role = 'seller' | 'lead' | 'owner';
 
 export const checkHistory = {
   rows: [{ pack: 'listing-rules', id: 'synthetic-run', when: '18/12/2026 10:30', checker: 'Lan', marketplace: 'Amazon', sku: 'SYNTHETIC-001',
@@ -19,18 +19,21 @@ const link = (code: string, label: string, href: string, counts: number[] = []) 
 export function frame(role: Role, locale: 'vi' | 'en' = 'vi') {
   const english = locale === 'en';
   const listings = english ? 'Listings' : 'Listing';
-  const roleLabel = role === 'seller' ? (english ? 'Seller' : 'Người bán') : (english ? 'Project lead' : 'Quản lý project');
+  const roleLabel = role === 'seller' ? (english ? 'Seller' : 'Người bán')
+    : role === 'owner' ? (english ? 'Owner' : 'Chủ công ty') : (english ? 'Project lead' : 'Quản lý project');
   const groups = role === 'seller'
     ? [link('LISTINGS', listings, '/app/listings', [4]), link('TRADEMARK', 'Trademark', '/app/trademark', [3]),
       link('PHRASES', english ? 'Keyword check' : 'Kiểm từ khóa', '/app/check/keywords'), link('EXPORT', english ? 'Export' : 'Xuất file', '/app/export')]
     : [link('PROJECT_STATUS', english ? 'Overview' : 'Tổng quan', '/app/overview'), link('REVIEW', english ? 'Review' : 'Duyệt', '/app/review', [5]), link('LISTINGS', listings, '/app/listings'),
-      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', english ? 'Settings' : 'Cài đặt', '/app/projects/accounts')];
+      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', english ? 'Settings' : 'Cài đặt',
+        role === 'owner' ? '/app/projects' : '/app/projects/accounts')];
   return {
     csrfToken: 'synthetic',
     nav: {
       home: role === 'seller' ? '/app/listings' : '/app/review', groups, project, locale, clientDisplayName: 'Demo', screens: {},
       roleLabel, displayName: role === 'seller' ? 'Lan' : 'Huy',
-      viewer: { accountId: 'a', email: role === 'seller' ? 'lan@example.test' : 'huy@example.test', clientRole: coded('MEMBER', english ? 'Member' : 'Thành viên'),
+      viewer: { accountId: 'a', email: role === 'seller' ? 'lan@example.test' : 'huy@example.test',
+        clientRole: role === 'owner' ? coded('OWNER', roleLabel) : coded('MEMBER', english ? 'Member' : 'Thành viên'),
         projects: [{ id: project, name: 'Project Global', code: 'GLOBAL', enabled: true, role: coded(role === 'seller' ? 'SELLER' : 'LEAD', roleLabel) }] },
     },
   };
@@ -213,3 +216,38 @@ export const settingsAccounts = {
     accountBlock('Northwind Tees', 'Amazon US', 'Northwind', '312', ['v2']),
   ],
 };
+
+export function settingsProjects(locale: 'vi' | 'en') {
+  const en = locale === 'en';
+  const title = en ? 'Trademark catalog operations' : 'Vận hành catalog nhãn hiệu';
+  const operations = [
+    [en ? 'Serving state' : 'Trạng thái phục vụ', en ? 'Serving' : 'Đang phục vụ'],
+    [en ? 'Selection mode' : 'Chế độ chọn bản', en ? 'Follow activation' : 'Theo nhật ký kích hoạt'],
+    [en ? 'Currently served' : 'Đang phục vụ', 'fixture-a-0123456789ab'],
+    [en ? 'Latest imported version' : 'Bản nạp mới nhất', 'fixture-b-a0123456789b'],
+    [en ? 'Latest activated version' : 'Bản kích hoạt mới nhất', 'fixture-a-0123456789ab'],
+    [en ? 'Declared source date' : 'Ngày nguồn khai báo', '2026-12-02'],
+    [en ? 'Source age in days (UTC)' : 'Tuổi dữ liệu nguồn theo ngày (UTC)', '2'],
+    [en ? 'Eligible entries at import (live or pending)' : 'Bản ghi đủ điều kiện khi nạp (đang hiệu lực hoặc chờ)', '312'],
+    [en ? 'Last successful catalog sync' : 'Lần đồng bộ catalog thành công gần nhất', en ? 'Imported · 04/12/2026' : 'Đã nạp · 04/12/2026'],
+    [en ? 'Last failed or blocked sync' : 'Lần đồng bộ lỗi hoặc bị giữ gần nhất', en ? 'Unavailable' : 'Chưa có thông tin'],
+    [en ? 'Local audit worker available' : 'Worker audit tại instance sẵn sàng', en ? 'Available' : 'Có'],
+    [en ? 'Project alerts configured' : 'Đã cấu hình cảnh báo theo project', en ? 'Available' : 'Có'],
+    [en ? 'Optional email configured' : 'Đã cấu hình email tùy chọn', en ? 'Unavailable' : 'Chưa có thông tin'],
+    [en ? 'Listings checked against this catalog' : 'Listing đã kiểm với catalog này', '63'],
+    [en ? 'Listings awaiting a complete check on this catalog' : 'Listing chờ kiểm tra đầy đủ với catalog này', '4'],
+    [en ? 'Accounts with latest job running' : 'Tài khoản có job mới nhất đang chạy', '1'],
+    [en ? 'Accounts with latest job failed or with row failures' : 'Tài khoản có job mới nhất lỗi hoặc có dòng lỗi', '0'],
+  ];
+  return {
+    ...settingsAccounts,
+    title: 'Project',
+    intro: en ? 'Manage projects and inspect the catalog.' : 'Quản lý project và kiểm tra catalog.',
+    tabs: settingsAccounts.tabs.map(tab => ({ ...tab, current: tab.href === '/app/projects' })),
+    blocks: [{ ...block('catalog-operations', title),
+      links: [{ label: en ? 'Open audit history' : 'Mở lịch sử audit', href: '/projects/audit', current: false }],
+      tables: [{ id: 'catalog-operations', caption: en ? 'Catalog and re-audit status' : 'Trạng thái catalog và rà lại',
+        columns: [{ label: en ? 'Metric' : 'Chỉ số', number: false }, { label: en ? 'Value' : 'Giá trị', number: false }],
+        rows: operations.map(row => row.map(text => cell(text))) }] }],
+  };
+}

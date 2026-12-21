@@ -82,7 +82,7 @@ public class WorkspaceDataCommands {
             "workspace_dashboard_count", "workspace_dashboard_state", "workspace_dashboard_group", "workspace_dashboard_breakdown", "workspace_dashboard_risk",
             // ADR-072 (V69): what people were told, the comments (which point at a round) and the rounds, before the listings, the accounts and the projects
             "workspace_notification", "workspace_review_comment", "workspace_review", "workspace_review_template", "workspace_review_pref", "workspace_alert_log", "workspace_alert_pref", "workspace_listing_finding",
-            "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
+            "workspace_catalog_audit_history", "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
             // ADR-073 (V70): the rows of the bulk fixes before the runs, both before the listings and the projects (the history and the saves are set null)
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
             // ADR-081 (V79): the pictures point at the listings
@@ -938,6 +938,8 @@ public class WorkspaceDataCommands {
                 + "(SELECT COALESCE(json_agg(json_build_object('rule', f.rule_id, 'level', f.level, 'source', f.source, 'field', f.field, "
                 + "'start', f.span_start, 'end', f.span_end, 'mark', f.mark, 'serial', f.serial, 'new', f.is_new) ORDER BY f.position)::text, '[]') "
                 + "FROM workspace_listing_finding f WHERE f.listing_id = l.id AND f.client_id = l.client_id) AS audit_findings, "
+                + "(SELECT COALESCE(json_agg(to_jsonb(ch) - 'client_id' - 'listing_id' ORDER BY ch.audited_at)::text, '[]') "
+                + "FROM workspace_catalog_audit_history ch WHERE ch.listing_id = l.id AND ch.client_id = l.client_id) AS catalog_audit_history, "
                 + "(SELECT COALESCE(json_agg(json_build_object('opened_by', o.opened_by, 'reason', o.reason, 'opened_at', o.opened_at, "
                 + "'content_hash', o.content_hash, 'audit_state', o.audit_state, 'block_reasons', o.block_reasons) ORDER BY o.id)::text, '[]') "
                 + "FROM workspace_status_override o WHERE o.listing_id = l.id AND o.client_id = l.client_id) AS status_overrides, "
@@ -997,6 +999,10 @@ public class WorkspaceDataCommands {
                     audit.put("trademark_reason", rs.getString("audit_reason"));
                 }
                 audit.set("findings", parse(rs.getString("audit_findings")));
+            }
+            var historicalAudits = parse(rs.getString("catalog_audit_history"));
+            if (!historicalAudits.isEmpty()) {
+                json.set("catalog_audit_history", historicalAudits);
             }
             // the reasons an ADMIN gave for letting a blocked listing go (ADR-062); a workspace that never used them exports as before
             com.fasterxml.jackson.databind.JsonNode overrides = parse(rs.getString("status_overrides"));

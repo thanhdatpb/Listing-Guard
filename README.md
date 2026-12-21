@@ -89,6 +89,7 @@ See the [detailed status and project guide](docs/overview.md) for implemented be
 - [Oracle A1 deployment](docs/deploy-oracle.md)
 - [VPS deployment (Ubuntu 24.04 amd64, Vietnamese)](docs/deploy-vps.md)
 - [Deploy readiness](docs/deploy-readiness.md)
+- [Vận hành catalog nhãn hiệu](docs/operations/trademark-catalog/catalog-operations.md)
 - [Architecture decisions](docs/adr/)
 - [Tham chiếu sản phẩm (English)](docs/product-reference.md)
 - [Input format adapters](docs/adapters.md)

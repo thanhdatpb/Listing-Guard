@@ -135,9 +135,23 @@ public class AuditStore {
      * @return the run that will do it
      */
     public UUID enqueue(UUID clientId, UUID accountId, Reason reason, Collection<UUID> listingIds, UUID requestedBy) {
+        return enqueue(clientId, accountId, reason, listingIds, requestedBy, null, null);
+    }
+
+    /** Enqueue a background observation once, even when multiple application processes observe it. */
+    boolean enqueueDrift(UUID clientId, UUID accountId, Reason reason, Collection<UUID> listingIds, UUID observedFinished, AuditContexts.Context target) {
+        return enqueue(clientId, accountId, reason, listingIds, null, observedFinished, target) != null;
+    }
+
+    private UUID enqueue(UUID clientId, UUID accountId, Reason reason, Collection<UUID> listingIds, UUID requestedBy,
+                         UUID observedFinished, AuditContexts.Context target) {
         return transactions.execute(status -> {
             jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
             }, "workspace-audit:" + accountId);
+            if (target != null && (hasOpenRun(clientId, accountId)
+                    || !java.util.Objects.equals(observedFinished, lastFinished(clientId, accountId).map(Run::id).orElse(null)))) {
+                return null;
+            }
             invalidateVerification(clientId, accountId, listingIds);
             List<Run> waiting = jdbc.query("SELECT " + RUN_COLUMNS + " FROM workspace_audit_run WHERE client_id = ? AND account_id = ? "
                     + "AND status = 'QUEUED' ORDER BY created_at LIMIT 1", runMapper, clientId, accountId);
@@ -159,7 +173,7 @@ public class AuditStore {
             UUID id = UUID.randomUUID();
             jdbc.update(con -> {
                 var ps = con.prepareStatement("INSERT INTO workspace_audit_run (id, client_id, account_id, reason, status, listing_ids, requested_by, "
-                        + "created_at) VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?)");
+                        + "created_at, context_key, catalog_version, watchlist_version) VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?)");
                 ps.setObject(1, id);
                 ps.setObject(2, clientId);
                 ps.setObject(3, accountId);
@@ -167,6 +181,9 @@ public class AuditStore {
                 ps.setArray(5, listingIds == null ? null : con.createArrayOf("uuid", new LinkedHashSet<>(listingIds).toArray()));
                 ps.setObject(6, requestedBy);
                 ps.setTimestamp(7, ts(clock.instant()));
+                ps.setString(8, target == null ? null : target.runKey());
+                ps.setString(9, target == null ? null : target.catalogVersion());
+                ps.setString(10, target == null ? null : target.watchlistVersion());
                 return ps;
             });
             return id;
@@ -271,7 +288,42 @@ public class AuditStore {
     /** The newest run of an account that ended, for the comparison with the context now. */
     public Optional<Run> lastFinished(UUID clientId, UUID accountId) {
         return jdbc.query("SELECT " + RUN_COLUMNS + " FROM workspace_audit_run WHERE client_id = ? AND account_id = ? AND status IN ('DONE', 'FAILED') "
-                + "ORDER BY created_at DESC LIMIT 1", runMapper, clientId, accountId).stream().findFirst();
+                + "ORDER BY created_at DESC, finished_at DESC NULLS LAST, id DESC LIMIT 1", runMapper, clientId, accountId).stream().findFirst();
+    }
+
+    Optional<Run> lastWholeAccountRun(UUID clientId, UUID accountId) {
+        return jdbc.query("SELECT " + RUN_COLUMNS + " FROM workspace_audit_run WHERE client_id = ? AND account_id = ? "
+                        + "AND listing_ids IS NULL AND status IN ('DONE', 'FAILED') ORDER BY created_at DESC, finished_at DESC NULLS LAST, id DESC LIMIT 1",
+                runMapper, clientId, accountId).stream().findFirst();
+    }
+
+    public record CatalogProgress(long checked, long outstanding, long queued, long running, long failed) {}
+
+    /** Status for enabled accounts in the caller's permitted projects. This reads workspace rows only. */
+    public CatalogProgress catalogProgress(UUID clientId, Collection<UUID> projectIds, String version) {
+        return jdbc.queryForObject("""
+                WITH scoped AS (
+                    SELECT r.id, r.client_id FROM workspace_account r WHERE r.client_id = ? AND r.enabled
+                      AND r.project_id = ANY (?::uuid[])
+                ), listing_counts AS (
+                    SELECT count(*) FILTER (WHERE v.catalog_version = ? AND v.trademark_ran AND v.trademark_reason = 'RAN'
+                               AND v.content_hash = l.content_hash AND v.readings_hash IS NOT DISTINCT FROM l.readings_hash) AS checked,
+                           count(*) AS total
+                    FROM scoped s JOIN workspace_listing l ON l.client_id = s.client_id AND l.account_id = s.id
+                    LEFT JOIN workspace_listing_audit v ON v.client_id = l.client_id AND v.listing_id = l.id
+                    WHERE l.deleted_at IS NULL
+                ), job_counts AS (
+                    SELECT count(*) FILTER (WHERE j.status = 'QUEUED') AS queued,
+                           count(*) FILTER (WHERE j.status = 'RUNNING') AS running,
+                           count(*) FILTER (WHERE j.status = 'FAILED' OR (j.status = 'DONE' AND j.failed > 0)) AS failed
+                    FROM scoped s CROSS JOIN LATERAL (
+                        SELECT status, failed FROM workspace_audit_run
+                        WHERE client_id = s.client_id AND account_id = s.id ORDER BY created_at DESC, id DESC LIMIT 1
+                    ) j
+                )
+                SELECT checked, total - checked AS outstanding, queued, running, failed FROM listing_counts CROSS JOIN job_counts
+                """, (rs, n) -> new CatalogProgress(rs.getLong("checked"), rs.getLong("outstanding"), rs.getLong("queued"),
+                rs.getLong("running"), rs.getLong("failed")), clientId, projectIds.toArray(UUID[]::new), version);
     }
 
     public boolean hasOpenRun(UUID clientId, UUID accountId) {
@@ -472,6 +524,13 @@ public class AuditStore {
     public void invalidateVerification(UUID clientId, UUID listingId) {
         jdbc.update("UPDATE workspace_listing_audit SET trademark_verification_key = NULL "
                 + "WHERE client_id = ? AND listing_id = ? AND trademark_verification_key IS NOT NULL", clientId, listingId);
+    }
+
+    boolean hasVerification(UUID clientId, UUID listingId, UUID runId, String key) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM workspace_listing_audit
+                    WHERE client_id = ? AND listing_id = ? AND run_id = ? AND trademark_verification_key = ?)
+                """, Boolean.class, clientId, listingId, runId, key));
     }
 
     /**

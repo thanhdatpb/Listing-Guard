@@ -40,7 +40,14 @@ public class AuditContexts {
      */
     public record Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
                           long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile,
-                          String niceClasses) {
+                          String niceClasses, Long catalogActivation) {
+
+        public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
+                       long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile,
+                       String niceClasses) {
+            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, cloneLeftover,
+                    projectId, ruleProfile, niceClasses, null);
+        }
 
         /** A context without default Nice classes: what every context was before ADR-082. */
         public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
@@ -89,6 +96,11 @@ public class AuditContexts {
         public String key() {
             String base = baseKey();
             return cloneLeftover == null ? base : AuditHasher.analysis(List.of("ctx2", base, cloneLeftover));
+        }
+
+        /** The queue observes each activation while preserving the analysis context's fingerprint. */
+        public String runKey() {
+            return catalogActivation == null ? key() : AuditHasher.analysis(List.of(key(), "activation:" + catalogActivation));
         }
 
         private String baseKey() {
@@ -165,7 +177,10 @@ public class AuditContexts {
     public Context of(UUID clientId, String marketplace, UUID projectId) {
         String code = marketplace.toUpperCase(java.util.Locale.ROOT);
         String rules = rulesets.find(RulesetConfig.DEFAULT_PACK_ID, code).map(active -> active.config().version()).orElse("none");
-        TrademarkCatalogRuntime.Status status = catalog.demoStatus(clientId).orElseGet(catalog::status);
+        var demo = catalog.demoStatus(clientId);
+        var runtime = catalog.operationsView();
+        TrademarkCatalogRuntime.Status status = demo.orElseGet(() -> runtime.state() == TrademarkCatalogRuntime.State.READY
+                ? new TrademarkCatalogRuntime.Status(runtime.state(), runtime.servingVersion()) : catalog.status());
         String catalogVersion = status.state() == TrademarkCatalogRuntime.State.READY ? status.detail() : null;
         WatchlistService.Active watchlist = watchlists.activeFor(clientId, projectId);
         String watchlistVersion = watchlist.watchlist().isEmpty() ? null : watchlist.watchlist().contentHash();
@@ -180,6 +195,6 @@ public class AuditContexts {
         String ruleProfile = ruleProfiles == null ? null : ruleProfiles.token(clientId, projectId);
         return new Context(code, rules, trademarkRulesets.ruleset().version(), catalogVersion, watchlistVersion, watchlist.revision(),
                 availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile,
-                defaultNiceClasses(clientId, projectId));
+                defaultNiceClasses(clientId, projectId), demo.isEmpty() && catalogVersion != null ? runtime.servingActivationId() : null);
     }
 }

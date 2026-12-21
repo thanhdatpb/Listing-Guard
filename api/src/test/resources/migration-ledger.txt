@@ -96,3 +96,4 @@ V101__listing_image_text.sql
 V102__listing_design_text.sql
 V103__workspace_trademark_verification.sql
 V104__workspace_design_review.sql
+V105__catalog_operations.sql

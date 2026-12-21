@@ -71,7 +71,8 @@ class AppSettingsIntegrationTest extends DashboardBase {
         var counted = QueryCounter.count(() -> mvc.perform(get("/app-api/settings/projects?lang=en").with(signedIn(userOf(w.owner())))).andReturn().getResponse());
         assertThat(counted.count()).as(counted.describe()).isLessThanOrEqualTo(15);
         JsonNode list = json.readTree(counted.result().getContentAsString(StandardCharsets.UTF_8)).path("data");
-        assertThat(ids(list.path("blocks"))).containsExactly("projects", "create");
+        assertThat(ids(list.path("blocks"))).containsExactly("projects", "create", "catalog-operations");
+        assertThat(list.path("blocks").get(2).toString()).contains("Currently served", "Unavailable", "Project alerts configured");
         assertThat(list.path("blocks").get(0).path("tables").get(0).path("rows").size()).isEqualTo(2);
         assertThat(list.toString()).contains("/app/projects?id=" + w.alpha().id(), "/app/projects/members?project=" + w.beta().id());
 

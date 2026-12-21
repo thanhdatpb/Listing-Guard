@@ -171,21 +171,24 @@ public class TrademarkCatalogImporter {
         if (scan.recordsKept() == 0) {
             throw CatalogImport.nothingLeft(header.label());
         }
-        int loaded = jdbc.queryForObject("SELECT count(DISTINCT normalized) FROM trademark_import_staging",
-                Integer.class);
+        int[] totals = jdbc.queryForObject("""
+                SELECT count(*), count(*) FILTER (WHERE status_rank IN (?, ?))
+                FROM (SELECT min(status_rank) AS status_rank FROM trademark_import_staging GROUP BY normalized) grouped
+                """, (rs, n) -> new int[]{rs.getInt(1), rs.getInt(2)}, MarkStatus.REGISTERED.ordinal(), MarkStatus.PENDING.ordinal());
+        int loaded = totals[0];
         Counts counts = new Counts(scan.recordsRead(), scan.recordsRead() - scan.recordsKept(),
                 scan.recordsKept() - loaded, loaded);
 
         long id = jdbc.queryForObject("""
                 INSERT INTO trademark_catalog_version (version, label, source_name, source_reference, source_license,
                     source_date, file_sha256, format_version, filters_json, pack_id, normalization_version,
-                    normalization_hash, records_read, records_filtered, records_merged, records_loaded)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
+                    normalization_hash, records_read, records_filtered, records_merged, records_loaded, eligible_records)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
                 header.version(), header.label(), header.sourceName(), header.sourceReference(),
                 header.sourceLicense(), Date.valueOf(header.sourceDate()), header.fileSha256(),
                 header.formatVersion(), header.filtersJson(), header.normalization().packId(),
                 header.normalization().normalizationVersion(), header.normalization().normalizationHash(),
-                counts.read(), counts.filtered(), counts.merged(), counts.loaded());
+                counts.read(), counts.filtered(), counts.merged(), counts.loaded(), totals[1]);
         for (CatalogManifest.Source source : header.sources()) {
             jdbc.update("""
                     INSERT INTO trademark_catalog_source (catalog_version_id, source_key, source_name, url, license,

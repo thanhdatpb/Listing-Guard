@@ -236,7 +236,11 @@ class WorkspaceRulesTest {
         // V104 (ADR-107) creates the statement and the confirmations of a printed design (workspace_*, each with client_id); it changes no table
         String design = Files.readString(Path.of("src/main/resources/db/migration/V104__workspace_design_review.sql"), StandardCharsets.UTF_8);
         assertThat(design).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
-        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n" + hints + "\n" + tracking + "\n" + products + "\n" + design;
+        String catalog = Files.readString(Path.of("src/main/resources/db/migration/V105__catalog_operations.sql"), StandardCharsets.UTF_8);
+        assertThat(catalog).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM")
+                .contains("FOREIGN KEY (listing_id, client_id) REFERENCES workspace_listing (id, client_id)");
+        String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
+                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
@@ -294,6 +298,7 @@ class WorkspaceRulesTest {
         assertThat(WorkspaceDataCommands.TABLES.indexOf("ads_keyword")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("ads_batch"));
         // children first, so a foreign key never blocks the delete
         assertThat(WorkspaceDataCommands.TABLES.indexOf("workspace_listing_history")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_listing"));
+        assertThat(WorkspaceDataCommands.TABLES.indexOf("workspace_catalog_audit_history")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_listing"));
         assertThat(WorkspaceDataCommands.TABLES.indexOf("workspace_listing")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_template"));
         assertThat(WorkspaceDataCommands.TABLES.indexOf("workspace_template")).isLessThan(WorkspaceDataCommands.TABLES.indexOf("workspace_account"));
     }

@@ -90,7 +90,9 @@ public class AuditRunner {
 
     void process(Run run) {
         UUID clientId = run.clientId();
-        store.invalidateVerification(clientId, run.accountId(), run.listingIds());
+        if (run.attempts() <= 1) {
+            store.invalidateVerification(clientId, run.accountId(), run.listingIds());
+        }
         Optional<SellerAccount> account = accounts.find(clientId, run.accountId());
         if (account.isEmpty() || !account.get().enabled()) {
             store.finish(clientId, run.id(), Progress.start(0), NOTE_ACCOUNT, null, null, null, null, null);
@@ -151,7 +153,7 @@ public class AuditRunner {
             }
         }
         Progress end = store.foundBy(clientId, run.id(), new Progress(ids.size(), done, skipped, failed, 0, 0));
-        store.finish(clientId, run.id(), end, note, context.key(), context.catalogVersion(), context.watchlistVersion(),
+        store.finish(clientId, run.id(), end, note, context.runKey(), context.catalogVersion(), context.watchlistVersion(),
                 context.watchlistRevision(), context.rulesetVersions());
         store.prune(clientId, run.accountId(), properties.keepRuns());
         log.info("Audit run {} of account {} finished: {} audited, {} unchanged, {} failed, {} listings with a new risk{}", run.id(),
