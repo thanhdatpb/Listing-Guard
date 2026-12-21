@@ -95,6 +95,7 @@ class TrademarkReviewerPermissionsIntegrationTest extends AppApiTestBase {
             jdbc.update("DELETE FROM workspace_alert WHERE id = ?", row.alert());
             jdbc.update("DELETE FROM workspace_listing_asset WHERE listing_id = ?", row.listing());
             jdbc.update("DELETE FROM workspace_listing WHERE id = ?", row.listing());
+            jdbc.update("DELETE FROM workspace_audit_run WHERE client_id = ? AND account_id = ?", row.tenant(), row.account());
             jdbc.update("DELETE FROM workspace_template WHERE account_id = ?", row.account());
             jdbc.update("DELETE FROM workspace_account WHERE id = ?", row.account());
         }
