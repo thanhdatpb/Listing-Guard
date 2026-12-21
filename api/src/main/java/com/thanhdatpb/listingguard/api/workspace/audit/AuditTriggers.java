@@ -62,19 +62,24 @@ public class AuditTriggers {
             Context now = cache.computeIfAbsent(account.clientId() + "|" + account.marketplace() + "|" + account.projectId(),
                     k -> contexts.of(account.clientId(), account.marketplace(), account.projectId()));
             Optional<Run> last = store.lastFinished(account.clientId(), account.accountId());
+            UUID observed = last.map(Run::id).orElse(null);
             Reason reason = last.isEmpty() ? Reason.IMPORT : reasonOf(last.get(), now);
+            if (reason == null && now.catalogVersion() != null && last.get().listingIds() != null) {
+                var whole = store.lastWholeAccountRun(account.clientId(), account.accountId());
+                if (whole.isEmpty() || !Objects.equals(whole.get().contextKey(), now.key())) {
+                    reason = Reason.CATALOG;
+                }
+            }
             if (reason == null) {
                 // a change of pictures asks for its audit itself; this finds the one that was lost, and the listings V101 marked
                 List<UUID> stale = store.staleReadings(account.clientId(), account.accountId());
-                if (!stale.isEmpty()) {
-                    store.enqueue(account.clientId(), account.accountId(), Reason.SAVE, stale, null);
+                if (!stale.isEmpty() && store.enqueueDrift(account.clientId(), account.accountId(), Reason.SAVE, stale, observed, now)) {
                     queued++;
                     log.info("Audit queued for {} listings of account {} of client {}: their pictures changed", stale.size(), account.accountId(),
                             account.clientId());
                 }
             }
-            if (reason != null) {
-                store.enqueue(account.clientId(), account.accountId(), reason, null, null);
+            if (reason != null && store.enqueueDrift(account.clientId(), account.accountId(), reason, null, observed, now)) {
                 queued++;
                 log.info("Audit queued for account {} of client {}: {}", account.accountId(), account.clientId(), reason);
             }
