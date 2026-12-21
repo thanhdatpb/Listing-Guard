@@ -200,10 +200,10 @@ cd ~/listing-guard && bash scripts/vps/smoke-check.sh
 ```
 
 Script kiểm `/health`, `/api/v1/capabilities` (không key → 401, có key → 200), `/`
-(200 trang đăng nhập, hoặc 302/303 đến `/app/` nếu đã đăng nhập), `/app/`
-(khi `LISTING_GUARD_APP_WEB_ENABLED=true`: 200, hoặc 302/303 về trang đăng nhập có Location
-chứa `/login`, `/console/login`, hoặc trỏ tới trang gốc `/` (có thể kèm query); HỎNG nếu 404, 5xx,
-hoặc 302/303 về nơi khác), `/console/`
+(200 trang đăng nhập, hoặc 302/303 cùng origin đến `/app/` nếu đã đăng nhập, đến `/console/` khi app tắt),
+`/app/` (khi `LISTING_GUARD_APP_WEB_ENABLED=true`: 200, hoặc 302/303 cùng origin có đường dẫn đúng
+`/`, `/login` hoặc `/console/login`). HTTP 404, 5xx hoặc redirect đến nơi khác làm probe thất bại. Script kiểm
+đích mà không đi theo redirect và không in query của Location. Script cũng kiểm `/console/`
 (200 hoặc 302), `POST /api/v1/checks`
 với một listing tổng hợp (200 và có `rulesetVersion`), và Flyway trong DB bằng migration lớn
 nhất của image. Nó in một bảng kết quả từng bước và trả mã khác 0 nếu có bước hỏng. Không có
