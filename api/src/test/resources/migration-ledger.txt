@@ -97,3 +97,4 @@ V102__listing_design_text.sql
 V103__workspace_trademark_verification.sql
 V104__workspace_design_review.sql
 V105__catalog_operations.sql
+V106__account_session_epoch.sql

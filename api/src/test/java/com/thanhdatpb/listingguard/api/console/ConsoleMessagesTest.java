@@ -52,7 +52,7 @@ class ConsoleMessagesTest {
 
     @Test
     void anArgumentIsPrintedAsItIsEvenWhenItLooksLikeAPlaceholderOrAQuote() {
-        assertThat(messages.get(Locale.ENGLISH, "login.footer.version", "x{1}y'z")).isEqualTo("Listing Guard x{1}y'z");
+        assertThat(messages.get(Locale.ENGLISH, "login.project.heading", "x{1}y'z")).isEqualTo("You are in x{1}y'z projects");
     }
 
     @Test

@@ -166,9 +166,8 @@ class SignInPages {
                 .map(option -> new SignInView.Language(option.code(), option.name(), option.href(), option.current())).toList();
         String demo = model.demoWorkspace() ? messages.get("demo.workspace.banner")
                 : model.demoCatalog() ? messages.get("demo.banner") : null;
-        var foot = new SignInView.Foot(messages.get("login.language"), options,
-                frame.workspaceName().map(name -> messages.get("login.footer.workspace", name)).orElse(null),
-                messages.get("login.footer.version", frame.version()));
+        // Nothing under the card names the workspace or the version of the server: a person who is not signed in learns neither (ADR-108)
+        var foot = new SignInView.Foot(messages.get("login.language"), options);
         var view = new SignInView(page.kind, page.title, messages.get("brand.name"), page.heading, page.lead, page.message, page.error,
                 page.help, new SignInView.Csrf(csrf.getParameterName(), csrf.getToken()), page.access, page.or, page.form, page.sent,
                 page.verify, page.refused, page.projects, foot, demo, intro(), page.google, messages.get("login.expired.back"));

@@ -45,8 +45,12 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
                 var session = request.getSession(true);
                 request.changeSessionId();
                 SignInSession.signedIn(session);
-                SignInReturn.take(session);
-                if (path.equals(consolePath + "/") && "GET".equals(request.getMethod()) && request.getParameter("view") == null) {
+                // The sign-in button always goes through the console root, which Access covers; the page the person was going to is where
+                // they are sent from here (ADR-108), so an Access application that covers only /console/* does not strand them.
+                java.util.Optional<String> next = SignInReturn.take(session);
+                boolean root = path.equals(consolePath + "/") && "GET".equals(request.getMethod()) && request.getParameter("view") == null;
+                boolean forward = root && next.filter(target -> !target.startsWith("/console")).isPresent();
+                if (root && !forward) {
                     SignInSession.arrived(session);
                 }
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
@@ -54,11 +58,27 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
                         List.of(new SimpleGrantedAuthority("ROLE_CONSOLE"))));
                 SecurityContextHolder.setContext(context);
                 repository.saveContext(context, request, response);
+                if (forward) {
+                    response.sendRedirect(request.getContextPath() + next.get());
+                    return;
+                }
             } else if (consolePage || !properties.magicLinkEnabled() || assertion != null && !assertion.isBlank()) {
-                // for the page that answers: who was refused, when Access named somebody, and where they were going
-                SignInSession.refused(request, login.verifiedEmail(assertion).orElse(null));
                 SignInReturn.requested(request).ifPresent(next -> SignInReturn.remember(request, next));
-                response.sendRedirect("/login?access=denied");
+                java.util.Optional<String> verified = login.verifiedEmail(assertion);
+                if (verified.isPresent()) {
+                    // somebody Access named, whom the console refuses: the page names them
+                    SignInSession.refused(request, verified.get());
+                    response.sendRedirect("/login?access=denied");
+                } else if (assertion != null && !assertion.isBlank()) {
+                    // an assertion that could not be verified (expired, wrong audience): the card says it could not sign in
+                    SignInSession.refused(request, null);
+                    SignInSession.unverified(request);
+                    response.sendRedirect("/login?access=denied");
+                } else {
+                    // no assertion at all is a first arrival, not a failure: the plain card, with no error
+                    SignInSession.refused(request, null);
+                    response.sendRedirect("/login");
+                }
                 return;
             }
         }

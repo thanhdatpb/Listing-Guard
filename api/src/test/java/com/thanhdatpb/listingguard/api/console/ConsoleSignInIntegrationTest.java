@@ -96,7 +96,7 @@ class ConsoleSignInIntegrationTest {
                 .andExpect(status().is3xxRedirection());
         assertThat(html(mvc.perform(post("/login").with(csrf()).param("email", email).param("password", "another-password"))
                 .andExpect(status().isOk()).andReturn())).contains("The email or password is not right.");
-        assertThat(html(mvc.perform(post("/login").with(csrf()).param("email", address("nobody")).param("password", PASSWORD))
+        assertThat(html(mvc.perform(post("/login").with(csrf()).param("email", unknown("nobody")).param("password", PASSWORD))
                 .andExpect(status().isOk()).andReturn())).contains("The email or password is not right.");
     }
 
@@ -251,7 +251,12 @@ class ConsoleSignInIntegrationTest {
         return token.group(1);
     }
 
-    private static String address(String start) {
+    /** An address that has an account (ADR-108: a link is issued only to one). */
+    private String address(String start) {
+        return ConsoleTestAccounts.create(jdbc, start + "-" + UUID.randomUUID() + "@example.test");
+    }
+
+    private static String unknown(String start) {
         return start + "-" + UUID.randomUUID() + "@example.test";
     }
 

@@ -71,9 +71,5 @@
     <div th:replace="~{console/layout :: languageSwitch}"></div>
 </div>
 
-<!-- The line under a page that is not the card: whose workspace this is (workspaceName, or null) and the version of the server. -->
-<p th:fragment="below" class="lg-auth__below">
-    <th:block th:if="${workspaceName != null}"><span th:text="#{login.footer.workspace(${workspaceName})}"></span> · </th:block><span th:text="#{login.footer.version(${serverVersion})}"></span>
-</p>
 </body>
 </html>

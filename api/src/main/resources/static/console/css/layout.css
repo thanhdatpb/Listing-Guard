@@ -246,7 +246,6 @@
   .lg-auth__foot .lang a[lang="vi"] { order: -1; }
   .lg-auth__foot .lang a[lang="en"]::before { content: "\00B7"; margin-right: var(--space-2); color: var(--ink-muted); }
   .lg-auth__foot .lang span { display: none; }
-  .lg-auth__below { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }
   /* Under a table: how much is shown, and the way to the next page. */
   .lg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }
   .lg-pager p { margin: 0; }

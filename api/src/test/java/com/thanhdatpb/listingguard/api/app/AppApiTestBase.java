@@ -100,6 +100,8 @@ abstract class AppApiTestBase {
         jdbc.update("INSERT INTO client (id, name) VALUES (?, 'appapicontract') ON CONFLICT DO NOTHING", CLIENT);
         PEOPLE.forEach((name, role) -> jdbc.update("INSERT INTO account (id, email, client_id, role) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 account(name), user(name).email(), CLIENT, role));
+        // a test that set a password by link raised the epoch of the account (ADR-108); the next test signs in under epoch 0
+        jdbc.update("UPDATE account SET session_epoch = 0 WHERE client_id = ?", CLIENT);
         project(ALPHA, "Alpha", "ALPHA");
         project(BETA, "Beta", "BETA");
         member(ALPHA, "lead", "LEAD");

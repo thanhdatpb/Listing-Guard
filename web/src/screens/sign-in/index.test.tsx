@@ -8,7 +8,7 @@ const view = (overrides: Partial<SignInView>): SignInView => ({
   csrf: { name: '_csrf', token: 'synthetic-token' }, access: null, or: null, form: null, sent: null, verify: null, refused: null,
   projects: null, demo: null, google: false, back: 'Về đăng nhập',
   intro: { label: 'Giới thiệu', line1: 'Kiểm tra listing', line2: 'trước khi đăng', lead: 'Dẫn', lookup: 'Tra cứu', fix: 'Cần sửa', history: 'Lịch sử' },
-  foot: { languageLabel: 'Ngôn ngữ', languages: [{ code: 'vi', name: 'Tiếng Việt', href: '/login?lang=vi', current: true }], workspace: null, version: 'Listing Guard dev' },
+  foot: { languageLabel: 'Ngôn ngữ', languages: [{ code: 'vi', name: 'Tiếng Việt', href: '/login?lang=vi', current: true }] },
   ...overrides,
 });
 

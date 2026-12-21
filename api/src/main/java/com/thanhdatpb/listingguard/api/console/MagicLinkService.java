@@ -1,7 +1,5 @@
 package com.thanhdatpb.listingguard.api.console;
 
-import com.thanhdatpb.listingguard.api.client.Client;
-import com.thanhdatpb.listingguard.api.client.ClientRepository;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -15,7 +13,6 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -44,17 +41,15 @@ public class MagicLinkService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ConsoleAccountRepository accounts;
-    private final ClientRepository clients;
     private final ConsoleProperties properties;
     private final MagicLinkDelivery delivery;
     private final Clock clock;
 
     public MagicLinkService(JdbcTemplate jdbc, TransactionTemplate transactions, ConsoleAccountRepository accounts,
-                            ClientRepository clients, ConsoleProperties properties, MagicLinkDelivery delivery, Clock clock) {
+                            ConsoleProperties properties, MagicLinkDelivery delivery, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.accounts = accounts;
-        this.clients = clients;
         this.properties = properties;
         this.delivery = delivery;
         this.clock = clock;
@@ -91,9 +86,14 @@ public class MagicLinkService {
                 return new Issued(null, new LinkRequest(false, windowLeft, true));
             }
 
-            String token = newToken();
-            jdbc.update("INSERT INTO login_token (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)",
-                    sha256Hex(token), email, Timestamp.from(now), Timestamp.from(now.plus(TOKEN_LIFETIME)));
+            // ADR-108: a link is issued only to an account that exists. The answer below comes from the limits alone, so it reads the same
+            // for an address that has no account.
+            String token = null;
+            if (accountExists(email)) {
+                token = newToken();
+                jdbc.update("INSERT INTO login_token (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                        sha256Hex(token), email, Timestamp.from(now), Timestamp.from(now.plus(TOKEN_LIFETIME)));
+            }
             boolean last = byEmail >= properties.emailLimit() || byAddress >= properties.ipLimit();
             return new Issued(token, new LinkRequest(true, last ? windowLeft : RESEND_PAUSE.toSeconds(), last));
         });
@@ -101,6 +101,10 @@ public class MagicLinkService {
             delivery.send(email, buildLink(issued.token()));
         }
         return issued.answer();
+    }
+
+    private boolean accountExists(String email) {
+        return !jdbc.queryForList("SELECT 1 FROM account WHERE email = ?", Integer.class, email).isEmpty();
     }
 
     /** A sign-in by password: the user, or why not. {@code limited} comes from the attempts alone, never from the accounts. */
@@ -136,7 +140,7 @@ public class MagicLinkService {
         jdbc.update("DELETE FROM console_login_rate_limit WHERE scope = 'EMAIL' AND key_hash = ?", emailKey);
         jdbc.update("UPDATE console_login_rate_limit SET attempts = attempts - 1 "
                 + "WHERE scope = 'IP' AND key_hash = ? AND window_start = ? AND attempts > 1", addressKey, Timestamp.from(windowStart));
-        return new Attempt(account.map(found -> new ConsoleUser(found.getEmail(), found.getClientId())), false);
+        return new Attempt(account.map(found -> new ConsoleUser(found.getEmail(), found.getClientId(), found.getSessionEpoch())), false);
     }
 
     static boolean acceptable(String password) {
@@ -151,12 +155,16 @@ public class MagicLinkService {
         if (!validTokenShape(token)) {
             return false;
         }
-        Integer found = jdbc.query("SELECT 1 FROM login_token WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ?",
+        Integer found = jdbc.query("SELECT 1 FROM login_token t WHERE t.token_hash = ? AND t.consumed_at IS NULL AND t.expires_at > ? "
+                        + "AND EXISTS (SELECT 1 FROM account a WHERE a.email = t.email)",
                 rs -> rs.next() ? rs.getInt(1) : null, sha256Hex(token), Timestamp.from(clock.instant()));
         return found != null;
     }
 
-    /** Uses the link once: sets the password of its address, and ends the other links of that address. */
+    /**
+     * Uses the link once: sets the password of its address, ends the other links of that address and, through the epoch of the account, every
+     * other session of it. It never makes an account or a client (ADR-108): a link for an address that has none is refused.
+     */
     public Optional<ConsoleUser> setPassword(String token, String password) {
         if (!validTokenShape(token) || !acceptable(password)) {
             return Optional.empty();
@@ -182,16 +190,16 @@ public class MagicLinkService {
                 return null;
             }
 
-            ConsoleAccount account = accounts.findByEmail(email).orElseGet(() -> {
-                String clientName = "web-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
-                Client client = clients.saveAndFlush(new Client(clientName));
-                // the account owns the client made for it, so it administers it (ADR-031)
-                return accounts.saveAndFlush(new ConsoleAccount(email, client.getId(), ConsoleRole.ADMIN));
-            });
+            ConsoleAccount account = accounts.findByEmail(email).orElse(null);
+            if (account == null) {
+                // the link was used up above; nothing is created for an address without an account
+                jdbc.update("UPDATE login_token SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL", Timestamp.from(now), email);
+                return null;
+            }
             account.setPasswordHash(passwords.encode(password));
             accounts.saveAndFlush(account);
             jdbc.update("UPDATE login_token SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL", Timestamp.from(now), email);
-            return new ConsoleUser(account.getEmail(), account.getClientId());
+            return new ConsoleUser(account.getEmail(), account.getClientId(), account.getSessionEpoch());
         }));
     }
 

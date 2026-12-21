@@ -53,6 +53,9 @@ class ConsoleLocalizationIntegrationTest {
     MockMvc mvc;
 
     @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired
     ClientProvisioning provisioning;
 
     @Autowired
@@ -129,12 +132,12 @@ class ConsoleLocalizationIntegrationTest {
 
     @Test
     void theSignInRequestAnswersAndSendsItsMailInTheLanguageOfThePage() throws Exception {
-        String email = "vi-" + UUID.randomUUID() + "@example.test";
+        String email = ConsoleTestAccounts.create(jdbc, "vi-" + UUID.randomUUID() + "@example.test");
 
         String page = html(in(post("/login/forgot").with(csrf()).param("email", email), "vi"));
 
         assertThat(page.replaceAll("<[^>]+>", "").replaceAll("\\s+", " "))
-                .contains("Nếu " + email + " đã được thêm vào Listing Guard, link đặt mật khẩu sẽ tới trong vài phút.");
+                .contains("Nếu " + email + " đã có tài khoản, link đặt mật khẩu sẽ tới trong vài phút.");
         assertThat(page).contains("value=\"" + email + "\"");
         ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(mail.capture());

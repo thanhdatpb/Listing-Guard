@@ -43,8 +43,6 @@ export type SignInView = {
   foot: {
     languageLabel: string;
     languages: { code: string; name: string; href: string; current: boolean }[];
-    workspace: string | null;
-    version: string;
   };
   demo: string | null;
   intro: { label: string; line1: string; line2: string; lead: string; lookup: string; fix: string; history: string };
@@ -243,7 +241,6 @@ export default function SignIn({ view }: { view: SignInView }) {
                 </a>
               ))}
             </div>
-            {view.kind !== 'CARD' && <p className="signin-below">{foot.workspace && <>{foot.workspace} · </>}{foot.version}</p>}
           </div>
         </div>
       </main>

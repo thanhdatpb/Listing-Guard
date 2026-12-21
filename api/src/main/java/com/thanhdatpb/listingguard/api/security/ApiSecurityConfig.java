@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.web.AppWebNav;
 import com.thanhdatpb.listingguard.api.client.ApiKeyRepository;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessAuthenticationFilter;
+import com.thanhdatpb.listingguard.api.console.SessionEpochFilter;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessLoginService;
 import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
@@ -199,6 +200,9 @@ public class ApiSecurityConfig {
                 .headers(headers -> headers.referrerPolicy(referrer -> referrer
                         .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         http.addFilterAfter(new ConsoleDenialLogFilter(roles), SecurityContextHolderFilter.class);
+        // ADR-108: a session that began before the account's password was last set is signed out; Access then signs a person in again if
+        // it is on, and otherwise the entry point sends the page to /login
+        http.addFilterAfter(new SessionEpochFilter(roles), ConsoleDenialLogFilter.class);
         if (console.cloudflareAccessEnabled()) {
             http.addFilterBefore(new CloudflareAccessAuthenticationFilter(accessLogin, console, appWeb),
                     AnonymousAuthenticationFilter.class);
