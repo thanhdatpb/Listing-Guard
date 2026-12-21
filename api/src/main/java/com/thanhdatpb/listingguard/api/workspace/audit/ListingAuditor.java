@@ -255,8 +255,9 @@ public class ListingAuditor {
         Optional<StoredAudit> prior = store.audit(env.clientId, listing.id());
         AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
         // an audit stored before V60 has no trademark reason: it is made again once, so the gate knows why its trademark part did not run
-        if (!env.verification.required() && prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
-                && prior.get().trademarkReason() != null && Objects.equals(prior.get().readingsHash(), pictures.readingsHash())) {
+        if (prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
+                && prior.get().trademarkReason() != null && Objects.equals(prior.get().readingsHash(), pictures.readingsHash())
+                && (!env.verification.required() || alreadyVerifiedThisRun(env, listing, runId, prior.get()))) {
             store.confirmContent(env.clientId, listing.id(), listing.version());
             return new Result(Outcome.SKIPPED, prior.get());
         }
@@ -373,6 +374,15 @@ public class ListingAuditor {
                 ? verification.key(env.verification.context(), listing, env.template, custom) : null;
         boolean saved = store.save(audit, kept, verificationKey);
         return new Result(saved ? Outcome.AUDITED : Outcome.STALE, saved ? audit : null);
+    }
+
+    private boolean alreadyVerifiedThisRun(Env env, Listing listing, UUID runId, StoredAudit prior) {
+        if (runId == null || !runId.equals(prior.runId()) || env.verification.context() == null
+                || !prior.trademarkRan() || prior.trademarkReason() != TrademarkReason.RAN) {
+            return false;
+        }
+        CustomizationRow custom = env.marketplace == Marketplace.AMAZON ? verification.customization(listing) : null;
+        return store.hasVerification(env.clientId, listing.id(), runId, verification.key(env.verification.context(), listing, env.template, custom));
     }
 
     /**

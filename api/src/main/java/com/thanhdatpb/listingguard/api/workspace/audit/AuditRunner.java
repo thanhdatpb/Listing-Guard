@@ -90,7 +90,9 @@ public class AuditRunner {
 
     void process(Run run) {
         UUID clientId = run.clientId();
-        store.invalidateVerification(clientId, run.accountId(), run.listingIds());
+        if (run.attempts() <= 1) {
+            store.invalidateVerification(clientId, run.accountId(), run.listingIds());
+        }
         Optional<SellerAccount> account = accounts.find(clientId, run.accountId());
         if (account.isEmpty() || !account.get().enabled()) {
             store.finish(clientId, run.id(), Progress.start(0), NOTE_ACCOUNT, null, null, null, null, null);
