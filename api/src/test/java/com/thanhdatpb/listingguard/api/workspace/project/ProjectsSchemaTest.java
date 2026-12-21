@@ -84,6 +84,9 @@ class ProjectsSchemaTest {
         assertThat(values(sql, "ck_workspace_project_member_role")).containsExactlyElementsOf(Arrays.stream(ProjectRole.values()).map(Enum::name).toList());
         assertThat(values(sql, "ck_workspace_project_setting_type")).containsExactlyElementsOf(
                 Arrays.stream(ProjectSettings.Type.values()).map(Enum::name).toList());
-        assertThat(values(sql, "ck_account_role")).containsExactlyElementsOf(Arrays.stream(ConsoleRole.values()).map(Enum::name).toList());
+        assertThat(values(sql, "ck_account_role")).containsExactly("OWNER", "ADMIN", "MEMBER");
+        String reviewer = Files.readString(Path.of("src/main/resources/db/migration/V107__trademark_reviewer_access.sql"), StandardCharsets.UTF_8);
+        assertThat(values(reviewer, "ck_account_role")).containsExactlyElementsOf(Arrays.stream(ConsoleRole.values()).map(Enum::name).toList());
+        assertThat(reviewer).contains("ADD COLUMN enabled boolean NOT NULL DEFAULT TRUE");
     }
 }

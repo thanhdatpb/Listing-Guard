@@ -133,6 +133,28 @@ class AppReviewIntegrationTest extends ReviewBase {
     }
 
     @Test
+    void aTrademarkInvestigatorCanRequestCorrectionsButCannotApproveEvenWithTheCorrectRoundAndHashes() throws Exception {
+        Set_ s = cleanSet(2);
+        UUID round = sent(s).id();
+        var reviewer = s.w().reviewer();
+        jdbc.update("UPDATE account SET role = 'TRADEMARK_REVIEWER' WHERE id = ?", reviewer.getId());
+        JsonNode queue = data(reviewer, get("/app-api/review"));
+        assertThat(queue.path("total").asInt()).isEqualTo(1);
+        assertThat(queue.path("rows").get(0).path("why").asText()).isNotBlank();
+
+        JsonNode set = data(reviewer, get(path(s)));
+        refused(reviewer, send(path(s) + "/approve", map("round", round, "seen", hashes(set))), 403, null);
+        var first = queue.path("rows").get(0);
+        refused(reviewer, send("/app-api/review/approve",
+                map("items", List.of(map("root", s.parent().id(), "round", round, "fingerprint", first.path("fingerprint").asText())))), 403, null);
+        assertThat(statusesOf(s)).containsOnly("IN_REVIEW");
+        data(reviewer, send(path(s) + "/comments", map("listing", s.child(1).id(), "column", "item_name", "body", "Check the mark on the design.")));
+        data(reviewer, send(path(s) + "/changes", map("round", round, "note", "Please correct the mark.")));
+        assertThat(statusesOf(s)).containsOnly("CHANGES_REQUESTED");
+        assertThat(data(s.w().seller(), get(path(s) + "/panel")).path("comments")).hasSize(2);
+    }
+
+    @Test
     void theSenderSeesTheReviewOfTheSetAndTakesItBack() throws Exception {
         Set_ s = cleanSet(2);
         UUID round = sent(s).id();

@@ -41,7 +41,7 @@ public final class AdminCommands {
               key revoke <keyId>
               plan set <client> <plan>   (plan: FREE, SELLER or PRO)
               account list <client>
-              account role <email> <role>   (role: ADMIN or MEMBER; an ADMIN edits the client's trademark watchlist in the console)
+              account role <email> <role>   (role: ADMIN, MEMBER, OWNER or TRADEMARK_REVIEWER)
               account import <file.csv> [--dry-run] [--create-clients]   (columns email, role, client, display_name; ADR-053)
             """ + CatalogAdminCommands.USAGE + PodProfileAdminCommands.USAGE;
 

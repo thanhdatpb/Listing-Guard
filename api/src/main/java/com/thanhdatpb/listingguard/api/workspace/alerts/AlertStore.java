@@ -392,7 +392,7 @@ public class AlertStore {
     /** The members of every project of the client, in one statement: project, then person, then role. */
     public Map<UUID, Map<UUID, ProjectRole>> members(UUID clientId) {
         Map<UUID, Map<UUID, ProjectRole>> members = new HashMap<>();
-        jdbc.query("SELECT project_id, account_id, role FROM workspace_project_member WHERE client_id = ?", (RowCallbackHandler) rs ->
+        jdbc.query("SELECT project_id, account_id, role FROM workspace_project_member WHERE client_id = ? AND enabled", (RowCallbackHandler) rs ->
                 members.computeIfAbsent(rs.getObject(1, UUID.class), p -> new LinkedHashMap<>())
                         .put(rs.getObject(2, UUID.class), ProjectRole.valueOf(rs.getString(3))), clientId);
         return members;

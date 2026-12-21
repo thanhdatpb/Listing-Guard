@@ -86,7 +86,8 @@ public class ReviewScreen {
         for (ReviewModels.QueueRow row : found.items()) {
             boolean own = actor.accountId().equals(row.ownerId()) || actor.accountId().equals(row.submittedBy());
             boolean mine = own && !"true".equals(access.projects().storedSettings(actor, row.projectId()).get("review.self-approve"));
-            String why = row.dirty() ? messages.get("lrv.queue.why.dirty") : mine ? messages.get("lrv.queue.why.own") : null;
+            boolean mayApprove = access.projects().can(actor, Operation.REVIEW, row.projectId(), null);
+            String why = !mayApprove ? messages.get("lrv.queue.why.investigation") : row.dirty() ? messages.get("lrv.queue.why.dirty") : mine ? messages.get("lrv.queue.why.own") : null;
             lines.add(new ReviewViews.Line(row.rootId(), row.roundId(), row.fingerprint(), row.sku(), row.title(), row.accountName(),
                     messages.get("workspace.marketplace." + lower(row.marketplace())), row.brand(), row.children(), row.rowsNew(),
                     row.rowsChanged(), row.errors(), row.warnings(), row.openComments(),
@@ -131,7 +132,7 @@ public class ReviewScreen {
      */
     public Optional<ReviewViews.Set> set(Actor actor, UUID id, UUID row, boolean allColumns, int from) {
         Listing listing = access.listing(actor, id).orElse(null);
-        if (listing == null || !service.mayReview(actor, listing.accountId()) || !console.required(actor, listing.accountId())) {
+        if (listing == null || !service.mayInvestigate(actor, listing.accountId()) || !console.required(actor, listing.accountId())) {
             return Optional.empty();
         }
         ReviewModels.Unit unit = transitions.unitOf(listing).orElse(null);
@@ -154,6 +155,7 @@ public class ReviewScreen {
 
         java.util.Set<UUID> shown = inGrid.stream().map(ReviewPageViews.PlainRow::id).collect(Collectors.toSet());
         java.util.Set<String> columns = page.columns().stream().map(ReviewPageViews.Column::key).collect(Collectors.toSet());
+        boolean mayApprove = service.mayReview(actor, unit.accountId());
         var threads = console.threads(actor, unit, all, emails, (member, column) -> page.headerOf().getOrDefault(column, column),
                 (member, column) -> !shown.contains(member) ? null
                         : column != null && columns.contains(column) ? member + "|" + column : member.toString(), true, new LinkedHashMap<>());
@@ -162,7 +164,7 @@ public class ReviewScreen {
             int bar = target == null ? -1 : target.indexOf('|');
             return new ReviewViews.Comment(c.id(), c.place(), c.author(), c.at(), c.body(), c.resolved(), c.resolvedBy(),
                     target == null ? null : UUID.fromString(bar < 0 ? target : target.substring(0, bar)),
-                    bar < 0 ? null : target.substring(bar + 1), c.mayResolve(),
+                    bar < 0 ? null : target.substring(bar + 1), mayApprove && c.mayResolve(),
                     c.replies().stream().map(r -> new ReviewViews.Reply(r.id(), r.author(), r.at(), r.body())).toList());
         }).toList();
 
@@ -192,7 +194,7 @@ public class ReviewScreen {
                 page.rows().stream().map(r -> new ReviewViews.RowLine(r.id(), r.sku(), r.parent(), r.group(), r.groupLabel(), r.errors(),
                         r.warnings(), r.openComments())).toList(),
                 grid, index < inGrid.size() ? index : null, comments,
-                store.templates(actor.clientId(), account.projectId()).stream().map(t -> option(t.id(), t.body())).toList(),
+                mayApprove ? store.templates(actor.clientId(), account.projectId()).stream().map(t -> option(t.id(), t.body())).toList() : List.of(),
                 access.projects().can(actor, Operation.MANAGE_REVIEW, account.projectId(), null), next,
                 AppWebRoutes.LISTINGS.path() + "/" + unit.rootId()));
     }

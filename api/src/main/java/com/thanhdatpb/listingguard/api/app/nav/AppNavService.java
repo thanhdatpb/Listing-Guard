@@ -87,6 +87,9 @@ public class AppNavService {
 
     /** The entries of the role, in their order, before it is known which of them hold a page. */
     private List<NavGroup> order(Viewer viewer) {
+        if (viewer.trademarkReviewer()) {
+            return List.of(NavGroup.LISTINGS, NavGroup.REVIEW);
+        }
         if (viewer.owner()) {
             // decision 2: three entries. The overview of the risk comes with UI-2: until then the boards stand in its place
             return List.of(screens.open(viewer, ScreenId.RISK_OVERVIEW) ? NavGroup.RISK_OVERVIEW : NavGroup.PROJECT_STATUS, NavGroup.COMPANY_ALERTS,

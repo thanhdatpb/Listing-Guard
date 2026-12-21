@@ -84,7 +84,7 @@ public class DashboardReader {
 
     public Freshness freshness(UUID clientId, Collection<UUID> projectIds) {
         return jdbc.queryForObject("SELECT count(a.id), count(s.account_id), min(s.computed_at), (SELECT string_agg(DISTINCT m.project_id::text, ',') "
-                + "FROM workspace_project_member m WHERE m.client_id = ? AND m.role = 'LEAD') FROM workspace_account a LEFT JOIN workspace_dashboard_state s "
+                + "FROM workspace_project_member m WHERE m.client_id = ? AND m.role = 'LEAD' AND m.enabled) FROM workspace_account a LEFT JOIN workspace_dashboard_state s "
                 + "ON s.account_id = a.id AND s.client_id = a.client_id WHERE a.client_id = ? AND a.project_id = ANY (?)",
                 (rs, n) -> new Freshness(rs.getInt(1), rs.getInt(2), instant(rs.getObject(3, OffsetDateTime.class)),
                         rs.getString(4) == null ? Set.of() : Arrays.stream(rs.getString(4).split(",")).map(UUID::fromString).collect(Collectors.toSet())),

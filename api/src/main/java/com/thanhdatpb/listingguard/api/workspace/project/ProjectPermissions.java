@@ -23,6 +23,8 @@ public final class ProjectPermissions {
         IMPORT,
         /** Comments on a listing as a reviewer; never changes its content. The review flow itself is a later change. */
         REVIEW,
+        /** Investigates trademark evidence and can request corrections, without business approval. */
+        INVESTIGATE_TRADEMARK,
         /** Makes the file or the copy of a listing for the marketplace. */
         EXPORT,
         /** Opens a blocked "ready to export" with a reason. */
@@ -64,6 +66,10 @@ public final class ProjectPermissions {
     public static Grant grant(ConsoleRole role, ProjectRole member, Operation operation, String exportPermission) {
         if (role == ConsoleRole.OWNER) {
             return Grant.YES;
+        }
+        if (role == ConsoleRole.TRADEMARK_REVIEWER) {
+            return member == ProjectRole.REVIEWER && (operation == Operation.VIEW || operation == Operation.INVESTIGATE_TRADEMARK)
+                    ? Grant.YES : Grant.NO;
         }
         Grant grant = member == null ? Grant.NO : ofMember(member, operation, exportPermission);
         if (role == ConsoleRole.ADMIN) {

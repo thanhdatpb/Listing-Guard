@@ -52,6 +52,9 @@ public class ListingSearch {
     public Optional<List<Hit>> find(WorkspaceAccess.Actor actor, String project, String query) {
         // null while the projects are off: every listing of the client, as the list shows
         Set<UUID> within = null;
+        if (access.projects() == null && actor.role() == com.thanhdatpb.listingguard.api.console.ConsoleRole.TRADEMARK_REVIEWER) {
+            return Optional.empty();
+        }
         if (access.projects() != null) {
             var scope = access.scope(actor, project);
             if (scope.isEmpty()) {

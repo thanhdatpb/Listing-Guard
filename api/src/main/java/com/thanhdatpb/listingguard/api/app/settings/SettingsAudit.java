@@ -93,6 +93,9 @@ public class SettingsAudit {
         }
         Actor actor = viewer.actor();
         Optional<Scope> scope = access.scope(actor, project);
+        if (viewer.trademarkReviewer() && scope.isEmpty()) {
+            return Optional.empty();
+        }
         Set<UUID> projectIds = scope.map(Scope::effective).orElse(null);
         List<SellerAccount> sellerAccounts = access.accounts(actor).stream().filter(a -> projectIds == null || projectIds.contains(a.projectId())).toList();
         List<Row> progress = progress(actor, sellerAccounts);
@@ -101,7 +104,7 @@ public class SettingsAudit {
         List<Block> blocks = new ArrayList<>();
         if (sellerAccounts.isEmpty()) {
             blocks.add(Block.of("empty", messages.get("workspace.empty.accounts.title"), messages.get("workspace.empty.accounts.text"))
-                    .links(List.of(new SettingsViews.Tab(messages.get("workspace.nav.accounts"), PROJECTS + "/accounts", false))));
+                    .links(viewer.trademarkReviewer() ? List.of() : List.of(new SettingsViews.Tab(messages.get("workspace.nav.accounts"), PROJECTS + "/accounts", false))));
             return Optional.of(page(viewer, scope, blocks, false));
         }
 
@@ -144,7 +147,7 @@ public class SettingsAudit {
         (projectIds == null ? store.history(actor.clientId(), HISTORY) : store.history(actor.clientId(), HISTORY, projectIds)).forEach(run -> {
             Row row = row(run, run.run().status());
             history.add(List.of(Cell.text(row.started().isEmpty() ? row.finished() : row.started()), Cell.text(row.account()), Cell.text(row.reason()),
-                    Cell.text(row.status() + (row.note().isEmpty() ? "" : " — " + row.note())), Cell.text(row.catalog().isEmpty() ? "—" : row.catalog()),
+                    Cell.text(row.status() + (viewer.trademarkReviewer() || row.note().isEmpty() ? "" : " — " + row.note())), Cell.text(row.catalog().isEmpty() ? "—" : row.catalog()),
                     Cell.text(row.watchlist().isEmpty() ? "—" : row.watchlist()), Cell.number(row.processed() + "/" + row.total()),
                     Cell.number(String.valueOf(row.newRiskListings()))));
         });
@@ -156,7 +159,7 @@ public class SettingsAudit {
                                 new Column(messages.get("workspace.audit.col.listings"), true), new Column(messages.get("workspace.audit.col.new"), true)),
                         history, null))));
 
-        if (alerts.getIfAvailable() != null) {
+        if (!viewer.trademarkReviewer() && alerts.getIfAvailable() != null) {
             blocks.add(Block.of("email", messages.get("workspace.audit.email"), messages.get("workspace.audit.email.hint")).forms(List.of(new Form("audit-email",
                     "audit/email", null, messages.get("workspace.audit.email.save"), null, List.of(Field.checkbox("enabled", messages.get("workspace.audit.email.label"),
                             store.emailEnabled(actor.clientId(), actor.accountId()), null))))));
@@ -167,7 +170,7 @@ public class SettingsAudit {
     private Page page(Viewer viewer, Optional<Scope> scope, List<Block> blocks, boolean running) {
         String chosen = scope.map(found -> found.selected() == null ? "all" : found.selected().toString()).orElse(null);
         return new Page(messages.get("workspace.audit.heading"), messages.get("workspace.audit.intro"), settings.tabs(viewer, ScreenId.AUDIT), chosen,
-                scope.map(this::picker).orElse(List.of()), List.of(new SettingsViews.Tab(messages.get("workspace.audit.open.new"), "/console/workspace?check=NEW_RISK", false)),
+                scope.map(this::picker).orElse(List.of()), List.of(new SettingsViews.Tab(messages.get("workspace.audit.open.new"), "/app/listings?check=NEW_RISK", false)),
                 blocks, running ? REFRESH : 0);
     }
 
@@ -184,7 +187,7 @@ public class SettingsAudit {
     }
 
     private Figure state(String code, String label, long count, String check, String severity) {
-        return new Figure(code, messages.get(label), String.valueOf(count), "/console/workspace?check=" + check, severity, null);
+        return new Figure(code, messages.get(label), String.valueOf(count), "/app/listings?check=" + check, severity, null);
     }
 
     private static String chip(String code) {

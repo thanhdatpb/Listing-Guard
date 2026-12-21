@@ -58,6 +58,7 @@ public class AppWebNav {
     private static final String PHRASES = "PHRASES";
     private static final String EXPORT = "EXPORT";
     private static final String SETTINGS = "SETTINGS";
+    private static final String AUDIT = "AUDIT";
     private static final String ADS = "ADS";
     /** The screens of the admin group that are pages of "Cài đặt", by code. */
     private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit", "API_KEYS", "/keys",
@@ -103,10 +104,11 @@ public class AppWebNav {
         AppWebRoutes first = viewer.owner() ? AppWebRoutes.OVERVIEW
                 : viewer.has(ProjectRole.LEAD) || viewer.has(ProjectRole.REVIEWER) && !viewer.has(ProjectRole.SELLER)
                         ? AppWebRoutes.REVIEW : AppWebRoutes.LISTINGS;
-        String home = links.stream().filter(link -> link.item().code().equals(first.screen().name())).findFirst()
+        String firstCode = viewer.trademarkReviewer() ? TRADEMARK : first.screen().name();
+        String home = links.stream().filter(link -> link.item().code().equals(firstCode)).findFirst()
                 .or(() -> links.stream().filter(link -> link.href().startsWith("/app/")).findFirst())
                 .map(Link::href).orElse(view.nav().home());
-        String roleLabel = viewer.owner() || viewer.admin() ? view.viewer().clientRole().label()
+        String roleLabel = viewer.owner() || viewer.admin() || viewer.trademarkReviewer() ? view.viewer().clientRole().label()
                 : view.viewer().projects().stream().filter(p -> p.id().toString().equals(project)).map(MeView.Project::role)
                 .filter(Objects::nonNull).map(role -> messages.getMessage("app.web.role." + role.code().toLowerCase(Locale.ROOT), null, viewer.locale()))
                 .findFirst().orElseGet(() -> roleLabel(viewer, view));
@@ -115,7 +117,7 @@ public class AppWebNav {
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
         // The notices of the review are for whoever sends as much as for whoever reviews: no tab of a role leads there, the personal menu does.
         ReviewConsole reviewing = review.getIfAvailable();
-        flags.put("NOTIFICATIONS", reviewing != null && reviewing.anyRequired(viewer.actor()));
+        flags.put("NOTIFICATIONS", !viewer.trademarkReviewer() && reviewing != null && reviewing.anyRequired(viewer.actor()));
         var names = clients.consoleNames(viewer.clientId(), viewer.email());
         String clientDisplayName = names.map(ClientRepository.ConsoleNames::getClientName).orElse("");
         String displayName = names.map(ClientRepository.ConsoleNames::getAccountName).filter(name -> !name.isBlank()).orElse("");
@@ -147,6 +149,9 @@ public class AppWebNav {
 
     /** The entries of the role, in the order of the sketches. A person with several roles has the first that fits: owner, lead, seller, reviewer. */
     private List<String> order(Viewer viewer) {
+        if (viewer.trademarkReviewer()) {
+            return List.of(TRADEMARK, LISTINGS, REVIEW, AUDIT);
+        }
         if (viewer.owner()) {
             return List.of(PROJECT_STATUS, TRADEMARK, ADS, REPORT);
         }
@@ -196,6 +201,9 @@ public class AppWebNav {
             // the trademark entry is the listings that have a trademark finding to look at, until the screen of the alerts is built (ADR-077)
             case TRADEMARK -> trademark(viewer, project);
             case PHRASES -> screens.open(viewer, ScreenId.PHRASES) ? quickCheck(viewer) : null;
+            case AUDIT -> screens.open(viewer, ScreenId.AUDIT)
+                    ? new Link(new Coded(AUDIT, messages.getMessage("workspace.audit.history", null, viewer.locale())),
+                            scoped(AppWebRoutes.PROJECTS.path() + "/audit", project)) : null;
             case REPORT -> screens.open(viewer, ScreenId.REPORT) ? report(viewer, entry) : null;
             default -> null;
         };
@@ -217,6 +225,9 @@ public class AppWebNav {
 
     /** The alerts by mark (ADR-086). */
     private Link trademark(Viewer viewer, String project) {
+        if (viewer.trademarkReviewer() && trademarks.getIfAvailable() == null) {
+            return null;
+        }
         String label = messages.getMessage("app.nav.trademark", null, viewer.locale());
         String href = AppWebRoutes.TRADEMARK.path() + ("all".equals(project) ? "" : "?project=" + project);
         return new Link(new Coded(TRADEMARK, label), href);

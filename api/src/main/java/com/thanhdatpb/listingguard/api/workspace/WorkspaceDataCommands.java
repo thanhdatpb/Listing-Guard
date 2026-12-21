@@ -574,9 +574,9 @@ public class WorkspaceDataCommands {
                 brands.addObject().put("name", r.getString(1)).put("code", r.getString(2)).put("enabled", r.getBoolean(3));
             }, clientId, id);
             var members = project.putArray("members");
-            jdbc.query("SELECT account_id, role FROM workspace_project_member WHERE client_id = ? AND project_id = ? ORDER BY role, account_id", r -> {
+            jdbc.query("SELECT account_id, role, enabled FROM workspace_project_member WHERE client_id = ? AND project_id = ? ORDER BY role, account_id", r -> {
                 UUID person = r.getObject(1, UUID.class);
-                members.addObject().put("email", emails.getOrDefault(person, person.toString())).put("role", r.getString(2));
+                members.addObject().put("email", emails.getOrDefault(person, person.toString())).put("role", r.getString(2)).put("enabled", r.getBoolean(3));
             }, clientId, id);
             var accounts = project.putArray("accounts");
             jdbc.query("SELECT a.name, a.marketplace, b.name AS brand FROM workspace_account a LEFT JOIN workspace_brand b ON b.id = a.brand_id "

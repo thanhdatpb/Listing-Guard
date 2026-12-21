@@ -139,6 +139,10 @@ public class ReviewService {
         return access.can(actor, Operation.REVIEW, accountId, null);
     }
 
+    public boolean mayInvestigate(Actor actor, UUID accountId) {
+        return mayReview(actor, accountId) || access.can(actor, Operation.INVESTIGATE_TRADEMARK, accountId, null);
+    }
+
     /** Whether the person may send this unit and take it back: who may change its root row. */
     public boolean maySend(Actor actor, Unit unit) {
         return !unit.orphan() && access.canEdit(actor, unit.accountId(), unit.root().ownerAccountId());
@@ -404,7 +408,10 @@ public class ReviewService {
      */
     @Transactional
     public int requestChanges(Actor actor, UUID rootId, UUID roundId, String note) {
-        Listing asked = reviewable(actor, rootId);
+        Listing asked = visible(actor, rootId);
+        if (!mayInvestigate(actor, asked.accountId())) {
+            throw new WorkspaceException("forbidden");
+        }
         listings.lockAccount(asked.accountId());
         Unit unit = unit(asked);
         Round round = waitingRound(actor, unit, roundId);
@@ -449,9 +456,12 @@ public class ReviewService {
         if (!transitions.required(actor, unit.accountId())) {
             throw new WorkspaceException("review.off");
         }
-        boolean reviews = mayReview(actor, unit.accountId());
+        boolean reviews = mayInvestigate(actor, unit.accountId());
         String words = text(body, COMMENT_MAX);
         UUID round = store.pending(actor.clientId(), unit.rootId()).map(Round::id).orElse(null);
+        if (round == null && !mayReview(actor, unit.accountId()) && !maySend(actor, unit)) {
+            throw new Stale();
+        }
         UUID project = projectOf(actor, unit.accountId());
         if (replyTo != null) {
             Comment parent = commentOf(actor, unit, replyTo);

@@ -191,22 +191,28 @@ public class SettingsScreen {
         List<Item> items = new ArrayList<>();
         for (Member member : members) {
             List<Form> forms = new ArrayList<>();
-            forms.add(new Form("role-" + member.accountId(), "members/role", messages.get("project.members.role"), messages.get("project.members.change"), null,
+            boolean investigator = member.consoleRole() == com.thanhdatpb.listingguard.api.console.ConsoleRole.TRADEMARK_REVIEWER;
+            if (!investigator) {
+                forms.add(new Form("role-" + member.accountId(), "members/role", messages.get("project.members.role"), messages.get("project.members.change"), null,
                     List.of(Field.hidden("project", id.toString()), Field.hidden("account", member.accountId().toString()),
                             Field.select("role", messages.get("project.members.role"), member.role().name(), null, roleChoices))));
+            }
             if (!member.accountId().equals(actor.accountId())) {
+                String toggle = member.enabled() ? "disable" : "enable";
+                forms.add(new Form(toggle + "-" + member.accountId(), "members/" + toggle, null, messages.get("project.members." + toggle), null,
+                        List.of(Field.hidden("project", id.toString()), Field.hidden("account", member.accountId().toString()))));
                 forms.add(new Form("remove-" + member.accountId(), "members/remove", null, messages.get("project.members.remove"), member.email(),
                         List.of(Field.hidden("project", id.toString()), Field.hidden("account", member.accountId().toString()))));
             }
             items.add(new Item("member-" + member.accountId(), member.email(),
-                    roleLabel(member.role()) + " · " + messages.get("project.members.since") + " " + messages.dateTime(member.since()), forms));
+                    (investigator ? messages.get("app.role.trademark_reviewer") : roleLabel(member.role())) + (member.enabled() ? "" : " · " + messages.get("project.members.disabled")) + " · " + messages.get("project.members.since") + " " + messages.dateTime(member.since()), forms));
         }
         Form add = new Form("member-add", "members/add", messages.get("project.members.add"), messages.get("project.members.add.submit"), null,
                 List.of(Field.hidden("project", id.toString()),
                         Field.text("email", messages.get("project.members.email"), "", messages.get("project.members.add.hint"), 254, true),
                         Field.select("role", messages.get("project.members.role"), ProjectRole.SELLER.name(), messages.get("project.members.role.hint"), roleChoices)));
         List<Choice> givers = members.stream().map(m -> new Choice(m.accountId().toString(), m.email())).toList();
-        List<Choice> receivers = members.stream().filter(m -> m.role() != ProjectRole.REVIEWER).map(m -> new Choice(m.accountId().toString(), m.email())).toList();
+        List<Choice> receivers = members.stream().filter(Member::canOwnListings).map(m -> new Choice(m.accountId().toString(), m.email())).toList();
         List<Form> transfer = new ArrayList<>();
         transfer.add(new Form("transfer-preview", "members/preview", messages.get("project.transfer"), messages.get("project.transfer.preview"), null,
                 List.of(Field.hidden("project", id.toString()),
@@ -328,6 +334,11 @@ public class SettingsScreen {
                         throw new ProjectException("not-found");
                     }
                     projects.putMember(actor, id, email, role(values));
+                    yield Done.ok(messages.get("project.members.changed"), null);
+                }
+                case "members/enable", "members/disable" -> {
+                    UUID id = managed(actor, values, Operation.MANAGE_MEMBERS);
+                    projects.setMemberEnabled(actor, id, requiredId(values, "account"), "enable".equals(action));
                     yield Done.ok(messages.get("project.members.changed"), null);
                 }
                 case "members/remove" -> {
