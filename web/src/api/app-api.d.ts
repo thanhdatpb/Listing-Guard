@@ -8644,6 +8644,7 @@ export interface operations {
             query?: {
                 project?: string;
                 tab?: string;
+                q?: string;
             };
             header?: never;
             path?: never;

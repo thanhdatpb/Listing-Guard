@@ -169,6 +169,9 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   // the initial is that of the name the person goes by, else of the e-mail
   const personalName = nav.displayName || email.split('@')[0];
   const projects = nav.viewer?.projects ?? [];
+  const trademarkReviewer = nav.viewer?.clientRole?.code === 'TRADEMARK_REVIEWER';
+  const restricted = trademarkReviewer && !['/', '/trademark', '/listings', '/projects/audit'].includes(pathname) && !reviewing &&
+    !listing && !(children && (pathname.endsWith('/history') || pathname.endsWith('/images')));
 
   return (
     <>
@@ -178,7 +181,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
         <Link className="logo" to="/" aria-label="Listing Guard">
           <img width="28" height="28" src="/brand/logo/symbol.svg" alt="" />Listing Guard
         </Link>
-        <select className="project" aria-label={t('app.web.project')} value={nav.project} onChange={event => {
+        <select className="project" aria-label={t(trademarkReviewer ? 'app.trademark.assigned.projects' : 'app.web.project')} value={nav.project} onChange={event => {
           // the choice is always in the address, 'all' too, so the server keeps it for the next visit
           const next = new URLSearchParams(params);
           next.set('project', event.target.value);
@@ -234,35 +237,37 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
       <main id="main" tabIndex={-1}>
         <ErrorBoundary key={pathname} fallback={<Status kind="failed" t={t} retry={() => window.location.reload()} />}>
           <Suspense fallback={<Skeleton label={t('app.web.loading')} />}>
-            {pathname === '/' && (nav.home?.startsWith('/app/')
-              ? <Navigate replace to={nav.home.slice('/app'.length)} />
-              : <ClassicLanding href={nav.home ?? '/console'} />)}
-            {Screen && screen && <Screen t={t} csrf={frame.csrfToken} />}
-            {reviewing && (set
-              ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} />} /></Routes>
-              : <ReviewQueue t={t} csrf={frame.csrfToken} />)}
-            {notices && <Notices t={t} csrf={frame.csrfToken} />}
-            {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} csrf={frame.csrfToken} />} /></Routes>}
-            {children && <Routes>
-              <Route path="/listings/:id/customize" element={<ListingCustomize key={children} t={t} csrf={frame.csrfToken} />} />
-              <Route path="/listings/:id/add-children" element={<ListingChildren key={children} t={t} csrf={frame.csrfToken} />} />
-              <Route path="/listings/:id/history" element={<ListingHistory key={children} t={t} csrf={frame.csrfToken} />} />
-              <Route path="/listings/:id/images" element={<ListingImages key={children} t={t} csrf={frame.csrfToken} />} />
-            </Routes>}
-            {making && <Routes>
-              <Route path="/listings/new" element={<ListingCreate t={t} csrf={frame.csrfToken} />} />
-              <Route path="/listings/clone" element={<ListingClone t={t} csrf={frame.csrfToken} />} />
-            </Routes>}
-            {fixing && <Routes>
-              <Route path="/listings/bulk-fix" element={<BulkFixChoose t={t} csrf={frame.csrfToken} />} />
-              <Route path="/listings/bulk-fix/impact" element={<BulkFixImpact t={t} />} />
-              <Route path="/listings/bulk-fix/preview/:token" element={<BulkFixPreview key={pathname} t={t} csrf={frame.csrfToken} />} />
-              <Route path="/listings/bulk-fix/runs" element={<BulkFixRuns t={t} />} />
-              <Route path="/listings/bulk-fix/runs/:id" element={<BulkFixRun key={pathname} t={t} csrf={frame.csrfToken} />} />
-            </Routes>}
-            {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
-            {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
-            {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
+            {restricted ? <Status kind="forbidden" t={t} /> : <>
+              {pathname === '/' && (nav.home?.startsWith('/app/')
+                ? <Navigate replace to={nav.home.slice('/app'.length)} />
+                : <ClassicLanding href={nav.home ?? '/console'} />)}
+              {Screen && screen && <Screen t={t} csrf={frame.csrfToken} />}
+              {reviewing && (set
+                ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />} /></Routes>
+                : <ReviewQueue t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />)}
+              {notices && <Notices t={t} csrf={frame.csrfToken} />}
+              {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} csrf={frame.csrfToken} />} /></Routes>}
+              {children && <Routes>
+                <Route path="/listings/:id/customize" element={<ListingCustomize key={children} t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/:id/add-children" element={<ListingChildren key={children} t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/:id/history" element={<ListingHistory key={children} t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/:id/images" element={<ListingImages key={children} t={t} csrf={frame.csrfToken} />} />
+              </Routes>}
+              {making && <Routes>
+                <Route path="/listings/new" element={<ListingCreate t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/clone" element={<ListingClone t={t} csrf={frame.csrfToken} />} />
+              </Routes>}
+              {fixing && <Routes>
+                <Route path="/listings/bulk-fix" element={<BulkFixChoose t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/bulk-fix/impact" element={<BulkFixImpact t={t} />} />
+                <Route path="/listings/bulk-fix/preview/:token" element={<BulkFixPreview key={pathname} t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/bulk-fix/runs" element={<BulkFixRuns t={t} />} />
+                <Route path="/listings/bulk-fix/runs/:id" element={<BulkFixRun key={pathname} t={t} csrf={frame.csrfToken} />} />
+              </Routes>}
+              {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
+              {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
+              {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
+            </>}
           </Suspense>
         </ErrorBoundary>
       </main>

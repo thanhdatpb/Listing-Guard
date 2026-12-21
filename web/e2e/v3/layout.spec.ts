@@ -43,7 +43,8 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string, pe
     }
   });
   await page.route('**/app-api/**', async route => {
-    const path = new URL(route.request().url()).pathname.replace('/app-api', '');
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/app-api', '');
     const post = route.request().method() === 'POST';
     const data = (value: unknown) => route.fulfill({ json: { data: value, meta: {} } });
     if (path === '/nav') return route.fulfill({ json: fixtures.frame(role, locale) });
@@ -56,6 +57,16 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string, pe
     if (path.startsWith('/check/keywords/k/phrase/')) return data(fixtures.keywordDetail);
     if (path === '/listings/jrs/images') return data(fixtures.listingImages);
     if (path.endsWith('/file')) return route.fulfill({ body: picture, contentType: 'image/svg+xml' });
+    if (path === '/trademark/report' && role === 'trademark-reviewer') return data({ asked: 1, refused: 0 });
+    if (path === '/trademark' && role === 'trademark-reviewer') {
+      const project = url.searchParams.get('project');
+      if (project && project !== 'all' && !fixtures.trademarkProjects.some(assigned => assigned.id === project)) {
+        return route.fulfill({ status: 404, json: {} });
+      }
+      const query = url.searchParams.get('q')?.toLowerCase();
+      return data({ ...fixtures.trademark, can: { lead: false, toggleEmail: false },
+        marks: fixtures.trademark.marks.filter(mark => !query || mark.label.toLowerCase().includes(query)).map(mark => ({ ...mark, fix: null })) });
+    }
     if (path === '/trademark') return data(fixtures.trademark);
     if (path === '/check/keywords') return data(post ? fixtures.keywordResult : fixtures.keywordContext);
     if (path === '/check/history') return data(fixtures.checkHistory);
@@ -291,3 +302,33 @@ for (const locale of ['vi', 'en'] as const) {
     });
   });
 }
+
+test('trademark investigator sees assigned projects, searches alerts and reports with a reason', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await serve(page, 'trademark-reviewer', 'vi', baseURL!);
+  await page.goto('/app/');
+  await expect(page).toHaveURL(/\/app\/trademark$/);
+  const nav = page.getByRole('navigation', { name: (await messages('vi'))['app.web.navigation'] });
+  await expect(nav.getByRole('link')).toHaveCount(4);
+  await expect(nav.getByRole('link', { name: 'Xuất file' })).toHaveCount(0);
+  const projects = page.getByRole('combobox', { name: 'Dự án được giao' });
+  await expect(projects.getByRole('option')).toHaveCount(3);
+  await expect(projects.getByRole('option', { name: 'Project Alpha' })).toHaveCount(1);
+  await expect(projects.getByRole('option', { name: 'Project Gamma' })).toHaveCount(1);
+  const search = page.getByRole('searchbox', { name: 'Tìm cảnh báo nhãn hiệu' });
+  await search.fill('SUNVALE');
+  await search.press('Enter');
+  await expect(page.getByRole('button', { name: 'SUNVALE', exact: true })).toBeVisible();
+  await expect(page.getByText('KICKOFF KINGS', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: (await messages('vi'))['app.trademark.report'], exact: true }).click();
+  await page.getByRole('textbox', { name: (await messages('vi'))['app.trademark.report.reason'] }).fill('Đối chiếu ảnh và ngữ cảnh design');
+  const sent = page.waitForRequest(request => request.url().endsWith('/app-api/trademark/report'));
+  await page.getByRole('button', { name: (await messages('vi'))['app.trademark.report.send'], exact: true }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ reason: 'Đối chiếu ảnh và ngữ cảnh design' });
+  const shots = process.env.LG_V3_SHOTS_DIR;
+  if (shots) await page.screenshot({ path: shots + '/trademark-reviewer-vi.png', fullPage: true, animations: 'disabled' });
+  await page.goto('/app/trademark?project=b0000000-0000-4000-8000-000000000002');
+  await expect(page.getByText((await messages('vi'))['app.trademark.forbidden'])).toBeVisible();
+  await page.goto('/app/export');
+  await expect(page.getByRole('heading', { name: (await messages('vi'))['app.web.forbidden'] })).toBeVisible();
+});

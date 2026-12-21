@@ -41,7 +41,7 @@ type Open =
 
 const cellId = (row: string, column: string | null) => column ? 'cell-' + row + '-' + column : 'row-' + row;
 
-export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: string }) {
+export default function ReviewSetScreen({ t, csrf, investigationOnly = false }: { t: Translate; csrf: string; investigationOnly?: boolean }) {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -139,7 +139,7 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
 
   const waiting = !!set?.round;
   const blocked = (set?.blockedRows.length ?? 0) > 0;
-  const mayApprove = !!set && waiting && !set.own && set.unapproved > 0 && (!blocked || set.canOpenGate) && !view.isFetching && !decide.isPending;
+  const mayApprove = !investigationOnly && !!set && waiting && !set.own && set.unapproved > 0 && (!blocked || set.canOpenGate) && !view.isFetching && !decide.isPending;
   const maySendBack = !!set && waiting && !set.own && !decide.isPending;
   const startApprove = () => {
     if (!mayApprove || !set) return;
@@ -264,7 +264,8 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
 
     <div className="review-bar" role="toolbar" aria-label={t('app.review.actions')} tabIndex={-1} data-actionbar>
       <span>{fill(t('app.review.bar.count'), set.unapproved, set.fresh, set.changed)} · {fill(t('app.review.bar.comments'), set.newComments)}</span>
-      <button type="button" className="primary" data-primary="true" disabled={!mayApprove} onClick={startApprove}>{fill(t('app.review.approve'), set.unapproved)}</button>
+      {!investigationOnly && <button type="button" className="primary" data-primary="true" disabled={!mayApprove} onClick={startApprove}>
+        {fill(t('app.review.approve'), set.unapproved)}</button>}
       <button type="button" className={button} disabled={!maySendBack} onClick={startChanges}>{t('app.review.changes')}</button>
       {set.nextSet
         ? <Link to={'/review/' + set.nextSet}>{t('app.review.next')}</Link>
@@ -289,7 +290,7 @@ export default function ReviewSetScreen({ t, csrf }: { t: Translate; csrf: strin
         <div><dt><kbd>j</kbd></dt><dd>{t('app.review.key.next')}</dd></div>
         <div><dt><kbd>k</kbd></dt><dd>{t('app.review.key.previous')}</dd></div>
         <div><dt><kbd>c</kbd></dt><dd>{t('app.review.key.comment')}</dd></div>
-        <div><dt><kbd>a</kbd></dt><dd>{t('app.review.key.approve')}</dd></div>
+        {!investigationOnly && <div><dt><kbd>a</kbd></dt><dd>{t('app.review.key.approve')}</dd></div>}
         <div><dt><kbd>n</kbd></dt><dd>{t('app.review.key.nextset')}</dd></div>
         <div><dt><kbd>r</kbd></dt><dd>{t('app.review.changes')}</dd></div>
         <div><dt><kbd>/</kbd></dt><dd>{t('app.review.rows.filter')}</dd></div>

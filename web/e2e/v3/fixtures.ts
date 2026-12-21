@@ -3,7 +3,7 @@
  * server would send come from the Vietnamese bundle where the screen reads them as messages. The sentences of a view model are written here in the
  * form the server builds them (messages_vi.properties and the rulesets), not in the words of the sketches, so the pictures show what a person reads.
  */
-export type Role = 'seller' | 'lead' | 'owner';
+export type Role = 'seller' | 'lead' | 'owner' | 'trademark-reviewer';
 
 export const checkHistory = {
   rows: [{ pack: 'listing-rules', id: 'synthetic-run', when: '18/12/2026 10:30', checker: 'Lan', marketplace: 'Amazon', sku: 'SYNTHETIC-001',
@@ -16,8 +16,29 @@ const coded = (code: string, label: string) => ({ code, label });
 const project = 'b0000000-0000-4000-8000-000000000001';
 const link = (code: string, label: string, href: string, counts: number[] = []) => ({ item: coded(code, label), tabs: [{ item: coded(code, label), href }], counts });
 
+export const trademarkProjects = [
+  { id: project, name: 'Project Alpha', code: 'ALPHA', enabled: true, role: coded('REVIEWER', 'Người duyệt') },
+  { id: 'b0000000-0000-4000-8000-000000000003', name: 'Project Gamma', code: 'GAMMA', enabled: true, role: coded('REVIEWER', 'Người duyệt') },
+];
+
 export function frame(role: Role, locale: 'vi' | 'en' = 'vi') {
   const english = locale === 'en';
+  if (role === 'trademark-reviewer') {
+    const roleLabel = english ? 'Trademark reviewer' : 'Rà soát nhãn hiệu';
+    return {
+      csrfToken: 'synthetic',
+      nav: {
+        home: '/app/trademark', project: 'all', locale, clientDisplayName: 'Demo', screens: {}, roleLabel, displayName: 'Minh',
+        groups: [
+          link('TRADEMARK', 'Trademark', '/app/trademark'),
+          link('LISTINGS', english ? 'Listings' : 'Listing', '/app/listings'),
+          link('REVIEW', english ? 'Review' : 'Duyệt', '/app/review'),
+          link('AUDIT', english ? 'Audit history' : 'Lịch sử rà nền', '/app/projects/audit'),
+        ],
+        viewer: { accountId: 'investigator', email: 'minh@example.test', clientRole: coded('TRADEMARK_REVIEWER', roleLabel), projects: trademarkProjects },
+      },
+    };
+  }
   const listings = english ? 'Listings' : 'Listing';
   const roleLabel = role === 'seller' ? (english ? 'Seller' : 'Người bán')
     : role === 'owner' ? (english ? 'Owner' : 'Chủ công ty') : (english ? 'Project lead' : 'Quản lý project');

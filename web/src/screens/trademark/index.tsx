@@ -138,9 +138,23 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
   const client = useQueryClient();
   const project = params.get('project') ?? '';
   const tab = params.get('tab') ?? '';
+  const query = params.get('q') ?? '';
+  const [draft, setDraft] = useState(query);
+  const [recent, setRecent] = useState<Record<string, string[]>>({});
+  const submitSearch = (value: string) => {
+    const term = value.trim();
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (term) next.set('q', term);
+      else next.delete('q');
+      return next;
+    });
+    setDraft(term);
+    if (term) setRecent(current => ({ ...current, [project]: [term, ...(current[project] ?? []).filter(entry => entry !== term)].slice(0, 5) }));
+  };
   const view = useQuery<TrademarkData>({
-    queryKey: ['trademark', project, tab],
-    queryFn: ({ signal }) => request<Envelope<TrademarkData>>('/trademark?' + new URLSearchParams({ project, tab }), { signal }).then(body => body.data),
+    queryKey: ['trademark', project, tab, query],
+    queryFn: ({ signal }) => request<Envelope<TrademarkData>>('/trademark?' + new URLSearchParams({ project, tab, ...(query ? { q: query } : {}) }), { signal }).then(body => body.data),
     retry: false,
   });
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -165,8 +179,8 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
 
   const body = data.empty
     ? <section className="panel panel-pad justify-items-start">
-      <h2>{data.empty.title}</h2><p>{data.empty.detail}</p>
-      {data.empty.action && <a className="primary" data-primary="true" href={data.empty.action.code}>{data.empty.action.label}</a>}
+      <h2>{query ? t('app.trademark.search.empty') : data.empty.title}</h2>{!query && <p>{data.empty.detail}</p>}
+      {!query && data.empty.action && <a className="primary" data-primary="true" href={data.empty.action.code}>{data.empty.action.label}</a>}
     </section>
     : <div className="page">
       {data.marks.map((mark, index) => <MarkGroup key={mark.id} mark={mark} data={data} first={index === 0} t={t} csrf={csrf}
@@ -182,6 +196,17 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
           onChange={event => email.mutate(event.target.checked)} />{t('app.trademark.email')}
       </label>}
     </header>
+    <form className="mark-form" onSubmit={event => { event.preventDefault(); submitSearch(draft); }}>
+      <label className="grid min-w-48 flex-1 gap-1">{t('app.trademark.search')}
+        <input type="search" className={field} maxLength={120} value={draft} onChange={event => setDraft(event.target.value)} />
+      </label>
+      <button type="submit" className={button}>{t('app.trademark.search.submit')}</button>
+      {query && <button type="button" className={button} onClick={() => submitSearch('')}>{t('app.trademark.search.clear')}</button>}
+    </form>
+    {!!recent[project]?.length && <div className="mark-form" aria-label={t('app.trademark.search.recent')}>
+      <span>{t('app.trademark.search.recent')}</span>
+      {recent[project].map(term => <button key={term} type="button" className={button} onClick={() => submitSearch(term)}>{term}</button>)}
+    </div>}
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     <Tabs label={t('app.trademark.tabs')} selected={data.tab} onSelect={next => setParams(current => {
       const changed = new URLSearchParams(current);
