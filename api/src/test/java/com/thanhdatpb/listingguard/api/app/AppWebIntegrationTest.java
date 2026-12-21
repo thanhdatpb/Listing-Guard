@@ -75,7 +75,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
 
     @Test
     void styleGuideRequiresAdminAndDoesNotAddANavEntry() throws Exception {
-        mvc.perform(get("/app/_styleguide")).andExpect(redirectedUrl("/login?next=/app/_styleguide"));
+        mvc.perform(get("/app/_styleguide")).andExpect(redirectedUrl("/?next=%2Fapp%2F_styleguide"));
         mvc.perform(get("/app/_styleguide").with(signedIn(user("seller")))).andExpect(status().isForbidden());
         mvc.perform(get("/app/_styleguide").with(signedIn(user("admin"))))
                 .andExpect(status().isOk()).andExpect(forwardedUrl("/app/index.html"));

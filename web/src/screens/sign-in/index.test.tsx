@@ -6,8 +6,7 @@ import type { SignInView } from '.';
 const view = (overrides: Partial<SignInView>): SignInView => ({
   kind: 'CARD', title: 'Đăng nhập', brand: 'Listing Guard', heading: 'Đăng nhập', lead: null, message: null, error: null, help: null,
   csrf: { name: '_csrf', token: 'synthetic-token' }, access: null, or: null, form: null, sent: null, verify: null, refused: null,
-  projects: null, demo: null, google: false, back: 'Về đăng nhập',
-  intro: { label: 'Giới thiệu', line1: 'Kiểm tra listing', line2: 'trước khi đăng', lead: 'Dẫn', lookup: 'Tra cứu', fix: 'Cần sửa', history: 'Lịch sử' },
+  projects: null, demo: null, google: false, back: 'Về đăng nhập', autoCreate: null,
   foot: { languageLabel: 'Ngôn ngữ', languages: [{ code: 'vi', name: 'Tiếng Việt', href: '/login?lang=vi', current: true }] },
   ...overrides,
 });
@@ -48,10 +47,16 @@ describe('the pages on the way in', () => {
     expect(field.type).toBe('password');
   });
 
-  it('introduces the product beside the card, which keeps the only heading', () => {
-    render(<SignIn view={view({ form: email })} />);
-
-    expect(screen.getByRole('region', { name: 'Giới thiệu' }).textContent).toContain('trước khi đăng');
+  it('shows messages once above Google and auto-create after the primary action', () => {
+    const { container } = render(<SignIn view={view({
+      message: 'Bạn đã đăng xuất.', error: 'Email hoặc mật khẩu không đúng.',
+      access: { href: '/console/', label: 'Tiếp tục với Google' }, google: true,
+      or: 'hoặc', form: email, autoCreate: 'Lần đầu sử dụng? Chọn Tiếp tục với Google',
+    })} />);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(container.querySelector('.signin-message')!.compareDocumentPosition(screen.getByRole('link', { name: 'Tiếp tục với Google' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Đăng nhập' }).compareDocumentPosition(container.querySelector('.signin-auto-create')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
   });
 

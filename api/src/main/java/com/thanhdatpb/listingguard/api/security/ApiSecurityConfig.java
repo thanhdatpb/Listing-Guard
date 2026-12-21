@@ -156,9 +156,9 @@ public class ApiSecurityConfig {
         AccessDeniedHandler pages = new AccessDeniedHandlerImpl();
         boolean appWeb = web.getIfAvailable() != null;
         // /app-api (ADR-080) is the console's own JSON: the same session and CSRF rules as the pages, answered with problems instead of redirects
-        http.securityMatcher("/login", "/login/**", "/console", "/console/**", "/logout", "/app", "/app/**", "/app-api", "/app-api/**")
+        http.securityMatcher("/", "/login", "/login/**", "/console", "/console/**", "/logout", "/app", "/app/**", "/app-api", "/app-api/**")
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/login", "/login/**", "/app", "/app/**").permitAll()
+                        .requestMatchers("/", "/login", "/login/**", "/app", "/app/**").permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> {
                     if (appWeb) {
@@ -194,7 +194,13 @@ public class ApiSecurityConfig {
                             }
                         }))
                 .logout(logout -> logout.logoutUrl("/logout")
-                        .logoutSuccessUrl(console.cloudflareAccessEnabled() ? "/cdn-cgi/access/logout" : "/login?logout")
+                        // Sign-out ends at the public sign-in page; Access cookie expiry is handled for this host below.
+                        .logoutSuccessHandler((request, response, authentication) -> {
+                            if (console.cloudflareAccessEnabled()) {
+                                response.addHeader("Set-Cookie", "CF_Authorization=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax");
+                            }
+                            response.sendRedirect(request.getContextPath() + "/?logout");
+                        })
                         .invalidateHttpSession(true)
                         .deleteCookies("LISTINGGUARDSESSION"))
                 .headers(headers -> headers.referrerPolicy(referrer -> referrer

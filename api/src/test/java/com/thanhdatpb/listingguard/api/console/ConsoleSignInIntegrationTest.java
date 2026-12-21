@@ -95,9 +95,9 @@ class ConsoleSignInIntegrationTest {
         mvc.perform(post("/login").with(csrf()).param("email", email.toUpperCase(java.util.Locale.ROOT)).param("password", PASSWORD))
                 .andExpect(status().is3xxRedirection());
         assertThat(html(mvc.perform(post("/login").with(csrf()).param("email", email).param("password", "another-password"))
-                .andExpect(status().isOk()).andReturn())).contains("The email or password is not right.");
+                .andExpect(status().isOk()).andReturn())).contains("Email or password is incorrect.");
         assertThat(html(mvc.perform(post("/login").with(csrf()).param("email", unknown("nobody")).param("password", PASSWORD))
-                .andExpect(status().isOk()).andReturn())).contains("The email or password is not right.");
+                .andExpect(status().isOk()).andReturn())).contains("Email or password is incorrect.");
     }
 
     @Test
@@ -186,11 +186,11 @@ class ConsoleSignInIntegrationTest {
     void signingInComesBackToThePageThatWasAskedFor() throws Exception {
         MvcResult asked = mvc.perform(get("/console/report?days=7").header(HttpHeaders.ACCEPT, "text/html"))
                 .andExpect(status().is3xxRedirection()).andReturn();
-        assertThat(asked.getResponse().getRedirectedUrl()).isEqualTo("/login?next=%2Fconsole%2Freport%3Fdays%3D7");
+        assertThat(asked.getResponse().getRedirectedUrl()).isEqualTo("/?next=%2Fconsole%2Freport%3Fdays%3D7");
 
         assertThat(signInFrom("/console/report?days=7")).isEqualTo("/console/report?days=7");
         assertThat(signInFrom("/app/work")).isEqualTo("/app/work");
-        assertThat(signInFrom(null)).isEqualTo("/console");
+        assertThat(signInFrom(null)).isEqualTo("/");
     }
 
     @Test
@@ -198,7 +198,7 @@ class ConsoleSignInIntegrationTest {
         for (String next : List.of("//evil.example", "https://evil.example/console", "javascript:alert(1)", "/\\evil.example",
                 "/console/../../x", "/console/%2F%2Fevil.example")) {
             jdbc.update("DELETE FROM console_login_rate_limit");
-            assertThat(signInFrom(next)).as(next).isEqualTo("/console");
+            assertThat(signInFrom(next)).as(next).isEqualTo("/");
         }
     }
 
@@ -212,8 +212,8 @@ class ConsoleSignInIntegrationTest {
         String unusable = html(mvc.perform(get("/login/verify").param("token", "not-a-token")).andReturn());
 
         for (String page : List.of(card, sent, valid, unusable)) {
-            assertThat(count(page, "lg-auth__logo")).isEqualTo(1);
-            assertThat(count(page, "class=\"lg-auth__tile\"")).isEqualTo(1);
+            assertThat(count(page, "class=\"lg-auth__brand\"")).isEqualTo(1);
+            assertThat(count(page, "class=\"lg-auth__icon lg-auth__icon--info\"")).isEqualTo(page.equals(sent) ? 1 : 0);
             assertThat(page).doesNotContain("style=\"").doesNotContain("onclick").doesNotContain("??");
             // light or dark follows the system: the card offers the language, no theme
             assertThat(page).doesNotContain("<select").doesNotContain("console-theme").doesNotContain("theme.js");

@@ -34,17 +34,17 @@ class SignInReturnTest {
     @Test
     void onlyANavigationToAPageOtherThanTheRootIsRemembered() {
         assertThat(SignInReturn.signInAddress(navigation("GET", "/console/workspace/queue", "tier=HIGH")))
-                .isEqualTo("/login?next=%2Fconsole%2Fworkspace%2Fqueue%3Ftier%3DHIGH");
+                .isEqualTo("/?next=%2Fconsole%2Fworkspace%2Fqueue%3Ftier%3DHIGH");
         // the plain root has its own landing by role
-        assertThat(SignInReturn.signInAddress(navigation("GET", "/console", null))).isEqualTo("/login");
-        assertThat(SignInReturn.signInAddress(navigation("GET", "/console/", null))).isEqualTo("/login");
-        assertThat(SignInReturn.signInAddress(navigation("POST", "/console/check", null))).isEqualTo("/login");
+        assertThat(SignInReturn.signInAddress(navigation("GET", "/console", null))).isEqualTo("/");
+        assertThat(SignInReturn.signInAddress(navigation("GET", "/console/", null))).isEqualTo("/");
+        assertThat(SignInReturn.signInAddress(navigation("POST", "/console/check", null))).isEqualTo("/");
         MockHttpServletRequest htmx = navigation("GET", "/console/workspace/queue", null);
         htmx.addHeader("HX-Request", "true");
-        assertThat(SignInReturn.signInAddress(htmx)).isEqualTo("/login");
+        assertThat(SignInReturn.signInAddress(htmx)).isEqualTo("/");
         MockHttpServletRequest script = new MockHttpServletRequest("GET", "/console/workspace/queue");
         script.addHeader("Accept", "application/json");
-        assertThat(SignInReturn.signInAddress(script)).isEqualTo("/login");
+        assertThat(SignInReturn.signInAddress(script)).isEqualTo("/");
     }
 
     @Test

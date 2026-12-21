@@ -62,7 +62,7 @@ test('401 sends the current address to the login page', async () => {
   vi.stubGlobal('window', { location: { pathname: '/app/listings', search: '?project=one', hash: '#main', assign } });
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
   await expect(request('/nav')).rejects.toMatchObject({ status: 401 });
-  expect(assign).toHaveBeenCalledWith('/login?next=%2Fapp%2Flistings%3Fproject%3Done%23main');
+  expect(assign).toHaveBeenCalledWith('/?next=%2Fapp%2Flistings%3Fproject%3Done%23main');
 });
 
 test('unsafe methods carry the masked CSRF token in the agreed header', async () => {

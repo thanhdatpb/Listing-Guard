@@ -8,13 +8,9 @@ import java.util.List;
  */
 record SignInView(Kind kind, String title, String brand, String heading, String lead, String message, String error, String help,
                   Csrf csrf, Link access, String or, Form form, Sent sent, Verify verify, Refused refused, List<Choice> projects,
-                  Foot foot, String demo, Intro intro, boolean google, String back) {
+                  Foot foot, String demo, boolean google, String back, String autoCreate) {
 
     enum Kind { CARD, FORGOT, SENT, VERIFY, EXPIRED, REFUSED, PROJECT }
-
-    /** The column beside the card: what the product does. It is the same on every page. */
-    record Intro(String label, String line1, String line2, String lead, String lookup, String fix, String history) {
-    }
 
     record Csrf(String name, String token) {
     }

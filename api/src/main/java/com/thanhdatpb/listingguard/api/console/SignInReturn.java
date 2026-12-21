@@ -56,7 +56,7 @@ public final class SignInReturn {
 
     /** The address of the sign-in page that brings the person back to the page of {@code request}. */
     public static String signInAddress(HttpServletRequest request) {
-        return requested(request).map(next -> "/login?next=" + URLEncoder.encode(next, StandardCharsets.UTF_8)).orElse("/login");
+        return requested(request).map(next -> "/?next=" + URLEncoder.encode(next, StandardCharsets.UTF_8)).orElse("/");
     }
 
     /** Keeps {@code next} for after the sign-in when it is safe; otherwise what was kept stays. */

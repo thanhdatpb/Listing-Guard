@@ -119,7 +119,7 @@ export class ApiError extends Error {
 }
 
 export function loginAddress(location: Pick<Location, 'pathname' | 'search' | 'hash'>) {
-  return '/login?' + new URLSearchParams({ next: location.pathname + location.search + location.hash });
+  return '/?' + new URLSearchParams({ next: location.pathname + location.search + location.hash });
 }
 
 /** One call to {@code /app-api}: the session and the CSRF token go with it, and a refusal is an {@link ApiError}. */

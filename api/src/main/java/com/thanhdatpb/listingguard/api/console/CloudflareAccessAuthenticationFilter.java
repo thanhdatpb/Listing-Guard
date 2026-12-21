@@ -14,6 +14,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFilter {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CloudflareAccessAuthenticationFilter.class);
+    private static final java.util.concurrent.atomic.AtomicLong LAST_MISSING_ASSERTION_LOG = new java.util.concurrent.atomic.AtomicLong();
     private final CloudflareAccessLoginService login;
     private final ConsoleProperties properties;
     private final boolean appWeb;
@@ -40,6 +42,13 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
         if (properties.cloudflareAccessEnabled() && (consolePage || appPage)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             String assertion = request.getHeader("Cf-Access-Jwt-Assertion");
+            if (path.equals(consolePath + "/") && (assertion == null || assertion.isBlank())) {
+                long now = System.currentTimeMillis();
+                long previous = LAST_MISSING_ASSERTION_LOG.get();
+                if (now - previous >= 60_000 && LAST_MISSING_ASSERTION_LOG.compareAndSet(previous, now)) {
+                    log.info("sign-in: /console/ arrived without an Access assertion; check that the Access application covers /console/*");
+                }
+            }
             var user = login.authenticate(assertion);
             if (user.isPresent()) {
                 var session = request.getSession(true);
@@ -68,16 +77,15 @@ public final class CloudflareAccessAuthenticationFilter extends OncePerRequestFi
                 if (verified.isPresent()) {
                     // somebody Access named, whom the console refuses: the page names them
                     SignInSession.refused(request, verified.get());
-                    response.sendRedirect("/login?access=denied");
+                    response.sendRedirect("/?access=denied");
                 } else if (assertion != null && !assertion.isBlank()) {
                     // an assertion that could not be verified (expired, wrong audience): the card says it could not sign in
                     SignInSession.refused(request, null);
                     SignInSession.unverified(request);
-                    response.sendRedirect("/login?access=denied");
+                    response.sendRedirect("/?access=denied");
                 } else {
                     // no assertion at all is a first arrival, not a failure: the plain card, with no error
-                    SignInSession.refused(request, null);
-                    response.sendRedirect("/login");
+                    response.sendRedirect(request.getContextPath() + "/");
                 }
                 return;
             }
