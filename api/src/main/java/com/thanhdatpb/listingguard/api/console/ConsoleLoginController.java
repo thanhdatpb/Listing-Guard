@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.console;
 
+import com.thanhdatpb.listingguard.api.app.web.AppWebNav;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -10,8 +11,11 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,38 +39,32 @@ public class ConsoleLoginController {
 
     public record EmailForm(@NotBlank @Email @Size(max = 254) String email) { }
 
-    private final org.springframework.beans.factory.ObjectProvider<MagicLinkService> magicLinks;
+    private final ObjectProvider<MagicLinkService> magicLinks;
+    private final ObjectProvider<AppWebNav> web;
     private final ConsoleProperties properties;
     private final ConsoleMessages messages;
     private final SignInFrame frame;
     private final SignInPages pages;
     private final HttpSessionSecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
-    ConsoleLoginController(org.springframework.beans.factory.ObjectProvider<MagicLinkService> magicLinks,
+    ConsoleLoginController(ObjectProvider<MagicLinkService> magicLinks, ObjectProvider<AppWebNav> web,
                            ConsoleProperties properties, ConsoleMessages messages, SignInFrame frame, SignInPages pages) {
         this.magicLinks = magicLinks;
+        this.web = web;
         this.properties = properties;
         this.messages = messages;
         this.frame = frame;
         this.pages = pages;
     }
 
-    /** The app frame of ADR-080: with it on, the sign-in page names the product where it said "console". */
-    private boolean appShell;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    void setAppShell(org.springframework.beans.factory.ObjectProvider<AppNavAdvice> shell) {
-        this.appShell = shell.getIfAvailable() != null;
-    }
-
     @GetMapping("/")
     public String root(Model model, @RequestParam(required = false) String logout,
             @RequestParam(required = false) String access, @RequestParam(required = false) String next,
             HttpServletRequest request, HttpServletResponse response) {
-        org.springframework.security.core.Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.isAuthenticated()
-                && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
-            return "redirect:" + (appShell ? "/app/" : "/console/");
+                && !(authentication instanceof AnonymousAuthenticationToken)) {
+            return "redirect:" + (web.getIfAvailable() != null ? "/app/" : "/console/");
         }
         return login(model, logout, access, next, request, response);
     }

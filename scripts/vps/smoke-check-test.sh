@@ -45,6 +45,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+    def _redirect(self, code, location):
+        self.send_response(code)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+    def _html(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", "5")
+        self.end_headers()
+        self.wfile.write(b"<html")
     def do_GET(self):
         if self.path == "/health":
             if MODE == "bad-health":
@@ -56,27 +67,41 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"packs": []})
             else:
                 self._json(401, {"code": "unauthorized"})
-        elif self.path == "/app/":
-            if MODE == "app-login":
-                self.send_response(302)
-                self.send_header("Location", "/login?access=denied")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-            elif MODE == "app-404":
-                self._json(404, {"code": "not-found"})
-            elif MODE == "app-500":
-                self._json(500, {"code": "server-error"})
-            elif MODE == "app-strange":
-                self.send_response(302)
-                self.send_header("Location", "/elsewhere")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
+        elif self.path == "/":
+            origin = f"http://{self.headers['Host']}"
+            redirects = {
+                "root-signed-in": (302, "/app/"),
+                "root-app-absolute": (303, origin + "/app/?state=fixture-redirect-query"),
+                "root-console": (302, "/console/"),
+                "root-strange": (302, "/elsewhere?next=/app/&state=fixture-redirect-query"),
+                "root-external": (302, "https://example.test/app/"),
+            }
+            if MODE in redirects:
+                self._redirect(*redirects[MODE])
+            elif MODE in ("root-404", "root-500"):
+                self._json(int(MODE[-3:]), {"code": "error"})
             else:
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html")
-                self.send_header("Content-Length", "5")
-                self.end_headers()
-                self.wfile.write(b"<html")
+                self._html()
+        elif self.path == "/app/":
+            origin = f"http://{self.headers['Host']}"
+            redirects = {
+                "app-login": (302, "/login?access=denied"),
+                "app-legacy-login": (302, origin + "/console/login?state=fixture-redirect-query"),
+                "app-root": (302, "/?next=%2Fapp%2F&state=fixture-redirect-query"),
+                "app-root-absolute": (303, origin + "/?next=%2Fapp%2F"),
+                "app-strange": (302, "/elsewhere"),
+                "app-strange-path": (302, "/login/extra"),
+                "app-strange-query": (302, "/elsewhere?next=/login&state=fixture-redirect-query"),
+                "app-external": (302, "https://example.test/login?state=fixture-redirect-query"),
+                "app-external-relative": (302, "//example.test/"),
+                "app-other-port": (302, "http://127.0.0.1:1/login"),
+            }
+            if MODE in redirects:
+                self._redirect(*redirects[MODE])
+            elif MODE in ("app-404", "app-500"):
+                self._json(int(MODE[-3:]), {"code": "error"})
+            else:
+                self._html()
         elif self.path == "/console/":
             self.send_response(302)
             self.send_header("Location", "/login")
@@ -133,6 +158,7 @@ check "exit 0 with a key" test "$(cat "$TMP/with-key.code")" = 0
 check "health passes" grep -q '/health.*ĐẠT' "$TMP/with-key.out"
 check "capabilities without a key passes" grep -q 'không key.*ĐẠT' "$TMP/with-key.out"
 check "capabilities with a key passes" grep -q 'có key.*ĐẠT' "$TMP/with-key.out"
+check "root sign-in page passes without a session" grep -q '^/ .*ĐẠT.*200 (sign-in page)' "$TMP/with-key.out"
 check "app passes" grep -q '/app/.*ĐẠT' "$TMP/with-key.out"
 check "console passes" grep -q '/console/.*ĐẠT' "$TMP/with-key.out"
 check "checks passes with rulesetVersion" grep -q 'POST /api/v1/checks.*ĐẠT.*etsy-2026-12' "$TMP/with-key.out"
@@ -162,28 +188,42 @@ run_smoke "$TMP/with-key.env" bad-health
 check "exit 1 on failing health" test "$(cat "$TMP/bad-health.code")" = 1
 check "health fails" grep -q '/health.*HỎNG' "$TMP/bad-health.out"
 
-# 4. /app/ các trường hợp: 200, 302 về /login?access=denied (ĐẠT); 404, 500, 302 về nơi lạ (HỎNG).
-run_app_case() {   # $1 mode, $2 mã mong đợi, $3 chữ trong chi tiết
-  local mode=$1 want=$2 detail=$3
-  kill $SERVER_PID 2>/dev/null || true
-  FAKE_PORT=$PORT FAKE_MODE="$mode" python3 "$TMP/fake-api.py" > "$TMP/fake-api-app.log" 2>&1 &
+# 4. Sign-in routes must stay on the same origin and match a supported path.
+run_route_case() {
+  local route=$1 mode=$2 want=$3 detail=$4 env_file=${5:-"$TMP/with-key.env"}
+  local label="${mode}-${env_file##*/}" result
+  kill "$SERVER_PID" 2>/dev/null || true
+  FAKE_PORT=$PORT FAKE_MODE="$mode" python3 "$TMP/fake-api.py" > "$TMP/fake-api-route.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 50); do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 0.2; done
-  run_smoke "$TMP/with-key.env" "app-$mode"
-  if [[ $want == 0 ]]; then
-    check "app $mode exit 0" test "$(cat "$TMP/app-$mode.code")" = 0
-    check "app $mode ĐẠT" grep -q "/app/.*ĐẠT" "$TMP/app-$mode.out"
-  else
-    check "app $mode exit 1" test "$(cat "$TMP/app-$mode.code")" = 1
-    check "app $mode HỎNG" grep -q "/app/.*HỎNG" "$TMP/app-$mode.out"
-  fi
-  [[ -n $detail ]] && check "app $mode chi tiết '$detail'" grep -q "$detail" "$TMP/app-$mode.out"
+  run_smoke "$env_file" "$label"
+  check "$mode exit $want" test "$(cat "$TMP/$label.code")" = "$want"
+  if [[ $want == 0 ]]; then result=ĐẠT; else result=HỎNG; fi
+  check "$route $mode $result" grep -q "^$route .*$result.*$detail" "$TMP/$label.out"
+  check "$mode keeps API key and redirect query out of the report" bash -c '! grep -Eq "test-key-123|fixture-redirect-query" "$1"' _ "$TMP/$label.out"
 }
 
-run_app_case ok 0 "200"
-run_app_case app-login 0 "/login?access=denied"
-run_app_case app-404 1 ""
-run_app_case app-500 1 ""
-run_app_case app-strange 1 ""
+run_route_case /app/ ok 0 '200'
+run_route_case /app/ app-login 0 '302.*(/login)'
+run_route_case /app/ app-legacy-login 0 '302.*(/console/login)'
+run_route_case /app/ app-root 0 '302.*(/)'
+run_route_case /app/ app-root-absolute 0 '303.*(/)'
+run_route_case /app/ app-404 1 '404'
+run_route_case /app/ app-500 1 '500'
+for mode in app-strange app-strange-path app-strange-query app-external app-external-relative app-other-port; do
+  run_route_case /app/ "$mode" 1 'đích không hợp lệ'
+done
+
+run_route_case / root-signed-in 0 '302.* /app/'
+run_route_case / root-app-absolute 0 '303.* /app/'
+run_route_case / root-404 1 '404'
+run_route_case / root-500 1 '500'
+run_route_case / root-strange 1 'đích không hợp lệ'
+run_route_case / root-external 1 'đích không hợp lệ'
+run_route_case / root-console 1 'đích không hợp lệ'
+
+sed 's/LISTING_GUARD_APP_WEB_ENABLED=true/LISTING_GUARD_APP_WEB_ENABLED=false/' "$TMP/with-key.env" > "$TMP/app-off.env"
+run_route_case / root-console 0 '302.* /console/' "$TMP/app-off.env"
+check "app probe skipped with APP_WEB off" grep -q '^/app/ .*bỏ qua.*APP_WEB tắt' "$TMP/root-console-app-off.env.out"
 
 echo "smoke-check-test: all checks passed"

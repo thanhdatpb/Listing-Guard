@@ -52,6 +52,7 @@ env_get() {   # $1 key, $2 default: one KEY=value line of the .env, quotes strip
 
 PORT=$(env_get API_PORT 8080)
 BASE=${BASE:-http://127.0.0.1:$PORT}
+BASE=${BASE%/}
 KEY=${LG_SMOKE_API_KEY:-$(env_get LG_SMOKE_API_KEY "")}
 APP_WEB=$(env_get LISTING_GUARD_APP_WEB_ENABLED false)
 
@@ -65,14 +66,28 @@ FAILED=0
 
 http_code() {   # $1 url, $2.. extra curl args: the status, or 000 when curl fails
   local url=$1; shift
-  curl -s -o /dev/null -m "$TIMEOUT" -w '%{http_code}' "$@" "$url" 2>/dev/null || echo 000
+  curl -q -s -o /dev/null -m "$TIMEOUT" -w '%{http_code}' "$@" "$url" 2>/dev/null || echo 000
 }
 http_code_and_loc() {   # $1 url: in "CODE LOCATION" (LOCATION rỗng khi không chuyển hướng)
-  curl -s -o /dev/null -m "$TIMEOUT" -w '%{http_code} %{redirect_url}' "$1" 2>/dev/null || printf '000 '
+  curl -q -s -o /dev/null -m "$TIMEOUT" -w '%{http_code} %{redirect_url}' "$1" 2>/dev/null || printf '000 '
+}
+# curl resolves relative redirects without following them. Compare the complete
+# authority and scheme, ignoring only the default port and hostname casing.
+# Never print Location, which may include a sensitive query string.
+redirect_path() {
+  local url='^(https?)://([^/?#@]+)(/[^?#]*)?(\?[^#]*)?$'
+  local location=$1 scheme authority path base_authority base_path default_port
+  [[ $location =~ $url ]] || return 1
+  scheme=${BASH_REMATCH[1]} authority=${BASH_REMATCH[2],,} path=${BASH_REMATCH[3]:-/}
+  [[ $BASE =~ $url && ${BASH_REMATCH[1]} == "$scheme" ]] || return 1
+  base_authority=${BASH_REMATCH[2],,} base_path=${BASH_REMATCH[3]}
+  if [[ $scheme == http ]]; then default_port=:80; else default_port=:443; fi
+  [[ ${authority%"$default_port"} == "${base_authority%"$default_port"}" && $path == "$base_path/"* ]] || return 1
+  printf '%s' "${path#"$base_path"}"
 }
 http_body() {   # $1 url, $2.. extra curl args: the body, empty when curl fails
   local url=$1; shift
-  curl -s -m "$TIMEOUT" "$@" "$url" 2>/dev/null || true
+  curl -q -s -m "$TIMEOUT" "$@" "$url" 2>/dev/null || true
 }
 
 # ---- 1. /health ----
@@ -103,7 +118,21 @@ else
   fi
 fi
 
-# ---- 3. /app/ ----
+# ---- 3. /: public sign-in page (or the signed-in app) ----
+read -r root_code root_loc < <(http_code_and_loc "$BASE/") || true
+case $root_code in
+  200) pass "/" "200 (sign-in page)" ;;
+  302|303)
+    root_path=$(redirect_path "$root_loc") || root_path=
+    if [[ $root_path == /app/ ]] || [[ $APP_WEB != true && $root_path == /console/ ]]; then
+      pass "/" "$root_code đến $root_path (đã đăng nhập)"
+    else
+      fail "/" "$root_code đến đích không hợp lệ (muốn /app/, hoặc /console/ khi APP_WEB tắt)"
+    fi ;;
+  *) fail "/" "returned $root_code (expected 200 or 302/303 to /app/)" ;;
+esac
+
+# ---- 4. /app/ ----
 if [[ $APP_WEB != true ]]; then
   skip "/app/" "APP_WEB tắt (LISTING_GUARD_APP_WEB_ENABLED=$APP_WEB)"
 else
@@ -111,15 +140,16 @@ else
   case $app_code in
     200) pass "/app/" "200" ;;
     302|303)
-      case $app_loc in
-        *"/login"*|*"/console/login"*) pass "/app/" "$app_code về trang đăng nhập ($app_loc)" ;;
-        *) fail "/app/" "$app_code về $app_loc (không phải trang đăng nhập)" ;;
+      app_path=$(redirect_path "$app_loc") || app_path=
+      case $app_path in
+        /|/login|/console/login) pass "/app/" "$app_code về trang đăng nhập ($app_path)" ;;
+        *) fail "/app/" "$app_code đến đích không hợp lệ (muốn trang đăng nhập cùng origin)" ;;
       esac ;;
     *) fail "/app/" "trả $app_code (muốn 200 hoặc 302/303 về trang đăng nhập)" ;;
   esac
 fi
 
-# ---- 4. /console/ ----
+# ---- 5. /console/ ----
 code=$(http_code "$BASE/console/")
 if [[ $code == 200 || $code == 302 ]]; then
   pass "/console/" "$code (200 đã đăng nhập, 302 về trang đăng nhập)"
@@ -127,7 +157,7 @@ else
   fail "/console/" "trả $code (muốn 200 hoặc 302)"
 fi
 
-# ---- 5. POST /api/v1/checks ----
+# ---- 6. POST /api/v1/checks ----
 # The synthetic listing of ApiExamples.ETSY_REQUEST: a test posts it to the real endpoint,
 # so it cannot drift from what the API accepts.
 read -r -d '' CHECK_BODY <<'EOF' || true
@@ -136,7 +166,7 @@ EOF
 if [[ -z $KEY ]]; then
   skip "POST /api/v1/checks" "không có LG_SMOKE_API_KEY"
 else
-  check_body=$(curl -s -m "$TIMEOUT" -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
+  check_body=$(curl -q -s -m "$TIMEOUT" -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
     -d "$CHECK_BODY" -w '\n%{http_code}' "$BASE/api/v1/checks" 2>/dev/null || true)
   check_code=$(printf '%s' "$check_body" | tail -1)
   check_json=$(printf '%s' "$check_body" | head -n -1)

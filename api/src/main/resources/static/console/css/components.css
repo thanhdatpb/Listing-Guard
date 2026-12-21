@@ -429,8 +429,11 @@
   .lg-auth__card .lg-input { border-color: var(--control-border); }
   .lg-auth__card .lg-input[aria-invalid="true"] { border-color: var(--danger); }
   /* On the way in a person has one thing to press: it is taller than a button of a work page. */
-  .lg-auth__card .lg-btn { min-height: 48px; border-radius: 10px; }
-  .lg-auth__card .lg-input { height: 48px; border-radius: 10px; }
+  .lg-auth__card .lg-btn { min-height: 48px; border-radius: var(--radius-md); }
+  .lg-auth__card .lg-input { height: 48px; border-radius: var(--radius-md); }
+  .lg-auth__card .lg-auth__google-button:not(.lg-btn--primary) {
+    border-color: var(--control-border); background: var(--surface-1); color: var(--ink-soft);
+  }
   @media (max-width: 600px) {
     .lg-auth__card .lg-input { font-size: 16px; }
   }
