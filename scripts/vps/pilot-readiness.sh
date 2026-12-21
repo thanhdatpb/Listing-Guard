@@ -10,12 +10,20 @@ port=$(env_get API_PORT); port=${port:-8080}
 health=$(curl -fsS -m 10 "http://127.0.0.1:$port/health" 2>/dev/null || true)
 if [[ $health == *'"UP"'* ]]; then report PASS '/health is UP'; else report FAIL '/health is not UP'; fi
 version=$(env_get TRADEMARK_CATALOG_VERSION)
-if [[ -z $version || $version == demo-* || $version == REPLACE* ]]; then
+follow=$(env_get TRADEMARK_FOLLOW_ACTIVATION)
+if [[ ${follow:-false} == true && -n $version ]]; then
+  report FAIL 'Choose a pinned catalog or follow activation'
+elif [[ ${follow:-false} != true && ( -z $version || $version == demo-* || $version == REPLACE* ) ]]; then
   report FAIL 'Pinned trademark catalog is missing or demo'
-elif command -v docker >/dev/null && docker compose --env-file "$ENV_FILE" -f "$ROOT/docker-compose.prod.yml" --profile prod exec -T postgres \
-    sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 -v version="$1" -c "SELECT 1 FROM trademark_catalog_version WHERE version = :'\''version'\'' LIMIT 1"' sh "$version" 2>/dev/null | grep -qx 1; then
-  report PASS 'Pinned trademark catalog exists'
-else report FAIL 'Pinned trademark catalog not found (or database unavailable)'; fi
+else
+  catalog_status=0
+  bash "$ROOT/scripts/vps/trademark-readiness.sh" --compose --env-file "$ENV_FILE" --json >/dev/null || catalog_status=$?
+  case $catalog_status in
+    0) report PASS 'Trademark catalog inventory and runtime verified' ;;
+    2) report WARN 'Catalog inventory found; verify the serving runtime using trademark-readiness.sh' ;;
+    *) report FAIL 'Trademark catalog unavailable or inventory check failed' ;;
+  esac
+fi
 mapfile -t dumps < <(find "$ROOT/backups" -maxdepth 1 -name 'listing-guard-*.dump' -type f 2>/dev/null | sort -r)
 if (( ${#dumps[@]} )) && (( $(date +%s) - $(stat -c %Y "${dumps[0]}") < 93600 )); then
   report PASS 'Local dump is under 26 h old'
@@ -37,4 +45,19 @@ if [[ -n $ram ]]; then report PASS "Free RAM ${ram} MiB"; else report WARN 'Free
 for key in LISTING_GUARD_CONSOLE_ENABLED LISTING_GUARD_APP_NAV_ENABLED LISTING_GUARD_APP_WEB_ENABLED LISTING_GUARD_WORKSPACE_ENABLED LISTING_GUARD_WORKSPACE_AUDIT_ENABLED LISTING_GUARD_CONSOLE_PILOT; do
   if [[ $(env_get "$key") == true ]]; then report PASS "$key=true"; else report FAIL "$key must be true"; fi
 done
+if [[ $(env_get LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED) == true && $(env_get LISTING_GUARD_WORKSPACE_ALERTS_MODE) == project &&
+      $(env_get LISTING_GUARD_CONSOLE_ENABLED) == true && $(env_get LISTING_GUARD_WORKSPACE_ENABLED) == true &&
+      $(env_get LISTING_GUARD_WORKSPACE_AUDIT_ENABLED) == true ]]; then
+  report PASS 'Project alert recording configured'
+else report WARN 'Project alert recording not configured'; fi
+auto_start=$(env_get LISTING_GUARD_WORKSPACE_AUDIT_AUTO_START)
+if [[ $(env_get LISTING_GUARD_WORKSPACE_AUDIT_ENABLED) == true && ${auto_start:-true} == true ]]; then
+  report PASS 'Background audit worker configured; confirm it in Settings'
+else report FAIL 'Background audit worker disabled'; fi
+if [[ $(env_get LISTING_GUARD_WORKSPACE_ALERTS_EMAIL_ENABLED) == true ]]; then
+  report WARN 'Optional email enabled; delivery has not been tested'
+else report PASS 'Optional email delivery disabled'; fi
+if [[ $(env_get LISTING_GUARD_WORKSPACE_ASSETS_ENABLED) == true && -n $(env_get LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then
+  report WARN 'Optional OCR configured; verify sidecar health separately'
+else report PASS 'Optional OCR not configured'; fi
 exit "$failed"

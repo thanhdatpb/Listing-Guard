@@ -29,6 +29,8 @@ SETTINGS = {
     "WORKSPACE_ALERTS_MODE": "legacy",
     "WORKSPACE_ALERTS_INCLUDE_PENDING": "false",
     "WORKSPACE_ALERTS_EMAIL_ENABLED": "false",
+    "WORKSPACE_ASSETS_ENABLED": "false",
+    "AI_SIDECAR_BASE_URL": "",
     "WORKSPACE_BLOCK_ON_ERROR": "true",
 }
 DEEP_FIELDS = (
@@ -89,7 +91,9 @@ def run(args):
     if args.compose:
         # Read only known variables from the running API. Never request the whole environment.
         names = [PREFIX + key for key in SETTINGS]
-        command = 'for key do printenv "$key" || printf "\\n"; done'
+        command = ('for key do if [ "$key" = LISTING_GUARD_AI_SIDECAR_BASE_URL ]; then '
+                   'if [ -n "${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}" ]; then printf "configured\\n"; else printf "\\n"; fi; '
+                   'else printenv "$key" || printf "\\n"; fi; done')
         try:
             result = subprocess.run(compose + ["exec", "-T", "api", "sh", "-c", command, "sh", *names],
                                     capture_output=True, encoding="utf-8", errors="replace", timeout=15, check=True)
@@ -126,6 +130,7 @@ def run(args):
         "WORKSPACE_AUDIT_ENABLED", "WORKSPACE_AUDIT_AUTO_START",
         "WORKSPACE_PROJECTS_ENABLED", "WORKSPACE_ALERTS_INCLUDE_PENDING", "WORKSPACE_ALERTS_EMAIL_ENABLED",
         "WORKSPACE_BLOCK_ON_ERROR",
+        "WORKSPACE_ASSETS_ENABLED",
         "TRADEMARK_SCORER_ENABLED",
     ):
         report[key.lower()] = enum_setting(config[key].lower(), ("true", "false"))
@@ -147,7 +152,14 @@ def run(args):
     else:
         project_alerts = audit_enabled and projects and alerts == "project"
     report["workspace_audit_condition"] = audit_enabled
+    report["background_worker_configured"] = flag_condition(
+        "console_enabled", "workspace_enabled", "workspace_audit_enabled", "workspace_audit_auto_start")
     report["project_alerts_condition"] = project_alerts
+    report["email_delivery_configured"] = flag_condition("workspace_alerts_email_enabled")
+    report["email_delivery_readiness"] = UNKNOWN
+    report["ocr_configured"] = (UNKNOWN if report["workspace_assets_enabled"] == UNKNOWN else
+                                report["workspace_assets_enabled"] == "true" and bool(config["AI_SIDECAR_BASE_URL"].strip()))
+    report["ocr_readiness"] = UNKNOWN
     app_nav = flag_condition("app_nav_enabled")
     console_mode = report["console_mode"]
     report["project_alert_api_condition"] = (UNKNOWN if UNKNOWN in (app_nav, project_alerts, console_mode)
