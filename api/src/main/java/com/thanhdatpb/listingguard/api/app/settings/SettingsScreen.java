@@ -71,10 +71,11 @@ public class SettingsScreen {
     private final ObjectProvider<ReviewTransitions> review;
     private final ObjectProvider<DashboardReader> boards;
     private final ObjectProvider<SkuPatterns> skuPatterns;
+    private final SettingsCatalogOperations catalogOperations;
 
     SettingsScreen(ScreenAccess screens, ProjectAccess rules, ProjectService projects, ProjectStore store, WorkspaceAccounts accounts, ConsoleAccountRoles roles,
                    ConsoleMessages messages, Environment environment, ObjectProvider<ReviewTransitions> review, ObjectProvider<DashboardReader> boards,
-                   ObjectProvider<SkuPatterns> skuPatterns) {
+                   ObjectProvider<SkuPatterns> skuPatterns, SettingsCatalogOperations catalogOperations) {
         this.screens = screens;
         this.rules = rules;
         this.projects = projects;
@@ -86,6 +87,7 @@ public class SettingsScreen {
         this.review = review;
         this.boards = boards;
         this.skuPatterns = skuPatterns;
+        this.catalogOperations = catalogOperations;
     }
 
     // ------------------------------------------------------------------ the pages
@@ -98,7 +100,8 @@ public class SettingsScreen {
         Actor actor = viewer.actor();
         Map<UUID, ProjectStore.Summary> summaries = store.summaries(actor.clientId());
         List<List<Cell>> rows = new ArrayList<>();
-        for (Project project : rules.visibleProjects(actor)) {
+        List<Project> visibleProjects = rules.visibleProjects(actor);
+        for (Project project : visibleProjects) {
             ProjectStore.Summary summary = summaries.getOrDefault(project.id(), new ProjectStore.Summary(0, 0, 0));
             rows.add(List.of(Cell.link(project.name(), PROJECTS + "?id=" + project.id()), Cell.text(project.code()), status(project.enabled()),
                     Cell.number(String.valueOf(summary.accounts())), Cell.number(String.valueOf(summary.brands()), PROJECTS + "/brands?project=" + project.id()),
@@ -112,9 +115,13 @@ public class SettingsScreen {
                 List.of(Field.text("name", messages.get("project.name"), "", null, ProjectStore.NAME_MAX, true),
                         Field.text("code", messages.get("project.code"), "", messages.get("project.code.hint"), ProjectStore.CODE_MAX, false),
                         Field.text("description", messages.get("project.description"), "", null, ProjectStore.DESCRIPTION_MAX, false)));
+        List<Block> blocks = new ArrayList<>(List.of(Block.of("projects", messages.get("project.heading"), null).tables(List.of(table)),
+                Block.of("create", messages.get("project.create"), null).forms(List.of(create))));
+        if (actor.admin() || actor.role() == com.thanhdatpb.listingguard.api.console.ConsoleRole.OWNER) {
+            blocks.add(catalogOperations.block(actor.clientId(), visibleProjects.stream().map(Project::id).toList(), screens.open(viewer, ScreenId.AUDIT)));
+        }
         return Optional.of(new Page(messages.get("project.heading"), messages.get("project.intro"), tabs(viewer, ScreenId.PROJECTS), null, List.of(), List.of(),
-                List.of(Block.of("projects", messages.get("project.heading"), null).tables(List.of(table)),
-                        Block.of("create", messages.get("project.create"), null).forms(List.of(create)))));
+                blocks));
     }
 
     /** One project: its record, switching it off and its settings. Empty: the page is closed to this person or the project is not theirs to see. */

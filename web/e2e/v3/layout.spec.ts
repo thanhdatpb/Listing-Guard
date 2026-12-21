@@ -61,6 +61,7 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string, pe
     if (path === '/check/history') return data(fixtures.checkHistory);
     if (path === '/review') return data(fixtures.reviewQueue);
     if (path === '/settings/accounts') return data(fixtures.settingsAccounts);
+    if (path === '/settings/projects' && role === 'owner') return data(fixtures.settingsProjects(locale));
     return route.fulfill({ status: 404, json: {} });
   });
 }
@@ -106,6 +107,11 @@ const screens: Screen[] = [
     await expect(page.getByRole('main').getByText(/TEE-0907/)).toBeVisible();
   } },
   { shot: '13-lead-cai-dat', role: 'lead', path: '/app/projects/accounts', ready: page => expect(page.getByText('Kestrel Lane').first()).toBeVisible() },
+  { shot: '14-catalog-operations', role: 'owner', path: '/app/projects', ready: async (page, locale) => {
+    await expect(page.getByRole('heading', { name: locale === 'vi' ? 'Vận hành catalog nhãn hiệu' : 'Trademark catalog operations' })).toBeVisible();
+    await expect(page.getByText('fixture-a-0123456789ab').first()).toBeVisible();
+    await expect(page.getByText('fixture-b-a0123456789b')).toBeVisible();
+  } },
 ];
 
 const sizes = [{ width: 1440, height: 980 }, { width: 390, height: 844 }];
