@@ -20,8 +20,10 @@ class Heldout2027IntegrityTest {
     @Test
     void frozenFileHash() throws Exception {
         try (InputStream input = getClass().getResourceAsStream(RESOURCE)) {
+            byte[] canonicalBytes = new String(input.readAllBytes(), StandardCharsets.UTF_8)
+                    .replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);
             assertEquals("a49d13bb32103aeb4f7eebd1931251ef2220c8a9aa43215456220042096357f7",
-                    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.readAllBytes())));
+                    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonicalBytes)));
         }
     }
 
