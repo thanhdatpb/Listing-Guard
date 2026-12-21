@@ -103,7 +103,19 @@ else
   fi
 fi
 
-# ---- 3. /app/ ----
+# ---- 3. /: public sign-in page (or the signed-in app) ----
+read -r root_code root_loc < <(http_code_and_loc "$BASE/") || true
+case $root_code in
+  200) pass "/" "200 (sign-in page)" ;;
+  302|303)
+    case $root_loc in
+      "$BASE/app/"|"/app/") pass "/" "$root_code to /app/ (already signed in)" ;;
+      *) fail "/" "$root_code to $root_loc (expected sign-in or /app/)" ;;
+    esac ;;
+  *) fail "/" "returned $root_code (expected 200 or 302/303 to /app/)" ;;
+esac
+
+# ---- 4. /app/ ----
 if [[ $APP_WEB != true ]]; then
   skip "/app/" "APP_WEB tắt (LISTING_GUARD_APP_WEB_ENABLED=$APP_WEB)"
 else
@@ -112,14 +124,14 @@ else
     200) pass "/app/" "200" ;;
     302|303)
       case $app_loc in
-        *"/login"*|*"/console/login"*) pass "/app/" "$app_code về trang đăng nhập ($app_loc)" ;;
+        *"/login"*|*"/console/login"*|"$BASE/"|"$BASE/"\?*|"/"|"/"\?*) pass "/app/" "$app_code về trang đăng nhập ($app_loc)" ;;
         *) fail "/app/" "$app_code về $app_loc (không phải trang đăng nhập)" ;;
       esac ;;
     *) fail "/app/" "trả $app_code (muốn 200 hoặc 302/303 về trang đăng nhập)" ;;
   esac
 fi
 
-# ---- 4. /console/ ----
+# ---- 5. /console/ ----
 code=$(http_code "$BASE/console/")
 if [[ $code == 200 || $code == 302 ]]; then
   pass "/console/" "$code (200 đã đăng nhập, 302 về trang đăng nhập)"
@@ -127,7 +139,7 @@ else
   fail "/console/" "trả $code (muốn 200 hoặc 302)"
 fi
 
-# ---- 5. POST /api/v1/checks ----
+# ---- 6. POST /api/v1/checks ----
 # The synthetic listing of ApiExamples.ETSY_REQUEST: a test posts it to the real endpoint,
 # so it cannot drift from what the API accepts.
 read -r -d '' CHECK_BODY <<'EOF' || true

@@ -56,10 +56,39 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"packs": []})
             else:
                 self._json(401, {"code": "unauthorized"})
+        elif self.path == "/":
+            if MODE == "root-signed-in":
+                self.send_response(302)
+                self.send_header("Location", "/app/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif MODE == "root-404":
+                self._json(404, {"code": "not-found"})
+            elif MODE == "root-strange":
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", "5")
+                self.end_headers()
+                self.wfile.write(b"<html")
         elif self.path == "/app/":
             if MODE == "app-login":
                 self.send_response(302)
                 self.send_header("Location", "/login?access=denied")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif MODE == "app-root":
+                self.send_response(302)
+                self.send_header("Location", "/?next=%2Fapp%2F")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif MODE == "app-root-absolute":
+                self.send_response(303)
+                self.send_header("Location", f"http://{self.headers['Host']}/?next=%2Fapp%2F")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
             elif MODE == "app-404":
@@ -133,6 +162,7 @@ check "exit 0 with a key" test "$(cat "$TMP/with-key.code")" = 0
 check "health passes" grep -q '/health.*ĐẠT' "$TMP/with-key.out"
 check "capabilities without a key passes" grep -q 'không key.*ĐẠT' "$TMP/with-key.out"
 check "capabilities with a key passes" grep -q 'có key.*ĐẠT' "$TMP/with-key.out"
+check "root sign-in page passes without a session" grep -q '^/ .*ĐẠT.*200 (sign-in page)' "$TMP/with-key.out"
 check "app passes" grep -q '/app/.*ĐẠT' "$TMP/with-key.out"
 check "console passes" grep -q '/console/.*ĐẠT' "$TMP/with-key.out"
 check "checks passes with rulesetVersion" grep -q 'POST /api/v1/checks.*ĐẠT.*etsy-2026-12' "$TMP/with-key.out"
@@ -177,13 +207,40 @@ run_app_case() {   # $1 mode, $2 mã mong đợi, $3 chữ trong chi tiết
     check "app $mode exit 1" test "$(cat "$TMP/app-$mode.code")" = 1
     check "app $mode HỎNG" grep -q "/app/.*HỎNG" "$TMP/app-$mode.out"
   fi
-  [[ -n $detail ]] && check "app $mode chi tiết '$detail'" grep -q "$detail" "$TMP/app-$mode.out"
+  if [[ -n $detail ]]; then
+    check "app $mode chi tiết '$detail'" grep -q "$detail" "$TMP/app-$mode.out"
+  fi
 }
 
 run_app_case ok 0 "200"
 run_app_case app-login 0 "/login?access=denied"
+run_app_case app-root 0 "/?next=%2Fapp%2F"
+run_app_case app-root-absolute 0 "/?next=%2Fapp%2F"
 run_app_case app-404 1 ""
 run_app_case app-500 1 ""
 run_app_case app-strange 1 ""
+
+# 5. The public root accepts the sign-in page or an already signed-in redirect to /app/.
+run_root_case() {
+  local mode=$1 want=$2 detail=$3
+  kill "$SERVER_PID" 2>/dev/null || true
+  FAKE_PORT=$PORT FAKE_MODE="$mode" python3 "$TMP/fake-api.py" > "$TMP/fake-api-root.log" 2>&1 &
+  SERVER_PID=$!
+  for _ in $(seq 1 50); do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 0.2; done
+  run_smoke "$TMP/with-key.env" "root-$mode"
+  check "root $mode exit $want" test "$(cat "$TMP/root-$mode.code")" = "$want"
+  if [[ $want == 0 ]]; then
+    check "root $mode ĐẠT" grep -q '^/ .*ĐẠT' "$TMP/root-$mode.out"
+  else
+    check "root $mode HỎNG" grep -q '^/ .*HỎNG' "$TMP/root-$mode.out"
+  fi
+  if [[ -n $detail ]]; then
+    check "root $mode chi tiết '$detail'" grep -q "$detail" "$TMP/root-$mode.out"
+  fi
+}
+
+run_root_case root-signed-in 0 "/app/"
+run_root_case root-404 1 "404"
+run_root_case root-strange 1 "/elsewhere"
 
 echo "smoke-check-test: all checks passed"
