@@ -75,7 +75,8 @@ class AppNavOffIntegrationTest {
         assertThat(app.getResponse().getForwardedUrl()).isEqualTo("/login/app-off");
         MvcResult off = ask(who, "/login/app-off");
         assertThat(off.getResponse().getStatus()).isEqualTo(503);
-        assertThat(off.getResponse().getContentAsString()).contains("The system is paused").doesNotContain("LISTING_GUARD").contains("action=\"/logout\"");
+        assertThat(off.getResponse().getContentAsString()).contains("The system is paused", "action=\"/logout\"", "name=\"_csrf\"")
+                .doesNotContain("LISTING_GUARD");
         // nobody signed in still goes the way of the sign-in
         assertThat(mvc.perform(get("/app")).andReturn().getResponse().getRedirectedUrl()).isEqualTo("/console");
         assertThat(ask(admin(), "/app-api/nav").getResponse().getStatus()).isEqualTo(404);

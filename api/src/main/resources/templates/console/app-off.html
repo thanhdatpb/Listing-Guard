@@ -8,7 +8,7 @@
 </head>
 <body>
 <div th:replace="~{console/layout :: demoBanner}"></div>
-<!-- Signed in while the screens of /app are off: the settings that turn them on, for whoever runs the server, and the way out. -->
+<!-- The app is paused. A signed-in person can still end their session. -->
 <main class="lg-auth">
     <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
@@ -16,7 +16,12 @@
             <span class="lg-auth__icon lg-auth__icon--neutral" aria-hidden="true">Ⅱ</span>
             <h1 class="lg-auth__title" th:text="#{login.appoff.heading}"></h1>
             <p class="lg-auth__lead" th:text="#{login.appoff.lead}"></p>
-            <a class="lg-btn lg-btn--block" th:href="@{/}" th:text="#{login.appoff.retry}"></a>
+            <div class="lg-auth__actions">
+                <a class="lg-btn" th:href="@{/}" th:text="#{login.appoff.retry}"></a>
+                <form method="post" th:action="@{/logout}">
+                    <button type="submit" class="lg-btn" th:text="#{login.refused.signout}"></button>
+                </form>
+            </div>
         </div>
     </div>
 </main>

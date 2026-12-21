@@ -11,7 +11,7 @@ Staff need a direct sign-in page at the bare domain. The `/login` route must rem
 - A signed-out `GET /` renders the sign-in page with HTTP 200. A signed-in request to `/` redirects to `/app/`, or `/console/` when the app shell is off.
 - `/login` remains the password form target and a sign-in alias. Sign-in redirects remember a safe `/app/**` or `/console/**` return path in the session and send the browser to `/`.
 - Cloudflare Access applications cover `/console/*` and `/app/*`. `/` and `/login` stay outside Access. Sign-out ends at `/?logout`; when Access is enabled, the host expires `CF_Authorization` with `Path=/`, `Max-Age=0`, `Secure`, `HttpOnly` and `SameSite=Lax`.
-- The sign-in and recovery pages use one centered 400px column, a top-left brand lockup and the light radial background in `docs/design/signin-v2/login-minimal.html`. React is the primary renderer; Thymeleaf remains the fallback.
+- The sign-in and recovery pages use one centered 400px column, a top-left brand lockup and the shared surface token, which follows the system theme. React is the primary renderer and Thymeleaf remains the fallback. The paused page keeps the CSRF-protected sign-out form.
 - Access and password modes render only their enabled controls. The first-use note appears only when Access auto-create is enabled.
 - A `/console/` request without an Access assertion writes a rate-limited INFO diagnostic without identity or token data.
 
@@ -21,4 +21,4 @@ The public root is now an intentional HTML entry point. Return paths remain sess
 
 ## Verification
 
-Module-scoped API integration tests cover root, return paths and sign-out. Web unit and Playwright tests cover sign-in modes and responsive page states. The Maven reactor is not run for this change.
+Module-scoped API integration tests cover root, return paths and sign-out. Web unit and Playwright tests cover sign-in modes and responsive page states. The fallback stylesheet and locale bundles are checked by the Maven reactor.

@@ -107,10 +107,10 @@ class ConsoleLocaleResolverTest {
 
     @Test
     void theConsolePathsAreTheOnesTheSecurityChainOfTheConsoleNames() {
-        for (String path : new String[] {"/console", "/console/", "/console/check", "/login", "/login/verify"}) {
+        for (String path : new String[] {"/", "/console", "/console/", "/console/check", "/login", "/login/verify", "/app", "/app-api/me"}) {
             assertThat(ConsoleLocaleResolver.isConsolePath(request("GET", path))).as(path).isTrue();
         }
-        for (String path : new String[] {"/", "/api/v1/checks", "/consolex", "/loginx", "/logout"}) {
+        for (String path : new String[] {"/api/v1/checks", "/consolex", "/loginx", "/logout"}) {
             assertThat(ConsoleLocaleResolver.isConsolePath(request("GET", path))).as(path).isFalse();
         }
         MockHttpServletRequest inContext = request("GET", "/app/console/check");

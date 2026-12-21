@@ -14,7 +14,7 @@ import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 /**
  * Picks the language of a console page (ADR-028): a {@code lang} parameter of this request, else the {@code lg_lang} cookie, else
  * the configured default. It is the application's {@code localeResolver}, but it only decides for the console's own paths
- * ({@code /console/**}, {@code /login/**}); every other request goes to the {@link AcceptHeaderLocaleResolver} that the
+ * ({@code /}, {@code /console/**}, {@code /login/**}); every other request goes to the {@link AcceptHeaderLocaleResolver} that the
  * application used before, so the problem details and validation messages of the API do not change language.
  *
  * <p>Only a supported language code counts, anywhere it appears. {@code Accept-Language} is not read for a console page: the
@@ -99,7 +99,7 @@ public final class ConsoleLocaleResolver implements LocaleResolver {
         if (context != null && !context.isEmpty() && path.startsWith(context)) {
             path = path.substring(context.length());
         }
-        return path.equals("/app") || path.startsWith("/app/") || path.equals("/console") || path.startsWith("/console/") || path.equals("/login") || path.startsWith("/login/")
+        return path.equals("/") || path.equals("/app") || path.startsWith("/app/") || path.equals("/console") || path.startsWith("/console/") || path.equals("/login") || path.startsWith("/login/")
                 || path.equals("/app-api") || path.startsWith("/app-api/");
     }
 }

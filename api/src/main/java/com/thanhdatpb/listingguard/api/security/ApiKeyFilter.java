@@ -61,8 +61,8 @@ public final class ApiKeyFilter extends OncePerRequestFilter {
         if (path.startsWith("/brand/")) {
             return true;
         }
-        // /app-api is the console's own JSON: it runs on the console's session, never on a key (ADR-080)
-        if (consoleEnabled && (path.equals("/login") || path.startsWith("/login/")
+        // The public sign-in root and the console's own routes use the console security chain (ADR-080, ADR-110).
+        if (consoleEnabled && (path.equals("/") || path.equals("/login") || path.startsWith("/login/")
                 || path.equals("/console") || path.startsWith("/console/") || path.equals("/logout")
                 || path.equals("/app-api") || path.startsWith("/app-api/"))) {
             return true;

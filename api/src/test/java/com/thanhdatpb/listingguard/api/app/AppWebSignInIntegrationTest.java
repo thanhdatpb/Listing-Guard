@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.app;
 
+import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -18,6 +19,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mock.web.MockHttpSession;
@@ -39,26 +42,37 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
         jdbc.update("DELETE FROM console_login_rate_limit");
     }
 
-    @Test
-    void theCardIsTheAppsPageWithItsPolicyAndNoServerMarkup() throws Exception {
-        MvcResult result = mvc.perform(get("/login").param("lang", "vi"))
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/login"})
+    void theCardIsTheAppsPageWithItsPolicyAndNoServerMarkup(String path) throws Exception {
+        MvcResult result = mvc.perform(get(path).param("lang", "vi"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("script-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("img-src 'self'")))
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().stringValues("Set-Cookie", org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("lg_lang=vi"))))
                 .andReturn();
 
         assertThat(page(result)).contains("<html lang=\"vi\">").contains("/app/assets/").doesNotContain("lg-auth");
         JsonNode view = view(result);
         assertThat(view.path("kind").asText()).isEqualTo("CARD");
-        assertThat(view.path("intro").path("line2").asText()).isEqualTo("trước khi đăng");
-        assertThat(view.path("intro").path("lookup").asText()).isEqualTo("Tra cứu nhãn hiệu");
+        assertThat(view.path("heading").asText()).isEqualTo("Chào mừng đến Listing Guard");
+        assertThat(view.path("lead").asText()).isEqualTo("Kiểm tra listing trước khi đăng");
+        assertThat(view.has("intro")).isFalse();
         assertThat(view.path("form").path("action").asText()).isEqualTo("/login");
         assertThat(view.path("form").path("password").path("label").asText()).isEqualTo("Mật khẩu");
         assertThat(view.path("form").path("forgot").path("href").asText()).isEqualTo("/login/forgot");
         assertThat(view.path("csrf").path("name").asText()).isEqualTo("_csrf");
         assertThat(view.path("csrf").path("token").asText()).isNotBlank();
         assertThat(view.path("access").isNull()).isTrue();
+    }
+
+    @Test
+    void aSignedInVisitToRootOpensTheAppAndAnAnonymousVisitCannotReadAppData() throws Exception {
+        mvc.perform(get("/").with(signedIn(user("owner"))))
+                .andExpect(status().isFound()).andExpect(header().string("Location", "/app/"));
+        mvc.perform(get("/app-api/nav")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/capabilities")).andExpect(status().isUnauthorized());
     }
 
     @Test
