@@ -318,6 +318,9 @@ public class UsptoSyncJob {
         if (inputs.blocked() != null) {
             return Outcome.of(RunStatus.BLOCKED, inputs.blocked(), true);
         }
+        if (state.attention != null) {
+            return Outcome.of(RunStatus.BLOCKED, state.attention, true);
+        }
         verifyStored(inputs.all());
 
         UsptoStatusMap statusMap = statusMap();
@@ -335,7 +338,11 @@ public class UsptoSyncJob {
             state.note("These inputs were converted before (run " + earlier.get().id() + "): catalog version " + version
                     + " is reused, nothing is converted.");
         } else {
-            Converted converted = convertAndImport(inputs, digest, statusMap, filters, identity, state);
+            var result = convertAndImport(inputs, digest, statusMap, filters, identity, state);
+            if (result.isEmpty()) {
+                return Outcome.of(RunStatus.BLOCKED, state.attention, true);
+            }
+            Converted converted = result.get();
             versionId = converted.versionId();
             version = converted.version();
             report = converted.report();
@@ -909,7 +916,8 @@ public class UsptoSyncJob {
 
     private String digest(Inputs inputs, UsptoStatusMap statusMap, UsptoConvertFilters filters,
                           NormalizationIdentity identity) {
-        StringBuilder text = new StringBuilder("listing-guard/uspto-sync-input/v1\n");
+        // Earlier successful runs could omit unmapped statuses. Revalidate those inputs under the new import criteria.
+        StringBuilder text = new StringBuilder("listing-guard/uspto-sync-input/v2\n");
         inputs.all().stream().sorted(Comparator.comparing((SyncFile f) -> f.kind().name()).thenComparing(SyncFile::name))
                 .forEach(f -> text.append(f.kind()).append(' ').append(f.name()).append(' ').append(f.sha256()).append('\n'));
         text.append("status_map=").append(statusMap.version()).append(' ').append(statusMap.contentHash()).append('\n');
@@ -928,8 +936,8 @@ public class UsptoSyncJob {
     private record Converted(long versionId, String version, ConversionReport report) {
     }
 
-    private Converted convertAndImport(Inputs inputs, String digest, UsptoStatusMap statusMap, UsptoConvertFilters filters,
-                                       NormalizationIdentity identity, RunState state) throws IOException {
+    private Optional<Converted> convertAndImport(Inputs inputs, String digest, UsptoStatusMap statusMap, UsptoConvertFilters filters,
+                                                 NormalizationIdentity identity, RunState state) throws IOException {
         requireFreeDisk(syncDir(), 0, "converting");
         LocalDate dataDate = inputs.dataDate();
         String label = properties.catalog().labelPrefix() + "-" + dataDate.format(DAY) + "-" + digest.substring(0, 8);
@@ -976,6 +984,9 @@ public class UsptoSyncJob {
                 + report.superseded() + " replaced by a later transaction, " + report.deadRemoved() + " no longer live, "
                 + report.filteredTotal() + " filtered.");
         noteUnmappedStatusCodes(report, state);
+        if (state.attention != null) {
+            return Optional.empty();
+        }
 
         Files.writeString(catalogDir.resolve(CatalogManifest.FILE_NAME), manifest(label, file, report.outputSha256(),
                 dataDate, statusMap, filters), StandardCharsets.UTF_8);
@@ -983,13 +994,13 @@ public class UsptoSyncJob {
         TrademarkCatalogImporter.Result imported = importer.importCatalog(entry, raw, normalizer, identity);
         state.note("Imported catalog version " + imported.catalog().version() + " (" + imported.outcome() + ", "
                 + imported.counts().loaded() + " entries).");
-        return new Converted(imported.catalogVersionId(), imported.catalog().version(), report);
+        return Optional.of(new Converted(imported.catalogVersionId(), imported.catalog().version(), report));
     }
 
     /**
      * A status code the map does not list is never dropped quietly: the records that carry it are not written, so a live
-     * mark whose only record has such a code would be missing from the catalog. The run goes on (the catalog is still the
-     * best one there is) but ends as needing the operator, who adds the codes to a new version of the status map.
+     * mark whose only record has such a code would be missing from the catalog. The report is kept for the operator and
+     * the candidate is held before it reaches the importer.
      */
     private static void noteUnmappedStatusCodes(ConversionReport report, RunState state) {
         Map<String, Long> unmapped = report.unmappedStatusCodes();
@@ -1085,6 +1096,9 @@ public class UsptoSyncJob {
         store.catalogVersionIds().stream().filter(id -> id != thisRun).forEach(made::add);
         Set<Long> keep = new HashSet<>(made.subList(0, Math.min(properties.keepVersions(), made.size())));
         activations.current().map(Activation::catalogVersionId).ifPresent(keep::add);
+        if (trademark.catalogConfigured()) {
+            activations.find(trademark.catalogVersion()).map(CatalogVersion::id).ifPresent(keep::add);
+        }
         keep.addAll(jdbc.queryForList("""
                 SELECT DISTINCT a.catalog_version_id FROM trademark_catalog_activation a
                 WHERE a.catalog_version_id IS NOT NULL
