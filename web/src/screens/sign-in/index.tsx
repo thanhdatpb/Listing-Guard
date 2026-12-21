@@ -45,10 +45,10 @@ export type SignInView = {
     languages: { code: string; name: string; href: string; current: boolean }[];
   };
   demo: string | null;
-  intro: { label: string; line1: string; line2: string; lead: string; lookup: string; fix: string; history: string };
+  autoCreate: string | null;
 };
 
-const icons = { SENT: ['info', Mail], EXPIRED: ['warning', Clock], REFUSED: ['neutral', Lock], PROJECT: ['info', Briefcase] } as const;
+const icons = { FORGOT: ['info', Mail], SENT: ['info', Mail], EXPIRED: ['warning', Clock], REFUSED: ['neutral', Lock], PROJECT: ['info', Briefcase] } as const;
 
 function Post({ action, csrf, children, className }: { action: string; csrf: SignInView['csrf']; children: ReactNode; className?: string }) {
   return (
@@ -142,40 +142,6 @@ function Refused({ refused, csrf }: { refused: NonNullable<SignInView['refused']
   );
 }
 
-function Point({ text, children }: { text: string; children: ReactNode }) {
-  return <li><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false">{children}</svg><span>{text}</span></li>;
-}
-
-/** The column beside the card. The headline is not a heading: the card keeps the only h1. */
-function Intro({ intro, brand }: { intro: SignInView['intro']; brand: string }) {
-  return (
-    <section className="signin-intro" aria-label={intro.label}>
-      <div className="signin-logo">
-        <span className="signin-tile" aria-hidden="true">
-          <svg viewBox="220 230 600 540" focusable="false">
-            <rect className="signin-bar" x="220" y="266" width="560" height="104" rx="52" />
-            <rect className="signin-bar" x="220" y="448" width="330" height="104" rx="52" />
-            <rect className="signin-bar" x="220" y="630" width="450" height="104" rx="52" />
-            <path className="signin-diamond" d="M700 395L805 500L700 605L595 500Z" />
-          </svg>
-        </span>
-        <span className="signin-name">{brand}</span>
-      </div>
-      <div>
-        <p className="signin-headline"><span>{intro.line1}</span> <span>{intro.line2}</span></p>
-        <p className="signin-pitch">{intro.lead}</p>
-      </div>
-      <ul className="signin-points">
-        <Point text={intro.lookup}><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.6-4.6" /></Point>
-        <Point text={intro.fix}>
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" /><path d="M14 3v5h5v3" /><path d="M9 9h2M9 13h5M9 17h2" /><path d="M14.5 18.5l2 2 4-4.5" />
-        </Point>
-        <Point text={intro.history}><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" /><path d="M3 4v4h4" /><path d="M12 8v4.5l3 2" /></Point>
-      </ul>
-    </section>
-  );
-}
-
 /** The pages on the way in: the sign-in card, "check your inbox", the link that was opened, no access, and the first project. */
 export default function SignIn({ view }: { view: SignInView }) {
   const { csrf, form, access, foot } = view;
@@ -183,9 +149,8 @@ export default function SignIn({ view }: { view: SignInView }) {
   return (
     <div className="signin">
       {view.demo && <p className="signin-demo" role="note">{view.demo}</p>}
-      <main>
-        <div className="signin-row">
-          <Intro intro={view.intro} brand={view.brand} />
+      <a className="signin-logo" href="/" aria-label={view.brand}><img src="/brand/logo/symbol.svg" alt="" /><span>{view.brand}</span></a>
+      <main className="signin-main">
           <div className="signin-column">
             <div className="signin-card">
               {Icon && <span className={`signin-icon ${kind}`} aria-hidden="true"><Icon /></span>}
@@ -194,6 +159,14 @@ export default function SignIn({ view }: { view: SignInView }) {
               {view.lead && <p className="signin-lead">{view.lead}</p>}
               {view.message && <p className="signin-message" role="status">{view.message}</p>}
               {view.error && <p className="signin-error" role="alert">{view.error}</p>}
+              {access && (
+                <>
+                  <a className={form ? 'signin-button block signin-google' : 'signin-button main block signin-google'} href={access.href}>
+                    {view.google && <GoogleMark />}{access.label}
+                  </a>
+                </>
+              )}
+              {view.or && <p className="signin-or"><span>{view.or}</span></p>}
               {form && (
                 <Post action={form.action} csrf={csrf}>
                   <label htmlFor="email">{form.label}</label>
@@ -206,12 +179,7 @@ export default function SignIn({ view }: { view: SignInView }) {
                   <button type="submit" className="signin-button main block">{form.submit}</button>
                 </Post>
               )}
-              {view.or && <p className="signin-or"><span>{view.or}</span></p>}
-              {access && (
-                <a className={form ? 'signin-button block' : 'signin-button main block'} href={access.href}>
-                  {view.google && <GoogleMark />}{access.label}
-                </a>
-              )}
+              {view.autoCreate && <p className="signin-note signin-auto-create">{view.autoCreate}</p>}
               {view.verify && (
                 <Post action="/login/verify" csrf={csrf}>
                   <input type="hidden" name="token" value={view.verify.token} />
@@ -234,16 +202,11 @@ export default function SignIn({ view }: { view: SignInView }) {
               )}
               {view.help && <p className="signin-help">{view.help}</p>}
             </div>
-            <div className="signin-foot" role="group" aria-label={foot.languageLabel}>
-              {foot.languages.map(language => (
-                <a key={language.code} href={language.href} lang={language.code} hrefLang={language.code} aria-current={language.current || undefined}>
-                  {language.name}
-                </a>
-              ))}
-            </div>
           </div>
-        </div>
       </main>
+      <div className="signin-foot" role="group" aria-label={foot.languageLabel}>
+        {foot.languages.map(language => <a key={language.code} href={language.href} lang={language.code} hrefLang={language.code} aria-current={language.current || undefined}>{language.name}</a>)}
+      </div>
     </div>
   );
 }

@@ -54,7 +54,7 @@ class AppWebController {
         }
         if ("/_styleguide".equals(path)) {
             if (user == null) {
-                return "redirect:/login?next=/app/_styleguide";
+                return "redirect:/?next=%2Fapp%2F_styleguide";
             }
             if (viewers.getObject().of(user, RequestContextUtils.getLocale(request))
                     .filter(ScreenAccess::appStyleGuide).isEmpty()) {

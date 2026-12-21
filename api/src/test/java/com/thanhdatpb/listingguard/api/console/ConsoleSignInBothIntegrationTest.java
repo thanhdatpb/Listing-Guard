@@ -1,8 +1,10 @@
 package com.thanhdatpb.listingguard.api.console;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -48,12 +50,21 @@ class ConsoleSignInBothIntegrationTest {
     JavaMailSender mailSender;
 
     @Test
-    void thePasswordFormComesFirstAndTheAccessButtonIsTheSecondWay() throws Exception {
+    void rootIsThePublicSignInPageAndLogoutExpiresTheAccessCookie() throws Exception {
+        mvc.perform(post("/logout").with(user("synthetic@example.test")).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/?logout"))
+                .andExpect(header().stringValues("Set-Cookie", org.hamcrest.Matchers.hasItem(containsString(
+                        "CF_Authorization=; Path=/; Max-Age=0;"))));
+    }
+
+    @Test
+    void theGoogleButtonComesFirstAndThePasswordFormIsTheSecondWay() throws Exception {
         String html = html(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn());
 
-        assertThat(html).contains("<a class=\"lg-btn lg-btn--block\" href=\"/console/\">").contains("Sign in with company email")
-                .contains("lg-auth__divider").containsPattern("<button type=\"submit\" class=\"[^\"]*lg-btn--primary");
-        assertThat(html.indexOf("name=\"password\"")).isLessThan(html.indexOf("Sign in with company email"));
+        assertThat(html).contains("href=\"/console/\"", "Sign in with company email", "lg-auth__divider")
+                .containsPattern("<button type=\"submit\" class=\"[^\"]*lg-btn--primary");
+        assertThat(html.indexOf("Sign in with company email")).isLessThan(html.indexOf("name=\"email\""));
     }
 
     @Test
@@ -70,7 +81,7 @@ class ConsoleSignInBothIntegrationTest {
     void arrivingWithNoAssertionShowsTheCardWithNoErrorAndNoRefusal() throws Exception {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(get("/console/report").session(session).header(HttpHeaders.ACCEPT, "text/html"))
-                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/login"));
+                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/"));
 
         String html = html(mvc.perform(get("/login").session(session)).andExpect(status().isOk()).andReturn());
 
@@ -86,7 +97,7 @@ class ConsoleSignInBothIntegrationTest {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(get("/console/report").session(session).header("Cf-Access-Jwt-Assertion", "expired-jwt")
                         .header(HttpHeaders.ACCEPT, "text/html"))
-                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/login?access=denied"));
+                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/?access=denied"));
 
         String html = html(mvc.perform(get("/login").param("access", "denied").session(session))
                 .andExpect(status().isForbidden()).andReturn());
@@ -102,16 +113,16 @@ class ConsoleSignInBothIntegrationTest {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(get("/console/report").session(session).header("Cf-Access-Jwt-Assertion", "outsider-jwt")
                         .header(HttpHeaders.ACCEPT, "text/html"))
-                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/login?access=denied"));
+                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/?access=denied"));
 
         String html = html(mvc.perform(get("/login").param("access", "denied").session(session))
                 .andExpect(status().isForbidden()).andReturn());
 
         assertThat(html).contains("This email is not allowed yet").contains("outsider@outside.example.test")
-                .contains("has not been given permission to use the system").contains("data-copy=\"outsider@outside.example.test\"")
-                .contains("action=\"/logout\"").contains("name=\"_csrf\"").doesNotContain("name=\"email\"");
+                .contains("has not been given permission to use the system").contains("href=\"/logout\"")
+                .doesNotContain("data-copy=").doesNotContain("name=\"email\"");
         mvc.perform(post("/logout").session(session).with(csrf())).andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/cdn-cgi/access/logout"));
+                .andExpect(header().string("Location", "/?logout"));
     }
 
     @Test

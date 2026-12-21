@@ -78,9 +78,9 @@ class ConsoleCloudflareAccessIntegrationTest {
                         .cookie(new jakarta.servlet.http.Cookie(ConsoleLocaleResolver.COOKIE, "vi")))
                 .andExpect(status().isForbidden()).andReturn().getResponse().getContentAsString();
 
-        assertThat(english).contains("Sign in with Google").contains("Sign in").doesNotContain("??");
-        assertThat(vietnamese).contains("Đăng nhập bằng Google").doesNotContain("Sign in with").doesNotContain("??");
-        assertThat(deniedEnglish).contains("Could not sign you in. Select the button to try again.").contains("Sign in with Google");
+        assertThat(english).contains("Continue with Google").contains("Welcome to Listing Guard").doesNotContain("??");
+        assertThat(vietnamese).contains("Tiếp tục với Google").doesNotContain("Continue with").doesNotContain("??");
+        assertThat(deniedEnglish).contains("Could not sign you in. Select the button to try again.").contains("Continue with Google");
         assertThat(deniedVietnamese).contains("Chưa đăng nhập được. Bấm nút để thử lại.");
     }
 }

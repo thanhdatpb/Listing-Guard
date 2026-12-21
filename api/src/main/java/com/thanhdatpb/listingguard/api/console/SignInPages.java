@@ -36,15 +36,17 @@ class SignInPages {
     private final SignInFrame frame;
     private final ConsoleLanguageAdvice languages;
     private final ConsoleModelAdvice model;
+    private final ConsoleProperties properties;
 
     SignInPages(ObjectProvider<AppWebNav> web, ObjectMapper mapper, ConsoleMessages messages, SignInFrame frame,
-                ConsoleLanguageAdvice languages, ConsoleModelAdvice model) {
+                ConsoleLanguageAdvice languages, ConsoleModelAdvice model, ConsoleProperties properties) {
         this.web = web;
         this.mapper = mapper;
         this.messages = messages;
         this.frame = frame;
         this.languages = languages;
         this.model = model;
+        this.properties = properties;
     }
 
     boolean on() {
@@ -54,11 +56,13 @@ class SignInPages {
     String card(HttpServletRequest request, HttpServletResponse response, boolean accessEnabled, boolean passwordEnabled,
                 String accessHref, String message, String error, String typed, String emailError, String passwordError) {
         Page page = new Page(Kind.CARD, "login.title", messages.get("login.heading"));
+        page.lead = messages.get("login.subtitle");
         page.message = message;
         page.error = error;
         if (accessEnabled) {
             page.access = new SignInView.Link(accessHref, messages.get(frame.accessKey("login.access.")));
             page.google = frame.accessKey("").equals("google");
+            page.autoCreate = properties.cloudflareAccessEnabled() && properties.accessAutoCreate();
         }
         if (passwordEnabled) {
             page.or = accessEnabled ? messages.get("login.or") : null;
@@ -98,6 +102,7 @@ class SignInPages {
     String verify(HttpServletRequest request, HttpServletResponse response, String token, String passwordError, String confirmError) {
         Page page = new Page(Kind.VERIFY, "verify.title", messages.get("verify.heading"));
         page.lead = messages.get("verify.valid", MagicLinkService.MIN_PASSWORD_LENGTH);
+        page.help = messages.get("verify.note");
         page.verify = new SignInView.Verify(token, messages.get("verify.submit"),
                 password("password.new.label", passwordError), password("password.confirm.label", confirmError));
         return write(request, response, page);
@@ -151,6 +156,7 @@ class SignInPages {
         private SignInView.Refused refused;
         private List<SignInView.Choice> projects;
         private boolean google;
+        private boolean autoCreate;
 
         private Page(Kind kind, String titleKey, String heading) {
             this.kind = kind;
@@ -170,7 +176,8 @@ class SignInPages {
         var foot = new SignInView.Foot(messages.get("login.language"), options);
         var view = new SignInView(page.kind, page.title, messages.get("brand.name"), page.heading, page.lead, page.message, page.error,
                 page.help, new SignInView.Csrf(csrf.getParameterName(), csrf.getToken()), page.access, page.or, page.form, page.sent,
-                page.verify, page.refused, page.projects, foot, demo, intro(), page.google, messages.get("login.expired.back"));
+                page.verify, page.refused, page.projects, foot, demo, page.google, messages.get("login.expired.back"),
+                page.autoCreate ? messages.get("login.auto-create") : null);
         try {
             String language = HtmlUtils.htmlEscape(LocaleContextHolder.getLocale().getLanguage());
             String html = shell.getContentAsString(StandardCharsets.UTF_8)
@@ -185,12 +192,6 @@ class SignInPages {
             throw new UncheckedIOException(e);
         }
         return null;
-    }
-
-    private SignInView.Intro intro() {
-        return new SignInView.Intro(messages.get("login.intro.label"), messages.get("login.intro.headline.line1"),
-                messages.get("login.intro.headline.line2"), messages.get("login.intro.lead"), messages.get("login.intro.point.lookup"),
-                messages.get("login.intro.point.fix"), messages.get("login.intro.point.history"));
     }
 
     private String json(SignInView view) {

@@ -80,7 +80,7 @@ class ConsoleMagicLinkIntegrationTest {
     void configuredConsoleDoesNotChangeApiKeyAuthentication() throws Exception {
         mvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("<h1 class=\"lg-auth__title\">Sign in</h1>")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<h1 class=\"lg-auth__title\">Welcome to Listing Guard</h1>")));
 
         mvc.perform(get("/api/v1/checks/" + UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
@@ -120,7 +120,7 @@ class ConsoleMagicLinkIntegrationTest {
 
         MvcResult signedIn = mvc.perform(post("/login/verify").session(session).with(csrf()).param("token", token).param("password", PASSWORD).param("confirm", PASSWORD))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/console"))
+                .andExpect(header().string("Location", "/"))
                 .andReturn();
         MockHttpSession authenticatedSession = (MockHttpSession) signedIn.getRequest().getSession(false);
         assertThat(authenticatedSession).isNotNull();
@@ -138,11 +138,11 @@ class ConsoleMagicLinkIntegrationTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("This link has expired or been used")));
         mvc.perform(post("/logout").session(authenticatedSession).with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/login?logout"));
+                .andExpect(header().string("Location", "/?logout"));
         assertThat(authenticatedSession.isInvalid()).isTrue();
         mvc.perform(get("/console"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/login"));
+                .andExpect(header().string("Location", "/"));
     }
 
     @Test
@@ -298,7 +298,7 @@ class ConsoleMagicLinkIntegrationTest {
         MvcResult kept = mvc.perform(get("/console").session(second)).andReturn();
         assertThat(kept.getResponse().getRedirectedUrl()).isEqualTo("/app");
         MvcResult ended = mvc.perform(get("/console").session(first)).andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/login")).andReturn();
+                .andExpect(header().string("Location", "/")).andReturn();
         assertThat(ended.getResponse().getContentAsString()).isEmpty();
         // and the card it lands on carries no error
         assertThat(words(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn())).doesNotContain("Could not sign you in");

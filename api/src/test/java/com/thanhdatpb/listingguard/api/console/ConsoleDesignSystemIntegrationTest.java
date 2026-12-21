@@ -97,9 +97,9 @@ class ConsoleDesignSystemIntegrationTest {
 
         assertThat(html).contains("/brand/tokens.css?v=" + assets.version()).contains("/brand/app.css?v=" + assets.version())
                 .contains("/brand/favicon.ico?v=").contains("rel=\"apple-touch-icon\"").contains("name=\"theme-color\"")
-                .contains("class=\"lg-card lg-card--raised lg-auth__card\"").contains("class=\"lg-auth__intro\"")
-                .contains("<span class=\"lg-auth__name\">Listing Guard</span>").contains("prefers-color-scheme: dark")
-                .contains("<h1 class=\"lg-auth__title\">Sign in</h1>")
+                .contains("class=\"lg-auth__card\"").contains("class=\"lg-auth__brand\"")
+                .contains("href=\"/\"").contains("prefers-color-scheme: dark")
+                .contains("<h1 class=\"lg-auth__title\">Welcome to Listing Guard</h1>")
                 .contains("action=\"/login\"").contains("type=\"email\"").contains("name=\"_csrf\"")
                 .doesNotContain("app-side").doesNotContain("style=\"");
     }
@@ -121,21 +121,19 @@ class ConsoleDesignSystemIntegrationTest {
     }
 
     @Test
-    void thePictureBehindTheSignInPageIsServedWithoutASession() throws Exception {
-        for (var picture : java.util.Map.of("login-bg.webp", "image/webp", "login-bg.jpg", "image/jpeg").entrySet()) {
-            mvc.perform(get("/brand/login/" + picture.getKey())).andExpect(status().isOk())
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                            .contentTypeCompatibleWith(picture.getValue()));
+    void noOldSignInBackgroundPicturesAreServed() throws Exception {
+        for (String picture : new String[] {"login-bg.webp", "login-bg.jpg"}) {
+            assertThat(mvc.perform(get("/brand/login/" + picture)).andReturn().getResponse().getContentAsString())
+                    .doesNotContain("<img", "url(", picture);
         }
     }
 
     @Test
-    void theSignInPageIntroducesTheProductInVietnamese() throws Exception {
+    void theSignInPageUsesTheMinimalVietnameseHeading() throws Exception {
         MvcResult page = mvc.perform(get("/login").param("lang", "vi")).andExpect(status().isOk()).andReturn();
 
-        assertThat(body(page)).contains("aria-label=\"Giới thiệu\"").contains("Kiểm tra listing").contains("trước khi đăng")
-                .contains("Rà soát nhãn hiệu, từ khóa và nội dung sản phẩm trên Amazon US.").contains("Tra cứu nhãn hiệu")
-                .contains("Xem vị trí cần sửa").contains("Theo dõi lịch sử kiểm tra").doesNotContain("??");
+        assertThat(body(page)).contains("aria-label=\"Listing Guard\"").contains("Chào mừng đến Listing Guard")
+                .contains("Kiểm tra listing trước khi đăng").doesNotContain("Giới thiệu").doesNotContain("??");
     }
 
     @Test

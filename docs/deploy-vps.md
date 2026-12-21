@@ -124,6 +124,7 @@ Giao diện 2026-12; nhãn có thể đổi. Chi tiết và lý do của từng 
    **AUD tag** và **team domain** (`https://<team>.cloudflareaccess.com`) vào `.env`, cùng `ALLOWED_EMAILS` trùng với policy.
    Sau đó `docker compose --profile prod up -d --no-deps api`.
    - Khi có giao diện mới dưới `/app/*`, thêm **một app riêng** với path `/app/*` và policy giống hệt.
+   - Nhân viên mở **bare domain** để vào trang đăng nhập. Chỉ gắn Access vào `/console/*` và `/app/*`; `/` và `/login` luôn public để hiện form, nhận link email và đăng xuất.
    - **Không đặt `/login` sau Access:** đó là nơi một danh tính bị từ chối đọc email đang dùng và đăng xuất. Với
      `LISTING_GUARD_CONSOLE_AUTH_MODE=BOTH`, đó còn là trang nhận link qua email.
 5. **Bypass cho health:** app thứ hai, path `health`, policy **Bypass**, Include **Everyone**, để uptime monitor gọi `/health`.

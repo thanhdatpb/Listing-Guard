@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listing Guard · Đăng nhập tối giản (bản 2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand: #1f3fbf; --brand-strong: #17309a; --brand-subtle: #eaeefc; --brand-text: #1a36a8;
+    --ink: #141a33; --ink-soft: #2a2f3d; --ink-muted: #5b5f6e; --ink-faint: #8a8f9c;
+    --line: #dfe3ec; --line-soft: #e8eaf1; --danger: #b3301b; --danger-subtle: #fdecea; --danger-line: #f6c9c1;
+    --warning: #9a5b00; --warning-subtle: #fdf3e2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  /* ---------- one screen ---------- */
+  .page { position: relative; min-height: 100vh; display: flex; flex-direction: column;
+    background: radial-gradient(1100px 620px at 12% -5%, #edf2ff 0%, rgba(237,242,255,0) 62%),
+                radial-gradient(1000px 700px at 92% 105%, #f0ecfb 0%, rgba(240,236,251,0) 60%), #f8f9fc; }
+  .brand { position: absolute; top: 40px; left: 48px; display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
+  .brand svg { width: 36px; height: 36px; flex: none; }
+  .brand span { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .main { width: 400px; max-width: 100%; margin: 0 auto; padding: 22vh 0 120px; }
+  .center { text-align: center; }
+  h1 { margin: 0 -100px; font-size: 36px; line-height: 44px; font-weight: 700; letter-spacing: -0.02em; text-align: center; }
+  .sub { margin: 10px 0 36px; color: var(--ink-muted); font-size: 16px; line-height: 24px; text-align: center; overflow-wrap: anywhere; }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; border-radius: 10px;
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .btn-outline { background: #fff; border: 1px solid var(--line); color: var(--ink-soft); box-shadow: 0 1px 2px rgba(16,24,40,.05); }
+  .btn-primary { background: var(--brand); border: 1px solid var(--brand); color: #fff; box-shadow: 0 1px 2px rgba(31,63,191,.18); }
+  .btn-muted { background: #f1f3f8; border: 1px solid var(--line-soft); color: var(--ink-faint); cursor: default; }
+  .btn svg { width: 20px; height: 20px; }
+  .divider { display: flex; align-items: center; gap: 16px; margin: 24px 0; color: var(--ink-faint); font-size: 14px; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+  .field { margin-bottom: 20px; }
+  .field label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; color: var(--ink-soft); }
+  .input { position: relative; display: flex; align-items: center; height: 48px; padding: 0 14px; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; font-size: 15px; color: var(--ink); }
+  .input.placeholder { color: #9aa0ad; }
+  .input.focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31,63,191,.14); }
+  .input .eye { position: absolute; right: 12px; width: 20px; height: 20px; color: var(--ink-faint); }
+  .hint { margin: 8px 0 0; font-size: 13px; color: var(--ink-muted); }
+  .forgot { display: block; margin: 4px 0 24px; text-align: center; font-size: 14px; font-weight: 600; color: var(--brand-text); text-decoration: none; }
+  .below { margin: 24px 0 0; text-align: center; font-size: 14px; color: var(--ink-muted); }
+  .below a, .back { color: var(--brand-text); font-weight: 600; text-decoration: none; }
+  .back { display: inline-block; margin-top: 24px; font-size: 14px; }
+  .alert { margin: 0 0 24px; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 22px; }
+  .alert-error { background: var(--danger-subtle); border: 1px solid var(--danger-line); color: var(--danger); font-weight: 600; }
+  .alert-info { background: var(--brand-subtle); border: 1px solid #d6ddf8; color: var(--brand-text); }
+  .icon { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; margin: 0 auto 24px; border-radius: 16px;
+    background: var(--brand-subtle); color: var(--brand-text); }
+  .icon svg { width: 28px; height: 28px; }
+  .icon.warn { background: var(--warning-subtle); color: var(--warning); }
+  .icon.neutral { background: #eef0f5; color: var(--ink-muted); }
+  .note { margin: 16px 0 0; text-align: center; font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+  .foot { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; gap: 8px; font-size: 13px; color: var(--ink-faint); }
+  .foot a { color: var(--brand-text); font-weight: 600; text-decoration: none; }
+  .foot a.on { color: var(--ink); }
+
+  /* phone */
+  .phone .brand { top: 24px; left: 20px; gap: 10px; }
+  .phone .brand svg { width: 30px; height: 30px; }
+  .phone .brand span { font-size: 19px; }
+  .phone .main { padding: 120px 20px 96px; }
+  .phone h1 { margin: 0; font-size: 28px; line-height: 36px; }
+  .phone .sub { font-size: 15px; margin-bottom: 28px; }
+
+  /* ---------- board ---------- */
+  .board { background: #eceef3; min-height: 100vh; padding: 48px 56px 80px; }
+  .board header h1 { margin: 0; text-align: left; font-size: 28px; line-height: 36px; }
+  .board header p { margin: 8px 0 0; color: var(--ink-muted); font-size: 15px; max-width: 900px; line-height: 24px; }
+  .board h2 { margin: 48px 0 16px; font-size: 20px; }
+  .flows { display: grid; gap: 12px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px; background: #fff; border: 1px solid var(--line-soft); border-radius: 12px; }
+  .flow b { min-width: 150px; font-size: 14px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: #f3f5fa; border: 1px solid var(--line-soft); font-size: 13px; white-space: nowrap; }
+  .chip.end { background: var(--brand-subtle); border-color: #d6ddf8; color: var(--brand-text); font-weight: 600; }
+  .chip.bad { background: var(--danger-subtle); border-color: var(--danger-line); color: var(--danger); font-weight: 600; }
+  .arrow { color: var(--ink-faint); font-size: 14px; }
+  .or { color: var(--ink-faint); font-size: 12px; font-style: italic; }
+  .grid { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .frame { margin: 0; }
+  .frame figcaption { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+  .frame figcaption span { color: var(--ink-muted); font-weight: 400; }
+  .shot { overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: #fff; box-shadow: 0 8px 24px rgba(16,24,40,.08); }
+  .shot iframe { border: 0; transform-origin: 0 0; display: block; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const LOGO = '<svg viewBox="0 0 1000 1000" aria-hidden="true"><rect width="1000" height="1000" rx="220" fill="#1F3FBF"/><rect x="220" y="266" width="560" height="104" rx="52" fill="#fff"/><rect x="220" y="448" width="330" height="104" rx="52" fill="#fff"/><rect x="220" y="630" width="450" height="104" rx="52" fill="#fff"/><path d="M700 395 L805 500 L700 605 L595 500 Z" fill="#E0412B"/></svg>';
+const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const EYE = '<svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>';
+const KEY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>';
+
+const field = (label, value, opts = {}) => `<div class="field"><label>${label}</label><div class="input ${opts.placeholder ? 'placeholder' : ''} ${opts.focus ? 'focus' : ''}">${value}${opts.eye ? EYE : ''}</div>${opts.hint ? `<p class="hint">${opts.hint}</p>` : ''}</div>`;
+const google = `<a class="btn btn-outline" href="#">${G}Tiếp tục với Google</a>`;
+const loginBody = (alert = '') => `
+  <h1>Chào mừng đến Listing&nbsp;Guard</h1>
+  <p class="sub">Kiểm tra listing trước khi đăng</p>
+  ${alert}
+  ${google}
+  <div class="divider">hoặc</div>
+  ${field('Email', alert.includes('error') ? 'lan.nguyen@congty.com' : 'ten@congty.com', { placeholder: !alert.includes('error') })}
+  ${field('Mật khẩu', alert.includes('error') ? '••••••••••••' : 'Nhập mật khẩu', { placeholder: !alert.includes('error'), eye: true })}
+  <a class="forgot" href="#">Quên mật khẩu?</a>
+  <a class="btn btn-primary" href="#">Đăng nhập</a>
+  <p class="below">Lần đầu sử dụng? Chọn <a href="#">Tiếp tục với Google</a></p>`;
+
+const SCREENS = {
+  'login': { name: 'Đăng nhập', body: () => loginBody() },
+  'login-error': { name: 'Sai email hoặc mật khẩu', body: () => loginBody('<p class="alert alert-error" role="alert">Email hoặc mật khẩu không đúng.</p>') },
+  'signed-out': { name: 'Sau khi đăng xuất', body: () => loginBody('<p class="alert alert-info" role="status">Bạn đã đăng xuất.</p>') },
+  'forgot': { name: 'Quên mật khẩu', body: () => `
+    <div class="icon">${KEY}</div>
+    <h1>Quên mật khẩu?</h1>
+    <p class="sub">Nhập email bạn dùng để đăng nhập. Chúng tôi sẽ gửi link đặt mật khẩu mới.</p>
+    ${field('Email', 'ten@congty.com', { placeholder: true, focus: true })}
+    <a class="btn btn-primary" href="#">Gửi link</a>
+    <div class="center"><a class="back" href="#">← Quay lại đăng nhập</a></div>` },
+  'sent': { name: 'Đã gửi link', body: () => `
+    <div class="icon">${MAIL}</div>
+    <h1>Kiểm tra hộp thư</h1>
+    <p class="sub">Nếu <b>lan.nguyen@congty.com</b> đã có tài khoản, link đặt mật khẩu vừa được gửi tới. Link dùng được một lần trong 15 phút.</p>
+    <span class="btn btn-muted">Gửi lại sau 0:42</span>
+    <div class="center"><a class="back" href="#">← Quay lại đăng nhập</a></div>` },
+  'set-password': { name: 'Đặt mật khẩu mới (mở từ link)', body: () => `
+    <h1>Đặt mật khẩu mới</h1>
+    <p class="sub">Cho tài khoản <b>lan.nguyen@congty.com</b></p>
+    ${field('Mật khẩu mới', '••••••••••••', { eye: true, focus: true, hint: 'Ít nhất 10 ký tự.' })}
+    ${field('Nhập lại mật khẩu', 'Nhập lại mật khẩu mới', { placeholder: true, eye: true })}
+    <a class="btn btn-primary" href="#">Lưu và đăng nhập</a>
+    <p class="note">Các trình duyệt khác đang đăng nhập tài khoản này sẽ được đăng xuất.</p>` },
+  'expired': { name: 'Link hết hạn', body: () => `
+    <div class="icon warn">${CLOCK}</div>
+    <h1>Link đã hết hạn</h1>
+    <p class="sub">Link đặt mật khẩu chỉ dùng được một lần trong 15 phút. Hãy yêu cầu link mới.</p>
+    <a class="btn btn-primary" href="#">Gửi link mới</a>
+    <div class="center"><a class="back" href="#">← Quay lại đăng nhập</a></div>` },
+  'no-access': { name: 'Chưa có quyền (Google)', body: () => `
+    <div class="icon neutral">${LOCK}</div>
+    <h1>Chưa có quyền truy cập</h1>
+    <p class="sub">Email <b>an.tran@gmail.com</b> chưa được cấp quyền vào hệ thống. Hãy nhờ người phụ trách thêm bạn rồi thử lại.</p>
+    <a class="btn btn-outline" href="#">Dùng tài khoản khác</a>` },
+  'paused': { name: 'Hệ thống tạm dừng', body: () => `
+    <div class="icon neutral">${PAUSE}</div>
+    <h1>Hệ thống đang tạm dừng</h1>
+    <p class="sub">Vui lòng thử lại sau ít phút.</p>
+    <a class="btn btn-outline" href="#">Thử lại</a>` },
+};
+
+function screen(id, phone) {
+  const s = SCREENS[id];
+  return `<div class="page ${phone ? 'phone' : ''}">
+    <a class="brand" href="#">${LOGO}<span>Listing Guard</span></a>
+    <main class="main">${s.body()}</main>
+    <div class="foot"><a class="on" href="#">Tiếng Việt</a><span>·</span><a href="#">English</a></div>
+  </div>`;
+}
+
+function board() {
+  const flows = [
+    ['Vào web', ['listingguard.dpdns.org', '→', 'Đã đăng nhập?', '→', ['end', 'Có: trang làm việc'], 'hoặc', ['end', 'Chưa: trang đăng nhập (địa chỉ vẫn là /)']]],
+    ['Google', ['Tiếp tục với Google', '→', 'Chọn tài khoản Google', '→', 'Có quyền?', '→', ['end', 'Có: trang làm việc hoặc trang đang định mở'], 'hoặc', ['bad', 'Chưa: Chưa có quyền truy cập']]],
+    ['Email + mật khẩu', ['Nhập email, mật khẩu', '→', ['end', 'Đúng: trang làm việc'], 'hoặc', ['bad', 'Sai: "Email hoặc mật khẩu không đúng"']]],
+    ['Quên mật khẩu', ['Quên mật khẩu?', '→', 'Gửi link', '→', 'Kiểm tra hộp thư', '→', 'Mở link (15 phút, 1 lần)', '→', 'Đặt mật khẩu mới', '→', ['end', 'Vào trang làm việc, trình duyệt khác bị đăng xuất']]],
+    ['Link cũ', ['Mở link quá hạn hoặc đã dùng', '→', ['bad', 'Link đã hết hạn'], '→', 'Gửi link mới']],
+    ['Mở link sâu', ['/app/listings/… khi chưa đăng nhập', '→', 'Trang đăng nhập', '→', ['end', 'Đăng nhập xong quay lại đúng trang đó']]],
+    ['Đăng xuất', ['Đăng xuất', '→', ['end', 'Trang đăng nhập + "Bạn đã đăng xuất"']]],
+  ];
+  const chips = items => items.map(x => Array.isArray(x) ? `<span class="chip ${x[0]}">${x[1]}</span>`
+    : x === '→' ? '<span class="arrow">→</span>' : x === 'hoặc' ? '<span class="or">hoặc</span>' : `<span class="chip">${x}</span>`).join('');
+  const frame = (id, phone) => {
+    const w = phone ? 390 : 1440, h = phone ? 844 : 900, k = phone ? 0.5 : 0.36;
+    return `<figure class="frame"><figcaption>${SCREENS[id].name} <span>· ${phone ? 'điện thoại 390' : 'máy tính 1440'}</span></figcaption>
+      <div class="shot" style="width:${w * k}px;height:${h * k}px"><iframe src="#s=${id}${phone ? '&phone' : ''}" width="${w}" height="${h}" style="transform:scale(${k})" title="${SCREENS[id].name}"></iframe></div></figure>`;
+  };
+  return `<div class="board"><header><h1>Đăng nhập tối giản · bản 2</h1>
+    <p>Một cột ở giữa, logo góc trái, nền sáng dịu. Google đứng đầu, rồi email + mật khẩu. Vào thẳng tên miền là gặp trang này. Không có nút đăng ký: tài khoản mới có khi người đó đăng nhập Google lần đầu (lúc bật tự tạo) hoặc khi người phụ trách thêm. Không chữ nào nhắc tên dịch vụ bên ngoài hay vai trò nội bộ.</p></header>
+    <h2>Các luồng</h2><div class="flows">${flows.map(f => `<div class="flow"><b>${f[0]}</b>${chips(f[1])}</div>`).join('')}</div>
+    <h2>Các màn</h2><div class="grid">${frame('login')}${frame('login', true)}${frame('login-error')}${frame('signed-out')}${frame('forgot')}${frame('sent')}${frame('set-password')}${frame('expired')}${frame('no-access')}${frame('paused')}</div></div>`;
+}
+
+function render() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const id = h.get('s');
+  document.getElementById('root').innerHTML = id && SCREENS[id] ? screen(id, h.has('phone')) : board();
+}
+addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>

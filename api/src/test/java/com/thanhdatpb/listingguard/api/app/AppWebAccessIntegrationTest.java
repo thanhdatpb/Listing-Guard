@@ -41,7 +41,7 @@ class AppWebAccessIntegrationTest extends AppApiTestBase {
     void disallowedAccessIdentityGoesToDenialPage() throws Exception {
         when(verifier.verifyEmail("other-identity")).thenReturn("outside@outside.test");
         mvc.perform(get("/app").header("Cf-Access-Jwt-Assertion", "other-identity"))
-                .andExpect(redirectedUrl("/login?access=denied"));
+                .andExpect(redirectedUrl("/?access=denied"));
     }
 
     @Test
@@ -50,7 +50,7 @@ class AppWebAccessIntegrationTest extends AppApiTestBase {
         when(verifier.verifyEmail("other-identity")).thenReturn("outside@outside.test");
         var session = new MockHttpSession();
         mvc.perform(get("/app").session(session).header("Cf-Access-Jwt-Assertion", "other-identity"))
-                .andExpect(redirectedUrl("/login?access=denied"));
+                .andExpect(redirectedUrl("/?access=denied"));
         RequestContextHolder.resetRequestAttributes();
         mvc.perform(get("/login").session(session).param("access", "denied"))
                 .andExpect(status().isForbidden())

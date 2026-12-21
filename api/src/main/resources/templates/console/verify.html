@@ -11,10 +11,9 @@
 <!-- What a sign-in link opens (ADR-040, UX-7). The link only shows this page; the POST below signs in, with its CSRF field, as before. A link
      that is used or expired offers a new one, to the address typed in this browser when there is one. -->
 <main class="lg-auth">
-    <div class="lg-auth__row">
-        <section th:replace="~{console/components/auth :: intro}"></section>
-        <div class="lg-auth__column">
-            <div class="lg-card lg-card--raised lg-auth__card">
+    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
+    <div class="lg-auth__column">
+            <div class="lg-auth__card">
                 <th:block th:if="${valid}">
                     <h1 class="lg-auth__title" th:text="#{verify.heading}"></h1>
                     <p class="lg-auth__lead" th:text="#{verify.valid(10)}"></p>
@@ -24,6 +23,7 @@
                         <div th:replace="~{console/components/auth :: password('confirm', #{password.confirm.label}, 'new-password', ${confirmError})}"></div>
                         <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{verify.submit}"></button>
                     </form>
+                    <p class="lg-auth__help" th:text="#{verify.note}"></p>
                 </th:block>
                 <th:block th:unless="${valid}">
                     <span th:replace="~{console/components/auth :: icon('warning', 'clock')}"></span>
@@ -39,8 +39,6 @@
                     <a class="lg-btn lg-btn--primary lg-btn--block" th:unless="${magicEnabled}" th:href="@{/login}" th:text="#{login.expired.back}"></a>
                 </th:block>
             </div>
-            <div th:replace="~{console/components/auth :: foot}"></div>
-        </div>
     </div>
 </main>
 </body>

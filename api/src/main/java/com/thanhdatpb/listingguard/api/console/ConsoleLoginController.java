@@ -59,6 +59,18 @@ public class ConsoleLoginController {
         this.appShell = shell.getIfAvailable() != null;
     }
 
+    @GetMapping("/")
+    public String root(Model model, @RequestParam(required = false) String logout,
+            @RequestParam(required = false) String access, @RequestParam(required = false) String next,
+            HttpServletRequest request, HttpServletResponse response) {
+        org.springframework.security.core.Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+            return "redirect:" + (appShell ? "/app/" : "/console/");
+        }
+        return login(model, logout, access, next, request, response);
+    }
+
     @GetMapping("/login")
     public String login(Model model, @RequestParam(required = false) String logout,
                         @RequestParam(required = false) String access, @RequestParam(required = false) String next,
@@ -81,9 +93,9 @@ public class ConsoleLoginController {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 model.addAttribute("error", messages.get("login.error.noidentity"));
             }
-        } else if (logout != null) {
-            model.addAttribute("message", messages.get(properties.magicLinkEnabled() ? "login.message.signedout"
-                    : appShell ? "app.login.message.signedout.access" : "login.message.signedout.access"));
+        }
+        if (logout != null) {
+            model.addAttribute("message", messages.get("login.message.signedout"));
         }
         model.addAttribute("emailForm", new EmailForm(""));
         return card(model, request, response);
@@ -102,6 +114,7 @@ public class ConsoleLoginController {
         }
         model.addAttribute("accessEnabled", properties.cloudflareAccessEnabled());
         model.addAttribute("passwordEnabled", properties.magicLinkEnabled());
+        model.addAttribute("autoCreate", properties.cloudflareAccessEnabled() && properties.accessAutoCreate());
         model.addAttribute("accessLabel", messages.get(frame.accessKey("login.access.")));
         model.addAttribute("accessGoogle", frame.accessKey("").equals("google"));
         model.addAttribute("accessHref", accessHref);
@@ -242,6 +255,6 @@ public class ConsoleLoginController {
             return null;
         }
         SignInSession.arrived(session);
-        return "redirect:/console";
+        return "redirect:/";
     }
 }
