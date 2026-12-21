@@ -72,9 +72,11 @@ class RealCatalogEvalTest {
         RealCatalogEval.run(env("synthetic-v1"), report);
 
         String text = Files.readString(report, StandardCharsets.UTF_8);
-        assertThat(text).contains("`synthetic-v1` (4 entries)", "| case_type | Recall \"Cần sửa ngay\" old | new |",
+        assertThat(text).contains("`synthetic-v1` (4 entries)", "| case_type | golden n | Fix now recall old | Step5 |",
                 "| famous_mark_direct |", "| lookalike_spelling |", "| **all** |");
-        assertThat(text).contains("/191 (", "REAL_CATALOG_AGGREGATE", "datasetSha256", "confusion")
+        assertThat(text).contains("/191 (", "REAL_CATALOG_AGGREGATE", "datasetSha256", "confusion",
+                        "byProductType", "fixNowPrecision", "fixNowPredictedAsOk", "sha256", "maxEntries",
+                        "384af6d4ed4d554c3a32a3dee9769545eb166792f73e7cc31d81a524ee52bf50")
                 .doesNotContain(READER_PASSWORD, POSTGRES.getJdbcUrl());
         for (String mark : MARKS) {
             assertThat(text.toLowerCase()).doesNotContain(mark.toLowerCase());
@@ -118,6 +120,28 @@ class RealCatalogEvalTest {
     void anEmptyCatalogVersionStopsTheRun(@TempDir Path dir) {
         assertThatThrownBy(() -> RealCatalogEval.run(env("synthetic-empty"), dir.resolve("report.md")))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("no entries");
+    }
+
+    @Test
+    void catalogVersionMustBeExplicit(@TempDir Path dir) {
+        Map<String, String> env = Map.of("LG_EVAL_DB_URL", POSTGRES.getJdbcUrl(), "LG_EVAL_DB_USER", READER,
+                "LG_EVAL_DB_PASSWORD", READER_PASSWORD);
+
+        assertThatThrownBy(() -> RealCatalogEval.run(env, dir.resolve("report.md")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("LG_EVAL_CATALOG_VERSION");
+        assertThat(dir).isEmptyDirectory();
+    }
+
+    @Test
+    void refusesCatalogsAboveTheConfiguredEntryBound(@TempDir Path dir) {
+        Map<String, String> env = new java.util.HashMap<>(env("synthetic-v1"));
+        env.put("LG_EVAL_MAX_ENTRIES", "3");
+
+        assertThatThrownBy(() -> RealCatalogEval.run(env, dir.resolve("report.md")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("above LG_EVAL_MAX_ENTRIES=3");
+        assertThat(dir).isEmptyDirectory();
     }
 
     private static Map<String, String> env(String version) {

@@ -538,18 +538,49 @@ class GoldenHarnessTest {
             List<FairOutcome> v1 = hybridRows(baseV1, heldoutV1, oldScanner, famousMarks, mode);
             List<FairOutcome> v2 = hybridRows(baseV2, heldoutV2, oldScanner, famousMarks, mode);
             Map<String, Object> row = new TreeMap<>();
-            row.put("shared", metrics(shared, false));
-            row.put("holdoutV1", metrics(v1, false));
-            row.put("holdoutV2", metrics(v2, false));
+            row.put("shared", benchmarkMetrics(shared));
+            row.put("holdoutV1", benchmarkMetrics(v1));
+            row.put("holdoutV2", benchmarkMetrics(v2));
             row.put("oldCorrectNewWrong", shared.stream().filter(FairOutcome::regression).count());
+            row.put("oldCorrectNewWrongIds", shared.stream().filter(FairOutcome::regression)
+                    .map(FairOutcome::id).toList());
+            row.put("oldWrongNewCorrect", shared.stream().filter(FairOutcome::improvement).count());
+            row.put("fixNowPredictedAsReview", shared.stream()
+                    .filter(outcome -> NOW.equals(outcome.expected()) && WATCH.equals(outcome.newLevel())).count());
+            row.put("fixNowPredictedAsOk", shared.stream()
+                    .filter(FairOutcome::highRiskMiss).count());
+            row.put("fixNowPredictedAsOkIds", shared.stream().filter(FairOutcome::highRiskMiss)
+                    .map(FairOutcome::id).toList());
             row.put("mustCatchRegressions", must.stream().filter(FairOutcome::regression)
                     .filter(outcome -> !gaps.contains(outcome.id())).map(FairOutcome::id).toList());
+            row.put("mustCatchFailuresOutsideKnownGaps", must.stream()
+                    .filter(outcome -> !gaps.contains(outcome.id()))
+                    .filter(outcome -> !outcome.expected().equals(outcome.newLevel()))
+                    .map(FairOutcome::id).toList());
             row.put("passingKnownGaps", must.stream().filter(outcome -> gaps.contains(outcome.id())
                     && outcome.expected().equals(outcome.newLevel())).map(FairOutcome::id).toList());
             report.put(mode.name(), row);
         }
         Files.writeString(Path.of("target/hybrid-trials.json"),
                 json.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n", StandardCharsets.UTF_8);
+    }
+
+    private Map<String, Object> benchmarkMetrics(List<FairOutcome> rows) {
+        Metrics result = metrics(rows, false);
+        long predictedFixNow = rows.stream().filter(row -> NOW.equals(row.newLevel())).count();
+        long fixNowHits = result.confusion().get(0).get(0);
+        long fixNowTotal = result.confusion().get(0).stream().mapToLong(Long::longValue).sum();
+        Map<String, Object> values = new TreeMap<>();
+        values.put("confusion", result.confusion());
+        values.put("recall", result.recall());
+        values.put("fixNowPrecision", predictedFixNow == 0 ? null : (double) fixNowHits / predictedFixNow);
+        values.put("falsePositiveRate", result.falsePositiveRate());
+        values.put("accuracy", result.accuracy());
+        values.put("sampleSize", rows.size());
+        values.put("fixNowDenominator", fixNowTotal);
+        values.put("okDenominator", result.confusion().get(2).stream().mapToLong(Long::longValue).sum());
+        values.put("unknownOutcomes", rows.stream().filter(row -> "UNKNOWN".equals(row.newLevel())).count());
+        return values;
     }
 
     private List<FairOutcome> hybridRows(List<FairOutcome> base, List<Listing> listings,
@@ -601,7 +632,7 @@ class GoldenHarnessTest {
 
     private static String fingerprint(String resource) {
         try {
-            byte[] bytes = TestRulesets.text(resource).getBytes(StandardCharsets.UTF_8);
+            byte[] bytes = TestRulesets.text(resource).replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);
             return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

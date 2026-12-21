@@ -36,7 +36,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +65,8 @@ public final class RealCatalogEval {
     private static final String WATCH = "Nên xem";
     private static final String OK = "Ổn";
     private static final String UNDETERMINED = "UNKNOWN";
+    private static final int DEFAULT_MAX_ENTRIES = 4_000_000;
+    private static final int STATEMENT_TIMEOUT_MS = 900_000;
     private static final List<String> GOLDEN_SETS = List.of("amazon-us-pod-400.v4.jsonl",
             "amazon-us-pod-300-precision.v4.jsonl", "amazon-us-pod-hard-150.v1.1.jsonl");
     private static final String MUST_CATCH = "must-catch.jsonl";
@@ -73,7 +78,8 @@ public final class RealCatalogEval {
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
             System.err.println("usage: RealCatalogEval <report.md>   (database: LG_EVAL_DB_URL, LG_EVAL_DB_USER, "
-                    + "LG_EVAL_DB_PASSWORD; optional LG_EVAL_CATALOG_VERSION, LG_EVAL_RULESET)");
+                    + "LG_EVAL_DB_PASSWORD; required LG_EVAL_CATALOG_VERSION; optional LG_EVAL_MAX_ENTRIES, "
+                    + "LG_EVAL_RULESET)");
             System.exit(2);
         }
         run(System.getenv(), Path.of(args[0]));
@@ -86,14 +92,23 @@ public final class RealCatalogEval {
         TextNormalizer normalizer = new TextNormalizer(ruleset.normalization());
         try (Connection connection = DriverManager.getConnection(url, required(env, "LG_EVAL_DB_USER"),
                 required(env, "LG_EVAL_DB_PASSWORD"))) {
-            refuseWritableRole(connection);
             connection.setReadOnly(true);
             connection.setAutoCommit(false);
-            CatalogVersion version = catalogVersion(connection, env.get("LG_EVAL_CATALOG_VERSION"));
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            refuseWritableRole(connection);
+            setStatementTimeout(connection);
+            CatalogVersion version = catalogVersion(connection, required(env, "LG_EVAL_CATALOG_VERSION"));
+            int maxEntries = maxEntries(env.get("LG_EVAL_MAX_ENTRIES"));
+            long expectedEntries = countEntries(connection, version.id());
+            if (expectedEntries > maxEntries) {
+                throw new IllegalStateException("catalog version has " + expectedEntries + " entries, above "
+                        + "LG_EVAL_MAX_ENTRIES=" + maxEntries + "; increase the explicit bound only after "
+                        + "checking available memory");
+            }
 
             progress("reading the catalog");
             List<TrademarkRecord> records = new ArrayList<>();
-            FuzzyTrademarkIndex index = readIndex(connection, version.id(), normalizer, records);
+            CatalogSnapshot snapshot = readIndex(connection, version.id(), normalizer, records);
             if (records.isEmpty()) {
                 throw new IllegalStateException("the catalog version has no entries");
             }
@@ -101,7 +116,7 @@ public final class RealCatalogEval {
 
             FamousEntitySnapshot famous = FamousEntitySnapshot.loadClasspath(
                     FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer);
-            Step5Scorer newScorer = new Step5Scorer(new FuzzyIndexMatcher(index, records, normalizer),
+            Step5Scorer newScorer = new Step5Scorer(new FuzzyIndexMatcher(snapshot.index(), records, normalizer),
                     new GoodsRelatedness(), new UsptoStatusCodes(),
                     List.of(new Step5bExtension(normalizer, records, Step5bExtension.AS_OF,
                             KnownEnforcerLookup.EMPTY, famous, SongLyricLookup.EMPTY)),
@@ -110,6 +125,7 @@ public final class RealCatalogEval {
                     new ReadOnlyJdbcCatalog(connection, version.id(), version.name()));
 
             Map<String, Counts> byCase = new TreeMap<>();
+            Map<String, Counts> byProductType = new TreeMap<>();
             Counts total = new Counts();
             Map<HybridPolicy.Mode, Counts> trialTotals = new LinkedHashMap<>();
             for (HybridPolicy.Mode mode : HybridPolicy.Mode.values()) trialTotals.put(mode, new Counts());
@@ -121,7 +137,9 @@ public final class RealCatalogEval {
                     String expected = listing.path("expected_level").asText();
                     String oldLevel = oldLevel(oldScanner, listing);
                     String newLevel = newLevel(newScorer, listing);
+                    String productType = productType(listing);
                     byCase.computeIfAbsent(caseType(listing), ignored -> new Counts()).golden(expected, oldLevel, newLevel);
+                    byProductType.computeIfAbsent(productType, ignored -> new Counts()).golden(expected, oldLevel, newLevel);
                     total.golden(expected, oldLevel, newLevel);
                     boolean strictEligible = NOW.equals(oldLevel) && OK.equals(newLevel)
                             && strictLegacyCategory(oldScanner, listing, famous, normalizer);
@@ -146,6 +164,7 @@ public final class RealCatalogEval {
                 boolean oldPass = expected.equals(old);
                 boolean newPass = expected.equals(step5);
                 byCase.computeIfAbsent(caseType(listing), ignored -> new Counts()).mustCatch(oldPass, newPass);
+                byProductType.computeIfAbsent(productType(listing), ignored -> new Counts()).mustCatch(oldPass, newPass);
                 total.mustCatch(oldPass, newPass);
                 boolean strictEligible = NOW.equals(old) && OK.equals(step5)
                         && strictLegacyCategory(oldScanner, listing, famous, normalizer);
@@ -157,8 +176,19 @@ public final class RealCatalogEval {
             progress(MUST_CATCH + ": done");
             connection.rollback();
 
-            Files.writeString(report, markdown(version, records.size(), famous, ruleset, byCase, total, trialTotals, changedDecisions), StandardCharsets.UTF_8);
+            if (snapshot.entries() != expectedEntries) {
+                throw new IllegalStateException("catalog row count changed inside the evaluation snapshot");
+            }
+            Files.writeString(report, markdown(version, records.size(), snapshot.sha256(), maxEntries, famous,
+                    ruleset, byCase, byProductType, total, trialTotals, changedDecisions), StandardCharsets.UTF_8);
             progress("wrote " + report);
+        }
+    }
+
+    private static void setStatementTimeout(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT set_config('statement_timeout', ?, true)")) {
+            statement.setString(1, Integer.toString(STATEMENT_TIMEOUT_MS));
+            statement.execute();
         }
     }
 
@@ -178,34 +208,78 @@ public final class RealCatalogEval {
     }
 
     private static CatalogVersion catalogVersion(Connection connection, String requested) throws SQLException {
-        boolean named = requested != null && !requested.isBlank();
-        String sql = "SELECT id, version FROM trademark_catalog_version "
-                + (named ? "WHERE version = ?" : "WHERE version NOT ILIKE 'demo%' ORDER BY id DESC LIMIT 1");
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            if (named) {
-                statement.setString(1, requested.strip());
-            }
+        String version = requested.strip();
+        if (version.isEmpty()) {
+            throw new IllegalArgumentException("LG_EVAL_CATALOG_VERSION must name an exact catalog version");
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id, version FROM trademark_catalog_version WHERE version = ?")) {
+            statement.setString(1, version);
             try (ResultSet rs = statement.executeQuery()) {
                 if (!rs.next()) {
-                    throw new IllegalStateException(named ? "the catalog version in LG_EVAL_CATALOG_VERSION does not exist"
-                            : "the database has no catalog version");
+                    throw new IllegalStateException("the catalog version in LG_EVAL_CATALOG_VERSION does not exist");
                 }
-                return new CatalogVersion(rs.getLong(1), rs.getString(2));
+                CatalogVersion selectedVersion = new CatalogVersion(rs.getLong(1), rs.getString(2));
+                if (rs.next()) {
+                    throw new IllegalStateException("the catalog version in LG_EVAL_CATALOG_VERSION is not unique");
+                }
+                return selectedVersion;
             }
         }
     }
 
-    private static FuzzyTrademarkIndex readIndex(Connection connection, long versionId, TextNormalizer normalizer,
-                                                 List<TrademarkRecord> records) throws SQLException {
+    private static int maxEntries(String configured) {
+        if (configured == null || configured.isBlank()) {
+            return DEFAULT_MAX_ENTRIES;
+        }
+        try {
+            int value = Integer.parseInt(configured.strip());
+            if (value < 1) {
+                throw new NumberFormatException();
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("LG_EVAL_MAX_ENTRIES must be a positive integer", e);
+        }
+    }
+
+    private static long countEntries(Connection connection, long versionId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT count(*) FROM trademark_entry WHERE catalog_version_id = ?")) {
+            statement.setLong(1, versionId);
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    private static CatalogSnapshot readIndex(Connection connection, long versionId, TextNormalizer normalizer,
+                                             List<TrademarkRecord> records) throws SQLException {
+        MessageDigest digest = sha256();
+        long entries = 0;
         FuzzyTrademarkIndex.Builder builder = new FuzzyTrademarkIndex.Builder();
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT display, nice_classes, status, drawing_code, register FROM trademark_entry "
+                "SELECT normalized, display, nice_classes, status, common_word, source_ids, distinctiveness::text "
+                        + "AS distinctiveness, drawing_code, register FROM trademark_entry "
                         + "WHERE catalog_version_id = ? ORDER BY id")) {
             statement.setLong(1, versionId);
             statement.setFetchSize(10_000);
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
+                    entries++;
+                    updateDigest(digest, rs.getString("normalized"));
                     String display = rs.getString("display");
+                    updateDigest(digest, display);
+                    Array niceClasses = rs.getArray("nice_classes");
+                    updateDigest(digest, arrayText(niceClasses));
+                    updateDigest(digest, rs.getString("status"));
+                    updateDigest(digest, Boolean.toString(rs.getBoolean("common_word")));
+                    updateDigest(digest, arrayText(rs.getArray("source_ids")));
+                    updateDigest(digest, rs.getString("distinctiveness"));
+                    Integer drawingCode = rs.getObject("drawing_code", Integer.class);
+                    updateDigest(digest, drawingCode == null ? null : drawingCode.toString());
+                    updateDigest(digest, rs.getString("register"));
                     List<String> tokens = display == null || display.isBlank() ? List.of() : normalizer.tokenTexts(display);
                     if (tokens.isEmpty()) {
                         continue;
@@ -215,13 +289,46 @@ public final class RealCatalogEval {
                     String status = rs.getString("status");
                     boolean dead = "EXPIRED".equals(status) || "CANCELLED".equals(status);
                     String register = rs.getString("register");
-                    records.add(new TrademarkRecord(recordId, display, "", "", classes(rs.getArray("nice_classes")), "",
+                    records.add(new TrademarkRecord(recordId, display, "", "", classes(niceClasses), "",
                             dead ? "DEAD" : "LIVE", null, false, null, rs.getObject("drawing_code", Integer.class), null,
                             register == null ? null : MarkRegister.valueOf(register)));
                 }
             }
         }
-        return builder.build(versionId);
+        return new CatalogSnapshot(builder.build(versionId), entries, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    private static String arrayText(Array array) throws SQLException {
+        if (array == null) {
+            return null;
+        }
+        Object[] values = (Object[]) array.getArray();
+        List<String> parts = new ArrayList<>(values.length);
+        for (Object value : values) {
+            parts.add(value == null ? null : value.toString());
+        }
+        return String.join("\u0000", parts);
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    private static void updateDigest(MessageDigest digest, String value) {
+        byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.UTF_8);
+        digest.update((byte) (value == null ? 0 : 1));
+        digest.update((byte) (bytes.length >>> 24));
+        digest.update((byte) (bytes.length >>> 16));
+        digest.update((byte) (bytes.length >>> 8));
+        digest.update((byte) bytes.length);
+        digest.update(bytes);
+    }
+
+    private record CatalogSnapshot(FuzzyTrademarkIndex index, long entries, String sha256) {
     }
 
     static List<Integer> classes(Array array) throws SQLException {
@@ -314,6 +421,16 @@ public final class RealCatalogEval {
         return scorer.overallLevel(findings).vietnamese();
     }
 
+    private static String productType(JsonNode listing) {
+        String title = listing.path("title").asText();
+        String description = listing.path("description").asText("");
+        String searchTerms = listing.path("search_terms").asText("");
+        List<String> bullets = bullets(listing);
+        String inferred = productType(Stream.concat(Stream.of(title, description, searchTerms), bullets.stream())
+                .collect(Collectors.joining(" ")).toLowerCase(Locale.ROOT));
+        return inferred == null ? "(unknown)" : inferred;
+    }
+
     private static String productType(String text) {
         if (text.matches(".*\\b(phone case|cell phone case|phonecase)\\b.*")) return "phone case";
         if (text.matches(".*\\bhoodie(s)?\\b.*")) return "hoodie";
@@ -327,18 +444,11 @@ public final class RealCatalogEval {
     }
 
     private static final class Counts {
-        int now;
-        int oldNow;
-        int newNow;
-        int ok;
-        int oldFalse;
-        int newFalse;
         int mustCatch;
         int oldMust;
         int newMust;
         int oldPassNewFail;
         int mustOldPassNewFail;
-        int undetermined;
         int oldWrongNewCorrect;
         int highRiskToAcceptable;
         final int[][] oldConfusion = new int[3][4];
@@ -347,24 +457,15 @@ public final class RealCatalogEval {
         void golden(String expected, String oldLevel, String newLevel) {
             List<String> levels = List.of(NOW, WATCH, OK, UNDETERMINED);
             int expectedIndex = levels.indexOf(expected);
-            oldConfusion[expectedIndex][levels.indexOf(oldLevel)]++;
-            newConfusion[expectedIndex][levels.indexOf(newLevel)]++;
+            if (expectedIndex < 0) {
+                throw new IllegalArgumentException("Unknown expected level: " + expected);
+            }
+            oldConfusion[expectedIndex][levelIndex(levels, oldLevel)]++;
+            newConfusion[expectedIndex][levelIndex(levels, newLevel)]++;
             if (!expected.equals(oldLevel) && expected.equals(newLevel)) oldWrongNewCorrect++;
             if (NOW.equals(expected) && OK.equals(newLevel)) highRiskToAcceptable++;
-            if (UNDETERMINED.equals(oldLevel)) {
-                undetermined++;
-            }
             if (expected.equals(oldLevel) && !expected.equals(newLevel)) {
                 oldPassNewFail++;
-            }
-            if (NOW.equals(expected)) {
-                now++;
-                oldNow += NOW.equals(oldLevel) ? 1 : 0;
-                newNow += NOW.equals(newLevel) ? 1 : 0;
-            } else if (OK.equals(expected)) {
-                ok++;
-                oldFalse += OK.equals(oldLevel) ? 0 : 1;
-                newFalse += OK.equals(newLevel) ? 0 : 1;
             }
         }
 
@@ -377,8 +478,8 @@ public final class RealCatalogEval {
 
         Map<String, Object> aggregate() {
             Map<String, Object> value = new TreeMap<>();
-            value.put("old", engine(oldConfusion, oldNow, oldFalse, oldMust));
-            value.put("candidate", engine(newConfusion, newNow, newFalse, newMust));
+            value.put("old", engine(oldConfusion, oldMust));
+            value.put("candidate", engine(newConfusion, newMust));
             value.put("oldCorrectNewWrong", oldPassNewFail);
             value.put("oldWrongNewCorrect", oldWrongNewCorrect);
             value.put("highRiskToAcceptable", highRiskToAcceptable);
@@ -386,12 +487,37 @@ public final class RealCatalogEval {
             return value;
         }
 
-        private Map<String, Object> engine(int[][] confusion, int hits, int falsePositives, int mustHits) {
-            int total = java.util.Arrays.stream(confusion).flatMapToInt(java.util.Arrays::stream).sum();
+        int oldUnknown() {
+            return columnTotal(oldConfusion, 3);
+        }
+
+        int candidateUnknown() {
+            return columnTotal(newConfusion, 3);
+        }
+
+        private Map<String, Object> engine(int[][] confusion, int mustHits) {
+            int total = total(confusion);
+            int fixNowTotal = rowTotal(confusion, 0);
+            int reviewTotal = rowTotal(confusion, 1);
+            int okTotal = rowTotal(confusion, 2);
+            int predictedFixNow = columnTotal(confusion, 0);
+            int fixNowHits = confusion[0][0];
+            int okFalsePositives = confusion[2][0] + confusion[2][1];
             Map<String, Object> result = new TreeMap<>();
             result.put("confusion", confusion);
-            result.put("recall", now == 0 ? null : (double) hits / now);
-            result.put("falsePositiveRate", ok == 0 ? null : (double) falsePositives / ok);
+            result.put("sampleSize", total);
+            result.put("fixNowDenominator", fixNowTotal);
+            result.put("reviewDenominator", reviewTotal);
+            result.put("okDenominator", okTotal);
+            result.put("fixNowRecall", rate(fixNowHits, fixNowTotal));
+            result.put("fixNowPrecision", rate(fixNowHits, predictedFixNow));
+            result.put("okFalsePositiveRate", rate(okFalsePositives, okTotal));
+            result.put("fixNowPredictedAsReview", confusion[0][1]);
+            result.put("fixNowPredictedAsOk", confusion[0][2]);
+            result.put("fixNowPredictedUnknown", confusion[0][3]);
+            result.put("unknownOutcomes", columnTotal(confusion, 3));
+            result.put("recall", rate(fixNowHits, fixNowTotal));
+            result.put("falsePositiveRate", rate(okFalsePositives, okTotal));
             result.put("accuracy", total == 0 ? null
                     : (double) (confusion[0][0] + confusion[1][1] + confusion[2][2]) / total);
             result.put("mustCatchPass", mustHits);
@@ -400,9 +526,41 @@ public final class RealCatalogEval {
         }
 
         String row(String label) {
-            return String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %s | %s | %d |%n", label,
-                    ratio(oldNow, now), ratio(newNow, now), ratio(oldFalse, ok), ratio(newFalse, ok),
-                    ratio(oldMust, mustCatch), ratio(newMust, mustCatch), mustOldPassNewFail);
+            Map<String, Object> old = engine(oldConfusion, oldMust);
+            Map<String, Object> candidate = engine(newConfusion, newMust);
+            return String.format(Locale.ROOT, "| %s | %d | %s | %s | %s | %s | %s | %d | %d | %n", label,
+                    candidate.get("sampleSize"), formatRate(old.get("fixNowRecall")),
+                    formatRate(candidate.get("fixNowRecall")), formatRate(old.get("okFalsePositiveRate")),
+                    formatRate(candidate.get("okFalsePositiveRate")), ratio(newMust, mustCatch),
+                    oldPassNewFail, highRiskToAcceptable);
+        }
+
+        private static int levelIndex(List<String> levels, String level) {
+            int index = levels.indexOf(level);
+            if (index < 0) {
+                throw new IllegalArgumentException("Unknown predicted level: " + level);
+            }
+            return index;
+        }
+
+        private static int total(int[][] confusion) {
+            return java.util.Arrays.stream(confusion).flatMapToInt(java.util.Arrays::stream).sum();
+        }
+
+        private static int rowTotal(int[][] confusion, int row) {
+            return java.util.Arrays.stream(confusion[row]).sum();
+        }
+
+        private static int columnTotal(int[][] confusion, int column) {
+            return java.util.Arrays.stream(confusion).mapToInt(row -> row[column]).sum();
+        }
+
+        private static Double rate(int part, int whole) {
+            return whole == 0 ? null : (double) part / whole;
+        }
+
+        private static String formatRate(Object value) {
+            return value == null ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * (Double) value);
         }
 
         private static String ratio(int part, int whole) {
@@ -410,8 +568,9 @@ public final class RealCatalogEval {
         }
     }
 
-    private static String markdown(CatalogVersion version, int entries, FamousEntitySnapshot famous,
-                                   TrademarkRuleset ruleset, Map<String, Counts> byCase, Counts total,
+    private static String markdown(CatalogVersion version, int entries, String catalogSha256, int maxEntries,
+                                   FamousEntitySnapshot famous, TrademarkRuleset ruleset,
+                                   Map<String, Counts> byCase, Map<String, Counts> byProductType, Counts total,
                                    Map<HybridPolicy.Mode, Counts> trialTotals,
                                    List<Map<String, String>> changedDecisions) throws IOException {
         StringBuilder out = new StringBuilder();
@@ -419,35 +578,47 @@ public final class RealCatalogEval {
         out.append("Mode `REAL_CATALOG_AGGREGATE`. Parallel evaluation only.\n\n");
         out.append("- Configured hybrid mode: `").append(HybridPolicy.configuredMode()).append("` (default off)\n");
         out.append("- Catalog version: `").append(version.name()).append("` (").append(entries).append(" entries)\n");
+        out.append("- Catalog content SHA-256: `").append(catalogSha256).append("`\n");
+        out.append("- Entry guard: `").append(maxEntries).append("`; per-statement timeout: ")
+                .append(STATEMENT_TIMEOUT_MS).append(" ms\n");
         out.append("- Famous-entity snapshot: `").append(famous.version()).append("`, ").append(famous.entityCount())
                 .append(" entities\n");
-        out.append("- Golden listings on which the old scanner returned UNKNOWN: ").append(total.undetermined).append('\n');
+        out.append("- Golden listings with UNKNOWN outcomes: old=").append(total.oldUnknown())
+                .append(", Step5=").append(total.candidateUnknown()).append('\n');
         out.append("- Golden listings the old scanner labels correctly and the new scorer does not: ")
                 .append(total.oldPassNewFail).append("\n\n");
-        out.append("| case_type | Recall \"Cần sửa ngay\" old | new | FP on \"Ổn\" old | new | Must-catch old | new "
-                + "| Must-catch old pass, new fail |\n");
-        out.append("|---|---:|---:|---:|---:|---:|---:|---:|\n");
+        out.append("| case_type | golden n | Fix now recall old | Step5 | OK FP rate old | Step5 "
+                + "| must-catch Step5 | old-correct/new-wrong | Fix now → OK |\n");
+        out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
         byCase.forEach((caseType, counts) -> out.append(counts.row(caseType)));
         out.append(total.row("**all**"));
-        out.append("\n| option | high-risk recall | FP on Ổn | accuracy | must-catch pass |\n");
-        out.append("|---|---:|---:|---:|---:|\n");
+        out.append("\n| product_type | golden n | Fix now recall old | Step5 | OK FP rate old | Step5 "
+                + "| must-catch Step5 | old-correct/new-wrong | Fix now → OK |\n");
+        out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
+        byProductType.forEach((productType, counts) -> out.append(counts.row(productType)));
+        out.append("\n| option | Fix now recall | Fix now precision | OK FP rate | Fix now → Review | Fix now → OK "
+                + "| UNKNOWN | must-catch pass | old-correct/new-wrong |\n");
+        out.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
         for (var entry : trialTotals.entrySet()) {
             Counts counts = entry.getValue();
-            int[][] confusion = counts.newConfusion;
-            int totalCases = java.util.Arrays.stream(confusion).flatMapToInt(java.util.Arrays::stream).sum();
-            int correct = confusion[0][0] + confusion[1][1] + confusion[2][2];
+            Map<String, Object> metrics = counts.engine(counts.newConfusion, counts.newMust);
             out.append("| ").append(entry.getKey() == HybridPolicy.Mode.OFF ? "Step5" : entry.getKey().name())
-                    .append(" | ").append(Counts.ratio(counts.newNow, counts.now))
-                    .append(" | ").append(Counts.ratio(counts.newFalse, counts.ok))
-                    .append(" | ").append(totalCases == 0 ? "n/a" :
-                            String.format(Locale.ROOT, "%.1f%%", 100.0 * correct / totalCases))
-                    .append(" | ").append(Counts.ratio(counts.newMust, counts.mustCatch)).append(" |\n");
+                    .append(" | ").append(Counts.formatRate(metrics.get("fixNowRecall")))
+                    .append(" | ").append(Counts.formatRate(metrics.get("fixNowPrecision")))
+                    .append(" | ").append(Counts.formatRate(metrics.get("okFalsePositiveRate")))
+                    .append(" | ").append(metrics.get("fixNowPredictedAsReview"))
+                    .append(" | ").append(metrics.get("fixNowPredictedAsOk"))
+                    .append(" | ").append(metrics.get("unknownOutcomes"))
+                    .append(" | ").append(Counts.ratio(counts.newMust, counts.mustCatch))
+                    .append(" | ").append(counts.oldPassNewFail).append(" |\n");
         }
 
         Map<String, Object> structured = new TreeMap<>();
         structured.put("schemaVersion", 1);
         structured.put("evaluationMode", "REAL_CATALOG_AGGREGATE");
-        structured.put("catalog", Map.of("version", version.name(), "entries", entries));
+        structured.put("catalog", Map.of("version", version.name(), "entries", entries,
+                "sha256", catalogSha256, "maxEntries", maxEntries,
+                "statementTimeoutMs", STATEMENT_TIMEOUT_MS));
         structured.put("snapshot", Map.of("version", famous.version(), "sha256", famous.sha256()));
         structured.put("scorers", List.of("TrademarkScanner", "Step5Scorer/Step5bExtension"));
         structured.put("ruleset", Map.of("version", ruleset.version(), "sha256", ruleset.contentHash()));
@@ -455,7 +626,7 @@ public final class RealCatalogEval {
         structured.put("predictedLevels", List.of(NOW, WATCH, OK, UNDETERMINED));
         structured.put("overall", total.aggregate());
         Map<String, Object> parallel = new TreeMap<>();
-        trialTotals.forEach((mode, counts) -> parallel.put(mode.name(), counts.aggregate().get("candidate")));
+        trialTotals.forEach((mode, counts) -> parallel.put(mode.name(), counts.aggregate()));
         structured.put("parallelTrials", parallel);
         structured.put("configuredHybridMode", HybridPolicy.configuredMode().name());
         structured.put("changedDecisions", changedDecisions);
@@ -463,6 +634,10 @@ public final class RealCatalogEval {
         Map<String, Object> byCaseAggregate = new TreeMap<>();
         byCase.forEach((caseType, counts) -> byCaseAggregate.put(caseType, counts.aggregate()));
         structured.put("byCaseType", byCaseAggregate);
+        Map<String, Object> byProductTypeAggregate = new TreeMap<>();
+        byProductType.forEach((productType, counts) ->
+                byProductTypeAggregate.put(productType, counts.aggregate()));
+        structured.put("byProductType", byProductTypeAggregate);
         structured.put("releaseEligible", false);
         structured.put("releaseFailureReasons", List.of("This aggregate run cannot establish the synthetic release gate"));
         Map<String, String> fingerprints = new TreeMap<>();
@@ -472,8 +647,10 @@ public final class RealCatalogEval {
         for (String file : datasets) {
             try (InputStream in = RealCatalogEval.class.getResourceAsStream("/matching/" + file)) {
                 if (in == null) throw new IllegalStateException("Missing evaluation input: " + file);
+                byte[] canonicalBytes = new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                        .replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);
                 fingerprints.put(file, java.util.HexFormat.of().formatHex(
-                        java.security.MessageDigest.getInstance("SHA-256").digest(in.readAllBytes())));
+                        java.security.MessageDigest.getInstance("SHA-256").digest(canonicalBytes)));
             } catch (java.security.NoSuchAlgorithmException e) {
                 throw new IllegalStateException(e);
             }
