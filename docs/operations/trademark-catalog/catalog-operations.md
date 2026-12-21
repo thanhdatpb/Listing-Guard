@@ -5,7 +5,7 @@ Trong **Cài đặt → Project → Vận hành catalog nhãn hiệu**, OWNER v�
 | Dữ liệu | Cách đọc |
 | --- | --- |
 | Ngày nguồn và tuổi | Ngày do manifest khai báo, tuổi tính theo UTC. Đối chiếu với lịch công bố của nguồn trong runbook. |
-| Thời điểm nạp và số lượng | Dữ liệu metadata import. V104 lưu số entry REGISTERED/PENDING sau khi gộp mark. Catalog cũ có thể hiện **Chưa có thông tin** ở mục này. |
+| Thời điểm nạp và số lượng | Dữ liệu metadata import. V105 lưu số entry REGISTERED/PENDING sau khi gộp mark. Catalog cũ có thể hiện **Chưa có thông tin** ở mục này. |
 | Bản nạp gần nhất và bản kích hoạt gần nhất | Hai mốc độc lập với snapshot của API. Bản nạp gần nhất là ứng viên để kiểm tra; thứ tự nhập không chứng minh nguồn mới hơn. |
 | Đồng bộ thành công và lỗi | Mốc sync catalog hoàn tất và mốc FAILED/BLOCKED gần nhất; job chỉ lưu file không tính. Trạng thái IMPORTED cho biết đã nạp; hãy xem activation để biết đã phục vụ chưa. |
 | Trạng thái worker, cảnh báo, email | Ba chỉ số độc lập. Worker là executor trên instance hiện tại. Email phản ánh cấu hình, còn gửi thành công phải kiểm riêng. |
