@@ -121,7 +121,7 @@ public class AdsService {
         List<Person> sellers=List.of();
         ProjectStore people=projects.getIfAvailable();
         if(scope.rights().manage() && people!=null && scope.seller().projectId()!=null) {
-            sellers=people.members(actor.clientId(),scope.seller().projectId()).stream().filter(m->m.role()==ProjectRole.SELLER)
+            sellers=people.members(actor.clientId(),scope.seller().projectId()).stream().filter(m -> m.enabled() && m.role() == ProjectRole.SELLER)
                 .map(m->new Person(m.accountId(),m.email())).toList();
         }
         return new Setup(scope.policy(),scope.rights(),store.currentTemplate(actor.clientId(),account,product).orElse(null),

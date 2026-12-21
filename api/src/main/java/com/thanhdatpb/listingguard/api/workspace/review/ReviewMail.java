@@ -126,7 +126,7 @@ public class ReviewMail {
     }
 
     private ConsoleAccount person(ReviewStore.Unsent unsent) {
-        return people.findById(unsent.recipientId()).filter(p -> p.getClientId().equals(unsent.clientId())).orElse(null);
+        return people.findById(unsent.recipientId()).filter(p -> p.getClientId().equals(unsent.clientId()) && p.getRole() != ConsoleRole.TRADEMARK_REVIEWER).orElse(null);
     }
 
     /** The projects the person reviews in and that ask for a review, with their names: every one for an OWNER, else those where they are a reviewer or a lead. */

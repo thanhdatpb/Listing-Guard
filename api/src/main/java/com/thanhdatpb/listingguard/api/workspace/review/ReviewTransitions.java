@@ -162,7 +162,8 @@ public class ReviewTransitions implements ReviewHooks {
 
     /** Who reviews in a project: its reviewers and leads; a project with neither is reviewed by the OWNERs of the client. */
     Set<UUID> reviewers(UUID clientId, UUID projectId) {
-        Set<UUID> found = projects.members(clientId, projectId).stream().filter(m -> m.role() == ProjectRole.REVIEWER || m.role() == ProjectRole.LEAD)
+        Set<UUID> found = projects.members(clientId, projectId).stream().filter(m -> m.enabled() && m.consoleRole() != ConsoleRole.TRADEMARK_REVIEWER
+                && (m.role() == ProjectRole.REVIEWER || m.role() == ProjectRole.LEAD))
                 .map(m -> m.accountId()).collect(Collectors.toCollection(LinkedHashSet::new));
         if (found.isEmpty()) {
             people.findByClientIdOrderByEmail(clientId).stream().filter(p -> p.getRole() == ConsoleRole.OWNER).map(ConsoleAccount::getId).forEach(found::add);

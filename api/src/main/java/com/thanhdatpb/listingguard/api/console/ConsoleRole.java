@@ -15,7 +15,9 @@ public enum ConsoleRole {
     /** May change the client's shared settings, such as the trademark watchlist. */
     ADMIN,
     /** Uses the console; reads the shared settings without changing them. */
-    MEMBER;
+    MEMBER,
+    /** Investigates trademarks only in projects with an active REVIEWER membership. */
+    TRADEMARK_REVIEWER;
 
     public static Optional<ConsoleRole> parse(String text) {
         if (text == null) {

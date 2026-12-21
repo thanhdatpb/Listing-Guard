@@ -197,7 +197,11 @@ public class ListingIndexScreen {
         loaded.accounts = accounts.stream().collect(Collectors.toMap(SellerAccount::id, account -> account, (a, b) -> a, LinkedHashMap::new));
         QueueService work = queue.getIfAvailable();
         loaded.queueOn = work != null;
-        loaded.tab = tab(query.tab(), loaded.queueOn);
+        String requestedTab = query.tab();
+        if (viewer.trademarkReviewer() && (requestedTab == null || requestedTab.isBlank())) {
+            requestedTab = "ALL";
+        }
+        loaded.tab = tab(requestedTab, loaded.queueOn);
         loaded.filters = applied(viewer, query, loaded);
         if (loaded.projectIds.isEmpty()) {
             loaded.counts = new Counts(Map.of());
@@ -386,7 +390,7 @@ public class ListingIndexScreen {
         owners.add(new Option("me", messages.get("app.listings.owner.me")));
         owners.add(new Option("all", messages.get("app.listings.owner.all")));
         owners.add(new Option("none", messages.get("app.listings.owner.none")));
-        loaded.members.stream().filter(member -> member.role() != ProjectRole.REVIEWER && !member.accountId().equals(viewer.accountId()))
+        loaded.members.stream().filter(member -> member.canOwnListings() && !member.accountId().equals(viewer.accountId()))
                 .forEach(member -> owners.add(new Option(member.accountId().toString(), member.email())));
         List<Option> issues = new ArrayList<>();
         issues.add(new Option("all", messages.get("app.listings.cause.all")));

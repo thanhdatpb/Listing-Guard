@@ -13,7 +13,7 @@ import '../files.css';
 import './review.css';
 
 /** The sets that wait for this person's decision, the oldest first. A clean set (nothing found, nothing written) can be approved with others at once. */
-export default function Queue({ t, csrf }: { t: Translate; csrf: string }) {
+export default function Queue({ t, csrf, investigationOnly = false }: { t: Translate; csrf: string; investigationOnly?: boolean }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const client = useQueryClient();
@@ -94,7 +94,7 @@ export default function Queue({ t, csrf }: { t: Translate; csrf: string }) {
           <p><Link className="primary" data-primary="true" to="/listings">{t('app.review.listings')}</Link></p>
         </div>
         : <>
-          {picked.length > 0 && <div className="table-bulk flex flex-wrap items-center gap-2 bg-brand-subtle" role="toolbar"
+          {!investigationOnly && picked.length > 0 && <div className="table-bulk flex flex-wrap items-center gap-2 bg-brand-subtle" role="toolbar"
             aria-label={t('app.review.bulk')} tabIndex={-1} data-actionbar>
             <button type="button" className="primary" data-primary="true" disabled={approve.isPending} onClick={() => setAsking(true)}>
               {fill(t('app.review.bulk.approve'), picked.length)}
@@ -102,10 +102,10 @@ export default function Queue({ t, csrf }: { t: Translate; csrf: string }) {
           </div>}
           <ul className="review-list" aria-label={t('app.review.title')}>
             {data.rows.map(line => <li key={line.root}>
-              <label className="files-check">
+              {!investigationOnly && <label className="files-check">
                 <input type="checkbox" aria-label={fill(t('app.review.col.select'), line.sku)} disabled={!!line.why} checked={has(line)}
                   onChange={() => setPicked(current => has(line) ? current.filter(chosen => chosen.root !== line.root) : [...current, line])} />
-              </label>
+              </label>}
               <span className="pill pill-brand">{t('app.ui.inreview')}</span>
               <div className="review-list-text">
                 <p className="review-list-title" title={line.sentAt}>{[line.sku, line.title, fill(t('app.review.queue.sent'), line.sentBy || '—', line.age)].filter(Boolean).join(' · ')}</p>
@@ -119,7 +119,7 @@ export default function Queue({ t, csrf }: { t: Translate; csrf: string }) {
             </li>)}
           </ul>
           <div className="table-foot">
-            <span>{t('app.review.bulk.hint')}</span>
+            {!investigationOnly && <span>{t('app.review.bulk.hint')}</span>}
             {data.pages > 1 && <div className="flex items-center gap-3">
               {data.page > 1 && <button type="button" className={button} onClick={() => change({ page: String(data.page - 1) })}>{t('app.listings.page.previous')}</button>}
               <span>{fill(t('app.export.page.of'), data.page, data.pages)}</span>
@@ -128,7 +128,7 @@ export default function Queue({ t, csrf }: { t: Translate; csrf: string }) {
           </div>
         </>}
     </section>
-    {asking && <ConfirmDialog title={t('app.review.bulk.title')} detail={fill(t('app.review.bulk.detail'), picked.length)}
+    {!investigationOnly && asking && <ConfirmDialog title={t('app.review.bulk.title')} detail={fill(t('app.review.bulk.detail'), picked.length)}
       confirm={fill(t('app.review.bulk.approve'), picked.length)} cancel={t('app.review.cancel')} onCancel={() => setAsking(false)}
       onConfirm={() => { setAsking(false); approve.mutate(picked); }} />}
   </div>;

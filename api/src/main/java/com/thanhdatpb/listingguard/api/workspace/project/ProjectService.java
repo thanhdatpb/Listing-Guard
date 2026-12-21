@@ -370,9 +370,23 @@ public class ProjectService {
             // a lead does not take their own lead away; an OWNER or an ADMIN can
             throw new ProjectException("member.self");
         }
+        if (person.getRole() == ConsoleRole.TRADEMARK_REVIEWER && role != ProjectRole.REVIEWER) {
+            throw new ProjectException("member.trademark-role");
+        }
         store.putMember(actor.clientId(), projectId, person.getId(), role, actor.accountId());
         log.info("Account {} is {} in project {} (set by account {})", person.getId(), role, projectId, actor.accountId());
         return store.members(actor.clientId(), projectId).stream().filter(m -> m.accountId().equals(person.getId())).findFirst().orElseThrow();
+    }
+
+    public void setMemberEnabled(Actor actor, UUID projectId, UUID accountId, boolean enabled) {
+        requireMembers(actor, projectId);
+        if (actor.role() == ConsoleRole.MEMBER && accountId.equals(actor.accountId())) {
+            throw new ProjectException("member.self");
+        }
+        if (!store.setMemberEnabled(actor.clientId(), projectId, accountId, enabled)) {
+            throw new ProjectException("not-found");
+        }
+        log.info("Account {} membership in project {} enabled={} (set by account {})", accountId, projectId, enabled, actor.accountId());
     }
 
     public void removeMember(Actor actor, UUID projectId, UUID accountId) {
@@ -406,8 +420,10 @@ public class ProjectService {
             throw new ProjectException("member.unknown");
         }
         // the receiver must be someone who can be responsible for a listing of the project
-        Map<UUID, ProjectRole> roles = store.memberships(actor.clientId(), to);
-        boolean receives = byId.get(to).getRole() == ConsoleRole.OWNER || roles.get(projectId) == ProjectRole.SELLER || roles.get(projectId) == ProjectRole.LEAD;
+        ConsoleRole role = byId.get(to).getRole();
+        ProjectRole membership = store.memberships(actor.clientId(), to).get(projectId);
+        boolean receives = role == ConsoleRole.OWNER || role != ConsoleRole.TRADEMARK_REVIEWER
+                && (membership == ProjectRole.SELLER || membership == ProjectRole.LEAD);
         if (!receives) {
             throw new ProjectException("transfer.receiver");
         }

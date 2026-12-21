@@ -101,7 +101,8 @@ public class ReviewConsole {
         Set<UUID> found = new java.util.LinkedHashSet<>();
         for (Project project : rules.visibleProjects(actor)) {
             if ((within == null || within.contains(project.id())) && ReviewTransitions.requiredBy(rules.storedSettings(actor, project.id()))
-                    && rules.can(actor, Operation.REVIEW, project.id(), null)) {
+                    && (rules.can(actor, Operation.REVIEW, project.id(), null)
+                            || rules.can(actor, Operation.INVESTIGATE_TRADEMARK, project.id(), null))) {
                 found.add(project.id());
             }
         }

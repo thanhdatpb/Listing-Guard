@@ -27,6 +27,10 @@ public record Viewer(UUID accountId, UUID clientId, String email, ConsoleRole cl
         return projects.stream().anyMatch(project -> project.role() == role);
     }
 
+    public boolean trademarkReviewer() {
+        return clientRole == ConsoleRole.TRADEMARK_REVIEWER;
+    }
+
     public boolean admin() {
         return clientRole == ConsoleRole.ADMIN;
     }

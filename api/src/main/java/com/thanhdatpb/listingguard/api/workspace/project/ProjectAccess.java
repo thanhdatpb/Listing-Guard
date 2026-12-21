@@ -56,7 +56,7 @@ public class ProjectAccess {
     /**
      * The projects a page works on: the ones the person may see, the one they chose (null for all of them) and the list for the picker.
      *
-     * @param offersAll whether the picker has the entry "all projects" (a person who sees every project)
+     * @param offersAll whether the picker has the entry "all visible projects"
      */
     public record Scope(List<Project> projects, UUID selected, boolean offersAll) {
 
@@ -121,6 +121,9 @@ public class ProjectAccess {
             if (person.getRole() == ConsoleRole.OWNER) {
                 return true;
             }
+            if (person.getRole() == ConsoleRole.TRADEMARK_REVIEWER) {
+                return false;
+            }
             ProjectRole role = store.memberships(clientId, personId).get(projectId);
             return role == ProjectRole.SELLER || role == ProjectRole.LEAD;
         }).orElse(false);
@@ -136,7 +139,7 @@ public class ProjectAccess {
         }
         // one statement: the projects, what this person holds in each and the setting that decides who exports
         List<ProjectStore.GrantRow> found = store.grantRows(actor.clientId(), actor.accountId());
-        if (found.isEmpty()) {
+        if (found.isEmpty() && actor.role() != ConsoleRole.TRADEMARK_REVIEWER) {
             // the first page of a client after the projects were turned on (ADR-066 §2): it gets its first project, and its accounts move into it
             migration.ensure(actor.clientId());
             found = store.grantRows(actor.clientId(), actor.accountId());
@@ -147,14 +150,15 @@ public class ProjectAccess {
         Map<UUID, String> brandCodes = new HashMap<>();
         for (ProjectStore.GrantRow row : found) {
             projects.put(row.project().id(), row.project());
-            if (row.role() != null) {
+            if (row.role() != null && (actor.role() != ConsoleRole.TRADEMARK_REVIEWER
+                    || row.role() == ProjectRole.REVIEWER && row.project().enabled())) {
                 memberships.put(row.project().id(), row.role());
             }
             settings.put(row.project().id(), row.settings());
             brandCodes.putAll(row.brandCodes());
         }
         Grants grants = new Grants(projects, memberships, settings, brandCodes);
-        grants.unread = found.isEmpty() ? 0 : found.get(0).unread();
+        grants.unread = actor.role() == ConsoleRole.TRADEMARK_REVIEWER || found.isEmpty() ? 0 : found.get(0).unread();
         if (request != null) {
             request.setAttribute(key, grants, RequestAttributes.SCOPE_REQUEST);
         }
@@ -240,7 +244,7 @@ public class ProjectAccess {
 
     private static boolean isWrite(Operation operation) {
         return switch (operation) {
-            case EDIT, IMPORT, EXPORT, OPEN_GATE, CHANGE_OWNER, REVIEW -> true;
+            case EDIT, IMPORT, EXPORT, OPEN_GATE, CHANGE_OWNER, REVIEW, INVESTIGATE_TRADEMARK -> true;
             default -> false;
         };
     }
@@ -300,7 +304,8 @@ public class ProjectAccess {
      */
     public Scope scope(Actor actor, String requested) {
         List<Project> visible = visibleProjects(actor);
-        boolean offersAll = (actor.role() == ConsoleRole.OWNER || actor.role() == ConsoleRole.ADMIN) && visible.size() > 1;
+        boolean offersAll = visible.size() > 1 && (actor.role() == ConsoleRole.OWNER || actor.role() == ConsoleRole.ADMIN
+                || actor.role() == ConsoleRole.TRADEMARK_REVIEWER);
         Optional<UUID> remembered = store.chosen(actor.clientId(), actor.accountId());
         UUID selected = remembered.filter(id -> visible.stream().anyMatch(p -> p.id().equals(id))).orElse(null);
         String text = requested == null ? "" : requested.strip();

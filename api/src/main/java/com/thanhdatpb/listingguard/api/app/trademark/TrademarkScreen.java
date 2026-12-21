@@ -30,6 +30,7 @@ import com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlertsEnabled;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Member;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectStore;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
 import java.net.URLEncoder;
@@ -112,7 +113,8 @@ public class TrademarkScreen {
         Set<UUID> scope = access.scope(viewer.actor(), project).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).effective();
         Map<UUID, ProjectRole> roles = new LinkedHashMap<>();
         for (Viewer.Membership membership : viewer.projects()) {
-            if (membership.enabled() && scope.contains(membership.id()) && (membership.role() == ProjectRole.LEAD || membership.role() == ProjectRole.SELLER)) {
+            if (membership.enabled() && scope.contains(membership.id()) && (membership.role() == ProjectRole.LEAD || membership.role() == ProjectRole.SELLER
+                    || investigates(viewer, membership.id()))) {
                 roles.put(membership.id(), membership.role());
             }
         }
@@ -122,8 +124,14 @@ public class TrademarkScreen {
         return roles;
     }
 
+    private boolean investigates(Viewer viewer, UUID projectId) {
+        return viewer.trademarkReviewer() && access.projects().can(viewer.actor(), Operation.INVESTIGATE_TRADEMARK, projectId, null);
+    }
+
     private static boolean sees(Viewer viewer, Map<UUID, ProjectRole> roles, Line line) {
-        return roles.get(line.projectId()) == ProjectRole.LEAD || viewer.accountId().equals(line.ownerId());
+        ProjectRole role = roles.get(line.projectId());
+        return role == ProjectRole.LEAD || role == ProjectRole.REVIEWER && viewer.trademarkReviewer()
+                || role == ProjectRole.SELLER && viewer.accountId().equals(line.ownerId());
     }
 
     // ------------------------------------------------------------------ the tabs
@@ -200,8 +208,19 @@ public class TrademarkScreen {
     // ------------------------------------------------------------------ the page
 
     public Data of(Viewer viewer, String project, String requestedTab) {
+        return of(viewer, project, requestedTab, null);
+    }
+
+    public Data of(Viewer viewer, String project, String requestedTab, String query) {
         Instant now = clock.instant();
         Loaded loaded = load(viewer, project, now);
+        String search = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        if (!search.isEmpty()) {
+            loaded.tabs.values().forEach(groups -> {
+                groups.values().forEach(lines -> lines.removeIf(line -> !matches(line, search)));
+                groups.values().removeIf(List::isEmpty);
+            });
+        }
         String tab = selected(requestedTab);
         Locale locale = viewer.locale();
         List<Tab> tabs = TABS.stream().map(code -> new Tab(code, messages.get(locale, "app.trademark.tab." + code.toLowerCase(Locale.ROOT)),
@@ -229,13 +248,19 @@ public class TrademarkScreen {
         LocalDate date = store.newestCatalogDate();
         long liveListings = store.liveListings(viewer.clientId(), loaded.roles.keySet());
         String dataDate = date == null ? null : day(date);
-        Header header = new Header(subline(locale, dataDate, liveListings), dataDate, liveListings, audits.emailEnabled(viewer.clientId(), viewer.accountId()));
+        Header header = new Header(subline(locale, dataDate, liveListings), dataDate, liveListings,
+                !viewer.trademarkReviewer() && audits.emailEnabled(viewer.clientId(), viewer.accountId()));
         Empty empty = !marks.isEmpty() ? null : !ready
                 ? new Empty("NO_CATALOG", messages.get(locale, "app.trademark.nocatalog"), messages.get(locale, "app.trademark.nocatalog.detail"),
                         viewer.admin() ? new Coded("/console/readiness", messages.get(locale, "app.trademark.nocatalog.action")) : null)
                 : new Empty("TAB", messages.get(locale, "app.trademark.empty." + tab.toLowerCase(Locale.ROOT)), messages.get(locale, "app.trademark.empty.detail"), null);
         return new Data(project == null || project.isBlank() ? "all" : project, tab, header, ready, tabs, marks, Math.max(0, ordered.size() - MAX_MARKS), empty,
-                new Can(lead, true), new Links("/app-api/trademark/export", "/app-api/listings/assign", "/app-api/trademark/report", "/app-api/trademark/email"));
+                new Can(lead, !viewer.trademarkReviewer()), new Links("/app-api/trademark/export", "/app-api/listings/assign", "/app-api/trademark/report", "/app-api/trademark/email"));
+    }
+
+    private static boolean matches(Line line, String search) {
+        return java.util.stream.Stream.of(labelOf(line), line.sku(), line.title())
+                .filter(java.util.Objects::nonNull).anyMatch(value -> value.toLowerCase(Locale.ROOT).contains(search));
     }
 
     private String subline(Locale locale, String dataDate, long live) {
@@ -333,7 +358,7 @@ public class TrademarkScreen {
         if (projects == null) {
             return List.of();
         }
-        return projects.members(viewer.clientId(), project).stream().filter(member -> member.role() == ProjectRole.SELLER || member.role() == ProjectRole.LEAD)
+        return projects.members(viewer.clientId(), project).stream().filter(member -> member.canOwnListings())
                 .map((Member member) -> new Option(member.accountId().toString(), member.email())).toList();
     }
 
@@ -460,7 +485,7 @@ public class TrademarkScreen {
         List<UUID> leading = new ArrayList<>();
         List<UUID> selling = new ArrayList<>();
         viewer.projects().stream().filter(Viewer.Membership::enabled).forEach(project -> {
-            if (project.role() == ProjectRole.LEAD) {
+            if (project.role() == ProjectRole.LEAD || investigates(viewer, project.id())) {
                 leading.add(project.id());
             } else if (project.role() == ProjectRole.SELLER) {
                 selling.add(project.id());

@@ -75,6 +75,9 @@ public class WorkspaceAccess {
 
     /** Whether the actor may change a listing whose responsible person is {@code owner} (null: nobody). */
     public boolean canEdit(Actor actor, UUID owner) {
+        if (actor.role() == ConsoleRole.TRADEMARK_REVIEWER) {
+            return false;
+        }
         if (actor.admin() || properties.memberEditScope() == EditScope.ALL) {
             return true;
         }
@@ -97,6 +100,9 @@ public class WorkspaceAccess {
         ProjectAccess rules = projects();
         if (rules != null) {
             return rules.canForAccount(actor, operation, accountId, owner);
+        }
+        if (actor.role() == ConsoleRole.TRADEMARK_REVIEWER) {
+            return false;
         }
         return switch (operation) {
             case VIEW -> true;
@@ -129,7 +135,7 @@ public class WorkspaceAccess {
     /** Whether the actor may see this seller account: always while the projects are off, else when its project is one the actor sees. */
     public boolean sees(Actor actor, SellerAccount account) {
         ProjectAccess rules = projects();
-        return rules == null || rules.canView(actor, account.projectId());
+        return rules == null ? actor.role() != ConsoleRole.TRADEMARK_REVIEWER : rules.canView(actor, account.projectId());
     }
 
     /** The seller account, unless the actor may not see its project (then it is not there: a 404). */
@@ -139,14 +145,14 @@ public class WorkspaceAccess {
         }
         Optional<SellerAccount> found = accounts.find(actor.clientId(), id);
         ProjectAccess rules = projects();
-        return rules == null ? found : found.filter(account -> rules.canView(actor, account.projectId()));
+        return found.filter(account -> sees(actor, account));
     }
 
     /** The seller accounts the actor may see, in the order of the list. */
     public List<SellerAccount> accounts(Actor actor) {
         ProjectAccess rules = projects();
         if (rules == null) {
-            return accounts.list(actor.clientId());
+            return actor.role() == ConsoleRole.TRADEMARK_REVIEWER ? List.of() : accounts.list(actor.clientId());
         }
         return accounts.list(actor.clientId(), rules.visibleProjects(actor).stream().map(project -> project.id()).toList());
     }
@@ -155,7 +161,7 @@ public class WorkspaceAccess {
     public Optional<Listing> listing(Actor actor, UUID id) {
         ProjectAccess rules = projects();
         if (rules == null) {
-            return listings.find(actor.clientId(), id);
+            return actor.role() == ConsoleRole.TRADEMARK_REVIEWER ? Optional.empty() : listings.find(actor.clientId(), id);
         }
         // one statement for the listing and the project of its account (ADR-065: the page is held to a budget)
         return listings.findInProject(actor.clientId(), id).filter(found -> {
@@ -169,7 +175,7 @@ public class WorkspaceAccess {
         Map<UUID, Listing> found = listings.findMany(actor.clientId(), ids);
         ProjectAccess rules = projects();
         if (rules == null) {
-            return found;
+            return actor.role() == ConsoleRole.TRADEMARK_REVIEWER ? Map.of() : found;
         }
         Map<UUID, Listing> visible = new LinkedHashMap<>();
         found.forEach((id, listing) -> {

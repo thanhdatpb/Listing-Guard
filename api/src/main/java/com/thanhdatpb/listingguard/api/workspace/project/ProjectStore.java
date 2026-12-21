@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Transfer;
+import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -74,7 +75,7 @@ public class ProjectStore {
         return jdbc.query("SELECT p.*, m.role AS member_role, " + unread + " AS unread, "
                 + "ARRAY(SELECT s.setting_key || chr(31) || s.setting_value FROM workspace_project_setting s WHERE s.project_id = p.id AND s.client_id = p.client_id) AS settings, "
                 + "ARRAY(SELECT b.id::text || chr(31) || b.code FROM workspace_brand b WHERE b.project_id = p.id AND b.client_id = p.client_id) AS brand_codes "
-                + "FROM workspace_project p LEFT JOIN workspace_project_member m ON m.project_id = p.id AND m.client_id = p.client_id AND m.account_id = ? "
+                + "FROM workspace_project p LEFT JOIN workspace_project_member m ON m.project_id = p.id AND m.client_id = p.client_id AND m.account_id = ? AND m.enabled "
                 + "WHERE p.client_id = ? ORDER BY lower(p.name)",
                 (rs, n) -> {
                     Map<UUID, String> codes = new java.util.HashMap<>();
@@ -204,16 +205,17 @@ public class ProjectStore {
     // ------------------------------------------------------------------ members
 
     public List<Member> members(UUID clientId, UUID projectId) {
-        return jdbc.query("SELECT m.account_id, a.email, m.role, m.created_at FROM workspace_project_member m JOIN account a ON a.id = m.account_id "
+        return jdbc.query("SELECT m.account_id, a.email, m.role, m.created_at, m.enabled, a.role AS console_role FROM workspace_project_member m JOIN account a ON a.id = m.account_id "
                 + "WHERE m.client_id = ? AND m.project_id = ? AND a.client_id = m.client_id ORDER BY lower(a.email)",
                 (rs, n) -> new Member(rs.getObject("account_id", UUID.class), rs.getString("email"), ProjectRole.valueOf(rs.getString("role")),
-                        rs.getObject("created_at", OffsetDateTime.class).toInstant()), clientId, projectId);
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getBoolean("enabled"), ConsoleRole.valueOf(rs.getString("console_role"))), clientId, projectId);
     }
 
     /** The leads of every project of the client, by project; a project without one is absent. */
     public Map<UUID, java.util.Set<UUID>> leadsByProject(UUID clientId) {
         Map<UUID, java.util.Set<UUID>> leads = new HashMap<>();
-        jdbc.query("SELECT project_id, account_id FROM workspace_project_member WHERE client_id = ? AND role = 'LEAD' ORDER BY account_id", rs -> {
+        jdbc.query("SELECT m.project_id, m.account_id FROM workspace_project_member m JOIN account a ON a.id = m.account_id AND a.client_id = m.client_id "
+                + "WHERE m.client_id = ? AND m.role = 'LEAD' AND m.enabled AND a.role <> 'TRADEMARK_REVIEWER' ORDER BY m.account_id", rs -> {
             leads.computeIfAbsent(rs.getObject(1, UUID.class), id -> new java.util.LinkedHashSet<>()).add(rs.getObject(2, UUID.class));
         }, clientId);
         return leads;
@@ -222,7 +224,7 @@ public class ProjectStore {
     /** The projects a person is in and their role in each. */
     public Map<UUID, ProjectRole> memberships(UUID clientId, UUID accountId) {
         Map<UUID, ProjectRole> roles = new HashMap<>();
-        jdbc.query("SELECT project_id, role FROM workspace_project_member WHERE client_id = ? AND account_id = ?", rs -> {
+        jdbc.query("SELECT project_id, role FROM workspace_project_member WHERE client_id = ? AND account_id = ? AND enabled", rs -> {
             roles.put(rs.getObject(1, UUID.class), ProjectRole.valueOf(rs.getString(2)));
         }, clientId, accountId);
         return roles;
@@ -234,13 +236,18 @@ public class ProjectStore {
                 + "ON CONFLICT (project_id, account_id) DO UPDATE SET role = EXCLUDED.role", clientId, projectId, accountId, role.name(), now(), by);
     }
 
+    public boolean setMemberEnabled(UUID clientId, UUID projectId, UUID accountId, boolean enabled) {
+        return jdbc.update("UPDATE workspace_project_member SET enabled = ? WHERE client_id = ? AND project_id = ? AND account_id = ?",
+                enabled, clientId, projectId, accountId) == 1;
+    }
+
     public boolean removeMember(UUID clientId, UUID projectId, UUID accountId) {
         return jdbc.update("DELETE FROM workspace_project_member WHERE client_id = ? AND project_id = ? AND account_id = ?", clientId, projectId,
                 accountId) == 1;
     }
 
     public long leads(UUID clientId, UUID projectId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_project_member WHERE client_id = ? AND project_id = ? AND role = 'LEAD'", Long.class,
+        return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_project_member WHERE client_id = ? AND project_id = ? AND role = 'LEAD' AND enabled", Long.class,
                 clientId, projectId);
     }
 

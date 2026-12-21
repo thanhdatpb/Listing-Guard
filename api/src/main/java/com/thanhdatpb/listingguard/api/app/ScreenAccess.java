@@ -70,6 +70,14 @@ public class ScreenAccess {
     }
 
     public Decision check(Viewer viewer, ScreenId screen) {
+        if (viewer.trademarkReviewer()) {
+            return switch (screen) {
+                case HOME, LISTINGS -> Decision.OPEN;
+                case AUDIT -> when(audit.getIfAvailable() != null);
+                case REVIEW_QUEUE -> when(listingReview() && !review.getObject().reviewable(viewer.actor(), null).isEmpty());
+                default -> Decision.FORBIDDEN;
+            };
+        }
         return switch (screen) {
             // every signed-in account of the client
             case HOME, LISTINGS, LISTING_NEW, EXPORT, ACCOUNTS, QUICK_CHECK -> Decision.OPEN;

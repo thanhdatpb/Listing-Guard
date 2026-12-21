@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.workspace.project;
 
+import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
@@ -39,7 +40,10 @@ public final class ProjectModels {
     }
 
     /** A person of a project. {@code email} is read from the console account. */
-    public record Member(UUID accountId, String email, ProjectRole role, Instant since) {
+    public record Member(UUID accountId, String email, ProjectRole role, Instant since, boolean enabled, ConsoleRole consoleRole) {
+        public boolean canOwnListings() {
+            return enabled && consoleRole != ConsoleRole.TRADEMARK_REVIEWER && (role == ProjectRole.SELLER || role == ProjectRole.LEAD);
+        }
     }
 
     /** One move of every listing of a person to another (the OWNER's history). */

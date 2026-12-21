@@ -66,9 +66,12 @@ class AppApiTrademarkController {
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<TrademarkView.Data>> view(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
-                                                         @RequestParam(required = false) String project, @RequestParam(required = false) String tab) {
+                                                         @RequestParam(required = false) String project, @RequestParam(required = false) String tab, @RequestParam(required = false) String q) {
         TrademarkScreen screen = screen();
-        return support.ok(screen.of(support.viewer(user, request), project, tab), request);
+        if (q != null && q.length() > 120) {
+            throw support.bad("The trademark search accepts up to 120 characters.");
+        }
+        return support.ok(screen.of(support.viewer(user, request), project, tab, q), request);
     }
 
     @GetMapping("/export")

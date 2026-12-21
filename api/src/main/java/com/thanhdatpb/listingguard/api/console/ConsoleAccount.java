@@ -33,7 +33,7 @@ public class ConsoleAccount {
 
     /** ADR-031: only an ADMIN changes the client's shared settings from the console. */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
+    @Column(nullable = false, length = 32)
     private ConsoleRole role = ConsoleRole.MEMBER;
 
     /** BCrypt, or null until a password is set (ADR-103). */

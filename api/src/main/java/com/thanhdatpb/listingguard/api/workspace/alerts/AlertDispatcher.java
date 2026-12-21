@@ -230,7 +230,8 @@ public class AlertDispatcher {
         }
         List<Group> groups = store.openGroups(clientId);
         Map<UUID, ConsoleAccount> byId = new LinkedHashMap<>();
-        accounts.findByClientIdOrderByEmail(clientId).forEach(a -> byId.put(a.getId(), a));
+        accounts.findByClientIdOrderByEmail(clientId).stream().filter(a -> a.getRole() != ConsoleRole.TRADEMARK_REVIEWER)
+                .forEach(a -> byId.put(a.getId(), a));
         Set<UUID> owners = new LinkedHashSet<>();
         byId.values().stream().filter(a -> a.getRole() == ConsoleRole.OWNER).forEach(a -> owners.add(a.getId()));
         People people = new People(byId, store.members(clientId), owners);
