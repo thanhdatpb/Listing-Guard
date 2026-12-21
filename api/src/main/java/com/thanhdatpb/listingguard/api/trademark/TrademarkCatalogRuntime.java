@@ -132,6 +132,27 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
 
     private volatile Snapshot snapshot = new Snapshot(new Status(State.DISABLED, NOT_EVALUATED), null, null);
     private volatile TrademarkScanner withoutCatalog;
+    private Long rejectedActivation;
+
+    public record OperationsView(String mode, String configuredVersion, String servingVersion, Long servingId,
+                                 Long servingActivationId, State state) {}
+
+    /** One snapshot for operations reporting. No scanner, mark data or free-form error is exposed. */
+    public OperationsView operationsView() {
+        return operationsView(snapshot, activation.follow() ? "FOLLOW_ACTIVATION" : properties.catalogConfigured() ? "PINNED" : "OFF",
+                properties.catalogConfigured() ? properties.catalogVersion() : null);
+    }
+
+    public OperationsView operationsView(java.util.UUID clientId) {
+        return demoSnapshot(clientId).map(current -> operationsView(current, "TENANT_DEMO", null)).orElseGet(this::operationsView);
+    }
+
+    private static OperationsView operationsView(Snapshot current, String mode, String configuredVersion) {
+        Ready serving = current.ready();
+        return new OperationsView(mode, configuredVersion,
+                serving == null ? null : serving.catalogVersion(), serving == null ? null : serving.catalogVersionId(),
+                current.activationId(), current.status().state());
+    }
 
     /** Serves the configured version; does not follow the activation log. */
     public TrademarkCatalogRuntime(TrademarkProperties properties, JdbcTemplate jdbc, TransactionTemplate transactions,
@@ -191,8 +212,14 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
     }
 
     /** Checks the catalog against the active ruleset and normalizer, and replaces the state with the outcome in one step. */
-    public Status evaluate() {
+    public synchronized Status evaluate() {
         Snapshot next = activation.follow() ? fromActivation() : fromConfiguration();
+        if (activation.follow() && next.status().state() == State.REFUSED && snapshot.ready() != null
+                && !Objects.equals(snapshot.activationId(), next.activationId())) {
+            rejectedActivation = next.activationId();
+            return next.status();
+        }
+        rejectedActivation = null;
         snapshot = next;
         return next.status();
     }
@@ -203,12 +230,12 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
      *
      * @return true when the state was evaluated again
      */
-    public boolean refreshActivation() {
+    public synchronized boolean refreshActivation() {
         if (!activation.follow()) {
             return false;
         }
         Long latest = jdbc.queryForObject("SELECT max(id) FROM trademark_catalog_activation", Long.class);
-        if (Objects.equals(latest, snapshot.activationId())) {
+        if (Objects.equals(latest, snapshot.activationId()) || (rejectedActivation != null && rejectedActivation.equals(latest))) {
             return false;
         }
         Status result = evaluate();
@@ -259,9 +286,12 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT id, version, file_sha256, pack_id, normalization_version, normalization_hash, format_version
                 FROM trademark_catalog_version WHERE id = ?""", ((Number) versionId).longValue());
-        if (rows.isEmpty()) {
+        if (rows.isEmpty() || !version.equals(rows.getFirst().get("version"))) {
             return new Snapshot(new Status(State.REFUSED, "the activated catalog version '" + version + "' does not "
-                    + "exist"), null, activationId);
+                    + "match the stored version"), null, activationId);
+        }
+        if (!CatalogActivations.usableImport(jdbc, ((Number) versionId).longValue())) {
+            return new Snapshot(new Status(State.REFUSED, "the activated catalog has unusable or incomplete import evidence"), null, activationId);
         }
         return load(rows.get(0), activationId, "Import the catalog again with the active ruleset and activate the new "
                 + "version.");

@@ -160,6 +160,14 @@ public class UsptoSyncStore {
         return jdbc.query("SELECT * FROM uspto_sync_run WHERE id = ?", RUN, id).stream().findFirst();
     }
 
+    /** The most recent successful catalog sync, or the most recent failed or blocked attempt. */
+    public Optional<Run> latestOutcome(boolean success) {
+        String statuses = success ? "('ACTIVATED', 'IMPORTED', 'NO_CHANGE')" : "('FAILED', 'BLOCKED')";
+        return jdbc.query("SELECT * FROM uspto_sync_run WHERE finished_at IS NOT NULL AND status IN "
+                + statuses + (success ? " AND catalog_version IS NOT NULL" : "") + " ORDER BY finished_at DESC, id DESC LIMIT 1",
+                RUN).stream().findFirst();
+    }
+
     /**
      * When the latest download run that finished without failing ended: the last time the ODP key was used for real. A run
      * that the ODP refused ends {@code FAILED} and does not count (a refused key is not a key in use).

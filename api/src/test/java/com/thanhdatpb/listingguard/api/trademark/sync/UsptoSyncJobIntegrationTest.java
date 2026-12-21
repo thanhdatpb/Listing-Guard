@@ -136,10 +136,14 @@ class UsptoSyncJobIntegrationTest {
     }
 
     private UsptoSyncJob job(UsptoSyncProperties properties) {
+        return job(properties, "");
+    }
+
+    private UsptoSyncJob job(UsptoSyncProperties properties, String pin) {
         UsptoBulkClient client = properties.download().enabled()
                 ? new UsptoBulkClient(properties.download(), CLOCK, duration -> { }) : null;
         return new UsptoSyncJob(properties, convert, new TrademarkProperties(
-                "classpath:rulesets/trademark-risk-2026-11b.yaml", List.of("ETSY", "AMAZON"), "", catalogs.toString()),
+                "classpath:rulesets/trademark-risk-2026-11b.yaml", List.of("ETSY", "AMAZON"), pin, catalogs.toString()),
                 rulesets, resources, store, importer, activations, lock, jdbc, transactions, client, CLOCK);
     }
 
@@ -377,18 +381,33 @@ class UsptoSyncJobIntegrationTest {
 
     @Test
     void aStatusCodeTheMapDoesNotListNeedsAttentionAndIsNamed() throws IOException {
-        loadBackfile();
+        Result served = loadBackfile();
         day("day1", "apc260105.zip",
                 UsptoSyncTestFiles.caseFile("90000008", "20260105", "Silvermoor", "4000", "999", "025"),
                 live("90000009", "20260105", "Flintwave"));
 
         Result result = offline().run(inputDir("inbox/day1"));
 
-        assertThat(result.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(result.status()).isEqualTo(RunStatus.BLOCKED);
         assertThat(result.needsAttention()).as("a code nobody mapped is never dropped quietly").isTrue();
         assertThat(result.notes()).anyMatch(note -> note.contains("999 x1") && note.contains("status map"));
         assertThat(result.notes()).noneMatch(note -> note.contains("Silvermoor"));
-        assertThat(marks(result.catalogVersion())).contains("Flintwave").doesNotContain("Silvermoor");
+        assertThat(result.catalogVersion()).isNull();
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(served.catalogVersion());
+        assertThat(offline().run(Options.defaults()).status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(activations.history(10)).hasSize(1);
+    }
+
+    @Test
+    void retentionAlsoProtectsTheExplicitApiPin() throws IOException {
+        Result first = loadBackfile();
+        var pinned = job(properties(Map.of()), first.catalogVersion());
+        day("day1", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        pinned.run(inputDir("inbox/day1"));
+        day("day2", "apc260106.zip", live("90000006", "20260106", "Corvanta"));
+        Result latest = pinned.run(inputDir("inbox/day2"));
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(latest.catalogVersion());
+        assertThat(activations.find(first.catalogVersion())).isPresent();
     }
 
     @Test

@@ -99,6 +99,11 @@ public class CatalogActivations {
         return jdbc.query("SELECT " + VERSION_COLUMNS + " FROM trademark_catalog_version v ORDER BY v.id DESC", VERSION);
     }
 
+    public Optional<CatalogVersion> latestImport() {
+        return jdbc.query("SELECT " + VERSION_COLUMNS + " FROM trademark_catalog_version v ORDER BY v.id DESC LIMIT 1", VERSION)
+                .stream().findFirst();
+    }
+
     public Optional<CatalogVersion> find(String version) {
         return jdbc.query("SELECT " + VERSION_COLUMNS + " FROM trademark_catalog_version v WHERE v.version = ?", VERSION,
                 version).stream().findFirst();
@@ -122,7 +127,23 @@ public class CatalogActivations {
             return "'" + version.version() + "' was normalized with " + version.normalization()
                     + ", the active ruleset normalizes with " + active + "; import it again with the active ruleset";
         }
+        if (!usableImport(jdbc, version.id())) {
+            return "'" + version.version() + "' has no usable entries or its import metadata does not match the stored rows";
+        }
         return null;
+    }
+
+    /** Used only by activation and runtime loading. Counting an entire version never happens in a web request. */
+    static boolean usableImport(JdbcTemplate jdbc, long id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM trademark_catalog_version v WHERE v.id = ?
+                    AND records_loaded > 0 AND records_read::bigint = records_filtered::bigint + records_merged + records_loaded
+                    AND EXISTS (SELECT 1 FROM trademark_catalog_source s WHERE s.catalog_version_id = v.id)
+                    AND (SELECT count(*) FROM trademark_entry e WHERE e.catalog_version_id = v.id) = records_loaded
+                    AND EXISTS (SELECT 1 FROM trademark_entry e WHERE e.catalog_version_id = v.id
+                                AND btrim(e.normalized) <> '' AND cardinality(e.nice_classes) > 0
+                                AND e.status IN ('REGISTERED', 'PENDING')))
+                """, Boolean.class, id));
     }
 
     /**
