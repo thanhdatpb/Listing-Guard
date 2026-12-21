@@ -130,6 +130,39 @@ Giao diện 2026-12; nhãn có thể đổi. Chi tiết và lý do của từng 
 6. **Không tạo Access app cho `/api/v1/*`** và không phủ Access lên cả hostname: MCP server và backend chỉ gửi `X-API-Key`
    (ADR-019). API tự trả 401 khi thiếu key.
 
+### 6a. Bật đăng nhập email + mật khẩu (BOTH)
+
+Mặc định VPS chạy `LISTING_GUARD_CONSOLE_AUTH_MODE=CLOUDFLARE_ACCESS`: chỉ có nút Google. Chế độ `BOTH` thêm form email + mật khẩu
+vào cùng trang `/login`, nút Google vẫn đi qua Access (ADR-103, [ADR-108](adr/ADR-108-sign-in-hardening.md)).
+
+1. **SMTP.** Link đặt mật khẩu gửi qua email, nên cần máy chủ thư. Các biến đã có trong `docker-compose.prod.yml`; điền vào `.env`
+   (ví dụ Gmail với mật khẩu ứng dụng, bật xác minh 2 bước rồi tạo mật khẩu ứng dụng ở Tài khoản Google > Bảo mật > Mật khẩu ứng dụng):
+
+   ```bash
+   SPRING_MAIL_HOST=smtp.gmail.com
+   SPRING_MAIL_PORT=587
+   SPRING_MAIL_USERNAME=<địa chỉ gmail dùng để gửi>
+   SPRING_MAIL_PASSWORD=<mật khẩu ứng dụng 16 ký tự, không phải mật khẩu đăng nhập Gmail>
+   LISTING_GUARD_CONSOLE_MAIL_FROM=<địa chỉ gmail dùng để gửi>
+   LISTING_GUARD_CONSOLE_BASE_URL=https://<tên miền của bạn>
+   ```
+
+   `LISTING_GUARD_CONSOLE_BASE_URL` là gốc của link trong thư; thiếu hoặc sai thì link trỏ nhầm chỗ. STARTTLS và xác thực SMTP đã bật sẵn.
+2. **Bật chế độ.** Đặt `LISTING_GUARD_CONSOLE_AUTH_MODE=BOTH`, rồi `docker compose --profile prod up -d --no-deps api`.
+3. **Giữ Access như cũ.** Hai Access app `/console/*` và `/app/*` (nếu có) vẫn dành cho nút Google. **Không bao giờ đặt `/login` sau Access**:
+   đó là trang nhận email + mật khẩu và link. Nút Google luôn đi qua `/console/`, nên Access chỉ phủ `/console/*` cũng đủ.
+4. **Người trong đội lấy mật khẩu đầu tiên thế nào.** Link chỉ được gửi cho email **đã có tài khoản**; nhập email chưa có tài khoản vẫn thấy
+   cùng một trang nhưng không có thư và không tạo gì. Tài khoản có từ một trong hai đường: người đó đăng nhập bằng Google một lần (khi
+   `LISTING_GUARD_CONSOLE_ACCESS_AUTO_CREATE=true`, họ thành MEMBER của client mặc định), hoặc bạn nhập tài khoản ([mục 8b](#8b-thêm-hoặc-xoá-tài-khoản)).
+   Sau đó họ vào `/login` > **Quên mật khẩu?**, mở link trong thư (dùng một lần, 15 phút) và đặt mật khẩu. Đặt hoặc đổi mật khẩu sẽ
+   đăng xuất các trình duyệt khác của chính tài khoản đó.
+5. **Siết lại về sau.** Khi đã đủ tài khoản: đặt `LISTING_GUARD_CONSOLE_ACCESS_AUTO_CREATE=false` (Google không còn tự tạo tài khoản mới), giữ
+   `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` đúng danh sách người được vào, và trong Cloudflare dùng policy Allow với **Emails** thay vì cả
+   tên miền. Tạo lại API sau khi đổi `.env`.
+
+Kiểm: mở `/login` ở cửa sổ ẩn danh phải thấy Email, Mật khẩu, "Quên mật khẩu?", nút Đăng nhập, dòng "hoặc" rồi nút Google viền trắng; mở thẳng
+`/app` khi chưa đăng nhập phải ra trang này không có dòng lỗi.
+
 ## 7. Kiểm tra
 
 Tạo một client riêng cho smoke check, tên `smoke`, rồi tạo key trên client đó (key in một lần; lưu vào `.env`, không gõ lên dòng lệnh):

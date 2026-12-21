@@ -49,7 +49,7 @@ public class CloudflareAccessLoginService {
                 Client client = clients.findByName(clientName).orElseGet(() -> clients.saveAndFlush(new Client(clientName)));
                 account = accounts.saveAndFlush(new ConsoleAccount(email, client.getId()));
             }
-            return new ConsoleUser(account.getEmail(), account.getClientId());
+            return new ConsoleUser(account.getEmail(), account.getClientId(), account.getSessionEpoch());
         }));
     }
 

@@ -16,7 +16,6 @@
             <div class="lg-card lg-card--raised lg-auth__card">
                 <h1 class="lg-auth__title" th:text="#{login.appoff.heading}"></h1>
                 <p class="lg-auth__lead" th:text="#{login.appoff.lead}"></p>
-                <p class="lg-auth__note" th:each="setting : ${settings}"><code th:text="${setting}"></code></p>
                 <div class="lg-auth__actions">
                     <form method="post" th:action="@{/logout}">
                         <button type="submit" class="lg-btn" th:text="#{login.refused.signout}"></button>
@@ -24,7 +23,6 @@
                 </div>
             </div>
             <div th:replace="~{console/components/auth :: foot}"></div>
-            <p th:replace="~{console/components/auth :: below}"></p>
         </div>
     </div>
 </main>

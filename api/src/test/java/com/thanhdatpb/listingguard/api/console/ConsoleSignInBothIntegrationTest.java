@@ -57,11 +57,43 @@ class ConsoleSignInBothIntegrationTest {
     }
 
     @Test
-    void theAccessButtonLeadsBackToThePageThatWasAskedForAndNowhereElse() throws Exception {
+    void theAccessButtonAlwaysStartsTheSignInThroughTheConsoleRoot() throws Exception {
+        // ADR-108: the page that was asked for is kept in the session and the person is sent there after Access answers, so the button
+        // never points at a page that an Access application may not cover
         assertThat(html(mvc.perform(get("/login").param("next", "/console/report?days=7")).andReturn()))
-                .contains("href=\"/console/report?days=7\"");
+                .contains("href=\"/console/\"").doesNotContain("days=7");
         assertThat(html(mvc.perform(get("/login").param("next", "//evil.example")).andReturn()))
                 .contains("href=\"/console/\"").doesNotContain("evil.example");
+    }
+
+    @Test
+    void arrivingWithNoAssertionShowsTheCardWithNoErrorAndNoRefusal() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(get("/console/report").session(session).header(HttpHeaders.ACCEPT, "text/html"))
+                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/login"));
+
+        String html = html(mvc.perform(get("/login").session(session)).andExpect(status().isOk()).andReturn());
+
+        assertThat(html).contains("name=\"email\"").doesNotContain("Could not sign you in").doesNotContain("lg-auth__error");
+        // the old address of a refusal, opened by hand, says nothing either
+        assertThat(html(mvc.perform(get("/login").param("access", "denied")).andExpect(status().isOk()).andReturn()))
+                .doesNotContain("Could not sign you in");
+    }
+
+    @Test
+    void anAssertionThatCannotBeVerifiedIsTheOnlyCaseThatShowsAnError() throws Exception {
+        when(verifier.verifyEmail("expired-jwt")).thenReturn(null);
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(get("/console/report").session(session).header("Cf-Access-Jwt-Assertion", "expired-jwt")
+                        .header(HttpHeaders.ACCEPT, "text/html"))
+                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/login?access=denied"));
+
+        String html = html(mvc.perform(get("/login").param("access", "denied").session(session))
+                .andExpect(status().isForbidden()).andReturn());
+        assertThat(html).contains("Could not sign you in. Select the button to try again.").contains("name=\"email\"");
+        // said once
+        assertThat(html(mvc.perform(get("/login").param("access", "denied").session(session)).andExpect(status().isOk()).andReturn()))
+                .doesNotContain("Could not sign you in");
     }
 
     @Test
@@ -75,8 +107,8 @@ class ConsoleSignInBothIntegrationTest {
         String html = html(mvc.perform(get("/login").param("access", "denied").session(session))
                 .andExpect(status().isForbidden()).andReturn());
 
-        assertThat(html).contains("This email has no access yet").contains("outsider@outside.example.test")
-                .contains("You confirmed your company email").contains("data-copy=\"outsider@outside.example.test\"")
+        assertThat(html).contains("This email is not allowed yet").contains("outsider@outside.example.test")
+                .contains("has not been given permission to use the system").contains("data-copy=\"outsider@outside.example.test\"")
                 .contains("action=\"/logout\"").contains("name=\"_csrf\"").doesNotContain("name=\"email\"");
         mvc.perform(post("/logout").session(session).with(csrf())).andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location", "/cdn-cgi/access/logout"));
@@ -84,9 +116,9 @@ class ConsoleSignInBothIntegrationTest {
 
     @Test
     void aRefusalThatNamedNobodyShowsTheCard() throws Exception {
-        String html = html(mvc.perform(get("/login").param("access", "denied")).andExpect(status().isForbidden()).andReturn());
+        String html = html(mvc.perform(get("/login").param("access", "denied")).andExpect(status().isOk()).andReturn());
 
-        assertThat(html).contains("Sign in with company email").contains("name=\"email\"").doesNotContain("This email has no access yet");
+        assertThat(html).contains("Sign in with company email").contains("name=\"email\"").doesNotContain("This email is not allowed yet");
     }
 
     private static String html(MvcResult result) throws Exception {

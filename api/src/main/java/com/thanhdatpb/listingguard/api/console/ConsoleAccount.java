@@ -40,6 +40,10 @@ public class ConsoleAccount {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
+    /** ADR-108: raised each time the password is set; a session signed in under an older value is signed out. */
+    @Column(name = "session_epoch", nullable = false)
+    private int sessionEpoch;
+
     protected ConsoleAccount() {
     }
 
@@ -61,12 +65,18 @@ public class ConsoleAccount {
         this.role = role;
     }
 
+    public int getSessionEpoch() {
+        return sessionEpoch;
+    }
+
     String getPasswordHash() {
         return passwordHash;
     }
 
+    /** Sets the password and, with it, ends every session that signed in before. */
     void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+        this.sessionEpoch++;
     }
 
     public UUID getId() {

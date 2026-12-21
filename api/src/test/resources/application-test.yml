@@ -1,0 +1,4 @@
+# Tests read the mail a request sent as soon as the request returns (ADR-108: in production it goes out after the answer).
+listing-guard:
+  console:
+    mail-async: false

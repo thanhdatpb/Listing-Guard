@@ -67,16 +67,18 @@ public class ConsoleLoginController {
         SignInReturn.remember(request, next);
         HttpSession session = request.getSession(false);
         if ("denied".equals(access)) {
-            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             Optional<String> refused = properties.cloudflareAccessEnabled() ? SignInSession.refused(session) : Optional.empty();
             if (refused.isPresent()) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 if (pages.on()) return pages.refused(request, response, refused.get());
-                frame.addTo(model);
                 model.addAttribute("refusedEmail", refused.get());
                 model.addAttribute("refusedLead", messages.get(frame.accessKey("login.refused.lead.")));
                 return "console/no-access";
             }
-            if (!properties.magicLinkEnabled()) {
+            // An error only when Access sent an assertion that could not be verified (ADR-108). Arriving with none is not a failure: the
+            // plain card, with no error and no 403.
+            if (properties.cloudflareAccessEnabled() && SignInSession.takeUnverified(session)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 model.addAttribute("error", messages.get("login.error.noidentity"));
             }
         } else if (logout != null) {
@@ -89,14 +91,15 @@ public class ConsoleLoginController {
 
     /** The sign-in card: only the ways that are on. */
     private String card(Model model, HttpServletRequest request, HttpServletResponse response) {
-        String accessHref = request.getContextPath() + SignInReturn.kept(request.getSession(false)).orElse("/console/");
+        // The button always starts the Access sign-in through the console root, which Access covers; the page remembered in the session is
+        // where the person is sent from there (ADR-108). Pointing at the remembered page would loop when Access covers only /console/*.
+        String accessHref = request.getContextPath() + "/console/";
         if (pages.on()) {
             EmailForm typed = (EmailForm) model.getAttribute("emailForm");
             return pages.card(request, response, properties.cloudflareAccessEnabled(), properties.magicLinkEnabled(), accessHref,
                     (String) model.getAttribute("message"), (String) model.getAttribute("error"), typed == null ? "" : typed.email(),
                     (String) model.getAttribute("emailError"), (String) model.getAttribute("passwordError"));
         }
-        frame.addTo(model);
         model.addAttribute("accessEnabled", properties.cloudflareAccessEnabled());
         model.addAttribute("passwordEnabled", properties.magicLinkEnabled());
         model.addAttribute("accessLabel", messages.get(frame.accessKey("login.access.")));
@@ -137,7 +140,6 @@ public class ConsoleLoginController {
             EmailForm typed = (EmailForm) model.getAttribute("emailForm");
             return pages.forgot(request, response, typed.email(), (String) model.getAttribute("emailError"));
         }
-        frame.addTo(model);
         return "console/forgot";
     }
 
@@ -157,7 +159,6 @@ public class ConsoleLoginController {
         if (pages.on()) {
             return pages.sent(request, response, email, link, properties.emailLimit(), properties.rateWindow().toMinutes());
         }
-        frame.addTo(model);
         model.addAttribute("email", email);
         model.addAttribute("link", link);
         model.addAttribute("clock", clock(link.resendAfterSeconds()));
@@ -174,9 +175,6 @@ public class ConsoleLoginController {
     /** Where {@code /app} leaves somebody who is signed in while its screens are switched off. */
     @GetMapping("/login/app-off")
     public String appOff(Model model, HttpServletResponse response) {
-        frame.addTo(model);
-        model.addAttribute("settings", List.of("LISTING_GUARD_APP_NAV_ENABLED=true", "LISTING_GUARD_WORKSPACE_ENABLED=true",
-                "LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true", "LISTING_GUARD_CONSOLE_MODE=workspace"));
         response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
         return "console/app-off";
     }
@@ -194,7 +192,6 @@ public class ConsoleLoginController {
             return pages.verify(request, response, token, (String) model.getAttribute("passwordError"),
                     (String) model.getAttribute("confirmError"));
         }
-        frame.addTo(model);
         model.addAttribute("valid", true);
         model.addAttribute("token", token);
         return "console/verify";
@@ -204,7 +201,6 @@ public class ConsoleLoginController {
     private String unusable(HttpServletRequest request, HttpServletResponse response, Model model) {
         String typed = SignInSession.typed(request.getSession(false)).orElse("");
         if (pages.on()) return pages.expired(request, response, properties.magicLinkEnabled(), typed);
-        frame.addTo(model);
         model.addAttribute("valid", false);
         model.addAttribute("magicEnabled", properties.magicLinkEnabled());
         model.addAttribute("email", typed);

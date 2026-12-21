@@ -13,6 +13,7 @@ final class SignInSession {
     private static final String TYPED = SignInSession.class.getName() + ".typed";
     private static final String REFUSED = SignInSession.class.getName() + ".refused";
     private static final String ARRIVED = SignInSession.class.getName() + ".arrived";
+    private static final String UNVERIFIED = SignInSession.class.getName() + ".unverified";
 
     private SignInSession() {
     }
@@ -37,6 +38,20 @@ final class SignInSession {
         }
     }
 
+    /** Access sent an assertion that could not be verified (expired, wrong audience): the only case in which the card says it could not sign in. */
+    static void unverified(HttpServletRequest request) {
+        request.getSession(true).setAttribute(UNVERIFIED, Boolean.TRUE);
+    }
+
+    /** Whether the last assertion could not be verified; true once. */
+    static boolean takeUnverified(HttpSession session) {
+        if (session == null || session.getAttribute(UNVERIFIED) == null) {
+            return false;
+        }
+        session.removeAttribute(UNVERIFIED);
+        return true;
+    }
+
     static Optional<String> refused(HttpSession session) {
         return text(session, REFUSED);
     }
@@ -58,6 +73,7 @@ final class SignInSession {
     static void signedIn(HttpSession session) {
         session.removeAttribute(TYPED);
         session.removeAttribute(REFUSED);
+        session.removeAttribute(UNVERIFIED);
     }
 
     private static Optional<String> text(HttpSession session, String name) {

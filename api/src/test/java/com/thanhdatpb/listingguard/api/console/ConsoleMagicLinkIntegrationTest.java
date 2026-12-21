@@ -91,6 +91,7 @@ class ConsoleMagicLinkIntegrationTest {
     @Test
     void getVerifyIsReadOnlyAndUsesConfiguredBaseUrlThenPostRotatesSessionAndSignsIn() throws Exception {
         String email = "Console-" + UUID.randomUUID() + "@Example.test";
+        ConsoleTestAccounts.create(jdbc, email);
         String token = requestLink(email, "spoofed.example.test");
         assertTokenIsStoredOnlyAsHash(token);
 
@@ -146,7 +147,7 @@ class ConsoleMagicLinkIntegrationTest {
 
     @Test
     void loginFormUsesTheSameConfirmationAndEnforcesFiveRequestsPerEmail() throws Exception {
-        String email = "limited-" + UUID.randomUUID() + "@example.test";
+        String email = ConsoleTestAccounts.create(jdbc, "limited-" + UUID.randomUUID() + "@example.test");
         for (int attempt = 0; attempt < 6; attempt++) {
             MvcResult answer = mvc.perform(post("/login/forgot").with(csrf())
                             .with(request -> {
@@ -171,15 +172,17 @@ class ConsoleMagicLinkIntegrationTest {
                                 return request;
                             })
                             .header("X-Forwarded-For", "192.0.2." + (attempt + 1))
-                            .param("email", "ip-" + UUID.randomUUID() + "@example.test"))
+                            .param("email", ConsoleTestAccounts.create(jdbc, "ip-" + UUID.randomUUID() + "@example.test")))
                     .andExpect(status().isOk());
         }
         verify(mailSender, times(30)).send(any(SimpleMailMessage.class));
     }
 
     @Test
-    void simultaneousFirstSignInsForOneEmailCreateOneFreeClient() throws Exception {
-        String email = "concurrent-" + UUID.randomUUID() + "@example.test";
+    void simultaneousLinksForOneEmailSetOnePasswordAndMakeNoAccount() throws Exception {
+        String email = ConsoleTestAccounts.create(jdbc, "concurrent-" + UUID.randomUUID() + "@example.test");
+        int accountsBefore = jdbc.queryForObject("SELECT count(*) FROM account", Integer.class);
+        int clientsBefore = jdbc.queryForObject("SELECT count(*) FROM client", Integer.class);
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                     .andExpect(status().isOk());
@@ -211,8 +214,8 @@ class ConsoleMagicLinkIntegrationTest {
             assertThat(users).hasSize(1);
             ConsoleUser firstUser = users.get(0);
             assertThat(users).extracting(ConsoleUser::clientId).containsOnly(firstUser.clientId());
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email = ?",
-                    Integer.class, email)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM account", Integer.class)).isEqualTo(accountsBefore);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM client", Integer.class)).isEqualTo(clientsBefore);
             assertThat(jdbc.queryForObject("SELECT plan_code FROM client WHERE id = ?",
                     String.class, firstUser.clientId())).isEqualTo("FREE");
         } finally {
@@ -222,7 +225,7 @@ class ConsoleMagicLinkIntegrationTest {
 
     @Test
     void existingAndNewEmailReceiveTheSameNeutralConfirmation() throws Exception {
-        String email = "enumeration-" + UUID.randomUUID() + "@example.test";
+        String email = ConsoleTestAccounts.create(jdbc, "enumeration-" + UUID.randomUUID() + "@example.test");
         MvcResult first = mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -244,10 +247,90 @@ class ConsoleMagicLinkIntegrationTest {
                 .andExpect(status().isOk()).andReturn(), email);
         assertThat(withAccount).isEqualTo(withoutAccount).contains("If</span> <strong>someone</strong>");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email = ?", Integer.class, unknown)).isZero();
+        // ADR-108: the address without an account got no link and made no account, no client and no token
+        verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM login_token WHERE email = ?", Integer.class, unknown)).isZero();
+    }
+
+    @Test
+    void anAddressWithoutAnAccountGetsNoLinkAndMakesNothing() throws Exception {
+        String unknown = "nobody-" + UUID.randomUUID() + "@example.test";
+        int accounts = jdbc.queryForObject("SELECT count(*) FROM account", Integer.class);
+        int clients = jdbc.queryForObject("SELECT count(*) FROM client", Integer.class);
+
+        MvcResult answer = mvc.perform(post("/login/forgot").with(csrf()).param("email", unknown)).andExpect(status().isOk()).andReturn();
+
+        assertThat(words(answer)).contains(sent(unknown)).doesNotContain("added");
+        verify(mailSender, org.mockito.Mockito.never()).send(any(SimpleMailMessage.class));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM login_token WHERE email = ?", Integer.class, unknown)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account", Integer.class)).isEqualTo(accounts);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM client", Integer.class)).isEqualTo(clients);
+    }
+
+    @Test
+    void aTokenForAnAddressWithoutAnAccountIsRefusedAndMakesNothing() {
+        String unknown = "orphan-" + UUID.randomUUID() + "@example.test";
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        jdbc.update("INSERT INTO login_token (token_hash, email, created_at, expires_at) VALUES (?, ?, now(), now() + interval '15 minutes')",
+                sha256(token), unknown);
+        int accounts = jdbc.queryForObject("SELECT count(*) FROM account", Integer.class);
+        int clients = jdbc.queryForObject("SELECT count(*) FROM client", Integer.class);
+
+        assertThat(magicLinks.isValid(token)).isFalse();
+        assertThat(magicLinks.setPassword(token, PASSWORD)).isEmpty();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account", Integer.class)).isEqualTo(accounts);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM client", Integer.class)).isEqualTo(clients);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account WHERE email = ?", Integer.class, unknown)).isZero();
+    }
+
+    @Test
+    void aNewPasswordEndsTheOtherSessionsAndKeepsTheOneThatSetIt() throws Exception {
+        String email = ConsoleTestAccounts.create(jdbc, "epoch-" + UUID.randomUUID() + "@example.test");
+        MockHttpSession first = signInByLink(email);
+        MockHttpSession second = signInByLink(email);
+
+        // the second link set a newer password: its session is in, the first is signed out and sent to the sign-in page with no error text
+        assertThat(jdbc.queryForObject("SELECT session_epoch FROM account WHERE email = ?", Integer.class, email)).isEqualTo(2);
+        // a signed-in session is passed on to the app (ADR-094); a signed-out one is sent to the sign-in page
+        MvcResult kept = mvc.perform(get("/console").session(second)).andReturn();
+        assertThat(kept.getResponse().getRedirectedUrl()).isEqualTo("/app");
+        MvcResult ended = mvc.perform(get("/console").session(first)).andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/login")).andReturn();
+        assertThat(ended.getResponse().getContentAsString()).isEmpty();
+        // and the card it lands on carries no error
+        assertThat(words(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn())).doesNotContain("Could not sign you in");
+
+        // a sign-in by password starts under the epoch the password set
+        MockHttpSession typed = (MockHttpSession) mvc.perform(post("/login").with(csrf()).param("email", email).param("password", PASSWORD))
+                .andExpect(status().is3xxRedirection()).andReturn().getRequest().getSession(false);
+        assertThat(mvc.perform(get("/console").session(typed)).andReturn().getResponse().getRedirectedUrl()).isEqualTo("/app");
+    }
+
+    private MockHttpSession signInByLink(String email) throws Exception {
+        org.mockito.Mockito.clearInvocations(mailSender);
+        jdbc.update("DELETE FROM console_login_rate_limit");
+        mvc.perform(post("/login/forgot").with(csrf()).param("email", email)).andExpect(status().isOk());
+        var captor = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        String token = tokenFromMail(captor.getValue());
+        return (MockHttpSession) mvc.perform(post("/login/verify").with(csrf()).param("token", token).param("password", PASSWORD)
+                        .param("confirm", PASSWORD))
+                .andExpect(status().is3xxRedirection()).andReturn().getRequest().getSession(false);
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String sent(String email) {
-        return "If " + email + " has been added to Listing Guard, a link to set the password will arrive in a few minutes.";
+        return "If " + email + " has an account, a link to set the password will arrive in a few minutes.";
     }
 
     /** What a reader of the page reads: no tags, single spaces. */
@@ -265,6 +348,7 @@ class ConsoleMagicLinkIntegrationTest {
     void theFormKeepsTheAddressTheLinkWasAskedForAndTheMessageNamesIt() throws Exception {
         // UX-17 of PREVIEW-2: the field came back empty, so the person could not see which address the link went to; it keeps what was typed
         String email = "Kept-" + UUID.randomUUID() + "@Example.test";
+        ConsoleTestAccounts.create(jdbc, email);
 
         MvcResult answer = mvc.perform(post("/login/forgot").with(csrf()).param("email", email))
                 .andExpect(status().isOk())
@@ -284,7 +368,7 @@ class ConsoleMagicLinkIntegrationTest {
         appender.start();
         root.addAppender(appender);
         try {
-            magicLinks.requestSignIn("no-log-" + UUID.randomUUID() + "@example.test", "203.0.113.99");
+            magicLinks.requestSignIn(ConsoleTestAccounts.create(jdbc, "no-log-" + UUID.randomUUID() + "@example.test"), "203.0.113.99");
             var mailCaptor = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
             verify(mailSender).send(mailCaptor.capture());
             String token = tokenFromMail(mailCaptor.getValue());
@@ -300,7 +384,7 @@ class ConsoleMagicLinkIntegrationTest {
 
     @Test
     void tokenExpiresAfterFifteenMinutesAndCleanupRemovesExpiredTokenData() throws Exception {
-        String token = requestLink("expires-" + UUID.randomUUID() + "@example.test", "spoofed.example.test");
+        String token = requestLink(ConsoleTestAccounts.create(jdbc, "expires-" + UUID.randomUUID() + "@example.test"), "spoofed.example.test");
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(token.getBytes(StandardCharsets.UTF_8)));
         Double lifetimeSeconds = jdbc.queryForObject(

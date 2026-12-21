@@ -47,6 +47,6 @@ record SignInView(Kind kind, String title, String brand, String heading, String 
     record Language(String code, String name, String href, boolean current) {
     }
 
-    record Foot(String languageLabel, List<Language> languages, String workspace, String version) {
+    record Foot(String languageLabel, List<Language> languages) {
     }
 }
