@@ -95,10 +95,12 @@ public class AuditContexts {
         /** The key of the whole context: one value to compare with the one a run stored. Without the clone comparison it is what it always was. */
         public String key() {
             String base = baseKey();
-            if (catalogActivation != null) {
-                base = AuditHasher.analysis(List.of(base, "activation:" + catalogActivation));
-            }
             return cloneLeftover == null ? base : AuditHasher.analysis(List.of("ctx2", base, cloneLeftover));
+        }
+
+        /** The queue observes each activation while preserving the analysis context's fingerprint. */
+        public String runKey() {
+            return catalogActivation == null ? key() : AuditHasher.analysis(List.of(key(), "activation:" + catalogActivation));
         }
 
         private String baseKey() {

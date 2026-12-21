@@ -181,7 +181,7 @@ public class AuditStore {
                 ps.setArray(5, listingIds == null ? null : con.createArrayOf("uuid", new LinkedHashSet<>(listingIds).toArray()));
                 ps.setObject(6, requestedBy);
                 ps.setTimestamp(7, ts(clock.instant()));
-                ps.setString(8, target == null ? null : target.key());
+                ps.setString(8, target == null ? null : target.runKey());
                 ps.setString(9, target == null ? null : target.catalogVersion());
                 ps.setString(10, target == null ? null : target.watchlistVersion());
                 return ps;

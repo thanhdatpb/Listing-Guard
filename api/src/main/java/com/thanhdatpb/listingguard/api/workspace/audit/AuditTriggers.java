@@ -66,7 +66,7 @@ public class AuditTriggers {
             Reason reason = last.isEmpty() ? Reason.IMPORT : reasonOf(last.get(), now);
             if (reason == null && now.catalogVersion() != null && last.get().listingIds() != null) {
                 var whole = store.lastWholeAccountRun(account.clientId(), account.accountId());
-                if (whole.isEmpty() || !Objects.equals(whole.get().contextKey(), now.key())) {
+                if (whole.isEmpty() || !Objects.equals(whole.get().contextKey(), now.runKey())) {
                     reason = Reason.CATALOG;
                 }
             }
@@ -89,7 +89,7 @@ public class AuditTriggers {
 
     /** Why a finished run's context is not the one now: the catalog first, then the watchlist, then a ruleset; null when it is the same. */
     static Reason reasonOf(Run last, Context now) {
-        if (now.key().equals(last.contextKey())) {
+        if (now.runKey().equals(last.contextKey())) {
             return null;
         }
         if (!Objects.equals(last.catalogVersion(), now.catalogVersion())) {
