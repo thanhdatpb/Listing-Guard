@@ -10,12 +10,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The {@code hf-convert} job (ADR-030): {@code java -jar listing-guard-hf-convert.jar --input=hf --output=<name>.jsonl}.
@@ -27,7 +29,8 @@ import java.util.function.Function;
  * {@code classpath:<path>} or {@code file:<path>}), {@code --min-year} ({@code HF_CONVERT_MIN_YEAR}),
  * {@code --memory-limit} ({@code HF_CONVERT_MEMORY_LIMIT}, default {@code 2GB}), {@code --threads}
  * ({@code HF_CONVERT_THREADS}, default 2), {@code --ruleset} ({@code HF_CONVERT_RULESET}, the trademark ruleset whose
- * normalization the import uses). The raw directory is {@code $CATALOGS_DIR/raw} ({@code catalogs/raw} by default).
+ * normalization the import uses). {@code --logo-candidates=<owners.txt>} writes a list of marks with a drawing instead of a
+ * catalog (ADR-118). The raw directory is {@code $CATALOGS_DIR/raw} ({@code catalogs/raw} by default).
  *
  * <p>Standard output gets the summary, the {@code sha256} and a manifest entry to paste; standard error the problems.
  * Exit code 0 when a file was written (also {@code INCOMPLETE}, which is said loudly), 1 when nothing was written.
@@ -37,7 +40,9 @@ public final class HfConvertMain {
     static final String DEFAULT_RULESET = "classpath:rulesets/trademark-risk-2026-11b.yaml";
     private static final Set<String> FLAGS = Set.of("overwrite", "strict", "allow-network", "help");
     private static final Set<String> KEYS = Set.of("input", "output", "filters", "min-year", "memory-limit", "threads",
-            "ruleset", "wordlist", "distinctiveness", "owner-columns", "bundle-out", "bundle-version");
+            "ruleset", "wordlist", "distinctiveness", "owner-columns", "bundle-out", "bundle-version", "logo-candidates");
+    /** Options of a catalog that a list of logo candidates has no use for. */
+    private static final Set<String> CATALOG_ONLY = Set.of("wordlist", "distinctiveness", "bundle-out", "bundle-version", "min-year");
 
     private HfConvertMain() {
     }
@@ -77,6 +82,15 @@ public final class HfConvertMain {
                     + threads + ".");
             HfConvertJob job = new HfConvertJob(filters, new TextNormalizer(ruleset.normalization()), ruleset.version(),
                     new HfConvertJob.Options(network, strict, memory, threads));
+            String owners = options.get("logo-candidates");
+            if (owners != null) {
+                if (!Collections.disjoint(options.keySet(), CATALOG_ONLY)) {
+                    throw new IllegalArgumentException("--logo-candidates makes no catalog and does not go with --" + String.join(", --",
+                            CATALOG_ONLY.stream().filter(options::containsKey).sorted().toList()) + ".");
+                }
+                candidates(job.logoCandidates(rawDir, input, output, overwrite, owners, options.get("owner-columns")), output, out);
+                return 0;
+            }
             HfConvertJob.Result result = job.run(rawDir, input, output, overwrite, options.get("wordlist"),
                     options.getOrDefault("distinctiveness", DistinctivenessThresholds.DEFAULT_VERSION),
                     options.get("owner-columns"), options.get("bundle-out"), options.get("bundle-version"));
@@ -89,6 +103,16 @@ public final class HfConvertMain {
             err.println("hf-convert: " + e);
             return 1;
         }
+    }
+
+    /** Counts only: an owner may be a person, so a name of the file is said by its line. */
+    private static void candidates(HfLogoCandidates.Result result, String output, PrintStream out) {
+        out.println("Wrote " + result.marks() + " live marks with a drawing (code 2 or 3) of " + result.owners() + " owners into " + output + ".");
+        if (!result.linesWithout().isEmpty()) {
+            out.println("No such mark for the owner on line " + result.linesWithout().stream().map(String::valueOf)
+                    .collect(Collectors.joining(", ")) + "; check the spelling as the register writes it.");
+        }
+        out.println("Next: keep the rows you want, add a column label, and save them as catalogs/raw/logos/logos.csv (docs/logo-gallery.md).");
     }
 
     private static void summary(HfConvertJob.Result result, HfConvertFilters filters, PrintStream out,
@@ -216,6 +240,7 @@ public final class HfConvertMain {
     static String usage() {
         return """
                 Usage: hf-convert --output=<name>.jsonl [--wordlist=<file inside catalogs/raw>] [--input=hf | --input=hf://datasets/<owner>/<name>[@<rev>]]
+                                  [--logo-candidates=<owners.txt inside catalogs/raw> with --output=<name>.csv]
                                   [--overwrite] [--strict] [--allow-network] [--min-year=<yyyy>]
                                   [--filters=classpath:<path>|file:<path>] [--memory-limit=2GB] [--threads=2]
                                   [--ruleset=classpath:<path>|file:<path>]

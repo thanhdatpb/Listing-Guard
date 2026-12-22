@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -71,26 +72,9 @@ public final class HfConvertJob {
 
     Result run(Path rawDir, String input, String output, boolean overwrite, String wordlist,
                String thresholds, String ownerColumns, String bundleOut, String bundleVersion) throws IOException {
-        Path root = rawDir.toAbsolutePath().normalize();
-        if (!Files.isDirectory(root)) {
-            throw new IllegalArgumentException("The raw directory " + root + " does not exist.");
-        }
-        if (input == null || input.isBlank()) {
-            throw new IllegalArgumentException("Pass the dataset as --input=<folder inside catalogs/raw>, for example "
-                    + "--input=hf, or --input=hf://datasets/" + filters.dataset() + " with --allow-network.");
-        }
-        HfDataset dataset = HfDataset.looksRemote(input) ? HfDataset.Remote.parse(input) : local(root, input);
-        if (output == null || output.isBlank() || !PLAIN_NAME.matcher(output).matches() || output.endsWith(PART_SUFFIX)
-                || output.endsWith(REPORT_SUFFIX)) {
-            throw new IllegalArgumentException("--output must be a plain file name ([A-Za-z0-9._-], at most 100 "
-                    + "characters, not ending in " + PART_SUFFIX + " or " + REPORT_SUFFIX + "), for example "
-                    + "--output=hf-uspto-2026-10.jsonl; got '" + output + "'.");
-        }
-        Path target = root.resolve(output);
-        if (Files.exists(target) && !overwrite) {
-            throw new IllegalArgumentException(output + " already exists in " + root + "; pass --overwrite to replace it "
-                    + "(a catalog that names it in the manifest then needs the new sha256).");
-        }
+        Path root = rawFolder(rawDir);
+        HfDataset dataset = dataset(root, input);
+        Path target = target(root, output, overwrite);
 
         Path bundleTarget = null;
         Path bundlePart = null;
@@ -109,16 +93,7 @@ public final class HfConvertJob {
 
         Path dictionary = null;
         if (wordlist != null) {
-            Path path = root.resolve(wordlist).normalize();
-            if (!path.startsWith(root) || !Files.isRegularFile(path)
-                    || !path.toRealPath().startsWith(root.toRealPath()) || Files.size(path) > 16 * 1024 * 1024) {
-                throw new IllegalArgumentException("--wordlist must be a regular file of at most 16 MiB inside catalogs/raw.");
-            }
-            if (path.equals(target) || path.equals(root.resolve(output + REPORT_SUFFIX))
-                    || path.startsWith(root.resolve(TEMP_DIR))) {
-                throw new IllegalArgumentException("--wordlist must be separate from output and temporary files.");
-            }
-            dictionary = path;
+            dictionary = operatorFile(root, "wordlist", wordlist, target);
         }
 
         Path temp = root.resolve(TEMP_DIR);
@@ -141,22 +116,97 @@ public final class HfConvertJob {
         } finally {
             deleteTree(temp);
         }
+        moveInPlace(part, target);
+        if (bundleTarget != null && bundlePart != null) {
+            deleteTree(bundleTarget);
+            moveInPlace(bundlePart, bundleTarget);
+        }
+        Path reportFile = root.resolve(output + REPORT_SUFFIX);
+        Files.writeString(reportFile, report.toJson(), StandardCharsets.UTF_8);
+        return new Result(report, target, reportFile);
+    }
+
+    /**
+     * Writes the live marks with a drawing of the owners in a file, to pick logos from (ADR-118): {@code serial,owner,classes,status}. No catalog is made.
+     *
+     * @param owners a text file inside {@code rawDir}, one owner's name a line, {@code #} for a comment
+     */
+    HfLogoCandidates.Result logoCandidates(Path rawDir, String input, String output, boolean overwrite, String owners, String ownerColumns)
+            throws IOException {
+        Path root = rawFolder(rawDir);
+        HfDataset dataset = dataset(root, input);
+        if (output == null || !output.endsWith(".csv")) {
+            throw new IllegalArgumentException("--logo-candidates needs --output=<name>.csv.");
+        }
+        Path target = target(root, output, overwrite);
+        List<String> names = HfLogoCandidates.owners(operatorFile(root, "logo-candidates", owners, target));
+        Path temp = root.resolve(TEMP_DIR);
+        deleteTree(temp);
+        Files.createDirectories(temp);
+        Path part = root.resolve(output + PART_SUFFIX);
+        try {
+            HfCatalogConverter converter = new HfCatalogConverter(filters, normalizer, rulesetVersion,
+                    new HfCatalogConverter.Settings(options.allowNetwork(), options.strict(), options.memoryLimit(), options.threads(), temp));
+            HfLogoCandidates.Result result = new HfLogoCandidates(filters, converter).write(dataset, names, HfOwnerColumns.load(ownerColumns), part);
+            moveInPlace(part, target);
+            return result;
+        } finally {
+            Files.deleteIfExists(part);
+            deleteTree(temp);
+        }
+    }
+
+    private static Path rawFolder(Path rawDir) {
+        Path root = rawDir.toAbsolutePath().normalize();
+        if (!Files.isDirectory(root)) {
+            throw new IllegalArgumentException("The raw directory " + root + " does not exist.");
+        }
+        return root;
+    }
+
+    private HfDataset dataset(Path root, String input) {
+        if (input == null || input.isBlank()) {
+            throw new IllegalArgumentException("Pass the dataset as --input=<folder inside catalogs/raw>, for example "
+                    + "--input=hf, or --input=hf://datasets/" + filters.dataset() + " with --allow-network.");
+        }
+        return HfDataset.looksRemote(input) ? HfDataset.Remote.parse(input) : local(root, input);
+    }
+
+    private static Path target(Path root, String output, boolean overwrite) {
+        if (output == null || output.isBlank() || !PLAIN_NAME.matcher(output).matches() || output.endsWith(PART_SUFFIX)
+                || output.endsWith(REPORT_SUFFIX)) {
+            throw new IllegalArgumentException("--output must be a plain file name ([A-Za-z0-9._-], at most 100 "
+                    + "characters, not ending in " + PART_SUFFIX + " or " + REPORT_SUFFIX + "), for example "
+                    + "--output=hf-uspto-2026-10.jsonl; got '" + output + "'.");
+        }
+        Path target = root.resolve(output);
+        if (Files.exists(target) && !overwrite) {
+            throw new IllegalArgumentException(output + " already exists in " + root + "; pass --overwrite to replace it "
+                    + "(a catalog that names it in the manifest then needs the new sha256).");
+        }
+        return target;
+    }
+
+    /** A file the operator wrote inside {@code catalogs/raw}, apart from what the job writes. */
+    private static Path operatorFile(Path root, String option, String name, Path target) throws IOException {
+        Path path = root.resolve(name).normalize();
+        if (!path.startsWith(root) || !Files.isRegularFile(path)
+                || !path.toRealPath().startsWith(root.toRealPath()) || Files.size(path) > 16 * 1024 * 1024) {
+            throw new IllegalArgumentException("--" + option + " must be a regular file of at most 16 MiB inside catalogs/raw.");
+        }
+        if (path.equals(target) || path.equals(root.resolve(target.getFileName() + REPORT_SUFFIX))
+                || path.startsWith(root.resolve(TEMP_DIR))) {
+            throw new IllegalArgumentException("--" + option + " must be separate from output and temporary files.");
+        }
+        return path;
+    }
+
+    private static void moveInPlace(Path part, Path target) throws IOException {
         try {
             Files.move(part, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
         }
-        if (bundleTarget != null && bundlePart != null) {
-            deleteTree(bundleTarget);
-            try {
-                Files.move(bundlePart, bundleTarget, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(bundlePart, bundleTarget, StandardCopyOption.REPLACE_EXISTING);
-            }
-        }
-        Path reportFile = root.resolve(output + REPORT_SUFFIX);
-        Files.writeString(reportFile, report.toJson(), StandardCharsets.UTF_8);
-        return new Result(report, target, reportFile);
     }
 
     private static HfDataset.Local local(Path root, String input) {
