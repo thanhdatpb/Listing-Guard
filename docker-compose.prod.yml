@@ -330,6 +330,30 @@ services:
     volumes:
       - ./catalogs:/catalogs:ro
 
+  # Measures "Kiểm thiết kế" on a folder of your own designs (ADR-116): reads the text, checks it and looks for the listed objects, prints totals only, and
+  # stores nothing. scripts/vps/measure-designs.sh runs it and mounts the folder read-only. It uses the catalog, ruleset and sidecar settings of the api.
+  design-measure:
+    image: ghcr.io/thanhdatpb/listing-guard:${LISTING_GUARD_VERSION:?Set LISTING_GUARD_VERSION in .env}
+    profiles: ["tools"]
+    mem_limit: ${JOB_MEM_LIMIT:-1g}
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: design-measure
+      JAVA_TOOL_OPTIONS: ${JOB_JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70.0}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      DB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      LISTING_GUARD_AI_SIDECAR_BASE_URL: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}
+      LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:-false}
+      LISTING_GUARD_TRADEMARK_CATALOG_VERSION: ${TRADEMARK_CATALOG_VERSION:-}
+      LISTING_GUARD_TRADEMARK_ACTIVATION_FOLLOW: ${TRADEMARK_FOLLOW_ACTIVATION:-false}
+      LISTING_GUARD_TRADEMARK_RULESET: ${LISTING_GUARD_TRADEMARK_RULESET:-classpath:rulesets/trademark-risk-2026-11b.yaml}
+      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:-false}
+      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12f.yaml}
+
   # Converts USPTO Trademark Applications Daily XML files (DTD V2.0) in catalogs/raw/ to one jsonl-1 file in the same
   # folder (ADR-009): the latest record of each serial number, filtered. Unverified against real data. Local files only;
   # it still starts through the database (migrations and ruleset registration). USPTO_STRICT=true stops at the first
