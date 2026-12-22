@@ -48,6 +48,7 @@ import com.thanhdatpb.listingguard.trademark.Completeness;
 import com.thanhdatpb.listingguard.trademark.Evidence;
 import com.thanhdatpb.listingguard.trademark.TrademarkFinding;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistMatch;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -876,8 +877,9 @@ public class ListingAuditor {
             return;
         }
         // ADR-067 §4: a catalog mark the project allows (with a reason and a history) is not reported for this project. Nothing else about a
-        // trademark finding is read from the profile: its level is the scanner's, and a watchlist entry is never skipped
-        if (env.profile != null && hit.watchlistEntry() == null && hit.source() == Source.CATALOG && hit.catalogMark() != null
+        // trademark finding is read from the profile: its level is the scanner's, and a watchlist entry is never skipped. A name of the lists of
+        // well-known names (ADR-115) is allowed the same way
+        if (env.profile != null && hit.watchlistEntry() == null && (hit.source() == Source.CATALOG || RuleIds.FAMOUS_NAME.equals(hit.ruleId())) && hit.catalogMark() != null
                 && env.profile.allows(normalizer.normalizeMark(hit.catalogMark()))) {
             return;
         }

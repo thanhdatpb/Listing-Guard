@@ -181,7 +181,7 @@ public class MarkIntelligenceService {
         components.put("phrase-screening", PhraseScreening.VERSION + "/fuzzy-" + properties.screenMaxFuzzyPhrases());
 
         var demo = runtime.demoServing(client.id(), marketplace, components);
-        var serving = demo.orElseGet(() -> !runtime.ready() && !watchlist.isEmpty() ? null : runtime.serving(marketplace, components));
+        var serving = demo.orElseGet(() -> !runtime.ready() && (!watchlist.isEmpty() || runtime.namesWithoutCatalog()) ? null : runtime.serving(marketplace, components));
         var unserved = serving == null ? runtime.withoutCatalog(marketplace, components) : null;
         TrademarkScanner scanner = serving == null ? unserved.scanner() : serving.scanner();
 

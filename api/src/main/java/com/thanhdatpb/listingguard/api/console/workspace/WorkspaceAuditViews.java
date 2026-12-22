@@ -20,6 +20,7 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.State;
 import com.thanhdatpb.listingguard.api.workspace.audit.FieldTexts;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.audit.WorkspaceHighlights;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.List;
@@ -309,7 +310,8 @@ public class WorkspaceAuditViews {
 
     /** Where a finding comes from: the text on a picture says so, whatever found it there (ADR-104). */
     String sourceLabel(StoredFinding f) {
-        return messages.get("workspace.audit.source." + (ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? f.field() : f.source().name().toLowerCase(Locale.ROOT)));
+        return messages.get("workspace.audit.source." + (ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? f.field()
+                : RuleIds.FAMOUS_NAME.equals(f.ruleId()) ? f.ruleId() : f.source().name().toLowerCase(Locale.ROOT)));
     }
 
     /** Whether pictures are read: only with an AI sidecar configured. */

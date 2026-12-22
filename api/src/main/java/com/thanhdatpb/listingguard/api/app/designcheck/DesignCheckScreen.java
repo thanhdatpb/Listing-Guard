@@ -38,6 +38,7 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Gran
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -206,7 +207,7 @@ public class DesignCheckScreen {
 
     private String source(DesignChecks.Finding f) {
         return ListingAuditor.PICTURE_PACK.equals(f.pack()) ? messages.get("workspace.audit.source.image_ocr")
-                : messages.get("workspace.audit.source." + f.source().toLowerCase(Locale.ROOT));
+                : messages.get("workspace.audit.source." + (RuleIds.FAMOUS_NAME.equals(f.ruleId()) ? f.ruleId() : f.source().toLowerCase(Locale.ROOT)));
     }
 
     private String levelLabel(DesignChecks.Level level) {

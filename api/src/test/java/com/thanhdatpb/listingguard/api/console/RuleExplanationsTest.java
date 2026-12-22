@@ -86,6 +86,7 @@ class RuleExplanationsTest {
             });
         }
         ids.addAll(RuleIds.ALL);
+        ids.addAll(RuleIds.OPTIONAL);
         return ids;
     }
 

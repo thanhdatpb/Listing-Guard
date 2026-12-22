@@ -510,8 +510,14 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         return snapshot.ready() != null;
     }
 
+    /** Whether the served ruleset finds names with no catalog at all: the lists of well-known names in the scanner (ADR-115). */
+    public boolean namesWithoutCatalog() {
+        return rulesets.ruleset().famousName() != null;
+    }
+
     /**
-     * A scan without a catalog, for a client whose watchlist is the only source while the catalog is not served (ADR-031). Its
+     * A scan without a catalog, for a client whose watchlist is the only source while the catalog is not served (ADR-031), or for
+     * everybody when the ruleset reads the lists of well-known names ({@link #namesWithoutCatalog()}). Its
      * results are INCOMPLETE, so they are never cached; the fingerprint names no catalog.
      *
      * @throws IllegalArgumentException if trademark checks are not configured for the marketplace
