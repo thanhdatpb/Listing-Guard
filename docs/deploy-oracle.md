@@ -662,12 +662,14 @@ fetch yourself) as `catalogs/raw/tsdr-saved/sn<8 digits>.xml` (or `.json`), then
 No network, no key. The same bytes for a serial number are not stored twice. Saving one real document first is also the cheapest
 way to settle the field names and the status codes (ADR-009, "Verification steps when the key exists").
 
-**With a key.** Put it in `.env` and keep the calls off until you have read a dry run:
+**With a key.** It must be a TSDR API key: a key of the Open Data Portal is reported to get `404` for every serial number. Put it in
+`.env`, check it, and read a dry run before the first real one:
 
 ```bash
 # .env (a secret: readable only by trusted operators; never on a command line)
 # LISTING_GUARD_TSDR_API_KEY=...
 # TSDR_DOWNLOAD_ENABLED=true            # off by default
+./deploy/oracle/tsdr-status.sh --check            # one call: is the key accepted, which field names have a value; stores nothing
 ./deploy/oracle/tsdr-status.sh --dry-run          # which marks, in which order; asks nothing, writes nothing
 ./deploy/oracle/tsdr-status.sh --max-marks=5      # one small real run, then read the log, tsdr_status and the report
 ```
@@ -676,7 +678,8 @@ Any difference you find (the key header, the path, a field name) goes into `cata
 `listing-guard.trademark.tsdr`, read by the compose service), not into code. Then enable the commented weekly line of
 `deploy/oracle/crontab.example` (Sunday 12:30 UTC, after the daily USPTO sync). The script holds a host lock (a second run exits
 with 75), keeps the newest `TSDR_STATUS_LOG_RETENTION` (30) logs in `logs/tsdr-status/`, and exits non-zero when the run stopped
-early (a refused key, a limit that lasts, five failures in a row), so cron mails it.
+early (a refused key, a limit that lasts, five failures in a row), so cron mails it. A run that ends `REFUSED` with "not a TSDR API
+key" met a `404` and could not prove the key with its probe: it stored no "not found". Run `--check`.
 
 The job asks for at most `TSDR_MAX_MARKS` (100) marks a run, the highest finding level first and then the most named, waits 2
 seconds between requests (the TSDR allows 60 a minute), backs off on `429` and `5xx`, follows no redirect, and does not ask about
@@ -685,7 +688,7 @@ levels, dates and the ids it counts, never what a client typed.
 
 ```bash
 ls catalogs/raw/tsdr/out/                                    # one folder per run; the newest 12 are kept
-cat catalogs/raw/tsdr/out/<UTC timestamp>/report.json        # proposedExclusions, unknownStatus, notFound, counts
+cat catalogs/raw/tsdr/out/<UTC timestamp>/report.json        # changed, proposedExclusions, unknownStatus, notFound, counts
 cat catalogs/raw/tsdr/out/<UTC timestamp>/dead-marks.csv     # the dead marks that findings still name
 docker compose --profile prod exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \
   "SELECT id, started_at, mode, status, selected, recorded, failed FROM tsdr_status_run ORDER BY id DESC LIMIT 5"'
@@ -697,7 +700,7 @@ is yours. `TSDR_FINDING_STATUS_ENABLED=true` (off by default) adds the last stat
 of the API; turn it on only after real statuses are stored. The api container must be restarted for it to take effect.
 
 `TSDR_RECHECK_ENABLED=true` (off by default, ADR-113) adds the button "Kiểm tra trạng thái USPTO" to a trademark finding in the app.
-Turn it on last, after a real run of the job gave right answers: the api then calls the TSDR too (with the same key, lock and
+It also shows the owner and the goods the USPTO names, beside a finding only. Turn it on last, after `--check` and a real run of the job gave right answers: the api then calls the TSDR too (with the same key, lock and
 pace), and it does not start without `TSDR_DOWNLOAD_ENABLED=true` and the key. **The api does not read
 `catalogs/raw/tsdr.override.yml`**: give a corrected key header or field name to the api as well, in a Compose override file. A run
 of the job may wait up to two minutes for the worker.

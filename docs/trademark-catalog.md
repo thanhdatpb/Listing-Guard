@@ -176,6 +176,8 @@ removed from a catalog, no version is activated and no finding changes. Leaving 
 through the next catalog sync.
 
 ```bash
+# a new key: does it work, and which field names have a value? One call; stores nothing, prints neither the key nor the document
+docker compose --profile tsdr-status run --rm tsdr-status --check
 # which marks would be asked about (asks nothing, writes nothing)
 docker compose --profile tsdr-status run --rm tsdr-status --dry-run
 # no key yet: read TSDR documents you saved yourself (catalogs/raw/<folder>/sn<8 digits>.xml or .json)
@@ -190,6 +192,15 @@ docker compose --profile tsdr-status run --rm tsdr-status --max-marks=5
   not**, and no real answer has been read. Each is a setting you correct in `catalogs/raw/tsdr.override.yml`. The ADR lists the
   USPTO pages to open and the steps to take once you have a key; saving one real document and running the offline mode on it
   settles the field names before any key is used.
+- **The key.** The TSDR is reported to have a key of its own: a key of the Open Data Portal passes the gateway and then gets `404` for
+  every serial number. This comes from a third party and is to be confirmed with `--check`. A `404` is therefore stored as "not found"
+  only when the same run proved the key, by a status it read or by one probe call to a serial number that exists
+  (`download.probe-serial`, `78787878`). Otherwise the run ends `REFUSED` and stores no "not found".
+- **What else is read.** The same answer names the owner, the registration number and the goods by class. They are stored with the status
+  and shown only beside a finding (below); an address, an e-mail, a phone number and an attorney are never read. An answer that is about
+  another serial number is not used.
+- **What changed.** `changed` in `report.json` lists the marks whose state differs from the one at the last report: from pending to
+  registered first, then from live to dead. No alert is opened.
 - **Polite.** At least 2 seconds between requests, backoff for `429` and `5xx`, `Retry-After` honored, a run that stops after a
   refused key, a limit that lasts or five failures in a row, no redirect followed, no more than `TSDR_MAX_MARKS` (100) marks a run,
   and a mark that was answered is not asked about again within `TSDR_RECHECK_INTERVAL` (30 days; one day after a failure).
@@ -207,11 +218,14 @@ Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md
 
 - A trademark finding with a USPTO serial number shows the last known status, its date and when it was checked, and a button to ask
   again: on the trademark screen, among the findings of a listing and on a design check. Whoever sees the finding may ask.
+- Under the status stand "Chủ nhãn theo USPTO" and "Hàng hoá đăng ký" when the answer gave them. The owner can be a private person: the name
+  is shown only there, and is in no log, report or export. When a document names different owners, none is shown
+  (`fields.owner-when-several`), because which one is the current owner is not known yet.
 - A worker in the API asks the TSDR, under the lock and at the pace of the job, so the two never ask at the same time. An answer
   newer than 24 hours is shown without a call. Each person has `TSDR_RECHECK_HOURLY_LIMIT` (20) requests an hour.
 - Only the serial number leaves the server. The status changes no level, gate, export, catalog or alert.
-- **Unverified, like the job:** nothing has talked to the real TSDR. Run the job with `--max-marks=5` and read its answers before you
-  turn the button on. The `api` container does not read `catalogs/raw/tsdr.override.yml`: a corrected key header or field name must
+- **Unverified, like the job:** nothing has talked to the real TSDR. Run the job with `--check`, then with `--max-marks=5`, and read its answers
+  before you turn the button on. The `api` container does not read `catalogs/raw/tsdr.override.yml`: a corrected key header or field name must
   reach the API too (a Compose override file, or a new default in `application.yml`).
 
 

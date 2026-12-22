@@ -34,11 +34,43 @@ privacy note are in ADR-009, "Choosing the marks".
   The job waits up to two minutes (`lock-wait`) for it.
 - No call is made inside a database transaction. A request left by a crash is taken again when its lease (five minutes) ends, at most three times.
 - An answer goes through `TsdrStatusStore` under a `LIVE` run marked `requested`. An answer newer than 24 hours is shown at once and nobody is asked.
-- A refused key or a lasting limit pauses the check (five minutes, or as long as the TSDR asks, a day at most) and closes the requests that wait, so
+- A refused key, a key that is not proven (below) or a lasting limit pauses the check (five minutes, or as long as the TSDR asks, a day at most) and closes the requests that wait, so
   nobody looks at "checking" for hours.
 - The screens read themselves again every five seconds while a check is under way, for two minutes. There is no new channel.
 
 **Only the serial number leaves the server.** The key comes only from `LISTING_GUARD_TSDR_API_KEY` and is never logged.
+
+### A 404 is believed only when the key is proven
+
+A third party reports that the TSDR has a key of its own, and that a key of the Open Data Portal passes the gateway and then gets `404` for every
+serial number. Read as "not found", one run with the wrong key would fill an append-only table with false answers. So the job and the worker store
+`NOT_FOUND` only when the same run or batch proved the key: by an `OK` answer, or by one probe call to a serial number that exists
+(`download.probe-serial`, default `78787878`, the example of the USPTO's FAQ page). When the probe brings no status, the run or batch ends `REFUSED`,
+its message says that the key is most likely not a TSDR API key, and the requests that wait are closed as for a refused key. The probe keeps
+`min-interval` and counts as a call.
+
+`tsdr-status --check` makes that one call for the operator, before anything else runs: HTTP status, key accepted or not, which field names gave a value,
+the status code and its class. It stores nothing and prints neither the key nor the document. Details of both are in ADR-009.
+
+An answer that says it is about another serial number than the one asked for is stored as unreadable.
+
+### The owner and the goods
+
+The same answer also names the owner, the registration number and the goods and services by class. They are read with no further call and kept in three
+nullable columns of `tsdr_status` (V111; V110 was already committed). Under the status the screens show "Chủ nhãn theo USPTO" and "Hàng hoá đăng ký", the
+goods shortened with "Xem thêm" (a page carries at most 1000 characters of them for each finding, to stay under 150 KB).
+
+- **The owner can be a private person.** The name is sent only beside a finding the viewer may see, by the same check as the status. It is in no log, no
+  report and no export. An address, an e-mail, a phone number and an attorney are never read, so they cannot be stored.
+- When a document names different owners, none is shown: which of them is the current one is not known yet. `fields.owner-when-several` (`NONE`, `FIRST`,
+  `LAST`) says it once it is.
+- A missing value never fails the status. The registration number is stored and not shown.
+- What decides something reads a record without these three values.
+
+### What changed
+
+The report of the job lists the marks whose state differs from the one at the last report: from pending to registered first, then from live to dead, then
+the rest, with the number of listings and designs that name each. It is a report only and opens no alert.
 
 ### What the status changes
 
@@ -67,8 +99,8 @@ no button, no worker, no call, and the three paths answer 404. On, the API does 
 ## Not verified
 
 **Nothing here has talked to the real TSDR**; there is no key yet. Every test uses synthetic documents and a server on this machine. Unverified are the
-key header, the names of the fields that hold the status, the reading of the status codes, the answer for an unknown serial number and how the rate limit
-behaves. ADR-009 lists where each fact comes from and the steps to take when the key exists.
+type of the key and its header, the names of all the fields, which of several owners is the current one, the reading of the status codes, the answers for an
+unknown serial number and for a key of another service, and how the rate limit behaves. ADR-009 lists where each fact comes from and the steps to take when the key exists.
 
 ## Limits and consequences
 
@@ -79,6 +111,9 @@ behaves. ADR-009 lists where each fact comes from and the steps to take when the
 - An answer a person asked for also counts for the recheck interval of the job: the job does not ask about that mark again for 30 days, so the judge and
   the alerts keep the job's older answer until then.
 - The pause is kept in the memory of the process. After a restart, or with a second instance, the first call finds out again.
+- "Hàng hoá đăng ký" is also the title above the goods of an application that is not registered yet. The words of the USPTO above it say which one it is.
+- When a call fails after an earlier answer, the owner and the goods of that earlier answer stay, with the date it was checked.
+- The names of owners stay in `tsdr_status`, which is append-only and has no retention.
 - A request is deleted after 30 days. A request that was closed without an answer still counts in the person's hour.
 - When a listing is deleted, its last stored trademark check keeps naming its marks to the job until it expires (30 days at most).
 - The `api` container does not read `catalogs/raw/tsdr.override.yml`; only the job does. A corrected header or field name must reach the API too.
@@ -87,4 +122,6 @@ behaves. ADR-009 lists where each fact comes from and the steps to take when the
 
 1. Is a limit of 20 requests per person and hour right, and should a closed request give its place back?
 2. Should an answer a person asked for keep the job from asking about the mark for 30 days, as it does now?
-3. How long should `tsdr_status` be kept? It is append-only and has no retention (ADR-009).
+3. How long should `tsdr_status` be kept, now that it also holds names of owners? It is append-only and has no retention (ADR-009).
+4. The USPTO's FAQ page shows `https://tsdrapi.uspto.gov/ts/cd/rawImage/{serial}` as the address of a mark's image. It could feed a gallery of logos
+   later; nothing of that is built.

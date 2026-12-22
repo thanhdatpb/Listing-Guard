@@ -427,6 +427,7 @@ services:
   # a key (LISTING_GUARD_TSDR_API_KEY); without them it reads TSDR files you saved yourself. The key header and the status
   # field names are UNVERIFIED; correct them in catalogs/raw/tsdr.override.yml, not in code. The catalog settings below must
   # equal the api's, or the job picks marks from another catalog. Reports go to catalogs/raw/tsdr/out/.
+  #   docker compose --profile tsdr-status run --rm tsdr-status --check
   #   docker compose --profile tsdr-status run --rm tsdr-status --dry-run
   #   docker compose --profile tsdr-status run --rm tsdr-status --input-dir=tsdr-saved
   #   docker compose --profile tsdr-status run --rm tsdr-status [--max-marks=<n>]

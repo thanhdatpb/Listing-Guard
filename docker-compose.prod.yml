@@ -453,6 +453,7 @@ services:
   # a key (LISTING_GUARD_TSDR_API_KEY); without them it reads TSDR files you saved yourself. The key header and the status
   # field names are UNVERIFIED; correct them in catalogs/raw/tsdr.override.yml, not in code. TRADEMARK_CATALOG_VERSION and
   # TRADEMARK_FOLLOW_ACTIVATION must equal the api's. deploy/oracle/tsdr-status.sh adds a host lock and a log.
+  #   docker compose -f docker-compose.prod.yml --profile prod --profile tsdr-status run --rm tsdr-status --check
   #   docker compose -f docker-compose.prod.yml --profile prod --profile tsdr-status run --rm tsdr-status --dry-run
   #   docker compose -f docker-compose.prod.yml --profile prod --profile tsdr-status run --rm tsdr-status --input-dir=tsdr-saved
   tsdr-status:

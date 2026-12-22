@@ -1064,7 +1064,9 @@ next `uspto-sync`, after the operator decides, can leave a mark out. It changes 
 
 **Status (2026-11-12).** Written and tested with synthetic data and a stand-in HTTP server only. The maintainer has **no TSDR
 API key yet** (the ID.me identity check is pending). Nothing here has talked to the real TSDR. The calls are off by default and
-the offline mode (TSDR files saved by hand) is the supported path until a key exists.
+the offline mode (TSDR files saved by hand) is the supported path until a key exists. On 2026-12-22 a `404` stopped being believed
+without proof, `--check` was added and more of each answer is read ([ADR-113](ADR-113-uspto-status-of-the-marks-findings-name.md)); still
+nothing has talked to the real TSDR.
 
 ### What was read, and what was not
 
@@ -1076,11 +1078,18 @@ taken from a mirror.
 | Base URL `https://tsdrapi.uspto.gov/ts/cd/`; the XML status document of a serial number is `casestatus/sn<serial>/info.xml` (an HTML one is `casestatus/sn<serial>/content`) | <https://tsdr.uspto.gov/faqview>, read: example addresses in its answers | **verified** (a USPTO page; the path as an example, not as a specification) |
 | Registration is required since 2020-10-02, and a key is issued by <https://account.uspto.gov/api-manager/> | the same page | **verified** (the page says so; the key-manager page itself was not opened) |
 | Rate limit: 60 requests per API key per minute; 4 per minute for PDF and ZIP downloads | the same page | **verified** (the job waits 2 s between requests, so at most 30 a minute, and uses only the status document) |
-| The key goes in the header `USPTO-API-KEY` | a third-party README (<https://github.com/mustberuss/TSDR-Swagger>) and a search snippet that quotes the key-manager guide; **the official guide could not be read** | **unverified** (a setting: `download.api-key-header`) |
+| The TSDR has a key of its own; a key of the Open Data Portal is another key | reported by a third party (<https://github.com/riemannzeta/patent_mcp_server>); the FAQ page names the key manager above for the TSDR key | **unverified**; `tsdr-status --check` confirms it |
+| The key goes in the header `USPTO-API-KEY` | a third-party README (<https://github.com/mustberuss/TSDR-Swagger>) and a search snippet that quotes the key-manager guide; **the official guide could not be read** | **unverified** (a setting: `download.api-key-header`); `tsdr-status --check` confirms it |
+| With a key of the Open Data Portal the gateway lets a request pass and **every** serial number answers `404`, with `BACKEND RESPONSE STATUS: 404` in the body | reported by the same third party | **unverified**; a serial number that does not exist may look the same, so the text alone proves nothing (below) |
 | A JSON status document, `casestatus/sn<serial>/info.json` | a third-party README | **unverified**, and not used: the default path is the XML one, which the official page shows (`download.status-path` can be changed) |
 | The names of the elements or fields that hold the status code, its description and its date (`MarkCurrentStatusCode`, `MarkCurrentStatusExternalDescriptionText`, `MarkCurrentStatusDate`, and the lower-camel JSON names `status`, `extStatusDesc`, `statusDate`) | the maintainer's memory of the document format; **no official page that shows a document could be read** | **unverified** (settings: `fields.status-code-names` and two more) |
 | The status codes of the TSDR are the codes of Table 1 of the bulk-data documentation, so `uspto-status-map-2026-11` classifies them | an assumption: both are the USPTO's status-code table | **unverified**; the map is itself `unverified` (A2b) |
-| An unknown serial number answers `404` | an assumption | **unverified**; if it answers `200` with an empty document the answer is `UNPARSEABLE`, never "alive" |
+| An unknown serial number answers `404` | an assumption | **unverified**; it is believed only when the key is proven in the same run (below). If it answers `200` with an empty document the answer is `UNPARSEABLE`, never "alive" |
+| Serial number `78787878` exists | the example of the same FAQ page | **verified** as an example of a USPTO page; the default of `download.probe-serial` |
+| In the XML document: the serial number (`ApplicationNumber/ApplicationNumberText`), the owner (`Applicant/Contact/Name/...`), the registration number and the goods by class (`ClassDescription/...`) | the names match a third-party style sheet for the same documents (<https://github.com/codingatty/Plumage/blob/master/ST96.xsl>); **no official page that shows a document could be read** | **unverified** (settings under `fields`); `tsdr-status --check` says which have a value |
+| The same in the JSON document (`serialNumber`, `ownerGroups/*/name`, `usRegistrationNumber`, `gsList/...`) | the maintainer's memory of the document format | **unverified**, and not used: the default path is the XML one |
+| Which of several owners in a document is the current one | found nowhere | **unknown**: when the names differ, none is taken (`fields.owner-when-several`) |
+| The image of a mark: `https://tsdrapi.uspto.gov/ts/cd/rawImage/<serial>` | the same FAQ page | **verified** as an example of a USPTO page. **Not used**: noted for a later gallery of logos |
 
 **Pages the maintainer opens** (each answered with a redirect to a JavaScript page, `https://data.uspto.gov/home`, that a plain
 fetch cannot read): <https://developer.uspto.gov/api-catalog/tsdr-data-api> (the API's description),
@@ -1089,6 +1098,9 @@ fetch cannot read): <https://developer.uspto.gov/api-catalog/tsdr-data-api> (the
 <https://account.uspto.gov/api-manager/> (the key). Also save one real document for a serial number you know (`.xml`) as
 `catalogs/raw/tsdr-saved/sn<serial>.xml` and run the offline mode on it: that settles the field names and the status codes in one
 step, before any key is spent.
+
+The codes come from our own status map only. The table of status codes in `patent_mcp_server` was not used: it disagrees with ours
+on 604, 606 and 608.
 
 ### Choosing the marks
 
@@ -1135,22 +1147,44 @@ mark. No migration adds an index for it.
 - **Rate**: at least `min-interval` (2 s) between the starts of two requests. `408`, `429`, `500`, `502`, `503`, `504`, a timeout
   and a broken connection are tried again, up to `max-attempts` (4), after a delay that doubles from `initial-backoff` (5 s) to
   `max-backoff` (2 min). A `Retry-After` is honored; one longer than `max-backoff`, and a `429` that lasts through every attempt,
-  **end the run** (the next scheduled run continues; asking more would only make the limit worse). `401` and `403` end the run too.
-  `404` and `410` are "not found" and are not tried again. Nothing is done to get around a block.
+  **end the run** (the next scheduled run continues; asking more would only make the limit worse). `401` and `403` end the run too,
+  as `REFUSED`. `404` and `410` are not tried again. Nothing is done to get around a block.
+- **A `404` is not proof that a mark is unknown.** A key of another USPTO service is reported to get `404` for everything, and
+  `tsdr_status` is append-only, so one run with a wrong key would leave a hundred false rows. `NOT_FOUND` is stored only when the key
+  is proven in the same run (for the on-demand worker, the same batch): by an `OK` answer, or by one probe call to
+  `download.probe-serial` (`78787878`). When the probe does not answer with a status, **no `NOT_FOUND` row is stored**: the mark's row
+  is `REFUSED`, the run ends `REFUSED`, and its message names the likely cause, a key that is not a TSDR API key. The probe keeps
+  `min-interval`, counts as a call of the run (`max-marks-per-run`) and is never stored as an answer. Of the body of a `404` at most
+  4 KB are read, to look for the text above; it is never stored or logged.
 - A run also stops after `max-consecutive-failures` (5) marks in a row that failed, so a down TSDR or a wrong setting costs five
   marks, not a hundred.
-- The answer is read up to `max-response-size` (4 MB). **It is never stored**: only the three values read from it (below) and,
-  for an offline file, its SHA-256.
+- The answer is read up to `max-response-size` (4 MB). **It is never stored**: only the values read from it (below) and its
+  SHA-256.
 
 `TsdrStatusParser` reads the answer as XML (a stream, no DTD, no external entity) or JSON, told apart by the first character,
 and looks for the configured names anywhere in the document. It takes the first **plain** value of the first name in the list
 that has one (an element that holds other elements is not a value), reads the date in `2019-08-20`, `2019-08-20-04:00`,
 `2019-08-20T10:00:00Z` or `20190820` form, and never guesses: **no status code is an answer of its own kind, `UNPARSEABLE`,** and
-its message never quotes the answer.
+its message never quotes the answer. A name may say what the value is in, with a slash between and `*` for any one element
+(`ApplicationNumber/ApplicationNumberText`), so that a value is not taken from elsewhere in the document.
+
+**The answer must be about the mark that was asked for.** When the document gives a serial number and it is another one, the row is
+`UNPARSEABLE`. A document that gives none is taken as it is.
+
+**The owner, the registration number and the goods** (ADR-113) are read from the same answer, with no further call. A value that is
+missing or odd is `null` and never fails the status. An address, an e-mail, a phone number and an attorney are never read.
 
 **Status class.** The code decides, through `uspto-status-map-2026-11` and nothing else (never the description): `REGISTERED`
 and `PENDING` are `LIVE`, `EXPIRED` and `CANCELLED` are `DEAD`, a code the map drops or does not list is `UNKNOWN`. `UNKNOWN`
 is never `LIVE` and never `DEAD`. The map is the maintainer's unverified reading, and the report says so.
+
+### `--check`: does the key work?
+
+`tsdr-status --check` makes one call to `download.probe-serial`, under the lock and at the pace of the job, and prints: the HTTP
+status, whether the key was accepted, which of the configured field names gave a value, and the status code with its class. It needs
+`download.enabled` and the key, no catalog, and goes with no other option. It stores nothing, and it prints neither the key, nor the
+document, nor a value of it other than the status code. The exit code is non-zero unless a status was read. It is the first step
+with a new key (below).
 
 ### Not asking twice
 
@@ -1167,8 +1201,11 @@ counts, a bounded message) and **`tsdr_status`**, append-only like `trademark_ca
 `DELETE`; a newer check is a new row): `serial_number`, `source` (`API` or `FILE`), `call_result` (`OK`, `NOT_FOUND`,
 `RATE_LIMITED`, `TIMEOUT`, `REFUSED`, `ERROR`, `UNPARSEABLE`), `http_status`, `attempts`, `status_code`, `status_description`
 (cut to 300 characters), `status_date`, `status_class`, `status_map_version`, `payload_sha256`, `checked_at`, `error`. A check
-constraint says an `OK` row has its code, class and map version. **No catalog table is written**: a test compares the catalog
-(versions, entries, activations) before and after a run. The data is public register data (a serial number and a status); it
+constraint says an `OK` row has its code, class and map version. V111 (additive, ADR-113) adds the run status `REFUSED` and three
+nullable columns that only an `OK` row may have: `owner_name` (300 characters), `registration_number` (up to eight digits) and
+`goods_services` (2000 characters, one line for each class). **No catalog table is written**: a test compares the catalog
+(versions, entries, activations) before and after a run. The data is public register data (a serial number, a status and, since V111, the name of the owner, who can be a
+private person: the name is shown only beside a finding the viewer may see, and is in no log and no report); it
 holds no listing text and no client. There is no retention yet (about one row per mark per recheck interval); see the questions.
 
 ### Offline mode
@@ -1189,13 +1226,17 @@ findings name** (the three places above, not only this run's), with their last `
   `matches` count), the USPTO's code, description and date, when it was checked, `proposal: REMOVE_AT_NEXT_SYNC` and a
   Vietnamese note that nothing was removed and that a person must look first. `dead-marks.csv` is the same list (a cell that
   starts like a formula is defused).
+- `changed` (ADR-113): marks whose state is another than the one they had at the last report, from pending to registered first, then
+  from live to dead, then the rest, each with its counts, both status codes and both check times. The state at the last report is the
+  last `OK` answer of that time, or the first `OK` answer when there was none yet; a first answer is no change. Both states come from
+  the status map in use, so a new map alone changes nothing. It is a report: no alert is opened.
 - `unknownStatus` (a code the map does not settle), `notFound` (the TSDR does not know the serial number), and counts: live, dead,
-  unknown, not found, last try failed, never checked.
+  unknown, not found, last try failed, never checked, changed.
 - the run's counts, the settings, and an `unverified` list.
 
-It holds marks of the public catalog, serial numbers, USPTO statuses and counts; never listing text, a client, a check id or an
-input hash. The exit code is non-zero when the run stopped early (`STOPPED`: a refused key, a limit that lasts) after it was
-recorded; failures of single marks end `INCOMPLETE` with code 0 and are in the report.
+It holds marks of the public catalog, serial numbers, USPTO statuses and counts; never listing text, a client, a check id, an
+input hash or the owner of a mark. The exit code is non-zero when the run stopped early (`REFUSED`: a key that was refused or is not
+proven; `STOPPED`: a limit that lasts, or too many failures in a row) after it was recorded; failures of single marks end `INCOMPLETE` with code 0 and are in the report.
 
 ### The optional status on a finding
 
@@ -1224,13 +1265,16 @@ all** (`@JsonInclude(NON_NULL)` on a member that is `null`), so the answer is wh
 
 ### Verification steps when the key exists
 
+0. Put the key in `.env` as `LISTING_GUARD_TSDR_API_KEY` (never in a command line), set `TSDR_DOWNLOAD_ENABLED=true` and run
+   `tsdr-status --check`. "key accepted: yes" settles the key type, the header and the path; "no value under any configured name"
+   names the settings to correct; "not proven" means the key is most likely one of another USPTO service. When it says that the owners
+   have different names, compare the document with the register to learn which one is current, and set `fields.owner-when-several`.
 1. Open the pages above and write down: the key header, the paths, the fields of a status document, the answer for an unknown
    serial number, the rate limits and the terms of use. Compare with the table; write each difference into
    `catalogs/raw/tsdr.override.yml` (keys under `listing-guard.trademark.tsdr`), not into code.
 2. Save one real document by hand and run `tsdr-status --input-dir=...`: check `status_code`, `status_class` and `status_date` in
    `tsdr_status`, and fix `fields.*` or the status map (a new map version) until they are right.
-3. Put the key in `.env` as `LISTING_GUARD_TSDR_API_KEY` (never in a command line), then `tsdr-status --dry-run`, then one run
-   with `--max-marks=5` and `TSDR_DOWNLOAD_ENABLED=true`. Read the log, the rows and `report.json`.
+3. `tsdr-status --dry-run`, then one run with `--max-marks=5`. Read the log, the rows and `report.json`.
 4. Run a full run by hand, read `proposedExclusions` against the register, and decide what the next sync should do.
 5. Enable the weekly line of `deploy/oracle/crontab.example`. Turn the finding status on (`TSDR_FINDING_STATUS_ENABLED`) only
    after real statuses are stored and you have read a few answers.
