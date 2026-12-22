@@ -1,6 +1,6 @@
-# The Listing Guard AI sidecar (ADR-081 §1): OCR and text embeddings. amd64; arm64 is not tested.
+# The Listing Guard AI sidecar (ADR-081 §1): OCR, text embeddings and the object search (ADR-112). amd64; arm64 is not tested.
 # Everything the service needs is in the image; at run time it calls nothing outside.
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS packages
 
 # what OpenCV and Paddle load at run time
 RUN apt-get update \
@@ -13,13 +13,27 @@ WORKDIR /srv
 COPY requirements.lock ./
 RUN pip install --no-cache-dir --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock
 
+# The object search (ADR-112): the whole look model is fetched in a stage of its own, which makes the text vectors of the
+# list and keeps the image part only. Nothing else of that stage reaches the image.
+FROM packages AS look
+COPY app/__init__.py app/models.py app/objects.py ./app/
+COPY download_models.py build_labels.py design-objects-2026-12.yaml ./
+RUN HF_HOME=/tmp/hf python download_models.py /source look \
+    && HF_HUB_OFFLINE=1 python build_labels.py /source/look /look design-objects-2026-12.yaml \
+    && chmod -R a+rX /look \
+    && rm -rf /tmp/hf /source
+
+FROM packages
+
 # the pinned model revisions, in a layer that changes only when app/models.py does
 COPY app/__init__.py app/models.py ./app/
 COPY download_models.py ./
 RUN HF_HOME=/tmp/hf python download_models.py /models \
     && rm -rf /tmp/hf /models/*/.cache download_models.py
+COPY --from=look /look /models/look
 
 COPY app ./app
+COPY design-objects-2026-12.yaml measure_objects.py ./
 
 RUN useradd --uid 10001 --create-home sidecar
 LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary"
@@ -36,9 +50,9 @@ ENV HF_HUB_OFFLINE=1 \
 
 EXPOSE 8000
 
-# healthy only when both models are loaded
+# healthy only when every model is loaded
 HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=3 \
-    CMD ["python", "-c", "import json,sys,urllib.request as u; h=json.load(u.urlopen('http://127.0.0.1:8000/health', timeout=4)); sys.exit(0 if h['ocr']['ready'] and h['embed']['ready'] else 1)"]
+    CMD ["python", "-c", "import json,sys,urllib.request as u; h=json.load(u.urlopen('http://127.0.0.1:8000/health', timeout=4)); sys.exit(0 if h['ocr']['ready'] and h['embed']['ready'] and h['look']['ready'] else 1)"]
 
 # one process: each model is held once; no access log
 CMD ["uvicorn", "app.main:production_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

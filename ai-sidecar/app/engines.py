@@ -1,10 +1,11 @@
-"""The two engines. Heavy libraries are imported when an engine loads, so the tests of the HTTP layer need none of them."""
+"""The three engines. Heavy libraries are imported when an engine loads, so the tests of the HTTP layer need none of them."""
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from . import models
+from . import models, objects
 
 DETECTION_MAX_SIDE = 2048
 
@@ -30,6 +31,60 @@ class Embedder(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]:
         """One normalised vector of ``models.EMBEDDING_DIMENSIONS`` numbers per text, in order."""
         ...
+
+
+class Looker(Protocol):
+    def load(self) -> None: ...
+
+    def score(self, pictures: list) -> list[dict[str, float]]:
+        """For each RGB ``PIL.Image.Image``, a score between 0 and 1 per object code of the list."""
+        ...
+
+
+# pictures the image model takes at once: 14 parts of one picture, in batches that keep the memory low
+LOOK_BATCH = 7
+
+
+class SiglipLooker:
+    """The image part of SigLIP2 against text vectors made when the image was built (``build_labels.py``)."""
+
+    def __init__(self, directory: Path, codes: list[str], threads: int):
+        self._directory = directory
+        self._codes = codes
+        self._threads = threads
+        self._model = None
+
+    def load(self) -> None:
+        import torch
+        from transformers import SiglipImageProcessor, SiglipVisionModel
+
+        torch.set_num_threads(self._threads)
+        labels = json.loads((self._directory / "labels.json").read_text(encoding="utf-8"))
+        if labels["model"] != models.LOOK.id or labels["list"] != objects.LIST_VERSION or labels["codes"] != self._codes:
+            raise RuntimeError("The text vectors were built for another model or list")
+        self._vectors = torch.tensor(labels["vectors"], dtype=torch.float32)
+        self._code_of_vector = labels["code_of_vector"]
+        self._scale = labels["logit_scale"]
+        self._bias = labels["logit_bias"]
+        self._processor = SiglipImageProcessor.from_pretrained(str(self._directory), local_files_only=True)
+        self._model = SiglipVisionModel.from_pretrained(str(self._directory), local_files_only=True).eval()
+
+    def score(self, pictures: list) -> list[dict[str, float]]:
+        import torch
+
+        scores: list[dict[str, float]] = []
+        with torch.inference_mode():
+            for start in range(0, len(pictures), LOOK_BATCH):
+                pixels = self._processor(images=pictures[start:start + LOOK_BATCH], return_tensors="pt")
+                image = torch.nn.functional.normalize(self._model(**pixels).pooler_output, dim=-1)
+                probabilities = torch.sigmoid(image @ self._vectors.T * self._scale + self._bias)
+                for row in probabilities.tolist():
+                    of_picture: dict[str, float] = {}
+                    for code_index, probability in zip(self._code_of_vector, row):
+                        code = self._codes[code_index]
+                        of_picture[code] = max(probability, of_picture.get(code, 0.0))
+                    scores.append(of_picture)
+        return scores
 
 
 class PaddleOcrEngine:

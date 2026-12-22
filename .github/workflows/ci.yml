@@ -157,7 +157,7 @@ jobs:
           load: true
           tags: listing-guard-ai-sidecar:ci
 
-      - name: Both models load without a network
+      - name: Every model loads without a network
         run: |
           docker run -d --name sidecar --network none listing-guard-ai-sidecar:ci
           for attempt in $(seq 60); do

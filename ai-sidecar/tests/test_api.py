@@ -45,8 +45,31 @@ class FakeEmbedder:
         return [[float(i)] * models.EMBEDDING_DIMENSIONS for i, _ in enumerate(texts)]
 
 
-def client(ocr=None, embedder=None):
-    return TestClient(create_app(ocr or FakeOcr(), embedder or FakeEmbedder(), load_in_background=False))
+class FakeLooker:
+    def __init__(self, scores=None, error=None, load_error=None):
+        self.scores = scores if scores is not None else {"smartphone": 0.5}
+        self.error = error
+        self.load_error = load_error
+        self.during = None
+        self.seen = []
+
+    def load(self):
+        if self.load_error:
+            raise self.load_error
+
+    def score(self, pictures):
+        self.seen.extend(picture.size for picture in pictures)
+        if self.during:
+            during, self.during = self.during, None
+            during()
+        if self.error:
+            raise self.error
+        return [dict(self.scores) for _ in pictures]
+
+
+def client(ocr=None, embedder=None, looker=None):
+    return TestClient(create_app(ocr or FakeOcr(), embedder or FakeEmbedder(), looker or FakeLooker(),
+                                 load_in_background=False))
 
 
 def picture(fmt="PNG", size=(40, 20), mode="RGB", color=(255, 255, 255)):
@@ -63,11 +86,12 @@ def test_health_names_the_pinned_models():
     with client() as c:
         body = c.get("/health").json()
     assert body == {"ocr": {"ready": True, "model": models.OCR_MODEL_ID},
-                    "embed": {"ready": True, "model": models.EMBEDDING.id}}
+                    "embed": {"ready": True, "model": models.EMBEDDING.id},
+                    "look": {"ready": True, "model": models.LOOK.id}}
 
 
 def test_every_model_is_pinned_to_a_commit():
-    for model in models.ALL:
+    for model in (*models.ALL, models.LOOK):
         assert len(model.revision) == 40 and int(model.revision, 16) >= 0
 
 

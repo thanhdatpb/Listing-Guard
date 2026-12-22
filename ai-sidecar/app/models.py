@@ -56,6 +56,23 @@ OCR_RECOGNITION = PinnedModel(
 
 ALL = (EMBEDDING, OCR_DETECTION, OCR_RECOGNITION)
 
+# Apache-2.0 (model page, read 2026-12-22). Only its image part and the text vectors of the list are kept in the image
+# (build_labels.py), so it is fetched apart from ALL.
+LOOK = PinnedModel(
+    repo="google/siglip2-base-patch16-256",
+    revision="3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab",
+    directory="look",
+    files=(
+        "config.json",
+        "model.safetensors",
+        "preprocessor_config.json",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json",
+    ),
+)
+
 EMBEDDING_DIMENSIONS = 384
 
 OCR_ENGINE = "paddleocr"

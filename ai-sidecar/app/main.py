@@ -18,8 +18,8 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from . import limits, models
-from .engines import Embedder, OcrEngine, PaddleOcrEngine, SentenceEmbedder
+from . import limits, models, objects
+from .engines import Embedder, Looker, OcrEngine, PaddleOcrEngine, SentenceEmbedder, SiglipLooker
 
 log = logging.getLogger("ai-sidecar")
 
@@ -144,16 +144,19 @@ def decode_image(data: bytes) -> Image.Image:
         raise ApiError(415, "unsupported_image") from None
 
 
-def create_app(ocr: OcrEngine, embedder: Embedder, load_in_background: bool = True,
-               ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0) -> FastAPI:
+def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_background: bool = True,
+               ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0,
+               look_wait_seconds: float = 0.0) -> FastAPI:
     ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr)
     embed_slot = Slot("embed", models.EMBEDDING.id, embedder)
+    look_slot = Slot("look", models.LOOK.id, looker)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         def load():
             embed_slot.load()
             ocr_slot.load()
+            look_slot.load()
 
         if load_in_background:
             threading.Thread(target=load, name="model-loader", daemon=True).start()
@@ -164,6 +167,7 @@ def create_app(ocr: OcrEngine, embedder: Embedder, load_in_background: bool = Tr
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(BodyLimit, limits_by_path={
         "/internal/ocr": limits.MAX_IMAGE_REQUEST_BYTES,
+        "/internal/look": limits.MAX_IMAGE_REQUEST_BYTES,
         "/internal/embed": limits.MAX_EMBED_REQUEST_BYTES,
     })
 
@@ -182,7 +186,7 @@ def create_app(ocr: OcrEngine, embedder: Embedder, load_in_background: bool = Tr
 
     @app.get("/health")
     def health():
-        return {slot.name: {"ready": slot.ready, "model": slot.model_id} for slot in (ocr_slot, embed_slot)}
+        return {slot.name: {"ready": slot.ready, "model": slot.model_id} for slot in (ocr_slot, embed_slot, look_slot)}
 
     # plain functions: FastAPI runs them on a worker thread, so /health answers while a model works
     @app.post("/internal/ocr")
@@ -196,6 +200,13 @@ def create_app(ocr: OcrEngine, embedder: Embedder, load_in_background: bool = Tr
                       for line in lines[:limits.MAX_OCR_LINES]],
             "truncated": len(lines) > limits.MAX_OCR_LINES,
         }
+
+    # one picture in, the best score of every object of the list out; the threshold is the caller's (ADR-112)
+    @app.post("/internal/look")
+    def look(image: UploadFile = File()):
+        picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
+        found = look_slot.run(lambda engine: objects.look(engine, picture), look_wait_seconds)
+        return {"model": models.LOOK.id, "list": objects.LIST_VERSION, "objects": found}
 
     @app.post("/internal/embed")
     def embed(request: EmbedRequest):
@@ -211,4 +222,6 @@ def production_app() -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     root = Path(os.environ.get("AI_SIDECAR_MODEL_ROOT", "/models"))
     threads = max(1, int(os.environ.get("AI_SIDECAR_THREADS", "2")))
-    return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads))
+    listed = objects.load_list(Path(__file__).resolve().parent.parent / f"{objects.LIST_VERSION}.yaml")
+    looker = SiglipLooker(root / models.LOOK.directory, [one.code for one in listed], threads)
+    return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads), looker)
