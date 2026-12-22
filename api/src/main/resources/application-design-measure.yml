@@ -1,0 +1,29 @@
+# Profile for the one-shot measurement of a folder of designs (ADR-116, scripts/vps/measure-designs.sh): no web server, the process ends when the job
+# ends. It checks the pictures the way "Kiểm thiết kế" does and stores nothing: the asset folder is a temporary one, and no background job starts.
+spring:
+  main:
+    web-application-type: none
+  mail:
+    # the sign-in needs a mail sender to start; this process has no sign-in and sends nothing
+    host: localhost
+
+listing-guard:
+  embedding:
+    # The job never embeds anything; this keeps it from needing an embedding API key (ADR-012).
+    provider: hashing
+  console:
+    enabled: true
+  workspace:
+    enabled: true
+    # nothing is uploaded or imported here: a start is refused when these are above the multipart limit
+    max-template-bytes: 1MB
+    import-max-bytes: 1MB
+    audit:
+      enabled: true
+      auto-start: false
+    assets:
+      # the check of a picture's text is part of the pictures of listings; nothing is written to this folder
+      enabled: true
+      directory: ${java.io.tmpdir}/listing-guard-design-measure
+    image-text:
+      auto-start: false

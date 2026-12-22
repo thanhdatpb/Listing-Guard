@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Server set-up of the trademark check (ADR-116, proposed)
+
+- `feature/vps-trademark-setup`: `scripts/vps/trademark-setup.sh`, the AI sidecar in `lg-update.sh`, `scripts/vps/measure-designs.sh` with the one-shot profile `design-measure`. Tested against stand-ins in a Linux container, never on a server. The commented TSDR lines of `.env.vps.example` and `.env.happyc.example` are not added: the session could not open the two files.
+
 ## Well-known names (ADR-115, proposed)
 
 - `feature/famous-names`: ruleset `trademark-risk-2026-12f`, served by the noise reduction flag (off by default), adds the rule `famous_name`: characters, US teams, event terms and the Wikidata snapshot of the scanner module, on listing fields, printed text and the design check, with or without a served catalog. Step5 stays NO-GO. The ordinary labels are a first draft. Six known gaps closed (19 to 13). [Measurements](../eval/famous-names-2026-12-22.md).

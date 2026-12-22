@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# trademark-setup-test.sh — test của scripts/vps/trademark-setup.sh, không cần Docker, mạng hay database: `docker` và `curl` là bản giả
+# trong thư mục tạm, và mọi dữ liệu là dữ liệu bịa.
+#
+#   bash scripts/vps/trademark-setup-test.sh
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+SCRIPT=$ROOT/scripts/vps/trademark-setup.sh
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/trademark-setup-test.XXXXXX")
+trap 'rm -rf -- "${TMP:?}"' EXIT
+mkdir -p "$TMP/bin"
+
+# ---- bản giả ----
+cat > "$TMP/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+# docker giả: ghi lại lời gọi, giữ trạng thái bằng file trong $FAKE
+printf '%s\n' "$*" >> "$FAKE/calls"
+case $1 in
+  inspect) cat "$FAKE/sidecar"; exit 0 ;;
+  stop) touch "$FAKE/stopped-$2"; exit 0 ;;
+esac
+shift
+while [[ $1 == --profile ]]; do shift 2; done
+command=$1; shift
+case $command in
+  exec)
+    sql=$(cat)
+    [[ ! -f $FAKE/db-down ]] || exit 1
+    case $sql in
+      *common_english_words*) cat "$FAKE/words" ;;
+      *"ORDER BY id DESC LIMIT 10"*) while read -r v; do echo "$v|3|2026-10-01|2026-12-22"; done < "$FAKE/catalogs" ;;
+      *"SELECT version FROM"*) want=$(sed -E "s/.*version = '([^']*)'.*/\1/" <<< "$sql"); grep -xF "$want" "$FAKE/catalogs" || true ;;
+      *"' nhãn, ngày nguồn '"*) echo '3 nhãn, ngày nguồn 2026-10-01' ;;
+      *records_loaded*) echo '3|2026-10-01' ;;
+    esac ;;
+  config) exit 0 ;;
+  up)
+    if [[ $* == *ai-sidecar* ]]; then [[ ! -f $FAKE/sidecar-bad ]] || exit 1; echo healthy > "$FAKE/sidecar"; exit 0; fi
+    cp "$LG_REPO/.env" "$FAKE/running-env"
+    if [[ -s $FAKE/bad-setting ]] && grep -qxF "$(cat "$FAKE/bad-setting")" "$FAKE/running-env"; then echo 503 > "$FAKE/health"; else echo 200 > "$FAKE/health"; fi ;;
+  build) [[ ! -f $FAKE/sidecar-bad ]] ;;
+  stop) echo none > "$FAKE/sidecar" ;;
+  ps) [[ $(cat "$FAKE/sidecar") == none ]] || echo sidecar-id ;;
+  run)
+    name=''; manifest=''; words=''
+    while (( $# )); do
+      case $1 in
+        --name) name=$2; shift 2 ;;
+        -v) case $2 in *:/catalogs/manifest.yaml:ro) manifest=${2%%:/catalogs*} ;; *:/words:ro) words=${2%%:/words*} ;; esac; shift 2 ;;
+        --rm|-T) shift ;;
+        *) break ;;
+      esac
+    done
+    if [[ $1 == admin ]]; then
+      [[ -s $words/${4##*/} ]] || exit 1
+      wc -l < "$words/${4##*/}" | tr -d ' ' > "$FAKE/words"
+      echo "Stored the common word list x"
+    else
+      label=${2#--catalog=}
+      grep -q "version: $label\$" "$manifest" || { echo "no such catalog"; exit 1; }
+      [[ ! -f $FAKE/import-bad ]] || { echo 'import failed: secret-in-log'; exit 1; }
+      if grep -qxF "$label-0a1b" "$FAKE/catalogs"; then echo "Trademark catalog version $label-0a1b (ALREADY_IMPORTED). To serve it"
+      else sed -i "1i $label-0a1b" "$FAKE/catalogs"; [[ -s $FAKE/catalogs ]] || echo "$label-0a1b" > "$FAKE/catalogs"; echo "Trademark catalog version $label-0a1b (IMPORTED). To serve it"; fi
+    fi
+    # job không tự thoát: chờ tới khi script dừng đúng container của nó
+    while [[ -f $FAKE/hang && ! -f $FAKE/stopped-$name ]]; do sleep 0.2; done ;;
+esac
+EOF
+cat > "$TMP/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$FAKE/calls"
+out=''; for ((i = 1; i <= $#; i++)); do [[ ${!i} == -o ]] && { j=$((i + 1)); out=${!j}; }; done
+case "$*" in
+  */health*) cat "$FAKE/health" ;;
+  *capabilities*) cat > /dev/null; echo '{"trademarkCatalog":{"state":"READY"}}' ;;
+  *SCOWL*) cp "$FAKE/scowl.tar.gz" "$out" ;;
+esac
+EOF
+chmod +x "$TMP/bin/docker" "$TMP/bin/curl"
+export PATH=$TMP/bin:$PATH LG_POLL=1 LG_HEALTH_TIMEOUT=1 LG_SIDECAR_TIMEOUT=2
+
+# ---- dữ liệu bịa ----
+python3 -I - "$TMP/scowl.tar.gz" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w:gz") as out:
+    for name, text in {"final/english-words.10": "garden\nmeadow\ncat\n", "final/english-words.20": "window\n", "final/american-words.10": "color\n",
+                       "final/american-words.20": "", "Copyright": "notice\n"}.items():
+        data = text.encode()
+        info = tarfile.TarInfo("scowl-2020.12.07/" + name); info.size = len(data)
+        out.addfile(info, io.BytesIO(data))
+PY
+sed "s/^ARCHIVE_SHA256 = .*/ARCHIVE_SHA256 = \"$(sha256sum "$TMP/scowl.tar.gz" | cut -d' ' -f1)\"/" "$ROOT/scripts/build-common-words.py" > "$TMP/build-common-words.py"
+printf '{"mark":"zonqora"}\n{"mark":"velmira"}\n{"mark":"quorin"}\n' > "$TMP/marks-2026-10.jsonl"
+
+round=0
+reset() {   # một máy mới: repo, thư mục nhà và trạng thái giả của riêng nó
+  round=$((round + 1)); REPO=$TMP/$round/repo
+  export LG_REPO=$REPO HOME=$TMP/$round/home FAKE=$TMP/$round/fake LG_MEMINFO=$TMP/$round/fake/meminfo
+  mkdir -p "$REPO/scripts" "$HOME" "$FAKE"
+  cp "$TMP/build-common-words.py" "$REPO/scripts/"; cp "$TMP/scowl.tar.gz" "$FAKE/"
+  cat > "$REPO/.env" <<'EOF'
+# ghi chú của người vận hành
+POSTGRES_DB=secret-database
+POSTGRES_PASSWORD=secret-password=with=equals
+API_PORT=18080
+TRADEMARK_CATALOG_VERSION=old-9z
+LISTING_GUARD_CONSOLE_ENABLED=true
+LISTING_GUARD_WORKSPACE_ENABLED=true
+LISTING_GUARD_WORKSPACE_AUDIT_ENABLED="true"
+LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true
+LISTING_GUARD_TSDR_API_KEY=secret-key
+EOF
+  echo 0 > "$FAKE/words"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
+  echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"; : > "$FAKE/calls"
+}
+ALL=$TMP/all-output; : > "$ALL"
+run() { local rc=0; bash "$SCRIPT" "$@" > "$TMP/out" 2>&1 < /dev/null || rc=$?; cat "$TMP/out" >> "$ALL"; echo $rc > "$TMP/rc"; }
+fail() { echo "FAIL: $1"; echo "--- output"; cat "$TMP/out"; exit 1; }
+ok()   { [[ $(cat "$TMP/rc") == 0 ]] || fail "$1 (mã $(cat "$TMP/rc"))"; }
+no()   { [[ $(cat "$TMP/rc") != 0 ]] || fail "$1: phải trả lỗi"; }
+says() { grep -qF -- "$1" "$TMP/out" || fail "thiếu câu: $1"; }
+same_env() { cmp -s "$REPO/.env" "$TMP/env-before" || fail "$1: .env đã bị sửa"; }
+keep_env() { cp "$REPO/.env" "$TMP/env-before"; }
+env_has() { grep -qxF -- "$1" "$REPO/.env" || fail ".env thiếu một dòng mong đợi (${1%%=*})"; }
+
+# ---- status và lời gọi sai ----
+reset; keep_env
+run status; ok status; says 'Giảm nhiễu             : tắt'; says 'old-9z'; same_env status
+run bogus; no bogus
+run; no 'không có lệnh'
+
+# ---- words ----
+run noise on --yes; no 'noise on khi chưa có từ'; says 'words trước'; same_env 'noise on khi chưa có từ'
+run words; no 'không có ai để hỏi'; says '--yes'; [[ $(cat "$FAKE/words") == 0 ]] || fail 'đã nạp khi chưa được đồng ý'
+touch "$FAKE/hang"
+run words --yes; ok words; says 'Đã nạp 4 từ'; grep -q '^stop lg-trademark-setup-' "$FAKE/calls" || fail 'job treo không được dừng'
+rm "$FAKE/hang"; : > "$FAKE/calls"
+run words --yes; ok 'words lần hai'; says 'đã có trong database'; ! grep -q ' run ' "$FAKE/calls" || fail 'words lần hai vẫn chạy job'
+same_env words
+reset; keep_env; echo changed >> "$FAKE/scowl.tar.gz"
+run words --yes; no 'SHA sai'; says 'SHA-256'; [[ $(cat "$FAKE/words") == 0 && ! -e $HOME/lg-words/scowl-2020.12.07.tar.gz ]] || fail 'file sai SHA vẫn được dùng'
+
+# ---- noise ----
+echo 4 > "$FAKE/words"
+run noise on; no 'noise on không --yes'; same_env 'noise on không --yes'
+run noise on --yes; ok 'noise on'; env_has LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true
+[[ $(diff "$TMP/env-before" "$REPO/.env" | grep -c '^[<>]') == 1 ]] || fail 'noise on sửa nhiều hơn một dòng'
+cmp -s "$TMP/env-before" "$(ls "$HOME"/.lg-trademark/env-* | head -1)" || fail 'không có bản chép .env'
+cmp -s "$REPO/.env" "$FAKE/running-env" || fail 'API không chạy với .env mới'
+keep_env; run noise on --yes; ok 'noise on lần hai'; says 'không sửa gì'; same_env 'noise on lần hai'
+echo LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=false > "$FAKE/bad-setting"
+run noise off --yes; no 'API không lên'; says 'đã đặt lại .env cũ'; same_env 'API không lên'
+cmp -s "$REPO/.env" "$FAKE/running-env" || fail 'API không chạy lại với .env cũ'
+rm "$FAKE/bad-setting"; run noise off --yes; ok 'noise off'; env_has LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=false
+run noise maybe --yes; no 'noise maybe'
+
+# ---- catalog ----
+reset; keep_env
+run catalog "$TMP/marks-2026-10.jsonl" --yes; no 'thiếu ngày nguồn'; says '--source-date'; [[ ! -e $HOME/lg-catalogs ]] || fail 'đã ghi manifest'
+facts=(--source-date=2026-10-01 --source='Nguồn "bịa"' --url=https://example.invalid/x --license='synthetic: test')
+run catalog "$TMP/marks-2026-10.jsonl" "${facts[@]}" --yes; ok catalog
+says 'marks-2026-10-0a1b'; says 'Số nhãn: 3; ngày nguồn: 2026-10-01'; same_env 'catalog không --pin'
+manifest=$HOME/lg-catalogs/manifest.yaml
+grep -qF 'source_name: "Nguồn \"bịa\""' "$manifest" && grep -qF "sha256: $(sha256sum "$TMP/marks-2026-10.jsonl" | cut -d' ' -f1)" "$manifest" || fail 'mục manifest sai'
+cmp -s "$TMP/marks-2026-10.jsonl" "$REPO/catalogs/raw/marks-2026-10.jsonl" || fail 'file không nằm trong catalogs/raw'
+cp "$manifest" "$TMP/manifest-before"
+run catalog "$TMP/marks-2026-10.jsonl" --pin --yes; ok 'catalog --pin'; says 'đã có sẵn'; env_has TRADEMARK_CATALOG_VERSION=marks-2026-10-0a1b
+cmp -s "$manifest" "$TMP/manifest-before" || fail 'manifest có mục trùng'
+grep -qxF old-9z "$FAKE/catalogs" || fail 'bản cũ không còn'
+run catalog --back --yes; ok 'catalog --back'; env_has TRADEMARK_CATALOG_VERSION=old-9z
+run catalog --back --yes; ok 'catalog --back lần hai'; env_has TRADEMARK_CATALOG_VERSION=marks-2026-10-0a1b
+printf '{"mark":"other"}\n' > "$TMP/other.jsonl"
+run catalog "$TMP/other.jsonl" --label=marks-2026-10 "${facts[@]}" --yes; no 'nhãn đã dùng cho file khác'; says 'nhãn marks-2026-10'
+cp "$manifest" "$TMP/manifest-before"; touch "$FAKE/import-bad"
+run catalog "$TMP/other.jsonl" "${facts[@]}" --yes; no 'import lỗi'; cmp -s "$manifest" "$TMP/manifest-before" || fail 'import lỗi để lại mục manifest'
+rm "$FAKE/import-bad"
+sha=$(sha256sum "$TMP/other.jsonl" | cut -d' ' -f1)
+printf '{"completeness":"COMPLETE","outputSha256":"%s","source":{"source_name":"Fake","url":"https://example.invalid","license":"synthetic","source_date":"2026-11-02"}}' "$sha" > "$TMP/other.jsonl.report.json"
+run catalog "$TMP/other.jsonl" --yes; ok 'catalog có báo cáo'; grep -qF 'source_date: 2026-11-02' "$manifest" || fail 'không lấy ngày từ báo cáo'
+sed -i "s/$sha/0000/" "$TMP/other.jsonl.report.json"
+run catalog "$TMP/other.jsonl" --label=third --yes; no 'báo cáo của file khác'
+run catalog "$TMP/none.jsonl" --yes; no 'không có file'
+
+# ---- pictures ----
+reset; keep_env
+echo 'MemTotal:        8000000 kB' > "$FAKE/meminfo"
+run pictures on --yes; no '8 GB RAM'; says '12 GB'; same_env '8 GB RAM'; ! grep -q ai-sidecar "$FAKE/calls" || fail 'đã động tới sidecar'
+echo 'MemTotal:       12200000 kB' > "$FAKE/meminfo"
+sed -i 's/^LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true/LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=false/' "$REPO/.env"; keep_env
+run pictures on --yes; no 'project tắt'; says LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED; same_env 'project tắt'
+sed -i 's/^LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=false/LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true/' "$REPO/.env"; keep_env
+touch "$FAKE/sidecar-bad"; run pictures on --yes; no 'sidecar không dựng được'; same_env 'sidecar không dựng được'; rm "$FAKE/sidecar-bad"
+echo LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true > "$FAKE/bad-setting"
+run pictures on --yes; no 'API không lên với ảnh'; same_env 'API không lên với ảnh'; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar vẫn chạy'
+rm "$FAKE/bad-setting"
+run pictures on --yes; ok 'pictures on'
+for line in LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000 \
+  LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS=true LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED=true LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true; do env_has "$line"; done
+keep_env; run pictures on --yes; ok 'pictures on lần hai'; same_env 'pictures on lần hai'
+run status; ok status; says 'bật, sẵn sàng'
+
+# ---- check ----
+echo 4 > "$FAKE/words"; run check; ok check; says 'KẾT QUẢ: đạt'
+echo secret-smoke-key > "$HOME/.lg-smoke-key"; run check; ok 'check có key'; says 'catalog READY'
+echo none > "$FAKE/sidecar"; run check; no 'sidecar chết'; says 'AI sidecar chưa sẵn sàng'
+echo healthy > "$FAKE/sidecar"; echo other > "$FAKE/catalogs"; run check; no 'catalog không có trong database'
+touch "$FAKE/db-down"; run check; no 'database không đọc được'; rm "$FAKE/db-down"
+run pictures off --yes; ok 'pictures off'; env_has LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar chưa dừng'
+
+# ---- hỏi và trả lời ----
+if command -v script >/dev/null; then
+  reset; echo 4 > "$FAKE/words"; keep_env
+  printf 'n\n' | script -qec "bash '$SCRIPT' noise on" /dev/null > "$TMP/out" 2>&1 || true
+  says 'Đã dừng theo ý bạn'; same_env 'trả lời không'
+  printf 'y\n' | script -qec "bash '$SCRIPT' noise on" /dev/null > "$TMP/out" 2>&1 || true
+  env_has LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true
+  cat "$TMP/out" >> "$ALL"
+fi
+
+# ---- không có giá trị nào của .env trong mọi thứ đã in ----
+if grep -nE 'secret-|18080|with=equals' "$ALL"; then fail 'đã in một giá trị của .env hoặc nhật ký của job'; fi
+echo 'trademark-setup-test: PASS'

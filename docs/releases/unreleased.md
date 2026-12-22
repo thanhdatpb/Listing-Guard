@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Setting the trademark check up on a server (ADR-116)
+
+- `scripts/vps/trademark-setup.sh` (status, words, catalog, noise, pictures, check): sets the trademark check up one pasted line at a time, asks before it changes `.env`, and puts the old file back when the API does not start. It prints no value of `.env`. [Server guide, section 9](../deploy-vps.md#9-catalog-trademark)
+- `lg-update.sh` builds and starts the AI sidecar at the same commit when `.env` has it on. A sidecar that fails is reported; the API stays on the new version. Install the script again: `install -m 700 scripts/vps/lg-update.sh ~/lg-update.sh`.
+- `scripts/vps/measure-designs.sh` measures the design check on a folder of real designs on the server and prints totals only. No migration, no API change. [ADR-116](../adr/ADR-116-server-setup-of-the-trademark-check.md)
+
 ## Well-known names (ADR-115)
 
 - With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12f`: the rule `famous_name` finds characters, US teams, event terms, brands and real persons of the scanner's own lists. It needs no catalog, so a check is answered (incomplete) where it was refused before. A finding names no registration and has no serial number. `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET` goes back to `12e`. No migration; `/api/v1` has no new field, `ruleId` may be `famous_name`. [ADR-115](../adr/ADR-115-well-known-names.md), [measurements](../eval/famous-names-2026-12-22.md)

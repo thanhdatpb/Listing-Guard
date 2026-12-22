@@ -19,6 +19,9 @@ The text read on the picture and the text the designer types go through the same
 The application refuses to start when the flag is on and the asset store, the workspace, the projects or the background audit are missing. Off, the
 menu has no entry and every path under `/app/design-check` and `/app-api/design-checks` answers 404.
 
+On a server with Docker Compose, `scripts/vps/trademark-setup.sh pictures on` sets these and starts the sidecar
+([the server guide](deploy-vps.md#9-catalog-trademark), [ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)). It needs 12 GB of RAM.
+
 ## Who sees what
 
 | | Designer (`DESIGNER`) | Lead | Owner | Admin | Seller, reviewer, trademark reviewer |
@@ -66,6 +69,13 @@ store, and the AI sidecar to look. It works on the pictures of listings (tab "�
 Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md)): a trademark finding with a USPTO serial number shows the last known
 status and the button "Kiểm tra trạng thái USPTO". A designer may ask only on their own checks. The status never changes the level of the check. See
 [the catalog guide](trademark-catalog.md#one-finding-at-a-time-kiểm-tra-trạng-thái-uspto).
+
+## Measuring it on real designs
+
+`scripts/vps/measure-designs.sh <folder> [labels.csv]` runs the reading, the text check and the object search on a folder of designs on the server itself and
+prints totals only: pictures per level, findings per rule, time per picture and, with labels (`file name,FIX|WATCH|OK`), missed and false flags. No file name,
+text or mark is printed and nothing is stored. It belongs to no client, so no watchlist or allowlist applies
+([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)).
 
 ## Data and operations
 
