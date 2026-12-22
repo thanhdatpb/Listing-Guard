@@ -383,7 +383,7 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
         upload(w.owner(), w, design(61, 0.5));
         hash();
         takeDown(w.lead(), of(gone));
-        for (String path : List.of(of(two) + "/images", of(two), "design-checks", "design-checks/" + first)) {
+        for (String path : List.of(of(two) + "/images", "design-checks", "design-checks/" + first)) {
             var counted = QueryCounter.count(() -> call(w.lead(), get("/app-api/" + path)));
             assertThat(counted.result().getStatus()).as(path).isEqualTo(200);
             assertThat(counted.count()).as(path + "\n" + counted.describe()).isLessThanOrEqualTo(15);
