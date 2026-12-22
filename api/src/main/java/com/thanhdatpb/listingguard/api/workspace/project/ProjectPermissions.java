@@ -99,6 +99,30 @@ public final class ProjectPermissions {
                 default -> Grant.NO;
             };
             case REVIEWER -> operation == Operation.VIEW || operation == Operation.REVIEW ? Grant.YES : Grant.NO;
+            // ADR-111: a designer has only the design check, which is not an operation on the project's listings
+            case DESIGNER -> Grant.NO;
+        };
+    }
+
+    /**
+     * Who may use "Kiểm thiết kế" (ADR-111) in a project, and whose checks they see: {@code YES} every check of the project (an OWNER, an ADMIN, a LEAD),
+     * {@code OWN} only the checks they uploaded (a DESIGNER), {@code NO} the screen is not theirs (a SELLER, a REVIEWER, a TRADEMARK_REVIEWER, a member who
+     * is not in the project).
+     *
+     * @param role   the person's client role
+     * @param member the person's role in this project, null when they are not in it
+     */
+    public static Grant designChecks(ConsoleRole role, ProjectRole member) {
+        if (role == ConsoleRole.OWNER || role == ConsoleRole.ADMIN) {
+            return Grant.YES;
+        }
+        if (role != ConsoleRole.MEMBER || member == null) {
+            return Grant.NO;
+        }
+        return switch (member) {
+            case LEAD -> Grant.YES;
+            case DESIGNER -> Grant.OWN;
+            case SELLER, REVIEWER -> Grant.NO;
         };
     }
 }

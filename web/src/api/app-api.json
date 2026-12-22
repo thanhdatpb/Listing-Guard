@@ -2394,6 +2394,175 @@
         }
       }
     },
+    "/app-api/design-checks" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignChecks",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "createDesignCheck",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "marketplace",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "text",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/read" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignCheckAgain",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/check" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "recheckDesignCheck",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/attach" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "attachDesignCheck",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignCheckAttach"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/reaudit/run" : {
       "post" : {
         "tags" : [ "app-api-check-reaudit-controller" ],
@@ -5282,6 +5451,95 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseExportDiff"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignCheck",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/listings" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignCheckListings",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "sku",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckCandidates"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/file" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignCheckFile",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -9318,6 +9576,43 @@
           },
           "message" : {
             "type" : "string"
+          }
+        }
+      },
+      "AppResponseDesignCheckAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignCheckAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "DesignCheckAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : [ "string", "null" ]
+          },
+          "listingId" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "DesignCheckAttach" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -14590,6 +14885,304 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ExportDiffField"
+            }
+          }
+        }
+      },
+      "AppResponseDesignCheckList" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignCheckList"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "DesignCheckList" : {
+        "type" : "object",
+        "properties" : {
+          "projects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckProject"
+            }
+          },
+          "canUpload" : {
+            "type" : "boolean"
+          },
+          "maxMegabytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maxMegapixels" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nameMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "textMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "readingOn" : {
+            "type" : "boolean"
+          },
+          "pending" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckRow"
+            }
+          }
+        }
+      },
+      "DesignCheckProject" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "everyone" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DesignCheckRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "readFull" : {
+            "type" : "boolean"
+          },
+          "readLabel" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "uploader" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "AppResponseDesignCheckPage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignCheckPage"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "DesignCheckFinding" : {
+        "type" : "object",
+        "properties" : {
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestion" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "DesignCheckGroup" : {
+        "type" : "object",
+        "properties" : {
+          "level" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckFinding"
+            }
+          }
+        }
+      },
+      "DesignCheckLine" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "unsure" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DesignCheckPage" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "complete" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "readStatus" : {
+            "type" : "string"
+          },
+          "readLabel" : {
+            "type" : "string"
+          },
+          "readFull" : {
+            "type" : "boolean"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckLine"
+            }
+          },
+          "typedText" : {
+            "type" : [ "string", "null" ]
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckGroup"
+            }
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kilobytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "type" : "string"
+          },
+          "uploader" : {
+            "type" : [ "string", "null" ]
+          },
+          "pending" : {
+            "type" : "boolean"
+          },
+          "canRecheck" : {
+            "type" : "boolean"
+          },
+          "canReadAgain" : {
+            "type" : "boolean"
+          },
+          "canAttach" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseDesignCheckCandidates" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignCheckCandidates"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "DesignCheckCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "listingId" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignCheckCandidates" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckCandidate"
             }
           }
         }

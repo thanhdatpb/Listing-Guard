@@ -60,6 +60,7 @@ public class AppWebNav {
     private static final String SETTINGS = "SETTINGS";
     private static final String AUDIT = "AUDIT";
     private static final String ADS = "ADS";
+    private static final String DESIGN_CHECK = "DESIGN_CHECK";
     /** The screens of the admin group that are pages of "Cài đặt", by code. */
     private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit", "API_KEYS", "/keys",
             "ERROR_HINTS", "/hints");
@@ -104,7 +105,7 @@ public class AppWebNav {
         AppWebRoutes first = viewer.owner() ? AppWebRoutes.OVERVIEW
                 : viewer.has(ProjectRole.LEAD) || viewer.has(ProjectRole.REVIEWER) && !viewer.has(ProjectRole.SELLER)
                         ? AppWebRoutes.REVIEW : AppWebRoutes.LISTINGS;
-        String firstCode = viewer.trademarkReviewer() ? TRADEMARK : first.screen().name();
+        String firstCode = viewer.trademarkReviewer() ? TRADEMARK : viewer.designerOnly() ? DESIGN_CHECK : first.screen().name();
         String home = links.stream().filter(link -> link.item().code().equals(firstCode)).findFirst()
                 .or(() -> links.stream().filter(link -> link.href().startsWith("/app/")).findFirst())
                 .map(Link::href).orElse(view.nav().home());
@@ -115,6 +116,8 @@ public class AppWebNav {
         Map<String, Boolean> flags = new java.util.HashMap<>();
         flags.put("PREVIEW_STUDIO", false);
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
+        // ADR-111: the shell of a person who only checks designs has no search and no project picker, which would lead to nothing of theirs
+        flags.put("DESIGN_ONLY", viewer.designerOnly());
         // The notices of the review are for whoever sends as much as for whoever reviews: no tab of a role leads there, the personal menu does.
         ReviewConsole reviewing = review.getIfAvailable();
         flags.put("NOTIFICATIONS", !viewer.trademarkReviewer() && reviewing != null && reviewing.anyRequired(viewer.actor()));
@@ -141,6 +144,9 @@ public class AppWebNav {
                     return messages.getMessage("app.web.role." + role.name().toLowerCase(Locale.ROOT), null, viewer.locale());
                 }
             }
+            if (viewer.designer()) {
+                return messages.getMessage("app.web.role.designer", null, viewer.locale());
+            }
         }
         return view.viewer().clientRole().label();
     }
@@ -149,23 +155,29 @@ public class AppWebNav {
 
     /** The entries of the role, in the order of the sketches. A person with several roles has the first that fits: owner, lead, seller, reviewer. */
     private List<String> order(Viewer viewer) {
+        if (viewer.designerOnly()) {
+            // ADR-111: a person who only checks designs has that one entry
+            return List.of(DESIGN_CHECK);
+        }
         if (viewer.trademarkReviewer()) {
             return List.of(TRADEMARK, LISTINGS, REVIEW, AUDIT);
         }
+        // "Kiểm thiết kế" is in the menu only while it is on and open to the viewer (an OWNER, an ADMIN, a LEAD, or a DESIGNER somewhere)
         if (viewer.owner()) {
-            return List.of(PROJECT_STATUS, TRADEMARK, ADS, REPORT);
+            return List.of(PROJECT_STATUS, TRADEMARK, DESIGN_CHECK, ADS, REPORT);
         }
         if (viewer.has(ProjectRole.LEAD)) {
-            return List.of(PROJECT_STATUS, REVIEW, LISTINGS, ADS, TRADEMARK, SETTINGS);
+            return List.of(PROJECT_STATUS, REVIEW, LISTINGS, DESIGN_CHECK, ADS, TRADEMARK, SETTINGS);
         }
         if (viewer.has(ProjectRole.SELLER)) {
             // a seller who also reviews somewhere keeps the way to that work
-            return viewer.has(ProjectRole.REVIEWER) ? List.of(LISTINGS, ADS, TRADEMARK, PHRASES, EXPORT, REVIEW) : List.of(LISTINGS, ADS, TRADEMARK, PHRASES, EXPORT);
+            return viewer.has(ProjectRole.REVIEWER) ? List.of(LISTINGS, ADS, TRADEMARK, PHRASES, EXPORT, REVIEW, DESIGN_CHECK)
+                    : List.of(LISTINGS, ADS, TRADEMARK, PHRASES, EXPORT, DESIGN_CHECK);
         }
         if (viewer.has(ProjectRole.REVIEWER)) {
-            return List.of(REVIEW, LISTINGS, ADS);
+            return List.of(REVIEW, LISTINGS, ADS, DESIGN_CHECK);
         }
-        return viewer.admin() ? List.of(ADS) : List.of(LISTINGS);
+        return viewer.admin() ? List.of(ADS, DESIGN_CHECK) : List.of(LISTINGS);
     }
 
     private List<Group> menu(Viewer viewer, MeView view, String project) {
@@ -205,6 +217,9 @@ public class AppWebNav {
                     ? new Link(new Coded(AUDIT, messages.getMessage("workspace.audit.history", null, viewer.locale())),
                             scoped(AppWebRoutes.PROJECTS.path() + "/audit", project)) : null;
             case REPORT -> screens.open(viewer, ScreenId.REPORT) ? report(viewer, entry) : null;
+            // ADR-111: the screen has its own list of projects, so the menu's project is not put on it
+            case DESIGN_CHECK -> screens.open(viewer, ScreenId.DESIGN_CHECK)
+                    ? new Link(new Coded(DESIGN_CHECK, messages.getMessage("app.nav.designcheck", null, viewer.locale())), AppWebRoutes.DESIGN_CHECK.path()) : null;
             default -> null;
         };
         if (link == null) {

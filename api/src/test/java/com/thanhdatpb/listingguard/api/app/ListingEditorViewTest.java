@@ -29,7 +29,7 @@ class ListingEditorViewTest {
 
     @Test
     void reservedRolesAllHaveAnEmptyMenuAndNoScreenGrants() {
-        var access = new ScreenAccess(null, null, null, null, null, null, null, null, null, null);
+        var access = new ScreenAccess(null, null, null, null, null, null, null, null, null, null, null);
         for (var role : AppNav.ReservedRole.values()) {
             assertThat(role.menu().groups()).isEmpty();
             for (var screen : ScreenId.values()) {

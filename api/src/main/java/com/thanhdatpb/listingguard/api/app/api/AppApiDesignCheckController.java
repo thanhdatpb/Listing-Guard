@@ -1,0 +1,146 @@
+package com.thanhdatpb.listingguard.api.app.api;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckScreen;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView;
+import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
+import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * "Kiểm thiết kế" (ADR-111): the checks of designs made before any listing exists. Without {@code listing-guard.workspace.design-check.enabled} every path is a
+ * 404. A picture is served by the application, {@code no-store}, with the type found in its bytes and {@code nosniff}; the name of an uploaded file is never
+ * read, kept or logged. Internal like the rest of {@code /app-api}; every POST needs the CSRF token of the session.
+ */
+@RestController
+@RequestMapping("/app-api/design-checks")
+@AppNavEnabled
+class AppApiDesignCheckController {
+
+    private final AppApiSupport support;
+    private final ObjectProvider<DesignCheckScreen> screens;
+
+    AppApiDesignCheckController(AppApiSupport support, ObjectProvider<DesignCheckScreen> screens) {
+        this.support = support;
+        this.screens = screens;
+    }
+
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Checks>> readDesignChecks(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.list(viewer), request);
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> createDesignCheck(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                         @RequestParam(name = "file", required = false) MultipartFile file,
+                                                                         @RequestParam(name = "project", required = false) String project,
+                                                                         @RequestParam(name = "name", required = false) String name,
+                                                                         @RequestParam(name = "marketplace", required = false) String marketplace,
+                                                                         @RequestParam(name = "text", required = false) String text) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        long size = file == null ? 0 : file.getSize();
+        byte[] bytes = null;
+        // the size is asked before the bytes are read into memory
+        if (file != null && !file.isEmpty() && size <= UploadedImage.MAX_BYTES) {
+            try {
+                bytes = file.getBytes();
+            } catch (IOException e) {
+                bytes = null;
+            }
+        }
+        return support.ok(screen.upload(viewer, project, name, marketplace, text, size, bytes), request);
+    }
+
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Page>> readDesignCheck(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                      @PathVariable UUID id) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.page(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    @GetMapping(path = "/{id}/file")
+    ResponseEntity<byte[]> readDesignCheckFile(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        DesignChecks.Picture picture = screen.picture(viewer, id).orElseThrow(support::missing);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(picture.mime()))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .body(picture.bytes());
+    }
+
+    /** Checks the design again with what is served now (the catalog, the watchlists and the allowlist may have changed). */
+    @PostMapping(path = "/{id}/check", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> recheckDesignCheck(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                          @PathVariable UUID id) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.recheck(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    /** Puts a picture that was not read in full back in front of the reading job (ADR-104). */
+    @PostMapping(path = "/{id}/read", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> readDesignCheckAgain(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                            @PathVariable UUID id) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.readAgain(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    /** The listings of the design's project with this SKU (exactly) that the person may edit. */
+    @GetMapping(path = "/{id}/listings", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Candidates>> readDesignCheckListings(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                   @PathVariable UUID id, @RequestParam(name = "sku", required = false) String sku) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.candidates(viewer, id, sku).orElseThrow(support::missing), request);
+    }
+
+    /** The listing a design is attached to. */
+    record DesignCheckAttach(UUID listingId) {
+    }
+
+    /** Keeps the design as a picture of a listing of its project, with what was read on it; the listing is audited by itself afterwards. */
+    @PostMapping(path = "/{id}/attach", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> attachDesignCheck(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                         @PathVariable UUID id, @RequestBody DesignCheckAttach body) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        if (body == null || body.listingId() == null) {
+            throw support.bad("listingId is required.");
+        }
+        return support.ok(screen.attach(viewer, id, body.listingId()).orElseThrow(support::missing), request);
+    }
+
+    private DesignCheckScreen screen() {
+        DesignCheckScreen screen = screens.getIfAvailable();
+        if (screen == null) {
+            throw support.missing();
+        }
+        return screen;
+    }
+}

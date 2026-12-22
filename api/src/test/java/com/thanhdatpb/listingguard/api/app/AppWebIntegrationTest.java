@@ -87,6 +87,22 @@ class AppWebIntegrationTest extends AppApiTestBase {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.nav.screens.STYLE_GUIDE").value(false));
     }
 
+    /** ADR-111: the design check is off by default; off, the menu has no entry and every path of it, page or API, is a 404. */
+    @Test
+    void theDesignCheckIsOffByDefault() throws Exception {
+        for (String who : new String[] {"owner", "admin", "lead"}) {
+            RequestContextHolder.resetRequestAttributes();
+            mvc.perform(get("/app-api/nav").with(signedIn(user(who)))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.nav.screens.DESIGN_ONLY").value(false))
+                    .andExpect(jsonPath("$.nav.groups[*].tabs[*].href", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("/app/design-check"))))
+                    .andExpect(jsonPath("$.nav.groups[*].item.href", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("/app/design-check"))));
+            RequestContextHolder.resetRequestAttributes();
+            mvc.perform(get("/app-api/design-checks").with(signedIn(user(who)))).andExpect(status().isNotFound());
+            RequestContextHolder.resetRequestAttributes();
+            mvc.perform(get("/app/design-check").with(signedIn(user(who)))).andExpect(status().isNotFound());
+        }
+    }
+
     @Test
     void rolesAndProjectAreResolvedOnTheServer() throws Exception {
         for (var entry : Map.of("seller", "LISTINGS", "lead", "REVIEW", "owner", "PROJECT_STATUS").entrySet()) {
@@ -174,7 +190,9 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/ads/accounts/{account}/templates", "/app-api/ads/accounts/{account}/batches",
                         "/app-api/ads/accounts/{account}/batches/{batch}", "/app-api/ads/accounts/{account}/batches/{batch}/validate",
                         "/app-api/ads/accounts/{account}/batches/{batch}/export", "/app-api/ads/accounts/{account}/batches/{batch}/results",
-                        "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}");
+                        "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}",
+                        "/app-api/design-checks", "/app-api/design-checks/{id}", "/app-api/design-checks/{id}/file", "/app-api/design-checks/{id}/check",
+                        "/app-api/design-checks/{id}/read", "/app-api/design-checks/{id}/listings", "/app-api/design-checks/{id}/attach");
         // the pretty printer ends its lines as the system does; the committed file is compared with "\n"
         String generated = (json.writerWithDefaultPrettyPrinter().writeValueAsString(spec) + "\n").replace("\r\n", "\n");
         Path checkedIn = Path.of("..", "web", "src", "api", "app-api.json");

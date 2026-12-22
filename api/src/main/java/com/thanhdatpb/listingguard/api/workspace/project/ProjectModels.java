@@ -19,7 +19,12 @@ public final class ProjectModels {
         /** Reads every listing of the project and (with the review flow) comments; never edits a listing's content. */
         REVIEWER,
         /** Runs the project: members, brands, accounts, the responsible person, the export of every listing. */
-        LEAD;
+        LEAD,
+        /**
+         * Checks design pictures before any listing exists ("Kiểm thiết kế", ADR-111) and sees only their own checks. Nothing else of the project is theirs:
+         * {@link ProjectAccess} does not count this membership as seeing the project.
+         */
+        DESIGNER;
 
         public static Optional<ProjectRole> parse(String text) {
             if (text == null) {

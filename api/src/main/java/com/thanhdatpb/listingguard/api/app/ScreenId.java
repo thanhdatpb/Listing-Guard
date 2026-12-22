@@ -29,6 +29,9 @@ public enum ScreenId {
     /** "Quảng cáo" (ADR-100): a screen of the React app, open while one of the {@code listing-guard.ads.*.enabled} switches is on. */
     ADS("/app/ads", "ads", null, "app.nav.ads"),
 
+    /** "Kiểm thiết kế" (ADR-111): a screen of the React app, open while {@code listing-guard.workspace.design-check.enabled} is on. */
+    DESIGN_CHECK("/app/design-check", "design-check", null, "app.nav.designcheck"),
+
     PROJECTS("/console/projects", "projects", null, "nav.project.projects"),
     PROJECT_MEMBERS("/console/project-members", "project-members", null, "nav.project.members"),
     PROJECT_BRANDS("/console/project-brands", "project-brands", null, "nav.project.brands"),

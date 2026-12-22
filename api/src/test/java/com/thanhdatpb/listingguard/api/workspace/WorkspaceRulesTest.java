@@ -239,8 +239,13 @@ class WorkspaceRulesTest {
         String catalog = Files.readString(Path.of("src/main/resources/db/migration/V105__catalog_operations.sql"), StandardCharsets.UTF_8);
         assertThat(catalog).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM")
                 .contains("FOREIGN KEY (listing_id, client_id) REFERENCES workspace_listing (id, client_id)");
+        // V108 (ADR-111) creates the design checks (workspace_*, with client_id and a composite key to the project); its one DROP replaces the check of the
+        // project roles with one that holds the old ones and DESIGNER
+        String designs = Files.readString(Path.of("src/main/resources/db/migration/V108__workspace_design_check.sql"), StandardCharsets.UTF_8);
+        assertThat(designs).containsOnlyOnce("DROP ").doesNotContain("DROP TABLE").doesNotContain("DROP COLUMN").doesNotContainIgnoringCase("TRUNCATE")
+                .doesNotContainIgnoringCase("DELETE FROM").contains("REFERENCES workspace_project (id, client_id)");
         String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
-                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog;
+                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

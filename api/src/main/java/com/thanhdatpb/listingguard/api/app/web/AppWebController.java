@@ -36,7 +36,10 @@ class AppWebController {
 
     private final ObjectProvider<ViewerResolver> viewers;
 
-    AppWebController(ObjectProvider<AppWebNav> nav, Environment environment, ObjectProvider<ViewerResolver> viewers) {
+    private final ObjectProvider<ScreenAccess> screens;
+
+    AppWebController(ObjectProvider<AppWebNav> nav, Environment environment, ObjectProvider<ViewerResolver> viewers, ObjectProvider<ScreenAccess> screens) {
+        this.screens = screens;
         this.nav = nav;
         this.environment = environment;
         this.viewers = viewers;
@@ -64,6 +67,17 @@ class AppWebController {
         if (("/ads".equals(path) || path != null && path.startsWith("/ads/")) && !com.thanhdatpb.listingguard.api.ads.AdsProducts.anyEnabled(environment)) {
             // switched off (ADR-097): the screen is not there, as its menu entry and its API are not
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if ("/design-check".equals(path) || path != null && path.startsWith("/design-check/")) {
+            // switched off (ADR-111): the screen is not there, as its menu entry and its API are not; on, it is a 403 for whom it is not
+            ScreenAccess access = screens.getIfAvailable();
+            if (access == null || !access.designCheck()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            if (user != null && viewers.getObject().of(user, RequestContextUtils.getLocale(request))
+                    .filter(viewer -> access.open(viewer, com.thanhdatpb.listingguard.api.app.ScreenId.DESIGN_CHECK)).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            }
         }
         if ("/keywords".equals(path)) {
             // the old name of the keyword check: its tab in "Kiểm nhanh" (ADR-086)

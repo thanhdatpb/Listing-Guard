@@ -634,6 +634,46 @@ public class ListingAuditor {
         return said.startsWith("description ") ? "Chữ trên ảnh " + said.substring("description ".length()) : said;
     }
 
+    // ------------------------------------------------------------------ a design before any listing (ADR-111)
+
+    /**
+     * The run of a design checked before any listing exists (ADR-111): the context of its project (the watchlists of the client and the project, the
+     * allowlist of the project's rule profile) and the scanner of the marketplace the design is for. There is no account, template, listing rule or strict
+     * verification.
+     */
+    public Env designEnv(UUID clientId, Marketplace marketplace, Context context) {
+        RuleProfiles ruleProfiles = context.ruleProfile() == null || context.projectId() == null ? null : profiles.getIfAvailable();
+        RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.view(clientId, context.projectId());
+        return new Env(clientId, null, marketplace, null, Set.of(), context, Map::of, profile, null, new StrictTrademarkVerification.AuditInput(false, null));
+    }
+
+    /**
+     * What the check of a design found (ADR-111): the findings, worst first, and whether it is complete. A check is not complete when the trademark part did not
+     * run in full (no catalog served, a scan that was not complete) or the picture was not read in full; a design whose check is not complete is never "Ổn".
+     */
+    public record DesignDraft(List<NewFinding> findings, boolean complete) {
+    }
+
+    /**
+     * Checks a design that has no listing (ADR-111) by the two paths a listing's design goes through: the text the person typed as the text printed on the
+     * product (ADR-105, field {@code design_text}) and the text read from the picture (ADR-104, field {@code image_ocr}, the finding naming {@code pictureId}).
+     * The same scanner, rules, allowlist and watchlists, no noise reduction, nothing stored, counted or logged.
+     *
+     * @param pictureStatus the status of the reading ({@code DONE}, {@code EMPTY}, {@code INCOMPLETE}, {@code FAILED}), null when it was not read
+     */
+    public DesignDraft checkDesign(Env env, String typedText, UUID pictureId, String pictureStatus, String pictureText) {
+        Map<String, String> texts = new LinkedHashMap<>();
+        List<NewFinding> found = new ArrayList<>();
+        boolean typed = designFindings(env, typedText, texts, found, Supplemental.LEGACY);
+        boolean picture = pictureFindings(env, new AuditStore.Pictures(null, List.of(new AuditStore.Picture(pictureId, pictureStatus, pictureText))), found,
+                Supplemental.LEGACY);
+        boolean read = pictureStatus != null && !pictureStatus.equals(ImageText.Status.FAILED.name()) && !pictureStatus.equals(ImageText.Status.INCOMPLETE.name());
+        // without a served catalog only the watchlists were asked: a listing in that case is not clean either (TrademarkReason.WATCHLIST_ONLY)
+        boolean served = trademarks.available(env.clientId, env.context.projectId()) && env.context.catalogVersion() != null;
+        List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+        return new DesignDraft(kept, typed && picture && read && served);
+    }
+
     /** A finding of the scanner as the rules of the workspace take it. */
     private static Hit hit(TrademarkFinding finding, String field, boolean lowered) {
         Evidence evidence = finding.evidence();

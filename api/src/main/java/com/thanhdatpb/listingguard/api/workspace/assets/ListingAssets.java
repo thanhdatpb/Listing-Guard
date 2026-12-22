@@ -169,13 +169,44 @@ public class ListingAssets {
         }
         try {
             UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_A_PICTURE));
-            return keep(actor, listing, kind, image, bytes, containsAiPerson);
+            return keep(actor, listing, kind, image, bytes, containsAiPerson, null, new boolean[1]);
         } finally {
             uploads.release();
         }
     }
 
-    private Asset keep(Actor actor, Listing listing, Kind kind, UploadedImage image, byte[] bytes, Boolean containsAiPerson) {
+    /** What attaching a checked design to a listing did (ADR-111): the picture of the listing, and whether it was added or was there already. */
+    public record Attached(Asset asset, boolean added) {
+    }
+
+    /** A reading copied with a picture: {@code status} is DONE, EMPTY, INCOMPLETE or FAILED. */
+    private record Copied(String status, String engine, String text) {
+    }
+
+    /**
+     * Keeps a design checked before the listing existed (ADR-111) as a DESIGN picture of the listing, with what was read on it: the reading is copied, not done
+     * again, and the listing is audited by itself afterwards, as after any change of its pictures. The same picture already kept as a design of the listing is
+     * the one there; if it was never read, it takes the copied reading.
+     *
+     * @param status the status of the reading, null when the design was not read yet: the job then reads the copy
+     * @throws AssetException as {@link #add(Actor, UUID, Kind, byte[])}
+     */
+    public Attached attachDesign(Actor actor, UUID listingId, byte[] bytes, String status, String engine, String text) {
+        Listing listing = editable(actor, listingId);
+        if (!uploads.tryAcquire()) {
+            throw new AssetException(AssetException.Reason.BUSY);
+        }
+        try {
+            UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_A_PICTURE));
+            boolean[] added = new boolean[1];
+            Asset asset = keep(actor, listing, Kind.DESIGN, image, bytes, null, status == null ? null : new Copied(status, engine, text), added);
+            return new Attached(asset, added[0]);
+        } finally {
+            uploads.release();
+        }
+    }
+
+    private Asset keep(Actor actor, Listing listing, Kind kind, UploadedImage image, byte[] bytes, Boolean containsAiPerson, Copied reading, boolean[] added) {
         UUID listingId = listing.id();
         AiDisclosure.Facts facts = disclosure.read(bytes);
         String sha = sha256(bytes);
@@ -193,6 +224,11 @@ public class ListingAssets {
                         jdbc.update("UPDATE workspace_listing_asset SET contains_ai_person = ? WHERE client_id = ? AND id = ?", containsAiPerson,
                                 actor.clientId(), same.get().id());
                     }
+                    if (reading != null && jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? "
+                            + "AND id = ? AND ocr_status IS NULL", reading.status(), clip(reading.engine(), 255), clip(reading.text(), OCR_TEXT_MAX),
+                            actor.clientId(), same.get().id()) > 0) {
+                        changed(actor.clientId(), listing.accountId(), listingId, actor.accountId());
+                    }
                     return same.get();
                 }
                 int count = jdbc.queryForObject("SELECT count(*) FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL",
@@ -204,13 +240,16 @@ public class ListingAssets {
                         Integer.class, actor.clientId(), listingId);
                 Instant now = clock.instant();
                 jdbc.update("INSERT INTO workspace_listing_asset (id, client_id, listing_id, kind, storage, object_key, sha256, mime, bytes, width, height, "
-                        + "position, created_by, created_at, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
+                        + "position, created_by, created_at, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa, ocr_status, ocr_engine, ocr_text) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
                         store.storage(), key.path(), sha, image.mime(), (long) bytes.length, image.width(), image.height(), position, actor.accountId(),
-                        Timestamp.from(now), containsAiPerson, facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent());
+                        Timestamp.from(now), containsAiPerson, facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent(),
+                        reading == null ? null : reading.status(), reading == null ? null : clip(reading.engine(), 255),
+                        reading == null ? null : clip(reading.text(), OCR_TEXT_MAX));
                 changed(actor.clientId(), listing.accountId(), listingId, actor.accountId());
                 store.put(key, bytes);
                 written[0] = true;
+                added[0] = true;
                 log.info("Asset {} added to listing {} by account {}", id, listingId, actor.accountId());
                 return new Asset(id, listingId, kind, image.mime(), bytes.length, image.width(), image.height(), position, sha, now, containsAiPerson, facts);
             });
@@ -322,16 +361,17 @@ public class ListingAssets {
         events.publishEvent(new WorkspaceEvents.ListingsChanged(clientId, accountId, List.of(listingId), actorId));
     }
 
-    /** A picture nobody has read. */
-    record Unread(UUID assetId, UUID clientId, UUID accountId, UUID listingId) {
+    /** A picture nobody has read, and when it was kept. */
+    record Unread(UUID assetId, UUID clientId, UUID accountId, UUID listingId, Instant createdAt) {
     }
 
     /** The oldest picture of any client that was never read; for the reading job, whose writes are scoped by what this returns. */
     Optional<Unread> nextUnread() {
-        return jdbc.query("SELECT a.id, a.client_id, l.account_id, a.listing_id FROM workspace_listing_asset a JOIN workspace_listing l ON l.id = a.listing_id "
-                + "AND l.client_id = a.client_id WHERE a.deleted_at IS NULL AND a.ocr_status IS NULL AND l.deleted_at IS NULL ORDER BY a.created_at, a.id LIMIT 1",
+        return jdbc.query("SELECT a.id, a.client_id, l.account_id, a.listing_id, a.created_at FROM workspace_listing_asset a JOIN workspace_listing l "
+                + "ON l.id = a.listing_id AND l.client_id = a.client_id WHERE a.deleted_at IS NULL AND a.ocr_status IS NULL AND l.deleted_at IS NULL "
+                + "ORDER BY a.created_at, a.id LIMIT 1",
                 (rs, n) -> new Unread(rs.getObject("id", UUID.class), rs.getObject("client_id", UUID.class), rs.getObject("account_id", UUID.class),
-                        rs.getObject("listing_id", UUID.class))).stream().findFirst();
+                        rs.getObject("listing_id", UUID.class), rs.getTimestamp("created_at").toInstant())).stream().findFirst();
     }
 
     Optional<byte[]> bytes(Unread unread) {
@@ -375,6 +415,10 @@ public class ListingAssets {
         store.delete(new AssetStore.Key(actor.clientId(), listingId, assetId));
         log.info("Asset {} removed from listing {} by account {}", assetId, listingId, actor.accountId());
         return true;
+    }
+
+    private static String clip(String text, int max) {
+        return text == null || text.length() <= max ? text : text.substring(0, max);
     }
 
     private static String sha256(byte[] bytes) {
