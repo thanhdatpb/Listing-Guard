@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,8 +18,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The client of the USPTO TSDR status document for the {@code tsdr-status} job (ADR-009, "TSDR status check"). It asks about
- * one serial number at a time and never goes beyond what the TSDR allows.
+ * The client of the USPTO TSDR status document for the {@code tsdr-status} job (ADR-009, "TSDR status check") and for the worker
+ * of the on-demand check (ADR-113). It asks about one serial number at a time and never goes beyond what the TSDR allows.
  *
  * <ul>
  *   <li>The key goes only in its header, only to the host of {@code base-url}, and never into a log, an exception, a stored
@@ -31,8 +32,9 @@ import java.util.Set;
  *       {@code max-attempts}, after a delay that doubles from {@code initial-backoff} to {@code max-backoff}. A
  *       {@code Retry-After} is honored; one longer than {@code max-backoff}, or a {@code 429} that lasts, ends the run
  *       ({@link Failure#stopsRun()}) so the next scheduled run continues. {@code 404} and {@code 410} are "not found" and are not
- *       tried again; {@code 401} and {@code 403} end the run.</li>
- *   <li>The answer is read up to {@code max-response-size}; the job stores three values, never the answer.</li>
+ *       tried again ({@link TsdrCalls} decides whether to believe it); {@code 401} and {@code 403} end the run.</li>
+ *   <li>The answer is read up to {@code max-response-size}; the job stores a few values, never the answer. Of an error at most
+ *       4 KB is read, and only whether it holds one known text is kept.</li>
  * </ul>
  * {@link HttpURLConnection} is used because it has a read timeout per read, so a stalled body ends.
  */
@@ -46,9 +48,23 @@ public class TsdrClient {
     public record Body(byte[] bytes, int attempts) implements Reply {
     }
 
-    /** A call that did not give a document. {@code message} never holds the key or the answer's text. */
-    public record Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun)
-            implements Reply {
+    /**
+     * A call that did not give a document. {@code message} never holds the key or the answer's text.
+     *
+     * @param retryAfter  how long the TSDR asked to wait, when that is longer than {@code max-backoff}; else null
+     * @param gatewayText a {@code 404} whose body begins with the text a gateway is reported to give when the key is one of another
+     *                    service; a missing case may look the same, so it is only said ({@link TsdrCheck}) and decides nothing
+     */
+    public record Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun, Duration retryAfter,
+                          boolean gatewayText) implements Reply {
+
+        Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun, Duration retryAfter) {
+            this(result, httpStatus, attempts, message, stopsRun, retryAfter, false);
+        }
+
+        Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun) {
+            this(result, httpStatus, attempts, message, stopsRun, null);
+        }
     }
 
     @FunctionalInterface
@@ -59,6 +75,9 @@ public class TsdrClient {
     private static final Set<Integer> RETRIED = Set.of(408, 429, 500, 502, 503, 504);
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
     private static final int BUFFER_BYTES = 16 * 1024;
+    private static final int ERROR_BODY_BYTES = 4 * 1024;
+    /** Reported by a third party, not by the USPTO. */
+    private static final String GATEWAY_TEXT = "BACKEND RESPONSE STATUS: 404";
 
     private final TsdrProperties.Download settings;
     private final Clock clock;
@@ -76,6 +95,23 @@ public class TsdrClient {
     static boolean isLoopback(String host) {
         String h = host == null ? "" : host.toLowerCase(Locale.ROOT);
         return h.equals("localhost") || h.equals("127.0.0.1") || h.equals("::1") || h.equals("[::1]");
+    }
+
+    /**
+     * When the TSDR was last called by another holder of the lock (the job, or the worker of the on-demand check), so that the
+     * first request here keeps {@code min-interval} from it too. A time after now counts as now.
+     */
+    public void lastCalledAt(Instant time) {
+        Instant now = clock.instant();
+        Instant called = time.isAfter(now) ? now : time;
+        if (lastRequest == null || called.isAfter(lastRequest)) {
+            lastRequest = called;
+        }
+    }
+
+    /** The serial number that tells a missing mark from a key that is not one of the TSDR. */
+    String probeSerial() {
+        return settings.probeSerial();
     }
 
     /** The status document of a serial number (eight digits). */
@@ -106,7 +142,7 @@ public class TsdrClient {
                     lastStatus = code;
                     if (code == 404 || code == 410) {
                         return new Failure(CallResult.NOT_FOUND, code, attempt, "The TSDR has no such serial number (HTTP "
-                                + code + ").", false);
+                                + code + ").", false, null, gatewayText(connection));
                     }
                     if (code == 401 || code == 403) {
                         return new Failure(CallResult.REFUSED, code, attempt, "The TSDR refused the request (HTTP " + code
@@ -126,7 +162,7 @@ public class TsdrClient {
                         if (asked.compareTo(settings.maxBackoff()) > 0) {
                             return new Failure(code == 429 ? CallResult.RATE_LIMITED : CallResult.ERROR, code, attempt,
                                     "The TSDR asks to wait " + asked.toSeconds() + " s, longer than max-backoff ("
-                                            + settings.maxBackoff().toSeconds() + " s); the next run continues.", true);
+                                            + settings.maxBackoff().toSeconds() + " s); the next run continues.", true, asked);
                         }
                         wait = asked;
                     }
@@ -173,6 +209,23 @@ public class TsdrClient {
             }
         }
         return new Body(body.toByteArray(), attempt);
+    }
+
+    /** Whether an error body begins with the text of the gateway: at most 4 KB of it is read, and nothing of it is kept or logged. */
+    private boolean gatewayText(HttpURLConnection connection) {
+        byte[] start = new byte[ERROR_BODY_BYTES];
+        int length = 0;
+        long deadline = System.nanoTime() + settings.readTimeout().toNanos();
+        try (InputStream in = connection.getErrorStream()) {
+            int n;
+            while (in != null && length < start.length && System.nanoTime() - deadline < 0
+                    && (n = in.read(start, length, start.length - length)) > 0) {
+                length += n;
+            }
+        } catch (IOException e) {
+            // the HTTP status is the answer; what was read of the body so far is enough
+        }
+        return new String(start, 0, length, StandardCharsets.ISO_8859_1).contains(GATEWAY_TEXT);
     }
 
     private HttpURLConnection open(URI uri) throws IOException {

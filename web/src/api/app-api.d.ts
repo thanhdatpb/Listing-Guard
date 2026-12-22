@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/trademark/uspto-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkTrademarkAtUspto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/trademark/report": {
         parameters: {
             query?: never;
@@ -542,6 +558,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["declareListingImageAiPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/findings/{rowId}/uspto-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkListingFindingAtUspto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1070,6 +1102,22 @@ export interface paths {
         get: operations["readDesignChecks"];
         put?: never;
         post: operations["createDesignCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/uspto-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkDesignFindingAtUspto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2831,6 +2879,17 @@ export interface components {
             /** Format: uuid */
             assignee: string | null;
         };
+        UsptoCheckRequest: {
+            serial: string;
+        };
+        AppResponseUsptoCheckAnswer: {
+            data: components["schemas"]["UsptoCheckAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        UsptoCheckAnswer: {
+            outcome: string;
+            notice: string;
+        };
         TrademarkReportRequest: {
             ids: string[];
             reason: string;
@@ -3374,6 +3433,7 @@ export interface components {
             end: number;
             merged: boolean;
             image: string | null;
+            uspto: components["schemas"]["UsptoCheck"];
         };
         ListingFindingGroup: {
             field: string;
@@ -3427,6 +3487,15 @@ export interface components {
             added: boolean;
             stopped: boolean;
             designText: string;
+        };
+        UsptoCheck: {
+            serial: string;
+            status: string;
+            detail: string | null;
+            note: string | null;
+            pending: boolean;
+            owner: string | null;
+            goods: string[] | null;
         };
         SendRequest: {
             ids: string[];
@@ -4526,6 +4595,7 @@ export interface components {
             alertIds: string[];
             canReport: boolean;
             assignees: components["schemas"]["TrademarkOption"][];
+            uspto: components["schemas"]["UsptoCheck"];
         };
         TrademarkOption: {
             code: string;
@@ -5844,6 +5914,7 @@ export interface components {
             source: string;
             mark: string | null;
             suggestion: string | null;
+            uspto: components["schemas"]["UsptoCheck"];
         };
         DesignCheckGroup: {
             level: string;
@@ -6532,6 +6603,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AppResponseAdsSpBatch"];
+                };
+            };
+        };
+    };
+    checkTrademarkAtUspto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsptoCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseUsptoCheckAnswer"];
                 };
             };
         };
@@ -7333,6 +7428,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    checkListingFindingAtUspto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsptoCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseUsptoCheckAnswer"];
                 };
             };
         };
@@ -8292,6 +8414,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    checkDesignFindingAtUspto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsptoCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseUsptoCheckAnswer"];
                 };
             };
         };

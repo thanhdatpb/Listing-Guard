@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -308,7 +309,8 @@ class TsdrStatusJobIntegrationTest {
         clock.advance(Duration.ofDays(1));
         Result third = live(Map.of());
         assertThat(third.status()).isEqualTo(RunStatus.DONE);
-        assertThat(server.requests()).hasSize(3);
+        assertThat(server.requests()).as("three marks, and the probe that made the 404 of the second run believable").hasSize(4);
+        assertThat(server.calls(FakeTsdrServer.PROBE)).isEqualTo(1);
 
         // past the recheck interval the marks are asked about again
         clock.advance(Duration.ofDays(31));
@@ -362,12 +364,72 @@ class TsdrStatusJobIntegrationTest {
 
         Result result = live(Map.of());
 
-        assertThat(result.status()).isEqualTo(RunStatus.STOPPED);
+        assertThat(result.status()).isEqualTo(RunStatus.REFUSED);
         assertThat(result.needsAttention()).isTrue();
         assertThat(server.requests()).hasSize(1);
         assertThat(rows("")).singleElement().satisfies(row -> assertThat(row).containsEntry("call_result", "REFUSED")
                 .containsEntry("http_status", 401));
         assertEverywhereWithout(KEY, result);
+    }
+
+    @Test
+    void aKeyOfAnotherServiceIsNotAMarkTheUsptoDoesNotKnow() throws Exception {
+        for (int i = 24; i <= 26; i++) {
+            mark("900000" + i, "Mark" + i);
+            named("900000" + i, 30 - i);
+            server.serve("900000" + i, Behaviour.OK);
+        }
+        server.keyOfAnotherService();
+
+        Result result = live(Map.of());
+
+        assertThat(result.status()).isEqualTo(RunStatus.REFUSED);
+        assertThat(result.needsAttention()).isTrue();
+        assertThat(result.message()).startsWith("REFUSED").contains("not a TSDR API key", "uspto:" + FakeTsdrServer.PROBE);
+        assertThat(server.requests()).extracting(FakeTsdrServer.Request::path).as("the first mark and the probe, then no more")
+                .containsExactly("/ts/cd/casestatus/sn90000024/info.xml", "/ts/cd/casestatus/sn" + FakeTsdrServer.PROBE + "/info.xml");
+        assertThat(rows("")).singleElement().satisfies(row -> assertThat(row).containsEntry("serial_number", "90000024")
+                .containsEntry("call_result", "REFUSED").containsEntry("http_status", 404));
+        assertThat(jdbc.queryForMap("SELECT status, message FROM tsdr_status_run")).containsEntry("status", "REFUSED")
+                .hasEntrySatisfying("message", message -> assertThat(message.toString()).contains("not a TSDR API key"));
+        assertThat(report(result).get("counts").get("notFound").asInt()).isZero();
+        // the body of the answer is nowhere, and neither is the key
+        assertEverywhereWithout("BACKEND RESPONSE", result);
+        assertEverywhereWithout(KEY, result);
+    }
+
+    @Test
+    void aProbeThatTimesOutLeavesNothingNotFound() throws Exception {
+        mark("90000027", "Mark27");
+        named("90000027", 2);
+        mark("90000028", "Mark28");
+        named("90000028", 1);
+        server.serve(FakeTsdrServer.PROBE, Behaviour.STALL).serve("90000028", Behaviour.OK);
+
+        Result result = live(Map.of("download.read-timeout", "200ms", "download.max-attempts", "1"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.REFUSED);
+        assertThat(result.message()).contains("TIMEOUT");
+        assertThat(rows("WHERE call_result = 'NOT_FOUND'")).isEmpty();
+        assertThat(server.calls("90000028")).isZero();
+    }
+
+    @Test
+    void theProbeIsOneOfTheCallsOfARun() throws Exception {
+        for (int i = 29; i <= 30; i++) {
+            mark("900000" + i, "Mark" + i);
+            named("900000" + i, 40 - i);
+        }
+        server.serve("90000030", Behaviour.OK);
+
+        Result result = live(Map.of("max-marks-per-run", "2"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.DONE);
+        assertThat(server.requests()).hasSize(2);
+        assertThat(callResult("90000029")).isEqualTo("NOT_FOUND");
+        assertThat(result.notes()).anyMatch(note -> note.contains("1 mark(s) wait for the next run"));
+        live(Map.of("max-marks-per-run", "2"));
+        assertThat(callResult("90000030")).isEqualTo("OK");
     }
 
     @Test
@@ -441,6 +503,106 @@ class TsdrStatusJobIntegrationTest {
     }
 
     @Test
+    void aRunWaitsForAShortHolderOfTheLockSuchAsTheOnDemandWorker() throws Exception {
+        mark("90000053", "Mimosa");
+        named("90000053", 1);
+        server.serve("90000053", Behaviour.OK);
+        TsdrStatusLock.Held held = lock.tryAcquire().orElseThrow();
+        Thread release = new Thread(() -> {
+            try {
+                Thread.sleep(700);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            held.close();
+        });
+        release.start();
+        try {
+            Result result = live(Map.of("lock-wait", "30s"));
+            assertThat(result.status()).isEqualTo(RunStatus.DONE);
+            assertThat(server.calls("90000053")).isEqualTo(1);
+        } finally {
+            release.join();
+            held.close();
+        }
+    }
+
+    @Test
+    void theJobAndTheOnDemandWorkerNeverAskAtTheSameTime() throws Exception {
+        mark("90000054", "Nectar");
+        named("90000054", 1);
+        jdbc.execute("TRUNCATE workspace_tsdr_request");
+        UUID person = jdbc.queryForObject("INSERT INTO account (email, client_id) VALUES (?, ?) RETURNING id", UUID.class, UUID.randomUUID() + "@example.test",
+                clientId);
+        TsdrProperties properties = properties(Map.of("download.read-timeout", "30s"));
+        TsdrRecheckStore requests = new TsdrRecheckStore(jdbc, transactions);
+        TsdrRecheck recheck = new TsdrRecheck(properties.recheck(), requests, store, clock);
+        TsdrRecheckWorker worker = new TsdrRecheckWorker(properties.recheck(), recheck, requests, store, lock,
+                new TsdrClient(properties.download(), clock, duration -> { }), new TsdrAnswers(properties.fields(), statusMap, clock), transactions, clock);
+        List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        server.serve("90000054", Behaviour.OK).whileAsked("90000054", () -> seen.add("the worker works: " + worker.runOnce()));
+        server.serve("90000055", Behaviour.OK).whileAsked("90000055", () -> {
+            try {
+                seen.add(job(properties, true).run(new Options(null, null, false)).message());
+            } catch (IOException e) {
+                seen.add(e.toString());
+            }
+        });
+        recheck.ask(clientId, person, "90000055");
+
+        assertThat(job(properties, true).run(new Options(null, null, false)).status()).isEqualTo(RunStatus.DONE);
+        assertThat(server.calls("90000055")).as("the job was asking").isZero();
+        assertThat(worker.runOnce()).isTrue();
+
+        assertThat(seen).hasSize(2).first().isEqualTo("the worker works: false");
+        assertThat(seen.get(1)).contains("holds the lock");
+        assertThat(server.requests()).hasSize(2);
+        jdbc.execute("TRUNCATE workspace_tsdr_request");
+    }
+
+    @Test
+    void theCheckTakesTheLockKeepsThePaceAndWritesNothing() {
+        TsdrProperties settings = properties(Map.of("download.min-interval", "2s", "download.max-attempts", "4"));
+        List<Duration> waits = new ArrayList<>();
+        TsdrCheck check = new TsdrCheck(settings, statusMap, store, lock, clock, waits::add);
+        store.insert(store.startRun(Mode.LIVE, catalogId, "tsdr-test", NOW), new TsdrStatusStore.Row("90000056", Source.API, CallResult.TIMEOUT, null, 1,
+                null, null, null, null, null, null, NOW, null));
+
+        try (var held = lock.tryAcquire().orElseThrow()) {
+            assertThat(held).isNotNull();
+            assertThat(check.run().ok()).isFalse();
+        }
+        assertThat(server.requests()).isEmpty();
+
+        server.serve(FakeTsdrServer.PROBE, Behaviour.OK, FakeTsdrServer.xml(liveCode, "REGISTERED", null))
+                .whileAsked(FakeTsdrServer.PROBE, () -> waits.add(lock.tryAcquire().isPresent() ? Duration.ZERO : Duration.ofDays(1)));
+        TsdrCheck.Result good = check.run();
+
+        assertThat(good.ok()).isTrue();
+        assertThat(good.lines()).contains("key accepted: yes", "fields.status-code-names: value under markcurrentstatuscode",
+                "fields.status-date-names: no value under any configured name",
+                "status: code " + liveCode + ", class LIVE (status map " + statusMap.version() + ")");
+        assertThat(waits).as("after the last call of another holder, under the lock, and before the lock is given back")
+                .containsExactly(Duration.ofSeconds(2), Duration.ofDays(1), Duration.ofSeconds(2));
+
+        server.serve(FakeTsdrServer.PROBE, Behaviour.OK, FakeTsdrServer.registered(FakeTsdrServer.PROBE, liveCode, "7000001",
+                List.of("Synthetic Owner LLC", "Second Owner LLC"), "025", "Shirts"));
+        TsdrCheck.Result owned = check.run();
+        assertThat(owned.ok()).isTrue();
+        assertThat(owned.lines()).contains("fields.owner-names: value under applicant/contact/name/entityname",
+                "owners: 2 different names; fields.owner-when-several is NONE");
+        assertThat(owned.lines().toString()).doesNotContain("Synthetic Owner", "Second Owner", "7000001", "Shirts");
+
+        server.serve(FakeTsdrServer.PROBE, Behaviour.SERVER_ERROR);
+        TsdrCheck.Result down = check.run();
+        assertThat(down.ok()).isFalse();
+        assertThat(down.lines()).anyMatch(line -> line.startsWith("key accepted: unknown"));
+        assertThat(server.calls(FakeTsdrServer.PROBE)).as("one call each time").isEqualTo(3);
+        assertThat(rows("")).as("only the row of this test").hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tsdr_status_run", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void offlineFilesAreReadOnceAndNothingIsAskedOverTheNetwork() throws Exception {
         mark("90000061", "Mike");
         named("90000061", 3);
@@ -451,6 +613,7 @@ class TsdrStatusJobIntegrationTest {
         Files.writeString(saved.resolve("90000062.json"),
                 "{\"status\":{\"status\":" + liveCode + ",\"statusDate\":\"20200102\"}}");
         Files.writeString(saved.resolve("sn90000063.xml"), "not a status document");
+        Files.writeString(saved.resolve("sn90000064.xml"), FakeTsdrServer.xml("90000061", deadCode, "CANCELLED", "2023-03-04")); // of another mark
         Files.writeString(saved.resolve("notes.txt"), "left out");
         TsdrProperties off = properties(Map.of("download.enabled", "false"));
 
@@ -458,7 +621,8 @@ class TsdrStatusJobIntegrationTest {
 
         assertThat(first.status()).isEqualTo(RunStatus.INCOMPLETE);
         assertThat(first.notes()).anyMatch(n -> n.contains("notes.txt")).anyMatch(n -> n.contains("sn90000063.xml"));
-        assertThat(rows("WHERE source = 'FILE'")).hasSize(3);
+        assertThat(rows("WHERE source = 'FILE'")).hasSize(4);
+        assertThat(callResult("90000064")).isEqualTo("UNPARSEABLE");
         assertThat(rows("WHERE serial_number = '90000061'").get(0)).containsEntry("status_class", "DEAD")
                 .containsEntry("source", "FILE");
         assertThat(rows("WHERE serial_number = '90000062'").get(0)).containsEntry("status_class", "LIVE");
@@ -470,8 +634,8 @@ class TsdrStatusJobIntegrationTest {
 
         // the same files again: the same bytes are not read into the database twice
         Result second = job(off, false).run(new Options("saved", null, false));
-        assertThat(rows("WHERE source = 'FILE'")).hasSize(3);
-        assertThat(second.notes()).anyMatch(n -> n.contains("3 already stored unchanged"));
+        assertThat(rows("WHERE source = 'FILE'")).hasSize(4);
+        assertThat(second.notes()).anyMatch(n -> n.contains("4 already stored unchanged"));
 
         // a changed file is a new check
         Files.writeString(saved.resolve("sn90000061.xml"), FakeTsdrServer.xml(liveCode, "REGISTERED", "2025-01-01"));
@@ -526,6 +690,112 @@ class TsdrStatusJobIntegrationTest {
     }
 
     @Test
+    void theOwnerAndTheGoodsAreStoredWithTheAnswerAndAreInNoReport() throws Exception {
+        mark("90000075", "Sienna");
+        named("90000075", 3);
+        mark("90000076", "Tundra");
+        named("90000076", 2);
+        mark("90000077", "Umber");
+        named("90000077", 1);
+        server.serve("90000075", Behaviour.OK, FakeTsdrServer.registered("90000075", deadCode, "7000001", List.of("Synthetic Owner LLC"), "025", "Shirts", "021", "Mugs"))
+                .serve("90000076", Behaviour.OK, FakeTsdrServer.registered("90000099", liveCode, "7000002", List.of("Owner Of Another Mark"), "025", "Hats"))
+                .serve("90000077", Behaviour.OK, FakeTsdrServer.registered("90000077", liveCode, null, List.of("N".repeat(400)), "025", "x".repeat(5000)));
+
+        Result result = live(Map.of());
+
+        assertThat(rows("WHERE serial_number = '90000075'").get(0)).containsEntry("status_class", "DEAD").containsEntry("owner_name", "Synthetic Owner LLC")
+                .containsEntry("registration_number", "7000001").containsEntry("goods_services", "25: Shirts\n21: Mugs");
+        assertThat(rows("WHERE serial_number = '90000076'").get(0)).as("an answer about another mark").containsEntry("call_result", "UNPARSEABLE")
+                .containsEntry("owner_name", null).containsEntry("registration_number", null).containsEntry("goods_services", null);
+        assertThat(rows("WHERE serial_number = '90000077'").get(0)).containsEntry("call_result", "OK").containsEntry("registration_number", null)
+                .hasEntrySatisfying("owner_name", owner -> assertThat(owner.toString()).hasSize(TsdrStatusStore.MAX_OWNER_CHARS))
+                .hasEntrySatisfying("goods_services", goods -> assertThat(goods.toString()).hasSize(TsdrStatusStore.MAX_GOODS_CHARS));
+        for (String secret : FakeTsdrServer.PRIVATE) {
+            assertEverywhereWithout(secret, result);
+        }
+        assertThat(report(result).get("proposedExclusions")).as("the dead mark is reported, without its owner").hasSize(1);
+        try (Stream<Path> files = Files.list(result.reportDir())) {
+            for (Path file : files.toList()) {
+                assertThat(Files.readString(file)).doesNotContain("Synthetic Owner", "Owner Of Another Mark", "NNNN", "Shirts", "xxxx");
+            }
+        }
+        assertThat(result.message() + result.notes()).doesNotContain("Synthetic Owner", "Owner Of Another Mark");
+    }
+
+    /** What the report says changed: the change, the serial number and how many listings, designs and findings of checks name it. */
+    private List<String> changed(Result result) throws IOException {
+        JsonNode report = report(result);
+        List<String> changed = new ArrayList<>();
+        report.get("changed").forEach(change -> changed.add(change.get("change").asText() + " " + change.get("serialNumber").asText() + " "
+                + change.get("listings").asInt() + "/" + change.get("designs").asInt() + "/" + change.get("checkFindings").asInt()));
+        assertThat(report.get("counts").get("changed").asInt()).isEqualTo(changed.size());
+        return changed;
+    }
+
+    /** The marks are asked about again: the interval has passed, and their findings are still recent. */
+    private Result later(Map<String, String> codes) throws Exception {
+        clock.advance(Duration.ofDays(31));
+        codes.forEach((serial, code) -> {
+            named(serial, Integer.parseInt(serial.substring(6)));
+            server.serve(serial, Behaviour.OK, FakeTsdrServer.registered(serial, code, null, List.of("Synthetic Owner LLC"), "025", "Shirts"));
+        });
+        return live(Map.of());
+    }
+
+    @Test
+    void theReportListsWhatChangedSinceTheLastOneWithWhatWasRegisteredFirst() throws Exception {
+        String pending = codeOf(UsptoStatusMap.Target.PENDING);
+        String expired = codeOf(UsptoStatusMap.Target.EXPIRED);
+        for (int i = 11; i <= 17; i++) {
+            mark("900000" + i, "Mark" + i);
+        }
+        Result first = later(Map.of("90000011", pending, "90000012", liveCode, "90000013", pending, "90000014", liveCode, "90000015", deadCode,
+                "90000016", liveCode));
+        assertThat(changed(first)).as("a first answer is no change").isEmpty();
+        assertThat(first.notes()).noneMatch(note -> note.contains("changed since"));
+
+        Result second = later(Map.of("90000011", liveCode, "90000012", deadCode, "90000013", deadCode, "90000014", liveCode, "90000015", expired,
+                "90000016", unsettledCode, "90000017", liveCode));
+
+        // registered first, then the dead ones, the most named first; not what stayed, what was dead in another way, or what is new
+        assertThat(changed(second)).containsExactly("PENDING_TO_REGISTERED 90000011 0/0/11", "PENDING_TO_DEAD 90000013 0/0/13", "REGISTERED_TO_DEAD 90000012 0/0/12",
+                "REGISTERED_TO_UNKNOWN 90000016 0/0/16");
+        assertThat(second.notes()).contains("4 mark(s) that findings name changed since the last report: 1 from pending to registered, 2 from live to dead.");
+        JsonNode registered = report(second).get("changed").get(0);
+        assertThat(registered.get("mark").asText()).isEqualTo("Mark11");
+        assertThat(registered.get("previousStatusCode").asText()).isEqualTo(pending);
+        assertThat(registered.get("statusCode").asText()).isEqualTo(liveCode);
+        assertThat(registered.get("previousCheckedAt").asText()).isLessThan(registered.get("checkedAt").asText());
+        assertThat(report(second).toString()).doesNotContain("Synthetic Owner");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_alert WHERE client_id = ?", Integer.class, clientId)).as("a report, no alert").isZero();
+
+        // it is news once: the next report has nothing to say about it
+        clock.advance(Duration.ofDays(1));
+        assertThat(changed(live(Map.of()))).isEmpty();
+    }
+
+    @Test
+    void aChangeThatAPersonAskedForIsInTheNextReportOnce() throws Exception {
+        String pending = codeOf(UsptoStatusMap.Target.PENDING);
+        mark("90000018", "Verdant");
+        later(Map.of("90000018", pending));
+        TsdrAnswers answers = new TsdrAnswers(properties(Map.of()).fields(), statusMap, clock);
+        for (int day = 0; day < 2; day++) {
+            clock.advance(Duration.ofDays(2));
+            long asked = store.startRequestedRun(clock.instant());
+            store.insert(asked, answers.read("90000018", Source.API, FakeTsdrServer.xml("90000018", liveCode, null, null).getBytes(StandardCharsets.UTF_8), 200, 1));
+            store.finishRun(asked, RunStatus.DONE, 1, 1, 0, "asked", clock.instant());
+        }
+        // a run that failed wrote no report
+        store.finishRun(store.startRun(Mode.LIVE, catalogId, "tsdr-test", clock.instant()), RunStatus.FAILED, 0, 0, 0, "failed", clock.instant());
+
+        assertThat(changed(live(Map.of()))).containsExactly("PENDING_TO_REGISTERED 90000018 0/0/18");
+        assertThat(server.calls("90000018")).as("answered a moment ago: the job does not ask again").isEqualTo(1);
+        clock.advance(Duration.ofSeconds(10));
+        assertThat(changed(live(Map.of()))).isEmpty();
+    }
+
+    @Test
     void aReportCellThatStartsLikeAFormulaIsDefused() {
         assertThat(TsdrStatusReport.cell("=SUM(A1)")).isEqualTo("\"'=SUM(A1)\"");
         assertThat(TsdrStatusReport.cell("a\"b")).isEqualTo("\"a\"\"b\"");
@@ -572,6 +842,14 @@ class TsdrStatusJobIntegrationTest {
         // an OK answer must carry its code and class
         assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("90000094", Source.API, CallResult.OK, null, null,
                 null, null, null, null, null, null, NOW, null))).isInstanceOf(DataAccessException.class);
+        // no other answer carries an owner, a registration number or goods, and a registration number is digits
+        for (TsdrStatusStore.Details details : List.of(new TsdrStatusStore.Details("Synthetic Owner LLC", null, null),
+                new TsdrStatusStore.Details(null, "7000001", null), new TsdrStatusStore.Details(null, null, "25: Shirts"))) {
+            assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("90000094", Source.API, CallResult.NOT_FOUND, null, null, null, null, null, null, null,
+                    null, NOW, null, details))).isInstanceOf(DataAccessException.class);
+        }
+        assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("90000094", Source.API, CallResult.OK, null, null, "700", null, null, StatusClass.LIVE,
+                "map", null, NOW, null, new TsdrStatusStore.Details(null, "70-1", null)))).isInstanceOf(DataAccessException.class);
         // and a serial number is eight digits
         assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("9000009", Source.API, CallResult.NOT_FOUND, null,
                 null, null, null, null, null, null, null, NOW, null))).isInstanceOf(DataAccessException.class);

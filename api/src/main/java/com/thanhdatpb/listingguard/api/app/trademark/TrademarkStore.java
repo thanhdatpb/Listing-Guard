@@ -63,10 +63,14 @@ public class TrademarkStore {
             "trademark.reason.status_pending",
             "trademark.reason.watchlist_match");
 
-    /** One alert with what the reader needs of its listing, as they are now. {@code rootId} is the parent of the set, or the listing itself. */
+    /**
+     * One alert with what the reader needs of its listing, as they are now. {@code rootId} is the parent of the set, or the listing itself;
+     * {@code watchlistSerial} is the USPTO serial number the watchlist entry has now, or null.
+     */
     public record Line(UUID id, UUID listingId, UUID rootId, UUID projectId, String projectName, SubjectKind kind, String subject, String markLabel,
-                       UUID watchlistEntry, String field, Level level, Urgency urgency, Status status, LocalDate markStatusDate, String catalogVersion,
-                       Instant openedAt, Instant resolvedAt, String note, String sku, String title, String listingStatus, UUID ownerId, boolean asked) {
+                       UUID watchlistEntry, String watchlistSerial, String field, Level level, Urgency urgency, Status status, LocalDate markStatusDate,
+                       String catalogVersion, Instant openedAt, Instant resolvedAt, String note, String sku, String title, String listingStatus, UUID ownerId,
+                       boolean asked) {
     }
 
     /** What the catalog says of a mark in one version. */
@@ -94,7 +98,9 @@ public class TrademarkStore {
                 + "l.status AS listing_status, l.owner_account_id, COALESCE((SELECT r.id FROM workspace_listing r WHERE r.client_id = l.client_id "
                 + "AND r.account_id = l.account_id AND r.sku = l.parent_sku AND r.deleted_at IS NULL LIMIT 1), l.id) AS root_id, "
                 + "EXISTS (SELECT 1 FROM workspace_alert_dismissal d WHERE d.alert_id = w.id AND d.client_id = w.client_id AND d.confirmed_at IS NULL "
-                + "AND d.rejected_at IS NULL) AS asked FROM workspace_alert w "
+                + "AND d.rejected_at IS NULL) AS asked, COALESCE((SELECT e.serial_number FROM workspace_project_watchlist_entry e WHERE e.id = w.watchlist_entry_id "
+                + "AND e.client_id = w.client_id), (SELECT e.serial_number FROM trademark_watchlist_entry e WHERE e.id = w.watchlist_entry_id "
+                + "AND e.client_id = w.client_id)) AS watchlist_serial FROM workspace_alert w "
                 + "JOIN workspace_listing l ON l.id = w.listing_id AND l.client_id = w.client_id AND l.deleted_at IS NULL "
                 + "JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
                 + "JOIN workspace_project p ON p.id = a.project_id AND p.client_id = a.client_id "
@@ -108,7 +114,8 @@ public class TrademarkStore {
             Date day = rs.getDate("mark_status_date");
             return new Line(rs.getObject("id", UUID.class), rs.getObject("listing_id", UUID.class), rs.getObject("root_id", UUID.class),
                     rs.getObject("project_id", UUID.class), rs.getString("project_name"), SubjectKind.valueOf(rs.getString("subject_kind")),
-                    rs.getString("subject"), rs.getString("mark_label"), rs.getObject("watchlist_entry_id", UUID.class), rs.getString("field"),
+                    rs.getString("subject"), rs.getString("mark_label"), rs.getObject("watchlist_entry_id", UUID.class),
+                    rs.getString("watchlist_serial"), rs.getString("field"),
                     Level.of(rs.getString("level")).orElseThrow(), Urgency.valueOf(rs.getString("urgency")), Status.valueOf(rs.getString("status")),
                     day == null ? null : day.toLocalDate(), rs.getString("catalog_version"), instant(rs, "opened_at"), instant(rs, "resolved_at"),
                     rs.getString("resolution_note"), rs.getString("sku"), rs.getString("title"), rs.getString("listing_status"),
@@ -116,12 +123,16 @@ public class TrademarkStore {
         });
     }
 
-    /** The entries of these marks, in the versions the alerts were made from. */
+    /**
+     * The entries of these marks, in the versions the alerts were made from. An entry merged from several records keeps the id of every one of them (V16):
+     * {@code sourceId} is the first that is a USPTO serial number, or null.
+     */
     public List<Entry> entries(Collection<String> versions, Collection<String> marks) {
         if (versions.isEmpty() || marks.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("SELECT v.version, e.normalized, e.display, e.nice_classes, e.source_id FROM trademark_catalog_version v "
+        return jdbc.query("SELECT v.version, e.normalized, e.display, e.nice_classes, (SELECT s.id FROM unnest(e.source_ids) WITH ORDINALITY s(id, n) "
+                + "WHERE s.id ~ '^uspto:[0-9]{8}$' ORDER BY s.n LIMIT 1) AS source_id FROM trademark_catalog_version v "
                 + "JOIN trademark_entry e ON e.catalog_version_id = v.id WHERE v.version = ANY (?) AND e.normalized = ANY (?)",
                 (PreparedStatementSetter) ps -> {
                     ps.setArray(1, ps.getConnection().createArrayOf("text", versions.toArray()));

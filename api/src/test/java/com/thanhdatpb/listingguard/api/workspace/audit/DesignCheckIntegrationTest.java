@@ -13,6 +13,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
+import com.thanhdatpb.listingguard.api.trademark.AuditCatalogFixtures;
+import com.thanhdatpb.listingguard.api.trademark.CatalogActivations;
 import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -280,6 +283,31 @@ class DesignCheckIntegrationTest extends VariationsBase {
                 + "AND f->>'mark' IS NOT NULL", Integer.class, UUID.fromString(pictured))).isEqualTo(1);
         assertThat(page.path("level").asText()).isNotEqualTo("OK");
         assertThat(page.path("groups").toString()).contains("Zorvex Quilt");
+    }
+
+    /** The check of a filing at the USPTO (ADR-113) is off here, as by default: the answers hold nothing of it, and asking finds nothing. */
+    @Test
+    void withTheUsptoCheckOffNothingIsOfferedAndNothingIsAsked() throws Exception {
+        String serial = "9" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
+        activations.activate(AuditCatalogFixtures.importCatalog(importer, trademarkRulesets, "uspto-off-" + serial,
+                AuditCatalogFixtures.registered("Zorvane Lantern", "uspto:" + serial)), CatalogActivations.Reason.MANUAL, null, "test");
+        runtime.refreshActivation();
+        World w = world();
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "DC-OFF", "Zorvane Lantern mug", "Plain.", "gift");
+        audit();
+        ConsoleAccount designer = designer(w, "dz7");
+        String findings = "/app-api/listings/" + listing.id() + "/findings/" + listing.id();
+        String design = "/app-api/design-checks/" + check(designer, w, "Lantern mug", "Zorvane Lantern", Color.PINK);
+
+        for (var page : Map.of(findings, w.seller(), design, designer).entrySet()) {
+            JsonNode answer = data(page.getValue(), page.getKey());
+            assertThat(answer.toString()).as(page.getKey()).contains("Zorvane Lantern");
+            assertThat(answer.findValues("uspto")).as(page.getKey()).isEmpty();
+            nextRequest();
+            assertThat(mvc.perform(post(page.getKey() + "/uspto-check").contentType(MediaType.APPLICATION_JSON).content("{\"serial\":\"" + serial + "\"}")
+                    .with(signedIn(userOf(page.getValue()))).with(csrf().asHeader())).andReturn().getResponse().getStatus()).as(page.getKey()).isEqualTo(404);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_tsdr_request WHERE serial_number = ?", Integer.class, serial)).isZero();
     }
 
     private static String levelOf(List<Map<String, Object>> findings) {

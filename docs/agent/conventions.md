@@ -152,8 +152,12 @@ contract tools and release workflow continue to discover exactly one active base
   field name, a path other than the one USPTO's page shows, the 404 or the status code table verified without reading the
   official page, and never fetch around a block (the developer.uspto.gov pages redirect to a JavaScript page: list them for the
   maintainer). A class is decided by the status map from the code, never from the description; an answer with no code is
-  `UNPARSEABLE`, never alive. The selection reads only source ids and dates of retained checks. The advisory-lock pair
-  `(1414743122, 1398030676)` is reserved for this job. `TsdrStatusOverlay` is the one place that adds a status to an answer: it
+  `UNPARSEABLE`, never alive. The selection reads only serial numbers (or source ids), levels, dates and the ids it counts, and prints
+  counts. A `404` is stored as `NOT_FOUND` only through `TsdrCalls`, which proves the key first. The name of an owner
+  (`TsdrStatusStore.Details`) goes only beside a finding the viewer may see, never into a log, a report, an export or whatever decides; an
+  address, an e-mail, a phone number and an attorney are never read. The advisory-lock pair `(1414743122, 1398030676)` is reserved for this job and the worker of the on-demand check (ADR-113):
+  whoever calls the TSDR holds it, and never inside a transaction. An answer a person asked for (`tsdr_status_run.requested`) is
+  shown and decides nothing: whatever decides reads `latestOkOfJobs`. `TsdrStatusOverlay` is the one place that adds a status to an answer: it
   must stay out of the stored result, the cache identity and every fingerprint, change no level, and add nothing (not even a
   `null` member) while `finding-status.enabled` is false. A change to `tsdrStatuses` updates `docs/api/openapi.json`, the SDK's
   `TsdrStatus` and `docs/integration-guide.md`. Tests use `FakeTsdrServer` and synthetic documents, never the real TSDR.

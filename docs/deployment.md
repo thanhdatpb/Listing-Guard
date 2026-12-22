@@ -679,7 +679,18 @@ of that name, off unless run, never part of the API process) picks marks of the 
 needs the same `TRADEMARK_CATALOG_VERSION` or `TRADEMARK_FOLLOW_ACTIVATION` as the api), asks the USPTO TSDR about them or reads
 TSDR files saved by hand (`--input-dir`), stores the answers and writes `catalogs/raw/tsdr/out/<UTC timestamp>/report.json` and
 `dead-marks.csv`, which only propose leaving dead marks out of the next catalog. It takes the advisory lock `(1414743122,
-1398030676)`, reserved for it. Options: `--input-dir`, `--max-marks`, `--dry-run`.
+1398030676)`, reserved for it and for the worker below. Options: `--input-dir`, `--max-marks`, `--dry-run`, and `--check` alone (one call that says whether
+the key works and stores nothing).
+
+**V110** (additive, ADR-113) creates `workspace_tsdr_request` and adds `tsdr_status_run.requested`. With `TSDR_RECHECK_ENABLED=true`
+(false) a person can ask for the status of the mark one finding names, and a worker in the api asks the TSDR under the same lock;
+`TSDR_RECHECK_HOURLY_LIMIT` (20) is the most requests of one person in an hour. The api then needs `TSDR_DOWNLOAD_ENABLED=true` and
+the key, and does not start without them. Off, the table stays empty and the api makes no call. `workspace purge` deletes the
+requests of a tenant; requests older than 30 days are deleted.
+
+**V111** (additive, ADR-113) lets a run end `REFUSED` and adds the nullable columns `owner_name`, `registration_number` and
+`goods_services` to `tsdr_status`. The owner can be a private person: the name is shown only beside a finding the viewer may see, and
+is in no log and no report. No row is changed.
 
 - Environment: `TSDR_DOWNLOAD_ENABLED` (false), `LISTING_GUARD_TSDR_API_KEY` (a secret, only for the TSDR host, never logged),
   `TSDR_MAX_MARKS` (100), `TSDR_UNMATCHED_PER_RUN` (0), `TSDR_RECHECK_INTERVAL` (30d), `TSDR_STATUS_MEM_LIMIT`,

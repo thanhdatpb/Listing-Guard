@@ -1,11 +1,13 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Query } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
-import type { ListingAnswer, ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingOperated, ListingOperationBody, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate } from '../../api/client';
+import type { ListingAnswer, ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingOperated, ListingOperationBody, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate, UsptoCheck } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
+import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
 import { button, fill, post } from '../shared';
 import type { Envelope } from '../shared';
 import '../files.css';
@@ -76,8 +78,9 @@ function DesignCell({ row, spans, edit }: { row: ListingPageRow; spans: Span[]; 
   </td>;
 }
 
-function Findings({ id, findings, columns, goTo, draft, t }: {
-  id: string; findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void; draft: boolean; t: Translate;
+function Findings({ id, findings, columns, goTo, filing, draft, t }: {
+  id: string; findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void;
+  filing: (known: UsptoCheck) => ReactNode; draft: boolean; t: Translate;
 }) {
   const label = (key: string | null | undefined) => columns.find(column => column.key === key)?.label;
   return <div className="listing-findings">
@@ -99,6 +102,7 @@ function Findings({ id, findings, columns, goTo, draft, t }: {
         {finding.image && <> <Link className="listing-link" to={'/listings/' + id + '/images'}>{t('app.listing.findings.image')}</Link></>}
         {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '', finding.start ?? null, finding.end ?? null)}>
           {fill(t('app.listing.findings.goto'), label(group.column) ?? group.column)}</button></>}
+        {finding.uspto && filing(finding.uspto)}
       </li>)}</ul>
     </section>)}
   </div>;
@@ -143,11 +147,15 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const single = page?.kind === 'SINGLE';
   // the findings of a listing that stands alone are the page: they are read at once; those of a row of a set when the row is opened
   const shown = useMemo(() => single && page ? page.rows.map(row => row.id) : open, [single, page, open]);
+  const uspto = useUsptoPolling();
+  const findingsPath = (rowId: string) => '/listings/' + encodeURIComponent(id) + '/findings/' + rowId;
   const results = useQueries({
     queries: shown.map(rowId => ({
       queryKey: ['listing', 'findings', id, rowId],
-      queryFn: ({ signal }: { signal: AbortSignal }) => get<ListingFindings>('/listings/' + encodeURIComponent(id) + '/findings/' + rowId, signal),
+      queryFn: ({ signal }: { signal: AbortSignal }) => get<ListingFindings>(findingsPath(rowId), signal),
       refetchOnWindowFocus: false,
+      refetchInterval: (query: Query<ListingFindings>) => uspto(query.queryHash,
+        query.state.data?.groups.some(group => group.findings.some(finding => finding.uspto?.pending))),
       retry: false,
     })),
   });
@@ -519,7 +527,9 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         {!entry.draft && result.isLoading && <Skeleton label={t('app.web.loading')} />}
         {!entry.draft && result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
         {entry.data && <Findings id={id} findings={entry.data} columns={[...page.columns, design]} draft={entry.draft} t={t}
-          goTo={(column, start, end) => goTo(rowId, column, start, end)} />}
+          goTo={(column, start, end) => goTo(rowId, column, start, end)}
+          filing={known => <UsptoStatus t={t} csrf={csrf} filing={known} path={findingsPath(rowId) + '/uspto-check'}
+            changed={() => { void client.invalidateQueries({ queryKey: ['listing', 'findings', id] }); }} />} />}
         {!entry.draft && entry.data?.newRisk && <p className="files-warn">{t('app.listing.findings.new')} {row.editable && <button type="button" className={button} disabled={acknowledge.isPending}
           onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}
       </section>;

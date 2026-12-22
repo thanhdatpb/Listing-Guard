@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkScreen;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
 import com.thanhdatpb.listingguard.api.workspace.alerts.AlertActions.AlertException;
@@ -109,6 +110,15 @@ class AppApiTrademarkController {
             };
             throw new ErrorResponseException(status, Problems.of(status, e.code(), "The request was not taken: " + e.code() + "."), null);
         }
+    }
+
+    /** Asks the USPTO again about the filing of a mark on the screen (ADR-113). */
+    @PostMapping(path = "/uspto-check", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<UsptoCheckView.Answer>> checkTrademarkAtUspto(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                             @RequestBody UsptoCheckView.Request body) {
+        TrademarkScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.askUspto(viewer, body.serial()).orElseThrow(support::missing), request);
     }
 
     @PostMapping(path = "/email", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

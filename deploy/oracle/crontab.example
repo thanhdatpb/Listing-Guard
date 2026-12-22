@@ -17,7 +17,7 @@
 # TSDR status check (ADR-009, "TSDR status check"; docs/deploy-oracle.md section 8a). Weekly, on Sunday after the USPTO sync, so
 # the marks it asks about come from the catalog the sync has just activated. Leave it commented until you have a TSDR key and
 # TSDR_DOWNLOAD_ENABLED=true (the key header and the status field names are unverified: run `--dry-run` and one small
-# `--max-marks=5` run by hand first). It only proposes: it reads the findings' source ids and the dates of retained checks,
+# `--max-marks=5` run by hand first). It only proposes: it reads the serial numbers findings name, their levels and dates,
 # writes catalogs/raw/tsdr/out/<UTC timestamp>/report.json and dead-marks.csv, and changes no catalog. The script holds a lock
 # (a second run exits with 75) and logs to logs/tsdr-status/. A non-zero exit means it stopped early (a refused key, a limit
 # that lasts): cron mails it.

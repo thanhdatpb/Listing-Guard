@@ -1,6 +1,8 @@
 package com.thanhdatpb.listingguard.api.app.listings;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thanhdatpb.listingguard.api.app.Coded;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -115,10 +117,14 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record FindingGroup(String field, String label, String column, boolean template, List<Finding> findings) {
     }
 
-    /** One finding. {@code start} and {@code end} are the place in the text of the cell, null for a finding with no place. */
+    /**
+     * One finding. {@code start} and {@code end} are the place in the text of the cell, null for a finding with no place. {@code uspto} is what is known at the
+     * USPTO of the filing a stored finding names (ADR-113); it is left out of any other finding, and while people may not check it again.
+     */
     @Schema(name = "ListingFinding")
     public record Finding(String severity, String level, String message, String suggestion, String mark, String source, String rule, Integer start,
-                          Integer end, boolean merged, @Schema(nullable = true) String image) {
+                          Integer end, boolean merged, @Schema(nullable = true) String image,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(nullable = true) UsptoCheckView.Check uspto) {
     }
 
     /**

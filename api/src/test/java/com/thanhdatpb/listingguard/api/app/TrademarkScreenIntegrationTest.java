@@ -45,6 +45,7 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
 
     private static final UUID SHOP = UUID.fromString("00000000-0000-4000-8000-0000000a0101");
     private static final Path SAMPLE = Path.of("src/test/resources/app-api/trademark/seller-vi.json");
+    private static final String CATALOG_LABEL = "trademark-screen-test";
 
     private static UUID listingId(int n) {
         return UUID.fromString("00000000-0000-4000-8000-0000000d" + String.format("%04d", n));
@@ -80,6 +81,9 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
         jdbc.update("DELETE FROM workspace_listing WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_template WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_account WHERE client_id = ?", CLIENT);
+        // the sample answer is one with no catalog
+        jdbc.update("DELETE FROM trademark_entry WHERE catalog_version_id IN (SELECT id FROM trademark_catalog_version WHERE label = ?)", CATALOG_LABEL);
+        jdbc.update("DELETE FROM trademark_catalog_version WHERE label = ?", CATALOG_LABEL);
     }
 
     private void listing(int n, String sku, String title, String status, UUID owner) {
@@ -223,6 +227,34 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
         for (String page : List.of("/app/trademark", "/app/check", "/app/check/keywords")) {
             mvc.perform(get(page).with(signedIn(user("seller")))).andExpect(status().isOk());
         }
+    }
+
+    /** An alert of the recorder names the catalog version it was made from: the classes and the USPTO number of the mark come from that version. */
+    @Test
+    void aMarkOfTheCatalogShowsItsClassesAndItsUsptoNumberFromTheVersionTheAlertWasMadeFrom() throws Exception {
+        String version = "trademark-screen-" + UUID.randomUUID();
+        long catalog = jdbc.queryForObject("INSERT INTO trademark_catalog_version (version, label, source_name, source_reference, source_license, source_date, file_sha256, "
+                + "format_version, filters_json, pack_id, normalization_version, normalization_hash, records_read, records_filtered, records_merged, records_loaded) "
+                + "VALUES (?, ?, 'synthetic', 'ref', 'test', DATE '2020-01-01', repeat('a', 64), 'jsonl-1', '{}', 'trademark-risk', 'normalization-1', "
+                + "repeat('b', 64), 0, 0, 0, 0) RETURNING id", Long.class, version, CATALOG_LABEL);
+        // a merged entry keeps the ids of all its records, and not every one is of the USPTO
+        jdbc.update("INSERT INTO trademark_entry (catalog_version_id, normalized, display, nice_classes, status, source_ids) VALUES (?, 'demomark', 'Demomark', "
+                + "ARRAY[21, 25]::smallint[], 'REGISTERED', ARRAY['other:77', 'uspto:91234567', 'uspto:91234568'])", catalog);
+        jdbc.update("UPDATE workspace_alert SET catalog_version = ? WHERE client_id = ? AND subject = 'demomark'", version, CLIENT);
+
+        JsonNode demo = view("lead", "?tab=NOW").path("marks").get(0);
+
+        assertThat(demo.path("label").asText()).isEqualTo("Demomark");
+        assertThat(demo.path("detail").asText()).contains("21, 25").contains("91234567");
+        assertThat(demo.path("usptoUrl").asText()).contains("caseNumber=91234567&");
+
+        // the check of a filing at the USPTO (ADR-113) is off here, as by default: the answer holds nothing of it, and asking finds nothing
+        assertThat(demo.has("uspto")).isFalse();
+        var session = new MockHttpSession();
+        String token = token(session, "lead");
+        mvc.perform(post("/app-api/trademark/uspto-check").session(session).with(signedIn(user("lead"))).header("X-XSRF-TOKEN", token)
+                .contentType("application/json").content("{\"serial\":\"91234567\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_tsdr_request WHERE serial_number = '91234567'", Integer.class)).isZero();
     }
 
     @Test

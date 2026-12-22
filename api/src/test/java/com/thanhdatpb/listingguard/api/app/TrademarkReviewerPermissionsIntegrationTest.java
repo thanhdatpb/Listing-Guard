@@ -191,6 +191,9 @@ class TrademarkReviewerPermissionsIntegrationTest extends AppApiTestBase {
         read(FIRST, listing(a) + "/images/" + assetA + "/file", 200);
         read(FIRST, listing(a) + "/images/" + assetB + "/file", 404);
         read(FIRST, listing(b) + "/images/" + assetB + "/file", 404);
+        // asking the USPTO about a finding they read is not refused to them (ADR-113); the check is off here, so there is nothing to find
+        send(FIRST, "/app-api/trademark/uspto-check", Map.of("serial", "90000001"), 404);
+        send(FIRST, listing(a) + "/findings/" + a.listing() + "/uspto-check", Map.of("serial", "90000001"), 404);
         send(FIRST, "/app-api/trademark/report", Map.of("ids", List.of(c.alert()), "reason", " "), 400);
         var report = body(send(FIRST, "/app-api/trademark/report",
                 Map.of("ids", List.of(c.alert(), b.alert(), d.alert()), "reason", "Synthetic mismatch"), 200)).path("data");

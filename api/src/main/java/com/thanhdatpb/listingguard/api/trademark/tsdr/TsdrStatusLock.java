@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,8 @@ public class TsdrStatusLock {
     public static final int KEY_HIGH = 1414743122;
     /** "STAT" */
     public static final int KEY_LOW = 1398030676;
+
+    private static final long POLL_MILLIS = 500;
 
     private final DataSource dataSource;
 
@@ -53,6 +56,23 @@ public class TsdrStatusLock {
         } catch (SQLException e) {
             closeQuietly(connection);
             throw new IllegalStateException("Cannot take the TSDR status lock: " + e.getMessage(), e);
+        }
+    }
+
+    /** The lock, waiting up to {@code wait} for a short holder; empty when it is still held then, or the thread is interrupted. */
+    Optional<Held> acquire(Duration wait) {
+        long deadline = System.nanoTime() + wait.toNanos();
+        while (true) {
+            Optional<Held> held = tryAcquire();
+            if (held.isPresent() || System.nanoTime() - deadline >= 0) {
+                return held;
+            }
+            try {
+                Thread.sleep(POLL_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            }
         }
     }
 

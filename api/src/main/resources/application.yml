@@ -417,6 +417,12 @@ listing-guard:
         # true adds the last TSDR status and its check date to each trademark finding (an optional member, read when the answer
         # is built and never stored). Off: the answer is unchanged.
         enabled: ${LISTING_GUARD_TRADEMARK_TSDR_FINDING_STATUS_ENABLED:false}
+      recheck:
+        # "Kiểm tra trạng thái USPTO" on one finding (ADR-113): a person asks and a worker of the API asks the TSDR, under the lock
+        # and at the pace of the job. Off by default: no button, no call, no worker. On, it needs download.enabled and the key.
+        enabled: ${LISTING_GUARD_TSDR_RECHECK_ENABLED:false}
+        # The most requests one person makes in an hour.
+        hourly-limit: ${LISTING_GUARD_TSDR_RECHECK_HOURLY_LIMIT:20}
     retention:
       # How long a trademark result, its input hash and its evidence are kept (ADR-009). An operational proposal, not a
       # legal guarantee. GET and the cache lookup treat a row past this as absent whether or not the cleanup has run.

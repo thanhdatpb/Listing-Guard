@@ -15,11 +15,15 @@ import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.Option;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.ReportResult;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.Row;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkView.Tab;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView.Answer;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView.Check;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoChecks;
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkExport;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.alerts.AlertActions;
@@ -46,6 +50,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -91,10 +96,11 @@ public class TrademarkScreen {
     private final ConsoleMessages messages;
     private final Environment environment;
     private final Clock clock;
+    private final ObjectProvider<UsptoChecks> uspto;
 
     public TrademarkScreen(TrademarkStore store, AuditStore audits, AlertActions actions, WorkspaceAccess access, ObjectProvider<QueueService> queue,
                            ObjectProvider<ProjectStore> people, TrademarkCatalogRuntime catalog, ConsoleAccountRoles accounts, ConsoleMessages messages,
-                           Environment environment, Clock clock) {
+                           Environment environment, Clock clock, ObjectProvider<UsptoChecks> uspto) {
         this.store = store;
         this.audits = audits;
         this.actions = actions;
@@ -106,6 +112,7 @@ public class TrademarkScreen {
         this.messages = messages;
         this.environment = environment;
         this.clock = clock;
+        this.uspto = uspto;
     }
 
     /** What a reader may see: the projects of a lead or a seller in the scope they chose. Anybody else is shown nothing. */
@@ -228,21 +235,15 @@ public class TrademarkScreen {
         Map<String, List<Line>> groups = loaded.tabs.get(tab);
         List<Map.Entry<String, List<Line>>> ordered = groups.entrySet().stream().sorted(order(tab)).toList();
         List<List<Line>> shown = ordered.stream().limit(MAX_MARKS).map(Map.Entry::getValue).toList();
-        Set<String> versions = new LinkedHashSet<>();
-        Set<String> norms = new LinkedHashSet<>();
-        shown.forEach(lines -> lines.forEach(line -> {
-            if (line.kind() == SubjectKind.CATALOG && line.catalogVersion() != null) {
-                versions.add(line.catalogVersion());
-                norms.add(line.subject());
-            }
-        }));
-        Map<String, Entry> entries = TrademarkStore.byKey(store.entries(versions, norms));
+        Map<String, Entry> entries = entries(shown.stream().flatMap(List::stream).toList());
+        UsptoChecks checks = uspto.getIfAvailable();
+        Map<String, Check> filings = checks == null ? Map.of() : checks.of(shown.stream().map(lines -> serialOf(lines.get(0), entries)).toList());
         boolean lead = loaded.roles.containsValue(ProjectRole.LEAD);
         Map<UUID, String> emails = lead ? accounts.emails(viewer.clientId()) : Map.of();
         Map<UUID, List<Option>> assignable = new LinkedHashMap<>();
         List<Mark> marks = new ArrayList<>();
         for (List<Line> lines : shown) {
-            marks.add(mark(viewer, loaded, tab, lines, entries, emails, assignable, now));
+            marks.add(mark(viewer, loaded, tab, lines, entries, filings, emails, assignable, now));
         }
         boolean ready = catalog.ready() || catalog.demoStatus(viewer.clientId()).isPresent();
         LocalDate date = store.newestCatalogDate();
@@ -256,6 +257,32 @@ public class TrademarkScreen {
                 : new Empty("TAB", messages.get(locale, "app.trademark.empty." + tab.toLowerCase(Locale.ROOT)), messages.get(locale, "app.trademark.empty.detail"), null);
         return new Data(project == null || project.isBlank() ? "all" : project, tab, header, ready, tabs, marks, Math.max(0, ordered.size() - MAX_MARKS), empty,
                 new Can(lead, !viewer.trademarkReviewer()), new Links("/app-api/trademark/export", "/app-api/listings/assign", "/app-api/trademark/report", "/app-api/trademark/email"));
+    }
+
+    /** The catalog entries behind these alerts, in the versions they were made from. */
+    private Map<String, Entry> entries(List<Line> lines) {
+        Set<String> versions = new LinkedHashSet<>();
+        Set<String> norms = new LinkedHashSet<>();
+        for (Line line : lines) {
+            if (line.kind() == SubjectKind.CATALOG && line.catalogVersion() != null) {
+                versions.add(line.catalogVersion());
+                norms.add(line.subject());
+            }
+        }
+        return TrademarkStore.byKey(store.entries(versions, norms));
+    }
+
+    private static Entry entryOf(Line line, Map<String, Entry> entries) {
+        return line.kind() == SubjectKind.CATALOG && line.catalogVersion() != null ? entries.get(line.catalogVersion() + "|" + line.subject()) : null;
+    }
+
+    private static String serialOf(Entry entry) {
+        return entry == null || entry.sourceId() == null ? null : entry.sourceId().substring("uspto:".length());
+    }
+
+    /** The USPTO serial number of the mark an alert is about: that of its catalog entry, or the one its watchlist entry was given. Null when it has none. */
+    private static String serialOf(Line line, Map<String, Entry> entries) {
+        return line.kind() == SubjectKind.WATCHLIST ? line.watchlistSerial() : serialOf(entryOf(line, entries));
     }
 
     private static boolean matches(Line line, String search) {
@@ -284,8 +311,8 @@ public class TrademarkScreen {
                 .thenComparing(Map.Entry::getKey);
     }
 
-    private Mark mark(Viewer viewer, Loaded loaded, String tab, List<Line> lines, Map<String, Entry> entries, Map<UUID, String> emails,
-                      Map<UUID, List<Option>> assignable, Instant now) {
+    private Mark mark(Viewer viewer, Loaded loaded, String tab, List<Line> lines, Map<String, Entry> entries, Map<String, Check> filings,
+                      Map<UUID, String> emails, Map<UUID, List<Option>> assignable, Instant now) {
         Locale locale = viewer.locale();
         Line first = lines.get(0);
         ProjectRole role = loaded.roles.get(first.projectId());
@@ -299,8 +326,9 @@ public class TrademarkScreen {
         int best = sorted.stream().mapToInt(line -> exposure(line.listingStatus())).max().orElse(0);
         String title = messages.get(locale, "app.trademark.title", label, messages.get(locale, "app.trademark.kind." + kind.toLowerCase(Locale.ROOT)),
                 lines.size(), listings, messages.get(locale, "app.trademark.exposure." + best));
-        Entry entry = first.kind() == SubjectKind.CATALOG && first.catalogVersion() != null ? entries.get(first.catalogVersion() + "|" + first.subject()) : null;
-        String serial = entry == null || entry.sourceId() == null || !entry.sourceId().matches("uspto:[0-9]{8}") ? null : entry.sourceId().substring("uspto:".length());
+        String filing = serialOf(first, entries);
+        Entry entry = entryOf(first, entries);
+        String serial = serialOf(entry);
         String url = serial == null ? null : "https://tsdr.uspto.gov/#caseNumber=" + serial + "&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch";
         boolean openTab = tab.equals(NOW) || tab.equals(WATCH);
         List<Line> openLines = sorted.stream().filter(TrademarkScreen::open).toList();
@@ -310,7 +338,8 @@ public class TrademarkScreen {
         List<Option> assignees = lead && queue.getIfAvailable() != null && queue.getObject().mayAssign(loaded.actor, first.projectId())
                 ? assignable.computeIfAbsent(first.projectId(), project -> members(viewer, project)) : List.of();
         return new Mark(groupId(first), first.projectId(), first.projectName(), label, kind, title, detail(locale, kind, entry, first.markStatusDate(), serial), url,
-                lines.size(), listings, best == 4, rows, Math.max(0, sorted.size() - MAX_ROWS), fix, reportable, openTab && !reportable.isEmpty(), assignees);
+                lines.size(), listings, best == 4, rows, Math.max(0, sorted.size() - MAX_ROWS), fix, reportable, openTab && !reportable.isEmpty(), assignees,
+                filing == null ? null : filings.get(filing));
     }
 
     private static String labelOf(Line line) {
@@ -473,6 +502,17 @@ public class TrademarkScreen {
             }
         }
         return new ReportResult(asked, refused);
+    }
+
+    /** Asks the USPTO again about the filing of a mark (ADR-113); empty when that is off, or no alert the reader sees is about this serial number. */
+    public Optional<Answer> askUspto(Viewer viewer, String serial) {
+        UsptoChecks checks = uspto.getIfAvailable();
+        if (checks == null || !TsdrRecheck.isSerial(serial)) {
+            return Optional.empty();
+        }
+        List<Line> lines = load(viewer, null, clock.instant()).tabs.values().stream().flatMap(groups -> groups.values().stream()).flatMap(List::stream).toList();
+        Map<String, Entry> entries = entries(lines);
+        return lines.stream().anyMatch(line -> serial.equals(serialOf(line, entries))) ? Optional.of(checks.ask(viewer, serial)) : Optional.empty();
     }
 
     /** The reader's own switch of the e-mail of 08:00. */

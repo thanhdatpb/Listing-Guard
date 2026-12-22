@@ -260,7 +260,8 @@ public class ListingEditScreen {
             }
             FindingsPanel panel = page.draftPanels().get(row.id());
             String error = item.valid() ? null : messages.get("workspace.error." + item.errorCode());
-            ListingPageView.Findings findings = panel == null ? null : pages.findingsOf(panel, shown, pages.risk(row.auditCode()), panel.checkedAt(), false);
+            // a finding of typed text is not stored: there is nothing to check again at the USPTO
+            ListingPageView.Findings findings = panel == null ? null : pages.findingsOf(panel, shown, pages.risk(row.auditCode()), panel.checkedAt(), false, Map.of());
             rows.add(new CheckedRow(pages.row(row, typedDesign(typed, family, row.id())), findings, item.valid(), error));
         }
         return Optional.of(new Checked("CHECKED", messages.get("workspace.family.check.done", rows.size()), null, rows));

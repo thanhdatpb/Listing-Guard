@@ -8,9 +8,13 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## USPTO status of the marks findings name (ADR-113, proposed)
+
+- `feature/tsdr-finding-recheck`: `tsdr-status` also picks the marks of the current findings of listings and of design checks, and V110 adds the button "Kiểm tra trạng thái USPTO" on one finding, answered by a worker of the API (`TsdrRecheckWorker`) under the lock of the job. Off by default (`LISTING_GUARD_TSDR_RECHECK_ENABLED`). The status is shown and changes no level, gate, export, catalog, alert or fingerprint. **Nothing has talked to the real TSDR**: the key header, the field names, the status codes, the 404 and the rate limit are unverified. [ADR-113](../adr/ADR-113-uspto-status-of-the-marks-findings-name.md). A `404` is stored as "not found" only when the same run proved the key (one probe call at most); `tsdr-status --check` tests a new key with one call; an answer about another serial number is not used; V111 keeps the owner, the registration number and the goods of an answer, shown only beside a finding; the report lists what `changed`. The next migration is V112 and the next ADR 114.
+
 ## Objects drawn in a picture (ADR-112, proposed)
 
-- `feature/design-object-check`: a third sidecar route (`/internal/look`, SigLIP2) and V109; a short list of objects in the pictures of listings and of the design check, decided by a person's answers. Off by default (`LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED`), blocks nothing, thresholds unverified until measured on at least 100 real designs. [ADR-112](../adr/ADR-112-listed-objects-drawn-in-a-picture.md). The next migration is V110 and the next ADR 113.
+- `feature/design-object-check`: a third sidecar route (`/internal/look`, SigLIP2) and V109; a short list of objects in the pictures of listings and of the design check, decided by a person's answers. Off by default (`LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED`), blocks nothing, thresholds unverified until measured on at least 100 real designs. [ADR-112](../adr/ADR-112-listed-objects-drawn-in-a-picture.md).
 
 ## Design check (ADR-111, proposed)
 
@@ -78,8 +82,8 @@ Paths in code formatting are repository-relative. This page includes historical 
   `keep-versions`. Oracle: `deploy/oracle/uspto-sync.sh` (flock, disk check), cron line commented. The next step is A4
   (evaluation). **TSDR status check (done, V34, off by default)**: the one-shot job `tsdr-status` (`api/.../trademark/tsdr/`,
   profile and compose service, never in the API) picks marks of the **served** catalog that carry a source id `uspto:<8 digits>`
-  (`trademark_entry.source_ids` is an array), the most named by recent retained findings first (it reads only
-  `trademark_check_finding.source_ids` and the check's dates, never text), asks the USPTO TSDR one serial number at a time
+  (`trademark_entry.source_ids` is an array) and that findings name (since ADR-113 also those of listings and design checks; it
+  reads serial numbers, levels and the ids it counts, never text), asks the USPTO TSDR one serial number at a time
   (`TsdrClient`: 2 s apart, backoff for 429/5xx, no redirect, a refused key, a lasting limit or 5 failures in a row end the run),
   or reads TSDR files saved by hand (`--input-dir`, XML or JSON, no key), stores status, date, check time and call result in the
   append-only `tsdr_status` (and `tsdr_status_run`), and writes `catalogs/raw/tsdr/out/<UTC>/report.json` and `dead-marks.csv`:

@@ -223,14 +223,18 @@ public class AlertStore {
                         List.of((String[]) rs.getArray("source_ids").getArray()), rs.getDate("source_date").toLocalDate()));
     }
 
-    /** The last status date the TSDR gave for each of these serial numbers (only read while pending marks are watched). */
+    /**
+     * The last status date the {@code tsdr-status} job recorded for each of these serial numbers (only read while pending marks are watched). An answer a
+     * person asked for on one finding does not count: it changes no alert (ADR-113).
+     */
     public Map<String, LocalDate> tsdrStatusDates(Collection<String> serials) {
         Map<String, LocalDate> dates = new HashMap<>();
         if (serials.isEmpty()) {
             return dates;
         }
-        jdbc.query("SELECT DISTINCT ON (serial_number) serial_number, status_date FROM tsdr_status WHERE serial_number = ANY (?) "
-                + "AND call_result = 'OK' ORDER BY serial_number, checked_at DESC", (PreparedStatementSetter) ps ->
+        jdbc.query("SELECT DISTINCT ON (t.serial_number) t.serial_number, t.status_date FROM tsdr_status t JOIN tsdr_status_run r ON r.id = t.run_id "
+                + "AND NOT r.requested WHERE t.serial_number = ANY (?) AND t.call_result = 'OK' ORDER BY t.serial_number, t.checked_at DESC",
+                (PreparedStatementSetter) ps ->
                 ps.setArray(1, ps.getConnection().createArrayOf("text", serials.toArray())), (RowCallbackHandler) rs -> {
             Date day = rs.getDate("status_date");
             if (day != null) {

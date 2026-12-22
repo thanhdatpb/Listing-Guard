@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
  * The last TSDR status of a mark's source records for the evidence pack (ADR-051), read from the {@code tsdr_status} table that the
  * {@code tsdr-status} job fills. It never calls the USPTO. It answers only when the operator turned the status on
  * ({@code listing-guard.trademark.tsdr.finding-status.enabled}, ADR-009), the same switch that shows it in the API answer; otherwise
- * and for a mark with no recorded status it says nothing, and the evidence says {@code unknown}.
+ * and for a mark with no recorded status it says nothing, and the evidence says {@code unknown}. An answer a person asked for on one
+ * finding is not read here: it is shown to people and never moves a level (ADR-113).
  *
  * <p>A mark can hold several source records. {@code LIVE} is reported when any record is live; {@code DEAD} only when every source
  * record has a recorded status and all are dead; anything else is {@code UNKNOWN}, which is not a status of the mark but a gap in what
@@ -63,7 +64,7 @@ public class TsdrJudgeSource implements JudgeEvidenceGatherer.TsdrSource {
         }
         Map<String, TsdrStatusStore.Latest> latest;
         try {
-            latest = store.latestOk(serials);
+            latest = store.latestOkOfJobs(serials);
         } catch (DataAccessException e) {
             log.warn("The TSDR status for the judge's evidence could not be read; it is left out: {}", e.getClass().getSimpleName());
             return Optional.empty();

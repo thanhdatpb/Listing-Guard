@@ -3,6 +3,7 @@
 # whether the marks that recent findings still name are dead, and writes a report under catalogs/raw/tsdr/out/<UTC timestamp>/
 # (report.json, dead-marks.csv). It only proposes: it changes no catalog and no finding. One run at a time (flock on the host;
 # the job also holds a PostgreSQL advisory lock), one log file per run under logs/tsdr-status/. Every argument goes to the job:
+#   ./deploy/oracle/tsdr-status.sh --check                         # one call: is the key accepted; nothing is stored
 #   ./deploy/oracle/tsdr-status.sh --dry-run                       # which marks would be asked about; nothing is asked or written
 #   ./deploy/oracle/tsdr-status.sh --input-dir=tsdr-saved          # read TSDR files you saved yourself (no network, no key)
 #   ./deploy/oracle/tsdr-status.sh [--max-marks=50]                # ask the TSDR (needs TSDR_DOWNLOAD_ENABLED=true and the key)
@@ -82,7 +83,7 @@ docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod --prof
 status=$?
 set -e
 # the summary lines go to cron's mail as well; the report folder is named in the last of them
-grep -E 'tsdr-status( run [0-9]+)?:|tsdr-status report:|needs attention|WARN|ERROR' "$log_file" | tail -n 20 || true
+grep -E 'tsdr-status( run [0-9]+| check)?:|tsdr-status report:|needs attention|WARN|ERROR' "$log_file" | tail -n 20 || true
 printf 'tsdr-status finished with exit code %s.\n' "$status"
 
 shopt -s nullglob

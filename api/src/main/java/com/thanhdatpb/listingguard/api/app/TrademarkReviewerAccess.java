@@ -26,7 +26,9 @@ public class TrademarkReviewerAccess implements WebMvcConfigurer {
             "/app-api/trademark", "/app-api/trademark/export", "/app-api/review", "/app-api/review/{id}",
             "/app-api/review/{id}/panel", "/app-api/settings/audit");
     private static final Set<String> WRITE = Set.of(
-            "/app-api/trademark/report", "/app-api/review/{id}/changes", "/app-api/review/{id}/comments");
+            "/app-api/trademark/report", "/app-api/review/{id}/changes", "/app-api/review/{id}/comments",
+            // asking the USPTO about a finding they read changes nothing of the client's (ADR-113)
+            "/app-api/trademark/uspto-check", "/app-api/listings/{id}/findings/{rowId}/uspto-check");
 
     private final ConsoleAccountRoles roles;
 

@@ -79,6 +79,21 @@ class TsdrClientTest {
     }
 
     @Test
+    void ofA404OnlyTheFirstFourKilobytesAreReadAndNoneOfItIsSaid() {
+        server.serve("90000002", Behaviour.BACKEND_NOT_FOUND)
+                .serve("90000003", Behaviour.NOT_FOUND, "<html>No such case. SECRET-123</html>")
+                .serve("90000004", Behaviour.NOT_FOUND, "x".repeat(4096) + FakeTsdrServer.BACKEND_404 + "x".repeat(2_000_000));
+        TsdrClient client = client(Map.of());
+
+        assertThat(((TsdrClient.Failure) client.fetch("90000002")).gatewayText()).isTrue();
+        assertThat(((TsdrClient.Failure) client.fetch("90000003")).gatewayText()).isFalse();
+        assertThat(client.fetch("90000003").toString()).doesNotContain("SECRET-123");
+        TsdrClient.Failure longer = (TsdrClient.Failure) client.fetch("90000004");
+        assertThat(longer.result()).isEqualTo(CallResult.NOT_FOUND);
+        assertThat(longer.gatewayText()).as("past what is read").isFalse();
+    }
+
+    @Test
     void aLimitThatPassesIsWaitedOutAndTheMarkIsAnswered() {
         server.serve("90000003", Behaviour.RATE_LIMITED_ONCE);
 
@@ -125,6 +140,23 @@ class TsdrClientTest {
         assertThat(server.calls("90000006")).isEqualTo(4);
         // doubled from the initial backoff and held at the ceiling
         assertThat(sleeps).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(3));
+    }
+
+    @Test
+    void theFirstCallKeepsItsDistanceFromACallOfAnotherProcess() {
+        server.serve("90000001", Behaviour.OK);
+        TsdrClient client = client(Map.of("download.min-interval", "2s"));
+
+        client.lastCalledAt(CLOCK.instant().minusMillis(1500));
+        client.lastCalledAt(CLOCK.instant().minusSeconds(60)); // an older call changes nothing
+        client.fetch("90000001");
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500));
+
+        // the clock of the other process may be ahead: no longer than the interval is waited
+        TsdrClient other = client(Map.of("download.min-interval", "2s"));
+        other.lastCalledAt(CLOCK.instant().plusSeconds(3600));
+        other.fetch("90000001");
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500), Duration.ofSeconds(2));
     }
 
     @Test

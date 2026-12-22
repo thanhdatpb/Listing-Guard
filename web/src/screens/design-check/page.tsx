@@ -7,6 +7,7 @@ import type { DesignCheckAnswer, DesignCheckCandidates, DesignCheckPage, Transla
 import { ErrorState } from '../../ui/ErrorState';
 import { PictureObjectsBlock } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
+import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
 import { fill, get, post } from '../shared';
 import { Caveat } from './index';
 import '../files.css';
@@ -29,13 +30,15 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
   const [found, setFound] = useState<DesignCheckCandidates | null>(null);
   const [attached, setAttached] = useState('');
   const base = '/design-checks/' + encodeURIComponent(id);
+  const uspto = useUsptoPolling();
   const view = useQuery({
     queryKey: ['design-check', id],
     queryFn: ({ signal }) => get<DesignCheckPage>(base, signal),
     refetchOnWindowFocus: false,
     retry: false,
     // while the picture waits for the reading job, ask again for about two minutes
-    refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000 : false,
+    refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000
+      : uspto(query.queryHash, query.state.data?.groups.some(group => group.findings.some(finding => finding.uspto?.pending))),
   });
   const answered = async (answer: DesignCheckAnswer) => {
     setSaid({ text: answer.notice, error: answer.outcome !== 'DONE' });
@@ -151,6 +154,8 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
             {finding.mark && <> <q>{finding.mark}</q></>}
             <span className="files-note"> · {finding.where} · {finding.source}</span>
             {finding.suggestion && <p className="files-note">{finding.suggestion}</p>}
+            {finding.uspto && <UsptoStatus t={t} csrf={csrf} filing={finding.uspto} path={base + '/uspto-check'}
+              changed={() => { void client.invalidateQueries({ queryKey: ['design-check', id] }); }} />}
           </li>)}</ul>}
       </div>)}
     </section>

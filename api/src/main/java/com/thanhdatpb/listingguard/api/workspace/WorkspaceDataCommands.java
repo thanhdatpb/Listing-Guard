@@ -93,6 +93,8 @@ public class WorkspaceDataCommands {
             "workspace_design_check",
             // ADR-112 (V109): what was seen in pictures and what people answered; they name pictures, with no foreign key
             "workspace_picture_answer", "workspace_picture_look",
+            // ADR-113 (V110): who asked for the USPTO status of a mark; a serial number and a person, with no foreign key to a listing
+            "workspace_tsdr_request",
             "workspace_feed_report_row", "workspace_feed_report",
             // ADR-101 (V97): the hints of the leaders, before the projects they may point to
             "workspace_error_hint",

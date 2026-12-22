@@ -21,6 +21,8 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Marketplace;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Risk;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Row;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Rule;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoChecks;
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
@@ -29,6 +31,7 @@ import com.thanhdatpb.listingguard.api.console.workspace.EditorViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FamilyPageViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
@@ -41,6 +44,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyChanges.RowChange;
@@ -92,11 +96,13 @@ public class ListingPageScreen {
     private final ConsoleMessages messages;
     private final Environment environment;
     private final ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts;
+    private final ObjectProvider<UsptoChecks> uspto;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
                       ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ObjectProvider<ListingAssets> assets, ConsoleMessages messages,
-                      Environment environment, ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts) {
+                      Environment environment, ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts,
+                      ObjectProvider<UsptoChecks> uspto) {
         this.access = access;
         this.families = families;
         this.views = views;
@@ -111,6 +117,7 @@ public class ListingPageScreen {
         this.messages = messages;
         this.environment = environment;
         this.projectAlerts = projectAlerts;
+        this.uspto = uspto;
     }
 
     /** The set a listing is in, or the listing that stands alone as a set of one: what the page is made of. */
@@ -331,7 +338,10 @@ public class ListingPageScreen {
         FindingsPanel panel = audit.panel(listing, found.get().account(), stored.inputHash(), read.get().findings(),
                 FamilyPageViews.bindingsFor(index, listing, shown.shown(), Map.of(), shown.template()), profile, false, false,
                 ConsoleDates.dateTime(messages, stored.auditedAt()), audit.state(stored.state()), stored.trademarkRan());
-        return Optional.of(findingsOf(panel, shown, risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt(), stored.state().name().equals("NEW_RISK")));
+        UsptoChecks checks = uspto.getIfAvailable();
+        Map<String, UsptoCheckView.Check> filings = checks == null ? Map.of() : checks.of(read.get().findings().stream().map(StoredFinding::serial).toList());
+        return Optional.of(findingsOf(panel, shown, risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt(), stored.state().name().equals("NEW_RISK"),
+                filings));
     }
 
     /**
@@ -360,8 +370,27 @@ public class ListingPageScreen {
                 : new ListingPageView.Answer("REJECTED", messages.get("app.listing.ack.nothing")));
     }
 
-    /** The findings of a panel (a stored result or the test of typed text) in the words and places the screen draws. */
-    Findings findingsOf(FindingsPanel panel, FamilyPageViews.Shown shown, Risk risk, String checkedAt, boolean newRisk) {
+    /**
+     * Asks the USPTO again about the filing a stored finding of a row names (ADR-113). Empty when that is off, and for a row or a finding the person does not
+     * see.
+     */
+    public Optional<UsptoCheckView.Answer> askUspto(Viewer viewer, UUID id, UUID rowId, String serial) {
+        UsptoChecks checks = uspto.getIfAvailable();
+        AuditStore store = audits.getIfAvailable();
+        if (checks == null || store == null || !TsdrRecheck.isSerial(serial)) {
+            return Optional.empty();
+        }
+        return find(viewer, id).filter(found -> found.family().members().stream().anyMatch(member -> member.id().equals(rowId)))
+                .flatMap(found -> store.auditAndFindings(found.actor().clientId(), rowId))
+                .filter(read -> read.findings().stream().anyMatch(finding -> serial.equals(finding.serial())))
+                .map(read -> checks.ask(viewer, serial));
+    }
+
+    /**
+     * The findings of a panel (a stored result or the test of typed text) in the words and places the screen draws. {@code filings} is what is known at the
+     * USPTO of the filings they name, by serial number.
+     */
+    Findings findingsOf(FindingsPanel panel, FamilyPageViews.Shown shown, Risk risk, String checkedAt, boolean newRisk, Map<String, UsptoCheckView.Check> filings) {
         List<FindingGroup> groups = new ArrayList<>();
         for (FindingsPanel.Group group : panel.groups()) {
             // the printed text is no column of the template: the page draws it on its own, under this key
@@ -369,7 +398,8 @@ public class ListingPageScreen {
             List<Finding> items = group.entries().stream().map(entry -> {
                 FindingsPanel.Item item = entry.primary();
                 return new Finding(item.severity(), item.levelLabel(), item.message(), item.suggestion(), item.mark(), item.sourceLabel(), item.ruleId(),
-                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged(), item.image());
+                        entry.positioned() ? entry.start() : null, entry.positioned() ? entry.end() : null, entry.merged(), item.image(),
+                        item.serial() == null ? null : filings.get(item.serial()));
             }).toList();
             groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
         }
