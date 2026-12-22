@@ -1,5 +1,7 @@
 package com.thanhdatpb.listingguard.api.ai;
 
+import com.thanhdatpb.listingguard.image.look.PictureLooker;
+import com.thanhdatpb.listingguard.image.look.SidecarPictureLooker;
 import com.thanhdatpb.listingguard.image.ocr.OcrReader;
 import com.thanhdatpb.listingguard.image.ocr.SidecarOcrReader;
 import com.thanhdatpb.listingguard.image.sidecar.SidecarClient;
@@ -15,8 +17,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 /**
- * Wires the AI sidecar (ADR-081). Without an address no client and no embedding provider exists, and the only bean is an
- * {@link OcrReader} that says it is not enabled. Building the beans contacts nothing.
+ * Wires the AI sidecar (ADR-081). Without an address no client and no embedding provider exists, and the only beans are an
+ * {@link OcrReader} and a {@link PictureLooker} (ADR-112) that say they are not enabled. Building the beans contacts nothing.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AiSidecarProperties.class)
@@ -43,6 +45,12 @@ public class AiSidecarConfig {
     OcrReader ocrReader(ObjectProvider<SidecarClient> client, AiSidecarProperties properties) {
         SidecarClient configured = client.getIfAvailable();
         return configured == null ? OcrReader.disabled() : new SidecarOcrReader(configured, properties.ocrTimeout());
+    }
+
+    @Bean
+    PictureLooker pictureLooker(ObjectProvider<SidecarClient> client, AiSidecarProperties properties) {
+        SidecarClient configured = client.getIfAvailable();
+        return configured == null ? PictureLooker.disabled() : new SidecarPictureLooker(configured, properties.lookTimeout());
     }
 
     /**

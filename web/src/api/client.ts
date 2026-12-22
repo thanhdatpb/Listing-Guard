@@ -51,6 +51,7 @@ export type DesignCheckAnswer = components['schemas']['DesignCheckAnswer'];
 export type DesignCheckCandidates = components['schemas']['DesignCheckCandidates'];
 export type ListingImages = components['schemas']['ListingImages'];
 export type ListingImageAnswer = components['schemas']['ListingImageAnswer'];
+export type PictureObjects = components['schemas']['PictureObjects'];
 export type TrademarkData = components['schemas']['TrademarkData'];
 export type TrademarkMark = components['schemas']['TrademarkMark'];
 export type TrademarkRow = components['schemas']['TrademarkRow'];

@@ -11,10 +11,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param connectTimeout the deadline to connect, also of the health question
  * @param embedTimeout   the deadline of one embed call
  * @param ocrTimeout     the deadline of one OCR call
+ * @param lookTimeout    the deadline of one call that looks for objects in a picture (ADR-112)
  */
 @ConfigurationProperties(prefix = "listing-guard.ai.sidecar")
 public record AiSidecarProperties(@DefaultValue("") String baseUrl,
                                   @DefaultValue("2s") Duration connectTimeout,
                                   @DefaultValue("10s") Duration embedTimeout,
-                                  @DefaultValue("30s") Duration ocrTimeout) {
+                                  @DefaultValue("30s") Duration ocrTimeout,
+                                  @DefaultValue("60s") Duration lookTimeout) {
 }

@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.app.listings;
 
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -21,11 +22,14 @@ public final class ListingImagesView {
                          boolean pending, List<Image> items) {
     }
 
-    /** A picture: its kind ({@code MOCKUP} or {@code DESIGN}) and the word for it, the type found in its bytes, its size in pixels and in kilobytes. */
+    /**
+     * A picture: its kind ({@code MOCKUP} or {@code DESIGN}) and the word for it, the type found in its bytes, its size in pixels and in kilobytes.
+     * {@code objects} is null unless the objects of ADR-112 are looked for.
+     */
     @Schema(name = "ListingImage")
     public record Image(String id, String kind, String kindLabel, String mime, int width, int height, long kilobytes,
                         @Schema(nullable = true) Boolean containsAiPerson, @Schema(nullable = true) ImageAiFinding aiFinding,
-                        @Schema(nullable = true) ImageText text) {
+                        @Schema(nullable = true) ImageText text, @Schema(nullable = true) PictureObjects objects) {
     }
 
     /**

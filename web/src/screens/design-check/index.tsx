@@ -12,9 +12,9 @@ import '../files.css';
 import '../listing/listing.css';
 import './design-check.css';
 
-/** The line every page of the design check shows: only the text is checked, never what the picture shows. */
-export function Caveat({ t }: { t: Translate }) {
-  return <p className="design-check-caveat" role="note">{t('app.designcheck.caveat')}</p>;
+/** The line every page of the design check shows: what is not checked in a picture. With the objects of ADR-112 on, a short list of things is looked for. */
+export function Caveat({ t, objects = false }: { t: Translate; objects?: boolean }) {
+  return <p className="design-check-caveat" role="note">{t(objects ? 'app.designcheck.caveat.objects' : 'app.designcheck.caveat')}</p>;
 }
 
 /**
@@ -72,7 +72,7 @@ export default function DesignCheckScreen({ t, csrf }: { t: Translate; csrf: str
   return <div className="files design-check" aria-busy={view.isFetching}>
     {head}
     <p className="files-note">{t('app.designcheck.sub')}</p>
-    <Caveat t={t} />
+    <Caveat t={t} objects={list.objectsOn} />
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
 
     {list.canUpload ? <form className="files-card" onSubmit={send} aria-labelledby="design-check-upload">

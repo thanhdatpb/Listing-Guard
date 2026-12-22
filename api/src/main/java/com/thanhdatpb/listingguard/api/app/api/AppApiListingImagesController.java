@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
@@ -106,6 +107,27 @@ class AppApiListingImagesController {
             throw refusal;
         }
         return support.ok(read.answer(), request);
+    }
+
+    /** The person's answers about an object seen in one picture (ADR-112). */
+    @PostMapping(path = "/{id}/images/{assetId}/objects/{code}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> answerListingImageObject(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                        @PathVariable UUID id, @PathVariable UUID assetId,
+                                                                                        @PathVariable String code,
+                                                                                        @RequestBody PictureObjectsView.ObjectAnswers body) {
+        Viewer viewer = support.viewer(user, request);
+        if (body == null || body.answers() == null) {
+            throw support.bad("answers is required.");
+        }
+        return support.ok(screen().answerObject(viewer, id, assetId, code, body.answers()).orElseThrow(support::missing), request);
+    }
+
+    /** Puts a picture that could not be looked at back in front of the job (ADR-112). */
+    @PostMapping(path = "/{id}/images/{assetId}/look", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> lookAtListingImageAgain(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                       @PathVariable UUID id, @PathVariable UUID assetId) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().lookAgain(viewer, id, assetId).orElseThrow(support::missing), request);
     }
 
     /** The uploader's statement: {@code containsAiPerson} true, false, or null (not declared). */

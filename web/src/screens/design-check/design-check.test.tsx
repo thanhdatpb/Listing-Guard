@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const list = (extra: object = {}) => ({
   projects: [{ id: 'p1', name: 'Alpha', enabled: true, everyone: false }], canUpload: true, maxMegabytes: 10, maxMegapixels: 25, nameMax: 120, textMax: 2000,
-  readingOn: true, pending: false,
+  readingOn: true, pending: false, objectsOn: false,
   items: [{ id: 'c1', name: 'Spring mug', project: 'Alpha', marketplace: 'ETSY', level: 'WATCH', levelLabel: 'Nên xem', readFull: false,
     readLabel: 'Chưa đọc', createdAt: '22/12/2026 10:00', uploader: null }],
   ...extra,
@@ -41,7 +41,7 @@ const page = (extra: object = {}) => ({
   notes: ['Chưa đọc hết chữ trên ảnh'], readStatus: 'UNREAD', readLabel: 'Chưa đọc', readFull: false, lines: [], typedText: null,
   groups: [group('FIX', 'Cần sửa ngay'), group('WATCH', 'Nên xem', [{ levelLabel: 'Cảnh báo', message: 'Chưa đọc hết chữ trên ảnh', where: 'Chữ trên ảnh',
     source: 'Chữ trên ảnh', mark: null, suggestion: null }]), group('OK', 'Ổn')],
-  width: 60, height: 40, kilobytes: 1, createdAt: '22/12/2026 10:00', checkedAt: '22/12/2026 10:00', uploader: null, pending: false,
+  width: 60, height: 40, kilobytes: 1, createdAt: '22/12/2026 10:00', checkedAt: '22/12/2026 10:00', uploader: null, pending: false, objects: null,
   canRecheck: true, canReadAgain: false, canAttach: false, ...extra,
 });
 
@@ -111,4 +111,40 @@ it('finds a listing by its SKU and attaches the design to it', async () => {
 it('says a check the person does not see is not there', async () => {
   show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c9', () => new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } }));
   expect(await screen.findByText('app.designcheck.missing')).toBeDefined();
+});
+
+const seen = (extra: object = {}) => ({
+  status: 'DONE', level: 'WATCH', levelLabel: 'Nên xem', note: 'guess only', pending: false, canLookAgain: false,
+  objects: [{ code: 'smartphone', name: 'điện thoại', headline: 'Có thể có điện thoại trong hình', level: 'WATCH', levelLabel: 'Nên xem', canAnswer: true,
+    answered: false, answeredBy: null, answeredAt: null, fix: 'draw another',
+    questions: [{ code: 'apple_logo', text: 'Apple logo?', answer: null }, { code: 'notch_island', text: 'Notch?', answer: null }] }],
+  ...extra,
+});
+
+it('asks a person about an object seen in the picture and sends every answer at once', async () => {
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null }) : json(page({ objects: seen() })));
+  expect(await screen.findByText('Có thể có điện thoại trong hình')).toBeDefined();
+  expect(screen.getByRole('note').textContent).toBe('app.designcheck.caveat.objects');
+  const save = screen.getByRole('button', { name: 'app.objects.save' }) as HTMLButtonElement;
+  const no = screen.getAllByRole('radio', { name: 'app.objects.no' });
+  fireEvent.click(no[0]);
+  expect(save.disabled).toBe(true);
+  fireEvent.click(no[1]);
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(save);
+  expect(await screen.findByText('saved')).toBeDefined();
+  const sent = fetcher.mock.calls.find(call => String(call[0]).endsWith('/design-checks/c1/objects/smartphone'));
+  expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ answers: { apple_logo: false, notch_island: false } });
+});
+
+it('says a picture was not looked at and offers to look again', async () => {
+  const { fetcher } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'again', id: 'c1', listingId: null })
+      : json(page({ objects: seen({ status: 'FAILED', note: 'Chưa kiểm được hình', canLookAgain: true, objects: [] }) })));
+  expect(await screen.findByText('Chưa kiểm được hình')).toBeDefined();
+  expect(screen.queryByRole('radio')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'app.objects.again' }));
+  expect(await screen.findByText('again')).toBeDefined();
+  expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/design-checks/c1/look'))).toBe(true);
 });

@@ -14,6 +14,8 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Line;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Page;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Project;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Row;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
@@ -27,8 +29,10 @@ import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignCheckException;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
+import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess.DesignScope;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
+import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import java.util.ArrayList;
@@ -48,7 +52,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * "Kiểm thiết kế" (ADR-111): the list of the checks a person sees, sending a design, the page of one check, checking it again, having its picture read again
  * and attaching it to a listing. Every rule is {@link DesignChecks}'s; this class only says it in the person's words. A check the person may not see is a 404, an
- * action they may not take on one they see a 403, and a refusal they can act on (the file, the name, the text, a full listing) an answer.
+ * action they may not take on one they see a 403, and a refusal they can act on (the file, the name, the text, a full listing) an answer. With the objects of
+ * ADR-112 on, the level shown is the worse of the text (kept with the check) and of the picture (read with it), and the picture's answers are given here.
  */
 @Service
 @ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.design-check.enabled:false}")
@@ -59,8 +64,13 @@ public class DesignCheckScreen {
     private final ConsoleMessages messages;
     private final ConsoleAccountRoles people;
     private final ObjectProvider<ImageTextReader> reader;
+    private final ObjectProvider<PictureObjectsScreen> pictureObjects;
+    private final ObjectProvider<PictureLooks> looks;
 
-    DesignCheckScreen(DesignChecks checks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people, ObjectProvider<ImageTextReader> reader) {
+    DesignCheckScreen(DesignChecks checks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people, ObjectProvider<ImageTextReader> reader,
+                      ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks) {
+        this.pictureObjects = pictureObjects;
+        this.looks = looks;
         this.checks = checks;
         this.screens = screens;
         this.messages = messages;
@@ -98,12 +108,20 @@ public class DesignCheckScreen {
         List<Check> found = checks.list(actor, null);
         Map<UUID, String> emails = found.stream().anyMatch(check -> everyone(byId.get(check.projectId()))) ? people.emails(actor.clientId()) : Map.of();
         boolean on = readingOn();
+        PictureObjectsScreen objects = pictureObjects.getIfAvailable();
+        Map<UUID, DesignObjects.Level> pictures = objects == null ? Map.of() : objects.levels(actor.clientId(), found.stream().map(Check::id).toList());
         List<Row> rows = found.stream().map(check -> new Row(check.id().toString(), check.name(), projectName(byId.get(check.projectId())),
-                check.marketplace().name(), check.level().name(), levelLabel(check.level()), readFull(check), readLabel(check, on),
+                check.marketplace().name(), shown(check, pictures.get(check.id())).name(), levelLabel(shown(check, pictures.get(check.id()))), readFull(check),
+                readLabel(check, on),
                 ConsoleDates.dateTime(messages, check.createdAt()), uploader(byId.get(check.projectId()), check, emails))).toList();
         return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
                 scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), megabytes(), megapixels(),
-                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, on, on && found.stream().anyMatch(check -> check.ocrStatus() == null), rows);
+                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, on, on && found.stream().anyMatch(check -> check.ocrStatus() == null), objects != null, rows);
+    }
+
+    /** The level a person sees: that of the text, or that of the picture where it is worse (ADR-112; null when objects are not looked for). */
+    private static DesignChecks.Level shown(Check check, DesignObjects.Level picture) {
+        return DesignChecks.Level.valueOf(DesignObjects.Level.valueOf(check.level().name()).worse(picture).name());
     }
 
     private static boolean everyone(DesignScope scope) {
@@ -143,13 +161,16 @@ public class DesignCheckScreen {
         boolean change = checks.canChange(actor, check);
         String status = check.ocrStatus();
         boolean again = change && on && status != null && !status.equals(ImageText.Status.DONE.name());
+        PictureObjectsScreen seen = pictureObjects.getIfAvailable();
+        PictureObjects objects = seen == null ? null : seen.pictures(actor.clientId(), List.of(check.id()), change).get(check.id());
+        DesignChecks.Level level = shown(check, objects == null ? null : DesignObjects.Level.valueOf(objects.level()));
         Map<UUID, String> emails = everyone(scope) ? people.emails(actor.clientId()) : Map.of();
         return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), projectName(scope), check.marketplace().name(),
-                check.level().name(), levelLabel(check.level()), check.complete(), notes, status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), full,
+                level.name(), levelLabel(level), check.complete(), notes, status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), full,
                 ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(), check.typedText(), groups(check),
                 check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
-                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, emails), on && status == null, change, again,
-                checks.canAttach(actor, check)));
+                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, emails), on && status == null || objects != null && objects.pending(), change, again,
+                checks.canAttach(actor, check), objects));
     }
 
     /** The findings in the three levels of the app, each group there even when empty. */
@@ -268,6 +289,43 @@ public class DesignCheckScreen {
         } catch (DesignCheckException e) {
             return answer(e);
         }
+    }
+
+    /** Keeps the person's answers about an object of the design's picture (ADR-112); empty for a check the person does not see. */
+    public Optional<Answer> answerObject(Viewer viewer, UUID id, String code, Map<String, Boolean> answers) {
+        Actor actor = actor(viewer);
+        PictureLooks kept = objectsKept();
+        return changeable(actor, id).map(check -> switch (kept.answer(actor.clientId(), check.id(), code, answers, actor.accountId())) {
+            case KEPT -> new Answer("DONE", messages.get("app.objects.done.answer"), check.id().toString(), null);
+            case NOT_SEEN -> new Answer("REJECTED", messages.get("app.objects.error.not_seen"), check.id().toString(), null);
+            case INCOMPLETE -> new Answer("REJECTED", messages.get("app.objects.error.incomplete"), check.id().toString(), null);
+        });
+    }
+
+    /** Puts a picture that could not be looked at back in front of the job; empty for a check the person does not see. */
+    public Optional<Answer> lookAgain(Viewer viewer, UUID id) {
+        Actor actor = actor(viewer);
+        PictureLooks kept = objectsKept();
+        return changeable(actor, id).map(check -> kept.lookAgain(actor.clientId(), check.id())
+                ? new Answer("DONE", messages.get("app.objects.done.look"), check.id().toString(), null)
+                : new Answer("REJECTED", messages.get("app.objects.error.not_failed"), check.id().toString(), null));
+    }
+
+    private PictureLooks objectsKept() {
+        PictureLooks kept = looks.getIfAvailable();
+        if (kept == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return kept;
+    }
+
+    /** A check the person sees and may change; 403 when they see it but its project is off. */
+    private Optional<Check> changeable(Actor actor, UUID id) {
+        Optional<Check> found = checks.find(actor, id);
+        if (found.isPresent() && !checks.canChange(actor, found.get())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return found;
     }
 
     /** The listings of the check's project with this SKU that the person may edit; empty for a check the person does not see. */

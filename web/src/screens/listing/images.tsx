@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingImageAnswer, ListingImages, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
+import { PictureObjectsBlock } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
 import { button, field, fill, get, post } from '../shared';
 import '../files.css';
@@ -109,6 +110,12 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     }),
   });
 
+  const objects = useMutation({
+    mutationFn: (change: { path: string; body: object }) => post<ListingImageAnswer>(base + change.path, change.body, csrf),
+    onSuccess: answered,
+    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+  });
+
   const back = <Link to={'/listings/' + id}>{t('app.images.back')}</Link>;
   if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
     return <div className="files"><h1>{t('app.images.title')}</h1><section className="state"><p>{t('app.listing.missing')}</p>
@@ -163,6 +170,9 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
             onChange={event => declare.mutate({ asset: item.id, value: event.target.value === '' ? null : event.target.value === 'true' })}>{choices}</select></label>}
           {item.aiFinding && <p><span className="listing-chip" data-severity={item.aiFinding.level}>{item.aiFinding.levelLabel}</span> {item.aiFinding.message}</p>}
           {item.text && <PictureText t={t} text={item.text} number={index + 1} busy={reread.isPending} again={() => { setSaid(null); reread.mutate(item.id); }} />}
+          {item.objects && <PictureObjectsBlock t={t} seen={item.objects} busy={objects.isPending}
+            answer={(code, answers) => { setSaid(null); objects.mutate({ path: '/' + encodeURIComponent(item.id) + '/objects/' + encodeURIComponent(code), body: { answers } }); }}
+            again={() => { setSaid(null); objects.mutate({ path: '/' + encodeURIComponent(item.id) + '/look', body: {} }); }} />}
           {page.canEdit && (removing === item.id ? <div className="files-actions">
             <button type="button" className="btn btn-small btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>{t('app.images.delete.confirm')}</button>
             <button type="button" className="btn btn-small" onClick={() => setRemoving('')}>{t('app.images.delete.cancel')}</button></div>

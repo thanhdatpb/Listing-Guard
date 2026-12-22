@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.app.designcheck;
 
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -19,7 +20,7 @@ public final class DesignCheckView {
      */
     @Schema(name = "DesignCheckList")
     public record Checks(List<Project> projects, boolean canUpload, long maxMegabytes, long maxMegapixels, int nameMax, int textMax, boolean readingOn,
-                         boolean pending, List<Row> items) {
+                         boolean pending, boolean objectsOn, List<Row> items) {
     }
 
     @Schema(name = "DesignCheckProject")
@@ -38,13 +39,15 @@ public final class DesignCheckView {
     /**
      * The page of one check. {@code notes} say why it cannot be "Ổn" when it is not complete (the picture is not read in full, the trademark part did not run in
      * full); {@code groups} are the findings in the three levels, worst first, each group present even when empty. {@code pending} asks the screen to read the
-     * page again while the picture is still waiting for the reading job.
+     * page again while the picture is still waiting for the reading job or the look for objects. {@code objects} is null unless the objects of ADR-112 are
+     * looked for; {@code level} is then the worse of the text and of the picture.
      */
     @Schema(name = "DesignCheckPage")
     public record Page(String id, String name, String projectId, String project, String marketplace, String level, String levelLabel, boolean complete,
                        List<String> notes, String readStatus, String readLabel, boolean readFull, List<Line> lines, @Schema(nullable = true) String typedText,
                        List<Group> groups, int width, int height, long kilobytes, String createdAt, String checkedAt, @Schema(nullable = true) String uploader,
-                       boolean pending, boolean canRecheck, boolean canReadAgain, boolean canAttach) {
+                       boolean pending, boolean canRecheck, boolean canReadAgain, boolean canAttach,
+                       @Schema(nullable = true) PictureObjects objects) {
     }
 
     /** A line of the text read; {@code unsure} when the reader had little confidence in it. */

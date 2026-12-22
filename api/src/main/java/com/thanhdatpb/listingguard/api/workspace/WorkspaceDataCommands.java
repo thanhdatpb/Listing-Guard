@@ -91,6 +91,8 @@ public class WorkspaceDataCommands {
             "workspace_design_review", "workspace_design_declaration",
             // ADR-111 (V108): the designs checked before a listing exists point at a project; their pictures are in the same folder
             "workspace_design_check",
+            // ADR-112 (V109): what was seen in pictures and what people answered; they name pictures, with no foreign key
+            "workspace_picture_answer", "workspace_picture_look",
             "workspace_feed_report_row", "workspace_feed_report",
             // ADR-101 (V97): the hints of the leaders, before the projects they may point to
             "workspace_error_hint",
