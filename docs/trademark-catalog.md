@@ -219,7 +219,7 @@ Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md
 
 - A trademark finding with a USPTO serial number shows the last known status, its date and when it was checked, and a button to ask
   again: on the trademark screen, among the findings of a listing and on a design check. Whoever sees the finding may ask.
-- Under the status stand "Chủ nhãn theo USPTO" and "Hàng hoá đăng ký" when the answer gave them. The owner can be a private person: the name
+- Under the status stand "Chủ nhãn theo USPTO" and "Hàng hoá trong đơn" when the answer gave them. The owner can be a private person: the name
   is shown only there, and is in no log, report or export. When a document names different owners, none is shown
   (`fields.owner-when-several`), because which one is the current owner is not known yet.
 - A worker in the API asks the TSDR, under the lock and at the pace of the job, so the two never ask at the same time. An answer
