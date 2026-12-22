@@ -3,10 +3,10 @@ package com.thanhdatpb.listingguard.api.workspace.look;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateIndex;
 import com.thanhdatpb.listingguard.image.look.PictureThresholds;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -24,7 +24,7 @@ public class LogoGallery {
     static final int KEPT = 10;
     /** The question asked about a logo, as the "list" an answer belongs to: another wording is another version. */
     static final String QUESTION_VERSION = "logo-question-1";
-    static final String CODE = "logo-";
+    static final String CODE_PREFIX = "logo-";
 
     /** One drawing of the register. */
     public record Logo(String serial, String label, String owner, String classes, String sha256, String source, String model, float[] vector) {
@@ -34,7 +34,7 @@ public class LogoGallery {
     public record Likeness(String serial, String label, double score) {
         /** What names it among the answers about a picture. */
         public String code() {
-            return CODE + serial;
+            return CODE_PREFIX + serial;
         }
     }
 
@@ -88,7 +88,7 @@ public class LogoGallery {
                         + "SELECT ?, ?, ?, ?, ?, ?, ?, ?::vector, ? WHERE NOT EXISTS (SELECT 1 FROM logo_gallery WHERE model <> ?) "
                         + "ON CONFLICT (serial) DO UPDATE SET label = EXCLUDED.label, owner = EXCLUDED.owner, classes = EXCLUDED.classes, sha256 = EXCLUDED.sha256, "
                         + "source = EXCLUDED.source, embedding = EXCLUDED.embedding, added_at = EXCLUDED.added_at",
-                logo.serial(), logo.label(), logo.owner(), logo.classes(), logo.sha256(), logo.source(), logo.model(), DuplicateIndex.literal(logo.vector()),
+                logo.serial(), logo.label(), logo.owner(), logo.classes(), logo.sha256(), logo.source(), logo.model(), Arrays.toString(logo.vector()),
                 Timestamp.from(clock.instant()), logo.model()) == 1;
     }
 
@@ -161,6 +161,6 @@ public class LogoGallery {
 
     /** The text form of vectors for a {@code ?::vector(768)[]} parameter. */
     private static String array(List<float[]> vectors) {
-        return vectors.stream().map(vector -> "\"" + DuplicateIndex.literal(vector) + "\"").collect(Collectors.joining(",", "{", "}"));
+        return vectors.stream().map(vector -> "\"" + Arrays.toString(vector) + "\"").collect(Collectors.joining(",", "{", "}"));
     }
 }
