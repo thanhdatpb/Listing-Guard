@@ -39,6 +39,8 @@ const Overview = lazy(() => import('./screens/overview'));
 const OverviewReport = lazy(() => import('./screens/overview/report'));
 const Settings = lazy(() => import('./screens/settings'));
 const Ads = lazy(() => import('./screens/ads'));
+const DesignCheck = lazy(() => import('./screens/design-check'));
+const DesignCheckResult = lazy(() => import('./screens/design-check/page'));
 
 // The screens that are built, by their address under /app. Every other entry of the menu waits for its screen.
 const SCREENS = {
@@ -47,7 +49,7 @@ const SCREENS = {
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,
   '/projects/accounts': Settings, '/projects/requirements': Settings, '/projects/audit': Settings, '/projects/watchlist': Settings, '/projects/keys': Settings, '/projects/hints': Settings,
-  '/ads': Ads,
+  '/ads': Ads, '/design-check': DesignCheck,
 } as const;
 
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { error: boolean }> {
@@ -158,6 +160,10 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const making = !!screen && /^\/listings\/(new|clone)$/.test(pathname);
   // the bulk fix: its choice, its preview and its runs are pages of the list too
   const fixing = !!screen && /^\/listings\/bulk-fix(\/.*)?$/.test(pathname);
+  // the result of one design check is a page of the design check (ADR-111)
+  const designCheck = screen && /^\/design-check\/([^/]+)$/.exec(pathname)?.[1];
+  // a person who only checks designs has no project to pick and nothing to search
+  const designOnly = !!nav.screens?.DESIGN_ONLY;
   const pages = groups.flatMap(group => group.tabs ?? [])
     .flatMap(tab => tab.href && tab.item?.label ? [{ href: tab.href, label: tab.item.label }] : []);
   // to the bar of the actions of the selection when there is one, else to the screen's one primary button
@@ -181,7 +187,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
         <Link className="logo" to="/" aria-label="Listing Guard">
           <img width="28" height="28" src="/brand/logo/symbol.svg" alt="" />Listing Guard
         </Link>
-        <select className="project" aria-label={t(trademarkReviewer ? 'app.trademark.assigned.projects' : 'app.web.project')} value={nav.project} onChange={event => {
+        {!designOnly && <select className="project" aria-label={t(trademarkReviewer ? 'app.trademark.assigned.projects' : 'app.web.project')} value={nav.project} onChange={event => {
           // the choice is always in the address, 'all' too, so the server keeps it for the next visit
           const next = new URLSearchParams(params);
           next.set('project', event.target.value);
@@ -190,7 +196,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
         }}>
           <option value="all">{[nav.clientDisplayName, t('app.web.all')].filter(Boolean).join(' · ')}</option>
           {projects.filter(project => project.enabled).map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
-        </select>
+        </select>}
         <nav className="nav" aria-label={t('app.web.navigation')}>
           {/* the pages of administration stand in the personal menu: the sketches have one row and no chevron */}
           {groups.filter(group => group.item?.code !== 'ADMIN').map(group => {
@@ -207,7 +213,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             );
           })}
         </nav>
-        <Search project={nav.project ?? 'all'} pages={pages} t={t} />
+        {!designOnly && <Search project={nav.project ?? 'all'} pages={pages} t={t} />}
         <details className="personal">
           <summary aria-label={t('app.web.personal')}>{personalName.slice(0, 1).toLocaleUpperCase(nav.locale)}</summary>
           <div className="personal-panel">
@@ -257,6 +263,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
                 <Route path="/listings/new" element={<ListingCreate t={t} csrf={frame.csrfToken} />} />
                 <Route path="/listings/clone" element={<ListingClone t={t} csrf={frame.csrfToken} />} />
               </Routes>}
+              {designCheck && <Routes><Route path="/design-check/:id" element={<DesignCheckResult key={designCheck} t={t} csrf={frame.csrfToken} />} /></Routes>}
               {fixing && <Routes>
                 <Route path="/listings/bulk-fix" element={<BulkFixChoose t={t} csrf={frame.csrfToken} />} />
                 <Route path="/listings/bulk-fix/impact" element={<BulkFixImpact t={t} />} />

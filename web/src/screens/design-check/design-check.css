@@ -1,0 +1,27 @@
+/* "Kiểm thiết kế" (ADR-111): the list, the form and the result of a design check. Loaded with the screen, not with the shell. */
+.design-check-caveat {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-subtle);
+  color: var(--ink);
+}
+.design-check-unread { color: var(--warning); font-weight: 600; }
+.design-check-level { font-size: 15px; padding: 4px 12px; }
+.design-check-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.design-check-texts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.design-check-picture { margin: 0; justify-items: center; }
+.design-check-picture img { display: block; max-width: 100%; height: auto; max-height: 28rem; object-fit: contain; background: var(--surface-0); border-radius: var(--radius-md); }
+.design-check-lines { margin: 0; padding-left: 1.2em; font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.design-check-typed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px; }
+.design-check-group { display: grid; gap: var(--space-2); }
+.design-check-group h3 { display: flex; align-items: center; gap: var(--space-2); font-size: 15px; }
+.design-check-candidates { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.design-check-candidates li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
+.design-check .files-actions .files-field { flex: 1 1 14rem; }
+.design-check .files-actions:has(.files-field) { align-items: end; }
+
+@media (min-width: 900px) {
+  .design-check-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
