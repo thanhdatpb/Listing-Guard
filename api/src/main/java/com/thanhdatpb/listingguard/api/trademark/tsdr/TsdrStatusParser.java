@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,21 +49,7 @@ public final class TsdrStatusParser {
     }
 
     public Parsed parse(byte[] body) throws Unparseable {
-        int start = 0;
-        if (body.length >= 3 && (body[0] & 0xFF) == 0xEF && (body[1] & 0xFF) == 0xBB && (body[2] & 0xFF) == 0xBF) {
-            start = 3;
-        }
-        while (start < body.length && Character.isWhitespace(body[start])) {
-            start++;
-        }
-        if (start >= body.length) {
-            throw new Unparseable("The answer is empty.");
-        }
-        Map<String, String> found = switch (body[start]) {
-            case '<' -> xml(body);
-            case '{', '[' -> json(body);
-            default -> throw new Unparseable("The answer is neither XML nor JSON.");
-        };
+        Map<String, String> found = read(body);
         String code = first(found, names.statusCodeNames());
         if (code == null) {
             throw new Unparseable("The answer holds no status code under the configured names "
@@ -73,6 +60,32 @@ public final class TsdrStatusParser {
         }
         String description = first(found, names.statusDescriptionNames());
         return new Parsed(code, description, date(first(found, names.statusDateNames())));
+    }
+
+    /** For each setting of names, those that have a value in this document. Never a value. */
+    Map<String, List<String>> named(byte[] body) throws Unparseable {
+        Map<String, String> found = read(body);
+        Map<String, List<String>> named = new LinkedHashMap<>();
+        names.all().forEach((setting, wanted) -> named.put(setting, wanted.stream().filter(found::containsKey).toList()));
+        return named;
+    }
+
+    private Map<String, String> read(byte[] body) throws Unparseable {
+        int start = 0;
+        if (body.length >= 3 && (body[0] & 0xFF) == 0xEF && (body[1] & 0xFF) == 0xBB && (body[2] & 0xFF) == 0xBF) {
+            start = 3;
+        }
+        while (start < body.length && Character.isWhitespace(body[start])) {
+            start++;
+        }
+        if (start >= body.length) {
+            throw new Unparseable("The answer is empty.");
+        }
+        return switch (body[start]) {
+            case '<' -> xml(body);
+            case '{', '[' -> json(body);
+            default -> throw new Unparseable("The answer is neither XML nor JSON.");
+        };
     }
 
     private static String first(Map<String, String> found, List<String> names) {
@@ -181,9 +194,8 @@ public final class TsdrStatusParser {
     }
 
     private Set<String> wanted() {
-        Set<String> wanted = new HashSet<>(names.statusCodeNames());
-        wanted.addAll(names.statusDescriptionNames());
-        wanted.addAll(names.statusDateNames());
+        Set<String> wanted = new HashSet<>();
+        names.all().values().forEach(wanted::addAll);
         return wanted;
     }
 

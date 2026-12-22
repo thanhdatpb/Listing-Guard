@@ -31,7 +31,7 @@ public final class FakeTsdrServer implements AutoCloseable {
     public enum Behaviour {
         /** HTTP 200 with a status document */
         OK,
-        /** HTTP 404 */
+        /** HTTP 404, with the document of the test as its body */
         NOT_FOUND,
         /** HTTP 404 with the text the gateway is reported to give; it may also mean that the serial number does not exist */
         BACKEND_NOT_FOUND,
@@ -175,7 +175,7 @@ public final class FakeTsdrServer implements AutoCloseable {
         Behaviour behaviour = otherService ? Behaviour.BACKEND_NOT_FOUND : behaviours.getOrDefault(serial, Behaviour.NOT_FOUND);
         switch (behaviour) {
             case OK -> send(exchange, 200, documents.getOrDefault(serial, xml("700", "REGISTERED", "2020-01-02")), null);
-            case NOT_FOUND -> send(exchange, 404, "", null);
+            case NOT_FOUND -> send(exchange, 404, documents.getOrDefault(serial, ""), null);
             case BACKEND_NOT_FOUND -> send(exchange, 404, BACKEND_404, null);
             case RATE_LIMITED_ONCE -> {
                 if (nth == 1) {

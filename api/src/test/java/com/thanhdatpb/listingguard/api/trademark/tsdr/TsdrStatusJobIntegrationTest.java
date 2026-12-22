@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -557,6 +558,40 @@ class TsdrStatusJobIntegrationTest {
         assertThat(seen.get(1)).contains("holds the lock");
         assertThat(server.requests()).hasSize(2);
         jdbc.execute("TRUNCATE workspace_tsdr_request");
+    }
+
+    @Test
+    void theCheckTakesTheLockKeepsThePaceAndWritesNothing() {
+        TsdrProperties settings = properties(Map.of("download.min-interval", "2s", "download.max-attempts", "4"));
+        List<Duration> waits = new ArrayList<>();
+        TsdrCheck check = new TsdrCheck(settings, statusMap, store, lock, clock, waits::add);
+        store.insert(store.startRun(Mode.LIVE, catalogId, "tsdr-test", NOW), new TsdrStatusStore.Row("90000056", Source.API, CallResult.TIMEOUT, null, 1,
+                null, null, null, null, null, null, NOW, null));
+
+        try (var held = lock.tryAcquire().orElseThrow()) {
+            assertThat(held).isNotNull();
+            assertThat(check.run().ok()).isFalse();
+        }
+        assertThat(server.requests()).isEmpty();
+
+        server.serve(FakeTsdrServer.PROBE, Behaviour.OK, FakeTsdrServer.xml(liveCode, "REGISTERED", null))
+                .whileAsked(FakeTsdrServer.PROBE, () -> waits.add(lock.tryAcquire().isPresent() ? Duration.ZERO : Duration.ofDays(1)));
+        TsdrCheck.Result good = check.run();
+
+        assertThat(good.ok()).isTrue();
+        assertThat(good.lines()).contains("key accepted: yes", "fields.status-code-names: value under markcurrentstatuscode",
+                "fields.status-date-names: no value under any configured name",
+                "status: code " + liveCode + ", class LIVE (status map " + statusMap.version() + ")");
+        assertThat(waits).as("after the last call of another holder, under the lock, and before the lock is given back")
+                .containsExactly(Duration.ofSeconds(2), Duration.ofDays(1), Duration.ofSeconds(2));
+
+        server.serve(FakeTsdrServer.PROBE, Behaviour.SERVER_ERROR);
+        TsdrCheck.Result down = check.run();
+        assertThat(down.ok()).isFalse();
+        assertThat(down.lines()).anyMatch(line -> line.startsWith("key accepted: unknown"));
+        assertThat(server.calls(FakeTsdrServer.PROBE)).as("one call each time").isEqualTo(2);
+        assertThat(rows("")).as("only the row of this test").hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tsdr_status_run", Integer.class)).isEqualTo(1);
     }
 
     @Test

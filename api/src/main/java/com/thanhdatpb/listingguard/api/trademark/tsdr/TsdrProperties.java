@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.trademark.tsdr;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -88,6 +89,15 @@ public record TsdrProperties(
             statusDateNames = clean("status-date-names", statusDateNames);
         }
 
+        /** The names by their setting, in the order an operator reads them. */
+        Map<String, List<String>> all() {
+            Map<String, List<String>> all = new LinkedHashMap<>();
+            all.put("status-code-names", statusCodeNames);
+            all.put("status-description-names", statusDescriptionNames);
+            all.put("status-date-names", statusDateNames);
+            return all;
+        }
+
         private static List<String> clean(String key, List<String> names) {
             List<String> cleaned = names.stream().map(n -> n.trim().toLowerCase(Locale.ROOT)).filter(n -> !n.isEmpty()).toList();
             if (cleaned.isEmpty()) {
@@ -159,10 +169,22 @@ public record TsdrProperties(
 
         /** The same address, key and pace, with the fewer tries and shorter waits of a check a person waits for. */
         Download within(Recheck recheck) {
-            return new Download(enabled, apiKey, apiKeyHeader, baseUrl, statusPath, allowedHosts, minInterval,
-                    Math.min(maxAttempts, recheck.callAttempts()), initialBackoff, shorter(maxBackoff, recheck.callTimeout()),
-                    shorter(connectTimeout, recheck.callTimeout()), shorter(readTimeout, recheck.callTimeout()), maxResponseSize,
-                    userAgent, probeSerial);
+            return tried(Math.min(maxAttempts, recheck.callAttempts()), recheck.callTimeout());
+        }
+
+        /** The same address, key and pace, with one try for each call. */
+        Download once() {
+            return tried(1, longer(maxBackoff, longer(connectTimeout, readTimeout)));
+        }
+
+        private Download tried(int attempts, Duration atMost) {
+            return new Download(enabled, apiKey, apiKeyHeader, baseUrl, statusPath, allowedHosts, minInterval, attempts,
+                    initialBackoff, shorter(maxBackoff, atMost), shorter(connectTimeout, atMost), shorter(readTimeout, atMost),
+                    maxResponseSize, userAgent, probeSerial);
+        }
+
+        private static Duration longer(Duration one, Duration other) {
+            return one.compareTo(other) >= 0 ? one : other;
         }
 
         private static Duration shorter(Duration one, Duration other) {

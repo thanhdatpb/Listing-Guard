@@ -69,8 +69,6 @@ public class TsdrStatusJob {
     private static final Pattern OFFLINE_NAME = Pattern.compile("(?i)(?:sn)?([0-9]{8})\\.(xml|json)");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 
-    private static final long LOCK_POLL_MILLIS = 500;
-
     private final TsdrProperties properties;
     private final TrademarkProperties trademark;
     private final TsdrStatusStore store;
@@ -111,30 +109,13 @@ public class TsdrStatusJob {
         Path input = mode == Mode.OFFLINE ? inputFolder(options.inputDir()) : null;
         ServedCatalog catalog = served.get();
 
-        Optional<TsdrStatusLock.Held> held = acquire();
+        Optional<TsdrStatusLock.Held> held = lock.acquire(properties.lockWait());
         if (held.isEmpty()) {
             return new Result(null, RunStatus.FAILED, "Another tsdr-status run or the on-demand worker holds the lock; this one "
                     + "did nothing.", List.of(), true, null);
         }
         try (var ignored = held.get()) {
             return mode == Mode.OFFLINE ? offline(input, catalog, options.dryRun()) : live(catalog, limit, options.dryRun());
-        }
-    }
-
-    /** The lock, waiting up to {@code lock-wait} for a short holder; empty when it is still held then. */
-    private Optional<TsdrStatusLock.Held> acquire() {
-        long deadline = System.nanoTime() + properties.lockWait().toNanos();
-        while (true) {
-            Optional<TsdrStatusLock.Held> held = lock.tryAcquire();
-            if (held.isPresent() || System.nanoTime() - deadline >= 0) {
-                return held;
-            }
-            try {
-                Thread.sleep(LOCK_POLL_MILLIS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return Optional.empty();
-            }
         }
     }
 
