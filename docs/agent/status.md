@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Design check (ADR-111, proposed)
+
+- "Kiểm thiết kế" (`/app/design-check`, `feature/design-check-screen`): V108 adds `workspace_design_check` and the project role `DESIGNER`, which sees only this screen and only its own checks. Off by default (`LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`). The open questions (who attaches, delete, export, quota) are at the end of [ADR-111](../adr/ADR-111-design-check-before-listing.md). The next migration is V109 and the next ADR 112.
+
 ## Context
 
 - **Rule Engine** (`rule-engine/`): deterministic rules (title length/characters/repeated special

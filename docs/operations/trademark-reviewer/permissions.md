@@ -18,6 +18,8 @@ khoản này.
 | Đổi cài đặt dự án | Không | Không | Không | Không | Được | Được |
 | Dự án ngoài nhiệm vụ hoặc tenant khác | Không | Không | Không | Không | Chỉ tenant hiện tại | Chỉ tenant hiện tại |
 
+Membership `DESIGNER` ([ADR-111](../../adr/ADR-111-design-check-before-listing.md)) không cấp thao tác nào trong bảng này: người thiết kế chỉ gửi và xem các lần kiểm thiết kế của mình ([Kiểm thiết kế](../../design-check.md)).
+
 Bảng mô tả Admin khi chỉ có vai trò hệ thống. Nếu tài khoản Admin được
 cấp thêm vai trò dự án, quyền của membership đó cũng được áp dụng. Mọi vai trò
 đều bị giới hạn bởi tenant của phiên console.

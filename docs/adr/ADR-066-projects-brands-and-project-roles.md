@@ -72,6 +72,8 @@ Một chỗ duy nhất quyết định: `ProjectAccess` (canView, canEdit, canRe
 | `CHANGE_OWNER` (người phụ trách, xoá listing, chuyển) | Y | N | Y | N | N | N |
 | `MANAGE_WATCHLIST` (watchlist của project) | Y | Y | Y | N | N | N |
 
+Vai trò `DESIGNER` ([ADR-111](ADR-111-design-check-before-listing.md)) là N ở mọi ô của bảng này: người thiết kế chỉ dùng màn hình "Kiểm thiết kế", qua hàm riêng `ProjectPermissions.designChecks`.
+
 Bảng này nằm trong `ProjectPermissionsTest` dưới dạng bảng (vai trò × thao tác, từng ô), cộng các ghi chú: REVIEWER không bao giờ sửa; ADMIN không là REVIEWER; `export.permission` chỉ đổi ô `EXPORT` của SELLER.
 **Project đang tắt chỉ đọc cho mọi người, OWNER cũng vậy** (mọi thao tác ghi: `EDIT`, `IMPORT`, `EXPORT`, `OPEN_GATE`, `CHANGE_OWNER`, `REVIEW` bị từ chối; quản lý thì vẫn được). Nhập thêm cần
 `listing-guard.workspace.import-roles` liệt kê vai trò của người đó (`OWNER` luôn được khi cờ bật, như `ADMIN`): với `import-roles` mặc định ở chế độ workspace (chỉ ADMIN), muốn SELLER và LEAD nhập file
