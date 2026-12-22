@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## USPTO status of the marks findings name (ADR-113)
+
+- The job `tsdr-status` also picks the marks of the current findings of listings that are not deleted and of design checks. Its report counts `listings`, `designs` and `checkFindings` in place of `matches`.
+- Off by default (`LISTING_GUARD_TSDR_RECHECK_ENABLED`): the button "Kiểm tra trạng thái USPTO" on a trademark finding, answered by a worker of the API. Additive migration V110. The internal app API gains three paths and `uspto` on a finding; `/api/v1` is unchanged. Nothing has talked to the real TSDR. [ADR-113](../adr/ADR-113-uspto-status-of-the-marks-findings-name.md)
+- Fixed: the trademark screen failed with an alert made from a catalog version (it read a column that V16 dropped).
+
 ## Sponsored Brands and Display bulksheets (ADR-102)
 
 - Off by default (`LISTING_GUARD_ADS_SB_ENABLED`, `LISTING_GUARD_ADS_SD_ENABLED`): each ad batch now has one ad product with its own template, aliases, labels, entity index and limits. Additive migration V99. The internal app API gains `product`; `/api/v1` is unchanged. Layouts are built from synthetic templates and are unverified. See [ads bulk files](../ads.md).

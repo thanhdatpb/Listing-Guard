@@ -168,8 +168,8 @@ thời gian và checksum. Giữ báo cáo thật ngoài Git. Ruleset scanner gi�
 A catalog version is immutable, so a mark that was live when its bulk file was written can be abandoned, cancelled or expired
 later without the catalog knowing. The one-shot job `tsdr-status` (profile and Compose service of that name, off unless you run
 it, never part of the API; [ADR-009, "TSDR status check"](adr/ADR-009-trademark-risk-scanner.md#tsdr-status-check-job-tsdr-status))
-asks the USPTO TSDR for the status of the marks of the **served** catalog that recent trademark findings still name, the most
-named first, stores each answer (serial number, status code and date, when it was checked, the result of the call) in the
+asks the USPTO TSDR for the status of the marks of the **served** catalog that findings still name (trademark checks of the last 30
+days, listings that are not deleted, design checks), the highest finding level first and then the most named, stores each answer (serial number, status code and date, when it was checked, the result of the call) in the
 append-only table `tsdr_status`, and writes a report to `catalogs/raw/tsdr/out/<UTC timestamp>/`: `report.json` and
 `dead-marks.csv`. **It only proposes.** A mark that is dead but still named is listed as `REMOVE_AT_NEXT_SYNC`; nothing is
 removed from a catalog, no version is activated and no finding changes. Leaving a mark out is your decision, carried out
@@ -199,6 +199,20 @@ docker compose --profile tsdr-status run --rm tsdr-status --max-marks=5
   it was checked to each trademark finding (`tsdrStatuses`, see the [integration guide](integration-guide.md#tsdrstatuses-the-last-uspto-status-of-the-source-records-optional-off-by-default)).
   Off, the answer is the same as before. On, it is read when the answer is built, never stored, and changes no level, cache
   identity or `analysisVersion`.
+
+### One finding at a time: "Kiểm tra trạng thái USPTO"
+
+Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md)): `TSDR_RECHECK_ENABLED=true` in the Compose files
+(`LISTING_GUARD_TSDR_RECHECK_ENABLED`). It needs `TSDR_DOWNLOAD_ENABLED=true` and the key; the API does not start without them.
+
+- A trademark finding with a USPTO serial number shows the last known status, its date and when it was checked, and a button to ask
+  again: on the trademark screen, among the findings of a listing and on a design check. Whoever sees the finding may ask.
+- A worker in the API asks the TSDR, under the lock and at the pace of the job, so the two never ask at the same time. An answer
+  newer than 24 hours is shown without a call. Each person has `TSDR_RECHECK_HOURLY_LIMIT` (20) requests an hour.
+- Only the serial number leaves the server. The status changes no level, gate, export, catalog or alert.
+- **Unverified, like the job:** nothing has talked to the real TSDR. Run the job with `--max-marks=5` and read its answers before you
+  turn the button on. The `api` container does not read `catalogs/raw/tsdr.override.yml`: a corrected key header or field name must
+  reach the API too (a Compose override file, or a new default in `application.yml`).
 
 
 ## Bật hiệu chỉnh trademark theo tier

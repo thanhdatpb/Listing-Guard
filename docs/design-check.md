@@ -58,6 +58,12 @@ store, and the AI sidecar to look. It works on the pictures of listings (tab "�
 - It blocks nothing: not ready, approval or export.
 - The thresholds are unverified; see [the sidecar's measuring tool](../ai-sidecar/README.md#the-object-search).
 
+## USPTO status of a mark
+
+Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md)): a trademark finding with a USPTO serial number shows the last known
+status and the button "Kiểm tra trạng thái USPTO". A designer may ask only on their own checks. The status never changes the level of the check. See
+[the catalog guide](trademark-catalog.md#one-finding-at-a-time-kiểm-tra-trạng-thái-uspto).
+
 ## Data and operations
 
 - Table `workspace_design_check` (V108); pictures in the asset store under `client/project/check`.
