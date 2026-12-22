@@ -179,7 +179,7 @@ docker compose --profile prod up -d --no-deps api      # sau khi sửa LISTING_G
 6. Thêm email vào policy Allow của Cloudflare Access và vào `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS`
    ([deploy-vps.md mục 8b](deploy-vps.md#8b-thêm-hoặc-xoá-tài-khoản)). Kiểm: `admin account list happyc`.
 7. **Catalog trademark:** [deploy-vps.md mục 9](deploy-vps.md#9-catalog-trademark) và, trước khi cho nhân viên dùng thật,
-   [chính sách từ thông thường (ADR-082)](deploy-vps.md#9a-danh-sách-từ-thông-thường-và-adr-082). Không có catalog thì
+   chính sách từ thông thường (ADR-082, lệnh `words` và `noise on` ở cùng mục). Không có catalog thì
    trademark check trả `503`.
 
 ## 6. Smoke check, backup, restore, rollback

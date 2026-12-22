@@ -69,6 +69,9 @@ dùng trên POD không có trong danh sách (ví dụ `sunset`, `meadow`, `lante
 
 ## Bật và tắt
 
+Trên VPS dùng Docker Compose: `scripts/vps/trademark-setup.sh words` rồi `noise on` làm các bước dưới đây
+([deploy-vps.md mục 9](deploy-vps.md#9-catalog-trademark)). Làm tay:
+
 ```bash
 # 1. trên máy có mạng: tải bản phát hành, dựng danh sách (không tải gì khi chạy script)
 curl -LO https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz

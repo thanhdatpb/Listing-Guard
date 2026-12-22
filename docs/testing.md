@@ -67,6 +67,15 @@ everything passes except the tests below, which **were not changed**. Run them i
 ./mvnw -B -pl core,rule-engine,rag-analyzer,trademark-scanner,variation-checks,personalization-screening,image-checker,workspace-sheets,client,mcp-server,contract-tools,hf-convert verify
 ```
 
+## Scripts of the server
+
+```bash
+bash scripts/vps/trademark-setup-test.sh     # also: measure-designs-test.sh, lg-update-test.sh, pilot-readiness-test.sh, trademark-readiness-test.sh
+```
+
+They use stand-ins for `docker` and `curl` and invented data, so they need neither Docker nor a network. They need Linux (`flock`, GNU tools); on Windows
+run them in a Linux container with the repository mounted read-only. CI runs all of them.
+
 ## Browser tests
 
 `WorkspaceBrowserIntegrationTest` and `WorkspaceEditorBrowserIntegrationTest` (and the other Console browser tests) start a server on a

@@ -350,69 +350,47 @@ hoặc `docker ps --filter name=admin-run` rồi `docker stop <tên>`.
 
 ## 9. Catalog trademark
 
-Không có catalog thì trademark check trả `503 trademark-not-configured`. Bản demo dùng catalog dựng từ Hugging Face theo
-[deploy-oracle.md mục 8b](deploy-oracle.md#8b-a-trademark-catalog-from-the-hugging-face-rebuild-convert-elsewhere-copy-import-activate)
-và [trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert). Với 8 GB thì convert ngay trên máy được
-(64 giây, RAM khả dụng thấp nhất 4,2 GB). Máy 4 GB thì convert ở máy khác.
+Không có catalog thì trademark check trả `503 trademark-not-configured`. Mọi việc của phần này nằm trong một script
+([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)). Dán từng dòng; bước đã xong thì được bỏ qua. Trước khi sửa `.env`, script nói sẽ
+làm gì và hỏi, chép `.env` ra chỗ khác, và đặt lại bản cũ nếu `/health` không đạt. Nó không in giá trị nào của `.env`.
 
 ```bash
-# tải 5 file của revision đã ghim vào catalogs/raw/hf/ (lệnh tải ở trademark-catalog.md), rồi:
+cd ~/listing-guard
+T=scripts/vps/trademark-setup.sh
+bash $T status                                     # đang bật gì, có gì trong database (chỉ đọc)
+bash $T words                                      # tải SCOWL, kiểm SHA-256, dựng và nạp danh sách từ thông thường
+bash $T catalog catalogs/raw/hf-uspto-2026-10.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
+bash $T catalog catalogs/raw/hf-uspto-2026-10.jsonl --pin    # dùng bản đó, nhớ bản cũ; về lại: bash $T catalog --back
+bash $T noise on                                   # giảm nhiễu, tên nổi tiếng, nhãn dài (cần words trước)
+bash $T pictures on                                # kho ảnh, AI sidecar, kiểm thiết kế, vật thể (từ 12 GB RAM)
+bash $T check                                      # kiểm mọi phần đang bật; có lỗi thì trả mã 1
+```
+
+**File catalog.** Dựng từ Hugging Face bằng `hf-convert`: lệnh tải 5 file nguồn ở [trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert), rồi
+
+```bash
 docker compose --profile prod --profile tools run --rm --build hf-convert --input=hf --output=hf-uspto-2026-10.jsonl \
   --distinctiveness=distinctiveness-2026-11
 ```
 
-**Manifest ngoài repo** (để checkout sạch, `lg-update.sh` mới chạy được): chép mục mà job in ra vào
-`~/lg-catalogs/manifest.yaml` (`catalogs:` rồi mục đó), sau đó mount đè lúc import:
+Script lấy tên nguồn, giấy phép và ngày từ báo cáo mà `hf-convert` ghi cạnh file. File từ nguồn khác thì ghi rõ
+`--source=`, `--url=`, `--license=` và `--source-date=`. Máy 8 GB convert được tại chỗ (64 giây); máy 4 GB thì convert ở máy khác.
+
+**Đo trên thiết kế thật**, ngay trên máy chủ, chỉ in tổng số, không lưu gì:
 
 ```bash
-docker compose --profile prod --profile tools run --rm \
-  -v "$HOME/lg-catalogs/manifest.yaml:/catalogs/manifest.yaml:ro" trademark-import --catalog=hf-uspto-2026-10
-# in: Trademark catalog version hf-uspto-2026-10-<digest> (IMPORTED); job có thể không tự thoát
+bash scripts/vps/measure-designs.sh ~/designs ~/designs-labels.csv     # file nhãn không bắt buộc: "tên file,FIX|WATCH|OK"
 ```
 
-Đặt `TRADEMARK_CATALOG_VERSION=hf-uspto-2026-10-<digest>` trong `.env`, rồi `docker compose --profile prod up -d --no-deps api`.
-`/api/v1/capabilities` phải báo `trademarkCatalog READY`.
+Cần biết trước khi bật:
 
 - **Giấy phép:** dataset card của `illeatmyhat/uspto-trademarks` ghi `license: other`, `license_name: us-government-work`
-  ("United States government work — public domain"). Đây là bản dựng lại của bên thứ ba, chưa ai kiểm chứng điều khoản thay bạn.
-- **Gần như mọi listing ra `HIGH`:** 20/20 khi đo, kể cả listing chỉ có từ thông thường như MUG, COSMIC hay số "16".
-  Đừng cho nhân viên dùng thật trước khi có chính sách từ thông thường; xem [trademark-noise-reduction.md](trademark-noise-reduction.md).
-- **Thời gian đo trên 8 GB:** trung bình 0,68 giây mỗi listing, p95 0,92 giây.
-
-### 9a. Danh sách từ thông thường và ADR-082
-
-Giảm nhiễu ([trademark-noise-reduction.md](trademark-noise-reduction.md)) cần bảng `common_english_words` đúng danh sách mà ruleset
-ghim (SCOWL 2020.12.07, 9.665 từ, SHA-256 `8068221a…01a6a`). Đọc file `.COPYRIGHT` của SCOWL trước khi nạp: giấy phép dễ dãi, nhưng phân
-phối lại phải kèm thông báo bản quyền.
-
-```bash
-mkdir -p ~/lg-words && cd ~/lg-words
-curl -LO https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz
-sha256sum scowl-2020.12.07.tar.gz          # so với SHA-256 ghi trong trademark-noise-reduction.md
-cd ~/listing-guard
-python3 -I scripts/build-common-words.py ~/lg-words/scowl-2020.12.07.tar.gz catalogs/raw/common-words
-sha256sum catalogs/raw/common-words/scowl-2020.12.07-s20-min5.txt
-```
-
-Nạp danh sách bằng lệnh quản trị. Lệnh đối chiếu SHA-256 với ruleset và chỉ ghi khi bảng còn trống.
-Chạy lại với cùng danh sách sẽ báo đã nạp.
-
-```bash
-docker compose --profile prod --profile admin run --rm \
-  -v "$PWD/catalogs/raw/common-words:/words:ro" \
-  admin catalog common-words /words/scowl-2020.12.07-s20-min5.txt
-```
-
-**Bật ADR-082:** thêm `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true` vào `.env`, `docker compose --profile prod up -d --no-deps api`.
-API kiểm SHA của danh sách lúc khởi động (sai thì không lên, xem log); lên được thì trademark check dùng ruleset `trademark-risk-2026-12f`.
-Gỡ: đặt cờ `false` rồi tạo lại API.
-
-Tác dụng đo được trên 20 listing (catalog HF):
-
-- Hạ xuống INFO theo Nice class **chỉ áp dụng cho listing trong kho** (workspace). Trên `/api/v1` không đổi gì nếu request không có `product_type`.
-- Có `product_type` ở cấp request: chỉ thêm việc hạ từ thông thường MEDIUM → LOW (33 phát hiện); số HIGH và số listing đỏ không đổi.
-  Phần giảm lớn của HIGH (176 → 91) đến từ chính `product_type` (ADR-009), không cần cờ.
-- Vẫn đỏ: thương hiệu thật, từ dưới 5 chữ cái (không có trong danh sách), nhãn cùng Nice class với sản phẩm.
+  ("United States government work — public domain"). Đây là bản dựng lại của bên thứ ba, chưa ai kiểm chứng điều khoản thay bạn. Đọc file `Copyright` của
+  SCOWL trước khi nạp: phân phối lại phải kèm thông báo bản quyền.
+- **Không giảm nhiễu thì gần như mọi listing ra `HIGH`** (20/20 khi đo với catalog HF). Những gì giảm nhiễu làm và không làm:
+  [trademark-noise-reduction.md](trademark-noise-reduction.md).
+- **Thời gian đo trên 8 GB, ruleset cũ:** trung bình 0,68 giây mỗi listing, p95 0,92 giây. Bản `12f` tra thêm cụm dài; chưa đo trên máy chủ.
+- **Ảnh:** thiết kế và kết quả đo là của riêng bạn, đừng commit. Độ đúng trên thiết kế thật chưa ai biết; `measure-designs.sh` là để đo nó.
 
 ## 10. Backup, restore và cập nhật
 
@@ -433,7 +411,11 @@ Tác dụng đo được trên 20 listing (catalog HF):
   - đổi commit và `LISTING_GUARD_VERSION`, rồi `up -d`;
   - chờ `/health` tối đa 180 giây; không đạt thì **tự quay về bản trước**;
   - sau `/health` chạy `scripts/vps/smoke-check.sh` (OPS-1); smoke check hỏng thì **tự quay về bản trước**
-    như khi `/health` hỏng. Chạy riêng smoke check trên bản đang chạy: `~/lg-update.sh smoke`.
+    như khi `/health` hỏng. Chạy riêng smoke check trên bản đang chạy: `~/lg-update.sh smoke`;
+  - khi `.env` bật AI sidecar: dựng sidecar ở cùng commit rồi chạy nó. Sidecar lỗi thì chỉ được báo, API ở lại bản mới
+    ([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)).
+
+  `~/lg-update.sh` là bản chép: sau khi script trong repo đổi, cài lại bằng `install -m 700 scripts/vps/lg-update.sh ~/lg-update.sh`.
 
   Khi `rollback`, nếu DB đã chạy migration mới hơn bản đích, script cảnh báo, liệt kê các migration đó và hỏi có restore
   backup phù hợp trong `update/` không. Restore xoá sạch schema `public` rồi `pg_restore`, để không sót bảng của migration mới.
