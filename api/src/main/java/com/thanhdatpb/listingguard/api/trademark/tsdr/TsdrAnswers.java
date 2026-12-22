@@ -1,0 +1,76 @@
+package com.thanhdatpb.listingguard.api.trademark.tsdr;
+
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Row;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Source;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.StatusClass;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
+import com.thanhdatpb.listingguard.trademark.catalog.uspto.UsptoStatusMap;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HexFormat;
+
+/**
+ * The row a TSDR reply is stored as (ADR-009, "TSDR status check"), for the job and for the worker of the on-demand check
+ * (ADR-113): the same parser, and a status class that comes from the status map and nothing else.
+ */
+final class TsdrAnswers {
+
+    private final TsdrStatusParser parser;
+    private final UsptoStatusMap statusMap;
+    private final Clock clock;
+
+    TsdrAnswers(TsdrProperties.Fields fields, UsptoStatusMap statusMap, Clock clock) {
+        this.parser = new TsdrStatusParser(fields);
+        this.statusMap = statusMap;
+        this.clock = clock;
+    }
+
+    /** The row of one call: the status of a document, or what went wrong. */
+    Row row(String serial, TsdrClient.Reply reply) {
+        if (reply instanceof TsdrClient.Body body) {
+            return read(serial, Source.API, body.bytes(), 200, body.attempts());
+        }
+        TsdrClient.Failure failure = (TsdrClient.Failure) reply;
+        return new Row(serial, Source.API, failure.result(), failure.httpStatus(), failure.attempts(), null, null, null, null, null,
+                null, clock.instant(), failure.message());
+    }
+
+    /** A document, parsed: {@code OK} with its status, or {@code UNPARSEABLE}; only its SHA-256 is kept of it. */
+    Row read(String serial, Source source, byte[] bytes, Integer httpStatus, Integer attempts) {
+        String sha = sha256(bytes);
+        Instant at = clock.instant();
+        try {
+            TsdrStatusParser.Parsed parsed = parser.parse(bytes);
+            return new Row(serial, source, CallResult.OK, httpStatus, attempts, parsed.code(), parsed.description(), parsed.date(),
+                    classify(parsed.code()), statusMap.version(), sha, at, null);
+        } catch (TsdrStatusParser.Unparseable e) {
+            return new Row(serial, source, CallResult.UNPARSEABLE, httpStatus, attempts, null, null, null, null, null, sha, at,
+                    e.getMessage());
+        }
+    }
+
+    String statusMapVersion() {
+        return statusMap.version();
+    }
+
+    /** The class of a status code, from the status map and nothing else; a code the map does not settle is UNKNOWN. */
+    StatusClass classify(String code) {
+        String normalized = code.matches("[0-9]{1,2}") ? "0".repeat(3 - code.length()) + code : code;
+        if (statusMap.outcome(normalized) instanceof UsptoStatusMap.Mapped mapped) {
+            MarkStatus status = mapped.status();
+            return status == MarkStatus.REGISTERED || status == MarkStatus.PENDING ? StatusClass.LIVE : StatusClass.DEAD;
+        }
+        return StatusClass.UNKNOWN;
+    }
+
+    static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

@@ -1097,12 +1097,24 @@ with other catalog settings than the API's picks from another catalog, so compos
 asked about only if it holds a source id `uspto:<8 digits>` (a catalog entry holds the ids of every record merged into it).
 Order:
 
-1. **Marks that recent findings named, the most named first.** It counts, per source id, the findings of trademark checks that
-   are still retained (`expires_at` after now) and were made within `match-window` (30 days; a result is kept 30 days, so a
-   longer window changes nothing). **It reads only `trademark_check_finding.source_ids` and `trademark_check.created_at` and
-   `expires_at`** (no other column is named in the query: not the snippet, the field, the matched text, the input hash, the
-   check id or the client), across all clients and without a client id: a count of findings, not of listings or of clients.
-2. **Then, up to `unmatched-per-run` (0 by default), marks of the catalog no recent finding named**, in catalog order, so a
+1. **Marks that findings name**, each serial number once. Since ADR-113 they come from three places:
+   - the findings of trademark checks that are still retained (`expires_at` after now) and were made within `match-window`
+     (30 days; a result is kept 30 days, so a longer window changes nothing);
+   - the current findings of listings that are not deleted (`workspace_listing_finding.serial`), with no time limit;
+   - the findings of design checks (`workspace_design_check.findings`), with no time limit.
+
+   First the highest level of the listing and design-check findings that name the mark (for a mark only trademark checks name,
+   the highest risk of those), then the number of listings and design checks that name it, then the number of findings of
+   trademark checks, then the newest of those checks. A listing's audit stores the scan of its title, bullets and the like as a
+   trademark check, so such a mark is counted by both; when the listing is deleted that check keeps naming the mark until it
+   expires, while the text typed for a design or read on a picture stops at once (it is not stored as a trademark check).
+   **It reads only what it needs to count**: the source ids or serial number, the level (or risk), the ids it counts (a listing,
+   a design check), a trademark check's `created_at` and `expires_at`, and a listing's `deleted_at`. No other column is named in
+   the query (not the snippet, the field, the matched text, the message, the SKU, the title, the file name, the input hash or the
+   client), and it reads across all clients without a client id. **What it prints and writes is counts only**: the notes of the
+   run, the dry run and the report hold the number of listings, design checks and check findings of each mark, never listing
+   text, a SKU or a client.
+2. **Then, up to `unmatched-per-run` (0 by default), marks of the catalog that nothing names**, in catalog order, so a
    later run reaches different ones.
 3. At most `max-marks-per-run` (100) in total; `--max-marks` can lower it for one run, never raise it.
 4. **Not marks asked about recently** (below).
@@ -1169,13 +1181,14 @@ not when the document was saved. The folder may not be the report folder or `cat
 
 ### The report
 
-`catalogs/raw/tsdr/out/<UTC timestamp>/report.json` and `dead-marks.csv` (the newest 12 are kept). Over **all marks recent
-findings named** (not only this run's), with their last `OK` status:
+`catalogs/raw/tsdr/out/<UTC timestamp>/report.json` and `dead-marks.csv` (the newest 12 are kept). Over **all marks that
+findings name** (the three places above, not only this run's), with their last `OK` status:
 
 - `proposedExclusions`: the last `OK` status is `DEAD`. Each has the source id, the mark, the catalog's own status, the number
-  of findings, the USPTO's code, description and date, when it was checked, `proposal: REMOVE_AT_NEXT_SYNC` and a Vietnamese
-  note that nothing was removed and that a person must look first. `dead-marks.csv` is the same list (a cell that starts like a
-  formula is defused).
+  of listings, of design checks and of trademark-check findings (`listings`, `designs`, `checkFindings`; before ADR-113 one
+  `matches` count), the USPTO's code, description and date, when it was checked, `proposal: REMOVE_AT_NEXT_SYNC` and a
+  Vietnamese note that nothing was removed and that a person must look first. `dead-marks.csv` is the same list (a cell that
+  starts like a formula is defused).
 - `unknownStatus` (a code the map does not settle), `notFound` (the TSDR does not know the serial number), and counts: live, dead,
   unknown, not found, last try failed, never checked.
 - the run's counts, the settings, and an `unverified` list.
@@ -1230,7 +1243,8 @@ all** (`@JsonInclude(NON_NULL)` on a member that is `null`), so the answer is wh
   status map gives wrong classes (visible in the report's `unverified` list).
 - A mark is asked about by serial number only; a TSDR answer says nothing about marks that are not in the catalog.
 - `tsdr_status` grows with the marks asked about and has no retention yet.
-- Counts of findings across all clients decide the order only; a client's data is never read or shown.
+- Counts across all clients decide the order only: of a client's findings only the serial number, the level and the ids that
+  are counted are read, and nothing of a client is printed or written.
 
 **Questions for the maintainer.** (1) Should a `DEAD` status ever lower a finding's level (a new ruleset version), or stay
 information as here? (2) Should the sync read an exclusion list (or the latest `DEAD` rows) and leave those marks out, and who

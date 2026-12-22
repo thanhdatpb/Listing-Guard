@@ -17,10 +17,11 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * The report of the {@code tsdr-status} job (ADR-009, "TSDR status check"): which marks that recent findings named are dead
- * in the TSDR, and which marks it proposes to leave out of the catalog at the next sync. It only proposes: nothing here edits a
+ * The report of the {@code tsdr-status} job (ADR-009, "TSDR status check"): which marks that findings name are dead in the
+ * TSDR, and which marks it proposes to leave out of the catalog at the next sync. It only proposes: nothing here edits a
  * catalog, activates a version or changes a finding. It holds marks of the public catalog, serial numbers, USPTO statuses and
- * counts; never listing text, a client, a check id or an input hash.
+ * counts (listings, design checks, findings of trademark checks); never listing text, a SKU, a file name, a client, a check id
+ * or an input hash.
  */
 final class TsdrStatusReport {
 
@@ -100,7 +101,9 @@ final class TsdrStatusReport {
         out.put("serialNumber", m.serial());
         out.put("mark", m.display());
         out.put("catalogStatus", m.catalogStatus());
-        out.put("matches", m.matches());
+        out.put("listings", m.listings());
+        out.put("designs", m.designs());
+        out.put("checkFindings", m.checkFindings());
         if (m.latestOk() != null) {
             out.put("statusCode", m.latestOk().statusCode());
             out.put("statusDescription", m.latestOk().statusDescription());
@@ -113,8 +116,9 @@ final class TsdrStatusReport {
         }
         if (proposal) {
             out.put("proposal", PROPOSAL);
-            out.put("note", "Nhãn này vẫn được khớp trong các kết quả gần đây nhưng TSDR báo đã hết hiệu lực. "
-                    + "Đề xuất loại khỏi catalog ở lần sync sau; chưa loại gì cả. Xem lại bằng tay trước khi quyết định.");
+            out.put("note", "Nhãn này vẫn được khớp trong kết quả của tin đăng, thiết kế hoặc lượt kiểm gần đây nhưng TSDR báo "
+                    + "đã hết hiệu lực. Đề xuất loại khỏi catalog ở lần sync sau; chưa loại gì cả. Xem lại bằng tay trước khi "
+                    + "quyết định.");
         }
         return out;
     }
@@ -131,10 +135,11 @@ final class TsdrStatusReport {
 
     private static String csv(List<MarkReport> dead) {
         StringBuilder out = new StringBuilder(
-                "serial_number,mark,catalog_status,matches,tsdr_status_code,tsdr_status_description,tsdr_status_date,"
-                        + "tsdr_checked_at,proposal\r\n");
+                "serial_number,mark,catalog_status,listings,designs,check_findings,tsdr_status_code,tsdr_status_description,"
+                        + "tsdr_status_date,tsdr_checked_at,proposal\r\n");
         for (MarkReport m : dead) {
-            List<String> cells = new ArrayList<>(List.of(m.serial(), m.display(), m.catalogStatus(), String.valueOf(m.matches()),
+            List<String> cells = new ArrayList<>(List.of(m.serial(), m.display(), m.catalogStatus(), String.valueOf(m.listings()),
+                    String.valueOf(m.designs()), String.valueOf(m.checkFindings()),
                     m.latestOk().statusCode(), nullToEmpty(m.latestOk().statusDescription()),
                     m.latestOk().statusDate() == null ? "" : m.latestOk().statusDate().toString(),
                     m.latestOk().checkedAt().toString(), PROPOSAL));

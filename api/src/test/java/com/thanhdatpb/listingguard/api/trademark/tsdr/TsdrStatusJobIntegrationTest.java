@@ -441,6 +441,31 @@ class TsdrStatusJobIntegrationTest {
     }
 
     @Test
+    void aRunWaitsForAShortHolderOfTheLockSuchAsTheOnDemandWorker() throws Exception {
+        mark("90000053", "Mimosa");
+        named("90000053", 1);
+        server.serve("90000053", Behaviour.OK);
+        TsdrStatusLock.Held held = lock.tryAcquire().orElseThrow();
+        Thread release = new Thread(() -> {
+            try {
+                Thread.sleep(700);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            held.close();
+        });
+        release.start();
+        try {
+            Result result = live(Map.of("lock-wait", "30s"));
+            assertThat(result.status()).isEqualTo(RunStatus.DONE);
+            assertThat(server.calls("90000053")).isEqualTo(1);
+        } finally {
+            release.join();
+            held.close();
+        }
+    }
+
+    @Test
     void offlineFilesAreReadOnceAndNothingIsAskedOverTheNetwork() throws Exception {
         mark("90000061", "Mike");
         named("90000061", 3);

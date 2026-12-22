@@ -1,23 +1,26 @@
 package com.thanhdatpb.listingguard.api.trademark.tsdr;
 
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
  * The state of the TSDR status check in the database (ADR-009, "TSDR status check", V34): which marks to ask about, what the
- * USPTO answered, and the report's view of both. It reads the findings of recent trademark checks only for the source ids they
- * name and for when they were made, never their text, field, snippet, input hash or check id. It writes nothing but its own two
- * tables; the catalog tables are only read.
+ * USPTO answered, and the report's view of both. To choose marks it reads findings only for the serial number or source ids they
+ * name, their level and the ids it counts (ADR-113): the findings of recent trademark checks, the current findings of listings
+ * that are not deleted, and the findings of design checks. It never reads their text, field, snippet, SKU, file name, input hash
+ * or client. It writes nothing but its own two tables; the catalog tables are only read.
  */
 @Component
 public class TsdrStatusStore {
@@ -33,8 +36,11 @@ public class TsdrStatusStore {
 
     public enum StatusClass { LIVE, DEAD, UNKNOWN }
 
-    /** A mark to ask about. {@code matches} is the number of recent findings that named it (0 for an unmatched pick). */
-    public record Candidate(String sourceId, String serial, String display, long matches) {
+    /**
+     * A mark to ask about, and what names it: listings that are not deleted, design checks, and findings of recent trademark
+     * checks. All three are 0 for an unmatched pick.
+     */
+    public record Candidate(String sourceId, String serial, String display, long listings, long designs, long checkFindings) {
     }
 
     /** One answer (or failure) to store. */
@@ -48,9 +54,9 @@ public class TsdrStatusStore {
                          StatusClass statusClass, Instant checkedAt) {
     }
 
-    /** A mark that recent findings named, with what is known about it. */
-    public record MarkReport(String sourceId, String serial, String display, String catalogStatus, long matches,
-                             Latest latestOk, CallResult lastResult, Instant lastCheckedAt) {
+    /** A mark that findings name, with what is known about it. */
+    public record MarkReport(String sourceId, String serial, String display, String catalogStatus, long listings, long designs,
+                             long checkFindings, Latest latestOk, CallResult lastResult, Instant lastCheckedAt) {
     }
 
     static final int MAX_ERROR_CHARS = 500;
@@ -58,24 +64,55 @@ public class TsdrStatusStore {
     static final int MAX_DESCRIPTION_CHARS = 300;
 
     private static final String SERIAL_SOURCE_ID = "^uspto:[0-9]{8}$";
+    private static final String SERIAL = "^[0-9]{8}$";
 
-    /** The findings of checks that are still retained and recent, grouped by the source id of the mark they name. */
+    /** The weight of a finding's level ({@link AuditTypes.Level}): 3 for what needs fixing first, 1 for information. */
+    private static final String WEIGHT_OF_LEVEL = Stream.of(AuditTypes.Level.values())
+            .map(level -> " WHEN '" + level.code() + "' THEN " + level.weight())
+            .collect(Collectors.joining("", "CASE %s", " ELSE 1 END"));
+
+    /**
+     * Every finding that names a USPTO serial number, grouped by the source id of the mark: the findings of trademark checks that
+     * are still retained and recent, the current findings of listings that are not deleted, and the findings of design checks
+     * (the last two with no time limit: they are what a person sees today). The weight is the highest level a person sees on a
+     * listing or a design; a mark that only trademark checks name has the highest risk of those (the audit of a listing stores
+     * its own check with the scanner's risk, whatever level the project gave the finding).
+     */
     private static final String MATCHED = """
-            WITH matched AS (
-                SELECT sid AS source_id, count(*) AS matches, max(c.created_at) AS last_match
+            WITH named AS (
+                SELECT sid AS source_id, CASE f.risk WHEN 'HIGH' THEN 3 WHEN 'MEDIUM' THEN 2 ELSE 1 END AS weight,
+                       NULL::uuid AS listing_id, NULL::uuid AS design_id, c.created_at AS seen_at
                 FROM trademark_check_finding f
                 JOIN trademark_check c ON c.id = f.check_id
                 CROSS JOIN LATERAL unnest(f.source_ids) AS sid
-                WHERE c.expires_at > ? AND c.created_at >= ? AND sid ~ '%s'
-                GROUP BY sid)
-            """.formatted(SERIAL_SOURCE_ID);
+                WHERE c.expires_at > ? AND c.created_at >= ? AND sid ~ '%1$s'
+                UNION ALL
+                SELECT 'uspto:' || lf.serial, %3$s, lf.listing_id, NULL, NULL
+                FROM workspace_listing_finding lf
+                JOIN workspace_listing l ON l.id = lf.listing_id AND l.client_id = lf.client_id
+                WHERE l.deleted_at IS NULL AND lf.serial ~ '%2$s'
+                UNION ALL
+                SELECT 'uspto:' || (x.finding ->> 'serial'), %4$s, NULL, d.id, NULL
+                FROM workspace_design_check d
+                CROSS JOIN LATERAL jsonb_array_elements(d.findings) AS x(finding)
+                WHERE x.finding ->> 'serial' ~ '%2$s'),
+            matched AS (
+                SELECT source_id,
+                       COALESCE(max(weight) FILTER (WHERE listing_id IS NOT NULL OR design_id IS NOT NULL), max(weight)) AS weight,
+                       count(DISTINCT listing_id) AS listings, count(DISTINCT design_id) AS designs,
+                       count(*) FILTER (WHERE listing_id IS NULL AND design_id IS NULL) AS check_findings,
+                       max(seen_at) AS last_seen
+                FROM named
+                GROUP BY source_id)
+            """.formatted(SERIAL_SOURCE_ID, SERIAL, WEIGHT_OF_LEVEL.formatted("lf.level"),
+            WEIGHT_OF_LEVEL.formatted("x.finding ->> 'level'"));
 
     /**
      * The marks of the served catalog by each source id they hold (an entry holds the ids of every record merged into it). One
      * pass over the version, joined to the small set of named ids, rather than one scan for each id.
      */
     private static final String ENTRY_OF_SERVED_CATALOG = """
-            JOIN (SELECT sid AS source_id, x.display, x.status
+            JOIN (SELECT sid AS source_id, x.id, x.display, x.status
                   FROM trademark_entry x CROSS JOIN LATERAL unnest(x.source_ids) AS sid
                   WHERE x.catalog_version_id = ?) e ON e.source_id = m.source_id
             """;
@@ -112,20 +149,24 @@ public class TsdrStatusStore {
     // --- choosing marks ---
 
     /**
-     * Marks of the served catalog that recent findings named, the most named first, that were not asked about within the
-     * intervals. Never reads what a client typed.
+     * Marks of the served catalog that findings name, each once, not asked about within the intervals: the highest level of a
+     * finding first, then the number of listings and design checks that name the mark. Never reads what a client typed.
      */
     public List<Candidate> selectMatched(long catalogVersionId, Instant now, Instant matchedFrom, Instant answeredCutoff,
                                          Instant failedCutoff, int limit) {
+        // a source id two entries of the catalog hold is one mark to ask about: the limit counts serial numbers
         String sql = MATCHED + """
-                SELECT m.source_id, e.display, m.matches
-                FROM matched m
+                SELECT source_id, display, listings, designs, check_findings
+                FROM (SELECT DISTINCT ON (m.source_id) m.*, e.display
+                      FROM matched m
                 """ + ENTRY_OF_SERVED_CATALOG + """
-                WHERE\s""" + NOT_RECENTLY_CHECKED.formatted("m.source_id") + """
-                ORDER BY m.matches DESC, m.last_match DESC, m.source_id
+                      WHERE\s""" + NOT_RECENTLY_CHECKED.formatted("m.source_id") + """
+                      ORDER BY m.source_id, e.id) picked
+                ORDER BY weight DESC, listings + designs DESC, check_findings DESC, last_seen DESC NULLS LAST, source_id
                 LIMIT ?
                 """;
-        return jdbc.query(sql, (rs, i) -> candidate(rs.getString("source_id"), rs.getString("display"), rs.getLong("matches")),
+        return jdbc.query(sql, (rs, i) -> candidate(rs.getString("source_id"), rs.getString("display"), rs.getLong("listings"),
+                        rs.getLong("designs"), rs.getLong("check_findings")),
                 Timestamp.from(now), Timestamp.from(matchedFrom), catalogVersionId, Timestamp.from(answeredCutoff),
                 Timestamp.from(failedCutoff), limit);
     }
@@ -141,12 +182,12 @@ public class TsdrStatusStore {
                 ORDER BY e.id, e.sid
                 LIMIT ?
                 """;
-        return jdbc.query(sql, (rs, i) -> candidate(rs.getString("source_id"), rs.getString("display"), 0),
+        return jdbc.query(sql, (rs, i) -> candidate(rs.getString("source_id"), rs.getString("display"), 0, 0, 0),
                 catalogVersionId, Timestamp.from(answeredCutoff), Timestamp.from(failedCutoff), limit);
     }
 
-    private static Candidate candidate(String sourceId, String display, long matches) {
-        return new Candidate(sourceId, sourceId.substring("uspto:".length()), display, matches);
+    private static Candidate candidate(String sourceId, String display, long listings, long designs, long checkFindings) {
+        return new Candidate(sourceId, sourceId.substring("uspto:".length()), display, listings, designs, checkFindings);
     }
 
     // --- answers ---
@@ -196,10 +237,10 @@ public class TsdrStatusStore {
         return latest;
     }
 
-    /** Every mark of the served catalog that recent findings named, with its last OK status and its last try. */
+    /** Every mark of the served catalog that findings name, with its last OK status and its last try. */
     public List<MarkReport> matchedMarks(long catalogVersionId, Instant now, Instant matchedFrom) {
         String sql = MATCHED + """
-                SELECT m.source_id, e.display, e.status AS catalog_status, m.matches,
+                SELECT m.source_id, e.display, e.status AS catalog_status, m.listings, m.designs, m.check_findings,
                        ok.serial_number AS ok_serial, ok.status_code, ok.status_description, ok.status_date, ok.status_class,
                        ok.checked_at AS ok_checked_at, last.call_result AS last_result, last.checked_at AS last_checked_at
                 FROM matched m
@@ -209,7 +250,7 @@ public class TsdrStatusStore {
                 LEFT JOIN LATERAL (SELECT call_result, checked_at FROM tsdr_status t
                                    WHERE t.serial_number = substr(m.source_id, 7)
                                    ORDER BY t.checked_at DESC, t.id DESC LIMIT 1) last ON true
-                ORDER BY m.matches DESC, m.source_id
+                ORDER BY m.weight DESC, m.listings + m.designs DESC, m.check_findings DESC, m.source_id
                 """;
         Map<String, MarkReport> marks = new LinkedHashMap<>();
         jdbc.query(sql, (ResultSet rs) -> {
@@ -218,8 +259,8 @@ public class TsdrStatusStore {
                     rs.getString("status_code"), rs.getString("status_description"), date(rs.getDate("status_date")),
                     StatusClass.valueOf(rs.getString("status_class")), rs.getTimestamp("ok_checked_at").toInstant());
             marks.putIfAbsent(sourceId, new MarkReport(sourceId, sourceId.substring("uspto:".length()), rs.getString("display"),
-                    rs.getString("catalog_status"), rs.getLong("matches"), ok, rs.getString("last_result") == null ? null
-                    : CallResult.valueOf(rs.getString("last_result")),
+                    rs.getString("catalog_status"), rs.getLong("listings"), rs.getLong("designs"), rs.getLong("check_findings"), ok,
+                    rs.getString("last_result") == null ? null : CallResult.valueOf(rs.getString("last_result")),
                     rs.getTimestamp("last_checked_at") == null ? null : rs.getTimestamp("last_checked_at").toInstant()));
         }, Timestamp.from(now), Timestamp.from(matchedFrom), catalogVersionId);
         return List.copyOf(marks.values());

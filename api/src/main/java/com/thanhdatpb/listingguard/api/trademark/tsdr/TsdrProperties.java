@@ -29,6 +29,8 @@ import org.springframework.util.unit.DataSize;
  * @param errorRetryInterval     a mark whose last try failed is not tried again within this time
  * @param maxConsecutiveFailures the run stops after this many marks in a row that failed
  * @param keepReports            how many report folders are kept
+ * @param lockWait               how long a run of the job waits for the lock: the worker of the on-demand check holds it for a
+ *                               few seconds at a time
  */
 @ConfigurationProperties(prefix = "listing-guard.trademark.tsdr")
 public record TsdrProperties(
@@ -40,11 +42,15 @@ public record TsdrProperties(
         @DefaultValue("1d") Duration errorRetryInterval,
         @DefaultValue("5") int maxConsecutiveFailures,
         @DefaultValue("12") int keepReports,
+        @DefaultValue("2m") Duration lockWait,
         @DefaultValue Fields fields,
         @DefaultValue Download download,
         @DefaultValue FindingStatus findingStatus) {
 
     public TsdrProperties {
+        if (lockWait.isNegative()) {
+            throw new IllegalArgumentException("listing-guard.trademark.tsdr.lock-wait must not be negative.");
+        }
         if (dir == null || dir.isBlank()) {
             throw new IllegalArgumentException("listing-guard.trademark.tsdr.dir must name a folder.");
         }

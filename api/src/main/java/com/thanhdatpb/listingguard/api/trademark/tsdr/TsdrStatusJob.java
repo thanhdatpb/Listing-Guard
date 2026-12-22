@@ -7,24 +7,20 @@ import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Mode;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Row;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.RunStatus;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Source;
-import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.StatusClass;
-import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.catalog.uspto.UsptoStatusMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,16 +30,18 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The {@code tsdr-status} job (ADR-009, "TSDR status check"): asks the USPTO TSDR for the status of marks of the served catalog
- * and reports the ones that recent findings still name although they are dead. It never edits a catalog, never activates a
- * version and never changes a finding: the report only proposes leaving a mark out at the next sync.
+ * and reports the ones that findings still name although they are dead. It never edits a catalog, never activates a version and
+ * never changes a finding: the report only proposes leaving a mark out at the next sync.
  *
  * <ul>
- *   <li><b>Live run</b>: picks marks of the served catalog (a source id {@code uspto:<8 digits>}), the most named by recent
- *       findings first (it reads the source ids and the dates of retained checks, never their text), skips those asked about
- *       within the configured intervals, and asks the TSDR for at most {@code max-marks-per-run} of them, slowly.</li>
+ *   <li><b>Live run</b>: picks marks of the served catalog (a source id {@code uspto:<8 digits>}) that listing findings, design
+ *       checks or recent trademark checks name (ADR-113), the highest finding level first and then the most listings and designs
+ *       (it reads serial numbers, levels and what it counts, never text), skips those asked about within the configured
+ *       intervals, and asks the TSDR for at most {@code max-marks-per-run} of them, slowly.</li>
  *   <li><b>Offline run</b> ({@code --input-dir}): reads TSDR documents the operator saved by hand (JSON or XML, named
  *       {@code <serial>.xml}, {@code sn<serial>.json}, ...) and stores their status. No network, no key.</li>
- *   <li>One run at a time (an advisory lock), so two runs never ask about the same mark.</li>
+ *   <li>One run at a time (an advisory lock), so two runs never ask about the same mark; the worker of the on-demand check
+ *       (ADR-113) takes the same lock for a few seconds at a time, so a run waits up to {@code lock-wait} for it.</li>
  * </ul>
  */
 public class TsdrStatusJob {
@@ -70,15 +68,16 @@ public class TsdrStatusJob {
     private static final Pattern OFFLINE_NAME = Pattern.compile("(?i)(?:sn)?([0-9]{8})\\.(xml|json)");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 
+    private static final long LOCK_POLL_MILLIS = 500;
+
     private final TsdrProperties properties;
     private final TrademarkProperties trademark;
-    private final UsptoStatusMap statusMap;
     private final TsdrStatusStore store;
     private final TsdrStatusLock lock;
     private final Supplier<ServedCatalog> served;
     private final TsdrClient client;
     private final Clock clock;
-    private final TsdrStatusParser parser;
+    private final TsdrAnswers answers;
 
     /** @param client null when no call may be made (an offline run, a dry run, or the calls are off) */
     public TsdrStatusJob(TsdrProperties properties, TrademarkProperties trademark, UsptoStatusMap statusMap,
@@ -86,13 +85,12 @@ public class TsdrStatusJob {
                          Clock clock) {
         this.properties = properties;
         this.trademark = trademark;
-        this.statusMap = statusMap;
         this.store = store;
         this.lock = lock;
         this.served = served;
         this.client = client;
         this.clock = clock;
-        this.parser = new TsdrStatusParser(properties.fields());
+        this.answers = new TsdrAnswers(properties.fields(), statusMap, clock);
     }
 
     public Result run(Options options) throws IOException {
@@ -112,13 +110,30 @@ public class TsdrStatusJob {
         Path input = mode == Mode.OFFLINE ? inputFolder(options.inputDir()) : null;
         ServedCatalog catalog = served.get();
 
-        var held = lock.tryAcquire();
+        Optional<TsdrStatusLock.Held> held = acquire();
         if (held.isEmpty()) {
-            return new Result(null, RunStatus.FAILED, "Another tsdr-status run holds the lock; this one did nothing.",
-                    List.of(), true, null);
+            return new Result(null, RunStatus.FAILED, "Another tsdr-status run or the on-demand worker holds the lock; this one "
+                    + "did nothing.", List.of(), true, null);
         }
         try (var ignored = held.get()) {
             return mode == Mode.OFFLINE ? offline(input, catalog, options.dryRun()) : live(catalog, limit, options.dryRun());
+        }
+    }
+
+    /** The lock, waiting up to {@code lock-wait} for a short holder; empty when it is still held then. */
+    private Optional<TsdrStatusLock.Held> acquire() {
+        long deadline = System.nanoTime() + properties.lockWait().toNanos();
+        while (true) {
+            Optional<TsdrStatusLock.Held> held = lock.tryAcquire();
+            if (held.isPresent() || System.nanoTime() - deadline >= 0) {
+                return held;
+            }
+            try {
+                Thread.sleep(LOCK_POLL_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            }
         }
     }
 
@@ -147,10 +162,11 @@ public class TsdrStatusJob {
         List<Candidate> selected = List.copyOf(picked.values());
         List<String> notes = new ArrayList<>();
         notes.add("Catalog " + catalog.version() + ": " + selected.size() + " mark(s) to ask about (" + matched
-                + " named by findings of the last " + properties.matchWindow() + ", " + (selected.size() - matched)
-                + " not), limit " + limit + ".");
+                + " named by listing findings, design checks or trademark checks of the last " + properties.matchWindow() + ", "
+                + (selected.size() - matched) + " not), limit " + limit + ".");
         if (dryRun) {
-            selected.forEach(c -> notes.add("  would ask: uspto:" + c.serial() + " (" + c.matches() + " finding(s))"));
+            selected.forEach(c -> notes.add("  would ask: uspto:" + c.serial() + " (" + c.listings() + " listing(s), "
+                    + c.designs() + " design(s), " + c.checkFindings() + " check finding(s))"));
             return new Result(null, RunStatus.DONE, "Dry run: nothing was asked and nothing was written.", notes, false, null);
         }
 
@@ -163,14 +179,7 @@ public class TsdrStatusJob {
         try {
             for (Candidate c : selected) {
                 TsdrClient.Reply reply = client.fetch(c.serial());
-                Row row;
-                if (reply instanceof TsdrClient.Body body) {
-                    row = fromBody(c.serial(), body);
-                } else {
-                    TsdrClient.Failure failure = (TsdrClient.Failure) reply;
-                    row = new Row(c.serial(), Source.API, failure.result(), failure.httpStatus(), failure.attempts(), null, null,
-                            null, null, null, null, clock.instant(), failure.message());
-                }
+                Row row = answers.row(c.serial(), reply);
                 store.insert(runId, row);
                 recorded++;
                 boolean answered = row.result() == CallResult.OK || row.result() == CallResult.NOT_FOUND;
@@ -202,19 +211,6 @@ public class TsdrStatusJob {
         }
         RunStatus status = stopped ? RunStatus.STOPPED : failed > 0 ? RunStatus.INCOMPLETE : RunStatus.DONE;
         return finish(runId, Mode.LIVE, status, catalog, selected.size(), recorded, failed, notes, stopped);
-    }
-
-    private Row fromBody(String serial, TsdrClient.Body body) {
-        Instant at = clock.instant();
-        String sha = sha256(body.bytes());
-        try {
-            TsdrStatusParser.Parsed parsed = parser.parse(body.bytes());
-            return new Row(serial, Source.API, CallResult.OK, 200, body.attempts(), parsed.code(), parsed.description(),
-                    parsed.date(), classify(parsed.code()), statusMap.version(), sha, at, null);
-        } catch (TsdrStatusParser.Unparseable e) {
-            return new Row(serial, Source.API, CallResult.UNPARSEABLE, 200, body.attempts(), null, null, null, null, null, sha,
-                    at, e.getMessage());
-        }
     }
 
     // --- offline ---
@@ -249,19 +245,11 @@ public class TsdrStatusJob {
                             clock.instant(), "The file is larger than max-response-size (" + max + " bytes).");
                 } else {
                     byte[] bytes = Files.readAllBytes(file);
-                    String sha = sha256(bytes);
-                    if (store.hasFile(serial, sha)) {
+                    if (store.hasFile(serial, TsdrAnswers.sha256(bytes))) {
                         unchanged++;
                         continue;
                     }
-                    try {
-                        TsdrStatusParser.Parsed parsed = parser.parse(bytes);
-                        row = new Row(serial, Source.FILE, CallResult.OK, null, null, parsed.code(), parsed.description(),
-                                parsed.date(), classify(parsed.code()), statusMap.version(), sha, clock.instant(), null);
-                    } catch (TsdrStatusParser.Unparseable e) {
-                        row = new Row(serial, Source.FILE, CallResult.UNPARSEABLE, null, null, null, null, null, null, null,
-                                sha, clock.instant(), e.getMessage());
-                    }
+                    row = answers.read(serial, Source.FILE, bytes, null, null);
                 }
                 if (row.result() != CallResult.OK) {
                     failed++;
@@ -303,7 +291,7 @@ public class TsdrStatusJob {
                 + TsdrStatusReport.dead(marks).size() + " dead mark(s) still named by findings.";
         try {
             dir = TsdrStatusReport.write(outDir.resolve(STAMP.format(now)), new TsdrStatusReport.Data(now, runId, mode,
-                    catalog.version(), matchedFrom, now, statusMap.version(), selected, recorded, failed, stopped, marks,
+                    catalog.version(), matchedFrom, now, answers.statusMapVersion(), selected, recorded, failed, stopped, marks,
                     notes, properties));
             TsdrStatusReport.prune(outDir, properties.keepReports());
         } catch (IOException e) {
@@ -312,16 +300,6 @@ public class TsdrStatusJob {
         }
         store.finishRun(runId, status, selected, recorded, failed, message, now);
         return new Result(runId, status, message, notes, status == RunStatus.STOPPED, dir);
-    }
-
-    /** The class of a status code, from the status map and nothing else; a code the map does not settle is UNKNOWN. */
-    StatusClass classify(String code) {
-        String normalized = code.matches("[0-9]{1,2}") ? "0".repeat(3 - code.length()) + code : code;
-        if (statusMap.outcome(normalized) instanceof UsptoStatusMap.Mapped mapped) {
-            MarkStatus status = mapped.status();
-            return status == MarkStatus.REGISTERED || status == MarkStatus.PENDING ? StatusClass.LIVE : StatusClass.DEAD;
-        }
-        return StatusClass.UNKNOWN;
     }
 
     private Path catalogsDir() {
@@ -355,13 +333,5 @@ public class TsdrStatusJob {
             throw new IllegalArgumentException("--input-dir is not a folder: " + raw.relativize(input));
         }
         return input;
-    }
-
-    private static String sha256(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

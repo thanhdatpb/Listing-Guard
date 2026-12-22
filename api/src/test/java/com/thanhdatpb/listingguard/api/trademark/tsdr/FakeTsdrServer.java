@@ -19,12 +19,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@link TsdrProperties.Download} (themselves partly unverified). Each serial number can be told to answer in a way the client
  * and the job must survive. It records every request with the key header it carried.
  */
-final class FakeTsdrServer implements AutoCloseable {
+public final class FakeTsdrServer implements AutoCloseable {
 
-    static final String KEY_HEADER = "USPTO-API-KEY";
+    public static final String KEY_HEADER = "USPTO-API-KEY";
 
     /** How a serial number answers. */
-    enum Behaviour {
+    public enum Behaviour {
         /** HTTP 200 with a status document */
         OK,
         /** HTTP 404 */
@@ -49,7 +49,7 @@ final class FakeTsdrServer implements AutoCloseable {
         STALL
     }
 
-    record Request(String path, String key) {
+    public record Request(String path, String key) {
     }
 
     private final HttpServer server;
@@ -59,7 +59,7 @@ final class FakeTsdrServer implements AutoCloseable {
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile String requiredKey;
 
-    FakeTsdrServer() throws IOException {
+    public FakeTsdrServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         // a stalled answer must not hold up the next one
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
@@ -67,17 +67,17 @@ final class FakeTsdrServer implements AutoCloseable {
         server.start();
     }
 
-    String baseUrl() {
+    public String baseUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
     /** The key the server accepts; any other (or none) is answered with 401. */
-    FakeTsdrServer requireKey(String key) {
+    public FakeTsdrServer requireKey(String key) {
         requiredKey = key;
         return this;
     }
 
-    FakeTsdrServer serve(String serial, Behaviour behaviour, String document) {
+    public FakeTsdrServer serve(String serial, Behaviour behaviour, String document) {
         behaviours.put(serial, behaviour);
         if (document != null) {
             documents.put(serial, document);
@@ -85,23 +85,23 @@ final class FakeTsdrServer implements AutoCloseable {
         return this;
     }
 
-    FakeTsdrServer serve(String serial, Behaviour behaviour) {
+    public FakeTsdrServer serve(String serial, Behaviour behaviour) {
         return serve(serial, behaviour, null);
     }
 
     /** Requests of this serial number. */
-    int calls(String serial) {
+    public int calls(String serial) {
         AtomicInteger count = seen.get(serial);
         return count == null ? 0 : count.get();
     }
 
-    List<Request> requests() {
+    public List<Request> requests() {
         synchronized (requests) {
             return List.copyOf(requests);
         }
     }
 
-    void clearRequests() {
+    public void clearRequests() {
         requests.clear();
         seen.clear();
     }
@@ -110,9 +110,10 @@ final class FakeTsdrServer implements AutoCloseable {
      * Settings as an operator would write them, bound the way Spring binds them. The calls are fast and unpaced unless a test
      * says otherwise (nothing here sleeps for real: the tests that need time use a recording sleeper).
      */
-    static TsdrProperties properties(Map<String, String> extra) {
+    public static TsdrProperties properties(Map<String, String> extra) {
         String prefix = "listing-guard.trademark.tsdr.";
         Map<String, String> values = new java.util.HashMap<>(Map.of(
+                prefix + "lock-wait", "0s",
                 prefix + "download.min-interval", "0s",
                 prefix + "download.initial-backoff", "0s",
                 prefix + "download.max-backoff", "1m",
@@ -126,7 +127,7 @@ final class FakeTsdrServer implements AutoCloseable {
     }
 
     /** A status document in the shape the default field names read. */
-    static String xml(String code, String description, String date) {
+    public static String xml(String code, String description, String date) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Transaction xmlns=\"urn:synthetic\"><TrademarkBag><Trademark>"
                 + "<MarkCurrentStatusCode>" + code + "</MarkCurrentStatusCode>"
                 + (description == null ? "" : "<MarkCurrentStatusExternalDescriptionText>" + description
