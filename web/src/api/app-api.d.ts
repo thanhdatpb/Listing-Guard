@@ -5971,6 +5971,12 @@ export interface components {
             data: components["schemas"]["DesignCheckList"];
             meta: components["schemas"]["Meta"];
         };
+        DesignCheckFilter: {
+            code: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+        };
         DesignCheckList: {
             projects: components["schemas"]["DesignCheckProject"][];
             canUpload: boolean;
@@ -5982,9 +5988,15 @@ export interface components {
             nameMax: number;
             /** Format: int32 */
             textMax: number;
+            /** Format: int32 */
+            batchMax: number;
             readingOn: boolean;
             pending: boolean;
             objectsOn: boolean;
+            /** Format: int32 */
+            newest: number;
+            cut: boolean;
+            filters: components["schemas"]["DesignCheckFilter"][];
             items: components["schemas"]["DesignCheckRow"][];
         };
         DesignCheckProject: {
@@ -6000,6 +6012,7 @@ export interface components {
             marketplace: string;
             level: string;
             levelLabel: string;
+            unfinished: boolean;
             readFull: boolean;
             readLabel: string;
             createdAt: string;

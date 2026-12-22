@@ -19,11 +19,18 @@ public final class DesignCheckView {
 
     /**
      * The list. {@code projects} are the projects the person may send a design to and read the checks of ({@code everyone} when they see every check of it, not
-     * only their own); {@code canUpload} is false when none of them is switched on. The limits are those of a listing's picture and of the printed text.
+     * only their own); {@code canUpload} is false when none of them is switched on. The limits are those of a listing's picture and of the printed text;
+     * {@code batchMax} is how many designs the form takes in one go, each sent by a request of its own. {@code items} are the newest checks, at most
+     * {@code newest}, and {@code filters} count them; {@code cut} is true when there can be older ones that are neither shown nor counted.
      */
     @Schema(name = "DesignCheckList")
-    public record Checks(List<Project> projects, boolean canUpload, long maxMegabytes, long maxMegapixels, int nameMax, int textMax, boolean readingOn,
-                         boolean pending, boolean objectsOn, List<Row> items) {
+    public record Checks(List<Project> projects, boolean canUpload, long maxMegabytes, long maxMegapixels, int nameMax, int textMax, int batchMax,
+                         boolean readingOn, boolean pending, boolean objectsOn, int newest, boolean cut, List<Filter> filters, List<Row> items) {
+    }
+
+    /** One choice of the list: ALL, a level (FIX, WATCH, OK) or UNFINISHED, which is any level, with how many of the checks shown it holds. */
+    @Schema(name = "DesignCheckFilter")
+    public record Filter(String code, String label, int count) {
     }
 
     @Schema(name = "DesignCheckProject")
@@ -32,11 +39,12 @@ public final class DesignCheckView {
 
     /**
      * One check of the list. {@code level} is FIX, WATCH or OK and {@code levelLabel} its word; {@code readFull} is false while the text on the picture is not
-     * read in full. {@code uploader} is shown to whoever sees every check of the project, null otherwise.
+     * read in full; {@code unfinished} is true while any part of the check did not run in full (the text on the picture, the trademark part, what is drawn, the
+     * designs that were taken down). {@code uploader} is shown to whoever sees every check of the project, null otherwise.
      */
     @Schema(name = "DesignCheckRow")
-    public record Row(String id, String name, String project, String marketplace, String level, String levelLabel, boolean readFull, String readLabel,
-                      String createdAt, @Schema(nullable = true) String uploader) {
+    public record Row(String id, String name, String project, String marketplace, String level, String levelLabel, boolean unfinished,
+                      boolean readFull, String readLabel, String createdAt, @Schema(nullable = true) String uploader) {
     }
 
     /**

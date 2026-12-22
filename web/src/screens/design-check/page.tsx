@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { DesignCheckAnswer, DesignCheckCandidates, DesignCheckPage, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
@@ -11,6 +11,7 @@ import { TakedownsBlock, TakenDownNote } from '../../ui/Takedowns';
 import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
 import { fill, get, post } from '../shared';
 import { Caveat } from './index';
+import { keeping, neighbours, useDesignChecks } from './list';
 import '../files.css';
 import '../listing/listing.css';
 import './design-check.css';
@@ -32,6 +33,8 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
   const [attached, setAttached] = useState('');
   const base = '/design-checks/' + encodeURIComponent(id);
   const uspto = useUsptoPolling();
+  const level = useSearchParams()[0].get('level') ?? '';
+  const list = useDesignChecks(false);
   const view = useQuery({
     queryKey: ['design-check', id],
     queryFn: ({ signal }) => get<DesignCheckPage>(base, signal),
@@ -73,7 +76,12 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
     onError: failed,
   });
 
-  const back = <Link to="/design-check">{t('app.designcheck.back')}</Link>;
+  // the way back, to the one before and to the one after keep to what the person chose in the list
+  const { previous, next } = neighbours(list.data?.items ?? [], id, level);
+  const step = (row: typeof next, word: string) => row && <Link to={keeping('/design-check/' + encodeURIComponent(row.id), level)} aria-label={word + ': ' + row.name}>{word}</Link>;
+  const back = <nav className="design-check-steps" aria-label={t('app.designcheck.steps')}>
+    <Link to={keeping('/design-check', level)}>{t('app.designcheck.back')}</Link>{step(previous, t('app.designcheck.previous'))}{step(next, t('app.designcheck.next'))}
+  </nav>;
   if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
     return <div className="files design-check">{back}<h1>{t('app.designcheck.title')}</h1>
       <section className="state"><p>{t('app.designcheck.missing')}</p></section></div>;

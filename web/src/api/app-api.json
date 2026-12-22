@@ -15597,6 +15597,21 @@
           }
         }
       },
+      "DesignCheckFilter" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "DesignCheckList" : {
         "type" : "object",
         "properties" : {
@@ -15625,6 +15640,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "batchMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "readingOn" : {
             "type" : "boolean"
           },
@@ -15633,6 +15652,19 @@
           },
           "objectsOn" : {
             "type" : "boolean"
+          },
+          "newest" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cut" : {
+            "type" : "boolean"
+          },
+          "filters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckFilter"
+            }
           },
           "items" : {
             "type" : "array",
@@ -15679,6 +15711,9 @@
           },
           "levelLabel" : {
             "type" : "string"
+          },
+          "unfinished" : {
+            "type" : "boolean"
           },
           "readFull" : {
             "type" : "boolean"

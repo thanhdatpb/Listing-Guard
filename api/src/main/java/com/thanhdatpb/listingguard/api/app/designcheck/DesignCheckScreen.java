@@ -8,6 +8,7 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Answer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidate;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidates;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Checks;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Filter;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Finding;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Group;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Line;
@@ -68,6 +69,9 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.design-check.enabled:false}")
 public class DesignCheckScreen {
 
+    /** How many designs the form takes in one go. Each is a request of its own, so this is no limit of the server. */
+    static final int BATCH_MAX = 20;
+
     private final DesignChecks checks;
     private final ScreenAccess screens;
     private final ConsoleMessages messages;
@@ -123,19 +127,33 @@ public class DesignCheckScreen {
         Map<UUID, String> emails = found.stream().anyMatch(check -> everyone(byId.get(check.projectId()))) ? people.emails(actor.clientId()) : Map.of();
         boolean on = readingOn();
         PictureObjectsScreen objects = pictureObjects.getIfAvailable();
-        Map<UUID, DesignObjects.Level> pictures = objects == null ? Map.of() : objects.levels(actor.clientId(), found.stream().map(Check::id).toList());
+        Map<UUID, PictureObjectsScreen.Summary> pictures = objects == null ? Map.of() : objects.summaries(actor.clientId(), found.stream().map(Check::id).toList());
         TakedownScreen down = takedowns.getIfAvailable();
         Map<UUID, State> takenDown = down == null ? Map.of() : down.states(actor, found.stream().map(Check::id).toList());
         List<Row> rows = found.stream().map(check -> {
-            DesignChecks.Level level = shown(check, pictures.get(check.id()), takenDown.get(check.id()));
+            PictureObjectsScreen.Summary picture = pictures.get(check.id());
+            State alike = takenDown.get(check.id());
+            DesignChecks.Level level = shown(check, picture == null ? null : picture.level(), alike);
+            boolean unfinished = !check.complete() || !readFull(check) || picture != null && !picture.finished() || alike == State.WAITING || alike == State.FAILED;
             return new Row(check.id().toString(), check.name(), projectName(byId.get(check.projectId())), check.marketplace().name(), level.name(),
-                    levelLabel(level), readFull(check), readLabel(check, on), ConsoleDates.dateTime(messages, check.createdAt()),
+                    levelLabel(level), unfinished, readFull(check), readLabel(check, on), ConsoleDates.dateTime(messages, check.createdAt()),
                     uploader(byId.get(check.projectId()), check, emails));
         }).toList();
         return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
                 scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), megabytes(), megapixels(),
-                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, on, on && found.stream().anyMatch(check -> check.ocrStatus() == null)
-                        || takenDown.containsValue(State.WAITING), objects != null, rows);
+                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, on, on && found.stream().anyMatch(check -> check.ocrStatus() == null)
+                        || takenDown.containsValue(State.WAITING) || pictures.values().stream().anyMatch(PictureObjectsScreen.Summary::pending), objects != null, DesignChecks.LIST_LIMIT, rows.size() >= DesignChecks.LIST_LIMIT, filters(rows), rows);
+    }
+
+    /** The choices of the list with their counts, each there even when it holds nothing. */
+    private List<Filter> filters(List<Row> rows) {
+        List<Filter> filters = new ArrayList<>();
+        filters.add(new Filter("ALL", messages.get("app.designcheck.filter.all"), rows.size()));
+        for (DesignChecks.Level level : DesignChecks.Level.values()) {
+            filters.add(new Filter(level.name(), levelLabel(level), (int) rows.stream().filter(row -> row.level().equals(level.name())).count()));
+        }
+        filters.add(new Filter("UNFINISHED", messages.get("app.designcheck.filter.unfinished"), (int) rows.stream().filter(Row::unfinished).count()));
+        return filters;
     }
 
     /**
