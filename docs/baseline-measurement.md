@@ -21,7 +21,7 @@ Noise reduction is a ruleset choice, not a per-finding switch
 | Variant | Ruleset served | When |
 | --- | --- | --- |
 | `noise-off` | `trademark-risk-2026-11b` (shipped) | `listing-guard.trademark.noise-reduction.enabled` is false (the default) |
-| `noise-on` | `trademark-risk-2026-12c` (latest on `main`: 12b noise reduction plus the FP-1 product-type-word demotion) | The flag is true and the word list it names is loaded |
+| `noise-on` | `trademark-risk-2026-12c` (12b noise reduction plus the FP-1 product-type-word demotion; the flag serves `12e` since ADR-114, which this baseline does not cover) | The flag is true and the word list it names is loaded |
 
 Both variants scan the same listings against the same catalog. Only the ruleset
 (and therefore the levels) differs. No migration, no new ruleset, no

@@ -3,8 +3,6 @@ package com.thanhdatpb.listingguard.trademark.rules;
 import com.thanhdatpb.listingguard.trademark.CanonicalInput;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import java.util.HashSet;
-import com.thanhdatpb.listingguard.trademark.ListingClasses;
-import java.util.HashSet;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
@@ -32,10 +30,11 @@ public final class ScanContext {
     private final ListingClasses listingClasses;
     private final Set<String> brandWords;
     private final Set<String> watched;
+    private final boolean printed;
 
     private ScanContext(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<NormalizedField> fields,
                         String productType, Set<Integer> productClasses, ListingClasses listingClasses,
-                        Set<String> brandWords, Set<String> watched) {
+                        Set<String> brandWords, Set<String> watched, boolean printed) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.fields = List.copyOf(fields);
@@ -43,6 +42,7 @@ public final class ScanContext {
         this.listingClasses = listingClasses;
         this.brandWords = Set.copyOf(brandWords);
         this.watched = Set.copyOf(watched);
+        this.printed = printed;
         if (productClasses == null && listingClasses != null) {
             productClasses = new HashSet<>(listingClasses.classes());
         }
@@ -76,6 +76,13 @@ public final class ScanContext {
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,
                                      ListingClasses listing, Set<String> watched) {
+        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, listing, watched, false);
+    }
+
+    /** @param printed the text is printed on the product, so the ruleset's {@code printed_text} section applies (ADR-114) */
+    public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
+                                     CanonicalInput canonical, String productType, Set<Integer> productClasses,
+                                     ListingClasses listing, Set<String> watched, boolean printed) {
         List<NormalizedField> fields = new ArrayList<>();
         Set<String> brandWords = new HashSet<>();
         for (CanonicalInput.Field field : canonical.fields()) {
@@ -88,12 +95,17 @@ public final class ScanContext {
         }
         boolean applies = ruleset.noise().declared() && productType == null;
         return new ScanContext(ruleset, catalog, fields, productType, productClasses, applies ? listing : null, brandWords,
-                watched);
+                watched, printed);
     }
 
     /** The determined classes of a stored listing; null for a request with a product type or without classes. */
     ListingClasses listingClasses() {
         return listingClasses;
+    }
+
+    /** Whether the text is printed on the product (ADR-114). */
+    boolean printed() {
+        return printed;
     }
 
     /** Whether the word stands in the listing's brand or shop name. */
@@ -143,7 +155,7 @@ public final class ScanContext {
 
     /** The same bounded forms and fuzzy eligibility the rules themselves use. */
     public Stream<String> lookupForms(boolean fuzzyOnly) {
-        return CatalogHits.grams(this).stream().map(CatalogHits.Gram::text)
+        return CatalogHits.grams(this, fuzzyOnly).stream().map(CatalogHits.Gram::text)
                 .filter(form -> !fuzzyOnly || CatalogHits.fuzzyEligible(ruleset.matching(), form));
     }
 

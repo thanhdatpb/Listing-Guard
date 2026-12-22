@@ -59,7 +59,7 @@ In the realistic mix, 84 of the 147 listings that raise an alert are labelled `�
 4. **Misspellings are mostly noticed but rarely `Cần sửa ngay`** (41% in the main set): a fuzzy match is `MEDIUM`. `Nkie` and `Vanz`
    are not found (four characters, below `fuzzy_min_chars` 5), nor `Nik3` (a digit is read as a letter only with letters on both
    sides) nor the spaced `N I K E`.
-5. **A mark of more than three words can never match** (`max_ngram_tokens` 3). This includes two college names of the register itself,
+5. **A mark of more than three words can never match** (`max_ngram_tokens` 3; solved in `trademark-risk-2026-12e`, [ADR-114](../adr/ADR-114-long-marks-and-printed-text.md)). This includes two college names of the register itself,
    and 51 of the 400 main records have a longer `mark_text`.
 6. **Marks named only in a bullet, description or search term are all found** (`famous_mark_hidden`).
 7. Names of people, song lines and many slogans and team nicknames are missed because the register does not hold them. Whether they

@@ -279,10 +279,10 @@ Mục catalog gộp nhiều đơn cùng chữ nhưng **không giữ thông tin t
 
 Mọi điều kiện của mục 5.2 và 5.3 giữ nguyên: ứng viên của một nhãn là tập listing có liên kết tới một cụm thoả điều kiện bằng hoặc trigram; chỉ thay chỗ lưu cụm.
 
-- Với mỗi listing, mọi **cụm 1 đến `max_ngram_tokens` token liền nhau trong một trường** thuộc **đúng `matching.scan_fields`** của ruleset đang chạy (`title`, `tags[i]`, `description`, `brand`, `shop_name`, `bullet_points[i]`, `search_terms`).
+- Với mỗi listing, mọi **cụm 1 đến `max_exact_tokens` token liền nhau trong một trường** (ADR-114: 8; ruleset không khai thì bằng `max_ngram_tokens`) thuộc **đúng `matching.scan_fields`** của ruleset đang chạy (`title`, `tags[i]`, `description`, `brand`, `shop_name`, `bullet_points[i]`, `search_terms`).
 - Cụm = token nối bằng **một dấu cách**, token sinh bởi **chính `TextNormalizer.tokenize`** (cùng `fold_map`, `homoglyphs`, `leet`, `delete_chars`) đã chuẩn hoá nhãn của catalog.
 - **Một nguồn sự thật:** mã sinh cụm của chỉ mục **gọi lại** `ScanContext.create(...)` và `CatalogHits.grams(...)` (mở ra thành API công khai `PhraseGrams.of(canonicalInput)`), **không** viết lại. Trường lưu (ở bảng liên kết) là tên cơ sở (`tags`, không `tags[3]`).
-- `index_version` = băm của (`normalization_hash` của ruleset, `max_ngram_tokens`, `scan_fields`, phiên bản `PhraseGrams`). Đổi ruleset làm đổi `index_version`: client đó **tự động quay về rà toàn bộ** cho đến khi chỉ mục dựng lại (không bao giờ đối chiếu ngược bằng chỉ mục lỗi thời).
+- `index_version` = băm của (`normalization_hash` của ruleset, `max_exact_tokens`, `max_ngram_tokens`, `scan_fields`, phiên bản `PhraseGrams`). Đổi ruleset làm đổi `index_version`: client đó **tự động quay về rà toàn bộ** cho đến khi chỉ mục dựng lại (không bao giờ đối chiếu ngược bằng chỉ mục lỗi thời).
 - Bảng cụm giữ **mọi** cụm (kể cả ngắn): lọc `fuzzy_min_chars`/`fuzzy_max_chars` làm **lúc truy vấn** bằng giá trị của ruleset đang chạy (mục 5.1), không "nướng" vào chỉ mục.
 
 #### 4.2 Cập nhật
@@ -314,7 +314,7 @@ Tất cả là **ước lượng, chưa đo**.
 Với nhãn `m` (dạng chuẩn hoá `m.normalized`, `t` token) của một mục lô:
 
 1. **EXACT/PHRASE:** ứng viên `Cand_EP(m)` = listing có **liên kết** tới cụm `phrase = m.normalized` (btree `(client_id, index_version, phrase)` của `workspace_phrase`, rồi nối `workspace_listing_phrase` theo `phrase_id`).
-   Bỏ qua nếu `t > max_ngram_tokens` (scanner không bao giờ so một nhãn dài hơn 3 token bằng phép bằng).
+   Bỏ qua nếu `t > max_exact_tokens` (scanner không bao giờ so một nhãn dài hơn thế bằng phép bằng; 8 token từ ADR-114, trước đó 3).
 2. **FUZZY:** ứng viên `Cand_F(m)` = listing có liên kết tới một cụm `phrase` (ở `workspace_phrase`, GIN trigram) thoả đồng thời
    - `phrase % m.normalized` **dưới `pg_trgm.similarity_threshold` = `candidate_threshold` của ruleset** (đặt cục bộ giao dịch, `plan_cache_mode = force_custom_plan`, **giống hệt** `PostgresTrademarkCatalog.fuzzyCandidates`),
    - `n_chars` (hoặc `char_length(phrase)`) `BETWEEN fuzzy_min_chars AND fuzzy_max_chars` (độ dài tính bằng ký tự: `char_length` của PostgreSQL và `codePointCount` của Java đếm cùng một đơn vị).
@@ -349,7 +349,7 @@ Với nhãn `m` (dạng chuẩn hoá `m.normalized`, `t` token) của một mụ
 | 1 | **Che FUZZY bởi nhãn bằng cụm** | `CatalogHits.fuzzy` bỏ cụm đã có hit EXACT/PHRASE (`:74-75`, `:80`) | Ứng viên là **tập lớn hơn**; scanner đầy đủ quyết. Với ENDED, cụm bị che trước kia nay được xét FUZZY: đã nằm trong ứng viên (5.2) |
 | 2 | **Chỉ giữ một hit tốt nhất mỗi cụm** | `:90-101` | `m` có thể không thắng hoặc đẩy hit cũ đi: cả hai nằm trong `Cand(m)`; scanner đầy đủ quyết. Không lọc ứng viên theo điểm |
 | 3 | **Độ dài `fuzzy_min/max_chars`** | áp trên **cụm** của listing (`:67-70`), không trên nhãn | Lọc `char_length(phrase)` **lúc truy vấn** bằng giá trị của ruleset đang chạy. Không áp trên độ dài `m` |
-| 4 | **Nhãn dài hơn `max_ngram_tokens` (3)** | không bao giờ E/P; có thể FUZZY nếu OSA đủ | Bỏ nhánh EP; nhánh FUZZY vẫn chạy (trigram trên cụm ≤ 3 token), cùng điều kiện |
+| 4 | **Nhãn dài hơn `max_exact_tokens`** (8 từ ADR-114; nhãn 4–8 token có E/P như nhãn ngắn, nhánh FUZZY vẫn chỉ trên cụm ≤ `max_ngram_tokens` = 3) | không bao giờ E/P; có thể FUZZY nếu OSA đủ | Bỏ nhánh EP; nhánh FUZZY vẫn chạy (trigram trên cụm ≤ 3 token), cùng điều kiện |
 | 5 | **Giới hạn số ứng viên** | **Không có** trên đường quét: `candidateBudget = 0` nghĩa là không `LIMIT` (`PostgresTrademarkCatalog:111,115,120`). `CatalogLookupLimitException` chỉ ở sàng lọc cụm từ (`PhraseScreening:24`, 25.000) | **Không cắt bớt ứng viên**. Mục "rộng" (nhiều ứng viên) được xử lý theo trang (keyset theo `listing_id`) và có thể chạy lâu; **không bỏ mục và không đẩy `matched_seq` qua mục chưa xong** (mục 7.3). Hết thời gian một truy vấn thì mục là `RETRY`, không phải `DONE` |
 | 6 | **`generic_words`** | chỉ **hạ mức** (`RiskAdjustments:63-70`), không bỏ phát hiện | Không lọc ứng viên theo từ chung. Một nhãn như "love" khiến gần mọi listing là ứng viên: chi phí tối đa bằng rà toàn bộ như hôm nay (đúng, vì scanner cũng sẽ phát hiện chúng ở mức thấp); gộp cảnh báo nhóm của ADR-077 (K = 20) |
 | 7 | **Luật ngữ cảnh** (`color_name_contains_mark`, `pure_color_description`, `geo_sport_combination`) | chạy **sau** hit catalog, chỉ đánh dấu hoặc đổi mức, hoặc không cần catalog | Không đổi tập ứng viên. Một nhãn mới nằm trong cụm màu biến một "mô tả màu thuần" thành phát hiện: cụm đó đã là ứng viên theo 5.2 |

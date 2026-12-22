@@ -51,13 +51,19 @@ public final class ImageText {
 
     /** The kept form of a reading that the engine made: DONE or EMPTY, FAILED for a picture it refused. */
     public static Assembled assemble(OcrReading reading) {
+        return assemble(reading, false);
+    }
+
+    /** @param columns two columns of lines are kept one after the other instead of line by line across both (ADR-114) */
+    public static Assembled assemble(OcrReading reading, boolean columns) {
         String engine = reading.model() == null || reading.model().isBlank() ? null : reading.model();
         if (reading.status() != OcrReading.Status.DONE && reading.status() != OcrReading.Status.EMPTY) {
             return new Assembled(Status.FAILED, engine, null);
         }
         StringBuilder text = new StringBuilder();
         boolean cut = reading.truncated();
-        for (OcrReading.Line line : ordered(reading.lines())) {
+        List<OcrReading.Line> rows = ordered(reading.lines());
+        for (OcrReading.Line line : columns ? byColumn(rows) : rows) {
             String words = line.text() == null ? "" : line.text().replaceAll("[\\r\\n]+", " ").strip();
             if (words.isEmpty()) {
                 continue;
@@ -98,6 +104,51 @@ public final class ImageText {
         }
         flush(row, ordered);
         return ordered;
+    }
+
+    /**
+     * The same lines with two columns read one after the other, so that words printed under each other stay together. Two columns are two groups of at least
+     * two lines each that stand beside each other, with a gap of at least the height of a line between them (words of one line stand closer) and no line that
+     * reaches across both between them; a line across both above or below them keeps its place. Anything else is left in rows.
+     */
+    private static List<OcrReading.Line> byColumn(List<OcrReading.Line> rows) {
+        if (rows.size() < 4) {
+            return rows;
+        }
+        List<Integer> heights = rows.stream().map(line -> line.bottom() - line.top()).sorted().toList();
+        int gap = Math.max(1, heights.get(heights.size() / 2));
+        List<OcrReading.Line> best = rows;
+        int lines = 0;
+        for (int x : rows.stream().map(OcrReading.Line::left).distinct().toList()) {
+            List<OcrReading.Line> left = rows.stream().filter(line -> line.right() <= x - gap).toList();
+            List<OcrReading.Line> right = rows.stream().filter(line -> line.left() >= x).toList();
+            int smaller = Math.min(left.size(), right.size());
+            if (smaller < 2 || smaller <= lines) {
+                continue;
+            }
+            int top = Math.max(top(left), top(right));
+            int bottom = Math.min(bottom(left), bottom(right));
+            int shorter = Math.min(bottom(left) - top(left), bottom(right) - top(right));
+            List<OcrReading.Line> across = rows.stream().filter(line -> !left.contains(line) && !right.contains(line)).toList();
+            if (2 * (bottom - top) < shorter || across.stream().anyMatch(line -> middle(line) > top && middle(line) < bottom)) {
+                continue;
+            }
+            List<OcrReading.Line> read = new ArrayList<>(across.stream().filter(line -> middle(line) <= top).toList());
+            read.addAll(left);
+            read.addAll(right);
+            read.addAll(across.stream().filter(line -> middle(line) > top).toList());
+            best = read;
+            lines = smaller;
+        }
+        return best;
+    }
+
+    private static int top(List<OcrReading.Line> lines) {
+        return lines.stream().mapToInt(OcrReading.Line::top).min().orElse(0);
+    }
+
+    private static int bottom(List<OcrReading.Line> lines) {
+        return lines.stream().mapToInt(OcrReading.Line::bottom).max().orElse(0);
     }
 
     private static void flush(List<OcrReading.Line> row, List<OcrReading.Line> ordered) {

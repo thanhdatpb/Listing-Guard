@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -93,6 +96,20 @@ public final class CommonWordFilter {
             return false;
         }
         return Arrays.binarySearch(sortedScowlWords, token.toLowerCase(Locale.ROOT)) >= 0;
+    }
+
+    /** SHA-256 of the SCOWL words in the canonical form of {@code NoiseReduction.sha256Of}: sorted, one a line, each line ended by LF. */
+    public String scowlSha256() {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String word : sortedScowlWords) {
+                digest.update(word.getBytes(StandardCharsets.UTF_8));
+                digest.update((byte) '\n');
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** The number of words in the filter, for tests and diagnostics. */

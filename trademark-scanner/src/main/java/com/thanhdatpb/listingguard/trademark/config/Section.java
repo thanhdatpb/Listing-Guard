@@ -145,6 +145,26 @@ final class Section {
         return value.asInt();
     }
 
+    /** An integer, or {@code absent} when the key is not there. */
+    int optionalInteger(String key, int min, int max, int absent) {
+        used.add(key);
+        JsonNode value = node.get(key);
+        return value == null || value.isNull() ? absent : integer(key, min, max);
+    }
+
+    /** True or false, or {@code absent} when the key is not there. */
+    boolean optionalFlag(String key, boolean absent) {
+        used.add(key);
+        JsonNode value = node.get(key);
+        if (value == null || value.isNull()) {
+            return absent;
+        }
+        if (!value.isBoolean()) {
+            throw new TrademarkRulesetException(where(key) + " must be true or false, got " + value);
+        }
+        return value.asBoolean();
+    }
+
     /** A number above 0 and at most 1. */
     double fraction(String key) {
         JsonNode value = require(key);

@@ -113,6 +113,7 @@ public final class TrademarkRulesetLoader {
             calibration.finish();
         }
         TrademarkRuleset.RiskScorerConfig riskScorer = parseRiskScorer(root.optionalSection("risk_scorer"));
+        PrintedText printed = parsePrintedText(root.optionalSection("printed_text"), normalizer);
         Section rules = root.section("rules");
         List<String> order = ruleOrder(rules);
         TrademarkRuleset.CatalogRule exact = parseCatalogRule(rules.section(RuleIds.CATALOG_EXACT), CATALOG_PLACEHOLDERS);
@@ -127,7 +128,43 @@ public final class TrademarkRulesetLoader {
 
         return new TrademarkRuleset(packId, version, checkedAt, sha256(text), disclaimer, normalization, matching,
                 lexicon, order, exact, phrase, fuzzy, geo, colorContains, pureColor, productClasses, genericWords,
-                sourceLinks, caps, noise, riskScorer);
+                sourceLinks, caps, noise, riskScorer, printed);
+    }
+
+    /** ADR-114: optional, so a ruleset published before it keeps its behaviour. The words are the scanner's own list, named with its SHA-256. */
+    private static PrintedText parsePrintedText(Section section, TextNormalizer normalizer) {
+        if (section == null) {
+            return PrintedText.NONE;
+        }
+        parseSource(section.section("source"));
+        String list = section.text("word_list");
+        String sha = section.text("word_list_sha256");
+        int minLetters = section.integer("min_letters", 1, 20);
+        Set<String> shortWords = singleWords(section, "short_words", normalizer);
+        for (String word : shortWords) {
+            if (word.length() >= minLetters) {
+                throw new TrademarkRulesetException(section.path() + ".short_words entry '" + word
+                        + "' is not shorter than min_letters: the word list decides it");
+            }
+        }
+        Set<String> protectedWords = singleWords(section, "protected_words", normalizer);
+        String note = template(section, "common_word_note", Set.of("mark"));
+        section.finish();
+        return PrintedText.of(list, sha, minLetters, shortWords, protectedWords, note);
+    }
+
+    private static Set<String> singleWords(Section section, String key, TextNormalizer normalizer) {
+        Set<String> words = new LinkedHashSet<>();
+        for (String entry : section.strings(key, false)) {
+            List<String> tokens = normalizer.tokenTexts(entry);
+            if (tokens.size() != 1) {
+                throw new TrademarkRulesetException(section.path() + "." + key + " entry '" + entry + "' must be a single word");
+            }
+            if (!words.add(tokens.get(0))) {
+                throw new TrademarkRulesetException(section.path() + "." + key + " lists '" + entry + "' twice (after normalization)");
+            }
+        }
+        return words;
     }
 
     private static TrademarkRuleset.RiskScorerConfig parseRiskScorer(Section section) {
@@ -165,16 +202,7 @@ public final class TrademarkRulesetLoader {
         if (!sha.matches("[0-9a-f]{64}")) {
             throw new TrademarkRulesetException(section.path() + ".list_sha256 must be 64 lower-case hex digits");
         }
-        Set<String> protectedWords = new LinkedHashSet<>();
-        for (String entry : section.strings("protected_words", false)) {
-            List<String> tokens = normalizer.tokenTexts(entry);
-            if (tokens.size() != 1) {
-                throw new TrademarkRulesetException(section.path() + ".protected_words entry '" + entry + "' must be a single word");
-            }
-            if (!protectedWords.add(tokens.get(0))) {
-                throw new TrademarkRulesetException(section.path() + ".protected_words lists '" + entry + "' twice (after normalization)");
-            }
-        }
+        Set<String> protectedWords = singleWords(section, "protected_words", normalizer);
         List<String> exempt = section.strings("exempt_fields", true);
         for (String field : exempt) {
             if (!TrademarkRuleset.SCANNABLE_FIELDS.contains(field)) {
@@ -285,6 +313,9 @@ public final class TrademarkRulesetLoader {
             }
         }
         int ngram = section.integer("max_ngram_tokens", 1, 8);
+        // ADR-114: two optional keys; a ruleset without them looks up exactly what it compares fuzzily
+        int exactTokens = section.optionalInteger("max_exact_tokens", ngram, 12, ngram);
+        boolean preferLonger = section.optionalFlag("prefer_longer_mark", false);
         int minChars = section.integer("fuzzy_min_chars", 1, 200);
         int maxChars = section.integer("fuzzy_max_chars", 1, 200);
         if (minChars > maxChars) {
@@ -300,7 +331,7 @@ public final class TrademarkRulesetLoader {
         int snippet = section.integer("max_snippet_chars", 1, 500);
         section.finish();
         return new TrademarkRuleset.Matching(fields, ngram, minChars, maxChars, candidate, finalThreshold, scoring,
-                snippet);
+                snippet, exactTokens, preferLonger);
     }
 
     private static TrademarkRuleset.Lexicon parseLexicon(Section section, TextNormalizer normalizer) {

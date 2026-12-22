@@ -101,6 +101,8 @@ services:
       LISTING_GUARD_WORKSPACE_ASSETS_ENABLED: ${LISTING_GUARD_WORKSPACE_ASSETS_ENABLED:-false}
       LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY: ${LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY:-}
       LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING: ${LISTING_GUARD_WORKSPACE_ASSETS_MAX_PER_LISTING:-20}
+      # ADR-114: keep two columns of text read from a picture one after the other; off
+      LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:-false}
       # "Kiểm thiết kế" (ADR-111): a project DESIGNER checks a design picture before any listing exists; off. Needs the asset store above.
       LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED:-false}
       # ADR-112: listed objects drawn in pictures; off. Needs the asset store above; looking needs the AI sidecar.
@@ -157,6 +159,8 @@ services:
       LISTING_GUARD_TRADEMARK_RULESET: ${LISTING_GUARD_TRADEMARK_RULESET:-classpath:rulesets/trademark-risk-2026-11b.yaml}
       # ADR-082 noise reduction (docs/trademark-noise-reduction.md); off. On needs the word list loaded first.
       LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:-false}
+      # the ruleset the switch above serves; classpath:rulesets/trademark-risk-2026-12c.yaml goes back to the one before ADR-114
+      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12e.yaml}
       LISTING_GUARD_TRADEMARK_CATALOG_VERSION: ${TRADEMARK_CATALOG_VERSION:-}
       # true serves the latest activation of the catalog log instead (uspto-sync, ADR-009 PR A2d); then leave TRADEMARK_CATALOG_VERSION empty
       LISTING_GUARD_TRADEMARK_ACTIVATION_FOLLOW: ${TRADEMARK_FOLLOW_ACTIVATION:-false}

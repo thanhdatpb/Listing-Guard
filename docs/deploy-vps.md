@@ -404,7 +404,7 @@ docker compose --profile prod --profile admin run --rm \
 ```
 
 **Bật ADR-082:** thêm `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true` vào `.env`, `docker compose --profile prod up -d --no-deps api`.
-API kiểm SHA của danh sách lúc khởi động (sai thì không lên, xem log); lên được thì trademark check dùng ruleset `trademark-risk-2026-12b`.
+API kiểm SHA của danh sách lúc khởi động (sai thì không lên, xem log); lên được thì trademark check dùng ruleset `trademark-risk-2026-12e`.
 Gỡ: đặt cờ `false` rồi tạo lại API.
 
 Tác dụng đo được trên 20 listing (catalog HF):

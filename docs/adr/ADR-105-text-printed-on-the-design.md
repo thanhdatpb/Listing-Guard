@@ -24,7 +24,8 @@ reading can be wrong.
 
 - The trademark check reads it as the field `design_text`, by the path of the test of unsaved text: catalog, client and project
   watchlists, allowlist; nothing stored for the call, no quota, no model. There is **no noise reduction** (ADR-082): printed text is
-  the most brand-like use of a word.
+  the most brand-like use of a word. Since [ADR-114](ADR-114-long-marks-and-printed-text.md), with that flag on, one ordinary word that equals a
+  catalog mark is "Nên xem" instead of "Cần sửa ngay", never lower.
 - The scanner reads the text as it reads a title. Its matching rules, its ruleset and the default scanner are unchanged; what the
   ruleset does for a title (for example the weight of a mark at its start, and its calibration of common words) applies here too.
 - Only the trademark check reads it. The listing rules, the image checks and the variation checks do not.

@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.trademark.rules;
 import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import com.thanhdatpb.listingguard.trademark.config.NoiseReduction;
+import com.thanhdatpb.listingguard.trademark.config.PrintedText;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
@@ -29,6 +30,8 @@ import java.util.stream.Collectors;
  *   <li>{@code product_type_word} (FP-1, ADR-088): the mark is a common word that names the listing's own product
  *       type — its Nice classes share one with the listing's — so the word describes the goods instead of standing as
  *       a brand. A HIGH exact match of one word drops to MEDIUM. Only a ruleset that declares the note has the rule.
+ *   <li>{@code common_word} in text printed on the product (ADR-114): one ordinary English word that equals a mark drops from
+ *       HIGH to MEDIUM. Only a ruleset with the section {@code printed_text} has the rule.
  * </ul>
  *
  * <p>Each reason is computed from the level the rule assigned, never from the other reason's result, so the order of the
@@ -93,6 +96,17 @@ final class RiskAdjustments {
             adjustments.add(new RiskAdjustment(AdjustmentReason.PRODUCT_TYPE_WORD, base, RiskLevel.MEDIUM,
                     listingNote(noise, noise.productTypeWordNote(), mark, context.listingClasses(), productClasses, base,
                             RiskLevel.MEDIUM)));
+            risk = lowest(risk, RiskLevel.MEDIUM);
+        }
+
+        // ADR-114: a word printed on a product. All of: an exact match of one word; an ordinary English word that neither list protects;
+        // not on the watchlist. "Cần sửa ngay" becomes "Nên xem", never less: a printed text names no product class that could lower it more
+        PrintedText printed = ruleset.printed();
+        if (context.printed() && printed.declared() && type == MatchType.EXACT && mark.tokenCount() == 1 && base == RiskLevel.HIGH
+                && printed.isOrdinary(mark.normalized()) && !noise.protectedWords().contains(mark.normalized())
+                && !context.watched(mark.normalized())) {
+            adjustments.add(new RiskAdjustment(AdjustmentReason.COMMON_WORD, base, RiskLevel.MEDIUM,
+                    Templates.fill(printed.note(), Map.of("mark", mark.display()))));
             risk = lowest(risk, RiskLevel.MEDIUM);
         }
 

@@ -296,6 +296,21 @@ public class TrademarkCheckService {
         return scanOnly(clientId, projectId, request, null);
     }
 
+    /**
+     * {@link #evaluate(UUID, UUID, CheckRequest)} of text printed on a product (ADR-114), typed by the seller or read from a picture: with a ruleset that has
+     * the section {@code printed_text} one ordinary English word that equals a mark is MEDIUM instead of HIGH. With any other ruleset it is the scan above.
+     */
+    public TrademarkResult evaluatePrinted(UUID clientId, UUID projectId, CheckRequest request) {
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        Normalizer normalizer = normalizers.get(request.marketplace());
+        String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
+        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
+        var components = watchlist.watchlist().fingerprintComponents();
+        return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
+                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner())
+                .scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist());
+    }
+
     /** Captures one catalog and one watchlist for all supplemental scans of a strict workspace audit. */
     public VerificationScan verificationScan(UUID clientId, UUID projectId, String marketplace, String catalogVersion,
                                                String watchlistVersion) {
@@ -327,6 +342,11 @@ public class TrademarkCheckService {
             Listing listing = normalizer.normalize(request.listing());
             var classes = listingClasses(normalizer.marketplace().toUpperCase(Locale.ROOT), listing, projectDefault).orElse(null);
             return scanner.scan(input(listing, null), watchlist.watchlist(), classes);
+        }
+
+        /** {@link #evaluatePrinted} with this catalog and watchlist. */
+        public TrademarkResult scanPrinted(CheckRequest request) {
+            return scanner.scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist());
         }
 
         public Set<String> restoreSpaces(Set<String> joined, Set<String> splits) {

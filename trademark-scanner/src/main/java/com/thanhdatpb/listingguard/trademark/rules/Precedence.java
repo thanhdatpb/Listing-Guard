@@ -12,6 +12,10 @@ import java.util.TreeSet;
  * reported; the winner lists the other rule ids that matched. Equal risk goes to the rule declared first in the
  * ruleset, then to the higher score, so the result is deterministic (ADR-009). A watchlist match (ADR-031) is not declared by
  * the ruleset and comes before every declared rule, so it wins a span at equal risk.
+ *
+ * <p>With {@code prefer_longer_mark} (ADR-114) the two exact rules are one place in that order and the match of more words
+ * comes first, so at equal risk a mark of several words is reported instead of the one-word mark inside it. A match of
+ * higher risk still wins, whatever its length: no level is lowered by this.
  */
 public final class Precedence {
 
@@ -23,7 +27,8 @@ public final class Precedence {
                                           List<String> fieldOrder) {
         Comparator<Candidate> strength = Comparator
                 .comparing((Candidate c) -> c.risk().ordinal()).reversed()
-                .thenComparingInt(c -> index(ruleset, c.ruleId()))
+                .thenComparingInt(c -> strengthIndex(ruleset, c.ruleId()))
+                .thenComparingInt(c -> longer(ruleset, c))
                 .thenComparing((Candidate c) -> c.score() == null ? 1.0 : c.score(), Comparator.reverseOrder())
                 .thenComparingInt(Candidate::start)
                 .thenComparing(Candidate::end, Comparator.reverseOrder())
@@ -60,6 +65,21 @@ public final class Precedence {
                 .thenComparingInt(c -> index(ruleset, c.ruleId()))
                 .thenComparing(Candidate::end));
         return result;
+    }
+
+    /** {@link #index}, with the two exact rules in one place when the ruleset prefers the longer mark. */
+    private static int strengthIndex(TrademarkRuleset ruleset, String ruleId) {
+        return ruleset.matching().preferLongerMark() && exact(ruleId)
+                ? Math.min(index(ruleset, RuleIds.CATALOG_EXACT), index(ruleset, RuleIds.CATALOG_PHRASE)) : index(ruleset, ruleId);
+    }
+
+    /** Minus the words of an exact match, so that more words sort first; 0 for every other rule and ruleset. */
+    private static int longer(TrademarkRuleset ruleset, Candidate candidate) {
+        return ruleset.matching().preferLongerMark() && exact(candidate.ruleId()) ? candidate.tokenFrom() - candidate.tokenTo() - 1 : 0;
+    }
+
+    private static boolean exact(String ruleId) {
+        return RuleIds.CATALOG_EXACT.equals(ruleId) || RuleIds.CATALOG_PHRASE.equals(ruleId);
     }
 
     /** The rule's place in the order: -1 for the watchlist rule, which no ruleset declares. */

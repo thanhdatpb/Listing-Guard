@@ -30,7 +30,7 @@ What changes against ADR-082 section 2: the findings are part of the stored audi
 the work queue and the reports count them.
 
 - Each picture's text goes through the path of the test of unsaved text: catalog, client and project watchlists, allowlist; no model, no
-  quota; **no noise reduction**. A finding has the field `image_ocr` and names its picture.
+  quota; **no noise reduction** (since [ADR-114](ADR-114-long-marks-and-printed-text.md), with that flag on, one ordinary word is "Nên xem", never lower). A finding has the field `image_ocr` and names its picture.
 - A stylised font can lose the spaces of a mark (`JUSTDOIT`). Marks of up to four words that the text writes without spaces are looked
   up exactly and scanned together with the text. The scanner and its matching rules are unchanged.
 - An unread, `FAILED` or `INCOMPLETE` picture is a warning ("Chưa đọc hết chữ trên ảnh", or that reading is not turned on). It is never
