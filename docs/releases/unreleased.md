@@ -12,6 +12,11 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Designs that were taken down (ADR-119)
+
+- Off by default (`LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED`, needs the pictures): a lead or an owner records that a marketplace took a listing or a design down (reason, day, marketplace, note). The same picture of the client is then "Cần sửa ngay" and blocks the export; one that looks like it, also mirrored, is "Nên xem" and blocks nothing. `LISTING_GUARD_WORKSPACE_TAKEDOWNS_NEAR_DISTANCE` is how alike (8 of 64 bits). Additive migration V113. [Guide](../taken-down-designs.md), [ADR-119](../adr/ADR-119-designs-that-were-taken-down.md)
+- The internal app API gains `takedowns` and `takenDown` on the pictures of a listing and on a design check, with their routes; `/api/v1` is unchanged.
+
 ## Gallery of logos (ADR-118)
 
 - Off by default (`LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED`): the parts of a picture are compared with drawings of registered logos an operator chose. A likeness is "Nên xem" with one question and the USPTO page; it blocks nothing. With an empty gallery the screen says that logos are not checked. Additive migration V112. [Guide](../logo-gallery.md), [ADR-118](../adr/ADR-118-gallery-of-logos.md)

@@ -84,6 +84,11 @@ flags per code.
 Off by default: the parts of the picture are compared with a gallery of registered logos an operator chose. See [the gallery of logos](logo-gallery.md)
 ([ADR-118](adr/ADR-118-gallery-of-logos.md)).
 
+## Designs that were taken down
+
+Off by default: a lead marks a design "Đã bị gỡ", and a design that is the same or looks like it is reported. See
+[designs that were taken down](taken-down-designs.md) ([ADR-119](adr/ADR-119-designs-that-were-taken-down.md)).
+
 ## USPTO status of a mark
 
 Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md)): a trademark finding with a USPTO serial number shows the last known
