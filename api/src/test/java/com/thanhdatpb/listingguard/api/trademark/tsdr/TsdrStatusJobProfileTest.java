@@ -92,7 +92,7 @@ class TsdrStatusJobProfileTest {
             // it needs no catalog and it ends well
             server.serve(FakeTsdrServer.PROBE, Behaviour.OK, FakeTsdrServer.xml("700", "WORDS OF THE DOCUMENT", "2020-01-02"));
             check(server);
-            assertThat(output.getAll()).contains("uspto:78787878: HTTP 200", "key accepted: yes", "fields.status-code-names: value under markcurrentstatuscode",
+            assertThat(output.getAll()).contains("tsdr-status check: uspto:78787878: HTTP 200", "tsdr-status check: key accepted: yes", "fields.status-code-names: value under markcurrentstatuscode",
                     "status: code 700, class LIVE");
 
             server.serve(FakeTsdrServer.PROBE, Behaviour.GARBAGE);

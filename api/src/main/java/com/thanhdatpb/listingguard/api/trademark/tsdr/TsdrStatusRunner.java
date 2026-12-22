@@ -112,7 +112,8 @@ public class TsdrStatusRunner implements ApplicationRunner {
         log.info("tsdr-status --check: one call to {}; nothing is stored", download.baseUrl());
         TsdrCheck.Result result = new TsdrCheck(properties, statusMap(), store, lock, Clock.systemUTC(),
                 duration -> Thread.sleep(duration.toMillis())).run();
-        result.lines().forEach(line -> log.info("  {}", line));
+        // the prefix is what deploy/oracle/tsdr-status.sh shows of a log
+        result.lines().forEach(line -> log.info("tsdr-status check: {}", line));
         if (!result.ok()) {
             throw new IllegalStateException("tsdr-status --check failed: " + String.join(" ", result.lines()));
         }
