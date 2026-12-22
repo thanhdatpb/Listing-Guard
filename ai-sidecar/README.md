@@ -1,14 +1,16 @@
 # AI sidecar
 
-A small, stateless Python service that does two computations for Listing Guard ([ADR-081](../docs/adr/ADR-081-split-pane-workbench-and-hybrid-ai-sidecar.md) §1):
-reading the text of a picture and turning texts into vectors. It has no database, knows nothing about clients, and has **no authentication**:
+A small, stateless Python service that does three computations for Listing Guard ([ADR-081](../docs/adr/ADR-081-split-pane-workbench-and-hybrid-ai-sidecar.md) §1):
+reading the text of a picture, turning texts into vectors, and scoring a picture against a short list of objects
+([ADR-112](../docs/adr/ADR-112-listed-objects-drawn-in-a-picture.md)). It has no database, knows nothing about clients, and has **no authentication**:
 it is reachable on the Compose network only. All business decisions stay in the Java application.
 
 | Route | In | Out |
 | --- | --- | --- |
 | `POST /internal/ocr` | multipart, one part `image` (JPEG or PNG) | `{engine, model, lines[{text, confidence, box}], truncated}` |
 | `POST /internal/embed` | `{"texts": [...]}` | `{model, dims: 384, vectors[]}` |
-| `GET /health` | | `{ocr: {ready, model}, embed: {ready, model}}` |
+| `POST /internal/look` | multipart, one part `image` (JPEG or PNG) | `{model, list, objects[{code, score, box}]}`: every object of the list, its best score and where |
+| `GET /health` | | `{ocr: {ready, model}, embed: {ready, model}, look: {ready, model}}` |
 
 ## Limits
 
@@ -19,6 +21,7 @@ it is reachable on the Compose network only. All business decisions stay in the 
 | lines of one picture | 500 | the answer says `truncated` |
 
 One picture is read at a time; a second request meanwhile gets `503` with `Retry-After`. An embed request waits up to 8 s for its turn.
+One picture is looked at at a time, under the same picture limits and the same `503`, in a slot of its own.
 While a model is loading, or if it could not be loaded, its route answers `503` and `/health` says `ready: false`. No answer and no log
 line repeats a text, a picture or a vector.
 
@@ -33,9 +36,27 @@ Pinned to a Hugging Face commit in [app/models.py](app/models.py), downloaded wh
 | embeddings (384 dimensions) | `sentence-transformers/all-MiniLM-L6-v2` | Apache 2.0 |
 | text detection | `PaddlePaddle/PP-OCRv5_mobile_det` | Apache 2.0 |
 | text recognition (English, Latin letters and digits) | `PaddlePaddle/en_PP-OCRv5_mobile_rec` | Apache 2.0 |
+| objects in a picture | `google/siglip2-base-patch16-256` (read 2026-12-22) | Apache 2.0 |
 
 The recognition model is the English one: Vietnamese diacritics are not read reliably. The licences are what the model pages state
 (read 2026-12-03).
+
+## The object search
+
+[design-objects-2026-12.yaml](design-objects-2026-12.yaml) lists the objects and the phrases they are searched with. The build turns the phrases into
+vectors (`build_labels.py`) and keeps only the image part of the model. The application holds a byte-for-byte copy of the file in `image-checker`;
+change both together and give a changed list a new version.
+
+**The thresholds are unverified.** Measure them on at least 100 real designs of your own before trusting them:
+
+```bash
+docker compose --profile ai run --rm --no-deps -v /path/to/designs:/designs:ro ai-sidecar \
+    python measure_objects.py /designs /designs/labels.csv
+```
+
+`labels.csv` has the header `file,objects`; `objects` are codes of the list separated by `;`, empty for a design that shows none of them. The tool
+prints totals only (found, missed, false flags per object, share of clean designs with any flag, p50 and p95 time, peak memory), never a file name,
+and writes nothing. It runs on the machine that holds the designs.
 
 ## Run
 

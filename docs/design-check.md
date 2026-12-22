@@ -45,8 +45,23 @@ who is only a designer has no project picker and no search; `/app` opens the des
 6. "Gắn vào listing": a lead or an owner finds a listing of the same project by its SKU and attaches the design. The picture and
    its reading are copied to the listing as a design picture; the listing is then checked on its own.
 
+## Objects drawn in the picture
+
+Off by default ([ADR-112](adr/ADR-112-listed-objects-drawn-in-a-picture.md)): `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true`. It needs the asset
+store, and the AI sidecar to look. It works on the pictures of listings (tab "Ảnh") too, and does not need the design check itself.
+
+- A short list of objects is looked for: phone, game controller, sneaker, headphones, laptop, wrist watch, camera, car, motorcycle, tractor, toy
+  brick, teddy bear, guitar. Logos and characters are not.
+- The page says "Có thể có điện thoại trong hình" and asks questions. A yes to a logo or a brand word is "Cần sửa ngay", a yes to another question
+  "Nên xem", all no "Ổn". Who answered and when is kept and shown.
+- A picture not looked at says "Chưa kiểm được hình" and is never "Ổn"; after a failure "Kiểm hình lại" tries again.
+- It blocks nothing: not ready, approval or export.
+- The thresholds are unverified; see [the sidecar's measuring tool](../ai-sidecar/README.md#the-object-search).
+
 ## Data and operations
 
 - Table `workspace_design_check` (V108); pictures in the asset store under `client/project/check`.
 - `workspace purge` deletes the checks and their pictures with the tenant. `workspace export` does not include them yet.
+- Tables `workspace_picture_look` and `workspace_picture_answer` (V109) for the objects; `workspace purge` deletes them, `workspace export`
+  does not include them.
 - Logs carry ids only, never the name of a design, its texts or the name of the uploaded file.
