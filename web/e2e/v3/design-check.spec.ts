@@ -77,6 +77,17 @@ function data(locale: Locale, words: Record<string, string>) {
     ...unread, id: 'found', name: 'Quilt night tee', marketplace: 'AMAZON', level: 'FIX', levelLabel: level('FIX'), complete: true, notes: [], readStatus: 'DONE',
     readLabel: english ? 'Read' : 'Đã đọc', readFull: true, lines: [{ text: 'ZORVEX QUILT', unsure: false }, { text: 'night owl club', unsure: true }],
     typedText: 'Zorvex Quilt\nnight owl club', uploader: 'mai@example.test', canAttach: true,
+    // ADR-119: like a design that was taken down, with the form of a lead and one line that was taken back
+    takenDown: { level: 'WATCH', levelLabel: level('WATCH'), message: words['app.takedown.near'].replace('{0}', '01/12/2026'), href: '/design-check/ok' },
+    takedowns: {
+      canRecord: true, marketplace: 'AMAZON', today: '2026-12-22', noteMax: 300,
+      reasons: ['trademark', 'copyright', 'likeness', 'other'].map(code => ({ code: code.toUpperCase(), label: words['app.takedown.reason.' + code] })),
+      entries: [{ id: 'd2', facts: 'Amazon · 20/12/2026 · ' + words['app.takedown.reason.trademark'], note: 'A made-up note about a made-up case', compared: words['app.takedown.compared'].replace('{0}', '1'),
+        recorded: words['app.takedown.recorded.by'].replace('{0}', '21/12/2026 09:10').replace('{1}', 'huy@example.test'), undone: null },
+      { id: 'd1', facts: 'Etsy · 18/12/2026 · ' + words['app.takedown.reason.other'], note: null, compared: words['app.takedown.compared'].replace('{0}', '1'),
+        recorded: words['app.takedown.recorded.by'].replace('{0}', '19/12/2026 08:00').replace('{1}', 'huy@example.test'),
+        undone: words['app.takedown.undone.by'].replace('{0}', '19/12/2026 08:05').replace('{1}', 'huy@example.test') }],
+    },
     groups: groups([], [
       { levelLabel: english ? 'High' : 'Cao', message: english ? 'The printed text contains a mark on the watchlist.' : 'Chữ in trên thiết kế có nhãn hiệu trong danh sách theo dõi.',
         where: words['app.designcheck.where.typed'], source: english ? 'Watchlist' : 'Danh sách theo dõi', mark: 'Zorvex Quilt',
@@ -170,6 +181,8 @@ for (const locale of ['vi', 'en'] as const) {
         } else {
           await expect(main.locator('.design-check-level')).toHaveAttribute('data-risk', 'FIX');
           await expect(main.locator('q').first()).toHaveText('Zorvex Quilt');
+          await expect(main.getByRole('link', { name: words['app.takedown.open'] })).toHaveAttribute('href', '/app/design-check/ok');
+          await expect(main.getByRole('button', { name: words['app.takedown.submit'] })).toBeVisible();
           await expect(main.getByRole('link', { name: words['app.designcheck.previous'] + ': Spring mug, front' })).toHaveAttribute('href', '/app/design-check/unread');
           await expect(main.getByRole('link', { name: words['app.designcheck.next'] + ': Plain words poster' })).toHaveAttribute('href', '/app/design-check/ok');
         }

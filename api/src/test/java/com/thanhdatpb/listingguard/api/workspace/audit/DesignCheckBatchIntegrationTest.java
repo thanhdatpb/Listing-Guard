@@ -174,11 +174,13 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         assertThat(list.path("newest").asInt()).isEqualTo(200);
         assertThat(count(list, "ALL")).isEqualTo(200);
         assertThat(count(list, "FIX") + count(list, "WATCH") + count(list, "OK")).isEqualTo(200);
+        int most = 0;
         String shown = list.path("items").get(1).path("id").asText();
         for (var request : List.of(get(LIST + "/" + one), get(LIST + "/" + shown))) {
             var page = QueryCounter.count(() -> call(w.lead(), request));
             assertThat(page.result().getStatus()).isEqualTo(200);
             assertThat(page.count()).as(page.describe()).isLessThanOrEqualTo(15);
+            most = Math.max(most, page.count());
         }
         var sent = QueryCounter.count(() -> {
             var request = multipart(LIST).file(new MockMultipartFile("file", "design", "image/png", ImageTextFixtures.picture(Color.GREEN)));
@@ -187,5 +189,7 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         });
         assertThat(sent.result().getContentAsString(StandardCharsets.UTF_8)).contains("DONE");
         assertThat(sent.count()).as(sent.describe()).isLessThanOrEqualTo(15);
+        System.out.printf("Design checks, every part on: list of 200 %d statements and %d bytes, one check at most %d statements, sending one %d%n",
+                counted.count(), body.length, most, sent.count());
     }
 }
