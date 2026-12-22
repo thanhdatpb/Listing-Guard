@@ -199,6 +199,34 @@
         }
       }
     },
+    "/app-api/trademark/uspto-check" : {
+      "post" : {
+        "tags" : [ "app-api-trademark-controller" ],
+        "operationId" : "checkTrademarkAtUspto",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UsptoCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseUsptoCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/trademark/report" : {
       "post" : {
         "tags" : [ "app-api-trademark-controller" ],
@@ -1301,6 +1329,51 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/findings/{rowId}/uspto-check" : {
+      "post" : {
+        "tags" : [ "app-api-listing-page-controller" ],
+        "operationId" : "checkListingFindingAtUspto",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "rowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UsptoCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseUsptoCheckAnswer"
                 }
               }
             }
@@ -2552,6 +2625,43 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/uspto-check" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "checkDesignFindingAtUspto",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UsptoCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseUsptoCheckAnswer"
                 }
               }
             }
@@ -6622,6 +6732,36 @@
           }
         }
       },
+      "UsptoCheckRequest" : {
+        "type" : "object",
+        "properties" : {
+          "serial" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseUsptoCheckAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/UsptoCheckAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "UsptoCheckAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        }
+      },
       "TrademarkReportRequest" : {
         "type" : "object",
         "properties" : {
@@ -8157,6 +8297,10 @@
           },
           "image" : {
             "type" : [ "string", "null" ]
+          },
+          "uspto" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/UsptoCheck"
           }
         }
       },
@@ -8315,6 +8459,26 @@
           },
           "designText" : {
             "type" : "string"
+          }
+        }
+      },
+      "UsptoCheck" : {
+        "type" : "object",
+        "properties" : {
+          "serial" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : [ "string", "null" ]
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "pending" : {
+            "type" : "boolean"
           }
         }
       },
@@ -11515,6 +11679,10 @@
             "items" : {
               "$ref" : "#/components/schemas/TrademarkOption"
             }
+          },
+          "uspto" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/UsptoCheck"
           }
         }
       },
@@ -15285,6 +15453,10 @@
           },
           "suggestion" : {
             "type" : [ "string", "null" ]
+          },
+          "uspto" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/UsptoCheck"
           }
         }
       },

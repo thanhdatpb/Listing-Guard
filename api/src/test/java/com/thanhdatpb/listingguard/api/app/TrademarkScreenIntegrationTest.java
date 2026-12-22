@@ -247,6 +247,14 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
         assertThat(demo.path("label").asText()).isEqualTo("Demomark");
         assertThat(demo.path("detail").asText()).contains("21, 25").contains("91234567");
         assertThat(demo.path("usptoUrl").asText()).contains("caseNumber=91234567&");
+
+        // the check of a filing at the USPTO (ADR-113) is off here, as by default: the answer holds nothing of it, and asking finds nothing
+        assertThat(demo.has("uspto")).isFalse();
+        var session = new MockHttpSession();
+        String token = token(session, "lead");
+        mvc.perform(post("/app-api/trademark/uspto-check").session(session).with(signedIn(user("lead"))).header("X-XSRF-TOKEN", token)
+                .contentType("application/json").content("{\"serial\":\"91234567\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_tsdr_request WHERE serial_number = '91234567'", Integer.class)).isZero();
     }
 
     @Test

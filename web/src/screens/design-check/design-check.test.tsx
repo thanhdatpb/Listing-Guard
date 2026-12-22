@@ -113,6 +113,27 @@ it('says a check the person does not see is not there', async () => {
   expect(await screen.findByText('app.designcheck.missing')).toBeDefined();
 });
 
+it('asks the USPTO again about the filing of a finding, and offers it for no other finding', async () => {
+  let filing: object = { serial: '90000001', status: 'Not checked again', pending: false };
+  const mark = { levelLabel: 'Cao', message: 'Trùng nhãn', where: 'Chữ in', source: 'Danh mục', mark: 'Brintal Cove', suggestion: null };
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) => {
+    if (init?.method === 'POST') {
+      filing = { ...filing, note: 'Being checked', pending: true };
+      return json({ outcome: 'QUEUED', notice: 'Requested' });
+    }
+    return json(page({ groups: [group('FIX', 'Cần sửa ngay', [{ ...mark, uspto: filing }]), group('WATCH', 'Nên xem', [{ ...mark, mark: 'Own word' }]), group('OK', 'Ổn')] }));
+  });
+  expect(await screen.findByText('Not checked again')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'app.uspto.check' }));
+  expect(await screen.findByText('Requested')).toBeDefined();
+  const sent = fetcher.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST');
+  expect(String(sent?.[0])).toBe('/app-api/design-checks/c1/uspto-check');
+  expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ serial: '90000001' });
+  // the finding stays in the group of its level
+  expect(screen.getAllByText('Cần sửa ngay').length).toBe(1);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
 const seen = (extra: object = {}) => ({
   status: 'DONE', level: 'WATCH', levelLabel: 'Nên xem', note: 'guess only', pending: false, canLookAgain: false,
   objects: [{ code: 'smartphone', name: 'điện thoại', headline: 'Có thể có điện thoại trong hình', level: 'WATCH', levelLabel: 'Nên xem', canAnswer: true,

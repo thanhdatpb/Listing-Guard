@@ -104,6 +104,27 @@ it('draws a listing that stands alone as its fields and reads its findings at on
   expect(fetcher.mock.calls.some(call => String(call[0]).includes('/findings/p'))).toBe(true);
 });
 
+it('asks the USPTO again about the filing a finding of the row names, and offers it for no other finding', async () => {
+  const [group] = findings().groups;
+  let filing: object = { serial: '90000001', status: 'Not checked again', pending: false };
+  const { fetcher } = show((path, init) => {
+    if (init?.method === 'POST') {
+      filing = { ...filing, note: 'Being checked', pending: true };
+      return json({ outcome: 'PENDING', notice: 'Asked already' });
+    }
+    return path.includes('/findings/')
+      ? json(findings({ total: 2, groups: [{ ...group, findings: [{ ...group.findings[0], uspto: filing }, { ...group.findings[0], message: 'Another word' }] }] }))
+      : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } }));
+  });
+  expect(await screen.findByText('Not checked again')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'app.uspto.check' }));
+  expect(await screen.findByText('Asked already')).toBeDefined();
+  const sent = fetcher.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST');
+  expect(String(sent?.[0])).toBe('/app-api/listings/p/findings/p/uspto-check');
+  expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ serial: '90000001' });
+  expect(screen.getAllByText('Error')).toHaveLength(2);
+});
+
 it('marks the new risks of a row as seen, only where the person may change it', async () => {
   const { fetcher } = show((path, init) => init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'Marked.' })
     : path.includes('/findings/') ? json(findings({ newRisk: true }))

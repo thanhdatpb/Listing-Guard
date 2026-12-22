@@ -1,6 +1,8 @@
 package com.thanhdatpb.listingguard.api.app.designcheck;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -62,11 +64,13 @@ public final class DesignCheckView {
 
     /**
      * One finding: its level word, what it says, where it was found ({@code where}: the typed text or the text on the picture), who said it ({@code source}: the
-     * catalog, the watchlist, a rule), the mark and the suggestion if any.
+     * catalog, the watchlist, a rule), the mark and the suggestion if any. {@code uspto} is what is known at the USPTO of the filing it names (ADR-113); it is
+     * left out of any other finding, and while people may not check it again.
      */
     @Schema(name = "DesignCheckFinding")
     public record Finding(String levelLabel, String message, String where, String source, @Schema(nullable = true) String mark,
-                          @Schema(nullable = true) String suggestion) {
+                          @Schema(nullable = true) String suggestion,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(nullable = true) UsptoCheckView.Check uspto) {
     }
 
     /** The listings a design can be attached to: of its project, with this SKU, that the person may edit. */

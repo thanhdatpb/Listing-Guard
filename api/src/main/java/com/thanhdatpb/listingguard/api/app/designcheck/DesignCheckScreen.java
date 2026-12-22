@@ -16,9 +16,12 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Project;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Row;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoChecks;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.ListingContent;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
@@ -66,9 +69,11 @@ public class DesignCheckScreen {
     private final ObjectProvider<ImageTextReader> reader;
     private final ObjectProvider<PictureObjectsScreen> pictureObjects;
     private final ObjectProvider<PictureLooks> looks;
+    private final ObjectProvider<UsptoChecks> uspto;
 
     DesignCheckScreen(DesignChecks checks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people, ObjectProvider<ImageTextReader> reader,
-                      ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks) {
+                      ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks, ObjectProvider<UsptoChecks> uspto) {
+        this.uspto = uspto;
         this.pictureObjects = pictureObjects;
         this.looks = looks;
         this.checks = checks;
@@ -173,8 +178,10 @@ public class DesignCheckScreen {
                 checks.canAttach(actor, check), objects));
     }
 
-    /** The findings in the three levels of the app, each group there even when empty. */
+    /** The findings in the three levels of the app, each group there even when empty. What the USPTO says of a filing moves none of them. */
     private List<Group> groups(Check check) {
+        UsptoChecks known = uspto.getIfAvailable();
+        Map<String, UsptoCheckView.Check> filings = known == null ? Map.of() : known.of(check.findings().stream().map(DesignChecks.Finding::serial).toList());
         Map<DesignChecks.Level, List<Finding>> by = new EnumMap<>(DesignChecks.Level.class);
         for (DesignChecks.Level level : DesignChecks.Level.values()) {
             by.put(level, new ArrayList<>());
@@ -182,7 +189,8 @@ public class DesignCheckScreen {
         for (DesignChecks.Finding f : check.findings()) {
             int weight = Level.of(f.level()).map(Level::weight).orElse(2);
             DesignChecks.Level group = weight >= 3 ? DesignChecks.Level.FIX : weight == 2 ? DesignChecks.Level.WATCH : DesignChecks.Level.OK;
-            by.get(group).add(new Finding(messages.get("reaudit.level." + f.level()), message(f), where(f), source(f), f.mark(), f.suggestion()));
+            by.get(group).add(new Finding(messages.get("reaudit.level." + f.level()), message(f), where(f), source(f), f.mark(), f.suggestion(),
+                    f.serial() == null ? null : filings.get(f.serial())));
         }
         return by.entrySet().stream().map(entry -> new Group(entry.getKey().name(), levelLabel(entry.getKey()), entry.getValue())).toList();
     }
@@ -309,6 +317,17 @@ public class DesignCheckScreen {
         return changeable(actor, id).map(check -> kept.lookAgain(actor.clientId(), check.id())
                 ? new Answer("DONE", messages.get("app.objects.done.look"), check.id().toString(), null)
                 : new Answer("REJECTED", messages.get("app.objects.error.not_failed"), check.id().toString(), null));
+    }
+
+    /** Asks the USPTO again about the filing a finding of a check names (ADR-113). Empty when that is off, and for a check or a finding the person does not see. */
+    public Optional<UsptoCheckView.Answer> askUspto(Viewer viewer, UUID id, String serial) {
+        Actor actor = actor(viewer);
+        UsptoChecks filings = uspto.getIfAvailable();
+        if (filings == null || !TsdrRecheck.isSerial(serial)) {
+            return Optional.empty();
+        }
+        return checks.find(actor, id).filter(check -> check.findings().stream().anyMatch(finding -> serial.equals(finding.serial())))
+                .map(check -> filings.ask(viewer, serial));
     }
 
     private PictureLooks objectsKept() {

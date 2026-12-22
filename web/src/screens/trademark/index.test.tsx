@@ -20,7 +20,7 @@ const mark = (id: string, label: string, live: boolean, extra: Partial<Trademark
   detail: 'Nhóm 25 · Cấp ngày 01/12/2026', usptoUrl: 'https://tsdr.uspto.gov/#caseNumber=99000001', rows: 1, listings: 1, live, list: [row(id, live)], moreRows: 0,
   fix: { label: 'Xem trước và sửa 1 dòng', href: '/app/listings/bulk-fix?kind=MARK', impact: '/app/listings/bulk-fix/impact?kind=MARK', rows: 1 },
   alertIds: [`00000000-0000-4000-8000-0000000000${id}`], canReport: true, assignees: [{ code: 'a1', label: 'seller@example.test' }], ...extra,
-});
+} as TrademarkMark);
 
 const view = (extra: Partial<TrademarkData> = {}): TrademarkData => ({
   project: 'all', tab: 'NOW', header: { subline: 'Chỉ báo nhãn đã được cấp · dữ liệu tới 05/12/2026 · 3 listing đang bán được kiểm lại mỗi tuần', dataDate: '05/12/2026',
@@ -68,6 +68,28 @@ test('draws the groups the server made, in its order, with one primary button on
   expect(screen.getByText('Đang bán')).toBeTruthy();
   expect(container.querySelectorAll('[data-primary]').length).toBe(1);
   expect(screen.getAllByRole('link', { name: 'Xem trước và sửa 1 dòng' })[0].getAttribute('data-primary')).toBe('true');
+  expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+});
+
+test('asks the USPTO again about the filing of a mark that has one, and offers nothing for the others', async () => {
+  let pending = false;
+  serve(() => view({ marks: [mark('11', 'DEMOMARK', true, { uspto: { serial: '90000001', status: 'Not checked again', detail: null, note: null, pending } }), mark('12', 'OTHERMARK', false)] }),
+    (_url, init) => {
+      if (init?.method !== 'POST') return undefined;
+      pending = true;
+      return new Response(JSON.stringify({ data: { outcome: 'QUEUED', notice: 'Requested' }, meta: {} }), { status: 200 });
+    });
+  const { container } = show();
+  expect(await screen.findByText('Not checked again')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'app.uspto.check' }));
+  expect(await screen.findByText('Requested')).toBeTruthy();
+  const sent = fetched.find(call => call.init?.method === 'POST');
+  expect(sent?.url).toBe('/app-api/trademark/uspto-check');
+  expect(JSON.parse(String(sent?.init?.body))).toEqual({ serial: '90000001' });
+  expect(new Headers(sent?.init?.headers).get('X-XSRF-TOKEN')).toBe('masked');
+  // still the one primary button of the screen, and the mark stays in its group
+  expect(container.querySelectorAll('[data-primary]').length).toBe(1);
+  expect(screen.getByRole('tab', { name: 'Cần sửa ngay 2' }).getAttribute('aria-selected')).toBe('true');
   expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
 });
 

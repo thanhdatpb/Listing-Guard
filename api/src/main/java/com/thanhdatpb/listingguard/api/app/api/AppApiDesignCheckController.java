@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckScreen;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
@@ -132,6 +133,15 @@ class AppApiDesignCheckController {
         DesignCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
         return support.ok(screen.lookAgain(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    /** Asks the USPTO again about the filing a finding of the check names (ADR-113). */
+    @PostMapping(path = "/{id}/uspto-check", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<UsptoCheckView.Answer>> checkDesignFindingAtUspto(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                 @PathVariable UUID id, @RequestBody UsptoCheckView.Request body) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.askUspto(viewer, id, body.serial()).orElseThrow(support::missing), request);
     }
 
     /** The listings of the design's project with this SKU (exactly) that the person may edit. */

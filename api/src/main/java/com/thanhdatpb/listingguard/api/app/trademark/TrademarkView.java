@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.app.trademark;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thanhdatpb.listingguard.api.app.Coded;
+import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
@@ -41,11 +42,13 @@ public final class TrademarkView {
     public record Fix(String label, String href, String impact, int rows) {
     }
 
+    /** {@code uspto} is what is known at the USPTO of the mark's filing (ADR-113): only for a mark with a serial number, while people may check it again. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(name = "TrademarkMark")
     public record Mark(String id, UUID projectId, String projectName, String label, String kind, String title, @Schema(nullable = true) String detail,
                        @Schema(nullable = true) String usptoUrl, int rows, int listings, boolean live, List<Row> list, int moreRows,
-                       @Schema(nullable = true) Fix fix, List<UUID> alertIds, boolean canReport, List<Option> assignees) {
+                       @Schema(nullable = true) Fix fix, List<UUID> alertIds, boolean canReport, List<Option> assignees,
+                       @Schema(nullable = true) UsptoCheckView.Check uspto) {
 
         public Mark {
             list = List.copyOf(list);

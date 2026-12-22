@@ -8,6 +8,7 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { Tabs } from '../../ui/Tabs';
 import { Toast } from '../../ui/Toast';
+import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
 import { ActionButton } from '../../ui/action';
 import { button, copySheet, field, fill, post } from '../shared';
 import type { Envelope } from '../shared';
@@ -56,6 +57,7 @@ function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
   const open = mark.listings === 1 ? mark.list[0]?.href : undefined;
   const summary = open ? [mark.list[0].sku, mark.list[0].place, mark.detail].filter(Boolean).join(' · ') : mark.detail;
   const fix = mark.fix && <a className={first ? 'primary' : button} data-primary={first || undefined} href={mark.fix.href}>{mark.fix.label}</a>;
+  const filing = mark.uspto && <div className="mark-filing"><UsptoStatus t={t} csrf={csrf} filing={mark.uspto} path="/trademark/uspto-check" changed={refresh} /></div>;
   const flag = mark.canReport && <ActionButton kind="text" action={{ label: t('app.trademark.report'), run: () => setReporting(current => !current) }} />;
   const more = <div className="table-foot table-pages">
     {mark.fix && <a className="btn btn-small btn-quiet" href={mark.fix.impact}>{t('app.bulkfix.impact.link')}</a>}
@@ -125,10 +127,10 @@ function MarkGroup({ mark, data, first, t, csrf, tell, refresh }: {
         {first ? <>{flag}{fix}</> : open && <a className={button} href={open}>{t('app.trademark.open')}</a>}
       </div>
     </header>
-    {first ? <>{forms}{rows}{more}</> : <details className="mark-more">
+    {first ? <>{filing}{forms}{rows}{more}</> : <details className="mark-more">
       <summary>{t('app.trademark.details')}</summary>
       {(mark.fix || mark.canReport) && <div className="mark-form">{fix}{flag}</div>}
-      {forms}{rows}{more}
+      {filing}{forms}{rows}{more}
     </details>}
   </section>;
 }
@@ -152,10 +154,12 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
     setDraft(term);
     if (term) setRecent(current => ({ ...current, [project]: [term, ...(current[project] ?? []).filter(entry => entry !== term)].slice(0, 5) }));
   };
+  const uspto = useUsptoPolling();
   const view = useQuery<TrademarkData>({
     queryKey: ['trademark', project, tab, query],
     queryFn: ({ signal }) => request<Envelope<TrademarkData>>('/trademark?' + new URLSearchParams({ project, tab, ...(query ? { q: query } : {}) }), { signal }).then(body => body.data),
     retry: false,
+    refetchInterval: current => uspto(current.queryHash, current.state.data?.marks.some(mark => mark.uspto?.pending)),
   });
   const [notice, setNotice] = useState<Notice | null>(null);
   const refresh = () => { void client.invalidateQueries({ queryKey: ['trademark'] }); void client.invalidateQueries({ queryKey: ['nav'] }); };
