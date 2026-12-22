@@ -12,6 +12,10 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Well-known names (ADR-115)
+
+- With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12f`: the rule `famous_name` finds characters, US teams, event terms, brands and real persons of the scanner's own lists. It needs no catalog, so a check is answered (incomplete) where it was refused before. A finding names no registration and has no serial number. `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET` goes back to `12e`. No migration; `/api/v1` has no new field, `ruleId` may be `famous_name`. [ADR-115](../adr/ADR-115-well-known-names.md), [measurements](../eval/famous-names-2026-12-22.md)
+
 ## Long marks and printed text (ADR-114)
 
 - With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12e` instead of `12c`: catalog marks of four to eight words match exactly, and one ordinary English word printed on a design or read on a picture is "Nên xem" with the reason instead of "Cần sửa ngay". `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET` goes back to `12c`. The workspace is audited again once. [ADR-114](../adr/ADR-114-long-marks-and-printed-text.md), [measurements](../eval/long-marks-and-printed-text-2026-12-22.md)

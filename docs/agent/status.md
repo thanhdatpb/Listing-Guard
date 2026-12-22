@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Well-known names (ADR-115, proposed)
+
+- `feature/famous-names`: ruleset `trademark-risk-2026-12f`, served by the noise reduction flag (off by default), adds the rule `famous_name`: characters, US teams, event terms and the Wikidata snapshot of the scanner module, on listing fields, printed text and the design check, with or without a served catalog. Step5 stays NO-GO. The ordinary labels are a first draft. Six known gaps closed (19 to 13). [Measurements](../eval/famous-names-2026-12-22.md).
+
 ## Long marks and printed text (ADR-114, proposed)
 
 - `feature/long-marks-and-printed-text`: ruleset `trademark-risk-2026-12e`, served by the noise reduction flag (off by default): catalog marks of four to eight words match exactly, the longer mark wins at one place, and one ordinary word printed on a product is "Nên xem" instead of "Cần sửa ngay" (`TrademarkScanner.scanPrinted`). Two columns on a picture behind a setting. ADR-079 stays a design; its text follows the new length. `protected_words` of the printed text is a first draft. [Measurements](../eval/long-marks-and-printed-text-2026-12-22.md).

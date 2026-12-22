@@ -1,6 +1,6 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12e` (12b, rồi 12c của ADR-088, rồi 12e của ADR-114; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12f` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -37,6 +37,18 @@ vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong pa
 - **Quay về 12c:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12c.yaml` rồi khởi động lại api. Danh sách từ dùng chung, không
   phải nạp lại. Mỗi lần đổi, kho được rà lại một lượt.
 - Số đo trước và sau: [báo cáo 2026-12-22](eval/long-marks-and-printed-text-2026-12-22.md).
+
+## Tên nổi tiếng (ADR-115, pack 12f)
+
+- Luật `famous_name` tìm tên trong bốn danh sách có sẵn trong mã: nhân vật, đội thể thao Mỹ, cụm từ sự kiện, và 4.599 nhãn Wikidata. Chạy cả khi **chưa phục vụ catalog**,
+  ở các trường của listing, `design_text`, `image_ocr` và kiểm thiết kế.
+- **Cần sửa ngay:** nhân vật đặc trưng, tên đầy đủ của đội, cụm sự kiện mà danh sách đề nghị như vậy, và tên cần ngữ cảnh (ví dụ Belle, Giants) khi cùng listing hay cùng
+  ảnh có tên tác phẩm, chủ sở hữu hoặc môn thể thao. Không có ngữ cảnh thì tên loại này không được báo.
+- **Nên xem:** thương hiệu, tác phẩm, nhân vật của Wikidata và tên người thật.
+- Câu của phát hiện nói đây là tên trong danh sách, không phải kết quả tra cứu đăng ký; không có số serial. Allowlist của project áp dụng. Cùng một chỗ với catalog thì chỉ
+  giữ một phát hiện, mức cao hơn.
+- **Quay về 12e** (không có tên nổi tiếng): `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12e.yaml`.
+- Số đo: [báo cáo 2026-12-22](eval/famous-names-2026-12-22.md).
 
 ## Nice Class của listing
 
