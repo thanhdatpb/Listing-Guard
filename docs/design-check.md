@@ -40,6 +40,7 @@ who is only a designer has no project picker and no search; `/app` opens the des
    ngay", "Nên xem" and "Ổn".
    With the [noise reduction](trademark-noise-reduction.md) on, one ordinary English word that is also a registered mark is "Nên xem", with the
    reason, not "Cần sửa ngay" ([ADR-114](adr/ADR-114-long-marks-and-printed-text.md)). A phrase, a name on the watchlist and a well-known brand keep their level.
+   With it on, names of the scanner's own lists are found too, with or without a catalog ([ADR-115](adr/ADR-115-well-known-names.md)).
 3. A picture that is not read yet, whose reading failed or was cut is never "Ổn": the page says "Chưa đọc hết chữ trên ảnh".
    "Đọc lại" asks the reading job to try again. A check without a served trademark catalog is never "Ổn" either.
 4. Every page says "Chưa kiểm logo, sản phẩm và nhân vật trong hình. Hãy tự xem ảnh.": only text is checked.

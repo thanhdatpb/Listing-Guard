@@ -107,7 +107,8 @@ public class HealthReportQueries {
 
     /**
      * The catalog marks matched most often. A finding with no mark (the colour and place rules) is left out, and so is a match of
-     * the client's own watchlist (ADR-031): its mark is text the client typed.
+     * the client's own watchlist (ADR-031): its mark is text the client typed. A name of the lists of well-known names (ADR-115) is
+     * not a mark of the catalog either.
      */
     List<MarkRow> trademarkTopMarks(Scope scope, int limit) {
         Clause where = clause(scope, true);
@@ -118,7 +119,7 @@ public class HealthReportQueries {
                        max(CASE f.risk WHEN 'HIGH' THEN 3 WHEN 'MEDIUM' THEN 2 ELSE 1 END) AS highest,
                        count(*) OVER () AS distinct_total
                 FROM trademark_check c JOIN trademark_check_finding f ON f.check_id = c.id
-                WHERE %s AND f.matched_mark IS NOT NULL AND f.rule_id <> 'watchlist_match'
+                WHERE %s AND f.matched_mark IS NOT NULL AND f.rule_id NOT IN ('watchlist_match', 'famous_name')
                 GROUP BY f.matched_mark
                 ORDER BY findings DESC, checks DESC, f.matched_mark COLLATE "C"
                 LIMIT ?""".formatted(where.sql()), args,

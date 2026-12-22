@@ -46,7 +46,7 @@ public class FeedbackFindings {
                     clientId, target.checkId(), Pack.LISTING_RULES.id(), target.position());
         } else if (target.pack().equals(Pack.TRADEMARK_RISK.id())) {
             rows = jdbc.query("""
-                    SELECT c.marketplace_code, c.analysis_version, f.rule_id, f.risk, f.matched_mark IS NOT NULL AS catalog,
+                    SELECT c.marketplace_code, c.analysis_version, f.rule_id, f.risk, f.matched_mark IS NOT NULL AND f.rule_id <> 'famous_name' AS catalog,
                            r.version AS ruleset_version, v.version AS catalog_version, c.product_type
                     FROM trademark_check c JOIN trademark_check_finding f ON f.check_id = c.id
                     JOIN ruleset_version r ON r.id = c.ruleset_version_id
@@ -72,7 +72,7 @@ public class FeedbackFindings {
 
     /**
      * The source of a trademark finding: {@code CATALOG} when it matched a mark of the catalog, {@code RULE} for the context rules
-     * that match none. The one place that decides it; {@link FeedbackStatsQueries} writes the same rule in SQL.
+     * that match none and for the lists of well-known names (ADR-115), whose names are not of the catalog. The one place that decides it; {@link FeedbackStatsQueries} writes the same rule in SQL.
      */
     static FeedbackSource sourceOfTrademark(boolean matchedMark) {
         return matchedMark ? FeedbackSource.CATALOG : FeedbackSource.RULE;

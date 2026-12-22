@@ -44,6 +44,14 @@ class MessageWordingTest {
     }
 
     private static List<String> allTexts(TrademarkRuleset ruleset) {
+        List<String> texts = new ArrayList<>(ruleTexts(ruleset));
+        if (ruleset.famousName() != null) {
+            ruleset.famousName().groups().values().forEach(text -> texts.addAll(List.of(text.message(), text.suggestion())));
+        }
+        return texts;
+    }
+
+    private static List<String> ruleTexts(TrademarkRuleset ruleset) {
         return List.of(ruleset.disclaimer(), ruleset.catalogExact().message(), ruleset.catalogExact().suggestion(),
                 ruleset.catalogPhrase().message(), ruleset.catalogPhrase().suggestion(),
                 ruleset.catalogFuzzy().message(), ruleset.catalogFuzzy().suggestion(), ruleset.geoSport().message(),
@@ -65,7 +73,7 @@ class MessageWordingTest {
     @Test
     void everyConfiguredTextOfTheRulesetsIsFreeOfForbiddenWording() {
         for (TrademarkRuleset ruleset : List.of(TestRulesets.test(), TestRulesets.shipped(),
-                TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED))) {
+                TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED))) {
             for (String text : allTexts(ruleset)) {
                 assertThat(forbiddenIn(text)).as(ruleset.version() + ": " + text).isEmpty();
             }

@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  * @param genericWords   the optional {@code generic_words} section; {@link GenericWords#NONE} when absent
  * @param sourceLinks    the optional {@code source_links} section; {@link SourceLinks#NONE} when absent
  * @param printed        the optional {@code printed_text} section; {@link PrintedText#NONE} when absent
+ * @param famousName     the optional rule {@code famous_name}; null when the ruleset does not declare it
  */
 public record TrademarkRuleset(
         String packId,
@@ -46,7 +47,7 @@ public record TrademarkRuleset(
         ProductClasses productClasses,
         GenericWords genericWords,
         SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise,
-        RiskScorerConfig riskScorer, PrintedText printed) {
+        RiskScorerConfig riskScorer, PrintedText printed, FamousNameSettings famousName) {
 
     public static final String PACK_ID = "trademark-risk";
 
@@ -59,7 +60,7 @@ public record TrademarkRuleset(
         ruleOrder = List.copyOf(ruleOrder);
     }
 
-    /** A ruleset without the section {@code printed_text}. */
+    /** A ruleset without the section {@code printed_text} and the rule {@code famous_name}. */
     public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
                             NormalizationSettings normalization, Matching matching, Lexicon lexicon, List<String> ruleOrder,
                             CatalogRule catalogExact, CatalogRule catalogPhrase, CatalogRule catalogFuzzy, GeoSport geoSport,
@@ -68,7 +69,7 @@ public record TrademarkRuleset(
                             NoiseReduction noise, RiskScorerConfig riskScorer) {
         this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder,
                 catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
-                genericWords, sourceLinks, calibration, noise, riskScorer, PrintedText.NONE);
+                genericWords, sourceLinks, calibration, noise, riskScorer, PrintedText.NONE, null);
     }
 
     public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
@@ -103,7 +104,7 @@ public record TrademarkRuleset(
         return new TrademarkRuleset(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon,
                 ruleOrder, catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
                 genericWords, sourceLinks, calibration, noise.withWords(words), riskScorer,
-                printed);
+                printed, famousName);
     }
 
     /**
@@ -306,6 +307,7 @@ public record TrademarkRuleset(
             case RuleIds.CATALOG_EXACT, RuleIds.CATALOG_PHRASE, RuleIds.CATALOG_FUZZY -> catalogRule(ruleId).risk();
             case RuleIds.GEO_SPORT_COMBINATION -> geoSport.risk();
             case RuleIds.PURE_COLOR_DESCRIPTION -> pureColor.risk();
+            case RuleIds.FAMOUS_NAME -> famousName.highest();
             default -> null;
         };
     }

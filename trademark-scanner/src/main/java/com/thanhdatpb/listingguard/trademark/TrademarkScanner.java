@@ -15,6 +15,7 @@ import com.thanhdatpb.listingguard.trademark.rules.ScanContext;
 import com.thanhdatpb.listingguard.trademark.rules.TrademarkRule;
 import com.thanhdatpb.listingguard.trademark.rules.TrademarkRules;
 import com.thanhdatpb.listingguard.trademark.rules.WatchlistMatcher;
+import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
 import com.thanhdatpb.listingguard.trademark.scoring.RiskScorer;
 import com.thanhdatpb.listingguard.trademark.watchlist.Watchlist;
 import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistMatch;
@@ -295,7 +296,7 @@ public final class TrademarkScanner {
         if (candidate.watchlist() != null) {
             return watchlistFinding(context, field, candidate, settings, scorer != null);
         }
-        String message = Templates.fill(messageTemplate(candidate.ruleId(), true), candidate.placeholders());
+        String message = Templates.fill(messageTemplate(candidate, true), candidate.placeholders());
         if (candidate.insideColorPhrase()) {
             message = message + " " + ruleset.colorContainsMark().note();
         }
@@ -303,7 +304,7 @@ public final class TrademarkScanner {
         for (RiskAdjustment adjustment : candidate.riskAdjustments()) {
             message = message + " " + adjustment.note();
         }
-        String suggestion = Templates.fill(messageTemplate(candidate.ruleId(), false), candidate.placeholders());
+        String suggestion = Templates.fill(messageTemplate(candidate, false), candidate.placeholders());
         var mark = candidate.catalogMark();
         Long ownerCount = ruleset.calibration() == null || mark == null || mark.distinctiveness() == null
                 ? null : mark.distinctiveness().ownerCountSameMark();
@@ -360,8 +361,14 @@ public final class TrademarkScanner {
         return new TrademarkFinding(candidate.ruleId(), candidate.risk(), message, suggestion, evidence);
     }
 
-    private String messageTemplate(String ruleId, boolean message) {
+    private String messageTemplate(Candidate candidate, boolean message) {
+        String ruleId = candidate.ruleId();
         return switch (ruleId) {
+            case RuleIds.FAMOUS_NAME -> {
+                // the lists say different things of a name, so each group has its own sentence
+                var text = ruleset.famousName().of(FamousNames.Group.valueOf(candidate.placeholders().get("group")));
+                yield message ? text.message() : text.suggestion();
+            }
             case RuleIds.GEO_SPORT_COMBINATION ->
                     message ? ruleset.geoSport().message() : ruleset.geoSport().suggestion();
             case RuleIds.PURE_COLOR_DESCRIPTION ->

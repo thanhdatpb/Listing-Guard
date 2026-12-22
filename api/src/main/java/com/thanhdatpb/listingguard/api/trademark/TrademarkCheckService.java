@@ -253,8 +253,8 @@ public class TrademarkCheckService {
     }
 
     private Prepared prepare(String marketplace, WatchlistService.Active watchlist, Map<String, String> watchlistComponents) {
-        if (runtime.ready() || watchlist.watchlist().isEmpty()) {
-            // without a watchlist an unserved catalog is refused here, exactly as before ADR-031
+        if (runtime.ready() || watchlist.watchlist().isEmpty() && !runtime.namesWithoutCatalog()) {
+            // without a watchlist an unserved catalog is refused here, exactly as before ADR-031, unless the ruleset has names of its own (ADR-115)
             // a client without a watchlist asks exactly as before (the one-argument form), so its fingerprint cannot move
             TrademarkCatalogRuntime.Serving serving = watchlistComponents.isEmpty()
                     ? runtime.serving(marketplace) : runtime.serving(marketplace, watchlistComponents);
@@ -410,7 +410,7 @@ public class TrademarkCheckService {
 
     /**
      * Whether a trademark check of this client can be answered now: a catalog is served, or the client has a watchlist that
-     * the check can run without one (ADR-031). The batch job and the console use it before they call {@link #check}.
+     * the check can run without one (ADR-031), or the ruleset reads the lists of well-known names (ADR-115). The batch job and the console use it before they call {@link #check}.
      */
     public boolean available(UUID clientId) {
         return available(clientId, null);
@@ -419,7 +419,7 @@ public class TrademarkCheckService {
     /** The same for a listing of one project (ADR-066): the project's own watchlist also lets a check run without a catalog. */
     public boolean available(UUID clientId, UUID projectId) {
         return runtime.demoStatus(clientId).map(status -> status.state() == TrademarkCatalogRuntime.State.READY)
-                .orElseGet(() -> runtime.ready() || (watchlists != null && !watchlists.activeFor(clientId, projectId).watchlist().isEmpty()));
+                .orElseGet(() -> runtime.ready() || runtime.namesWithoutCatalog() || (watchlists != null && !watchlists.activeFor(clientId, projectId).watchlist().isEmpty()));
     }
 
     private TrademarkCheckResult withTsdrStatus(TrademarkCheckResult result) {

@@ -170,4 +170,30 @@ final class GoldenSets {
     static boolean lower(String now, String before) {
         return LEVELS.indexOf(now) > LEVELS.indexOf(before);
     }
+
+    /** A row with its level before and after a change. */
+    record Pair(Row row, String before, String after) {
+    }
+
+    /** The head of the table {@link #table} writes the rows of. */
+    static final String TABLE_HEAD = "| Set | Text | Label | Rows | Before: now / watch / ok | After: now / watch / ok | Lower | Higher |\n"
+            + "| --- | --- | --- | --- | --- | --- | --- | --- |\n";
+
+    /** One line a label: how many rows of it have each level before and after, and how many moved. */
+    static void table(StringBuilder report, String file, String text, List<Pair> pairs) {
+        for (String label : LEVELS) {
+            List<Pair> of = pairs.stream().filter(pair -> pair.row().expected().equals(label)).toList();
+            if (of.isEmpty()) {
+                continue;
+            }
+            report.append("| ").append(file.replace(".jsonl", "")).append(" | ").append(text).append(" | ").append(label).append(" | ").append(of.size());
+            report.append(" | ").append(counts(of.stream().map(Pair::before).toList())).append(" | ").append(counts(of.stream().map(Pair::after).toList()));
+            report.append(" | ").append(of.stream().filter(pair -> lower(pair.after(), pair.before())).count());
+            report.append(" | ").append(of.stream().filter(pair -> lower(pair.before(), pair.after())).count()).append(" |\n");
+        }
+    }
+
+    private static String counts(List<String> levels) {
+        return String.join(" / ", LEVELS.stream().map(level -> String.valueOf(levels.stream().filter(level::equals).count())).toList());
+    }
 }

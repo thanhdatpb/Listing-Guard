@@ -78,14 +78,14 @@ public class FeedbackStatsQueries {
     public record SourceHoldRow(String source, long checks) {
     }
 
-    private static final String SOURCE_OF_TRADEMARK = "CASE WHEN f.matched_mark IS NULL THEN 'RULE' ELSE 'CATALOG' END";
+    private static final String SOURCE_OF_TRADEMARK = "CASE WHEN f.matched_mark IS NULL OR f.rule_id = 'famous_name' THEN 'RULE' ELSE 'CATALOG' END";
 
     /**
      * The source of a trademark finding for the holds of the home page: the client's own watchlist (rule {@code watchlist_match},
      * ADR-031) is told apart from the catalog, whose marks it shares the {@code matched_mark} column with.
      */
     private static final String SOURCE_OF_HOLD = "CASE WHEN f.rule_id = 'watchlist_match' THEN 'WATCHLIST' "
-            + "WHEN f.matched_mark IS NULL THEN 'RULE' ELSE 'CATALOG' END";
+            + "WHEN f.matched_mark IS NULL OR f.rule_id = 'famous_name' THEN 'RULE' ELSE 'CATALOG' END";
 
     private static final String VERDICT_COUNTS = "count(*) FILTER (WHERE v.verdict = 'CORRECT') AS correct, "
             + "count(*) FILTER (WHERE v.verdict = 'FALSE_POSITIVE') AS false_positive, "

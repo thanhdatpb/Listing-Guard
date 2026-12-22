@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.api.workspace.queue.QueueModels.Tier;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueModels.Unit;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueScoring;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueStore;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
@@ -220,7 +221,8 @@ public class QueueViews {
         List<Fact> facts = new ArrayList<>();
         facts.add(new Fact(messages.get("evidence.rule.id"), ruleName(rule) + " (" + rule + ")", null));
         String source = evidence.finding().source().name().toLowerCase(Locale.ROOT);
-        facts.add(new Fact(messages.get("evidence.rule.source"), ruleSource != null ? ruleSource : messages.get("workspace.audit.source." + source), null));
+        facts.add(new Fact(messages.get("evidence.rule.source"), ruleSource != null ? ruleSource
+                : messages.get("workspace.audit.source." + (RuleIds.FAMOUS_NAME.equals(rule) ? rule : source)), null));
         String level = evidence.finding().level().code();
         facts.add(new Fact(messages.get("evidence.rule.level"), messages.get("reaudit.level." + level), null));
         facts.add(new Fact(messages.get("evidence.rule.why"), levelWhy != null ? levelWhy : messages.get("evidence.rule.why." + source), null));

@@ -87,6 +87,13 @@ public final class EventTerms {
 
     /** All non-overlapping event matches in one field. Longer terms win over their sub-phrases. */
     public List<EventMatch> find(List<String> tokens) {
+        return find(tokens, List.of());
+    }
+
+    /** {@link #find(List)} where the condition of a term may also be met in {@code others}, the other texts of the same listing (ADR-115). */
+    public List<EventMatch> find(List<String> tokens, List<List<String>> others) {
+        List<List<String>> texts = new ArrayList<>(List.of(tokens));
+        texts.addAll(others);
         List<EventMatch> candidates = new ArrayList<>();
         for (Term term : terms) {
             Optional<Step6Lexicons.Span> span = Step6Lexicons.findPhrase(tokens, term.tokens(), -1, -1);
@@ -94,10 +101,10 @@ public final class EventTerms {
                 continue;
             }
             Step6Lexicons.Span found = span.get();
-            if (!contextAllows(term, tokens)) {
+            if (!contextAllows(term, texts)) {
                 continue;
             }
-            candidates.add(new EventMatch(term, found.start(), found.endExclusive(), levelFor(term, tokens)));
+            candidates.add(new EventMatch(term, found.start(), found.endExclusive(), levelFor(term, texts)));
         }
         candidates.sort(Comparator.comparingInt(EventMatch::start)
                 .thenComparing(match -> match.endExclusive() - match.start(), Comparator.reverseOrder()));
@@ -112,18 +119,18 @@ public final class EventTerms {
         return List.copyOf(accepted);
     }
 
-    private boolean contextAllows(Term term, List<String> tokens) {
+    private boolean contextAllows(Term term, List<List<String>> texts) {
         String key = term.term().toLowerCase(Locale.ROOT);
         if (key.equals("world cup")) {
-            return hasAny(tokens, "soccer", "fifa", "2026", "football");
+            return hasAny(texts, "soccer", "fifa", "2026", "football");
         }
         return true;
     }
 
-    private Step5Level levelFor(Term term, List<String> tokens) {
+    private Step5Level levelFor(Term term, List<List<String>> texts) {
         String key = term.term().toLowerCase(Locale.ROOT);
         if (key.equals("sweet sixteen")) {
-            return hasAny(tokens, "basketball", "ncaa", "march madness", "tournament")
+            return hasAny(texts, "basketball", "ncaa", "march madness", "tournament")
                     ? Step5Level.REVIEW : Step5Level.OK;
         }
         if (key.equals("mardi gras")) {
@@ -132,10 +139,10 @@ public final class EventTerms {
         return term.level();
     }
 
-    private boolean hasAny(List<String> tokens, String... values) {
+    private boolean hasAny(List<List<String>> texts, String... values) {
         for (String value : values) {
             List<String> cue = normalizer.tokenTexts(value);
-            if (!cue.isEmpty() && Step6Lexicons.findPhrase(tokens, cue, -1, -1).isPresent()) {
+            if (!cue.isEmpty() && texts.stream().anyMatch(tokens -> Step6Lexicons.findPhrase(tokens, cue, -1, -1).isPresent())) {
                 return true;
             }
         }

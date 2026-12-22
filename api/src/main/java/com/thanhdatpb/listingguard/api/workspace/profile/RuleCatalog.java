@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
 import com.thanhdatpb.listingguard.ruleengine.config.RuleSettings;
 import com.thanhdatpb.listingguard.ruleengine.config.RulesetConfig;
 import com.thanhdatpb.listingguard.ruleengine.config.SourceStatus;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -39,19 +40,22 @@ public class RuleCatalog {
     private final ActiveRulesets rulesets;
     private final ObjectProvider<CloneLeftoverPack> clonePack;
     private final boolean templateRules;
+    private final TrademarkRulesets trademarkRulesets;
     private volatile Map<String, RuleEntry> entries;
 
     /** The catalog without the rules of the template requirements: what it was before ADR-071. */
     public RuleCatalog(ActiveRulesets rulesets, ObjectProvider<CloneLeftoverPack> clonePack) {
-        this(rulesets, clonePack, false);
+        this(rulesets, clonePack, false, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public RuleCatalog(ActiveRulesets rulesets, ObjectProvider<CloneLeftoverPack> clonePack,
-                       @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.template-requirements.enabled:false}") boolean templateRules) {
+                       @org.springframework.beans.factory.annotation.Value("${listing-guard.workspace.template-requirements.enabled:false}") boolean templateRules,
+                       TrademarkRulesets trademarkRulesets) {
         this.rulesets = rulesets;
         this.clonePack = clonePack;
         this.templateRules = templateRules;
+        this.trademarkRulesets = trademarkRulesets;
     }
 
     public static String key(String pack, String marketplace, String ruleId) {
@@ -110,6 +114,10 @@ public class RuleCatalog {
         }
         List<String> trademark = new ArrayList<>(RuleIds.ALL);
         trademark.add(RuleIds.WATCHLIST_MATCH);
+        if (trademarkRulesets != null && trademarkRulesets.ruleset().famousName() != null) {
+            // ADR-115: only a ruleset that declares the rule shows it, so a project's profile has no row for it before
+            trademark.add(RuleIds.FAMOUS_NAME);
+        }
         for (String ruleId : trademark) {
             all.add(entry(TRADEMARK_PACK, ANY, ruleId, RuleEntry.Kind.TRADEMARK, null, null, List.of()));
         }
