@@ -331,6 +331,37 @@ public class TsdrStatusStore {
         return List.copyOf(marks.values());
     }
 
+    /**
+     * The status each of these serial numbers had when the job last wrote a report before the run {@code runId}: its last
+     * {@code OK} answer of that time, whoever asked for it, or its first {@code OK} answer when it had none yet. Runs never
+     * overlap (one lock), so their ids are in the order of time.
+     */
+    public Map<String, Latest> okAtLastReport(Collection<String> serials, long runId) {
+        if (serials.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Latest> before = new LinkedHashMap<>();
+        jdbc.query(con -> {
+            var statement = con.prepareStatement("""
+                    SELECT DISTINCT ON (serial_number) serial_number, status_code, status_description, status_date, status_class,
+                           checked_at
+                    FROM (SELECT t.*, t.run_id <= COALESCE((SELECT max(r.id) FROM tsdr_status_run r
+                                 WHERE r.id < ? AND NOT r.requested AND r.status NOT IN ('RUNNING', 'FAILED')), 0) AS reported
+                          FROM tsdr_status t
+                          WHERE t.call_result = 'OK' AND t.serial_number = ANY (?)) answers
+                    ORDER BY serial_number, reported DESC, CASE WHEN reported THEN checked_at END DESC,
+                             CASE WHEN reported THEN id END DESC, checked_at, id
+                    """);
+            statement.setLong(1, runId);
+            statement.setArray(2, con.createArrayOf("varchar", serials.toArray(String[]::new)));
+            return statement;
+        }, (ResultSet rs) -> {
+            Latest row = latest(rs, "checked_at");
+            before.put(row.serial(), row);
+        });
+        return before;
+    }
+
     private static Latest latest(ResultSet rs, String checkedColumn) throws SQLException {
         return new Latest(rs.getString("serial_number"), rs.getString("status_code"), rs.getString("status_description"),
                 date(rs.getDate("status_date")), StatusClass.valueOf(rs.getString("status_class")),

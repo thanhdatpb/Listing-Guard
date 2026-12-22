@@ -722,6 +722,79 @@ class TsdrStatusJobIntegrationTest {
         assertThat(result.message() + result.notes()).doesNotContain("Synthetic Owner", "Owner Of Another Mark");
     }
 
+    /** What the report says changed: the change, the serial number and how many listings, designs and findings of checks name it. */
+    private List<String> changed(Result result) throws IOException {
+        JsonNode report = report(result);
+        List<String> changed = new ArrayList<>();
+        report.get("changed").forEach(change -> changed.add(change.get("change").asText() + " " + change.get("serialNumber").asText() + " "
+                + change.get("listings").asInt() + "/" + change.get("designs").asInt() + "/" + change.get("checkFindings").asInt()));
+        assertThat(report.get("counts").get("changed").asInt()).isEqualTo(changed.size());
+        return changed;
+    }
+
+    /** The marks are asked about again: the interval has passed, and their findings are still recent. */
+    private Result later(Map<String, String> codes) throws Exception {
+        clock.advance(Duration.ofDays(31));
+        codes.forEach((serial, code) -> {
+            named(serial, Integer.parseInt(serial.substring(6)));
+            server.serve(serial, Behaviour.OK, FakeTsdrServer.registered(serial, code, null, List.of("Synthetic Owner LLC"), "025", "Shirts"));
+        });
+        return live(Map.of());
+    }
+
+    @Test
+    void theReportListsWhatChangedSinceTheLastOneWithWhatWasRegisteredFirst() throws Exception {
+        String pending = codeOf(UsptoStatusMap.Target.PENDING);
+        String expired = codeOf(UsptoStatusMap.Target.EXPIRED);
+        for (int i = 11; i <= 17; i++) {
+            mark("900000" + i, "Mark" + i);
+        }
+        Result first = later(Map.of("90000011", pending, "90000012", liveCode, "90000013", pending, "90000014", liveCode, "90000015", deadCode,
+                "90000016", liveCode));
+        assertThat(changed(first)).as("a first answer is no change").isEmpty();
+        assertThat(first.notes()).noneMatch(note -> note.contains("changed since"));
+
+        Result second = later(Map.of("90000011", liveCode, "90000012", deadCode, "90000013", deadCode, "90000014", liveCode, "90000015", expired,
+                "90000016", unsettledCode, "90000017", liveCode));
+
+        // registered first, then the dead ones, the most named first; not what stayed, what was dead in another way, or what is new
+        assertThat(changed(second)).containsExactly("PENDING_TO_REGISTERED 90000011 0/0/11", "PENDING_TO_DEAD 90000013 0/0/13", "REGISTERED_TO_DEAD 90000012 0/0/12",
+                "REGISTERED_TO_UNKNOWN 90000016 0/0/16");
+        assertThat(second.notes()).contains("4 mark(s) that findings name changed since the last report: 1 from pending to registered, 2 from live to dead.");
+        JsonNode registered = report(second).get("changed").get(0);
+        assertThat(registered.get("mark").asText()).isEqualTo("Mark11");
+        assertThat(registered.get("previousStatusCode").asText()).isEqualTo(pending);
+        assertThat(registered.get("statusCode").asText()).isEqualTo(liveCode);
+        assertThat(registered.get("previousCheckedAt").asText()).isLessThan(registered.get("checkedAt").asText());
+        assertThat(report(second).toString()).doesNotContain("Synthetic Owner");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_alert WHERE client_id = ?", Integer.class, clientId)).as("a report, no alert").isZero();
+
+        // it is news once: the next report has nothing to say about it
+        clock.advance(Duration.ofDays(1));
+        assertThat(changed(live(Map.of()))).isEmpty();
+    }
+
+    @Test
+    void aChangeThatAPersonAskedForIsInTheNextReportOnce() throws Exception {
+        String pending = codeOf(UsptoStatusMap.Target.PENDING);
+        mark("90000018", "Verdant");
+        later(Map.of("90000018", pending));
+        TsdrAnswers answers = new TsdrAnswers(properties(Map.of()).fields(), statusMap, clock);
+        for (int day = 0; day < 2; day++) {
+            clock.advance(Duration.ofDays(2));
+            long asked = store.startRequestedRun(clock.instant());
+            store.insert(asked, answers.read("90000018", Source.API, FakeTsdrServer.xml("90000018", liveCode, null, null).getBytes(StandardCharsets.UTF_8), 200, 1));
+            store.finishRun(asked, RunStatus.DONE, 1, 1, 0, "asked", clock.instant());
+        }
+        // a run that failed wrote no report
+        store.finishRun(store.startRun(Mode.LIVE, catalogId, "tsdr-test", clock.instant()), RunStatus.FAILED, 0, 0, 0, "failed", clock.instant());
+
+        assertThat(changed(live(Map.of()))).containsExactly("PENDING_TO_REGISTERED 90000018 0/0/18");
+        assertThat(server.calls("90000018")).as("answered a moment ago: the job does not ask again").isEqualTo(1);
+        clock.advance(Duration.ofSeconds(10));
+        assertThat(changed(live(Map.of()))).isEmpty();
+    }
+
     @Test
     void aReportCellThatStartsLikeAFormulaIsDefused() {
         assertThat(TsdrStatusReport.cell("=SUM(A1)")).isEqualTo("\"'=SUM(A1)\"");

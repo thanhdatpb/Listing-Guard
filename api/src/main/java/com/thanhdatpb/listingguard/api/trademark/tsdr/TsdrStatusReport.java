@@ -1,7 +1,9 @@
 package com.thanhdatpb.listingguard.api.trademark.tsdr;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrAnswers.MarkState;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Latest;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.MarkReport;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.StatusClass;
 import java.io.IOException;
@@ -14,21 +16,38 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
  * The report of the {@code tsdr-status} job (ADR-009, "TSDR status check"): which marks that findings name are dead in the
- * TSDR, and which marks it proposes to leave out of the catalog at the next sync. It only proposes: nothing here edits a
- * catalog, activates a version or changes a finding. It holds marks of the public catalog, serial numbers, USPTO statuses and
- * counts (listings, design checks, findings of trademark checks); never listing text, a SKU, a file name, a client, a check id
- * or an input hash.
+ * TSDR, which of them changed since the last report, and which marks it proposes to leave out of the catalog at the next sync.
+ * It only proposes: nothing here edits a catalog, activates a version, opens an alert or changes a finding. It holds marks of the public catalog, serial numbers, USPTO statuses and
+ * counts (listings, design checks, findings of trademark checks); never listing text, a SKU, a file name, a client, a check id,
+ * an input hash or the owner of a mark.
  */
 final class TsdrStatusReport {
 
     /** What the report is made of. */
     record Data(Instant generatedAt, Long runId, TsdrStatusStore.Mode mode, String catalogVersion, Instant matchedFrom,
                 Instant matchedTo, String statusMapVersion, int selected, int recorded, int failed, boolean stopped,
-                List<MarkReport> matchedMarks, List<String> notes, TsdrProperties settings) {
+                List<MarkReport> matchedMarks, List<Change> changed, List<String> notes, TsdrProperties settings) {
+    }
+
+    /** A mark whose last {@code OK} answer says another state than the one it had at the report before. */
+    record Change(MarkReport mark, Latest before, MarkState from, MarkState to) {
+
+        boolean pendingToRegistered() {
+            return from == MarkState.PENDING && to == MarkState.REGISTERED;
+        }
+
+        boolean liveToDead() {
+            return from.statusClass() == StatusClass.LIVE && to == MarkState.DEAD;
+        }
+
+        private int order() {
+            return pendingToRegistered() ? 0 : liveToDead() ? 1 : 2;
+        }
     }
 
     static final String PROPOSAL = "REMOVE_AT_NEXT_SYNC";
@@ -49,6 +68,18 @@ final class TsdrStatusReport {
 
     static List<MarkReport> dead(List<MarkReport> marks) {
         return marks.stream().filter(m -> m.latestOk() != null && m.latestOk().statusClass() == StatusClass.DEAD).toList();
+    }
+
+    /**
+     * The marks whose state differs from {@code before} (the one at the last report, by serial number): pending ones that were
+     * registered first, then live ones that died, then the rest, each in the order of {@code marks}. Both states come from the
+     * status map in use, so a new map alone changes no mark; a mark with no earlier answer has not changed.
+     */
+    static List<Change> changed(List<MarkReport> marks, Map<String, Latest> before, Function<String, MarkState> stateOf) {
+        return marks.stream().filter(m -> m.latestOk() != null && before.containsKey(m.serial()))
+                .map(m -> new Change(m, before.get(m.serial()), stateOf.apply(before.get(m.serial()).statusCode()),
+                        stateOf.apply(m.latestOk().statusCode())))
+                .filter(change -> change.from() != change.to()).sorted(Comparator.comparingInt(Change::order)).toList();
     }
 
     private static Map<String, Object> json(Data data) {
@@ -79,7 +110,9 @@ final class TsdrStatusReport {
         counts.put("notFound", notFound.size());
         counts.put("lastTryFailed", failedLast);
         counts.put("neverChecked", never);
+        counts.put("changed", data.changed().size());
         root.put("counts", counts);
+        root.put("changed", data.changed().stream().map(TsdrStatusReport::change).toList());
         root.put("proposedExclusions", dead(marks).stream().map(m -> mark(m, true)).toList());
         root.put("unknownStatus", unknown.stream().map(m -> mark(m, false)).toList());
         root.put("notFound", notFound.stream().map(m -> mark(m, false)).toList());
@@ -93,6 +126,15 @@ final class TsdrStatusReport {
                 "A proposal is not a legal conclusion and nothing was removed: the catalog is immutable and only the next "
                         + "sync, after you decide, can leave a mark out."));
         return root;
+    }
+
+    private static Map<String, Object> change(Change change) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("change", change.from() + "_TO_" + change.to());
+        out.putAll(mark(change.mark(), false));
+        out.put("previousStatusCode", change.before().statusCode());
+        out.put("previousCheckedAt", change.before().checkedAt().toString());
+        return out;
     }
 
     private static Map<String, Object> mark(MarkReport m, boolean proposal) {

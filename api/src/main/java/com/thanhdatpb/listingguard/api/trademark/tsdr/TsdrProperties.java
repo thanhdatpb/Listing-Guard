@@ -76,7 +76,8 @@ public record TsdrProperties(
     }
 
     /**
-     * Names that hold the status in an answer, and what is shown beside it, matched without regard to case on an XML element's local name or a JSON field.
+     * Names that hold the status in an answer, and what is shown beside it, matched without regard to case on an XML element's
+     * local name or a JSON field.
      * A name may also say what it is in, outermost first and with a slash between ({@code *} for any one element), so that a value
      * is not taken from elsewhere. The first name (in list order) that has a plain value anywhere in the document wins. Unverified:
      * {@code tsdr-status --check} says which of them have a value in a real document.

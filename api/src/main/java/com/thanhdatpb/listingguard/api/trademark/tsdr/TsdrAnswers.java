@@ -4,7 +4,6 @@ import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Row;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Source;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.StatusClass;
-import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.catalog.uspto.UsptoStatusMap;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -68,14 +67,37 @@ final class TsdrAnswers {
         return statusMap.version();
     }
 
+    /** What a status code says of a mark: its class, and for a live one whether it is registered yet. */
+    enum MarkState {
+        PENDING(StatusClass.LIVE), REGISTERED(StatusClass.LIVE), DEAD(StatusClass.DEAD), UNKNOWN(StatusClass.UNKNOWN);
+
+        private final StatusClass statusClass;
+
+        MarkState(StatusClass statusClass) {
+            this.statusClass = statusClass;
+        }
+
+        StatusClass statusClass() {
+            return statusClass;
+        }
+    }
+
     /** The class of a status code, from the status map and nothing else; a code the map does not settle is UNKNOWN. */
     StatusClass classify(String code) {
+        return state(code).statusClass();
+    }
+
+    /** The state of a status code, from the status map and nothing else. */
+    MarkState state(String code) {
         String normalized = code.matches("[0-9]{1,2}") ? "0".repeat(3 - code.length()) + code : code;
         if (statusMap.outcome(normalized) instanceof UsptoStatusMap.Mapped mapped) {
-            MarkStatus status = mapped.status();
-            return status == MarkStatus.REGISTERED || status == MarkStatus.PENDING ? StatusClass.LIVE : StatusClass.DEAD;
+            return switch (mapped.status()) {
+                case PENDING -> MarkState.PENDING;
+                case REGISTERED -> MarkState.REGISTERED;
+                case EXPIRED, CANCELLED -> MarkState.DEAD;
+            };
         }
-        return StatusClass.UNKNOWN;
+        return MarkState.UNKNOWN;
     }
 
     static String sha256(byte[] bytes) {

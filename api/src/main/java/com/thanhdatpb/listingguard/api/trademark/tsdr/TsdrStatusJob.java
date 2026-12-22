@@ -277,6 +277,13 @@ public class TsdrStatusJob {
         Instant now = clock.instant();
         Instant matchedFrom = now.minus(properties.matchWindow());
         List<TsdrStatusStore.MarkReport> marks = store.matchedMarks(catalog.id(), now, matchedFrom);
+        List<TsdrStatusReport.Change> changed = TsdrStatusReport.changed(marks,
+                store.okAtLastReport(marks.stream().map(TsdrStatusStore.MarkReport::serial).toList(), runId), answers::state);
+        if (!changed.isEmpty()) {
+            notes.add(changed.size() + " mark(s) that findings name changed since the last report: "
+                    + changed.stream().filter(TsdrStatusReport.Change::pendingToRegistered).count() + " from pending to registered, "
+                    + changed.stream().filter(TsdrStatusReport.Change::liveToDead).count() + " from live to dead.");
+        }
         Path outDir = reportsDir();
         Path dir = null;
         String message = status.name() + ": " + recorded + " answer(s) stored, " + failed + " failed, "
@@ -285,7 +292,7 @@ public class TsdrStatusJob {
         try {
             dir = TsdrStatusReport.write(outDir.resolve(STAMP.format(now)), new TsdrStatusReport.Data(now, runId, mode,
                     catalog.version(), matchedFrom, now, answers.statusMapVersion(), selected, recorded, failed,
-                    stopReason != null, marks, notes, properties));
+                    stopReason != null, marks, changed, notes, properties));
             TsdrStatusReport.prune(outDir, properties.keepReports());
         } catch (IOException e) {
             notes.add("The report could not be written: " + e.getClass().getSimpleName());
