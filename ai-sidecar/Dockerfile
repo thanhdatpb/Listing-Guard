@@ -36,7 +36,7 @@ RUN HF_HOME=/tmp/hf python download_models.py /models \
 COPY --from=look /look /models/look
 
 COPY app ./app
-COPY design-objects-2026-12b.yaml measure_objects.py ./
+COPY design-objects-2026-12b.yaml measure_objects.py measure_logos.py ./
 
 RUN useradd --uid 10001 --create-home sidecar
 LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary"

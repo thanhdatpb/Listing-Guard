@@ -116,12 +116,21 @@ public class TsdrClient {
 
     /** The status document of a serial number (eight digits). */
     public Reply fetch(String serial) {
+        return get(serial, settings.statusPath(), "application/xml, application/json;q=0.9");
+    }
+
+    /** The drawing of a serial number (eight digits), as the TSDR has it: its type and size are unverified (ADR-118). */
+    Reply drawing(String serial) {
+        return get(serial, settings.imagePath(), "image/*");
+    }
+
+    private Reply get(String serial, String path, String accept) {
         if (serial == null || !serial.matches("[0-9]{8}")) {
             throw new IllegalArgumentException("A TSDR serial number is eight digits.");
         }
         String root = settings.baseUrl().endsWith("/") ? settings.baseUrl().substring(0, settings.baseUrl().length() - 1)
                 : settings.baseUrl();
-        URI uri = URI.create(root + settings.statusPath().replace("{serial}", serial));
+        URI uri = URI.create(root + path.replace("{serial}", serial));
         String refusal = notAllowed(uri);
         if (refusal != null) {
             return new Failure(CallResult.ERROR, null, 0, refusal, false);
@@ -133,7 +142,7 @@ public class TsdrClient {
             Duration wait = backoff(attempt);
             try {
                 pace();
-                HttpURLConnection connection = open(uri);
+                HttpURLConnection connection = open(uri, accept);
                 try {
                     int code = connection.getResponseCode();
                     if (code == 200) {
@@ -228,7 +237,7 @@ public class TsdrClient {
         return new String(start, 0, length, StandardCharsets.ISO_8859_1).contains(GATEWAY_TEXT);
     }
 
-    private HttpURLConnection open(URI uri) throws IOException {
+    private HttpURLConnection open(URI uri, String accept) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setUseCaches(false);
@@ -236,7 +245,7 @@ public class TsdrClient {
         connection.setReadTimeout(timeout(settings.readTimeout()));
         connection.setRequestProperty("User-Agent", settings.userAgent());
         connection.setRequestProperty("Accept-Encoding", "identity");
-        connection.setRequestProperty("Accept", "application/xml, application/json;q=0.9");
+        connection.setRequestProperty("Accept", accept);
         if (settings.hasKey()) {
             connection.setRequestProperty(settings.apiKeyHeader(), settings.apiKey());
         }

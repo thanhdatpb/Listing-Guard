@@ -152,10 +152,10 @@ def save(path, color):
 class ByColour(FakeLooker):
     """Calls a red picture a phone and a blue one a car."""
 
-    def score(self, pictures):
+    def look(self, pictures):
         red, _, blue = pictures[0].getpixel((0, 0))
         of = {"smartphone": 0.9 if red else 0.0, "car": 0.9 if blue else 0.0}
-        return [of for _ in pictures]
+        return [objects.Seen(of, self.vector(picture)) for picture in pictures]
 
 
 def test_the_measure_prints_totals_only(tmp_path):

@@ -5368,6 +5368,7 @@ export interface components {
             answeredAt: string | null;
             fix: string;
             questions: components["schemas"]["PictureObjectQuestion"][];
+            link: string | null;
         };
         PictureObjectQuestion: {
             code: string;
@@ -5379,6 +5380,7 @@ export interface components {
             level: string;
             levelLabel: string;
             note: string;
+            logoNote: string | null;
             pending: boolean;
             canLookAgain: boolean;
             objects: components["schemas"]["PictureObject"][];

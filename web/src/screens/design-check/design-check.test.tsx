@@ -169,3 +169,14 @@ it('says a picture was not looked at and offers to look again', async () => {
   expect(await screen.findByText('again')).toBeDefined();
   expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/design-checks/c1/look'))).toBe(true);
 });
+
+it('links a logo it may look like to its page and says when no logo is compared', async () => {
+  const logo = { ...seen().objects[0], code: 'logo-90000001', headline: 'Có thể giống logo Nêm', link: 'https://tsdr.uspto.gov/#caseNumber=90000001',
+    questions: [{ code: 'same_logo', text: 'Same logo?', answer: null }] };
+  const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () =>
+    json(page({ objects: seen({ logoNote: 'compared with 2 logos', objects: [logo] }) })));
+  expect(await screen.findByText('Có thể giống logo Nêm')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'app.objects.logo.link' }).getAttribute('href')).toBe('https://tsdr.uspto.gov/#caseNumber=90000001');
+  expect(screen.getByText('compared with 2 logos')).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+});

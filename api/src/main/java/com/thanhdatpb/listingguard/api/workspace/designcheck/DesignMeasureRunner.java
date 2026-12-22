@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Level;
+import com.thanhdatpb.listingguard.api.workspace.look.LogoGallery;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.look.LookReading;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
@@ -32,6 +33,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -70,16 +72,19 @@ public class DesignMeasureRunner implements ApplicationRunner {
     private final OcrReader ocr;
     private final PictureLooker looker;
     private final PictureThresholds thresholds;
+    /** Null while the search for logos is off (ADR-118). */
+    private final LogoGallery gallery;
     private final boolean columns;
     private final DesignObjects objects = DesignObjects.load();
 
     public DesignMeasureRunner(ListingAuditor auditor, AuditContexts contexts, OcrReader ocr, PictureLooker looker, PictureThresholds thresholds,
-                               ImageTextProperties imageText) {
+                               ObjectProvider<LogoGallery> gallery, ImageTextProperties imageText) {
         this.auditor = auditor;
         this.contexts = contexts;
         this.ocr = ocr;
         this.looker = looker;
         this.thresholds = thresholds;
+        this.gallery = gallery.getIfAvailable();
         this.columns = imageText.columns();
     }
 
@@ -186,6 +191,8 @@ public class DesignMeasureRunner implements ApplicationRunner {
         int incomplete = 0;
         Rule things = new Rule();
         Rule characters = new Rule();
+        Rule logos = new Rule();
+        boolean compare = look && gallery != null && !gallery.refresh().empty();
         for (Path file : files) {
             byte[] image;
             try {
@@ -200,19 +207,22 @@ public class DesignMeasureRunner implements ApplicationRunner {
             long afterCheck = System.nanoTime();
             Level level = DesignChecks.level(draft.findings(), draft.complete());
             List<DesignObjects.Detected> detected = List.of();
+            int alike = 0;
             if (look) {
-                LookReading looked = look(image);
+                LookReading looked = look(image, compare);
                 if (looked.status() == LookReading.Status.DONE) {
                     detected = objects.detected(looked.found(), thresholds);
+                    alike = compare ? LogoGallery.shown(gallery.nearest(looked.model(), looked.vectors()), thresholds).size() : 0;
                 } else {
                     unlooked++;
                 }
             }
             long end = System.nanoTime();
-            if (!detected.isEmpty()) {
+            if (!detected.isEmpty() || alike > 0) {
                 int ofPeople = (int) detected.stream().filter(one -> one.object().character()).count();
                 characters.add(ofPeople);
                 things.add(detected.size() - ofPeople);
+                logos.add(alike);
                 level = level == Level.OK ? Level.WATCH : level;
             }
             unread += read.status() == ImageText.Status.FAILED || read.status() == ImageText.Status.INCOMPLETE ? 1 : 0;
@@ -238,6 +248,9 @@ public class DesignMeasureRunner implements ApplicationRunner {
                 .append(context.catalogVersion() == null ? "không có (chưa ảnh nào kiểm xong)" : context.catalogVersion()).append('\n');
         out.append("Danh sách vật thể và nhân vật: ").append(look ? objects.version() + (thresholds.fromOperator() ? " (ngưỡng của máy chủ này)"
                 : " (ngưỡng ban đầu, chưa được kiểm chứng)") : "không tìm").append('\n');
+        if (look && gallery != null) {
+            out.append("Thư viện logo: ").append(gallery.state().logos()).append(" logo\n");
+        }
         out.append("Ảnh đã kiểm: ").append(files.size()).append("; tệp khác bị bỏ qua: ").append(others).append('\n');
         out.append("Chưa đọc hết chữ: ").append(unread).append("; chưa kiểm xong: ").append(incomplete);
         if (look) {
@@ -251,6 +264,9 @@ public class DesignMeasureRunner implements ApplicationRunner {
         if (look) {
             rules.put("design_objects", things);
             rules.put("design_characters", characters);
+            if (compare) {
+                rules.put("design_logos", logos);
+            }
         }
         rules.forEach((rule, r) -> out.append(String.format(Locale.ROOT, "  %-28s %5d ảnh; %d / %d\n", rule, r.pictures, r.fix, r.watch)));
         if (withLabels) {
@@ -290,10 +306,10 @@ public class DesignMeasureRunner implements ApplicationRunner {
         return reading;
     }
 
-    private LookReading look(byte[] image) {
-        LookReading reading = looker.look(image);
+    private LookReading look(byte[] image, boolean vectors) {
+        LookReading reading = vectors ? looker.lookWithVectors(image) : looker.look(image);
         for (int i = 1; i < ATTEMPTS && reading.status() == LookReading.Status.NOT_READY; i++) {
-            reading = looker.look(image);
+            reading = vectors ? looker.lookWithVectors(image) : looker.look(image);
         }
         return reading;
     }

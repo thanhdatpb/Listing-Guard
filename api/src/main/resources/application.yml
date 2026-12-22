@@ -81,6 +81,11 @@ listing-guard:
       enabled: ${LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED:false}
       poll-interval: 15s
       auto-start: true
+    # ADR-118: compares the parts of those pictures with a gallery of logos an operator chose (docs/logo-gallery.md). Off by default; needs design-objects above
+    # and a gallery filled by the logo-gallery job. It says "Nên xem" and asks one question; it blocks nothing. With an empty gallery the screen says that logos
+    # are not checked.
+    logo-gallery:
+      enabled: ${LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED:false}
     # ADR-117: the operator's file with the scores from which something in a picture is reported (docs/design-check.md). Empty: the starting values, which are
     # unverified. A change needs a restart, no new look at any picture and no new answer. A file with a mistake stops the start.
     picture-thresholds: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:}

@@ -37,7 +37,12 @@ class SidecarPictureLookerTest {
         server.createContext("/health", exchange -> answer(exchange, 200, "{\"look\":{\"ready\":true}}"));
         server.createContext("/internal/look", exchange -> {
             String sent = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.ISO_8859_1);
-            requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + (sent.contains("name=\"image\"") ? " image" : ""));
+            requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + (sent.contains("name=\"image\"") ? " image" : ""));
+            answer(exchange, status, body);
+        });
+        server.createContext("/internal/logo", exchange -> {
+            requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+            exchange.getRequestBody().readAllBytes();
             answer(exchange, status, body);
         });
         server.start();
@@ -57,6 +62,43 @@ class SidecarPictureLookerTest {
         assertThat(reading.model()).isEqualTo("fake@1");
         assertThat(reading.found()).containsExactly(new LookReading.Found("smartphone", 0.42, 1, 2, 30, 12));
         assertThat(requests).containsExactly("POST /internal/look image");
+    }
+
+    @Test
+    void readsTheVectorOfEveryPartWhenItIsAskedFor() throws IOException {
+        body = GOOD.replace("]}]}", "]}],\"dims\":768,\"parts\":[{\"box\":[0,0,32,16],\"vector\":" + vector(1, 768) + "},{\"box\":[0,0,16,16],\"vector\":"
+                + vector(-1, 768) + "}]}");
+        LookReading reading = looker.lookWithVectors(png());
+        assertThat(reading.status()).isEqualTo(LookReading.Status.DONE);
+        assertThat(reading.found()).hasSize(1);
+        assertThat(reading.vectors()).hasSize(2).allSatisfy(vector -> assertThat(vector).hasSize(768));
+        assertThat(reading.vectors().get(1)[0]).isEqualTo(-1f);
+        assertThat(requests).containsExactly("POST /internal/look?vectors=true image");
+
+        // a picture is not taken as looked at when its vectors are missing or not of the pinned model's length
+        for (String wrong : List.of(GOOD, body.replace("\"dims\":768", "\"dims\":4"), body.replace("[-1,0,", "[0,0,"), body.replace("[-1,0,", "[-1,"))) {
+            body = wrong;
+            assertThat(looker.lookWithVectors(png()).status()).isEqualTo(LookReading.Status.NOT_READY);
+        }
+    }
+
+    @Test
+    void readsTheVectorOfALogo() throws IOException {
+        body = "{\"model\":\"fake@1\",\"dims\":768,\"vector\":" + vector(1, 768) + "}";
+        LogoVector logo = looker.logo(png());
+        assertThat(logo.status()).isEqualTo(LookReading.Status.DONE);
+        assertThat(logo.model()).isEqualTo("fake@1");
+        assertThat(logo.vector()).hasSize(768);
+        assertThat(requests).containsExactly("POST /internal/logo");
+
+        body = GOOD;
+        assertThat(looker.logo(png()).status()).isEqualTo(LookReading.Status.NOT_READY);
+        assertThat(looker.logo(new byte[] {1}).status()).isEqualTo(LookReading.Status.REFUSED);
+        assertThat(PictureLooker.disabled().logo(png()).status()).isEqualTo(LookReading.Status.NOT_ENABLED);
+    }
+
+    private static String vector(int first, int length) {
+        return "[" + first + ",0".repeat(length - 1) + "]";
     }
 
     @Test

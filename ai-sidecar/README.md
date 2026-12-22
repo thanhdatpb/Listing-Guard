@@ -9,7 +9,8 @@ it is reachable on the Compose network only. All business decisions stay in the 
 | --- | --- | --- |
 | `POST /internal/ocr` | multipart, one part `image` (JPEG or PNG) | `{engine, model, lines[{text, confidence, box}], truncated}` |
 | `POST /internal/embed` | `{"texts": [...]}` | `{model, dims: 384, vectors[]}` |
-| `POST /internal/look` | multipart, one part `image` (JPEG or PNG) | `{model, list, objects[{code, score, box}]}`: every object of the list, its best score and where |
+| `POST /internal/look` | multipart, one part `image` (JPEG or PNG) | `{model, list, objects[{code, score, box}]}`: every object of the list, its best score and where. With `?vectors=true` also `dims` and `parts[{box, vector}]`, the image vector of every part (ADR-118) |
+| `POST /internal/logo` | multipart, one part `image` (JPEG or PNG) | `{model, dims, vector}`: the image vector of one logo, without the empty paper around it (ADR-118) |
 | `GET /health` | | `{ocr: {ready, model}, embed: {ready, model}, look: {ready, model}}` |
 
 ## Limits
@@ -58,6 +59,16 @@ docker compose --profile ai run --rm --no-deps -v /path/to/designs:/designs:ro a
 `labels.csv` has the header `file,objects`; `objects` are codes of the list separated by `;`, empty for a design that shows none of them. The tool
 prints totals only (found, missed, false flags per object, share of clean designs with any flag, p50 and p95 time, peak memory), never a file name,
 and writes nothing. It runs on the machine that holds the designs.
+
+## The vectors for the gallery of logos
+
+The application compares the vectors of a picture's parts with its own gallery ([guide](../docs/logo-gallery.md)); the sidecar knows no logo.
+`AI_SIDECAR_LOGO_GRID` is `standard` (the 14 parts of the object search) or `fine` (also 4x4 and 5x5, 55 parts). To see what size and grid change, on logos
+invented by the script:
+
+```bash
+docker compose --profile ai run --rm --no-deps ai-sidecar python measure_logos.py
+```
 
 ## Run
 

@@ -19,7 +19,8 @@ function SeenObject({ t, object, busy, answer }: { t: Translate; object: Seen; b
   const word = (value: boolean) => t(value ? 'app.objects.yes' : 'app.objects.no');
 
   return <li className="picture-object">
-    <p><span className="listing-chip" data-risk={object.level}>{object.levelLabel}</span> <strong>{object.headline}</strong></p>
+    <p><span className="listing-chip" data-risk={object.level}>{object.levelLabel}</span> <strong>{object.headline}</strong>
+      {object.link && <> <a href={object.link} target="_blank" rel="noopener noreferrer">{t('app.objects.logo.link')}</a></>}</p>
     {object.canAnswer ? <form onSubmit={send}>
       {object.questions.map(question => <fieldset key={question.code} className="picture-question">
         <legend>{question.text}</legend>
@@ -45,6 +46,7 @@ export function PictureObjectsBlock({ t, seen, busy, answer, again }: {
   return <div className="picture-objects">
     <p><strong>{t('app.objects.title')}</strong> <span className="listing-chip" data-risk={seen.level}>{seen.levelLabel}</span></p>
     <p className={seen.status === 'DONE' ? 'files-note' : 'files-warn'}>{seen.note}</p>
+    {seen.logoNote && <p className="files-note">{seen.logoNote}</p>}
     {seen.objects.length > 0 && <ul className="picture-object-list">{seen.objects.map(object =>
       <SeenObject key={object.code + (object.answeredAt ?? '')} t={t} object={object} busy={busy} answer={answers => answer(object.code, answers)} />)}</ul>}
     {seen.canLookAgain && <button type="button" className="btn btn-small" disabled={busy} onClick={again}>{t('app.objects.again')}</button>}

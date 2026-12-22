@@ -53,6 +53,30 @@ final class TsdrCalls {
                 : new Answer(row, false, null);
     }
 
+    /**
+     * The drawing of a serial number, or why there is none.
+     *
+     * @param bytes   as the TSDR sent them; null when there is no drawing
+     * @param message what went wrong, else null
+     * @param endsRun nothing more may be asked in this run
+     */
+    record Drawing(byte[] bytes, CallResult result, String message, boolean endsRun) {
+    }
+
+    /** Asks for the drawing of a serial number; a {@code 404} is believed on the same proof as that of a status. */
+    Drawing drawing(String serial) {
+        TsdrClient.Reply reply = client.drawing(serial);
+        if (reply instanceof TsdrClient.Body body) {
+            proven = true;
+            return new Drawing(body.bytes(), CallResult.OK, null, false);
+        }
+        TsdrClient.Failure failure = (TsdrClient.Failure) reply;
+        if (failure.result() == CallResult.NOT_FOUND && !proven) {
+            failure = believed(serial, failure);
+        }
+        return new Drawing(null, failure.result(), failure.message(), failure.stopsRun());
+    }
+
     /** The probe calls made: none, or one. */
     int probes() {
         return probes;

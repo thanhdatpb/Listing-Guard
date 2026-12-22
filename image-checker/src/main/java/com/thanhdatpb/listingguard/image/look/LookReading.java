@@ -8,8 +8,9 @@ import java.util.List;
  *
  * @param model the engine's pinned model identifier; empty when the picture was not looked at
  * @param found the best score of every object of the list, whether or not it reaches its threshold
+ * @param vectors the image vector, of length one, of every part of the picture; empty unless it was asked for (ADR-118)
  */
-public record LookReading(Status status, String model, List<Found> found) {
+public record LookReading(Status status, String model, List<Found> found, List<float[]> vectors) {
 
     public enum Status {
         DONE,
@@ -25,6 +26,11 @@ public record LookReading(Status status, String model, List<Found> found) {
 
     public LookReading {
         found = List.copyOf(found);
+        vectors = List.copyOf(vectors);
+    }
+
+    public LookReading(Status status, String model, List<Found> found) {
+        this(status, model, found, List.of());
     }
 
     public static LookReading without(Status status) {

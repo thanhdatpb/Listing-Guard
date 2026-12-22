@@ -23,6 +23,14 @@ class DesignObject:
     character: bool = False
 
 
+@dataclass(frozen=True)
+class Seen:
+    """What the model makes of one picture or part: a score per object code and its vector, of length one."""
+
+    scores: dict[str, float]
+    vector: list[float]
+
+
 def load_list(path: Path) -> list[DesignObject]:
     """The objects of the list, in order. A list of another version or with a repeated code is refused."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -46,10 +54,10 @@ def _spans(length: int, grid: int) -> list[tuple[int, int]]:
     return [(round(i * step), round(i * step) + size) for i in range(grid)]
 
 
-def parts(width: int, height: int) -> list[tuple[int, int, int, int]]:
+def parts(width: int, height: int, grids: tuple[int, ...] = GRIDS) -> list[tuple[int, int, int, int]]:
     """The boxes (left, top, right, bottom) that are scored, the whole picture first. A repeated box is scored once."""
     boxes: list[tuple[int, int, int, int]] = []
-    for grid in GRIDS:
+    for grid in grids:
         for top, bottom in _spans(height, grid):
             for left, right in _spans(width, grid):
                 box = (left, top, right, bottom)
@@ -71,4 +79,4 @@ def best(boxes: list[tuple[int, int, int, int]], scores: list[dict[str, float]])
 def look(looker, picture) -> list[dict]:
     """Scores the whole picture and its parts with a loaded ``Looker``."""
     boxes = parts(picture.width, picture.height)
-    return best(boxes, looker.score([picture.crop(box) for box in boxes]))
+    return best(boxes, [seen.scores for seen in looker.look([picture.crop(box) for box in boxes])])

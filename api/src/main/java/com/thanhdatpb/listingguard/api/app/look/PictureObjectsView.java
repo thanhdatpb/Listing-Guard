@@ -12,21 +12,23 @@ public final class PictureObjectsView {
 
     /**
      * One picture. {@code status} is DONE, FAILED or NOT_CHECKED; {@code level} is FIX, WATCH or OK, and never OK for a picture that was not looked at.
-     * {@code note} says that in words. {@code pending} asks the screen to read the page again; {@code canLookAgain} offers a new try after a failure.
+     * {@code note} says that in words. {@code logoNote} says whether the picture was compared with the gallery of logos (ADR-118); null while that search is
+     * off. {@code pending} asks the screen to read the page again; {@code canLookAgain} offers a new try after a failure.
      */
     @Schema(name = "PictureObjects")
-    public record PictureObjects(String status, String level, String levelLabel, String note, boolean pending, boolean canLookAgain,
+    public record PictureObjects(String status, String level, String levelLabel, String note, @Schema(nullable = true) String logoNote,
+                                 boolean pending, boolean canLookAgain,
                                  List<SeenObject> objects) {
     }
 
     /**
      * An object the model reports. {@code headline} says only that it may be there. {@code answered} is true once every question has an answer; then
-     * {@code answeredBy} and {@code answeredAt} say who and when.
+     * {@code answeredBy} and {@code answeredAt} say who and when. A logo of the gallery (ADR-118) also has {@code link}, its page of the USPTO.
      */
     @Schema(name = "PictureObject")
     public record SeenObject(String code, String name, String headline, String level, String levelLabel, boolean canAnswer, boolean answered,
                              @Schema(nullable = true) String answeredBy, @Schema(nullable = true) String answeredAt, String fix,
-                             List<ObjectQuestion> questions) {
+                             List<ObjectQuestion> questions, @Schema(nullable = true) String link) {
     }
 
     /** A yes-or-no question about one object; {@code answer} is null until a person answered. */

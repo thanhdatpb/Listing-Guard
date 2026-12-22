@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
+import com.thanhdatpb.listingguard.api.workspace.look.LogoGallery.Likeness;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.look.LookReading;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
@@ -34,11 +35,19 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public class PictureLooks {
 
-    /** What the model saw in a picture; {@code status} is DONE or FAILED. */
-    public record Look(UUID pictureId, String status, List<LookReading.Found> found) {
+    /**
+     * What the model saw in a picture; {@code status} is DONE or FAILED. {@code logos} are the nearest logos of the gallery, {@code compared} whether the
+     * picture was compared with one (ADR-118).
+     */
+    public record Look(UUID pictureId, String status, List<LookReading.Found> found, List<Likeness> logos, boolean compared) {
         public boolean done() {
             return "DONE".equals(status);
         }
+    }
+
+    /** Whether pictures are compared with logos: the search is off, on without a single logo, or on. */
+    public enum LogoSearch {
+        OFF, EMPTY, ON
     }
 
     /** The latest answers of a person about one object of a picture. */
@@ -52,6 +61,9 @@ public class PictureLooks {
 
     private static final Logger log = LoggerFactory.getLogger(PictureLooks.class);
 
+    /** The one question about a logo: "Logo trong hình có phải logo ... không?" */
+    public static final String SAME_LOGO = "same_logo";
+
     /** How often a ready sidecar may fail on one picture before the picture is called unreadable, as for its text (ADR-104). */
     private static final int ATTEMPTS = 3;
 
@@ -61,9 +73,13 @@ public class PictureLooks {
     };
 
     private static final String NOT_LOOKED = " AND NOT EXISTS (SELECT 1 FROM workspace_picture_look k WHERE k.client_id = p.client_id AND k.picture_id = p.id "
-            + "AND k.list_version = ?) ORDER BY p.created_at, p.id LIMIT 1)";
+            + "AND k.list_version = ?%1$s) ORDER BY p.created_at, p.id LIMIT 1)";
 
-    /** The oldest picture, of any client, that was never looked at with the list served now. */
+    /** With a gallery of logos a picture without vectors was not looked at either, unless it cannot be read. */
+    private static final String WITH_VECTORS = " AND (k.status = 'FAILED' OR EXISTS (SELECT 1 FROM workspace_picture_vector v WHERE v.client_id = k.client_id "
+            + "AND v.picture_id = k.picture_id AND v.sha256 = k.sha256))";
+
+    /** The oldest picture, of any client, that was never looked at with the list served now; {@code %1$s} is empty or {@link #WITH_VECTORS}. */
     private static final String NEXT = "SELECT source, id, client_id, owner, sha256 FROM ("
             + "(SELECT 'LISTING' AS source, p.id, p.client_id, p.listing_id AS owner, p.sha256, p.created_at FROM workspace_listing_asset p "
             + "JOIN workspace_listing l ON l.id = p.listing_id AND l.client_id = p.client_id WHERE p.deleted_at IS NULL AND l.deleted_at IS NULL" + NOT_LOOKED
@@ -75,6 +91,8 @@ public class PictureLooks {
     /** The answers that count, as an array of PostgreSQL: a new list keeps those whose questions did not change (ADR-117). */
     private final String validAnswers = "{" + String.join(",", objects.validAnswers()) + "}";
     private final PictureThresholds thresholds;
+    /** Null while the search for logos is off. */
+    private final LogoGallery gallery;
     private final AssetStore store;
     private final PictureLooker looker;
     private final boolean configured;
@@ -85,8 +103,9 @@ public class PictureLooks {
     /** The pictures a ready sidecar failed on, and how often; used only by the thread that holds {@link #one}. */
     private final Map<UUID, Integer> failures = new HashMap<>();
 
-    PictureLooks(PictureThresholds thresholds, AssetStore store, PictureLooker looker, boolean configured, JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+    PictureLooks(PictureThresholds thresholds, LogoGallery gallery, AssetStore store, PictureLooker looker, boolean configured, JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
         this.thresholds = thresholds;
+        this.gallery = gallery;
         this.store = store;
         this.looker = looker;
         this.configured = configured;
@@ -105,6 +124,20 @@ public class PictureLooks {
         return objects.detected(look.found(), thresholds);
     }
 
+    public LogoSearch logoSearch() {
+        return gallery == null ? LogoSearch.OFF : gallery.state().empty() ? LogoSearch.EMPTY : LogoSearch.ON;
+    }
+
+    /** How many logos a picture is compared with. */
+    public int logosCompared() {
+        return gallery == null ? 0 : gallery.state().logos();
+    }
+
+    /** The logos to ask about, the likest first: none while the gallery is empty, whatever was found before. */
+    public List<Likeness> logos(Look look) {
+        return logoSearch() == LogoSearch.ON ? LogoGallery.shown(look.logos(), thresholds) : List.of();
+    }
+
     /** Whether a picture not looked at yet will be: a sidecar is configured. */
     public boolean configured() {
         return configured;
@@ -116,10 +149,15 @@ public class PictureLooks {
         if (pictureIds.isEmpty()) {
             return looks;
         }
-        jdbc.query("SELECT picture_id, status, objects::text AS objects FROM workspace_picture_look WHERE client_id = ? AND list_version = ? AND picture_id IN ("
+        String logos = gallery == null ? "NULL AS logos, FALSE AS compared FROM workspace_picture_look k "
+                : "v.logos::text AS logos, v.compared_with IS NOT NULL AS compared FROM workspace_picture_look k LEFT JOIN workspace_picture_vector v "
+                        + "ON v.client_id = k.client_id AND v.picture_id = k.picture_id AND v.sha256 = k.sha256 ";
+        jdbc.query("SELECT k.picture_id, k.status, k.objects::text AS objects, " + logos + "WHERE k.client_id = ? AND k.list_version = ? AND k.picture_id IN ("
                 + placeholders(pictureIds.size()) + ")", rs -> {
             UUID id = rs.getObject("picture_id", UUID.class);
-            looks.put(id, new Look(id, rs.getString("status"), read(rs.getString("objects"), FOUND)));
+            String nearest = rs.getString("logos");
+            looks.put(id, new Look(id, rs.getString("status"), read(rs.getString("objects"), FOUND), nearest == null ? List.of() : gallery.read(nearest),
+                    rs.getBoolean("compared")));
         }, args(clientId, objects.version(), pictureIds));
         return looks;
     }
@@ -132,7 +170,8 @@ public class PictureLooks {
         }
         jdbc.query("SELECT DISTINCT ON (a.picture_id, a.code) a.picture_id, a.code, a.answers::text AS answers, a.answered_by, a.answered_at "
                 + "FROM workspace_picture_answer a JOIN workspace_picture_look k ON k.client_id = a.client_id AND k.picture_id = a.picture_id "
-                + "AND k.sha256 = a.sha256 WHERE a.client_id = ? AND a.list_version || '/' || a.code = ANY (?::text[]) AND a.picture_id IN ("
+                + "AND k.sha256 = a.sha256 WHERE a.client_id = ? AND (a.list_version || '/' || a.code = ANY (?::text[]) OR a.list_version = '"
+                + LogoGallery.QUESTION_VERSION + "') AND a.picture_id IN ("
                 + placeholders(pictureIds.size()) + ") ORDER BY a.picture_id, a.code, a.answered_at DESC, a.id", rs -> {
             answers.computeIfAbsent(rs.getObject("picture_id", UUID.class), id -> new HashMap<>()).put(rs.getString("code"),
                     new Answered(rs.getString("code"), read(rs.getString("answers"), ANSWERS), rs.getObject("answered_by", UUID.class),
@@ -144,19 +183,37 @@ public class PictureLooks {
     /** Keeps a person's answers about an object the model reports on a picture, with who and when. */
     public Answering answer(UUID clientId, UUID pictureId, String code, Map<String, Boolean> answers, UUID accountId) {
         Look look = looks(clientId, List.of(pictureId)).get(pictureId);
-        Optional<DesignObjects.DesignObject> object = look == null || !look.done() ? Optional.empty()
-                : detected(look).stream().map(DesignObjects.Detected::object).filter(o -> o.code().equals(code)).findFirst();
-        if (object.isEmpty()) {
+        if (look == null || !look.done()) {
             return Answering.NOT_SEEN;
         }
-        if (!object.get().answeredBy(answers)) {
-            return Answering.INCOMPLETE;
+        boolean logo = code.startsWith(LogoGallery.CODE);
+        if (logo) {
+            if (logos(look).stream().noneMatch(one -> one.code().equals(code))) {
+                return Answering.NOT_SEEN;
+            }
+            if (sameLogo(answers) == null) {
+                return Answering.INCOMPLETE;
+            }
+        } else {
+            Optional<DesignObjects.DesignObject> object = detected(look).stream().map(DesignObjects.Detected::object).filter(o -> o.code().equals(code)).findFirst();
+            if (object.isEmpty()) {
+                return Answering.NOT_SEEN;
+            }
+            if (!object.get().answeredBy(answers)) {
+                return Answering.INCOMPLETE;
+            }
         }
         jdbc.update("INSERT INTO workspace_picture_answer (id, client_id, picture_id, sha256, list_version, code, answers, answered_by, answered_at) "
-                        + "SELECT ?, client_id, picture_id, sha256, list_version, ?, ?::jsonb, ?, ? FROM workspace_picture_look WHERE client_id = ? AND picture_id = ?",
-                UUID.randomUUID(), code, json(answers), accountId, Timestamp.from(clock.instant()), clientId, pictureId);
+                        + "SELECT ?, client_id, picture_id, sha256, ?, ?, ?::jsonb, ?, ? FROM workspace_picture_look WHERE client_id = ? AND picture_id = ?",
+                UUID.randomUUID(), logo ? LogoGallery.QUESTION_VERSION : objects.version(), code, json(answers), accountId, Timestamp.from(clock.instant()), clientId,
+                pictureId);
         log.info("Object {} of picture {} answered by account {}", code, pictureId, accountId);
         return Answering.KEPT;
+    }
+
+    /** The answer to the one question about a logo; null when it was not given as asked. */
+    public static Boolean sameLogo(Map<String, Boolean> answers) {
+        return answers == null || answers.size() != 1 ? null : answers.get(SAME_LOGO);
     }
 
     /** Puts a picture that could not be looked at back in front of the job; false when there is no such failure. */
@@ -176,16 +233,17 @@ public class PictureLooks {
             return false;
         }
         try {
-            Optional<Waiting> next = jdbc.query(NEXT, (rs, n) -> new Waiting(rs.getString("source"), rs.getObject("id", UUID.class),
+            boolean vectors = gallery != null && !gallery.refresh().empty();
+            Optional<Waiting> next = jdbc.query(NEXT.formatted(vectors ? WITH_VECTORS : ""), (rs, n) -> new Waiting(rs.getString("source"), rs.getObject("id", UUID.class),
                             rs.getObject("client_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("sha256")), objects.version(), objects.version())
                     .stream().findFirst();
             if (next.isEmpty()) {
-                return false;
+                return vectors && gallery.compareNext();
             }
             Waiting picture = next.get();
             Optional<byte[]> bytes = store.read(new AssetStore.Key(picture.clientId(), picture.owner(), picture.id()));
             // an object that is gone can never be looked at, and it must not stand in front of the others
-            LookReading reading = bytes.map(looker::look).orElseGet(() -> LookReading.without(LookReading.Status.REFUSED));
+            LookReading reading = bytes.map(vectors ? looker::lookWithVectors : looker::look).orElseGet(() -> LookReading.without(LookReading.Status.REFUSED));
             if (reading.status() == LookReading.Status.NOT_ENABLED) {
                 return false;
             }
@@ -204,6 +262,10 @@ public class PictureLooks {
     private void keep(Waiting picture, LookReading reading) {
         String status = reading.status() == LookReading.Status.DONE ? "DONE" : "FAILED";
         String model = reading.model().length() > 255 ? reading.model().substring(0, 255) : reading.model();
+        if (!reading.vectors().isEmpty()) {
+            // before the look: a picture without its vectors is looked at again
+            gallery.keep(picture.clientId(), picture.id(), picture.sha256(), model, reading.vectors());
+        }
         jdbc.update("INSERT INTO workspace_picture_look (client_id, picture_id, source, sha256, status, list_version, model, objects, looked_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?) ON CONFLICT (client_id, picture_id) DO UPDATE SET sha256 = EXCLUDED.sha256, "
                         + "status = EXCLUDED.status, list_version = EXCLUDED.list_version, model = EXCLUDED.model, objects = EXCLUDED.objects, "
