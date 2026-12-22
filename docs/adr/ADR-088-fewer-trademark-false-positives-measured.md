@@ -18,7 +18,7 @@ toàn cho mục watchlist, và đếm báo nhầm để tab "Cần chỉnh" củ
   trường brand), và ba ca ngữ cảnh an toàn (khớp trong cụm theo cả hai kiểu khớp, khớp ngoài cụm).
 
 `Fp1MeasureTest` chạy bộ này trên ruleset trước (`trademark-risk-2026-12b`, watchlist như main biết: chưa có ngữ cảnh an toàn)
-và sau (`trademark-risk-2026-12c`, có ngữ cảnh an toàn), cùng một danh sách từ chung tự đặt, rồi ghi bảng vào
+và sau (`trademark-risk-2026-12c`, bản cờ giảm nhiễu phục vụ cho đến ADR-114, có ngữ cảnh an toàn), cùng một danh sách từ chung tự đặt, rồi ghi bảng vào
 `trademark-scanner/target/fp1-measure.md`. Mức của ca là phát hiện nặng nhất.
 
 | Tập | Ca | Trước: HIGH / MEDIUM / INFO / không | Sau: HIGH / MEDIUM / INFO / không | Đổi mức |

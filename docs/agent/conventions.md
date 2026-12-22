@@ -15,7 +15,8 @@ contract tools and release workflow continue to discover exactly one active base
   configures it, so the older version still starts and gives the results it gave. A rule that every ruleset of its marketplace must configure stays non-optional. An internal quality
   rule (not marketplace policy) is `unverified`, its note says "Quy tắc chất lượng nội bộ ... không phải chính sách của sàn", and its default severity is WARNING.
 - **A ruleset version is immutable** (ADR-002). Never edit a published `rulesets/*.yaml`: copy it to a new
-  file with a new `version` and change that one. Old files stay (a test pins `etsy-2026-10`'s hash). The API
+  file with a new `version` and change that one. Old files stay (a test pins `etsy-2026-10`'s hash). The trademark version the noise reduction serves is
+  `TrademarkNoiseProperties.RULESET`; `application.yml`, both Compose files, `deploy/env.prod.example` and `docs/trademark-noise-reduction.md` name it too and move with it (ADR-114). The API
   fails at startup if a registered version has a different content hash. Every YAML key a rule needs must be
   read in that rule's `validate()` so mistakes fail at startup. A version is `<marketplace>-YYYY-MM`; a change inside a month
   that already has one adds a letter (`amazon-2026-12b`, `amazon-2026-12c`, the next is `d`). The loader does not parse the format.

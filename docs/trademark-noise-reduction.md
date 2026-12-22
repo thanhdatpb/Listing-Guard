@@ -1,6 +1,6 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12b`: một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12e` (12b, rồi 12c của ADR-088, rồi 12e của ADR-114; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -15,7 +15,7 @@ Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-
 
 ## Từ chung trùng loại hàng xuống Nên xem (ADR-088, pack 12c)
 
-Biến thể noise mới `trademark-risk-2026-12c` (bản sao của 12b, thêm `product_type_word_note`) hạ một phát hiện catalog HIGH trùng
+Biến thể noise `trademark-risk-2026-12c` (bản sao của 12b, thêm `product_type_word_note`) hạ một phát hiện catalog HIGH trùng
 chính xác **một từ** xuống MEDIUM ("Nên xem"), kèm câu giải thích, khi từ có trong danh sách từ chung **và** Nice Class của nhãn
 chung ít nhất một class với Nice Class của listing, từ không đứng ở `brand` hay `shop_name`. Không hạ khi từ nằm trong watchlist,
 khớp nguyên nhãn nhiều từ, hay nhãn đúng class mà từ không phải từ chung. Đây là luật còn treo từ ADR-082, nay đã có; danh sách từ
@@ -27,6 +27,16 @@ thấp hơn `HIGH` thì api **từ chối khởi động**; allowlist và hồ s
 Ngoài ra, nhãn ngoài Nice Class của listing hạ một bậc (ADR-009), kể cả cụm nhiều từ và khớp mờ; không áp ở `brand`, `shop_name`, không áp cho khớp watchlist. Phát hiện
 vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong panel, không tô, không chặn cổng, không mở cảnh báo. Cảnh báo đang mở mà phát hiện thành INFO được hệ thống
 đóng (`noise_reduction`), không gửi e-mail, không tính là đã xử lý trên bảng số liệu; nếu phát hiện trở lại HIGH/MEDIUM thì cảnh báo mở lại.
+
+## Chữ in trên sản phẩm và nhãn dài (ADR-114, pack 12e)
+
+- **Một từ tiếng Anh thông thường in trên thiết kế** (`design_text`, `image_ocr`, kiểm thiết kế) trùng nhãn trong catalog: từ "Cần sửa ngay" xuống "Nên xem", kèm câu
+  giải thích. Không bao giờ thấp hơn, không ẩn. Danh sách là `common-words-sco-s60-v1` có sẵn trong mã (có từ 3–4 chữ như `love`, `mom`, `beer`), không phải danh sách
+  nạp vào bảng ở dưới. Không áp cho cụm từ hai từ trở lên, `protected_words`, `famous-marks.v1.txt` và watchlist. Ở title, mô tả và các trường khác, mức không đổi.
+- **Nhãn 4 đến 8 từ** nay được khớp chính xác; khớp mờ vẫn dừng ở 3 từ. Cùng một chỗ, cùng mức thì phát hiện của nhãn dài được giữ.
+- **Quay về 12c:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12c.yaml` rồi khởi động lại api. Danh sách từ dùng chung, không
+  phải nạp lại. Mỗi lần đổi, kho được rà lại một lượt.
+- Số đo trước và sau: [báo cáo 2026-12-22](eval/long-marks-and-printed-text-2026-12-22.md).
 
 ## Nice Class của listing
 
@@ -41,7 +51,7 @@ SCOWL 2020.12.07 (giấy phép kiểu MIT; **người duy trì cần đọc file
 `5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc`.
 
 Mức 10 + 20 với từ từ 3 chữ cho 10.867 từ, vượt khoảng 5.000–10.000 của ADR; ngưỡng 5 chữ giữ trong khoảng và nghiêng về phía **ít hạ hơn**. Hệ quả: nhiều từ quen
-dùng trên POD không có trong danh sách (ví dụ `sunset`, `meadow`, `lantern`, mọi từ 3–4 chữ như `love`, `mom`). Đổi cách chọn là một phiên bản ruleset mới.
+dùng trên POD không có trong danh sách (ví dụ `sunset`, `meadow`, `lantern`, mọi từ 3–4 chữ như `love`, `mom`); riêng chữ in trên sản phẩm dùng danh sách khác (ở trên). Đổi cách chọn là một phiên bản ruleset mới.
 
 `protected_words` là **bản nháp đầu** (17 từ vừa là từ thường vừa là thương hiệu lớn); người duy trì soát lại theo danh sách phát hiện bị hạ khi đo trên catalog thật.
 

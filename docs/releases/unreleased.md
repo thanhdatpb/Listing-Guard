@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Long marks and printed text (ADR-114)
+
+- With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12e` instead of `12c`: catalog marks of four to eight words match exactly, and one ordinary English word printed on a design or read on a picture is "Nên xem" with the reason instead of "Cần sửa ngay". `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET` goes back to `12c`. The workspace is audited again once. [ADR-114](../adr/ADR-114-long-marks-and-printed-text.md), [measurements](../eval/long-marks-and-printed-text-2026-12-22.md)
+- `LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS` (off): two clear columns of text on a picture are read one after the other.
+- Corrected: the documents named `12b` as the version the flag serves; it was `12c`. No migration, no change to `/api/v1`.
+
 ## USPTO status of the marks findings name (ADR-113)
 
 - The job `tsdr-status` also picks the marks of the current findings of listings that are not deleted and of design checks. Its report counts `listings`, `designs` and `checkFindings` in place of `matches`.
