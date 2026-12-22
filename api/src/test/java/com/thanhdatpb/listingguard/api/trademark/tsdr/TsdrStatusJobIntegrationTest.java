@@ -585,11 +585,19 @@ class TsdrStatusJobIntegrationTest {
         assertThat(waits).as("after the last call of another holder, under the lock, and before the lock is given back")
                 .containsExactly(Duration.ofSeconds(2), Duration.ofDays(1), Duration.ofSeconds(2));
 
+        server.serve(FakeTsdrServer.PROBE, Behaviour.OK, FakeTsdrServer.registered(FakeTsdrServer.PROBE, liveCode, "7000001",
+                List.of("Synthetic Owner LLC", "Second Owner LLC"), "025", "Shirts"));
+        TsdrCheck.Result owned = check.run();
+        assertThat(owned.ok()).isTrue();
+        assertThat(owned.lines()).contains("fields.owner-names: value under applicant/contact/name/entityname",
+                "owners: 2 different names; fields.owner-when-several is NONE");
+        assertThat(owned.lines().toString()).doesNotContain("Synthetic Owner", "Second Owner", "7000001", "Shirts");
+
         server.serve(FakeTsdrServer.PROBE, Behaviour.SERVER_ERROR);
         TsdrCheck.Result down = check.run();
         assertThat(down.ok()).isFalse();
         assertThat(down.lines()).anyMatch(line -> line.startsWith("key accepted: unknown"));
-        assertThat(server.calls(FakeTsdrServer.PROBE)).as("one call each time").isEqualTo(2);
+        assertThat(server.calls(FakeTsdrServer.PROBE)).as("one call each time").isEqualTo(3);
         assertThat(rows("")).as("only the row of this test").hasSize(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tsdr_status_run", Integer.class)).isEqualTo(1);
     }
@@ -682,6 +690,39 @@ class TsdrStatusJobIntegrationTest {
     }
 
     @Test
+    void theOwnerAndTheGoodsAreStoredWithTheAnswerAndAreInNoReport() throws Exception {
+        mark("90000075", "Sienna");
+        named("90000075", 3);
+        mark("90000076", "Tundra");
+        named("90000076", 2);
+        mark("90000077", "Umber");
+        named("90000077", 1);
+        server.serve("90000075", Behaviour.OK, FakeTsdrServer.registered("90000075", deadCode, "7000001", List.of("Synthetic Owner LLC"), "025", "Shirts", "021", "Mugs"))
+                .serve("90000076", Behaviour.OK, FakeTsdrServer.registered("90000099", liveCode, "7000002", List.of("Owner Of Another Mark"), "025", "Hats"))
+                .serve("90000077", Behaviour.OK, FakeTsdrServer.registered("90000077", liveCode, null, List.of("N".repeat(400)), "025", "x".repeat(5000)));
+
+        Result result = live(Map.of());
+
+        assertThat(rows("WHERE serial_number = '90000075'").get(0)).containsEntry("status_class", "DEAD").containsEntry("owner_name", "Synthetic Owner LLC")
+                .containsEntry("registration_number", "7000001").containsEntry("goods_services", "25: Shirts\n21: Mugs");
+        assertThat(rows("WHERE serial_number = '90000076'").get(0)).as("an answer about another mark").containsEntry("call_result", "UNPARSEABLE")
+                .containsEntry("owner_name", null).containsEntry("registration_number", null).containsEntry("goods_services", null);
+        assertThat(rows("WHERE serial_number = '90000077'").get(0)).containsEntry("call_result", "OK").containsEntry("registration_number", null)
+                .hasEntrySatisfying("owner_name", owner -> assertThat(owner.toString()).hasSize(TsdrStatusStore.MAX_OWNER_CHARS))
+                .hasEntrySatisfying("goods_services", goods -> assertThat(goods.toString()).hasSize(TsdrStatusStore.MAX_GOODS_CHARS));
+        for (String secret : FakeTsdrServer.PRIVATE) {
+            assertEverywhereWithout(secret, result);
+        }
+        assertThat(report(result).get("proposedExclusions")).as("the dead mark is reported, without its owner").hasSize(1);
+        try (Stream<Path> files = Files.list(result.reportDir())) {
+            for (Path file : files.toList()) {
+                assertThat(Files.readString(file)).doesNotContain("Synthetic Owner", "Owner Of Another Mark", "NNNN", "Shirts", "xxxx");
+            }
+        }
+        assertThat(result.message() + result.notes()).doesNotContain("Synthetic Owner", "Owner Of Another Mark");
+    }
+
+    @Test
     void aReportCellThatStartsLikeAFormulaIsDefused() {
         assertThat(TsdrStatusReport.cell("=SUM(A1)")).isEqualTo("\"'=SUM(A1)\"");
         assertThat(TsdrStatusReport.cell("a\"b")).isEqualTo("\"a\"\"b\"");
@@ -728,6 +769,14 @@ class TsdrStatusJobIntegrationTest {
         // an OK answer must carry its code and class
         assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("90000094", Source.API, CallResult.OK, null, null,
                 null, null, null, null, null, null, NOW, null))).isInstanceOf(DataAccessException.class);
+        // no other answer carries an owner, a registration number or goods, and a registration number is digits
+        for (TsdrStatusStore.Details details : List.of(new TsdrStatusStore.Details("Synthetic Owner LLC", null, null),
+                new TsdrStatusStore.Details(null, "7000001", null), new TsdrStatusStore.Details(null, null, "25: Shirts"))) {
+            assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("90000094", Source.API, CallResult.NOT_FOUND, null, null, null, null, null, null, null,
+                    null, NOW, null, details))).isInstanceOf(DataAccessException.class);
+        }
+        assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("90000094", Source.API, CallResult.OK, null, null, "700", null, null, StatusClass.LIVE,
+                "map", null, NOW, null, new TsdrStatusStore.Details(null, "70-1", null)))).isInstanceOf(DataAccessException.class);
         // and a serial number is eight digits
         assertThatThrownBy(() -> store.insert(run, new TsdrStatusStore.Row("9000009", Source.API, CallResult.NOT_FOUND, null,
                 null, null, null, null, null, null, null, NOW, null))).isInstanceOf(DataAccessException.class);

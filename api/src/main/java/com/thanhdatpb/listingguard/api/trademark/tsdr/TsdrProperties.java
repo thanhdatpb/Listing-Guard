@@ -76,19 +76,34 @@ public record TsdrProperties(
     }
 
     /**
-     * Names that hold the status in an answer, matched without regard to case on an XML element's local name or a JSON field.
+     * Names that hold the status in an answer, and what is shown beside it, matched without regard to case on an XML element's local name or a JSON field.
      * A name may also say what it is in, outermost first and with a slash between ({@code *} for any one element), so that a value
      * is not taken from elsewhere. The first name (in list order) that has a plain value anywhere in the document wins. Unverified:
      * {@code tsdr-status --check} says which of them have a value in a real document.
      *
-     * @param serialNumberNames the serial number the document is about; one that differs from the number asked about makes the
-     *                          answer unreadable, and a document without one is believed
+     * @param serialNumberNames       the serial number the document is about; one that differs from the number asked about makes
+     *                                the answer unreadable, and a document without one is believed
+     * @param ownerNames              the name of a party that owns the mark or did, never of its attorney or its address
+     * @param ownerWhenSeveral        whose name is the current owner's when a document names different ones; which one it is, is
+     *                                not known yet, so by default none is
+     * @param registrationNumberNames the registration number of the mark itself
+     * @param goodsClassNames         the class of goods or services; it belongs to the text that is in the same element or object
+     * @param goodsTextNames          the text of the goods or services of a class
      */
     public record Fields(
             @DefaultValue({"MarkCurrentStatusCode", "status"}) List<String> statusCodeNames,
             @DefaultValue({"MarkCurrentStatusExternalDescriptionText", "extStatusDesc"}) List<String> statusDescriptionNames,
             @DefaultValue({"MarkCurrentStatusDate", "statusDate"}) List<String> statusDateNames,
-            @DefaultValue({"ApplicationNumber/ApplicationNumberText", "serialNumber"}) List<String> serialNumberNames) {
+            @DefaultValue({"ApplicationNumber/ApplicationNumberText", "serialNumber"}) List<String> serialNumberNames,
+            @DefaultValue({"Applicant/Contact/Name/EntityName", "Applicant/Contact/Name/OrganizationName/OrganizationStandardName",
+                    "Applicant/Contact/Name/PersonName/PersonFullName", "ownerGroups/*/name"}) List<String> ownerNames,
+            @DefaultValue("NONE") WhenSeveral ownerWhenSeveral,
+            @DefaultValue({"Trademark/RegistrationNumber", "usRegistrationNumber"}) List<String> registrationNumberNames,
+            @DefaultValue({"ClassDescription/ClassNumber", "gsList/primeClassCode"}) List<String> goodsClassNames,
+            @DefaultValue({"ClassDescription/GoodsServicesDescriptionText", "gsList/description"}) List<String> goodsTextNames) {
+
+        /** Which of several different names is taken, in document order. */
+        public enum WhenSeveral { NONE, FIRST, LAST }
 
         private static final Pattern NAME = Pattern.compile("(?:(?:[^/\\s*]+|\\*)/)*[^/\\s*]+");
 
@@ -97,6 +112,10 @@ public record TsdrProperties(
             statusDescriptionNames = clean("status-description-names", statusDescriptionNames);
             statusDateNames = clean("status-date-names", statusDateNames);
             serialNumberNames = clean("serial-number-names", serialNumberNames);
+            ownerNames = clean("owner-names", ownerNames);
+            registrationNumberNames = clean("registration-number-names", registrationNumberNames);
+            goodsClassNames = clean("goods-class-names", goodsClassNames);
+            goodsTextNames = clean("goods-text-names", goodsTextNames);
         }
 
         /** The names by their setting, in the order an operator reads them. */
@@ -106,6 +125,10 @@ public record TsdrProperties(
             all.put("status-description-names", statusDescriptionNames);
             all.put("status-date-names", statusDateNames);
             all.put("serial-number-names", serialNumberNames);
+            all.put("owner-names", ownerNames);
+            all.put("registration-number-names", registrationNumberNames);
+            all.put("goods-class-names", goodsClassNames);
+            all.put("goods-text-names", goodsTextNames);
             return all;
         }
 

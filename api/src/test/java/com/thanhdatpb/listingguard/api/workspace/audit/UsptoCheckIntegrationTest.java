@@ -236,7 +236,7 @@ class UsptoCheckIntegrationTest extends FamilyBase {
         Places p = places("Brintal Cove");
         World w = p.world();
         String serial = p.serial();
-        TSDR.serve(serial, Behaviour.OK, FakeTsdrServer.xml(codeOf(UsptoStatusMap.Target.REGISTERED), "REGISTERED", "2020-01-02"));
+        TSDR.serve(serial, Behaviour.OK, FakeTsdrServer.xml(serial, codeOf(UsptoStatusMap.Target.REGISTERED), "REGISTERED", "2020-01-02"));
         Map<String, ConsoleAccount> readers = new LinkedHashMap<>(Map.of(p.listingPath(), w.seller(), TRADEMARK, w.seller(), p.designPath(), p.designer()));
 
         for (var reader : readers.entrySet()) {
@@ -366,6 +366,74 @@ class UsptoCheckIntegrationTest extends FamilyBase {
         assertThat(requests(p.serial())).isEqualTo(1);
     }
 
+    @Test
+    void aPageFullOfFilingsWithTheLongestOwnersAndGoodsStaysUnder150Kb() throws Exception {
+        World w = world();
+        serve("full", "Qualmark");
+        List<EntryInput> watched = new ArrayList<>();
+        long run = jdbc.queryForObject("INSERT INTO tsdr_status_run (started_at, mode, status, requested) VALUES (now(), 'LIVE', 'DONE', true) RETURNING id", Long.class);
+        for (int i = 0; i < 20; i++) {
+            String serial = newSerial();
+            watched.add(new EntryInput("Zorvex" + (char) ('a' + i) + "lin Quilt", List.of(), List.of(), serial, "synthetic", true));
+            jdbc.update("INSERT INTO tsdr_status (run_id, serial_number, source, call_result, status_code, status_class, status_map_version, checked_at, status_description, "
+                    + "owner_name, goods_services) VALUES (?, ?, 'API', 'OK', '700', 'LIVE', 'map', now(), repeat('d', 300), repeat('n', 300), '25: ' || repeat('g', 1996))", run, serial);
+        }
+        String marks = String.join(", ", watched.stream().map(EntryInput::mark).toList());
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "UC-F", watched.get(0).mark() + " mug", marks + ". Again: " + marks, "gift");
+        watchlists.replace(w.client(), watched, "test", null);
+        audit();
+
+        for (String path : List.of("/app-api/listings/" + listing.id() + "/findings/" + listing.id(), "/app-api/trademark?tab=NOW", "/app-api/trademark?tab=WATCH")) {
+            byte[] sent = read(w.seller(), path).getContentAsByteArray();
+            assertThat(sent.length).as(path).isLessThan(150_000);
+        }
+        assertThat(filings(w.seller(), TRADEMARK)).hasSize(20).allSatisfy((serial, filing) -> assertThat(filing.path("owner").asText()).hasSize(300));
+    }
+
+    /** The answer as it is sent, whatever its status. */
+    private String sent(ConsoleAccount who, String path) throws Exception {
+        MockHttpServletResponse response = read(who, path);
+        return response.getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void theOwnerIsShownBesideAFindingThePersonSeesAndToNobodyElse() throws Exception {
+        String owner = "Synthetic Owner " + UUID.randomUUID();
+        Places p = places("Caldrin Moss");
+        World w = p.world();
+        TSDR.serve(p.serial(), Behaviour.OK, FakeTsdrServer.registered(p.serial(), codeOf(UsptoStatusMap.Target.REGISTERED), "7000001", List.of(owner), "025", "Shirts",
+                "021", "Mugs"));
+        ask(w.seller(), asking(p.listingPath()), p.serial());
+        answerRequests();
+
+        for (var reader : Map.of(p.listingPath(), w.seller(), TRADEMARK, w.seller(), p.designPath(), p.designer()).entrySet()) {
+            JsonNode filing = filing(reader.getValue(), reader.getKey(), p.serial());
+            assertThat(filing.path("owner").asText()).isEqualTo(owner);
+            assertThat(filing.path("goods")).extracting(JsonNode::asText).containsExactly("Nhóm 25: Shirts", "Nhóm 21: Mugs");
+        }
+
+        // another project, another designer, another company: on their own pages, and at the addresses of these
+        ConsoleAccount otherDesigner = person(w, "dz2", w.alpha().id(), ProjectRole.DESIGNER);
+        ConsoleAccount otherLead = person(w, "ld2", w.beta().id(), ProjectRole.LEAD);
+        World elsewhere = world();
+        for (ConsoleAccount who : List.of(otherDesigner, otherLead, w.outsider(), elsewhere.owner(), elsewhere.lead(), elsewhere.seller())) {
+            for (String path : List.of(p.listingPath(), p.designPath(), "/app-api/trademark?tab=NOW", "/app-api/trademark?tab=WATCH", "/app-api/design-checks")) {
+                assertThat(sent(who, path)).as(who.getEmail() + " " + path).doesNotContain(owner, p.serial());
+            }
+            for (String place : List.of(p.listingPath(), p.designPath(), TRADEMARK)) {
+                MockHttpServletResponse refused = send(who, asking(place), p.serial());
+                assertThat(refused.getStatus()).as(who.getEmail() + " " + place).isIn(403, 404);
+                assertThat(refused.getContentAsString(StandardCharsets.UTF_8)).doesNotContain(owner);
+            }
+        }
+        // and a file for the outside does not carry it
+        for (String format : List.of("tsv", "xlsx")) {
+            assertThat(sent(w.lead(), "/app-api/trademark/export?tab=NOW&format=" + format)).doesNotContain(owner);
+        }
+        assertThat(jdbc.queryForList("SELECT s::text FROM tsdr_status s WHERE serial_number = ?", String.class, p.serial()).toString()).contains(owner)
+                .doesNotContain(FakeTsdrServer.PRIVATE.toArray(CharSequence[]::new));
+    }
+
     // ------------------------------------------------------------------ it is shown, and decides nothing
 
     private String rows(String sql, Object... args) {
@@ -398,7 +466,8 @@ class UsptoCheckIntegrationTest extends FamilyBase {
         audit();
         Listing gated = bySku(w.team(), shop, "UC-GATE");
         jdbc.update("UPDATE workspace_listing SET status = 'READY_TO_EXPORT' WHERE id = ?", gated.id());
-        TSDR.serve(p.serial(), Behaviour.OK, FakeTsdrServer.xml(codeOf(UsptoStatusMap.Target.CANCELLED), "CANCELLED", "2026-11-30"));
+        TSDR.serve(p.serial(), Behaviour.OK, FakeTsdrServer.registered(p.serial(), codeOf(UsptoStatusMap.Target.CANCELLED), "7000001",
+                List.of("Synthetic Owner LLC"), "025", "Shirts"));
         List<UUID> ids = List.of(p.listing().id(), gated.id());
         WorkspaceExports.Request file = new WorkspaceExports.Request(shop.id(), Kind.BULK, Medium.TXT, null, null, List.of(gated.id()), false, false, null);
         var verdicts = statusService.verdicts(w.client(), ids);

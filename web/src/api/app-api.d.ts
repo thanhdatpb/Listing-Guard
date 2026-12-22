@@ -3494,6 +3494,8 @@ export interface components {
             detail: string | null;
             note: string | null;
             pending: boolean;
+            owner: string | null;
+            goods: string[] | null;
         };
         SendRequest: {
             ids: string[];

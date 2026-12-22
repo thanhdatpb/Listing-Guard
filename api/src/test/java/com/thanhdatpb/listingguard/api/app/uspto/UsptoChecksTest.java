@@ -17,6 +17,7 @@ import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck.Asked;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck.Known;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck.Outcome;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Details;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Latest;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.StatusClass;
 import java.io.IOException;
@@ -73,19 +74,19 @@ class UsptoChecksTest {
 
     @Test
     void aFilingNobodyCheckedAgainSaysSo() {
-        assertThat(shown(null, null, false)).isEqualTo(new Check(SERIAL, "Chưa kiểm tra lại với USPTO", null, null, false));
-        assertThat(shown(null, null, true)).isEqualTo(new Check(SERIAL, "Chưa kiểm tra lại với USPTO", null, "Đang kiểm tra với USPTO…", true));
+        assertThat(shown(null, null, false)).isEqualTo(new Check(SERIAL, "Chưa kiểm tra lại với USPTO", null, null, false, null, null));
+        assertThat(shown(null, null, true)).isEqualTo(new Check(SERIAL, "Chưa kiểm tra lại với USPTO", null, "Đang kiểm tra với USPTO…", true, null, null));
     }
 
     @Test
     void anAnswerIsShownWithItsStatusItsDateAndWhenItWasChecked() {
         LocalDate date = LocalDate.of(2020, 1, 2);
         assertThat(shown(answer(StatusClass.LIVE, "REGISTERED", date), CallResult.OK, false)).isEqualTo(new Check(SERIAL, "Đơn này còn hiệu lực ở USPTO.",
-                "USPTO ghi: REGISTERED · Ngày trạng thái: 02/01/2020 · Kiểm tra lúc " + AT, null, false));
+                "USPTO ghi: REGISTERED · Ngày trạng thái: 02/01/2020 · Kiểm tra lúc " + AT, null, false, null, null));
         assertThat(shown(answer(StatusClass.DEAD, "CANCELLED", date), CallResult.OK, false).status())
                 .isEqualTo("Đơn này không còn hiệu lực ở USPTO. Nhãn khác hoặc quyền khác vẫn có thể còn.");
         assertThat(shown(answer(StatusClass.UNKNOWN, null, null), CallResult.OK, false))
-                .isEqualTo(new Check(SERIAL, "Chưa xác định được trạng thái", "Kiểm tra lúc " + AT, null, false));
+                .isEqualTo(new Check(SERIAL, "Chưa xác định được trạng thái", "Kiểm tra lúc " + AT, null, false, null, null));
     }
 
     @Test
@@ -93,15 +94,39 @@ class UsptoChecksTest {
         Latest live = answer(StatusClass.LIVE, null, null);
         String known = "Kiểm tra lúc " + AT;
         for (CallResult failed : List.of(CallResult.RATE_LIMITED, CallResult.TIMEOUT, CallResult.REFUSED, CallResult.ERROR)) {
-            assertThat(shown(null, failed, false)).as(failed.name()).isEqualTo(new Check(SERIAL, "Chưa kiểm tra lại với USPTO", null, FAILED, false));
-            assertThat(shown(live, failed, false)).as(failed.name()).isEqualTo(new Check(SERIAL, "Đơn này còn hiệu lực ở USPTO.", known, FAILED, false));
+            assertThat(shown(null, failed, false)).as(failed.name()).isEqualTo(new Check(SERIAL, "Chưa kiểm tra lại với USPTO", null, FAILED, false, null, null));
+            assertThat(shown(live, failed, false)).as(failed.name()).isEqualTo(new Check(SERIAL, "Đơn này còn hiệu lực ở USPTO.", known, FAILED, false, null, null));
         }
-        assertThat(shown(null, CallResult.UNPARSEABLE, false)).isEqualTo(new Check(SERIAL, "Chưa xác định được trạng thái", null, FAILED, false));
-        assertThat(shown(live, CallResult.UNPARSEABLE, false)).isEqualTo(new Check(SERIAL, "Đơn này còn hiệu lực ở USPTO.", known, FAILED, false));
+        assertThat(shown(null, CallResult.UNPARSEABLE, false)).isEqualTo(new Check(SERIAL, "Chưa xác định được trạng thái", null, FAILED, false, null, null));
+        assertThat(shown(live, CallResult.UNPARSEABLE, false)).isEqualTo(new Check(SERIAL, "Đơn này còn hiệu lực ở USPTO.", known, FAILED, false, null, null));
         // the number is not found now, whatever was said of it before
         assertThat(shown(live, CallResult.NOT_FOUND, false)).isEqualTo(new Check(SERIAL, "Chưa xác định được trạng thái", known,
-                "USPTO không tìm thấy số đơn này (kiểm tra lúc " + AT + ").", false));
+                "USPTO không tìm thấy số đơn này (kiểm tra lúc " + AT + ").", false, null, null));
         assertThat(shown(live, CallResult.TIMEOUT, true).note()).as("a check is under way").isEqualTo("Đang kiểm tra với USPTO…");
+    }
+
+    private Check shown(Details details) {
+        when(recheck.known(anyCollection())).thenReturn(Map.of(SERIAL, new Known(answer(StatusClass.LIVE, null, null), CallResult.OK, CHECKED, false, details)));
+        return checks.of(List.of(SERIAL)).get(SERIAL);
+    }
+
+    @Test
+    void theOwnerAndTheGoodsAreShownWithTheClassInTheWordsOfTheApp() {
+        Check check = shown(new Details("Synthetic Owner LLC", "7000001", "25: Shirts: short-sleeved\n21: Mugs\nGoods of no class"));
+
+        assertThat(check.owner()).isEqualTo("Synthetic Owner LLC");
+        assertThat(check.goods()).containsExactly("Nhóm 25: Shirts: short-sleeved", "Nhóm 21: Mugs", "Goods of no class");
+        assertThat(check.toString()).as("whoever prints it prints no name").doesNotContain("Synthetic Owner", "Shirts");
+        assertThat(new Known(null, null, null, false, new Details("Synthetic Owner LLC", null, "25: Shirts")).toString()).doesNotContain("Synthetic Owner", "Shirts");
+        assertThat(shown(Details.NONE)).extracting(Check::owner, Check::goods).containsOnlyNulls();
+    }
+
+    @Test
+    void aPageCarriesTheStartOfVeryLongGoods() {
+        String goods = String.join("", shown(new Details(null, null, "25: " + "shirts, ".repeat(200) + "\n35: The end of the list")).goods());
+
+        assertThat(goods).startsWith("Nhóm 25: shirts, shirts").endsWith("…").doesNotContain("The end of the list")
+                .hasSizeLessThanOrEqualTo(UsptoChecks.MAX_GOODS_CHARS + "Nhóm ".length());
     }
 
     @Test

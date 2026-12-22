@@ -15,6 +15,7 @@ import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck.Known;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck.Outcome;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheckStore.Status;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Details;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Latest;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Row;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Source;
@@ -563,6 +564,24 @@ class TsdrRecheckWorkerIntegrationTest {
         assertThat(judge.latest(List.of("uspto:90000091"))).contains(new TsdrState("LIVE", 10));
         assertThat(judge.latest(List.of("uspto:90000092"))).isEmpty();
         assertThat(new AlertStore(jdbc).tsdrStatusDates(List.of("90000091", "90000092"))).containsExactly(entry("90000091", LocalDate.of(2020, 1, 2)));
+    }
+
+    @Test
+    void theOwnerAndTheGoodsAreKnownForTheScreensAndAreInNoLog(CapturedOutput output) {
+        server.serve("90000093", Behaviour.OK, FakeTsdrServer.registered("90000093", liveCode, "7000001", List.of("Synthetic Owner LLC"), "025", "Shirts"));
+        ask("90000093");
+
+        worker.runOnce();
+
+        assertThat(known("90000093").details()).isEqualTo(new Details("Synthetic Owner LLC", "7000001", "25: Shirts"));
+        server.serve("90000093", Behaviour.STALL);
+        after(Duration.ofDays(2));
+        ask("90000093");
+        worker.runOnce();
+        assertThat(known("90000093").lastResult()).isEqualTo(CallResult.TIMEOUT);
+        assertThat(known("90000093").details().ownerName()).as("with the last status, until another answer").isEqualTo("Synthetic Owner LLC");
+        assertThat(output.getAll()).doesNotContain("Synthetic Owner").doesNotContain(FakeTsdrServer.PRIVATE.toArray(CharSequence[]::new));
+        assertThat(jdbc.queryForList("SELECT s::text FROM tsdr_status s", String.class).toString()).doesNotContain(FakeTsdrServer.PRIVATE.toArray(CharSequence[]::new));
     }
 
     // --- what is kept ---

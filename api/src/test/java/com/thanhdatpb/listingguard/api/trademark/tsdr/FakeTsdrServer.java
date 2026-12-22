@@ -164,6 +164,37 @@ public final class FakeTsdrServer implements AutoCloseable {
                 + "</Trademark></TrademarkBag></Transaction>";
     }
 
+    /** What {@link #registered} also says, of a street, a city, a country, an e-mail, a phone and an attorney: none of it may be kept. */
+    public static final List<String> PRIVATE = List.of("1 Synthetic Street", "Synthetic City", "Synthetic Country", "owner@example.test", "555-0100",
+            "Synthetic Attorney");
+
+    /**
+     * A status document that also names owners and goods, in the shape the default field names read.
+     *
+     * @param registration may be null
+     * @param classAndText a class number and its text, one after the other
+     */
+    public static String registered(String serial, String code, String registration, List<String> owners, String... classAndText) {
+        String contact = "<PostalAddress><AddressLineText>1 Synthetic Street</AddressLineText><CityName>Synthetic City</CityName><CountryName>Synthetic Country"
+                + "</CountryName></PostalAddress><EmailAddressText>owner@example.test</EmailAddressText><PhoneNumber>555-0100</PhoneNumber>";
+        StringBuilder parties = new StringBuilder();
+        owners.forEach(owner -> parties.append("<Applicant><LegalEntityName>LLC</LegalEntityName><Contact><Name><EntityName>").append(owner)
+                .append("</EntityName></Name>").append(contact).append("</Contact></Applicant>"));
+        StringBuilder goods = new StringBuilder();
+        for (int i = 0; i < classAndText.length; i += 2) {
+            goods.append("<GoodsServices><ClassDescriptionBag><ClassDescription><ClassNumber>").append(classAndText[i])
+                    .append("</ClassNumber><GoodsServicesDescriptionText>").append(classAndText[i + 1])
+                    .append("</GoodsServicesDescriptionText></ClassDescription></ClassDescriptionBag></GoodsServices>");
+        }
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Transaction xmlns=\"urn:synthetic\"><TrademarkBag><Trademark>"
+                + (registration == null ? "" : "<RegistrationNumber>" + registration + "</RegistrationNumber>")
+                + "<ApplicationNumber><ApplicationNumberText>" + serial + "</ApplicationNumberText></ApplicationNumber>"
+                + "<MarkCurrentStatusCode>" + code + "</MarkCurrentStatusCode>"
+                + "<GoodsServicesBag>" + goods + "</GoodsServicesBag><ApplicantBag>" + parties + "</ApplicantBag>"
+                + "<RecordAttorney><Contact><Name><EntityName>Synthetic Attorney</EntityName><PersonName><PersonFullName>Synthetic Attorney</PersonFullName>"
+                + "</PersonName></Name>" + contact + "</Contact></RecordAttorney></Trademark></TrademarkBag></Transaction>";
+    }
+
     private void status(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String key = exchange.getRequestHeaders().getFirst(KEY_HEADER);

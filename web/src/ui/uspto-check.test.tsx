@@ -5,7 +5,9 @@ import type { UsptoCheck } from '../api/client';
 import { UsptoStatus, useUsptoPolling } from './UsptoCheck';
 
 const t = (key: string) => key;
-const filing = (extra: Partial<UsptoCheck> = {}): UsptoCheck => ({ serial: '90000001', status: 'Not checked again', detail: null, note: null, pending: false, ...extra });
+const filing = (extra: Partial<UsptoCheck> = {}): UsptoCheck => ({
+  serial: '90000001', status: 'Not checked again', detail: null, note: null, pending: false, owner: null, goods: null, ...extra,
+});
 const answer = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status, headers: { 'Content-Type': 'application/json' } });
 const ask = () => screen.getByRole('button', { name: 'app.uspto.check' }) as HTMLButtonElement;
 
@@ -46,6 +48,26 @@ it('says why nothing was asked, and says that asking failed', async () => {
   fireEvent.click(ask());
   expect((await screen.findByRole('alert')).textContent).toBe('app.uspto.error');
   expect(screen.getByText('Not checked again')).toBeDefined();
+});
+
+it('shows the owner and the start of the goods, and the rest of them when it is asked for', () => {
+  const { draw } = show(() => answer(null));
+  expect(screen.queryByText('app.uspto.owner')).toBeNull();
+  expect(screen.queryByText('app.uspto.goods')).toBeNull();
+
+  draw(filing({ owner: 'Synthetic Owner LLC', goods: ['Class 25: Shirts'] }));
+  expect(screen.getByText('Synthetic Owner LLC')).toBeDefined();
+  expect(screen.getByText('Class 25: Shirts')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'app.uspto.more' })).toBeNull();
+
+  const last = 'Class 35: Retail store services featuring the end of the list';
+  draw(filing({ goods: ['Class 25: Shirts', 'Class 21: ' + 'mugs, '.repeat(40), last] }));
+  expect(screen.queryByText('app.uspto.owner')).toBeNull();
+  expect(screen.queryByText(last)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'app.uspto.more', expanded: false }));
+  expect(screen.getByText(last)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'app.uspto.less', expanded: true }));
+  expect(screen.queryByText(last)).toBeNull();
 });
 
 it('reads again every five seconds while a filing is being checked, for two minutes each time', () => {

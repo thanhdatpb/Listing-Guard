@@ -72,8 +72,12 @@ final class TsdrCheck {
         lines.add("uspto:" + probe + ": HTTP 200, " + body.bytes().length + " bytes");
         lines.add("key accepted: yes");
         try {
-            new TsdrStatusParser(properties.fields()).named(body.bytes()).forEach((setting, names) -> lines.add("fields." + setting + ": "
+            TsdrStatusParser.Seen seen = new TsdrStatusParser(properties.fields()).seen(body.bytes());
+            seen.names().forEach((setting, names) -> lines.add("fields." + setting + ": "
                     + (names.isEmpty() ? "no value under any configured name" : "value under " + String.join(", ", names))));
+            if (seen.owners() > 1) {
+                lines.add("owners: " + seen.owners() + " different names; fields.owner-when-several is " + properties.fields().ownerWhenSeveral());
+            }
         } catch (TsdrStatusParser.Unparseable e) {
             // the row below says why
         }

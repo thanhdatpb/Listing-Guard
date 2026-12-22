@@ -52,7 +52,7 @@ final class TsdrAnswers {
                         + "(listing-guard.trademark.tsdr.fields.serial-number-names).");
             }
             return new Row(serial, source, CallResult.OK, httpStatus, attempts, parsed.code(), parsed.description(), parsed.date(),
-                    classify(parsed.code()), statusMap.version(), sha, at, null);
+                    classify(parsed.code()), statusMap.version(), sha, at, null, parsed.details());
         } catch (TsdrStatusParser.Unparseable e) {
             return new Row(serial, source, CallResult.UNPARSEABLE, httpStatus, attempts, null, null, null, null, null, sha, at,
                     e.getMessage());

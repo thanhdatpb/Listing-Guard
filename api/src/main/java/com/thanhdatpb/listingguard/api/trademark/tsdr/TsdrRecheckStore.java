@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.trademark.tsdr;
 
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Details;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Latest;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.StatusClass;
 import java.sql.ResultSet;
@@ -112,6 +113,7 @@ class TsdrRecheckStore {
         jdbc.query(con -> {
             var statement = con.prepareStatement("""
                     SELECT s.serial, ok.status_code, ok.status_description, ok.status_date, ok.status_class, ok.checked_at AS ok_checked_at,
+                           ok.owner_name, ok.registration_number, ok.goods_services,
                            last.call_result AS last_result, last.checked_at AS last_checked_at,
                            EXISTS (SELECT 1 FROM workspace_tsdr_request r WHERE r.serial_number = s.serial AND r.%s) AS pending
                     FROM unnest(?::varchar[]) AS s(serial)
@@ -125,7 +127,8 @@ class TsdrRecheckStore {
         }, (ResultSet rs) -> {
             Timestamp lastAt = rs.getTimestamp("last_checked_at");
             known.put(rs.getString("serial"), new TsdrRecheck.Known(ok(rs), lastAt == null ? null : CallResult.valueOf(rs.getString("last_result")),
-                    lastAt == null ? null : lastAt.toInstant(), rs.getBoolean("pending")));
+                    lastAt == null ? null : lastAt.toInstant(), rs.getBoolean("pending"),
+                    new Details(rs.getString("owner_name"), rs.getString("registration_number"), rs.getString("goods_services"))));
         });
         return known;
     }

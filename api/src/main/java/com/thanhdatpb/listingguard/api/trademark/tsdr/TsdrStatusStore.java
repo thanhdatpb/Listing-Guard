@@ -45,13 +45,38 @@ public class TsdrStatusStore {
     public record Candidate(String sourceId, String serial, String display, long listings, long designs, long checkFindings) {
     }
 
+    /**
+     * What an answer says beside the status (V111); each may be null. It is shown beside a finding the viewer may see and decides
+     * nothing. The owner can be a private person, so whoever only prints this record prints no name.
+     *
+     * @param ownerName     the current owner as the register names them
+     * @param goodsServices one line for each class: its number, {@code ": "} and its text
+     */
+    public record Details(String ownerName, String registrationNumber, String goodsServices) {
+
+        public static final Details NONE = new Details(null, null, null);
+
+        @Override
+        public String toString() {
+            return "Details[ownerName=" + (ownerName == null ? "none" : "(set)") + ", registrationNumber=" + registrationNumber
+                    + ", goodsServices=" + (goodsServices == null ? "none" : "(set)") + "]";
+        }
+    }
+
     /** One answer (or failure) to store. */
     public record Row(String serial, Source source, CallResult result, Integer httpStatus, Integer attempts,
                       String statusCode, String statusDescription, LocalDate statusDate, StatusClass statusClass,
-                      String statusMapVersion, String payloadSha256, Instant checkedAt, String error) {
+                      String statusMapVersion, String payloadSha256, Instant checkedAt, String error, Details details) {
+
+        public Row(String serial, Source source, CallResult result, Integer httpStatus, Integer attempts, String statusCode,
+                   String statusDescription, LocalDate statusDate, StatusClass statusClass, String statusMapVersion,
+                   String payloadSha256, Instant checkedAt, String error) {
+            this(serial, source, result, httpStatus, attempts, statusCode, statusDescription, statusDate, statusClass,
+                    statusMapVersion, payloadSha256, checkedAt, error, Details.NONE);
+        }
     }
 
-    /** The last {@code OK} status of a serial number. */
+    /** The last {@code OK} status of a serial number. Whatever decides something reads this, so it holds no {@link Details}. */
     public record Latest(String serial, String statusCode, String statusDescription, LocalDate statusDate,
                          StatusClass statusClass, Instant checkedAt) {
     }
@@ -64,6 +89,8 @@ public class TsdrStatusStore {
     static final int MAX_ERROR_CHARS = 500;
     static final int MAX_MESSAGE_CHARS = 1000;
     static final int MAX_DESCRIPTION_CHARS = 300;
+    static final int MAX_OWNER_CHARS = 300;
+    static final int MAX_GOODS_CHARS = 2000;
 
     private static final String SERIAL_SOURCE_ID = "^uspto:[0-9]{8}$";
     private static final String SERIAL = "^[0-9]{8}$";
@@ -206,13 +233,16 @@ public class TsdrStatusStore {
     public void insert(long runId, Row row) {
         jdbc.update("""
                 INSERT INTO tsdr_status (run_id, serial_number, source, call_result, http_status, attempts, status_code,
-                    status_description, status_date, status_class, status_map_version, payload_sha256, checked_at, error)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    status_description, status_date, status_class, status_map_version, payload_sha256, checked_at, error,
+                    owner_name, registration_number, goods_services)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, runId, row.serial(), row.source().name(), row.result().name(), row.httpStatus(), row.attempts(),
                 row.statusCode(), bounded(row.statusDescription(), MAX_DESCRIPTION_CHARS),
                 row.statusDate() == null ? null : java.sql.Date.valueOf(row.statusDate()),
                 row.statusClass() == null ? null : row.statusClass().name(), row.statusMapVersion(), row.payloadSha256(),
-                Timestamp.from(row.checkedAt()), bounded(row.error(), MAX_ERROR_CHARS));
+                Timestamp.from(row.checkedAt()), bounded(row.error(), MAX_ERROR_CHARS),
+                bounded(row.details().ownerName(), MAX_OWNER_CHARS), row.details().registrationNumber(),
+                bounded(row.details().goodsServices(), MAX_GOODS_CHARS));
     }
 
     /** True when this serial number already has a stored file with this SHA-256 (the same file is not read twice). */

@@ -73,7 +73,7 @@ test('draws the groups the server made, in its order, with one primary button on
 
 test('asks the USPTO again about the filing of a mark that has one, and offers nothing for the others', async () => {
   let pending = false;
-  serve(() => view({ marks: [mark('11', 'DEMOMARK', true, { uspto: { serial: '90000001', status: 'Not checked again', detail: null, note: null, pending } }), mark('12', 'OTHERMARK', false)] }),
+  serve(() => view({ marks: [mark('11', 'DEMOMARK', true, { uspto: { serial: '90000001', status: 'Not checked again', detail: null, note: null, pending, owner: null, goods: null } }), mark('12', 'OTHERMARK', false)] }),
     (_url, init) => {
       if (init?.method !== 'POST') return undefined;
       pending = true;

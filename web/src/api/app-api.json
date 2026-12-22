@@ -8479,6 +8479,15 @@
           },
           "pending" : {
             "type" : "boolean"
+          },
+          "owner" : {
+            "type" : [ "string", "null" ]
+          },
+          "goods" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },

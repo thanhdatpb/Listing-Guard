@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.trademark.tsdr;
 
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.CallResult;
+import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Details;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrStatusStore.Latest;
 import java.time.Clock;
 import java.time.Duration;
@@ -42,8 +43,13 @@ public class TsdrRecheck {
      * @param lastResult    how the last call ended, or null when there was none
      * @param lastCheckedAt when that was
      * @param pending       a request is waiting or being answered
+     * @param details       what that last status came with; only to be shown to a person who sees the finding
      */
-    public record Known(Latest ok, CallResult lastResult, Instant lastCheckedAt, boolean pending) {
+    public record Known(Latest ok, CallResult lastResult, Instant lastCheckedAt, boolean pending, Details details) {
+
+        public Known(Latest ok, CallResult lastResult, Instant lastCheckedAt, boolean pending) {
+            this(ok, lastResult, lastCheckedAt, pending, Details.NONE);
+        }
     }
 
     private static final Pattern SERIAL = Pattern.compile("[0-9]{8}");

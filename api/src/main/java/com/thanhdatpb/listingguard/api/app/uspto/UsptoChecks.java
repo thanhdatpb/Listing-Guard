@@ -18,6 +18,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
@@ -27,6 +29,11 @@ import org.springframework.stereotype.Component;
 @Component
 @TsdrRecheckEnabled
 public class UsptoChecks {
+
+    /** A line of the stored goods that names its class ({@code TsdrStatusStore.Details}). */
+    private static final Pattern CLASSED = Pattern.compile("([0-9]{1,3}|[A-Z]): (.+)");
+    /** How much of the goods a page carries: it can name one filing beside many findings, and stays under 150 KB. */
+    static final int MAX_GOODS_CHARS = 1000;
 
     private final TsdrRecheck recheck;
     private final ConsoleMessages messages;
@@ -58,7 +65,20 @@ public class UsptoChecks {
 
     private Check check(String serial, Known known) {
         return new Check(serial, status(known.ok(), known.lastResult()), known.ok() == null ? null : detail(known.ok()), note(known, known.lastResult()),
-                known.pending());
+                known.pending(), known.details().ownerName(), goods(known.details().goodsServices()));
+    }
+
+    /** One line for each class: "Nhóm 25: ..."; the text stays in the words of the USPTO. */
+    private List<String> goods(String stored) {
+        if (stored == null) {
+            return null;
+        }
+        String text = stored.codePointCount(0, stored.length()) <= MAX_GOODS_CHARS ? stored
+                : stored.substring(0, stored.offsetByCodePoints(0, MAX_GOODS_CHARS - 1)).stripTrailing() + "…";
+        return text.lines().map(line -> {
+            Matcher classed = CLASSED.matcher(line);
+            return classed.matches() ? messages.get("app.uspto.class", classed.group(1), classed.group(2)) : line;
+        }).toList();
     }
 
     private String status(Latest answer, CallResult last) {
