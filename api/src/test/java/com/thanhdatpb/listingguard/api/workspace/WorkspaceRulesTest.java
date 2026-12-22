@@ -251,8 +251,11 @@ class WorkspaceRulesTest {
         String requests = Files.readString(Path.of("src/main/resources/db/migration/V110__workspace_tsdr_request.sql"), StandardCharsets.UTF_8);
         assertThat(requests).doesNotContain("DROP ").containsOnlyOnce("ALTER TABLE").contains("ALTER TABLE tsdr_status_run ADD COLUMN requested")
                 .doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V112 (ADR-118) creates the gallery of logos, which belongs to no client, and the vectors of the pictures (workspace_*, with client_id); it changes no table
+        String logos = Files.readString(Path.of("src/main/resources/db/migration/V112__logo_gallery.sql"), StandardCharsets.UTF_8);
+        assertThat(logos).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
-                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects + "\n" + requests;
+                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects + "\n" + requests + "\n" + logos;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

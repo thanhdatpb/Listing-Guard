@@ -186,7 +186,7 @@ public class PictureLooks {
         if (look == null || !look.done()) {
             return Answering.NOT_SEEN;
         }
-        boolean logo = code.startsWith(LogoGallery.CODE);
+        boolean logo = code.startsWith(LogoGallery.CODE_PREFIX);
         if (logo) {
             if (logos(look).stream().noneMatch(one -> one.code().equals(code))) {
                 return Answering.NOT_SEEN;
