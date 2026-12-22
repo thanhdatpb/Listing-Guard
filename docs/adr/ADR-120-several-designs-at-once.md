@@ -38,7 +38,20 @@ No migration, no new setting, and nothing on `/api/v1`. It is part of the design
 
 ## Measurements
 
-MEASUREMENTS
+On the development machine, 2026-12-22, with the object check, the gallery of logos and the takedowns on.
+
+| What | Measured | Budget |
+| --- | --- | --- |
+| Statements of the list, 200 checks | 7 | 15 |
+| Bytes of the list, 200 checks whose names have the full 120 characters | 127,118 | 150,000 |
+| Statements of one check, at most | 9 | 15 |
+| Statements of sending one design | 13 | 15 |
+| JavaScript of the shell and Listing, gzip | 116,854 | 120,000 |
+| JavaScript of a result page, gzip | 15,497 | 60,000 |
+
+The statements and bytes are asserted in `DesignCheckBatchIntegrationTest`. The browser tests of the design check run at 1440 and 390 px, in Vietnamese and English,
+light and dark: no serious finding of axe and no horizontal overflow. They use answers written by hand; `web/e2e/baseline.spec.ts`, which measures against a running
+server, was not run for this change.
 
 ## Open questions
 
