@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Several designs at once (ADR-120, proposed)
+
+- `feature/design-check-batch`: "Kiểm thiết kế" takes up to twenty pictures, sent one after another by the browser, each with its own name, progress and reason; the list counts and filters by level and "Chưa kiểm xong"; a result has "Trước" and "Tiếp". No migration and no new flag (part of the design check, off). The name of a file no longer leaves the browser.
+
 ## Designs that were taken down (ADR-119, proposed)
 
 - `feature/taken-down-designs`: a lead records "Đã bị gỡ" on a listing or a design check (`workspace_takedown`, append-only, V113), each kept picture gets a hash of 64 bits (`PictureHash`), and the same picture of the client is "Cần sửa ngay" and blocks the export, one that looks like it is "Nên xem". Off by default (`LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED`). The distance 8 was chosen on 200 drawn designs; real designs are unknown. [Guide](../taken-down-designs.md).
