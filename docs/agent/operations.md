@@ -8,6 +8,8 @@ Policy corpus (see README "Policy corpus and retrieval"):
 # optional: needs a provider, default is `none` and then both jobs fail at once (ADR-012).
 # EMBEDDING_PROVIDER=api + LISTING_GUARD_EMBEDDING_API_KEY in .env (Google Gemini), or EMBEDDING_PROVIDER=ollama
 docker compose --profile tools run --rm --build hf-convert --input=hf --output=<name>.jsonl [--min-year=2015] [--strict]   # catalogs/raw/hf/ (Hugging Face Parquet, ADR-030) -> catalogs/raw/<name>.jsonl + report + manifest entry (no database; no network unless HF_CONVERT_ALLOW_NETWORK=true)
+docker compose --profile tools run --rm --build hf-convert --input=hf --logo-candidates=owners.txt --output=<name>.csv   # live marks with a drawing of the owners in catalogs/raw/owners.txt (ADR-118)
+docker compose --profile tools run --rm logo-gallery [--dry-run|--live [--max=<n>]|--remove=<serial>|--clear]           # catalogs/raw/logos/ -> logo_gallery; needs the AI sidecar (docs/logo-gallery.md)
 docker compose run --rm uspto-convert --input-dir=uspto --output=<name>.jsonl [--strict]   # catalogs/raw/uspto/*.xml (or --input=uspto/<file.xml> once per file) -> latest record per serial number, filtered -> catalogs/raw/<name>.jsonl + report (profile `uspto-convert`; no network, no model)
 docker compose run --rm trademark-import --catalog=<label>           # catalogs/ -> trademark_entry (profile `trademark-import`; no network, no model)
 docker compose run --rm ingest                                       # policies/ -> pgvector (profile `ingest`)
