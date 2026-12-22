@@ -1,7 +1,7 @@
-"""The objects looked for in a picture (ADR-112): the pinned list, the parts of the picture that are scored and the best
-score of each object. No heavy library here: the model is behind ``app.engines.Looker``.
+"""The objects and characters looked for in a picture (ADR-112, ADR-117): the pinned list, the parts of the picture that are
+scored and the best score of each object. No heavy library here: the model is behind ``app.engines.Looker``.
 
-The sidecar only measures. The threshold, the questions and what a person sees are the Java application's.
+The sidecar only measures. The thresholds, the questions and what a person sees are the Java application's.
 """
 
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-LIST_VERSION = "design-objects-2026-12"
+LIST_VERSION = "design-objects-2026-12b"
 
 # the whole picture, then 2x2 and 3x3 parts of it that overlap, so that an object small in a design fills a part
 GRIDS = (1, 2, 3)
@@ -20,7 +20,7 @@ OVERLAP = 0.25
 class DesignObject:
     code: str
     phrases: tuple[str, ...]
-    threshold: float
+    character: bool = False
 
 
 def load_list(path: Path) -> list[DesignObject]:
@@ -28,7 +28,10 @@ def load_list(path: Path) -> list[DesignObject]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if data.get("version") != LIST_VERSION:
         raise ValueError("The list of design objects is not the pinned version")
-    listed = [DesignObject(o["code"], tuple(o["phrases"]), float(o["threshold"])) for o in data["objects"]]
+    listed = [DesignObject(o["code"], tuple(o["phrases"])) for o in data["objects"]]
+    characters = data["characters"]
+    listed += [DesignObject(c["code"], tuple(phrase.replace("{name}", c["name"]) for phrase in characters["phrases"]), True)
+               for c in characters["list"]]
     if not listed or len({o.code for o in listed}) != len(listed) or any(not o.phrases for o in listed):
         raise ValueError("The list of design objects is not complete")
     return listed

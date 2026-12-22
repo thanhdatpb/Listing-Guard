@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class SidecarPictureLookerTest {
 
-    private static final String LIST = "\"model\":\"fake@1\",\"list\":\"design-objects-2026-12\"";
+    private static final String LIST = "\"model\":\"fake@1\",\"list\":\"design-objects-2026-12b\"";
     private static final String GOOD = "{" + LIST + ",\"objects\":[{\"code\":\"smartphone\",\"score\":0.42,\"box\":[1,2,30,12]}]}";
 
     private final List<String> requests = new ArrayList<>();

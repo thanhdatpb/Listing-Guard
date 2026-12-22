@@ -1,0 +1,197 @@
+# The objects and characters looked for in a design picture (ADR-112, ADR-117). A published list is not edited: a change is a new version.
+# The Java application holds a copy of this file (image-checker/src/main/resources/design-objects/); a test compares the two byte for byte.
+#
+# phrases    English label phrases; the sidecar turns them into text vectors when its image is built.
+# questions  kind "mark": a brand logo or brand word, "yes" asks for a fix first. kind "feature": another recognisable trait, "yes" asks for a look.
+# The score from which something is reported is not part of the list: the operator sets it (picture thresholds, ADR-117).
+# An answer of a person stays valid under a new list while the questions of its object are word for word the same.
+version: design-objects-2026-12b
+objects:
+  - code: smartphone
+    name: { vi: "điện thoại", en: "phone" }
+    phrases: [a photo of a smartphone, a drawing of a smartphone, a person holding a smartphone]
+    questions:
+      - { code: apple_logo, kind: mark, vi: "Có logo quả táo của Apple không?", en: "Is there an Apple logo?" }
+      - { code: camera_cluster, kind: feature, vi: "Cụm camera có giống iPhone không?", en: "Does the camera cluster look like an iPhone's?" }
+      - { code: notch_island, kind: feature, vi: "Có tai thỏ (notch) hoặc Dynamic Island không?", en: "Is there a notch or a Dynamic Island?" }
+      - { code: ios_screen, kind: feature, vi: "Màn hình có giống giao diện iOS không?", en: "Does the screen look like iOS?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ iPhone hoặc Apple không?", en: "Is the word iPhone or Apple there?" }
+    fix:
+      vi: "Vẽ lại thành một chiếc điện thoại chung chung: bỏ logo và chữ, đổi cụm camera, viền màn hình và các biểu tượng."
+      en: "Redraw it as a generic phone: no logo or brand word, and a different camera cluster, screen outline and icons."
+
+  - code: game_controller
+    name: { vi: "tay cầm chơi game", en: "game controller" }
+    phrases: [a photo of a game controller, a drawing of a video game controller, a gamepad]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo của hãng máy chơi game không?", en: "Is there a logo of a console maker?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ PlayStation, Xbox, Nintendo hoặc Switch không?", en: "Is the word PlayStation, Xbox, Nintendo or Switch there?" }
+      - { code: button_symbols, kind: feature, vi: "Ký hiệu nút bấm có giống của một hãng cụ thể không?", en: "Do the button symbols look like one maker's?" }
+      - { code: body_shape, kind: feature, vi: "Hình dáng có giống tay cầm của một hãng cụ thể không?", en: "Does the shape look like one maker's controller?" }
+    fix:
+      vi: "Vẽ lại thành một tay cầm chung chung: bỏ logo và chữ, đổi hình dáng và ký hiệu nút."
+      en: "Redraw it as a generic controller: no logo or brand word, and a different shape and button symbols."
+
+  - code: sneaker
+    name: { vi: "giày thể thao", en: "sneaker" }
+    phrases: [a photo of a sneaker, a drawing of a sneaker, a pair of sports shoes]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo hoặc vạch trang trí đặc trưng của một hãng giày không?", en: "Is there a shoe brand's logo or signature stripes?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên dòng giày không?", en: "Is a brand or model name written?" }
+      - { code: silhouette, kind: feature, vi: "Kiểu dáng hoặc đế có giống một mẫu giày cụ thể không?", en: "Does the silhouette or sole look like one particular model?" }
+    fix:
+      vi: "Vẽ lại thành một đôi giày chung chung: bỏ logo, vạch và chữ, đổi đường may và đế."
+      en: "Redraw it as a generic shoe: no logo, stripes or words, and different seams and sole."
+
+  - code: headphones
+    name: { vi: "tai nghe", en: "headphones" }
+    phrases: [a photo of headphones, a drawing of headphones, a person wearing headphones]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo của hãng tai nghe không?", en: "Is there a headphone maker's logo?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
+      - { code: distinct_shape, kind: feature, vi: "Hình dáng có giống một mẫu tai nghe cụ thể không (ví dụ AirPods)?", en: "Does it look like one particular model (for example AirPods)?" }
+    fix:
+      vi: "Vẽ lại thành một tai nghe chung chung: bỏ logo và chữ, đổi hình dáng chụp tai và gọng."
+      en: "Redraw them as generic headphones: no logo or brand word, and a different cup and band shape."
+
+  - code: laptop
+    name: { vi: "máy tính xách tay", en: "laptop" }
+    phrases: [a photo of a laptop computer, a drawing of a laptop computer, a person using a laptop]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo quả táo hoặc logo hãng máy tính không?", en: "Is there an Apple logo or another computer maker's logo?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
+      - { code: screen_look, kind: feature, vi: "Màn hình hoặc kiểu máy có giống một hãng cụ thể không (tai thỏ, giao diện macOS)?", en: "Does the screen or body look like one maker's (notch, macOS screen)?" }
+    fix:
+      vi: "Vẽ lại thành một máy tính chung chung: bỏ logo và chữ, đổi giao diện màn hình."
+      en: "Redraw it as a generic laptop: no logo or brand word, and a different screen."
+
+  - code: wrist_watch
+    name: { vi: "đồng hồ đeo tay", en: "wrist watch" }
+    phrases: [a photo of a wrist watch, a drawing of a wrist watch, a smartwatch on a wrist]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo của hãng đồng hồ không?", en: "Is there a watch maker's logo?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
+      - { code: distinct_design, kind: feature, vi: "Mặt số, viền hoặc dây có giống một mẫu cụ thể không?", en: "Does the dial, bezel or strap look like one particular model?" }
+    fix:
+      vi: "Vẽ lại thành một chiếc đồng hồ chung chung: bỏ logo và chữ, đổi mặt số, viền và dây."
+      en: "Redraw it as a generic watch: no logo or brand word, and a different dial, bezel and strap."
+
+  - code: camera
+    name: { vi: "máy ảnh", en: "camera" }
+    phrases: [a photo of a camera, a drawing of a photo camera, a person holding a camera]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo của hãng máy ảnh không (kể cả chấm tròn đỏ kiểu Leica)?", en: "Is there a camera maker's logo (a red dot like Leica's included)?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
+      - { code: distinct_body, kind: feature, vi: "Thân máy có giống một mẫu cụ thể không (ví dụ GoPro, máy chụp lấy liền)?", en: "Does the body look like one particular model (for example GoPro, an instant camera)?" }
+    fix:
+      vi: "Vẽ lại thành một máy ảnh chung chung: bỏ logo và chữ, đổi thân máy và ống kính."
+      en: "Redraw it as a generic camera: no logo or brand word, and a different body and lens."
+
+  - code: car
+    name: { vi: "ô tô", en: "car" }
+    phrases: [a photo of a car, a drawing of a car, an illustration of an automobile]
+    questions:
+      - { code: badge, kind: mark, vi: "Có logo hãng xe không?", en: "Is there a car maker's badge?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu xe không?", en: "Is a make or model name written?" }
+      - { code: distinct_body, kind: feature, vi: "Lưới tản nhiệt, đèn hoặc dáng xe có giống một mẫu cụ thể không?", en: "Does the grille, the lamps or the body look like one particular model?" }
+    fix:
+      vi: "Vẽ lại thành một chiếc xe chung chung: bỏ logo và chữ, đổi lưới tản nhiệt, đèn và dáng thân xe."
+      en: "Redraw it as a generic car: no badge or model name, and a different grille, lamps and body."
+
+  - code: motorcycle
+    name: { vi: "xe máy", en: "motorcycle" }
+    phrases: [a photo of a motorcycle, a drawing of a motorcycle, a person riding a motorbike]
+    questions:
+      - { code: badge, kind: mark, vi: "Có logo hãng xe không?", en: "Is there a motorcycle maker's badge?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu xe không?", en: "Is a make or model name written?" }
+      - { code: distinct_body, kind: feature, vi: "Bình xăng, động cơ hoặc dáng xe có giống một mẫu cụ thể không?", en: "Does the tank, the engine or the body look like one particular model?" }
+    fix:
+      vi: "Vẽ lại thành một chiếc xe chung chung: bỏ logo và chữ, đổi bình xăng, động cơ và dáng xe."
+      en: "Redraw it as a generic motorcycle: no badge or model name, and a different tank, engine and body."
+
+  - code: tractor
+    name: { vi: "máy kéo", en: "tractor" }
+    phrases: [a photo of a farm tractor, a drawing of a tractor, an illustration of a tractor]
+    questions:
+      - { code: badge, kind: mark, vi: "Có logo hãng máy kéo không (ví dụ con hươu John Deere)?", en: "Is there a tractor maker's logo (for example the John Deere deer)?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a make or model name written?" }
+      - { code: brand_colors, kind: feature, vi: "Phối màu hoặc dáng máy có giống một hãng cụ thể không (ví dụ xanh lá và vàng)?", en: "Do the colours or the shape look like one maker's (for example green and yellow)?" }
+    fix:
+      vi: "Vẽ lại thành một máy kéo chung chung: bỏ logo và chữ, đổi phối màu và dáng máy."
+      en: "Redraw it as a generic tractor: no logo or brand word, and different colours and shape."
+
+  - code: toy_brick
+    name: { vi: "gạch đồ chơi lắp ráp", en: "toy building brick" }
+    phrases: [a photo of toy building bricks, a drawing of a plastic toy brick, a toy block minifigure]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo LEGO không?", en: "Is there a LEGO logo?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ LEGO hoặc tên hãng đồ chơi không?", en: "Is the word LEGO or a toy maker's name there?" }
+      - { code: minifigure, kind: feature, vi: "Có hình nhân vật tí hon kiểu LEGO không?", en: "Is there a LEGO-style minifigure?" }
+      - { code: stud_brick, kind: feature, vi: "Viên gạch có núm tròn giống gạch LEGO không?", en: "Do the bricks have round studs like LEGO's?" }
+    fix:
+      vi: "Bỏ logo, chữ và nhân vật tí hon; đổi hình viên gạch để không giống một hãng cụ thể."
+      en: "Remove the logo, brand word and minifigures; change the brick so that it does not look like one maker's."
+
+  - code: teddy_bear
+    name: { vi: "gấu bông", en: "teddy bear" }
+    phrases: [a photo of a teddy bear, a drawing of a teddy bear, a plush toy bear]
+    questions:
+      - { code: brand_tag, kind: mark, vi: "Có logo, nhãn hoặc khuy tai của hãng đồ chơi không?", en: "Is there a toy maker's logo, tag or ear button?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên nhân vật không?", en: "Is a brand or character name written?" }
+      - { code: known_character, kind: feature, vi: "Có giống một nhân vật gấu nổi tiếng không?", en: "Does it look like a well-known bear character?" }
+    fix:
+      vi: "Vẽ lại thành một chú gấu của riêng bạn: bỏ logo, nhãn và chữ, đổi trang phục, màu và khuôn mặt."
+      en: "Redraw it as your own bear: no logo, tag or name, and different clothes, colours and face."
+
+  - code: guitar
+    name: { vi: "đàn guitar", en: "guitar" }
+    phrases: [a photo of a guitar, a drawing of a guitar, a person playing a guitar]
+    questions:
+      - { code: logo, kind: mark, vi: "Có logo hãng đàn trên đầu cần không?", en: "Is there a guitar maker's logo on the headstock?" }
+      - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu đàn không?", en: "Is a brand or model name written?" }
+      - { code: distinct_shape, kind: feature, vi: "Thân đàn hoặc đầu cần có giống một mẫu cụ thể không?", en: "Does the body or the headstock look like one particular model?" }
+    fix:
+      vi: "Vẽ lại thành một cây đàn chung chung: bỏ logo và chữ, đổi dáng thân đàn và đầu cần."
+      en: "Redraw it as a generic guitar: no logo or brand word, and a different body and headstock."
+
+# Characters often printed on made-to-order products: 30 names the scanner's characters.v1.json calls distinctive. Which ones to take is a judgement, no
+# sales or takedown data is behind it. Every one has the same phrases, the same one question and the same advice, with its own name.
+characters:
+  # the best ones by score of one picture
+  show_at_most: 3
+  phrases: ["a drawing of {name}", "a cartoon picture of {name}", "the character {name}"]
+  question: { code: is_character, kind: mark, vi: "Nhân vật trong hình có phải {name} không?", en: "Is the character in the picture {name}?" }
+  fix:
+    vi: "Bỏ nhân vật này khỏi thiết kế và dùng một nhân vật do bạn tự nghĩ ra. Đổi màu hoặc vẽ lại kiểu khác thì vẫn là nhân vật đó."
+    en: "Take this character out of the design and use one of your own. A new colour or drawing style leaves it the same character."
+  list:
+    - { code: mickey_mouse, name: "Mickey Mouse" }
+    - { code: minnie_mouse, name: "Minnie Mouse" }
+    - { code: donald_duck, name: "Donald Duck" }
+    - { code: winnie_the_pooh, name: "Winnie the Pooh" }
+    - { code: tigger, name: "Tigger" }
+    - { code: eeyore, name: "Eeyore" }
+    - { code: spider_man, name: "Spider-Man" }
+    - { code: iron_man, name: "Iron Man" }
+    - { code: captain_america, name: "Captain America" }
+    - { code: deadpool, name: "Deadpool" }
+    - { code: darth_vader, name: "Darth Vader" }
+    - { code: yoda, name: "Yoda" }
+    - { code: grogu, name: "Grogu" }
+    - { code: stormtrooper, name: "Stormtrooper" }
+    - { code: pikachu, name: "Pikachu" }
+    - { code: charizard, name: "Charizard" }
+    - { code: hello_kitty, name: "Hello Kitty" }
+    - { code: kuromi, name: "Kuromi" }
+    - { code: my_melody, name: "My Melody" }
+    - { code: spongebob, name: "SpongeBob" }
+    - { code: patrick_star, name: "Patrick Star" }
+    - { code: sonic_the_hedgehog, name: "Sonic the Hedgehog" }
+    - { code: super_mario, name: "Super Mario" }
+    - { code: bugs_bunny, name: "Bugs Bunny" }
+    - { code: tweety, name: "Tweety" }
+    - { code: scooby_doo, name: "Scooby-Doo" }
+    - { code: wonder_woman, name: "Wonder Woman" }
+    - { code: homer_simpson, name: "Homer Simpson" }
+    - { code: ninja_turtles, name: "Ninja Turtles" }
+    - { code: naruto, name: "Naruto" }

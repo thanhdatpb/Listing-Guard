@@ -1,8 +1,8 @@
 # AI sidecar
 
 A small, stateless Python service that does three computations for Listing Guard ([ADR-081](../docs/adr/ADR-081-split-pane-workbench-and-hybrid-ai-sidecar.md) §1):
-reading the text of a picture, turning texts into vectors, and scoring a picture against a short list of objects
-([ADR-112](../docs/adr/ADR-112-listed-objects-drawn-in-a-picture.md)). It has no database, knows nothing about clients, and has **no authentication**:
+reading the text of a picture, turning texts into vectors, and scoring a picture against a short list of objects and characters
+([ADR-112](../docs/adr/ADR-112-listed-objects-drawn-in-a-picture.md), [ADR-117](../docs/adr/ADR-117-picture-list-with-characters-and-operator-thresholds.md)). It has no database, knows nothing about clients, and has **no authentication**:
 it is reachable on the Compose network only. All business decisions stay in the Java application.
 
 | Route | In | Out |
@@ -43,15 +43,16 @@ The recognition model is the English one: Vietnamese diacritics are not read rel
 
 ## The object search
 
-[design-objects-2026-12.yaml](design-objects-2026-12.yaml) lists the objects and the phrases they are searched with. The build turns the phrases into
+[design-objects-2026-12b.yaml](design-objects-2026-12b.yaml) lists the objects and characters and the phrases they are searched with. The build turns the phrases into
 vectors (`build_labels.py`) and keeps only the image part of the model. The application holds a byte-for-byte copy of the file in `image-checker`;
 change both together and give a changed list a new version.
 
-**The thresholds are unverified.** Measure them on at least 100 real designs of your own before trusting them:
+**The thresholds are unverified.** They are not in the list: the application compares the scores with a file of the operator
+([how](../docs/design-check.md#objects-and-characters-drawn-in-the-picture)). Measure them on at least 100 real designs of your own before trusting them:
 
 ```bash
 docker compose --profile ai run --rm --no-deps -v /path/to/designs:/designs:ro ai-sidecar \
-    python measure_objects.py /designs /designs/labels.csv
+    python measure_objects.py /designs /designs/labels.csv --thresholds /designs/picture-thresholds.yaml    # the file is optional
 ```
 
 `labels.csv` has the header `file,objects`; `objects` are codes of the list separated by `;`, empty for a design that shows none of them. The tool

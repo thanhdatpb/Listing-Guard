@@ -1,10 +1,11 @@
-"""Measures the object search (ADR-112) on designs of your own, on this machine only.
+"""Measures the search for objects and characters (ADR-112, ADR-117) on designs of your own, on this machine only.
 
     docker compose --profile ai run --rm --no-deps -v /path/to/designs:/designs:ro ai-sidecar \\
-        python measure_objects.py /designs /designs/labels.csv
+        python measure_objects.py /designs /designs/labels.csv [--thresholds /designs/thresholds.yaml]
 
 ``labels.csv`` has the header ``file,objects``: one line per picture, ``file`` relative to the folder and ``objects`` the
-codes that are drawn in it, separated by ``;``; empty for a design that shows none of the list. Only totals per object are
+codes that are drawn in it, separated by ``;``; empty for a design that shows none of the list. ``--thresholds`` is the
+operator file the application reads (docs/design-check.md); without it every threshold is 0.10. Only totals per object are
 printed: never a file name, a path or anything of a picture, and nothing is copied or written.
 """
 
@@ -16,14 +17,29 @@ import sys
 import time
 from pathlib import Path
 
+import yaml
+
 from app import limits, models, objects
 
 LIST_PATH = Path(__file__).resolve().parent / f"{objects.LIST_VERSION}.yaml"
 
+# where the application starts too (PictureThresholds.java): not measured on real designs
+STARTING_THRESHOLD = 0.10
+
+
+def read_thresholds(path: Path | None, codes: list[str]) -> dict[str, float]:
+    """The threshold of every code: the operator file's ``objects`` part, its ``default`` for the codes it does not name."""
+    given = {} if path is None else (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("objects") or {}
+    if set(given) - set(codes) - {"default"} or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v < 1 for v in given.values()):
+        raise SystemExit("thresholds: an object that is not in the list, or a value that is not between 0 and 1")
+    return {code: float(given.get(code, given.get("default", STARTING_THRESHOLD))) for code in codes}
+
 
 class Totals:
-    def __init__(self, listed):
+    def __init__(self, listed, thresholds: dict[str, float]):
         self.listed = listed
+        self.thresholds = thresholds
         self.found = {one.code: 0 for one in listed}
         self.missed = {one.code: 0 for one in listed}
         self.false_flags = {one.code: 0 for one in listed}
@@ -34,11 +50,10 @@ class Totals:
         self.times: list[float] = []
 
     def add(self, expected: set[str], scored: list[dict], milliseconds: float) -> None:
-        thresholds = {one.code: one.threshold for one in self.listed}
-        flagged = {one["code"] for one in scored if one["score"] >= thresholds[one["code"]]}
+        flagged = {one["code"] for one in scored if one["score"] >= self.thresholds[one["code"]]}
         self.pictures += 1
         self.times.append(milliseconds)
-        for code in thresholds:
+        for code in self.thresholds:
             if code in expected:
                 (self.found if code in flagged else self.missed)[code] += 1
             elif code in flagged:
@@ -75,8 +90,8 @@ def read_labels(path: Path, codes: set[str]) -> list[tuple[str, set[str]]]:
     return labels
 
 
-def measure(folder: Path, labels: list[tuple[str, set[str]]], listed, looker, decode) -> Totals:
-    totals = Totals(listed)
+def measure(folder: Path, labels: list[tuple[str, set[str]]], listed, thresholds: dict[str, float], looker, decode) -> Totals:
+    totals = Totals(listed, thresholds)
     root = folder.resolve()
     for name, expected in labels:
         try:
@@ -97,10 +112,14 @@ def report(totals: Totals, out=None) -> None:
     out = out or sys.stdout
     print(f"list {objects.LIST_VERSION}; model {models.LOOK.id}", file=out)
     print(f"pictures measured {totals.pictures}, unreadable or over the limits {totals.unreadable}", file=out)
-    print(f"{'object':<18}{'threshold':>10}{'found':>8}{'missed':>8}{'false flags':>13}", file=out)
+    print(f"{'object':<20}{'threshold':>10}{'found':>8}{'missed':>8}{'false flags':>13}", file=out)
     for one in totals.listed:
-        print(f"{one.code:<18}{one.threshold:>10.2f}{totals.found[one.code]:>8}{totals.missed[one.code]:>8}"
+        print(f"{one.code:<20}{totals.thresholds[one.code]:>10.2f}{totals.found[one.code]:>8}{totals.missed[one.code]:>8}"
               f"{totals.false_flags[one.code]:>13}", file=out)
+    for kind, of_kind in (("objects", False), ("characters", True)):
+        codes = [one.code for one in totals.listed if one.character == of_kind]
+        print(f"{kind}: found {sum(totals.found[c] for c in codes)}, missed {sum(totals.missed[c] for c in codes)}, "
+              f"false flags {sum(totals.false_flags[c] for c in codes)}", file=out)
     share = "no clean design labelled" if totals.clean == 0 else (
         f"{totals.clean_flagged} of {totals.clean} ({100 * totals.clean_flagged / totals.clean:.1f}%)")
     print(f"clean designs with any flag: {share}", file=out)
@@ -115,6 +134,7 @@ def main(arguments: list[str]) -> None:
     parser = argparse.ArgumentParser(description="Totals of the object search on designs of your own.")
     parser.add_argument("folder", type=Path)
     parser.add_argument("labels", type=Path)
+    parser.add_argument("--thresholds", type=Path)
     given = parser.parse_args(arguments)
     try:
         from app.engines import SiglipLooker
@@ -122,11 +142,12 @@ def main(arguments: list[str]) -> None:
 
         listed = objects.load_list(LIST_PATH)
         labels = read_labels(given.labels, {one.code for one in listed})
+        thresholds = read_thresholds(given.thresholds, [one.code for one in listed])
         root = Path(os.environ.get("AI_SIDECAR_MODEL_ROOT", "/models"))
         looker = SiglipLooker(root / models.LOOK.directory, [one.code for one in listed],
                               max(1, int(os.environ.get("AI_SIDECAR_THREADS", "2"))))
         looker.load()
-        report(measure(given.folder, labels, listed, looker, decode_image))
+        report(measure(given.folder, labels, listed, thresholds, looker, decode_image))
     except Exception as e:  # no traceback: it could name a file
         raise SystemExit(f"measuring stopped: {type(e).__name__}") from None
 

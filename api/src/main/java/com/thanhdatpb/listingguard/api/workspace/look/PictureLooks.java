@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.look.LookReading;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
+import com.thanhdatpb.listingguard.image.look.PictureThresholds;
 import com.thanhdatpb.listingguard.image.sidecar.SidecarState;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -71,6 +72,9 @@ public class PictureLooks {
             + ") waiting ORDER BY created_at, id LIMIT 1";
 
     private final DesignObjects objects = DesignObjects.load();
+    /** The answers that count, as an array of PostgreSQL: a new list keeps those whose questions did not change (ADR-117). */
+    private final String validAnswers = "{" + String.join(",", objects.validAnswers()) + "}";
+    private final PictureThresholds thresholds;
     private final AssetStore store;
     private final PictureLooker looker;
     private final boolean configured;
@@ -81,7 +85,8 @@ public class PictureLooks {
     /** The pictures a ready sidecar failed on, and how often; used only by the thread that holds {@link #one}. */
     private final Map<UUID, Integer> failures = new HashMap<>();
 
-    PictureLooks(AssetStore store, PictureLooker looker, boolean configured, JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+    PictureLooks(PictureThresholds thresholds, AssetStore store, PictureLooker looker, boolean configured, JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+        this.thresholds = thresholds;
         this.store = store;
         this.looker = looker;
         this.configured = configured;
@@ -93,6 +98,11 @@ public class PictureLooks {
     /** The published list this application serves. */
     public DesignObjects objects() {
         return objects;
+    }
+
+    /** What is reported of a look: every kept score against the threshold of today, so that a new threshold needs no new look (ADR-117). */
+    public List<DesignObjects.Detected> detected(Look look) {
+        return objects.detected(look.found(), thresholds);
     }
 
     /** Whether a picture not looked at yet will be: a sidecar is configured. */
@@ -110,11 +120,11 @@ public class PictureLooks {
                 + placeholders(pictureIds.size()) + ")", rs -> {
             UUID id = rs.getObject("picture_id", UUID.class);
             looks.put(id, new Look(id, rs.getString("status"), read(rs.getString("objects"), FOUND)));
-        }, args(clientId, pictureIds));
+        }, args(clientId, objects.version(), pictureIds));
         return looks;
     }
 
-    /** The latest answers about each object of these pictures, given for the bytes and the list they are looked at with now. One statement. */
+    /** The latest answers about each object of these pictures, given for the bytes and to the questions they have now, under whichever list. One statement. */
     public Map<UUID, Map<String, Answered>> answers(UUID clientId, Collection<UUID> pictureIds) {
         Map<UUID, Map<String, Answered>> answers = new HashMap<>();
         if (pictureIds.isEmpty()) {
@@ -122,12 +132,12 @@ public class PictureLooks {
         }
         jdbc.query("SELECT DISTINCT ON (a.picture_id, a.code) a.picture_id, a.code, a.answers::text AS answers, a.answered_by, a.answered_at "
                 + "FROM workspace_picture_answer a JOIN workspace_picture_look k ON k.client_id = a.client_id AND k.picture_id = a.picture_id "
-                + "AND k.sha256 = a.sha256 AND k.list_version = a.list_version WHERE a.client_id = ? AND a.list_version = ? AND a.picture_id IN ("
+                + "AND k.sha256 = a.sha256 WHERE a.client_id = ? AND a.list_version || '/' || a.code = ANY (?::text[]) AND a.picture_id IN ("
                 + placeholders(pictureIds.size()) + ") ORDER BY a.picture_id, a.code, a.answered_at DESC, a.id", rs -> {
             answers.computeIfAbsent(rs.getObject("picture_id", UUID.class), id -> new HashMap<>()).put(rs.getString("code"),
                     new Answered(rs.getString("code"), read(rs.getString("answers"), ANSWERS), rs.getObject("answered_by", UUID.class),
                             rs.getTimestamp("answered_at").toInstant()));
-        }, args(clientId, pictureIds));
+        }, args(clientId, validAnswers, pictureIds));
         return answers;
     }
 
@@ -135,7 +145,7 @@ public class PictureLooks {
     public Answering answer(UUID clientId, UUID pictureId, String code, Map<String, Boolean> answers, UUID accountId) {
         Look look = looks(clientId, List.of(pictureId)).get(pictureId);
         Optional<DesignObjects.DesignObject> object = look == null || !look.done() ? Optional.empty()
-                : objects.detected(look.found()).stream().map(DesignObjects.Detected::object).filter(o -> o.code().equals(code)).findFirst();
+                : detected(look).stream().map(DesignObjects.Detected::object).filter(o -> o.code().equals(code)).findFirst();
         if (object.isEmpty()) {
             return Answering.NOT_SEEN;
         }
@@ -204,11 +214,11 @@ public class PictureLooks {
 
     // ------------------------------------------------------------------ rows
 
-    /** The values of a statement over some pictures of a client: the client, the list, then the ids. */
-    private Object[] args(UUID clientId, Collection<UUID> pictureIds) {
+    /** The values of a statement over some pictures of a client: the client, the list or the answers that count, then the ids. */
+    private static Object[] args(UUID clientId, String which, Collection<UUID> pictureIds) {
         List<Object> args = new ArrayList<>();
         args.add(clientId);
-        args.add(objects.version());
+        args.add(which);
         args.addAll(pictureIds);
         return args.toArray();
     }

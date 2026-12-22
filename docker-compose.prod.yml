@@ -107,6 +107,8 @@ services:
       LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED:-false}
       # ADR-112: listed objects drawn in pictures; off. Needs the asset store above; looking needs the AI sidecar.
       LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED: ${LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED:-false}
+      # the operator's thresholds for what is seen in pictures (ADR-117), for example /operator/picture-thresholds.yaml; empty: the starting values
+      LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:-}
       # ADR-082 §3: near duplicates inside a client. Off by default; the comparison by meaning also needs the AI sidecar.
       LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED: ${LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED:-false}
       LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD: ${LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD:-0.78}
@@ -263,6 +265,8 @@ services:
       start_period: 60s
     volumes:
       - listing_guard_assets:/data/assets
+      # files the operator of this server writes (git-ignored); empty by default
+      - ./operator:/operator:ro
 
   admin:
     image: ghcr.io/thanhdatpb/listing-guard:${LISTING_GUARD_VERSION:?Set LISTING_GUARD_VERSION in .env}
@@ -348,11 +352,14 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       LISTING_GUARD_AI_SIDECAR_BASE_URL: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}
       LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:-false}
+      LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:-}
       LISTING_GUARD_TRADEMARK_CATALOG_VERSION: ${TRADEMARK_CATALOG_VERSION:-}
       LISTING_GUARD_TRADEMARK_ACTIVATION_FOLLOW: ${TRADEMARK_FOLLOW_ACTIVATION:-false}
       LISTING_GUARD_TRADEMARK_RULESET: ${LISTING_GUARD_TRADEMARK_RULESET:-classpath:rulesets/trademark-risk-2026-11b.yaml}
       LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:-false}
       LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12f.yaml}
+    volumes:
+      - ./operator:/operator:ro
 
   # Converts USPTO Trademark Applications Daily XML files (DTD V2.0) in catalogs/raw/ to one jsonl-1 file in the same
   # folder (ADR-009): the latest record of each serial number, filtered. Unverified against real data. Local files only;

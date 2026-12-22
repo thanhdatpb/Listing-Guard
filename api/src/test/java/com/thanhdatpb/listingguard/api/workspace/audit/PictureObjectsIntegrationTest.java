@@ -18,9 +18,11 @@ import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.image.look.LookReading;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
+import com.thanhdatpb.listingguard.image.look.PictureThresholds;
 import java.awt.Color;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -151,6 +153,67 @@ class PictureObjectsIntegrationTest extends VariationsBase {
         nextRequest();
         assertThat(mvc.perform(answers(page + "/objects/smartphone", NONE_OF_THEM).with(signedIn(userOf(designer)))).andReturn().getResponse().getStatus())
                 .as("no token").isEqualTo(403);
+    }
+
+    /** ADR-117: at most the three best characters are asked about, one question each. */
+    @Test
+    void aCharacterIsAskedAboutWithOneQuestion() throws Exception {
+        when(looker.look(any())).thenReturn(new LookReading(LookReading.Status.DONE, "fake@1", List.of(new LookReading.Found("yoda", 0.3, 0, 0, 9, 9),
+                new LookReading.Found("pikachu", 0.5, 0, 0, 9, 9), new LookReading.Found("tigger", 0.2, 0, 0, 9, 9),
+                new LookReading.Found("naruto", 0.4, 0, 0, 9, 9))));
+        World w = world();
+        ConsoleAccount designer = designer(w);
+        String id = check(designer, w, Color.ORANGE);
+        String page = "/app-api/design-checks/" + id;
+        lookUntilDone(id);
+
+        JsonNode seen = data(designer, get(page)).path("objects");
+        assertThat(seen.path("objects").findValuesAsText("code")).containsSubsequence("pikachu", "naruto", "yoda").doesNotContain("tigger");
+        assertThat(seen.path("objects")).hasSize(3);
+        assertThat(seen.path("level").asText()).isEqualTo("WATCH");
+        JsonNode pikachu = seen.path("objects").get(0);
+        assertThat(pikachu.path("headline").asText()).contains("Pikachu").doesNotContain("a Pikachu");
+        assertThat(pikachu.path("questions")).hasSize(1);
+
+        assertThat(data(designer, answers(page + "/objects/tigger", "{\"answers\":{\"is_character\":true}}")).path("outcome").asText()).isEqualTo("REJECTED");
+        for (String code : List.of("pikachu", "naruto", "yoda")) {
+            assertThat(data(designer, answers(page + "/objects/" + code, "{\"answers\":{\"is_character\":false}}")).path("outcome").asText()).isEqualTo("DONE");
+        }
+        assertThat(data(designer, get(page)).path("objects").path("level").asText()).isEqualTo("OK");
+        assertThat(data(designer, answers(page + "/objects/yoda", "{\"answers\":{\"is_character\":true}}")).path("outcome").asText()).isEqualTo("DONE");
+        assertThat(data(designer, get(page)).path("level").asText()).isEqualTo("FIX");
+    }
+
+    /** ADR-117: an answer given under an earlier list counts while its questions are the same; the picture itself is looked at again for the new list. */
+    @Test
+    void anAnswerSurvivesANewListAndAnotherThreshold() throws Exception {
+        when(looker.look(any())).thenReturn(phone());
+        World w = world();
+        ConsoleAccount designer = designer(w);
+        String id = check(designer, w, Color.PINK);
+        String page = "/app-api/design-checks/" + id;
+        lookUntilDone(id);
+        assertThat(data(designer, answers(page + "/objects/smartphone", NONE_OF_THEM)).path("outcome").asText()).isEqualTo("DONE");
+
+        // as if it had been looked at and answered while the first list was served
+        jdbc.update("UPDATE workspace_picture_answer SET list_version = 'design-objects-2026-12' WHERE picture_id = ?", UUID.fromString(id));
+        jdbc.update("UPDATE workspace_picture_look SET list_version = 'design-objects-2026-12' WHERE picture_id = ?", UUID.fromString(id));
+        assertThat(data(designer, get(page)).path("objects").path("status").asText()).as("not looked at with this list yet").isEqualTo("NOT_CHECKED");
+        while (looks.lookNext()) {
+            // works everything that waits
+        }
+        JsonNode after = data(designer, get(page)).path("objects");
+        assertThat(after.path("level").asText()).isEqualTo("OK");
+        assertThat(after.path("objects").get(0).path("answered").asBoolean()).isTrue();
+
+        // a threshold is compared with the kept scores: another one shows other objects without another look
+        PictureLooks.Look look = looks.looks(w.client(), List.of(UUID.fromString(id))).get(UUID.fromString(id));
+        assertThat(looks.objects().detected(look.found(), new PictureThresholds(Map.of(), 0.7, true))).isEmpty();
+        assertThat(looks.objects().detected(look.found(), new PictureThresholds(Map.of("guitar", 0.005), 0.1, true))).hasSize(2);
+
+        // a list this application never published asked other questions
+        jdbc.update("UPDATE workspace_picture_answer SET list_version = 'design-objects-1999-01' WHERE picture_id = ?", UUID.fromString(id));
+        assertThat(data(designer, get(page)).path("objects").path("level").asText()).isEqualTo("WATCH");
     }
 
     @Test

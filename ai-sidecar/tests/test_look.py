@@ -25,10 +25,31 @@ def upload(c, data):
     return c.post("/internal/look", files={"image": ("design", data, "application/octet-stream")})
 
 
-def test_the_list_holds_the_objects_of_the_first_version():
-    assert CODES == ["smartphone", "game_controller", "sneaker", "headphones", "laptop", "wrist_watch", "camera", "car",
-                     "motorcycle", "tractor", "toy_brick", "teddy_bear", "guitar"]
-    assert all(0 < one.threshold < 1 for one in LIST)
+THRESHOLDS = measure_objects.read_thresholds(None, CODES)
+
+
+def test_the_list_holds_the_objects_of_the_first_version_and_thirty_characters():
+    assert CODES[:13] == ["smartphone", "game_controller", "sneaker", "headphones", "laptop", "wrist_watch", "camera", "car",
+                          "motorcycle", "tractor", "toy_brick", "teddy_bear", "guitar"]
+    characters = [one for one in LIST if one.character]
+    assert len(characters) == 30 and characters == LIST[13:]
+    assert characters[0].phrases == ("a drawing of Mickey Mouse", "a cartoon picture of Mickey Mouse", "the character Mickey Mouse")
+
+
+def test_a_threshold_comes_from_the_operator_file_and_is_no_part_of_the_list(tmp_path):
+    file = tmp_path / "thresholds.yaml"
+    file.write_text("objects:\n  default: 0.2\n  guitar: 0.35\nlogos:\n  default: 0.9\n", encoding="utf-8")
+    assert THRESHOLDS["guitar"] == THRESHOLDS["pikachu"] == 0.10
+    given = measure_objects.read_thresholds(file, CODES)
+    assert (given["guitar"], given["smartphone"], given["pikachu"]) == (0.35, 0.2, 0.2)
+
+
+@pytest.mark.parametrize("text", ["objects:\n  unicorn: 0.2\n", "objects:\n  guitar: 1.5\n", "objects:\n  guitar: yes\n"])
+def test_a_threshold_file_with_a_mistake_is_refused(tmp_path, text):
+    file = tmp_path / "thresholds.yaml"
+    file.write_text(text, encoding="utf-8")
+    with pytest.raises(SystemExit):
+        measure_objects.read_thresholds(file, CODES)
 
 
 def test_the_java_application_holds_the_same_list():
@@ -148,7 +169,7 @@ def test_the_measure_prints_totals_only(tmp_path):
         "secret-false.png,\nsecret-broken.png,\nsecret-gone.png,car\n../secret-outside.png,car\n", encoding="utf-8")
     labels = measure_objects.read_labels(tmp_path / "labels.csv", set(CODES))
 
-    totals = measure_objects.measure(tmp_path, labels, LIST, ByColour(), decode_image)
+    totals = measure_objects.measure(tmp_path, labels, LIST, THRESHOLDS, ByColour(), decode_image)
     out = io.StringIO()
     measure_objects.report(totals, out)
 
@@ -157,6 +178,8 @@ def test_the_measure_prints_totals_only(tmp_path):
     assert totals.false_flags["car"] == 1
     assert (totals.clean, totals.clean_flagged) == (2, 1)
     assert "1 of 2 (50.0%)" in out.getvalue()
+    assert "objects: found 1, missed 2, false flags 1" in out.getvalue()
+    assert "characters: found 0, missed 0, false flags 0" in out.getvalue()
     assert "p50" in out.getvalue() and "p95" in out.getvalue()
     assert "secret" not in out.getvalue() and str(tmp_path) not in out.getvalue()
 
