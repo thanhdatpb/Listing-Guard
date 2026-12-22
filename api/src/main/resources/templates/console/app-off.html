@@ -10,10 +10,10 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <!-- The app is paused. A signed-in person can still end their session. -->
 <main class="lg-auth">
-    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
+        <a th:replace="~{console/components/auth :: intro}"></a>
         <div class="lg-auth__card">
-            <span class="lg-auth__icon lg-auth__icon--neutral" aria-hidden="true">Ⅱ</span>
+            <span th:replace="~{console/components/auth :: icon('neutral', 'pause')}"></span>
             <h1 class="lg-auth__title" th:text="#{login.appoff.heading}"></h1>
             <p class="lg-auth__lead" th:text="#{login.appoff.lead}"></p>
             <div class="lg-auth__actions">
@@ -24,6 +24,7 @@
             </div>
         </div>
     </div>
+    <div th:replace="~{console/components/auth :: foot}"></div>
 </main>
 </body>
 </html>

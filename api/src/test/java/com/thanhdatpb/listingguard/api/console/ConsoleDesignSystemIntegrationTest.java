@@ -99,7 +99,7 @@ class ConsoleDesignSystemIntegrationTest {
                 .contains("/brand/favicon.ico?v=").contains("rel=\"apple-touch-icon\"").contains("name=\"theme-color\"")
                 .contains("class=\"lg-auth__card\"").contains("class=\"lg-auth__brand\"")
                 .contains("href=\"/\"").contains("prefers-color-scheme: dark")
-                .contains("<h1 class=\"lg-auth__title\">Welcome to Listing Guard</h1>")
+                .contains("<h1 class=\"lg-auth__title\">Sign in</h1>")
                 .contains("action=\"/login\"").contains("type=\"email\"").contains("name=\"_csrf\"")
                 .doesNotContain("app-side").doesNotContain("style=\"");
     }
@@ -132,8 +132,21 @@ class ConsoleDesignSystemIntegrationTest {
     void theSignInPageUsesTheMinimalVietnameseHeading() throws Exception {
         MvcResult page = mvc.perform(get("/login").param("lang", "vi")).andExpect(status().isOk()).andReturn();
 
-        assertThat(body(page)).contains("aria-label=\"Listing Guard\"").contains("Chào mừng đến Listing Guard")
-                .contains("Kiểm tra listing trước khi đăng").doesNotContain("Giới thiệu").doesNotContain("??");
+        assertThat(body(page)).contains("aria-label=\"Listing Guard\"").contains("<h1 class=\"lg-auth__title\">Đăng nhập</h1>")
+                .doesNotContain("Chào mừng").doesNotContain("Kiểm tra listing trước khi đăng").doesNotContain("Lần đầu sử dụng").doesNotContain("Giới thiệu").doesNotContain("??");
+    }
+
+    @Test
+    void theSignInPageIsTheLogoTileAboveOneCardOnThePictureUnderTheOverlayOfTheTheme() throws Exception {
+        String html = body(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn());
+        String css = mvc.perform(get("/brand/app.css")).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("/brand/logo/symbol-reverse.svg?v=").contains("class=\"lg-auth__brand\"").contains("class=\"lg-auth__foot\"")
+                .doesNotContain("Chào mừng").doesNotContain("Welcome to").doesNotContain("First time");
+        assertThat(html.indexOf("lg-auth__brand")).isLessThan(html.indexOf("lg-auth__card"));
+        assertThat(html.indexOf("lg-auth__card")).isLessThan(html.indexOf("lg-auth__foot"));
+        assertThat(css).contains("image-set(url(\"login/login-bg.webp\") type(\"image/webp\"), url(\"login/login-bg.jpg\") type(\"image/jpeg\"))")
+                .contains("background-size: cover").contains("background: var(--page-overlay)");
     }
 
     @Test

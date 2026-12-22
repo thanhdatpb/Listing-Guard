@@ -11,8 +11,8 @@
 <!-- "Check your inbox" (UX-7), the answer of POST /login at the same address. It reads the same whether or not the address has an account: what
      differs comes from the rate limits alone (link). The pause before the next send is the server's; signin.js only counts it down. -->
 <main class="lg-auth">
-    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
+        <a th:replace="~{console/components/auth :: intro}"></a>
             <div class="lg-auth__card">
                 <span th:replace="~{console/components/auth :: icon('info', 'mail')}"></span>
                 <h1 class="lg-auth__title" th:text="#{login.sent.heading}"></h1>
@@ -36,6 +36,7 @@
                 <p class="lg-auth__other"><a th:href="@{/login/forgot}" th:text="#{login.sent.other}"></a></p>
             </div>
     </div>
+    <div th:replace="~{console/components/auth :: foot}"></div>
 </main>
 </body>
 </html>

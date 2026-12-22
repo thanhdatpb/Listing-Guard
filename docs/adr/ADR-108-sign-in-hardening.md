@@ -64,7 +64,8 @@ showed four problems.
 - Mail is sent on a background thread. A failure is logged without the address and the link, and it is not shown to the person; they ask again.
   The tests turn it off in `application-test.yml`.
 - Migration V106 is additive. Rolling back the code leaves the column in place, unused.
-- An older deployment whose Access application covers `/app/*` as well keeps working: the assertion is read on `/app/*` as before.
+- An older deployment whose Access application covers `/app/*` as well kept working when this ADR was written. Since [ADR-110](ADR-110-minimal-sign-in-and-public-root.md)
+  it does not: the sign-in page at `/` loads its assets from `/app/assets/*`, so such an application leaves `/` blank. Keep Access on `/console/*` only.
 
 ## Not changed
 

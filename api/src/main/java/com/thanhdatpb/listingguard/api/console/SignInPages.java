@@ -36,17 +36,15 @@ class SignInPages {
     private final SignInFrame frame;
     private final ConsoleLanguageAdvice languages;
     private final ConsoleModelAdvice model;
-    private final ConsoleProperties properties;
 
     SignInPages(ObjectProvider<AppWebNav> web, ObjectMapper mapper, ConsoleMessages messages, SignInFrame frame,
-                ConsoleLanguageAdvice languages, ConsoleModelAdvice model, ConsoleProperties properties) {
+                ConsoleLanguageAdvice languages, ConsoleModelAdvice model) {
         this.web = web;
         this.mapper = mapper;
         this.messages = messages;
         this.frame = frame;
         this.languages = languages;
         this.model = model;
-        this.properties = properties;
     }
 
     boolean on() {
@@ -56,13 +54,11 @@ class SignInPages {
     String card(HttpServletRequest request, HttpServletResponse response, boolean accessEnabled, boolean passwordEnabled,
                 String accessHref, String message, String error, String typed, String emailError, String passwordError) {
         Page page = new Page(Kind.CARD, "login.title", messages.get("login.heading"));
-        page.lead = messages.get("login.subtitle");
         page.message = message;
         page.error = error;
         if (accessEnabled) {
             page.access = new SignInView.Link(accessHref, messages.get(frame.accessKey("login.access.")));
             page.google = frame.accessKey("").equals("google");
-            page.autoCreate = properties.cloudflareAccessEnabled() && properties.accessAutoCreate();
         }
         if (passwordEnabled) {
             page.or = accessEnabled ? messages.get("login.or") : null;
@@ -156,7 +152,6 @@ class SignInPages {
         private SignInView.Refused refused;
         private List<SignInView.Choice> projects;
         private boolean google;
-        private boolean autoCreate;
 
         private Page(Kind kind, String titleKey, String heading) {
             this.kind = kind;
@@ -176,8 +171,7 @@ class SignInPages {
         var foot = new SignInView.Foot(messages.get("login.language"), options);
         var view = new SignInView(page.kind, page.title, messages.get("brand.name"), page.heading, page.lead, page.message, page.error,
                 page.help, new SignInView.Csrf(csrf.getParameterName(), csrf.getToken()), page.access, page.or, page.form, page.sent,
-                page.verify, page.refused, page.projects, foot, demo, page.google, messages.get("login.expired.back"),
-                page.autoCreate ? messages.get("login.auto-create") : null);
+                page.verify, page.refused, page.projects, foot, demo, page.google, messages.get("login.expired.back"));
         try {
             String language = HtmlUtils.htmlEscape(LocaleContextHolder.getLocale().getLanguage());
             String html = shell.getContentAsString(StandardCharsets.UTF_8)

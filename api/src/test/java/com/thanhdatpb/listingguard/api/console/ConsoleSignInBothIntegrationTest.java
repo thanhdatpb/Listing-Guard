@@ -59,12 +59,13 @@ class ConsoleSignInBothIntegrationTest {
     }
 
     @Test
-    void theGoogleButtonComesFirstAndThePasswordFormIsTheSecondWay() throws Exception {
+    void thePasswordFormComesFirstAndTheAccessButtonIsTheSecondWay() throws Exception {
         String html = html(mvc.perform(get("/login")).andExpect(status().isOk()).andReturn());
 
         assertThat(html).contains("href=\"/console/\"", "Sign in with company email", "lg-auth__divider")
                 .containsPattern("<button type=\"submit\" class=\"[^\"]*lg-btn--primary");
-        assertThat(html.indexOf("Sign in with company email")).isLessThan(html.indexOf("name=\"email\""));
+        assertThat(html.indexOf("name=\"email\"")).isLessThan(html.indexOf("lg-auth__divider"))
+                .isLessThan(html.indexOf("Sign in with company email"));
     }
 
     @Test

@@ -186,8 +186,8 @@ nếu dùng Chromium của hệ thống. `web/e2e/baseline.spec.ts` đo các rou
 Trong `.env`, đặt `LISTING_GUARD_APP_NAV_ENABLED=true`. Giữ Console mode `workspace`, workspace và projects đang bật.
 ADR-094 dùng `LISTING_GUARD_APP_WEB_ENABLED` làm công tắc chung của giao diện. Menu và dữ liệu của từng màn theo quyền và cấu hình tính năng.
 
-Trong Cloudflare Access, đưa cả `/app` và `/app/*` vào policy Console trên cùng hostname, bao gồm asset phía dưới.
-Áp dụng chính sách tương ứng cho `/app-api/*` để các GET phía giao diện nhận phiên cùng origin.
+Trong Cloudflare Access chỉ giữ app `/console/*`. Không đưa `/app`, `/app/*` hay `/app-api/*` vào Access: trang đăng nhập ở `/` tải script và style từ
+`/app/assets/*`, nên Access ở đó làm `/` trắng. App tự đưa yêu cầu chưa đăng nhập dưới `/app/**` về `/`, và `/app-api` trả 401 khi không có phiên.
 Giữ cơ chế đăng nhập VPS ở `CLOUDFLARE_ACCESS`.
 
 Sau khi tạo lại container API, dùng `curl -fsS http://127.0.0.1:8080/health` trên VPS
@@ -195,8 +195,8 @@ Sau khi tạo lại container API, dùng `curl -fsS http://127.0.0.1:8080/health
 đổi project, rồi mở `/console` để thấy 301 về `/app`. Trong Network, kiểm `/app` trả 200, `/app-api/nav` trả
 JSON 200 và asset có hash trả `Cache-Control: public, max-age=31536000, immutable`.
 
-Màn Trademark và Kiểm nhanh (ADR-086/087) luôn mở; chúng cần `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true` để có dữ liệu. Policy Cloudflare Access của `/app/*` và `/app-api/*` đã bao các địa chỉ
-mới (`/app/trademark`, `/app/check`, `/app/check/keywords`, `/app-api/trademark*`, `/app-api/check/*`), nên không cần thêm đường dẫn. Gọi thử API bằng phiên đã đăng nhập và cookie jar của trình duyệt:
+Màn Trademark và Kiểm nhanh (ADR-086/087) luôn mở; chúng cần `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project` và `LISTING_GUARD_PHRASE_SCREENING_ENABLED=true` để có dữ liệu. Các địa chỉ
+mới (`/app/trademark`, `/app/check`, `/app/check/keywords`, `/app-api/trademark*`, `/app-api/check/*`) nằm ngoài Access như mọi đường dẫn `/app` và `/app-api`, nên không cần thêm đường dẫn nào vào Access. Gọi thử API bằng phiên đã đăng nhập và cookie jar của trình duyệt:
 
 ```bash
 BASE=http://127.0.0.1:18080

@@ -10,8 +10,8 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <!-- An identity the sign-in refused: the address and a way to start over with another account. -->
 <main class="lg-auth">
-    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
+        <a th:replace="~{console/components/auth :: intro}"></a>
             <div class="lg-auth__card">
                 <span th:replace="~{console/components/auth :: icon('neutral', 'lock')}"></span>
                 <h1 class="lg-auth__title" th:text="#{login.refused.heading}"></h1>
@@ -20,6 +20,7 @@
                 <a class="lg-btn lg-btn--block" th:href="@{/logout}" th:text="#{login.refused.signout}"></a>
             </div>
     </div>
+    <div th:replace="~{console/components/auth :: foot}"></div>
 </main>
 </body>
 </html>

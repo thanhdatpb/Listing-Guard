@@ -10,9 +10,10 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <!-- The forgotten password (ADR-103), also the way to a first password. -->
 <main class="lg-auth">
-    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
+        <a th:replace="~{console/components/auth :: intro}"></a>
             <div class="lg-auth__card">
+                <span th:replace="~{console/components/auth :: icon('info', 'key')}"></span>
                 <h1 class="lg-auth__title" th:text="#{forgot.heading}"></h1>
                 <p class="lg-auth__lead" th:text="#{forgot.lead}"></p>
                 <form method="post" th:action="@{/login/forgot}" th:object="${emailForm}">
@@ -28,6 +29,7 @@
                 <p class="lg-auth__other"><a th:href="@{/login}" th:text="#{login.expired.back}"></a></p>
             </div>
     </div>
+    <div th:replace="~{console/components/auth :: foot}"></div>
 </main>
 </body>
 </html>

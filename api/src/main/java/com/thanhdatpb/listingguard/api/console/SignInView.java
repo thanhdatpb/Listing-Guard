@@ -8,7 +8,7 @@ import java.util.List;
  */
 record SignInView(Kind kind, String title, String brand, String heading, String lead, String message, String error, String help,
                   Csrf csrf, Link access, String or, Form form, Sent sent, Verify verify, Refused refused, List<Choice> projects,
-                  Foot foot, String demo, boolean google, String back, String autoCreate) {
+                  Foot foot, String demo, boolean google, String back) {
 
     enum Kind { CARD, FORGOT, SENT, VERIFY, EXPIRED, REFUSED, PROJECT }
 

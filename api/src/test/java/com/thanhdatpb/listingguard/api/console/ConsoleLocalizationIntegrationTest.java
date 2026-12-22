@@ -93,7 +93,7 @@ class ConsoleLocalizationIntegrationTest {
         String login = html(get("/login"));
 
         assertRendered(login, "en", "login");
-        assertThat(login).contains("<h1 class=\"lg-auth__title\">Welcome to Listing Guard</h1>").doesNotContain("Đăng nhập");
+        assertThat(login).contains("<h1 class=\"lg-auth__title\">Sign in</h1>").doesNotContain("Đăng nhập");
     }
 
     @Test
@@ -102,7 +102,7 @@ class ConsoleLocalizationIntegrationTest {
         String page = result.getResponse().getContentAsString();
 
         assertRendered(page, "vi", "login");
-        assertThat(page).contains("<h1 class=\"lg-auth__title\">Chào mừng đến Listing Guard</h1>").doesNotContain("Forgot password?");
+        assertThat(page).contains("<h1 class=\"lg-auth__title\">Đăng nhập</h1>").doesNotContain("Forgot password?");
         assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).hasSize(1).first().asString()
                 .startsWith("lg_lang=vi;").contains("HttpOnly").contains("SameSite=Lax");
     }
