@@ -116,12 +116,16 @@ public class TrademarkStore {
         });
     }
 
-    /** The entries of these marks, in the versions the alerts were made from. */
+    /**
+     * The entries of these marks, in the versions the alerts were made from. An entry merged from several records keeps the id of every one of them (V16):
+     * {@code sourceId} is the first that is a USPTO serial number, or null.
+     */
     public List<Entry> entries(Collection<String> versions, Collection<String> marks) {
         if (versions.isEmpty() || marks.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("SELECT v.version, e.normalized, e.display, e.nice_classes, e.source_id FROM trademark_catalog_version v "
+        return jdbc.query("SELECT v.version, e.normalized, e.display, e.nice_classes, (SELECT s.id FROM unnest(e.source_ids) WITH ORDINALITY s(id, n) "
+                + "WHERE s.id ~ '^uspto:[0-9]{8}$' ORDER BY s.n LIMIT 1) AS source_id FROM trademark_catalog_version v "
                 + "JOIN trademark_entry e ON e.catalog_version_id = v.id WHERE v.version = ANY (?) AND e.normalized = ANY (?)",
                 (PreparedStatementSetter) ps -> {
                     ps.setArray(1, ps.getConnection().createArrayOf("text", versions.toArray()));
