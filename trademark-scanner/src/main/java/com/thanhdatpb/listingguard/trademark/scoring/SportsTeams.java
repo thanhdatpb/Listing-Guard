@@ -8,7 +8,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -124,20 +126,43 @@ public final class SportsTeams {
 
     /** All team occurrences in one field, at most one per team, sorted by position. */
     public List<TeamMatch> find(List<String> tokens) {
+        return find(tokens, List.of(), false);
+    }
+
+    /**
+     * {@link #find(List)} where the league or the sport may also be named in {@code others}, the other texts of the same
+     * listing (ADR-115). The weaker cues (city, cheer slogan, colours) count in the field itself only. A name that is an
+     * ordinary word counts only as the list writes it ("Eagles", not "eagle"), and a full name that is one ordinary word
+     * ("Athletics") needs a cue like a nickname.
+     */
+    public List<TeamMatch> find(List<String> tokens, List<List<String>> others) {
+        return find(tokens, others, true);
+    }
+
+    private List<TeamMatch> find(List<String> tokens, List<List<String>> others, boolean ordinaryWordsAsWritten) {
         List<TeamMatch> matches = new ArrayList<>();
+        Set<String> known = new HashSet<>(tokens);
+        tokens.forEach(token -> known.add(Step6Lexicons.singular(token)));
         for (Team team : teams) {
-            Optional<Step6Lexicons.Span> full = Step6Lexicons.findPhrase(tokens, team.fullNameTokens(), -1, -1);
+            if (!mayHold(known, team.nicknameTokens()) && !mayHold(known, team.fullNameTokens())) {
+                continue;
+            }
+            boolean asWritten = ordinaryWordsAsWritten && team.nicknameIsCommonWord();
+            Optional<Step6Lexicons.Span> full = asWritten && team.fullNameTokens().size() == 1
+                    ? Optional.empty() : Step6Lexicons.findPhrase(tokens, team.fullNameTokens(), -1, -1);
             if (full.isPresent()) {
                 matches.add(new TeamMatch(team, full.get().start(), full.get().endExclusive(),
                         true, true, "city"));
                 continue;
             }
-            Optional<Step6Lexicons.Span> nickname = Step6Lexicons.findPhrase(tokens, team.nicknameTokens(), -1, -1);
+            Optional<Step6Lexicons.Span> nickname = asWritten
+                    ? written(tokens, team.nicknameTokens()) : Step6Lexicons.findPhrase(tokens, team.nicknameTokens(), -1, -1);
             if (nickname.isEmpty()) {
                 continue;
             }
             Step6Lexicons.Span span = nickname.get();
-            Optional<String> cue = cue(team, tokens, span.start(), span.endExclusive());
+            Optional<String> cue = cue(team, tokens, span.start(), span.endExclusive())
+                    .or(() -> others.stream().anyMatch(other -> sportCue(team, other, -1, -1)) ? Optional.of("sport") : Optional.empty());
             if (cue.isPresent()) {
                 matches.add(new TeamMatch(team, span.start(), span.endExclusive(), false, true, cue.get()));
             } else if (!team.nicknameIsCommonWord()) {
@@ -159,10 +184,8 @@ public final class SportsTeams {
                 && Step6Lexicons.findPhrase(tokens, team.cityTokens(), start, endExclusive).isPresent()) {
             return Optional.of("city");
         }
-        for (List<String> sport : sportCues.getOrDefault(team.league(), List.of())) {
-            if (Step6Lexicons.findPhrase(tokens, sport, start, endExclusive).isPresent()) {
-                return Optional.of("sport");
-            }
+        if (sportCue(team, tokens, start, endExclusive)) {
+            return Optional.of("sport");
         }
         for (String cheer : CHEER_CUES) {
             List<String> cue = normalizer.tokenTexts(cheer);
@@ -187,6 +210,21 @@ public final class SportsTeams {
             return Optional.of("colour");
         }
         return Optional.empty();
+    }
+
+    private boolean sportCue(Team team, List<String> tokens, int start, int endExclusive) {
+        return sportCues.getOrDefault(team.league(), List.of()).stream()
+                .anyMatch(sport -> Step6Lexicons.findPhrase(tokens, sport, start, endExclusive).isPresent());
+    }
+
+    private static Optional<Step6Lexicons.Span> written(List<String> tokens, List<String> phrase) {
+        int start = Collections.indexOfSubList(tokens, phrase);
+        return start < 0 ? Optional.empty() : Optional.of(new Step6Lexicons.Span(start, start + phrase.size()));
+    }
+
+    /** False only when no occurrence of the phrase is possible: {@code known} holds every token and its singular. */
+    private static boolean mayHold(Set<String> known, List<String> phrase) {
+        return phrase.stream().allMatch(word -> known.contains(word) || known.contains(Step6Lexicons.singular(word)));
     }
 
     private static void index(Map<String, List<Team>> byMark, String mark, Team team) {

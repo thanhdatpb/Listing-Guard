@@ -1,0 +1,666 @@
+# Trademark risk ruleset (ADR-009). Thresholds, word lists, risk levels and messages live here; the logic lives in
+# Java (ADR-001).
+#
+# Any change to this file changes its content hash. Bump `version` for every change: a published version is
+# immutable (ADR-002).
+#
+# Every block has a `source`. All of them are `unverified`: these are internal heuristics, not a marketplace or legal
+# rule, and the loader refuses any other status. Everything here is synthetic. The place names are invented; a
+# production place list is a later ruleset version supplied by the maintainer (places and sport terms only, never
+# place + team pairs).
+#
+# trademark-risk-2026-12f is trademark-risk-2026-12e plus the rule `famous_name` (ADR-115): names of the scanner's own lists
+# of well-known characters, US teams, event terms, brands and people, found without any catalog. Every other key is copied
+# unchanged.
+#
+# trademark-risk-2026-12e is trademark-risk-2026-12c plus (ADR-114): `matching.max_exact_tokens`, so that a mark of four to
+# eight words is found exactly; `matching.prefer_longer_mark`, so that such a mark is reported instead of a one-word mark
+# inside it; and the section `printed_text`, for the text printed on a product. Every other key is copied unchanged.
+# (2026-12d is 2026-12c with the shadow scorer of ADR-092; it is not part of this version.)
+#
+# trademark-risk-2026-12c is trademark-risk-2026-12b plus the product-type common-word rule (FP-1, ADR-088): a
+# common word that names the listing's own product type drops a HIGH exact match of one word to MEDIUM ("Nên xem").
+# Every other key is copied unchanged.
+#
+# Messages and suggestions are Vietnamese. They report a reference warning and never say a text is allowed or valid.
+#
+# trademark-risk-2026-12b is trademark-risk-2026-11b plus the section `noise_reduction` (ADR-082 section 1), served only
+# with listing-guard.trademark.noise-reduction.enabled. Every other key is copied unchanged.
+pack_id: trademark-risk
+version: trademark-risk-2026-12f
+checked_at: 2026-12-22
+
+disclaimer: Kết quả chỉ là cảnh báo tham khảo, không phải kết luận pháp lý về việc một nội dung có vi phạm nhãn hiệu hay không.
+
+normalization:
+  source:
+    status: unverified
+    note: Internal normalization choices, tuned in the evaluation PR.
+  # Letters that Unicode decomposition leaves alone, mapped to ASCII. Keys are one character.
+  fold_map:
+    "đ": "d"
+    "ð": "d"
+    "ø": "o"
+    "ł": "l"
+    "ß": "ss"
+    "æ": "ae"
+    "œ": "oe"
+    "þ": "th"
+  # Look-alike letters (Cyrillic and Greek) mapped to the Latin letter they imitate.
+  homoglyphs:
+    "а": "a"   # Cyrillic a
+    "в": "b"   # Cyrillic ve
+    "е": "e"   # Cyrillic ie
+    "к": "k"   # Cyrillic ka
+    "м": "m"   # Cyrillic em
+    "н": "h"   # Cyrillic en
+    "о": "o"   # Cyrillic o
+    "р": "p"   # Cyrillic er
+    "с": "c"   # Cyrillic es
+    "т": "t"   # Cyrillic te
+    "у": "y"   # Cyrillic u
+    "х": "x"   # Cyrillic ha
+    "і": "i"   # Cyrillic i
+    "ο": "o"   # Greek omicron
+    "α": "a"   # Greek alpha
+    "ν": "v"   # Greek nu
+    "ρ": "p"   # Greek rho
+  # A digit or symbol that can stand for a letter, mapped only inside a word with at least `min_letters_around`
+  # letters before and after it, so "z0rvex" becomes "zorvex" but "3d" and "2xl" are left alone.
+  leet:
+    min_letters_around: 1
+    map:
+      "0": "o"
+      "1": "i"
+      "3": "e"
+      "4": "a"
+      "5": "s"
+      "7": "t"
+      "@": "a"
+      "$": "s"
+      "!": "i"
+  # Dropped without splitting a word. Any other character that is not a letter or a digit separates tokens.
+  punctuation:
+    delete_chars:
+      - "'"
+      - "’"   # right single quotation mark
+      - "ʼ"   # modifier letter apostrophe
+      - "`"
+      - "´"   # acute accent
+      - "­"   # soft hyphen
+      - "​"   # zero width space
+      - "‌"   # zero width non-joiner
+      - "‍"   # zero width joiner
+      - "﻿"   # zero width no-break space
+
+matching:
+  source:
+    status: unverified
+    note: Starting values, to be tuned on the synthetic tuning set (never on the held-out set).
+  # Input fields the rules read. `tags` and `bullet_points` stand for every item, each its own field.
+  scan_fields:
+    - title
+    - tags
+    - description
+    - brand
+    - shop_name
+    - bullet_points
+    - search_terms
+  # Longest n-gram, in tokens, compared fuzzily with the catalog. A whole field is never compared with a mark.
+  max_ngram_tokens: 3
+  # Longest n-gram, in tokens, looked up exactly (ADR-114): a mark of four to eight words is found when its words stand
+  # together in one field. Nothing longer than `max_ngram_tokens` is compared fuzzily.
+  max_exact_tokens: 8
+  # At equal risk an exact match of more words is reported instead of the shorter one inside it. A match of higher risk
+  # still wins, whatever its length.
+  prefer_longer_mark: true
+  # A gram shorter or longer than this (characters) is only matched exactly.
+  fuzzy_min_chars: 5
+  fuzzy_max_chars: 40
+  # What the catalog uses to return candidates (pg_trgm similarity in the PostgreSQL adapter).
+  candidate_threshold: 0.30
+  # The Java score a candidate needs to become a fuzzy finding.
+  final_threshold: 0.80
+  # Optimal string alignment similarity: 1 - distance / length of the longer text. Must match the code.
+  scoring_algorithm_version: osa-similarity-1
+  # Longest text copied into evidence.
+  max_snippet_chars: 80
+
+lexicon:
+  source:
+    status: unverified
+    note: Synthetic places. Sport terms, color words and pattern words are generic English words.
+  places:
+    - Northvale
+    - Eastmere
+    - Brightwater
+    - Stonefield
+    - Aldermoor
+    - New Haverton
+  sport_terms:
+    - baseball
+    - basketball
+    - football
+    - soccer
+    - hockey
+    - ice hockey
+    - softball
+    - jersey
+  color_words:
+    - red
+    - blue
+    - navy
+    - royal
+    - white
+    - black
+    - gold
+    - silver
+    - green
+    - orange
+    - yellow
+    - purple
+    - grey
+    - gray
+    - maroon
+    - crimson
+    - teal
+  pattern_words:
+    - pinstripe
+    - pinstripes
+    - stripe
+    - striped
+    - plaid
+    - checkered
+    - camo
+    - solid
+    - gradient
+
+# Product classes. A request may name a product type (`product_type`); a catalog match whose mark has Nice classes, none
+# of them in that product type's list, is reported `out_of_class_downgrade_levels` lower (HIGH, MEDIUM, LOW; never below
+# LOW), and its evidence says so, with the original level. A mark with no Nice class is never lowered, and a request
+# with no product type is scanned as before. A product type that is not listed here is refused by the API, never
+# ignored. The classes are the maintainer's reading of the Nice classification for print-on-demand products.
+product_classes:
+  source:
+    status: unverified
+    note: The product types and their Nice classes were supplied by the maintainer and not checked against the Nice classification here.
+  out_of_class_downgrade_levels: 1
+  # Placeholders: mark, mark_classes, product_type, product_classes, from, to.
+  note: "Nhãn hiệu '{mark}' đăng ký ở nhóm Nice {mark_classes}, không nhóm nào nằm trong các nhóm {product_classes} của loại sản phẩm '{product_type}', nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  types:
+    apparel: [25]
+    mug: [21]
+    poster: [16]
+    sticker: [16]
+    phone_case: [9]
+    jewelry: [14]
+    bag: [18]
+    furniture_decor: [20]
+    fabric: [24]
+    toy: [28]
+
+# Generic words: catalog marks that are also ordinary words. A match of such a mark keeps its level only when it is an
+# exact or phrase match in one of `context_fields` (the word stands as the product's own brand); anywhere else, and for
+# every fuzzy match, the level is at most `max_risk_without_context` and the evidence says so, with the original level.
+# THE LIST IS EMPTY ON PURPOSE: it changes nothing until the maintainer has reviewed each word (ADR-009 says what must
+# not be listed). Tests use their own synthetic list.
+generic_words:
+  source:
+    status: unverified
+    note: No word is listed. The maintainer decides each word; a word that is a famous brand used as a common noun must not be listed.
+  words: []
+  context_fields:
+    - brand
+    - shop_name
+  max_risk_without_context: LOW
+  # Placeholders: mark, context_fields, from, to.
+  note: "'{mark}' là một từ thông dụng. Khi không đứng ở {context_fields} (nơi từ này được dùng như thương hiệu của sản phẩm), mức rủi ro tối đa là {to}; mức gốc của kết quả này là {from}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+
+# Noise reduction (ADR-082 section 1). A catalog finding is lowered to LOW as a common word only when ALL hold: an exact
+# match of one word; the word is in the list below and not protected; the listing's Nice classes are known, the mark has
+# classes and none is shared; the word does not stand in the brand or shop name; the mark is not on a watchlist. Without
+# any one of these, or without the loaded list, the level stays. In `exempt_fields` no product class lowers anything
+# either (for every request this ruleset serves).
+noise_reduction:
+  source:
+    status: unverified
+    note: Internal heuristics. The word list, the protected words and the table of product types were not checked against any marketplace or legal source.
+  # SCOWL 2020.12.07, english-words and american-words of the size levels 10 and 20, a to z only, 5 letters or more:
+  # 9665 words. Built by scripts/build-common-words.py from the release file pinned there; loaded with
+  # `admin common-words load`. The list is not committed. Another list is another ruleset version.
+  list_version: scowl-2020.12.07-s20-min5
+  list_sha256: 8068221a1b81addff49b33597e7a88d7b948c43a5e5a11a2079ea7191be01a6a
+  # Ordinary words that are also widely known brands: never lowered. A FIRST DRAFT by the maintainer's agent, to be
+  # reviewed against the findings the measurement lowers; every change is a new ruleset version.
+  protected_words:
+    - amazon
+    - apple
+    - champion
+    - converse
+    - corona
+    - delta
+    - diamond
+    - galaxy
+    - jaguar
+    - marvel
+    - monster
+    - mustang
+    - oracle
+    - pioneer
+    - shell
+    - supreme
+    - target
+  exempt_fields:
+    - brand
+    - shop_name
+  # The value of the product type column of a marketplace template (upper or lower case) to Nice classes. A product type
+  # that is not listed takes the project's default, and without one nothing is lowered.
+  template_product_types:
+    amazon:
+      SHIRT: [25]
+      SWEATSHIRT: [25]
+      SWEATER: [25]
+      HAT: [25]
+      APRON: [25]
+      SOCKS: [25]
+      DRINKING_CUP: [21]
+      BOTTLE: [21]
+      WALL_ART: [16]
+      CELLULAR_PHONE_CASE: [9]
+      EARRING: [14]
+      NECKLACE: [14]
+      BRACELET: [14]
+      HANDBAG: [18]
+      BACKPACK: [18]
+      PILLOW: [20]
+      BLANKET: [24]
+      TOWEL: [24]
+      TOY_FIGURE: [28]
+      STUFFED_TOY: [28]
+  # Placeholders of all three notes: mark, mark_classes, product_classes, class_source, from, to.
+  common_word_note: "'{mark}' là một từ tiếng Anh thông thường, và nhãn hiệu này đăng ký ở nhóm Nice {mark_classes}, không nhóm nào nằm trong nhóm {product_classes} của listing ({class_source}), nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  out_of_class_note: "Nhãn hiệu '{mark}' đăng ký ở nhóm Nice {mark_classes}, không nhóm nào nằm trong nhóm {product_classes} của listing ({class_source}), nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  # FP-1 (ADR-088): the word is common AND it names the listing's own product type, so it describes the goods
+  # instead of standing as a brand. A HIGH exact match of one word drops to MEDIUM ("Nên xem").
+  product_type_word_note: "'{mark}' là một từ tiếng Anh thông thường và mô tả đúng loại sản phẩm của listing: nhãn hiệu này đăng ký ở nhóm Nice {mark_classes}, trong đó có nhóm thuộc các nhóm {product_classes} của listing ({class_source}), nên mức rủi ro hạ từ {from} xuống {to}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  class_sources:
+    product_type: theo product type
+    project_default: theo mặc định của project
+
+# Text printed on a product (ADR-114): what the seller says is printed and what was read from a picture. A catalog of a
+# million marks holds most ordinary words, so ONE ordinary word that equals a mark is "Nên xem" (MEDIUM) there instead of
+# "Cần sửa ngay" (HIGH): never lower, never hidden, always with the note. It needs ALL of: an exact match of one word; a
+# word of the list below (or of `short_words`) that is not in `protected_words` here, in `noise_reduction.protected_words`
+# or in famous-marks.v1.txt; the mark not on a watchlist. A phrase of two or more words keeps its level.
+printed_text:
+  source:
+    status: unverified
+    note: Internal heuristics. The word list was made as a screening signal (ADR-095) and the protected words are a first draft.
+  # SCOWL 2020.12.07 up to size 60, lower-case entries, 77095 words, in the scanner's jar. The SHA-256 is over the words
+  # sorted, one a line, each line ended by LF, and is checked when this file is loaded.
+  word_list: common-words-sco-s60-v1
+  word_list_sha256: 0d2b848e3db57156a7b1b9bb1d3b78da57e91433e1732be23b881b243b585d45
+  # The shortest word the list decides. The list also holds abbreviations and single letters, so the shorter words that
+  # count as ordinary are named one by one.
+  min_letters: 3
+  short_words:
+    - a
+    - am
+    - an
+    - as
+    - at
+    - be
+    - by
+    - do
+    - go
+    - he
+    - hi
+    - i
+    - if
+    - in
+    - is
+    - it
+    - me
+    - my
+    - "no"
+    - of
+    - oh
+    - "on"
+    - or
+    - so
+    - to
+    - up
+    - us
+    - we
+  # Words of the list that are chiefly known as a brand, a character or a team: they stay "Cần sửa ngay". A FIRST DRAFT by
+  # the maintainer's agent, to be reviewed against real designs; every change is a new ruleset version.
+  protected_words:
+    - adobe
+    - airbus
+    - android
+    - avatar
+    - barbie
+    - bronco
+    - coke
+    - corvette
+    - daredevil
+    - dodge
+    - dodgers
+    - fiat
+    - ford
+    - gap
+    - goofy
+    - google
+    - gremlin
+    - gremlins
+    - hobbit
+    - hoover
+    - hulk
+    - hummer
+    - intel
+    - jeep
+    - joker
+    - kindle
+    - kith
+    - lassie
+    - magneto
+    - maleficent
+    - matchbox
+    - mickey
+    - minion
+    - minions
+    - muggle
+    - muggles
+    - nirvana
+    - packers
+    - pampers
+    - piglet
+    - playboy
+    - pooh
+    - predator
+    - scrabble
+    - skittles
+    - slinky
+    - slipknot
+    - smarties
+    - snickers
+    - sonic
+    - spam
+    - sprite
+    - subway
+    - swatch
+    - taser
+    - terminator
+    - thermos
+    - tide
+    - transformers
+    - twitter
+    - vans
+    - venom
+    - visa
+    - vogue
+    - whopper
+    - wolverine
+    - wrangler
+    - xerox
+    - yahoo
+  # Placeholder: mark.
+  common_word_note: "'{mark}' là một từ tiếng Anh thông thường, và một từ như vậy in trên sản phẩm thường là lời nói bình thường, nên kết quả này ở mức \"Nên xem\" thay vì \"Cần sửa ngay\". Từ này vẫn trùng với một nhãn hiệu: hãy xem nhãn hiệu đó dùng cho hàng gì. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+
+# Source links: a public look-up address for the source record of a catalog mark. A stored source id is
+# `<source_key>:<id>` (the `sources:` form of catalogs/manifest.yaml); a link is built only when its `source_key` is
+# listed here and the id matches `id_pattern`. `{id}` is the one placeholder. The scanner never opens a link.
+source_links:
+  source:
+    status: unverified
+    note: The address pattern was seen in a document published by the USPTO and in third-party exports; no official page that describes it could be read. Open one link by hand before relying on it.
+  sources:
+    - source_key: uspto
+      label: USPTO TSDR
+      id_pattern: "[0-9]{8}"
+      url_template: "https://tsdr.uspto.gov/#caseNumber={id}&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch"
+
+# The order here is the order the rules run in and the tie-break between findings of equal risk.
+rules:
+  catalog_exact:
+    risk: HIGH
+    source:
+      status: unverified
+    message: "Từ '{token}' ở {field} trùng với nhãn hiệu '{mark}' trong danh mục tham chiếu."
+    suggestion: "Xem lại việc dùng '{mark}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  catalog_phrase:
+    risk: HIGH
+    source:
+      status: unverified
+    message: "Cụm '{token}' ở {field} trùng với nhãn hiệu '{mark}' trong danh mục tham chiếu."
+    suggestion: "Xem lại việc dùng '{mark}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  # A name of the scanner's own lists (ADR-115). No catalog is needed. Being on a list says that a name is well known, never
+  # that it is registered, so a finding has no serial number. It stands before `catalog_fuzzy`: at equal risk an exact catalog
+  # match of the same place is kept, a similar spelling is not.
+  famous_name:
+    source:
+      status: unverified
+      note: Lists compiled for the evaluation (ADR-093, ADR-095) and the Wikidata CC0 snapshot of 2026-12-17. Not checked against any register.
+    # The lists in the jar and their SHA-256 (JSON with LF line ends). Another list is another ruleset version.
+    lists:
+      characters.v1.json: c0f5186bbb4bbecf3900e9ef67538002773d88e9513b96b326fee52eeb6703f5
+      us-sports-teams.v1.json: a383e62ab71f0128a9b7c5a77db248a463b522f9eb149ca79efc6038ab0edc76
+      event-terms.v1.json: 98510b6f852d22aa5c57b9fe93d681d21ba1b288287989f52fa95d5ef97aba2a
+      famous-entities.v2.jsonl.gz: d16b8dd4043b57e928a972248a8ca8c3b1a8074f8e4232a6737dd5516a262b98
+    groups:
+      # A distinctive character name, or one that needs a cue and has it.
+      character:
+        risk: HIGH
+        # Placeholders of a message and a suggestion: token, field, name, detail (franchise, league or event).
+        message: "'{token}' ở {field} trùng với tên nhân vật '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống. Đây là một tên nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem lại việc dùng tên nhân vật '{name}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # A name of `characters_with_an_ordinary_sense` without a cue.
+      character_ordinary_sense:
+        risk: MEDIUM
+        message: "'{token}' ở {field} trùng với tên '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống, nhưng cụm này cũng có nghĩa thông thường và không có từ nào khác nhắc tới {detail}. Đây là một tên nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} đang nói tới nhân vật hay chỉ theo nghĩa thông thường. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # The full name of a team, or its nickname with a cue.
+      team:
+        risk: HIGH
+        message: "'{token}' ở {field} trùng với tên đội thể thao '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống. Đây là một tên nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem lại việc dùng tên đội '{name}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # A distinctive nickname without a cue. A nickname that is an ordinary word is not reported without one.
+      team_nickname:
+        risk: MEDIUM
+        message: "'{token}' ở {field} trùng với biệt danh của đội thể thao '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống. Đây là một tên nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} có nói tới đội '{name}' không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # The highest level: a term the list suggests to review is MEDIUM.
+      event:
+        risk: HIGH
+        message: "'{token}' ở {field} trùng với cụm từ sự kiện '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống. Đây là một tên nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem lại việc dùng tên sự kiện '{name}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # A brand, a franchise or a character of the Wikidata snapshot.
+      entity:
+        risk: MEDIUM
+        message: "'{token}' ở {field} trùng với tên '{name}' trong danh sách thương hiệu, nhóm nhạc, phim, trò chơi và nhân vật nổi tiếng (nguồn Wikidata). Đây là một tên nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} có nói tới '{name}' không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # A person of the Wikidata snapshot.
+      person:
+        risk: MEDIUM
+        message: "'{token}' ở {field} trùng với tên một người thật nổi tiếng, '{name}' (nguồn Wikidata). Đây là tên người, không phải tên nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} có nói tới người này không, và shop có căn cứ để dùng tên hay hình của họ trên sản phẩm không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+    # How many words away from a name that needs a cue a word such as "official" or "licensed" counts as one.
+    owner_cue_words: 4
+    # A one-word label of the Wikidata snapshot counts from this length on, and never when it is a word of
+    # common-words-sco-s60-v1.
+    min_letters: 3
+    # Labels of the Wikidata snapshot that a listing mostly means as something else: a first name, a place, a holiday, a thing,
+    # a common phrase. A FIRST DRAFT by the maintainer's agent, from reading the snapshot; every change is a new version.
+    ordinary_labels:
+      - "50 cent"
+      - "7 up"
+      - a ha
+      - adler
+      - after eight
+      - alice
+      - anna
+      - annabelle
+      - anno
+      - antichrist
+      - ararat
+      - arjuna
+      - athos
+      - ave
+      - axe
+      - azula
+      - balin
+      - bathory
+      - befana
+      - big boss
+      - big brother
+      - black cat
+      - bono
+      - bors
+      - brock
+      - case closed
+      - cheeta
+      - club mate
+      - compact cassette
+      - dead or alive
+      - deco
+      - deep learning super sampling
+      - digital light processing
+      - earthship
+      - electro
+      - elsa
+      - enterprise resource planning
+      - esmeralda
+      - europa
+      - europe
+      - evil queen
+      - exo
+      - father brown
+      - finn
+      - first doctor
+      - freon
+      - gareth
+      - gilgamesh
+      - goro
+      - grendel
+      - hagar
+      - half life
+      - halloween
+      - head and shoulders
+      - hela
+      - ice cube
+      - inconel
+      - jack frost
+      - jennie
+      - jessie
+      - juanes
+      - juliet
+      - just dance
+      - kano
+      - kara
+      - keane
+      - kino
+      - kirby
+      - lancelot
+      - lebkuchen
+      - leela
+      - left behind
+      - leonardo
+      - lisa
+      - little big
+      - little john
+      - lobo
+      - luce
+      - luna
+      - madagascar
+      - maitreya
+      - malibu
+      - man with no name
+      - melusine
+      - mephistopheles
+      - merida
+      - merlin
+      - milky way
+      - milo
+      - mother nature
+      - nami
+      - nani
+      - neo
+      - net promoter score
+      - no doubt
+      - noemi
+      - octopus card
+      - odo
+      - ophelia
+      - pandora
+      - pax
+      - pepe
+      - percival
+      - pete
+      - pierrot
+      - plymouth
+      - polaris
+      - praga
+      - pran
+      - public enemy
+      - qr code
+      - quasimodo
+      - queen of hearts
+      - raphael
+      - raul
+      - record label
+      - red hat
+      - rey
+      - rosalina
+      - ryu
+      - scheherazade
+      - serena
+      - simple plan
+      - sinterklaas
+      - steve
+      - sylvester
+      - talbot
+      - tiki
+      - titania
+      - total drama
+      - total war
+      - turbocharged direct injection
+      - ultima
+      - vhs
+      - war machine
+      - white rabbit
+      - winston
+      - xxxx
+      - zico
+      - zorbing
+    # Names the character list calls distinctive but that a listing also writes in an ordinary sense: "one piece" of a set or of
+    # a garment, the colour "snow white". Without a cue they are "Nên xem".
+    characters_with_an_ordinary_sense:
+      - one piece
+      - snow white
+  catalog_fuzzy:
+    risk: MEDIUM
+    source:
+      status: unverified
+    message: "Cụm '{token}' ở {field} giống nhãn hiệu '{mark}' với độ tương đồng {score}%."
+    suggestion: "Kiểm tra xem '{token}' có phải cách viết sai hoặc biến thể của '{mark}' không. Đây chỉ là cảnh báo tham khảo."
+  geo_sport_combination:
+    risk: MEDIUM
+    # A place and a sport term in the same field, at most this many tokens apart (adjacent words are 1 apart).
+    max_token_distance: 3
+    source:
+      status: unverified
+    message: "{field} có địa danh '{place}' đi cùng từ thể thao '{sport}' (cách nhau {distance} từ, ngưỡng {max_distance} từ). Tổ hợp này có thể gợi đến một đội thể thao."
+    suggestion: "Xem lại cách mô tả sản phẩm ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+  color_name_contains_mark:
+    source:
+      status: unverified
+    note: "Kết quả này nằm trong một cụm mô tả màu. Việc đó giải thích kết quả và không làm giảm mức rủi ro."
+  pure_color_description:
+    # Informational: always LOW, never raises the overall risk.
+    risk: LOW
+    # The shortest color/pattern phrase that is reported.
+    min_tokens: 2
+    source:
+      status: unverified
+    message: "Cụm '{phrase}' ở {field} chỉ gồm {tokens} từ chỉ màu và hoa văn. Không phát hiện tham chiếu nhãn hiệu nào trong cụm này."
+    suggestion: "Thông tin này chỉ có ý nghĩa tham khảo cho riêng cụm đó, không phải kết luận pháp lý về cả listing."

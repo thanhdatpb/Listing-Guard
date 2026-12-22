@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.trademark;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thanhdatpb.listingguard.trademark.GoldenSets.Pair;
 import com.thanhdatpb.listingguard.trademark.GoldenSets.Row;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.watchlist.Watchlist;
@@ -23,9 +24,6 @@ class LongMarkMeasureTest {
 
     private static final Path OUT = Path.of("target", "long-marks-measure.md");
 
-    private record Pair(Row row, String before, String after) {
-    }
-
     @Test
     void measureAndHoldTheGate() throws IOException {
         StringBuilder report = new StringBuilder();
@@ -36,15 +34,14 @@ class LongMarkMeasureTest {
         for (Map.Entry<String, TrademarkCatalog> register : GoldenSets.registers().entrySet()) {
             TrademarkScanner before = new TrademarkScanner(GoldenSets.ruleset(PrintedTextTest.BEFORE), register.getValue());
             TrademarkScanner after = new TrademarkScanner(GoldenSets.ruleset(PrintedTextTest.SHIPPED), register.getValue());
-            report.append("\n### Register `").append(register.getKey()).append("`\n\n| Set | Text | Label | Rows | Before: now / watch / ok | After: now / watch / ok | Lower | Higher |\n")
-                    .append("| --- | --- | --- | --- | --- | --- | --- | --- |\n");
+            report.append("\n### Register `").append(register.getKey()).append("`\n\n").append(GoldenSets.TABLE_HEAD);
             List<String> files = new ArrayList<>(GoldenSets.OPEN);
             files.addAll(GoldenSets.HELD_OUT);
             for (String file : files) {
                 List<Row> rows = GoldenSets.read(file);
                 List<Pair> fields = rows.parallelStream()
                         .map(row -> new Pair(row, GoldenSets.level(before.scan(row.listing())), GoldenSets.level(after.scan(row.listing())))).toList();
-                table(report, file, "fields", fields);
+                GoldenSets.table(report, file, "fields", fields);
                 for (Pair pair : fields) {
                     if (!pair.before().equals(pair.after())) {
                         boolean open = GoldenSets.OPEN.contains(file);
@@ -58,7 +55,7 @@ class LongMarkMeasureTest {
                 List<Pair> pictures = rows.parallelStream().filter(row -> !row.imageText().isBlank())
                         .map(row -> new Pair(row, GoldenSets.level(before.scan(row.printed())), GoldenSets.level(after.scanPrinted(row.printed(), Watchlist.EMPTY)))).toList();
                 if (!pictures.isEmpty()) {
-                    table(report, file, "printed", pictures);
+                    GoldenSets.table(report, file, "printed", pictures);
                     pictures.stream().filter(pair -> pair.row().location().equals("image_text") && pair.row().expected().equals(GoldenSets.NOW)
                             && GoldenSets.lower(pair.after(), pair.before())).forEach(pair -> printedMarks.add(register.getKey() + " " + pair.row().id()));
                     pictures.stream().filter(pair -> GoldenSets.OPEN.contains(file) && pair.row().expected().equals(GoldenSets.NOW) && GoldenSets.lower(pair.after(), pair.before()))
@@ -77,22 +74,5 @@ class LongMarkMeasureTest {
 
         assertThat(gate).as("records labelled '%s' that get a lower level in the listing fields", GoldenSets.NOW).isEmpty();
         assertThat(printedMarks).as("records labelled '%s' for a mark in the printed text that get a lower level there", GoldenSets.NOW).isEmpty();
-    }
-
-    private static void table(StringBuilder report, String file, String text, List<Pair> pairs) {
-        for (String label : GoldenSets.LEVELS) {
-            List<Pair> of = pairs.stream().filter(pair -> pair.row().expected().equals(label)).toList();
-            if (of.isEmpty()) {
-                continue;
-            }
-            report.append("| ").append(file.replace(".jsonl", "")).append(" | ").append(text).append(" | ").append(label).append(" | ").append(of.size());
-            report.append(" | ").append(counts(of.stream().map(Pair::before).toList())).append(" | ").append(counts(of.stream().map(Pair::after).toList()));
-            report.append(" | ").append(of.stream().filter(pair -> GoldenSets.lower(pair.after(), pair.before())).count());
-            report.append(" | ").append(of.stream().filter(pair -> GoldenSets.lower(pair.before(), pair.after())).count()).append(" |\n");
-        }
-    }
-
-    private static String counts(List<String> levels) {
-        return String.join(" / ", GoldenSets.LEVELS.stream().map(level -> String.valueOf(levels.stream().filter(level::equals).count())).toList());
     }
 }

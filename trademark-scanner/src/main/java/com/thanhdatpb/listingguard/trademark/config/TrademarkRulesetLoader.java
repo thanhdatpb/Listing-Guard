@@ -9,6 +9,7 @@ import com.thanhdatpb.listingguard.trademark.AlgorithmVersions;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizationSettings;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -45,6 +47,7 @@ public final class TrademarkRulesetLoader {
     private static final Set<String> CATALOG_PLACEHOLDERS = Set.of("mark", "token", "field");
     private static final Set<String> FUZZY_PLACEHOLDERS = Set.of("mark", "token", "field", "score");
     private static final Set<String> GEO_PLACEHOLDERS = Set.of("place", "sport", "field", "distance", "max_distance");
+    private static final Set<String> FAMOUS_PLACEHOLDERS = Set.of("token", "field", "name", "detail");
     private static final Set<String> PURE_COLOR_PLACEHOLDERS = Set.of("phrase", "field", "tokens");
     private static final Set<String> PRODUCT_NOTE_PLACEHOLDERS =
             Set.of("mark", "mark_classes", "product_type", "product_classes", "from", "to");
@@ -123,12 +126,13 @@ public final class TrademarkRulesetLoader {
         TrademarkRuleset.ColorContainsMark colorContains =
                 parseColorContainsMark(rules.section(RuleIds.COLOR_NAME_CONTAINS_MARK));
         TrademarkRuleset.PureColor pureColor = parsePureColor(rules.section(RuleIds.PURE_COLOR_DESCRIPTION));
+        FamousNameSettings famousName = parseFamousName(rules.optionalSection(RuleIds.FAMOUS_NAME), normalizer);
         rules.finish();
         root.finish();
 
         return new TrademarkRuleset(packId, version, checkedAt, sha256(text), disclaimer, normalization, matching,
                 lexicon, order, exact, phrase, fuzzy, geo, colorContains, pureColor, productClasses, genericWords,
-                sourceLinks, caps, noise, riskScorer, printed);
+                sourceLinks, caps, noise, riskScorer, printed, famousName);
     }
 
     /** ADR-114: optional, so a ruleset published before it keeps its behaviour. The words are the scanner's own list, named with its SHA-256. */
@@ -151,6 +155,53 @@ public final class TrademarkRulesetLoader {
         String note = template(section, "common_word_note", Set.of("mark"));
         section.finish();
         return PrintedText.of(list, sha, minLetters, shortWords, protectedWords, note);
+    }
+
+    /** ADR-115: optional, so a ruleset published before it finds what it found. The lists are the scanner's own, named with their SHA-256. */
+    private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer) {
+        if (section == null) {
+            return null;
+        }
+        parseSource(section.section("source"));
+        Map<String, String> lists = section.stringMap("lists");
+        if (!lists.keySet().equals(Set.copyOf(FamousNameSettings.LISTS))) {
+            throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS);
+        }
+        lists.forEach((list, sha) -> {
+            String held = FamousNames.sha256(list);
+            if (!held.equals(sha)) {
+                throw new TrademarkRulesetException(section.path() + ".lists: '" + list + "' is " + sha + " but this build holds " + held);
+            }
+        });
+        Section groups = section.section("groups");
+        Map<FamousNames.Group, FamousNameSettings.Text> texts = new EnumMap<>(FamousNames.Group.class);
+        for (FamousNames.Group group : FamousNames.Group.values()) {
+            Section entry = groups.section(group.name().toLowerCase(Locale.ROOT));
+            RiskLevel risk = parseRisk(entry);
+            if (risk == RiskLevel.LOW) {
+                throw new TrademarkRulesetException(entry.path() + ".risk must be MEDIUM or HIGH");
+            }
+            texts.put(group, new FamousNameSettings.Text(risk, template(entry, "message", FAMOUS_PLACEHOLDERS), template(entry, "suggestion", FAMOUS_PLACEHOLDERS)));
+            entry.finish();
+        }
+        groups.finish();
+        int cueWords = section.integer("owner_cue_words", 1, 20);
+        int minLetters = section.integer("min_letters", 1, 20);
+        Set<String> ordinary = names(section, "ordinary_labels", normalizer);
+        Set<String> cueOnly = names(section, "characters_with_an_ordinary_sense", normalizer);
+        section.finish();
+        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly);
+    }
+
+    private static Set<String> names(Section section, String key, TextNormalizer normalizer) {
+        Set<String> names = new LinkedHashSet<>();
+        for (String entry : section.strings(key, false)) {
+            String form = normalizer.normalizeMark(entry);
+            if (form.isEmpty() || !names.add(form)) {
+                throw new TrademarkRulesetException(section.path() + "." + key + " entry '" + entry + "' is empty or listed twice (after normalization)");
+            }
+        }
+        return names;
     }
 
     private static Set<String> singleWords(Section section, String key, TextNormalizer normalizer) {
@@ -378,7 +429,7 @@ public final class TrademarkRulesetLoader {
     private static List<String> ruleOrder(Section rules) {
         List<String> declared = rules.keys();
         for (String id : declared) {
-            if (!RuleIds.ALL.contains(id)) {
+            if (!RuleIds.ALL.contains(id) && !RuleIds.OPTIONAL.contains(id)) {
                 throw new TrademarkRulesetException("rules declares unknown rule '" + id + "'");
             }
         }

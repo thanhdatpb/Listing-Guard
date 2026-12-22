@@ -523,7 +523,8 @@ public final class Step5bExtension implements Step5Extension {
         return markTokens.size() == 1 && CommonWordFilter.shipped().isScowlWord(markTokens.get(0));
     }
 
-    private static boolean hasExplicitOwnerCue(List<String> tokens, int start, int end) {
+    /** Whether a word outside {@code start..end} claims an owner or a licence. */
+    static boolean hasExplicitOwnerCue(List<String> tokens, int start, int end) {
         Set<String> cues = Set.of("official", "genuine", "authentic", "licensed", "logo", "brand");
         for (int i = 0; i < tokens.size(); i++) {
             if ((i < start || i >= end) && cues.contains(tokens.get(i))) return true;

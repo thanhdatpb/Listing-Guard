@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The rule ids of the trademark pack and what each one needs. A ruleset declares every rule exactly once; the order
+ * The rule ids of the trademark pack and what each one needs. A ruleset declares every rule of {@link #ALL} exactly once; the order
  * of the declaration is the order the rules run in and the tie-break between equal risks (ADR-009).
  */
 public final class RuleIds {
@@ -22,7 +22,16 @@ public final class RuleIds {
      */
     public static final String WATCHLIST_MATCH = "watchlist_match";
 
-    /** Every rule of the pack. */
+    /**
+     * A name of the scanner's lists of well-known names (ADR-115). Optional: a ruleset published before it does not declare it, so it is not in {@link #ALL}.
+     * It reads no catalog.
+     */
+    public static final String FAMOUS_NAME = "famous_name";
+
+    /** The rules a ruleset may leave out. */
+    public static final List<String> OPTIONAL = List.of(FAMOUS_NAME);
+
+    /** Every rule a ruleset must declare. */
     public static final List<String> ALL = List.of(CATALOG_EXACT, CATALOG_PHRASE, CATALOG_FUZZY,
             GEO_SPORT_COMBINATION, COLOR_NAME_CONTAINS_MARK, PURE_COLOR_DESCRIPTION);
 

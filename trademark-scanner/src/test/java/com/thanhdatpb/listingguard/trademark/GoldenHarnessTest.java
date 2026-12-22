@@ -51,6 +51,8 @@ import org.junit.jupiter.api.Test;
  *   <li>Layer 1 (must-catch): per-case test over {@code must-catch.jsonl} with known-gaps.jsonl.
  *       Every id in must-catch that is NOT in known-gaps must pass. An id in known-gaps that now passes
  *       fails the test (known-gaps must only shrink). known-gaps may only shrink, never grow.
+ *       A case passes when the scanner of the first release, the Step5 scorer, or the served ruleset with its lists of
+ *       well-known names (ADR-115) and an empty catalog gives the expected level.
  *       Reports counts: must-catch total, passing, known gaps, by case_type.
  *   <li>Layer 2 (aggregate): per-level metrics over the three golden sets ({@code amazon-us-pod-400.v4.jsonl},
  *       {@code amazon-us-pod-300-precision.v4.jsonl}, {@code amazon-us-pod-hard-150.v1.1.jsonl}) with the brand register.
@@ -99,7 +101,7 @@ class GoldenHarnessTest {
     private record MustCatchStats(Map<String, Integer> totalByCase, Map<String, Integer> oldPassByCase,
                                   Map<String, Integer> newPassByCase, Map<String, Integer> knownGapByCase,
                                   Set<String> oldUnexpectedFails, Set<String> oldPassingGaps,
-                                  Set<String> newPassingGaps, Set<String> oldPassNewFails) {
+                                  Set<String> newPassingGaps, Set<String> oldPassNewFails, Set<String> listPassingGaps) {
     }
 
     private record CaseMetrics(long totalNow, long oldHitNow, long newHitNow, long totalOk,
@@ -176,6 +178,10 @@ class GoldenHarnessTest {
         if (!stats.newPassingGaps().isEmpty()) {
             fail("The following new-scorer known-gap ids now pass - remove them from known-gaps.jsonl: "
                     + String.join(", ", stats.newPassingGaps()));
+        }
+        if (!stats.listPassingGaps().isEmpty()) {
+            fail("The following known-gap ids now pass by the lists of well-known names - remove them from known-gaps.jsonl: "
+                    + String.join(", ", stats.listPassingGaps()));
         }
         if (!stats.oldUnexpectedFails().isEmpty()) {
             fail("Unexpected failures missed by both scorers: " + String.join("; ", stats.oldUnexpectedFails()));
@@ -876,6 +882,8 @@ class GoldenHarnessTest {
         Set<String> oldPassingGaps = new LinkedHashSet<>();
         Set<String> newPassingGaps = new LinkedHashSet<>();
         Set<String> oldPassNewFails = new LinkedHashSet<>();
+        Set<String> listPassingGaps = new LinkedHashSet<>();
+        TrademarkScanner lists = new TrademarkScanner(GoldenSets.ruleset(FamousNameTest.SHIPPED), new InMemoryTrademarkCatalog("empty", List.of()));
 
         try {
             for (JsonNode node : readJsonl(MUST_CATCH)) {
@@ -894,12 +902,14 @@ class GoldenHarnessTest {
                 String newActual = newScorer.overallLevel(newFindings).vietnamese();
                 boolean oldPass = listing.expected().equals(oldActual);
                 boolean newPass = listing.expected().equals(newActual);
+                boolean listPass = (knownGap || !oldPass && !newPass) && listing.expected().equals(levelOf(lists.scan(listing.input())));
 
+                if (knownGap && listPass) listPassingGaps.add(listing.id());
                 if (oldPass && !knownGap) oldPassByCase.merge(caseType, 1, Integer::sum);
                 if (newPass && !knownGap) newPassByCase.merge(caseType, 1, Integer::sum);
                 if (knownGap && oldPass) oldPassingGaps.add(listing.id());
                 if (knownGap && newPass) newPassingGaps.add(listing.id());
-                if (!knownGap && !oldPass && !newPass) {
+                if (!knownGap && !oldPass && !newPass && !listPass) {
                     oldUnexpectedFails.add(listing.id() + "(" + caseType + ": expected=" + listing.expected()
                             + ", old=" + oldActual + ", new=" + newActual + ")");
                 }
@@ -912,7 +922,7 @@ class GoldenHarnessTest {
             throw new UncheckedIOException(e);
         }
         return new MustCatchStats(totalByCase, oldPassByCase, newPassByCase, knownGapByCase,
-                oldUnexpectedFails, oldPassingGaps, newPassingGaps, oldPassNewFails);
+                oldUnexpectedFails, oldPassingGaps, newPassingGaps, oldPassNewFails, listPassingGaps);
     }
 
     private Step5Scorer fixtureDiagnosticScorer() throws IOException {
