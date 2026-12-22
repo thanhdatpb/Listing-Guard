@@ -17,6 +17,8 @@
 # LISTING_GUARD_VERSION trong .env -> docker compose up -d -> chờ /health 200 (tối đa 180 s) -> chạy
 # scripts/vps/smoke-check.sh -> không đạt thì tự quay về bản trước. Database không tự restore khi tự quay lui:
 # script in cảnh báo nếu migration mới đã chạy.
+# Khi .env bật AI sidecar (LISTING_GUARD_AI_SIDECAR_BASE_URL), sidecar được dựng ở cùng commit và chạy sau khi API đạt.
+# Sidecar lỗi thì chỉ được báo: API vẫn ở bản mới, ảnh chờ tới khi sidecar chạy lại.
 #
 # Biến (tuỳ chọn):
 #   LG_REPO=$HOME/listing-guard            thư mục checkout đang chạy (có .env)
@@ -25,6 +27,7 @@
 #   LG_UPDATE_DIR=$LG_REPO/update           backup của lg-update (git-ignored)
 #   LG_UPDATE_KEEP=5                        số backup giữ trong LG_UPDATE_DIR
 #   LG_HEALTH_TIMEOUT=180                   giây chờ /health
+#   LG_SIDECAR_TIMEOUT=300                  giây chờ AI sidecar nạp xong mô hình
 #   LG_SMOKE_KEY_FILE=$HOME/.lg-smoke-key   file chứa một API key để đọc X-Listing-Guard-Version (không bắt buộc)
 set -euo pipefail
 
@@ -81,6 +84,29 @@ wait_health() {
   echo "  /health chưa đạt sau ${HEALTH_TIMEOUT}s (mã cuối: ${code:-none})"; return 1
 }
 
+# ---- AI sidecar (ADR-081): không có image nào được phát hành, nên dựng từ chính commit đang chạy ----
+SIDECAR_STATE="tắt"
+sidecar_on() { local url; url=$(envget LISTING_GUARD_AI_SIDECAR_BASE_URL | tr -d '"'"'"'\r '); [[ $url == http://ai-sidecar:* || $url == http://ai-sidecar ]]; }
+# Dựng (tag của .env, đã đặt cho bản mới) và chạy sidecar. Không bao giờ làm hỏng lần cập nhật: mọi lỗi chỉ được báo.
+update_sidecar() {
+  SIDECAR_STATE="tắt"
+  sidecar_on || return 0
+  local id t=0 health=""
+  SIDECAR_STATE="LỖI, API không bị ảnh hưởng"
+  say "Dựng và chạy AI sidecar tại $(git -C "$REPO" rev-parse --short=8 HEAD)"
+  if ! dc --profile ai build ai-sidecar || ! dc --profile ai up -d --no-deps ai-sidecar; then
+    echo "  CẢNH BÁO: không dựng hoặc không chạy được sidecar. API vẫn chạy bản mới; ảnh chờ tới khi sidecar chạy lại."
+    return 0
+  fi
+  while (( t < ${LG_SIDECAR_TIMEOUT:-300} )); do
+    id=$(dc --profile ai ps -q ai-sidecar 2>/dev/null | head -1) || id=""
+    [[ -z $id ]] || health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)
+    if [[ $health == healthy ]]; then SIDECAR_STATE="sẵn sàng"; echo "  Sidecar sẵn sàng sau ${t}s"; return 0; fi
+    sleep 5; t=$((t+5))
+  done
+  echo "  CẢNH BÁO: sidecar chưa sẵn sàng sau ${LG_SIDECAR_TIMEOUT:-300}s. API vẫn chạy bản mới. Xem: docker compose --profile prod --profile ai logs --tail=100 ai-sidecar"
+}
+
 run_smoke_check() {   # smoke test sau /health (OPS-1); hỏng thì quay lui như khi /health hỏng
   local script=$REPO/scripts/vps/smoke-check.sh
   # The script is run with bash below, so it does not need the executable bit.
@@ -104,6 +130,7 @@ print_running() {
     echo "  API báo : X-Listing-Guard-Version ${ver:-?}"
   fi
   dc ps -a --format '  {{.Service}}: {{.Status}}'
+  if [[ ${1:-} == updated ]] && sidecar_on; then echo "  ai-sidecar (cùng commit): $SIDECAR_STATE"; fi
 }
 
 require_clean_tree() {
@@ -149,7 +176,8 @@ deploy() {   # $1 mode, $2 ref, $3 image tag (đã có local)
   dc up -d --remove-orphans
   if wait_health && run_smoke_check; then
     printf '%s\t%s\t%s\t%s\t%s\tok\n' "$(date '+%F %T')" "$mode" "$ref" "$commit" "$tag" >> "$HISTORY"
-    print_running
+    update_sidecar
+    print_running updated
   else
     fail_deploy "$mode" "$ref" "$tag" "$commit"
   fi

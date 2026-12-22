@@ -1,0 +1,480 @@
+#!/usr/bin/env bash
+# trademark-setup.sh — bật, đổi và kiểm tra phần trademark của Listing Guard trên VPS chạy Docker Compose (docs/deploy-vps.md, mục 9).
+# Chạy lại bao nhiêu lần cũng được: bước đã xong thì được bỏ qua. Dán từng dòng một.
+#
+#   trademark-setup.sh status                    đang bật gì, có gì trong database (chỉ đọc)
+#   trademark-setup.sh words                     tải danh sách từ thông thường SCOWL, kiểm SHA-256, dựng và nạp
+#   trademark-setup.sh catalog <file.jsonl> [--pin] [--label=<tên>] [--source-date=yyyy-mm-dd] [--license=<điều khoản>]
+#                              [--source=<tên nguồn>] [--url=<địa chỉ nguồn>] [--classes=14,16,...]
+#                                                nhập một catalog, in số nhãn và ngày nguồn; --pin dùng nó và nhớ bản cũ
+#   trademark-setup.sh catalog --back            về lại catalog trước lần --pin gần nhất
+#   trademark-setup.sh noise on|off              giảm nhiễu (docs/trademark-noise-reduction.md)
+#   trademark-setup.sh pictures on|off           kho ảnh, AI sidecar, kiểm thiết kế, vật thể trong ảnh (cần 12 GB RAM)
+#   trademark-setup.sh check                     kiểm mọi phần đang bật (chỉ đọc); có lỗi thì trả mã 1
+#   --yes                                        không hỏi lại
+#
+# Trước khi sửa .env, script nói sẽ làm gì và hỏi. Nó chép .env vào ~/.lg-trademark, tạo lại API, chờ /health; không đạt thì đặt lại .env cũ.
+# Script không bao giờ in một giá trị của .env.
+#
+# Biến (tuỳ chọn): LG_REPO=$HOME/listing-guard, LG_TRADEMARK_STATE=$HOME/.lg-trademark, LG_CATALOGS_DIR=$HOME/lg-catalogs, LG_WORDS_DIR=$HOME/lg-words,
+#   LG_HEALTH_TIMEOUT=180, LG_SIDECAR_TIMEOUT=300, LG_JOB_TIMEOUT=7200 (giây), LG_POLL=5, LG_SMOKE_KEY_FILE=$HOME/.lg-smoke-key
+set +x
+set -euo pipefail
+umask 077
+
+REPO=$(cd "${LG_REPO:-$HOME/listing-guard}" 2>/dev/null && pwd) || { echo "Không có thư mục repo: đặt LG_REPO" >&2; exit 1; }
+STATE=${LG_TRADEMARK_STATE:-$HOME/.lg-trademark}
+CATALOGS=${LG_CATALOGS_DIR:-$HOME/lg-catalogs}
+WORDS=${LG_WORDS_DIR:-$HOME/lg-words}
+LOCK_DIR=${LG_STATE_DIR:-$HOME/.lg-update}
+HEALTH_TIMEOUT=${LG_HEALTH_TIMEOUT:-180}
+SIDECAR_TIMEOUT=${LG_SIDECAR_TIMEOUT:-300}
+JOB_TIMEOUT=${LG_JOB_TIMEOUT:-7200}
+POLL=${LG_POLL:-5}
+SMOKE_KEY_FILE=${LG_SMOKE_KEY_FILE:-$HOME/.lg-smoke-key}
+MEMINFO=${LG_MEMINFO:-/proc/meminfo}
+RAM_NEEDED=12000000000
+SCOWL=scowl-2020.12.07
+SCOWL_URL=https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/$SCOWL.tar.gz
+WORD_LIST=$SCOWL-s20-min5
+SIDECAR_URL=http://ai-sidecar:8000
+YES=0
+
+say()  { printf '\n%s\n' "$*"; }
+die()  { printf '\nLỖI: %s\n' "$*" >&2; exit 1; }
+dc()   { docker compose --profile prod "$@"; }
+raw_get() { awk -F= -v k="$1" '$1==k {v=substr($0, index($0,"=")+1)} END{print v}' "$REPO/.env"; }
+envget() { raw_get "$1" | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+is_on()  { [[ $(envget "$1" | tr '[:upper:]' '[:lower:]') == true ]]; }
+on_off() { if is_on "$1"; then echo 'bật'; else echo 'tắt'; fi; }
+
+confirm() {   # không có --yes thì hỏi; không có ai để hỏi thì dừng
+  (( YES )) && return 0
+  [[ -t 0 ]] || die "Cần bạn đồng ý nhưng không có terminal để hỏi. Chạy lại với --yes nếu đồng ý."
+  local answer
+  read -r -p "  $1 [y/N] " answer || answer=n
+  [[ $answer =~ ^([yY]|[yY][eE][sS]|[cC]|[cC][oó])$ ]] || { echo "  Đã dừng theo ý bạn."; exit 3; }
+}
+
+psql_at() { dc exec -T postgres sh -c 'exec psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -At' 2>/dev/null; }
+query()   { printf '%s\n' "$1" | psql_at; }
+
+take_lock() {   # cùng khoá với lg-update.sh: hai bên đều sửa .env
+  command -v flock >/dev/null || return 0
+  mkdir -p "$LOCK_DIR"; chmod 700 "$LOCK_DIR"
+  exec 9>"$LOCK_DIR/lock"
+  flock -n 9 || die "lg-update.sh hoặc một lần thiết lập khác đang chạy. Chưa đổi gì."
+}
+
+health_code() {
+  local port; port=$(envget API_PORT)
+  curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:${port:-8080}/health" 2>/dev/null || true
+}
+wait_health() {
+  local t=0
+  while (( t < HEALTH_TIMEOUT )); do
+    [[ $(health_code) == 200 ]] && { echo "  /health trả 200."; return 0; }
+    sleep "$POLL"; t=$((t + POLL))
+  done
+  echo "  /health chưa trả 200 sau ${HEALTH_TIMEOUT} giây."
+  return 1
+}
+
+write_env() {   # KEY=VALUE...: đổi đúng các dòng này, giữ chủ và quyền của file
+  local tmp pair key; tmp=$(mktemp "$REPO/.env.XXXXXX")
+  cp "$REPO/.env" "$tmp.in"
+  for pair in "$@"; do
+    key=${pair%%=*}
+    LG_LINE=$pair awk -F= -v k="$key" 'BEGIN{line=ENVIRON["LG_LINE"]} $1==k {if(!d) print line; d=1; next} {print} END{if(!d) print line}' "$tmp.in" > "$tmp"
+    cp "$tmp" "$tmp.in"
+  done
+  rm -f "$tmp.in"
+  chown --reference="$REPO/.env" "$tmp" 2>/dev/null || true
+  chmod --reference="$REPO/.env" "$tmp" 2>/dev/null || chmod 600 "$tmp"
+  mv "$tmp" "$REPO/.env"
+}
+
+put_back() {   # $1: bản .env đã chép
+  say "Đặt lại .env cũ và tạo lại API..."
+  cp "$1" "$REPO/.env"
+  dc up -d --no-deps api >/dev/null 2>&1 || true
+  wait_health || echo "  CẢNH BÁO: API cũng chưa lên với .env cũ. Xem: docker compose --profile prod logs --tail=100 api"
+}
+
+# $1: câu nói sẽ làm gì; còn lại KEY=VALUE. Chỉ in tên biến.
+change_env() {
+  local what=$1 pair copy; shift
+  local changes=()
+  for pair in "$@"; do [[ $(envget "${pair%%=*}") == "${pair#*=}" ]] || changes+=("$pair"); done
+  if (( ${#changes[@]} == 0 )); then
+    echo "  .env đã đúng, không sửa gì."
+    dc up -d --no-deps api >/dev/null 2>&1 || die "Không khởi động được API. .env không bị sửa."
+    wait_health || die "API chưa trả /health 200. .env không bị sửa."
+    return 0
+  fi
+  say "$what"
+  echo "  Sẽ sửa ${#changes[@]} dòng trong .env: $(printf '%s ' "${changes[@]%%=*}")"
+  echo "  .env hiện tại được chép vào $STATE; API được tạo lại (gián đoạn khoảng một phút); /health không đạt thì đặt lại .env cũ."
+  confirm "Làm bây giờ?"
+  mkdir -p "$STATE"; chmod 700 "$STATE"
+  copy=$(mktemp "$STATE/env-$(date +%Y%m%d-%H%M%S)-XXXX"); cp "$REPO/.env" "$copy"; chmod 600 "$copy"
+  ls -1t "$STATE"/env-* 2>/dev/null | tail -n +11 | while IFS= read -r old; do rm -f -- "$old"; done
+  write_env "${changes[@]}"
+  if ! dc config -q >/dev/null 2>&1; then put_back "$copy"; die "Compose không nhận cấu hình mới. Đã đặt lại .env cũ."; fi
+  if ! dc up -d --no-deps api >/dev/null 2>&1 || ! wait_health; then
+    put_back "$copy"
+    die "API không lên với cấu hình mới, đã đặt lại .env cũ. Xem lý do: docker compose --profile prod logs --tail=100 api"
+  fi
+  echo "  Xong."
+}
+
+# Chạy một job một lần. $1: mẫu của dòng kết quả; còn lại: tham số sau `docker compose run`. Đặt JOB_RESULT.
+# Job có thể không tự thoát sau dòng kết quả: khi đó script dừng đúng container nó đã mở.
+JOB_RESULT=''
+run_job() {
+  local want=$1 name="lg-trademark-setup-$$-$RANDOM" log pid t=0 left; shift
+  JOB_RESULT=''
+  mkdir -p "$STATE"; chmod 700 "$STATE"
+  log=$STATE/last-job.log; : > "$log"; chmod 600 "$log"
+  dc --profile admin --profile tools run --rm -T --name "$name" "$@" > "$log" 2>&1 < /dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if grep -Eq "$want" "$log"; then
+      for (( left = 15; left > 0; left-- )); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      if kill -0 "$pid" 2>/dev/null; then docker stop "$name" >/dev/null 2>&1 || true; fi
+      break
+    fi
+    if (( t >= JOB_TIMEOUT )); then docker stop "$name" >/dev/null 2>&1 || true; break; fi
+    sleep 1; t=$((t + 1))
+  done
+  wait "$pid" 2>/dev/null || true
+  JOB_RESULT=$(grep -Eo "$want" "$log" | tail -1 || true)
+  [[ -n $JOB_RESULT ]] || return 1
+  rm -f "$log"
+}
+
+words_loaded() { query "SELECT count(*) FROM common_english_words WHERE list_version = '$WORD_LIST';" || echo ''; }
+
+# ---- lệnh ----
+cmd_words() {
+  local count archive pinned list
+  count=$(words_loaded)
+  [[ -n $count ]] || die "Không đọc được database. API và Postgres có đang chạy không?"
+  if (( count > 0 )); then echo "Danh sách từ thông thường đã có trong database ($count từ). Không làm gì."; return 0; fi
+  pinned=$(sed -n 's/^ARCHIVE_SHA256 = "\([0-9a-f]\{64\}\)"$/\1/p' "$REPO/scripts/build-common-words.py")
+  [[ -n $pinned ]] || die "Không thấy SHA-256 đã ghim trong scripts/build-common-words.py"
+  say "Sẽ tải danh sách từ SCOWL 2020.12.07 (khoảng 3 MB) từ SourceForge vào $WORDS, kiểm SHA-256, dựng danh sách và nạp vào database."
+  echo "  .env không bị sửa. Thông báo bản quyền của SCOWL nằm cạnh danh sách (file .COPYRIGHT): đọc nó trước khi phân phối lại."
+  confirm "Làm bây giờ?"
+  mkdir -p "$WORDS"; archive=$WORDS/$SCOWL.tar.gz
+  if [[ ! -f $archive ]] || [[ $(sha256sum "$archive" | cut -d' ' -f1) != "$pinned" ]]; then
+    curl -fsSL --retry 3 -m 600 -o "$archive.part" "$SCOWL_URL" || { rm -f "$archive.part"; die "Không tải được SCOWL. Chưa đổi gì."; }
+    if [[ $(sha256sum "$archive.part" | cut -d' ' -f1) != "$pinned" ]]; then
+      rm -f "$archive.part"; die "File tải về không đúng SHA-256 đã ghim, đã xoá. Chưa đổi gì."
+    fi
+    mv "$archive.part" "$archive"
+  fi
+  echo "  SHA-256 của file tải về đúng."
+  list=$REPO/catalogs/raw/common-words
+  (umask 022; mkdir -p "$list"; python3 -I "$REPO/scripts/build-common-words.py" "$archive" "$list" >/dev/null) || die "Không dựng được danh sách từ."
+  run_job '(Stored the common word list|The common word list is already loaded:)' -v "$list:/words:ro" admin catalog common-words "/words/$WORD_LIST.txt" \
+    || die "Không nạp được danh sách từ. Nhật ký của job: $STATE/last-job.log"
+  echo "  Đã nạp $(words_loaded) từ. Bước sau: trademark-setup.sh noise on"
+}
+
+sql_catalogs() {
+  query "SELECT version || '|' || records_loaded || '|' || source_date || '|' || imported_at::date FROM trademark_catalog_version ORDER BY id DESC LIMIT 10;"
+}
+# Bản đang dùng, đọc từ database: rỗng khi không ghim, hoặc bản đã ghim không có ở đó.
+pinned_in_db() {
+  local version; version=$(envget TRADEMARK_CATALOG_VERSION)
+  [[ $version =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || return 0
+  query "SELECT version FROM trademark_catalog_version WHERE version = '$version';"
+}
+
+ask_value() {   # $1 giá trị đã có, $2 câu hỏi, $3 tuỳ chọn cần thêm khi không hỏi được
+  if [[ -n $1 ]]; then printf '%s' "$1"; return; fi
+  [[ -t 0 ]] && (( ! YES )) || die "Thiếu $3. Chưa đổi gì."
+  local answer; read -r -p "  $2: " answer
+  [[ -n $answer ]] || die "Thiếu $3. Chưa đổi gì."
+  printf '%s' "$answer"
+}
+
+pin_catalog() {   # $1 bản trong database, hoặc @follow, @none
+  local target=$1 before what
+  if is_on TRADEMARK_FOLLOW_ACTIVATION; then before=@follow; else before=$(envget TRADEMARK_CATALOG_VERSION); before=${before:-@none}; fi
+  if [[ $before == "$target" ]]; then echo "  Catalog này đang được dùng."; change_env '' ; return 0; fi
+  case $target in
+    @follow) what="Dùng lại catalog theo lần kích hoạt mới nhất."
+             change_env "$what" TRADEMARK_CATALOG_VERSION= TRADEMARK_FOLLOW_ACTIVATION=true ;;
+    @none)   what="Không dùng catalog nào (như trước)."
+             change_env "$what" TRADEMARK_CATALOG_VERSION= TRADEMARK_FOLLOW_ACTIVATION=false ;;
+    *)       what="Dùng catalog $target. Bản đang dùng vẫn nằm trong database để quay lại."
+             change_env "$what" "TRADEMARK_CATALOG_VERSION=$target" TRADEMARK_FOLLOW_ACTIVATION=false ;;
+  esac
+  printf '%s\n' "$before" > "$STATE/catalog-previous"
+  echo "  Quay lại bản trước: trademark-setup.sh catalog --back"
+}
+
+cmd_catalog() {
+  local file='' pin=0 back=0 label='' date='' license='' source='' url='' classes='' arg
+  for arg in "$@"; do
+    case $arg in
+      --pin) pin=1 ;; --back) back=1 ;;
+      --label=*) label=${arg#*=} ;; --source-date=*) date=${arg#*=} ;; --license=*) license=${arg#*=} ;;
+      --source=*) source=${arg#*=} ;; --url=*) url=${arg#*=} ;; --classes=*) classes=${arg#*=} ;;
+      -*) die "Không có tuỳ chọn này cho catalog. Xem phần đầu của script." ;;
+      *) [[ -z $file ]] || die "Chỉ nhận một file."; file=$arg ;;
+    esac
+  done
+  if (( back )); then
+    [[ -s $STATE/catalog-previous ]] || die "Chưa có lần --pin nào để quay lại."
+    pin_catalog "$(head -1 "$STATE/catalog-previous")"
+    return 0
+  fi
+  [[ -n $file ]] || die "Dùng: trademark-setup.sh catalog <file.jsonl> [--pin]"
+  [[ -f $file ]] || die "Không có file này."
+  file=$(readlink -f "$file")
+  local name raw=$REPO/catalogs/raw manifest=$CATALOGS/manifest.yaml report sha lines free
+  name=$(basename "$file")
+  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ && $name == *.jsonl ]] || die "Tên file chỉ dùng chữ, số, dấu chấm, gạch dưới, gạch ngang và kết thúc bằng .jsonl"
+  label=${label:-$(printf '%s' "${name%.jsonl}" | tr '[:upper:]' '[:lower:]')}
+  [[ $label =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || die "Nhãn của catalog chỉ dùng chữ thường, số, dấu chấm, gạch dưới, gạch ngang: thêm --label=<tên>"
+  sha=$(sha256sum "$file" | cut -d' ' -f1); lines=$(wc -l < "$file")
+  echo "File có $lines dòng, SHA-256 ${sha:0:12}…"
+
+  # báo cáo của hf-convert nằm cạnh file: nguồn, giấy phép và ngày lấy từ đó
+  report=$file.report.json
+  if [[ -f $report ]]; then
+    local found; found=$(python3 -I - "$report" "$sha" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1], encoding="utf-8"))
+if report.get("outputSha256") != sys.argv[2]:
+    sys.exit(3)
+if report.get("completeness") == "INCOMPLETE":
+    sys.exit(4)
+source = report.get("source") or {}
+for key in ("source_name", "url", "license", "source_date"):
+    print(" ".join(str(source.get(key) or "").split()))
+PY
+    ) || case $? in
+      3) die "Báo cáo cạnh file là của một file khác (SHA-256 khác nhau). Chưa đổi gì." ;;
+      4) die "Báo cáo nói lần chuyển đổi này CHƯA ĐẦY ĐỦ. Chuyển đổi lại trước khi nhập. Chưa đổi gì." ;;
+      *) die "Không đọc được báo cáo cạnh file. Chưa đổi gì." ;;
+    esac
+    local values; mapfile -t values <<< "$found"
+    source=${source:-${values[0]:-}}; url=${url:-${values[1]:-}}; license=${license:-${values[2]:-}}; date=${date:-${values[3]:-}}
+  fi
+
+  local entry_sha=''
+  [[ -f $manifest ]] && entry_sha=$(awk -v want="$label" '
+    /^[[:space:]]*- version:/ {v=$3; gsub(/["\047]/, "", v); here=(v==want)}
+    here && $1=="sha256:" {gsub(/["\047]/, "", $2); print $2; exit}' "$manifest")
+  if [[ -n $entry_sha && $entry_sha != "$sha" ]]; then
+    die "Manifest đã có nhãn $label cho một file khác. Thêm --label=<tên khác>. Chưa đổi gì."
+  fi
+  if [[ -z $entry_sha ]]; then
+    date=$(ask_value "$date" "Ngày của dữ liệu nguồn (yyyy-mm-dd)" "--source-date=yyyy-mm-dd")
+    [[ $date =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$date" >/dev/null 2>&1 || die "Ngày nguồn phải là yyyy-mm-dd. Chưa đổi gì."
+    source=$(ask_value "$source" "Tên nguồn dữ liệu" "--source=<tên nguồn>")
+    url=$(ask_value "$url" "Địa chỉ của nguồn" "--url=<địa chỉ>")
+    license=$(ask_value "$license" "Điều khoản dùng dữ liệu (bạn phải tự đọc)" "--license=<điều khoản>")
+    classes=${classes:-14,16,18,20,21,24,25,28}
+    [[ $classes =~ ^[0-9]{1,2}(,[0-9]{1,2})*$ ]] || die "--classes là các số Nice cách nhau bằng dấu phẩy. Chưa đổi gì."
+  fi
+  free=$(df -Pk "$REPO" | awk 'NR==2 {print int($4/1024)}')
+
+  say "Sẽ nhập catalog $label vào database (bản mới, không xoá bản nào)."
+  echo "  Mục manifest: $manifest (ngoài repo). Đĩa còn trống ${free} MB; một triệu nhãn cần khoảng 1 GB."
+  echo "  Nhập một triệu nhãn mất vài phút. API vẫn chạy."
+  confirm "Làm bây giờ?"
+  if [[ $file != "$raw/$name" ]]; then
+    if [[ -f $raw/$name && $(sha256sum "$raw/$name" | cut -d' ' -f1) != "$sha" ]]; then
+      die "catalogs/raw đã có một file khác cùng tên. Đổi tên file rồi chạy lại. Chưa đổi gì."
+    fi
+    (umask 022; mkdir -p "$raw" && cp "$file" "$raw/.$name.part" && mv "$raw/.$name.part" "$raw/$name") || die "Không ghi được vào catalogs/raw của repo (quyền hoặc hết đĩa)."
+  fi
+  chmod a+r "$raw/$name" 2>/dev/null || true
+  if [[ -z $entry_sha ]]; then
+    (umask 022; mkdir -p "$CATALOGS")
+    if [[ -f $manifest ]]; then
+      cp "$manifest" "$manifest.before"
+      sed -i 's/^catalogs:[[:space:]]*\[[[:space:]]*\][[:space:]]*$/catalogs:/' "$manifest"
+      [[ -z $(tail -c 1 "$manifest") ]] || echo >> "$manifest"
+    else printf 'catalogs:\n' > "$manifest"; fi
+    LABEL=$label NAME=$name SOURCE=$source URL=$url LICENSE=$license DATE=$date SHA=$sha CLASSES=$classes python3 -I - >> "$manifest" <<'PY'
+import json, os
+e = os.environ
+quoted = lambda key: json.dumps(e[key], ensure_ascii=False)
+print(f"""  - version: {e['LABEL']}
+    format_version: jsonl-2
+    sources:
+      - source_key: uspto
+        file: {e['NAME']}
+        source_name: {quoted('SOURCE')}
+        url: {quoted('URL')}
+        license: {quoted('LICENSE')}
+        source_date: {e['DATE']}
+        sha256: {e['SHA']}
+    filters:
+      include_classes: [{e['CLASSES'].replace(',', ', ')}]
+      include_status: [REGISTERED, PENDING]""")
+PY
+    chmod a+r "$manifest"
+  fi
+  if ! run_job 'Trademark catalog version [A-Za-z0-9._-]+ \((ALREADY_)?IMPORTED\)' -v "$manifest:/catalogs/manifest.yaml:ro" trademark-import "--catalog=$label"; then
+    if [[ -z $entry_sha ]]; then
+      if [[ -f $manifest.before ]]; then mv "$manifest.before" "$manifest"; else rm -f "$manifest"; fi
+    fi
+    die "Không nhập được catalog. Nhật ký của job: $STATE/last-job.log. Bản đang dùng không đổi."
+  fi
+  rm -f "$manifest.before"
+  local version row
+  version=$(sed -E 's/^Trademark catalog version ([^ ]+) .*/\1/' <<< "$JOB_RESULT")
+  row=$(query "SELECT records_loaded || '|' || source_date FROM trademark_catalog_version WHERE version = '$version';")
+  [[ $JOB_RESULT == *ALREADY_IMPORTED* ]] && echo "  Catalog này đã có sẵn trong database."
+  echo "  Bản: $version"
+  echo "  Số nhãn: ${row%%|*}; ngày nguồn: ${row##*|}"
+  if (( pin )); then pin_catalog "$version"
+  else echo "  Chưa dùng. Để dùng: chạy lại lệnh này với --pin"; fi
+}
+
+cmd_noise() {
+  case ${1:-} in
+    on)
+      local count; count=$(words_loaded)
+      [[ -n $count ]] || die "Không đọc được database. API và Postgres có đang chạy không?"
+      (( count > 0 )) || die "Chưa có danh sách từ thông thường: chạy trademark-setup.sh words trước. Chưa đổi gì."
+      change_env "Bật giảm nhiễu. Mọi listing trong kho được kiểm lại một lượt ở nền." LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true ;;
+    off)
+      change_env "Tắt giảm nhiễu. Mọi listing trong kho được kiểm lại một lượt ở nền." LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=false ;;
+    *) die "Dùng: trademark-setup.sh noise on|off" ;;
+  esac
+}
+
+sidecar_health() {
+  local id; id=$(dc --profile ai ps -q ai-sidecar 2>/dev/null | head -1)
+  [[ -n $id ]] || { echo none; return; }
+  docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo none
+}
+wait_sidecar() {
+  local t=0
+  while (( t < SIDECAR_TIMEOUT )); do
+    [[ $(sidecar_health) == healthy ]] && { echo "  Sidecar sẵn sàng."; return 0; }
+    sleep "$POLL"; t=$((t + POLL))
+  done
+  return 1
+}
+
+cmd_pictures() {
+  local flags=(LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED)
+  case ${1:-} in
+    on)
+      local total missing=() key folder was started=0
+      total=$(awk '/^MemTotal:/ {printf "%.0f", $2 * 1024}' "$MEMINFO")
+      (( ${total:-0} >= RAM_NEEDED )) || die "Máy có $(( ${total:-0} / 1000000000 )) GB RAM, phần ảnh cần 12 GB. Chưa đổi gì."
+      for key in LISTING_GUARD_CONSOLE_ENABLED LISTING_GUARD_WORKSPACE_ENABLED LISTING_GUARD_WORKSPACE_AUDIT_ENABLED LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED; do
+        is_on "$key" || missing+=("$key")
+      done
+      (( ${#missing[@]} == 0 )) || die "Kiểm thiết kế cần kho listing, kiểm tra nền và project. Đang tắt: ${missing[*]}. Chưa đổi gì."
+      folder=$(envget LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY)
+      local changes=(LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true "LISTING_GUARD_AI_SIDECAR_BASE_URL=$SIDECAR_URL" "${flags[@]/%/=true}")
+      [[ -n $folder ]] || changes+=(LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets)
+      say "Sẽ dựng và chạy AI sidecar trên máy này (đọc chữ và tìm vật thể trong ảnh; chỉ mạng nội bộ), rồi bật kho ảnh, kiểm thiết kế và vật thể."
+      echo "  Lần dựng đầu tải vài GB thư viện và mô hình, mất 10 đến 30 phút, và cần khoảng 10 GB đĩa (còn trống $(df -Pk "$REPO" | awk 'NR==2 {print int($4/1048576)}') GB)."
+      echo "  Độ nhạy của phần tìm vật thể trên thiết kế thật chưa được đo."
+      confirm "Làm bây giờ?"
+      was=$(sidecar_health)
+      if [[ $was != healthy ]]; then
+        dc --profile ai build ai-sidecar || die "Không dựng được sidecar. .env chưa bị sửa."
+        dc --profile ai up -d --no-deps ai-sidecar >/dev/null 2>&1 || die "Không chạy được sidecar. .env chưa bị sửa."
+        started=1
+        wait_sidecar || { dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
+          die "Sidecar chưa sẵn sàng sau ${SIDECAR_TIMEOUT} giây, đã dừng nó. .env chưa bị sửa. Xem: docker compose --profile prod --profile ai logs --tail=100 ai-sidecar"; }
+      fi
+      # API không lên thì sidecar vừa mở cũng dừng: mọi thứ về như trước lệnh này
+      if ! (YES=1; change_env "Bật kho ảnh, kiểm thiết kế và vật thể trong ảnh." "${changes[@]}"); then
+        (( started )) && { dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true; }
+        exit 1
+      fi ;;
+    off)
+      change_env "Tắt kho ảnh, kiểm thiết kế và vật thể trong ảnh. Ảnh và kết quả đã có được giữ lại, bật lại là thấy." \
+        "${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=
+      dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
+      echo "  Đã dừng sidecar." ;;
+    *) die "Dùng: trademark-setup.sh pictures on|off" ;;
+  esac
+}
+
+cmd_status() {
+  local count pinned rows
+  say "Phần trademark trên máy này"
+  echo "  /health                : $( [[ $(health_code) == 200 ]] && echo '200' || echo 'chưa đạt')"
+  count=$(words_loaded)
+  echo "  Từ thông thường        : ${count:-không đọc được database}${count:+ từ trong database}"
+  echo "  Giảm nhiễu             : $(on_off LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED)"
+  if is_on TRADEMARK_FOLLOW_ACTIVATION; then echo "  Catalog đang dùng      : theo lần kích hoạt mới nhất"
+  elif [[ -z $(envget TRADEMARK_CATALOG_VERSION) ]]; then echo "  Catalog đang dùng      : không có"
+  else
+    pinned=$(pinned_in_db || true)
+    echo "  Catalog đang dùng      : ${pinned:-bản ghi trong .env không có trong database}"
+  fi
+  rows=$(sql_catalogs || true)
+  if [[ -n $rows ]]; then
+    echo "  Catalog trong database (mới nhất trước; bản | số nhãn | ngày nguồn | ngày nhập):"
+    sed 's/^/    /; s/|/ | /g' <<< "$rows"
+  fi
+  echo "  Kho ảnh                : $(on_off LISTING_GUARD_WORKSPACE_ASSETS_ENABLED)"
+  echo "  Kiểm thiết kế          : $(on_off LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED)"
+  echo "  Vật thể trong ảnh      : $(on_off LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED)"
+  echo "  Hai cột chữ trên ảnh   : $(on_off LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS)"
+  if [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then echo "  AI sidecar             : bật, $( [[ $(sidecar_health) == healthy ]] && echo 'sẵn sàng' || echo 'CHƯA sẵn sàng')"
+  else echo "  AI sidecar             : tắt"; fi
+  [[ -s $STATE/catalog-previous ]] && echo "  Có thể về catalog trước: trademark-setup.sh catalog --back"
+  return 0
+}
+
+cmd_check() {
+  local failed=0 count pinned code key state
+  report() { printf '%-5s %s\n' "$1" "$2"; [[ $1 != FAIL ]] || failed=1; }
+  if [[ $(health_code) == 200 ]]; then report PASS '/health trả 200'; else report FAIL '/health không trả 200'; fi
+  count=$(words_loaded)
+  if [[ -z $count ]]; then report FAIL 'Không đọc được database'
+  elif (( count > 0 )); then report PASS "Danh sách từ thông thường: $count từ"
+  elif is_on LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED; then report FAIL 'Giảm nhiễu bật nhưng chưa có danh sách từ'
+  else report WARN 'Chưa nạp danh sách từ thông thường (trademark-setup.sh words)'; fi
+  if is_on LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED; then report PASS 'Giảm nhiễu bật'; else report WARN 'Giảm nhiễu tắt (trademark-setup.sh noise on)'; fi
+  if is_on TRADEMARK_FOLLOW_ACTIVATION; then
+    if [[ -n $(envget TRADEMARK_CATALOG_VERSION) ]]; then report FAIL 'Vừa ghim catalog vừa đi theo lần kích hoạt'; else report PASS 'Catalog theo lần kích hoạt mới nhất'; fi
+  elif [[ -z $(envget TRADEMARK_CATALOG_VERSION) ]]; then report FAIL 'Chưa dùng catalog nào (trademark-setup.sh catalog <file.jsonl> --pin)'
+  else
+    pinned=$(pinned_in_db || true)
+    if [[ -n $pinned ]]; then report PASS "Catalog đang ghim có trong database: $(query "SELECT records_loaded || ' nhãn, ngày nguồn ' || source_date FROM trademark_catalog_version WHERE version = '$pinned';")"
+    else report FAIL 'Catalog đang ghim không có trong database'; fi
+  fi
+  if [[ -r $SMOKE_KEY_FILE ]]; then
+    key=$(tr -d '[:space:]' < "$SMOKE_KEY_FILE"); code=$(envget API_PORT)
+    state=$(printf 'header = "X-API-Key: %s"\n' "$key" | curl -s -m 10 -K - "http://127.0.0.1:${code:-8080}/api/v1/capabilities" \
+      | python3 -I -c 'import json,sys; print((json.load(sys.stdin).get("trademarkCatalog") or {}).get("state", ""))' 2>/dev/null || true)
+    if [[ $state == READY ]]; then report PASS 'API nói catalog READY'; else report FAIL 'API không nói catalog READY'; fi
+  else report WARN 'Chưa hỏi API về catalog: không có file key của smoke check'; fi
+  if is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED; then
+    report PASS 'Kho ảnh bật'
+    if [[ -z $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then report WARN 'Kho ảnh bật nhưng không có sidecar: ảnh không được đọc chữ'
+    elif [[ $(sidecar_health) == healthy ]]; then report PASS 'AI sidecar sẵn sàng'
+    else report FAIL 'AI sidecar chưa sẵn sàng'; fi
+  else report WARN 'Phần ảnh tắt (trademark-setup.sh pictures on)'; fi
+  if (( failed )); then echo; echo 'KẾT QUẢ: có lỗi.'; return 1; fi
+  echo; echo 'KẾT QUẢ: đạt.'
+}
+
+args=()
+for a in "$@"; do if [[ $a == --yes ]]; then YES=1; else args+=("$a"); fi; done
+set -- "${args[@]+"${args[@]}"}"
+cmd=${1:-}; shift || true
+[[ $cmd =~ ^(status|words|catalog|noise|pictures|check)$ ]] || { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ -r $REPO/.env ]] || die "Không đọc được .env trong repo."
+cd "$REPO"
+mkdir -p "$STATE"; chmod 700 "$STATE"
+case $cmd in status|check) ;; *) take_lock ;; esac
+"cmd_$cmd" "$@"
