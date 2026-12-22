@@ -11,8 +11,8 @@
 <!-- What a sign-in link opens (ADR-040, UX-7). The link only shows this page; the POST below signs in, with its CSRF field, as before. A link
      that is used or expired offers a new one, to the address typed in this browser when there is one. -->
 <main class="lg-auth">
-    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
+        <a th:replace="~{console/components/auth :: intro}"></a>
             <div class="lg-auth__card">
                 <th:block th:if="${valid}">
                     <h1 class="lg-auth__title" th:text="#{verify.heading}"></h1>
@@ -40,6 +40,7 @@
                 </th:block>
             </div>
     </div>
+    <div th:replace="~{console/components/auth :: foot}"></div>
 </main>
 </body>
 </html>

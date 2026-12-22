@@ -10,34 +10,32 @@
 <div th:replace="~{console/layout :: demoBanner}"></div>
 <!-- Sign-in methods shown in the configured order. -->
 <main class="lg-auth">
-    <a class="lg-auth__brand" th:href="@{/}" th:aria-label="#{brand.name}"><img th:src="@{/brand/logo/symbol.svg(v=${assetVersion})}" alt=""></a>
     <div class="lg-auth__column">
-            <div class="lg-auth__card">
-                <h1 class="lg-auth__title" th:text="#{login.heading}"></h1>
-                <p class="lg-auth__lead lg-auth__lead--center" th:text="#{login.subtitle}"></p>
-                <p class="lg-auth__message" th:if="${message}" th:text="${message}" role="status"></p>
-                <p class="lg-auth__error" th:if="${error}" th:text="${error}" role="alert"></p>
-                <a class="lg-btn lg-btn--block lg-auth__google-button" th:if="${accessEnabled}" th:classappend="${passwordEnabled ? '' : 'lg-btn--primary'}" th:href="${accessHref}">
-                    <svg class="lg-auth__google" th:if="${accessGoogle}" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-                    <span th:text="${accessLabel}"></span>
-                </a>
-                <p class="lg-auth__divider" th:if="${accessEnabled and passwordEnabled}"><span th:text="#{login.or}"></span></p>
-                <form th:if="${passwordEnabled}" method="post" th:action="@{/login}" th:object="${emailForm}">
-                    <div class="lg-field">
-                        <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>
-                        <input class="lg-input" id="email" type="email" th:field="*{email}" autocomplete="username" maxlength="254" required
-                               th:placeholder="#{login.email.placeholder}" autofocus
-                               th:attr="aria-invalid=${emailError != null ? 'true' : null},aria-describedby=${emailError != null ? 'email-error' : null}">
-                        <p class="lg-field__error" id="email-error" th:if="${emailError}" th:text="${emailError}" role="alert"></p>
-                    </div>
-                    <div th:replace="~{console/components/auth :: password('password', #{login.password.label}, 'current-password', ${passwordError})}"></div>
-                    <p class="lg-auth__forgot"><a th:href="@{/login/forgot}" th:text="#{login.forgot}"></a></p>
-                    <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{login.submit}"></button>
-                </form>
-                <p class="lg-auth__other" th:if="${autoCreate}" th:text="#{login.auto-create}"></p>
-            </div>
-            <div th:replace="~{console/components/auth :: foot}"></div>
+        <a th:replace="~{console/components/auth :: intro}"></a>
+        <div class="lg-auth__card">
+            <h1 class="lg-auth__title" th:text="#{login.heading}"></h1>
+            <p class="lg-auth__message" th:if="${message}" th:text="${message}" role="status"></p>
+            <p class="lg-auth__error" th:if="${error}" th:text="${error}" role="alert"></p>
+            <form th:if="${passwordEnabled}" method="post" th:action="@{/login}" th:object="${emailForm}">
+                <div class="lg-field">
+                    <label class="lg-field__label" for="email" th:text="#{login.email.label}"></label>
+                    <input class="lg-input" id="email" type="email" th:field="*{email}" autocomplete="username" maxlength="254" required
+                           th:placeholder="#{login.email.placeholder}" autofocus
+                           th:attr="aria-invalid=${emailError != null ? 'true' : null},aria-describedby=${emailError != null ? 'email-error' : null}">
+                    <p class="lg-field__error" id="email-error" th:if="${emailError}" th:text="${emailError}" role="alert"></p>
+                </div>
+                <div th:replace="~{console/components/auth :: password('password', #{login.password.label}, 'current-password', ${passwordError})}"></div>
+                <p class="lg-auth__forgot"><a th:href="@{/login/forgot}" th:text="#{login.forgot}"></a></p>
+                <button type="submit" class="lg-btn lg-btn--primary lg-btn--block" th:text="#{login.submit}"></button>
+            </form>
+            <p class="lg-auth__divider" th:if="${accessEnabled and passwordEnabled}"><span th:text="#{login.or}"></span></p>
+            <a class="lg-btn lg-btn--block lg-auth__google-button" th:if="${accessEnabled}" th:classappend="${passwordEnabled ? '' : 'lg-btn--primary'}" th:href="${accessHref}">
+                <svg class="lg-auth__google" th:if="${accessGoogle}" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                <span th:text="${accessLabel}"></span>
+            </a>
+        </div>
     </div>
+    <div th:replace="~{console/components/auth :: foot}"></div>
 </main>
 </body>
 </html>

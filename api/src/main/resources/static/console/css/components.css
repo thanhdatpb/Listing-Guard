@@ -424,17 +424,17 @@
   .lg-main__line > .lg-mark { margin-top: 7px; }
   .lg-table td.lg-sku { white-space: nowrap; }
   .lg-counts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .lg-auth__card .lg-auth__title + form { margin-top: var(--space-6); }
-  .lg-auth__card { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-  .lg-auth__card .lg-input { border-color: var(--control-border); }
+  /* The card of a page on the way in: white, one border, a soft shadow; the controls in it are taller than those of a work page. */
+  .lg-auth__card { width: 100%; margin: 0; padding: 36px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-1); box-shadow: var(--shadow-raised); }
+  .lg-auth__card .lg-field__label { margin-bottom: var(--space-2); color: var(--ink); font-size: 14px; line-height: 20px; }
+  .lg-auth__card .lg-input { height: 50px; border-color: var(--control-border); border-radius: var(--radius-md); }
   .lg-auth__card .lg-input[aria-invalid="true"] { border-color: var(--danger); }
-  /* On the way in a person has one thing to press: it is taller than a button of a work page. */
-  .lg-auth__card .lg-btn { min-height: 48px; border-radius: var(--radius-md); }
-  .lg-auth__card .lg-input { height: 48px; border-radius: var(--radius-md); }
+  .lg-auth__card .lg-btn { min-height: 50px; border-radius: var(--radius-md); font-size: 15px; font-weight: 600; }
   .lg-auth__card .lg-auth__google-button:not(.lg-btn--primary) {
-    border-color: var(--control-border); background: var(--surface-1); color: var(--ink-soft);
+    border-color: var(--control-border); background: var(--surface-1); color: var(--ink);
   }
   @media (max-width: 600px) {
+    .lg-auth__card { padding: var(--space-6); }
     .lg-auth__card .lg-input { font-size: 16px; }
   }
   /* ---------- manage pages: the filter row, the pager, table helpers (ADR-042) ---------- */

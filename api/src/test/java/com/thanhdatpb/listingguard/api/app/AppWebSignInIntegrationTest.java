@@ -56,8 +56,9 @@ class AppWebSignInIntegrationTest extends AppApiTestBase {
         assertThat(page(result)).contains("<html lang=\"vi\">").contains("/app/assets/").doesNotContain("lg-auth");
         JsonNode view = view(result);
         assertThat(view.path("kind").asText()).isEqualTo("CARD");
-        assertThat(view.path("heading").asText()).isEqualTo("Chào mừng đến Listing Guard");
-        assertThat(view.path("lead").asText()).isEqualTo("Kiểm tra listing trước khi đăng");
+        assertThat(view.path("heading").asText()).isEqualTo("Đăng nhập");
+        assertThat(view.path("lead").isNull()).as("no subtitle under the heading").isTrue();
+        assertThat(view.has("autoCreate")).as("no first-time line").isFalse();
         assertThat(view.has("intro")).isFalse();
         assertThat(view.path("form").path("action").asText()).isEqualTo("/login");
         assertThat(view.path("form").path("password").path("label").asText()).isEqualTo("Mật khẩu");

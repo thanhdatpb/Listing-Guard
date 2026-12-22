@@ -1,4 +1,4 @@
-import { Briefcase, Clock, Eye, Lock, Mail } from 'lucide-react';
+import { Briefcase, Clock, Eye, KeyRound, Lock, Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import './sign-in.css';
@@ -45,10 +45,9 @@ export type SignInView = {
     languages: { code: string; name: string; href: string; current: boolean }[];
   };
   demo: string | null;
-  autoCreate: string | null;
 };
 
-const icons = { FORGOT: ['info', Mail], SENT: ['info', Mail], EXPIRED: ['warning', Clock], REFUSED: ['neutral', Lock], PROJECT: ['info', Briefcase] } as const;
+const icons = { FORGOT: ['info', KeyRound], SENT: ['info', Mail], EXPIRED: ['warning', Clock], REFUSED: ['neutral', Lock], PROJECT: ['info', Briefcase] } as const;
 
 function Post({ action, csrf, children, className }: { action: string; csrf: SignInView['csrf']; children: ReactNode; className?: string }) {
   return (
@@ -149,60 +148,55 @@ export default function SignIn({ view }: { view: SignInView }) {
   return (
     <div className="signin">
       {view.demo && <p className="signin-demo" role="note">{view.demo}</p>}
-      <a className="signin-logo" href="/" aria-label={view.brand}><img src="/brand/logo/symbol.svg" alt="" /><span>{view.brand}</span></a>
       <main className="signin-main">
-          <div className="signin-column">
-            <div className="signin-card">
-              {Icon && <span className={`signin-icon ${kind}`} aria-hidden="true"><Icon /></span>}
-              <h1>{view.heading}</h1>
-              {view.refused && <p className="signin-email">{view.refused.email}</p>}
-              {view.lead && <p className="signin-lead">{view.lead}</p>}
-              {view.message && <p className="signin-message" role="status">{view.message}</p>}
-              {view.error && <p className="signin-error" role="alert">{view.error}</p>}
-              {access && (
-                <>
-                  <a className={form ? 'signin-button block signin-google' : 'signin-button main block signin-google'} href={access.href}>
-                    {view.google && <GoogleMark />}{access.label}
-                  </a>
-                </>
-              )}
-              {view.or && <p className="signin-or"><span>{view.or}</span></p>}
-              {form && (
-                <Post action={form.action} csrf={csrf}>
-                  <label htmlFor="email">{form.label}</label>
-                  <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" placeholder={form.placeholder}
-                    defaultValue={form.value} autoFocus
-                    aria-invalid={form.error ? true : undefined} aria-describedby={form.error ? 'email-error' : undefined} />
-                  {form.error && <p className="signin-field-error" id="email-error" role="alert">{form.error}</p>}
-                  {form.password && <Password name="password" secret={form.password} autoComplete="current-password" />}
-                  {form.forgot && <p className="signin-forgot"><a href={form.forgot.href}>{form.forgot.label}</a></p>}
-                  <button type="submit" className="signin-button main block">{form.submit}</button>
-                </Post>
-              )}
-              {view.autoCreate && <p className="signin-note signin-auto-create">{view.autoCreate}</p>}
-              {view.verify && (
-                <Post action="/login/verify" csrf={csrf}>
-                  <input type="hidden" name="token" value={view.verify.token} />
-                  <Password name="password" secret={view.verify.password} autoComplete="new-password" />
-                  <Password name="confirm" secret={view.verify.confirm} autoComplete="new-password" />
-                  <button type="submit" className="signin-button main block">{view.verify.submit}</button>
-                </Post>
-              )}
-              {view.kind === 'FORGOT' && <p className="signin-other"><a href="/login">{view.back}</a></p>}
-              {view.sent && <Sent sent={view.sent} csrf={csrf} />}
-              {view.refused && <Refused refused={view.refused} csrf={csrf} />}
-              {view.projects && (
-                <Post action="/console/start" csrf={csrf} className="signin-projects">
-                  {view.projects.map((project, index) => (
-                    <button key={project.id} type="submit" name="project" value={project.id} className={index === 0 ? 'signin-button main' : 'signin-button'}>
-                      {project.name}
-                    </button>
-                  ))}
-                </Post>
-              )}
-              {view.help && <p className="signin-help">{view.help}</p>}
-            </div>
-          </div>
+        <a className="signin-logo" href="/" aria-label={view.brand}><img src="/brand/logo/symbol-reverse.svg" alt="" /><span>{view.brand}</span></a>
+        <div className="signin-card">
+          {Icon && <span className={`signin-icon ${kind}`} aria-hidden="true"><Icon /></span>}
+          <h1>{view.heading}</h1>
+          {view.refused && <p className="signin-email">{view.refused.email}</p>}
+          {view.lead && <p className="signin-lead">{view.lead}</p>}
+          {view.message && <p className="signin-message" role="status">{view.message}</p>}
+          {view.error && <p className="signin-error" role="alert">{view.error}</p>}
+          {form && (
+            <Post action={form.action} csrf={csrf}>
+              <label htmlFor="email">{form.label}</label>
+              <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" placeholder={form.placeholder}
+                defaultValue={form.value} autoFocus
+                aria-invalid={form.error ? true : undefined} aria-describedby={form.error ? 'email-error' : undefined} />
+              {form.error && <p className="signin-field-error" id="email-error" role="alert">{form.error}</p>}
+              {form.password && <Password name="password" secret={form.password} autoComplete="current-password" />}
+              {form.forgot && <p className="signin-forgot"><a href={form.forgot.href}>{form.forgot.label}</a></p>}
+              <button type="submit" className="signin-button main block">{form.submit}</button>
+            </Post>
+          )}
+          {view.or && <p className="signin-or"><span>{view.or}</span></p>}
+          {access && (
+            <a className={form ? 'signin-button block signin-google' : 'signin-button main block signin-google'} href={access.href}>
+              {view.google && <GoogleMark />}{access.label}
+            </a>
+          )}
+          {view.verify && (
+            <Post action="/login/verify" csrf={csrf}>
+              <input type="hidden" name="token" value={view.verify.token} />
+              <Password name="password" secret={view.verify.password} autoComplete="new-password" />
+              <Password name="confirm" secret={view.verify.confirm} autoComplete="new-password" />
+              <button type="submit" className="signin-button main block">{view.verify.submit}</button>
+            </Post>
+          )}
+          {view.kind === 'FORGOT' && <p className="signin-other"><a href="/login">{view.back}</a></p>}
+          {view.sent && <Sent sent={view.sent} csrf={csrf} />}
+          {view.refused && <Refused refused={view.refused} csrf={csrf} />}
+          {view.projects && (
+            <Post action="/console/start" csrf={csrf} className="signin-projects">
+              {view.projects.map((project, index) => (
+                <button key={project.id} type="submit" name="project" value={project.id} className={index === 0 ? 'signin-button main' : 'signin-button'}>
+                  {project.name}
+                </button>
+              ))}
+            </Post>
+          )}
+          {view.help && <p className="signin-help">{view.help}</p>}
+        </div>
       </main>
       <div className="signin-foot" role="group" aria-label={foot.languageLabel}>
         {foot.languages.map(language => <a key={language.code} href={language.href} lang={language.code} hrefLang={language.code} aria-current={language.current || undefined}>{language.name}</a>)}

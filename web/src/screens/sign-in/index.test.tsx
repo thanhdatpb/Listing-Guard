@@ -6,7 +6,7 @@ import type { SignInView } from '.';
 const view = (overrides: Partial<SignInView>): SignInView => ({
   kind: 'CARD', title: 'Đăng nhập', brand: 'Listing Guard', heading: 'Đăng nhập', lead: null, message: null, error: null, help: null,
   csrf: { name: '_csrf', token: 'synthetic-token' }, access: null, or: null, form: null, sent: null, verify: null, refused: null,
-  projects: null, demo: null, google: false, back: 'Về đăng nhập', autoCreate: null,
+  projects: null, demo: null, google: false, back: 'Về đăng nhập',
   foot: { languageLabel: 'Ngôn ngữ', languages: [{ code: 'vi', name: 'Tiếng Việt', href: '/login?lang=vi', current: true }] },
   ...overrides,
 });
@@ -47,17 +47,48 @@ describe('the pages on the way in', () => {
     expect(field.type).toBe('password');
   });
 
-  it('shows messages once above Google and auto-create after the primary action', () => {
+  it('puts the logo above one card, the address form first, then "or" and Google, with messages right under the heading', () => {
     const { container } = render(<SignIn view={view({
       message: 'Bạn đã đăng xuất.', error: 'Email hoặc mật khẩu không đúng.',
-      access: { href: '/console/', label: 'Tiếp tục với Google' }, google: true,
-      or: 'hoặc', form: email, autoCreate: 'Lần đầu sử dụng? Chọn Tiếp tục với Google',
+      access: { href: '/console/', label: 'Đăng nhập bằng Google' }, google: true, or: 'hoặc', form: email,
     })} />);
+    const follows = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const card = container.querySelector('.signin-card')!;
+    const google = screen.getByRole('link', { name: 'Đăng nhập bằng Google' });
+
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(container.querySelector('.signin-message')!.compareDocumentPosition(screen.getByRole('link', { name: 'Tiếp tục với Google' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Đăng nhập' }).compareDocumentPosition(container.querySelector('.signin-auto-create')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.getByRole('heading').textContent).toBe('Đăng nhập');
+    expect(container.querySelectorAll('.signin-card')).toHaveLength(1);
+    expect(card.contains(container.querySelector('.signin-logo'))).toBe(false);
+    expect(follows(container.querySelector('.signin-logo')!, card)).toBe(true);
+    expect(card.contains(container.querySelector('.signin-message'))).toBe(true);
+    expect(card.contains(container.querySelector('.signin-error'))).toBe(true);
+    expect(follows(screen.getByRole('heading'), container.querySelector('.signin-message')!)).toBe(true);
+    expect(follows(container.querySelector('.signin-message')!, screen.getByLabelText('Email'))).toBe(true);
+    expect(follows(screen.getByLabelText('Mật khẩu'), screen.getByRole('link', { name: 'Quên mật khẩu?' }))).toBe(true);
+    expect(follows(screen.getByRole('button', { name: 'Đăng nhập' }), container.querySelector('.signin-or')!)).toBe(true);
+    expect(follows(container.querySelector('.signin-or')!, google)).toBe(true);
+    expect(container.querySelector('.signin-auto-create')).toBeNull();
+    expect(container.querySelector('.signin-logo')!.getAttribute('aria-label')).toBe('Listing Guard');
+  });
+
+  it('is one primary Google button under the heading when Google is the only way', () => {
+    const { container } = render(<SignIn view={view({ access: { href: '/console/', label: 'Đăng nhập bằng Google' }, google: true })} />);
+    const google = screen.getByRole('link', { name: 'Đăng nhập bằng Google' });
+
+    expect(google.className).toContain('main');
+    expect(container.querySelector('form')).toBeNull();
+    expect(container.querySelector('.signin-or')).toBeNull();
+  });
+
+  it('shows the form without Google or the divider when only the password is on', () => {
+    const { container } = render(<SignIn view={view({ form: email })} />);
+
+    expect(container.querySelector('.signin-or')).toBeNull();
+    expect(container.querySelector('.signin-google')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeTruthy();
   });
 
   it('names the wrong address field to a screen reader', () => {

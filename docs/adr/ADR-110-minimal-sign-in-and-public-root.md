@@ -11,8 +11,8 @@ Staff need a direct sign-in page at the bare domain. The `/login` route must rem
 - A signed-out `GET /` renders the sign-in page with HTTP 200. A signed-in request to `/` redirects to `/app/`, or `/console/` when the app shell is off.
 - `/login` remains the password form target and a sign-in alias. Sign-in redirects remember a safe `/app/**` or `/console/**` return path in the session and send the browser to `/`.
 - Cloudflare Access applications cover `/console/*` and `/app/*`. `/` and `/login` stay outside Access. Sign-out ends at `/?logout`; when Access is enabled, the host expires `CF_Authorization` with `Path=/`, `Max-Age=0`, `Secure`, `HttpOnly` and `SameSite=Lax`.
-- The sign-in and recovery pages use one centered 400px column, a top-left brand lockup and the shared surface token, which follows the system theme. React is the primary renderer and Thymeleaf remains the fallback. The paused page keeps the CSRF-protected sign-out form.
-- Access and password modes render only their enabled controls. The first-use note appears only when Access auto-create is enabled.
+- The sign-in and recovery pages share one frame, drawn as in `docs/design/signin-v3/login-final.png` (2026-12-22, replacing the signin-v2 look): the sign-in picture (`/brand/login/login-bg.webp`, JPEG fallback) covers the page under the theme's `--page-overlay`, the logo tile and the name sit centered above one white 440px card, and the language links sit at the bottom. React is the primary renderer and Thymeleaf remains the fallback. The paused page keeps the CSRF-protected sign-out form.
+- Access and password modes render only their enabled controls: the heading "Đăng nhập", then the password form, the divider and the Access button. With Access alone the Access button is the one primary button. The card has no subtitle and no first-use note.
 - A `/console/` request without an Access assertion writes a rate-limited INFO diagnostic without identity or token data.
 
 ## Consequences

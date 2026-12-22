@@ -112,7 +112,6 @@ public class ConsoleLoginController {
         }
         model.addAttribute("accessEnabled", properties.cloudflareAccessEnabled());
         model.addAttribute("passwordEnabled", properties.magicLinkEnabled());
-        model.addAttribute("autoCreate", properties.cloudflareAccessEnabled() && properties.accessAutoCreate());
         model.addAttribute("accessLabel", messages.get(frame.accessKey("login.access.")));
         model.addAttribute("accessGoogle", frame.accessKey("").equals("google"));
         model.addAttribute("accessHref", accessHref);

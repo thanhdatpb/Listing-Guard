@@ -80,7 +80,7 @@ class ConsoleMagicLinkIntegrationTest {
     void configuredConsoleDoesNotChangeApiKeyAuthentication() throws Exception {
         mvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("<h1 class=\"lg-auth__title\">Welcome to Listing Guard</h1>")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<h1 class=\"lg-auth__title\">Sign in</h1>")));
 
         mvc.perform(get("/api/v1/checks/" + UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
