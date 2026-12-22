@@ -41,7 +41,9 @@ company has.
 - They compare the whole company (one client), never two clients. The day is shown to everyone who may see the new picture; the link to the old listing or
   design only to a person who may see that one. So a designer or a seller learns that it was taken down, not where or by whom.
 - The pictures of the marked listing itself are reported too: it must not be exported again unchanged.
-- Recording or taking back tells the listings that have such a picture, and only those are audited again.
+- Recording or taking back makes the audit of the listings with such a picture invalid at once, in the same transaction, so none of them can be exported in
+  between. The job then asks for their new audit, a run for each shop: a request does the same work for two listings and for two thousand. `told_at` on the row
+  says that the job did so; a restart in between loses nothing. Other listings are not audited again.
 - A picture that has no hash yet, or that could not be read, makes a design check "Nên xem" with the reason, while there is something to compare it with. A
   picture on which nothing is drawn has nothing to compare.
 

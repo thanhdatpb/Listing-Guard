@@ -24,8 +24,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -169,6 +167,16 @@ public class TakenDownDesigns {
             + " UNION ALL (SELECT 1, p.id, p.client_id, p.project_id, p.sha256, p.created_at FROM workspace_design_check p WHERE " + NOT_HASHED
             + ") waiting ORDER BY turn, created_at DESC, id LIMIT 1";
 
+    /**
+     * The audit of the listings {@code %1$s} finds does not hold any more: they are "not checked" until they are audited again. Locked in the order of the ids, so
+     * that two of these never wait for each other.
+     */
+    private static final String UNCHECK = "UPDATE workspace_listing t SET readings_hash = encode(sha256(convert_to(COALESCE(t.readings_hash, '') || ' takedown ' || ?, "
+            + "'UTF8')), 'hex') FROM (SELECT x.id FROM workspace_listing x WHERE x.client_id = ? AND x.id IN (SELECT found.id FROM (%1$s) found) ORDER BY x.id FOR UPDATE) l "
+            + "WHERE t.client_id = ? AND t.id = l.id RETURNING t.id, t.account_id";
+
+    private static final String THESE = "SELECT l.id FROM workspace_listing l WHERE l.id = ANY (?)";
+
     private final AssetStore store;
     private final int near;
     private final JdbcTemplate jdbc;
@@ -203,7 +211,8 @@ public class TakenDownDesigns {
     }
 
     /**
-     * Keeps that a listing or a design check was taken down, with the pictures it had, and has the listings of the client that hold such a picture audited again.
+     * Keeps that a listing or a design check was taken down, with the pictures it had. The listings of the client that hold such a picture are "not checked" from
+     * then on; the job has them audited again ({@link #tellNext}), however many they are.
      *
      * @param pictures the pictures of the listing that were taken down; null for its designs, or all of them when none is kept as a design. Not read for a check,
      *                 which has one picture
@@ -218,22 +227,23 @@ public class TakenDownDesigns {
             return Recording.NOTE_TOO_LONG;
         }
         UUID id = UUID.randomUUID();
-        Recording[] came = {Recording.DONE};
-        changeAround(subject.clientId(), accountId, () -> {
-            came[0] = insert(id, subject, report, note.isEmpty() ? null : note, pictures, accountId);
-            return came[0] == Recording.DONE;
-        }, () -> around(subject.clientId(), id));
-        if (came[0] == Recording.DONE) {
+        Recording came = transactions.execute(tx -> {
+            Recording inserted = insert(id, subject, report, note.isEmpty() ? null : note, pictures, accountId);
+            if (inserted == Recording.DONE) {
+                uncheck(subject.clientId(), AROUND_TAKEDOWN, aroundTakedown(subject.clientId(), id));
+            }
+            return inserted;
+        });
+        if (came == Recording.DONE) {
             log.info("Takedown {} of {} {} recorded by account {}", id, subject.column(), subject.id(), accountId);
         }
-        return came[0];
+        return came;
     }
 
     private Recording insert(UUID id, Subject subject, Report report, String note, Collection<UUID> chosen, UUID accountId) {
         boolean listing = subject.listingId() != null;
-        // one at a time for a listing or a check, so that a second click finds the first
-        jdbc.queryForList("SELECT id FROM " + (listing ? "workspace_listing" : "workspace_design_check") + " WHERE client_id = ? AND id = ? FOR UPDATE", UUID.class,
-                subject.clientId(), subject.id());
+        // one at a time for a client, so that a second click finds the first; no listing is locked before those that are like it
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (ResultSet rs) -> null, "workspace-takedown:" + subject.clientId());
         if (history(subject).stream().anyMatch(entry -> entry.undoneAt() == null && entry.reason() == report.reason()
                 && entry.takenDownOn().equals(report.takenDownOn()) && entry.marketplace() == report.marketplace())) {
             return Recording.ALREADY;
@@ -257,19 +267,24 @@ public class TakenDownDesigns {
         jdbc.update("INSERT INTO workspace_takedown (id, client_id, listing_id, design_check_id, reason, taken_down_on, marketplace, note, recorded_by, recorded_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, subject.clientId(), subject.listingId(), subject.designCheckId(), report.reason().name(),
                 Date.valueOf(report.takenDownOn()), report.marketplace().name(), note, accountId, Timestamp.from(clock.instant()));
-        for (Kept picture : pictures) {
-            jdbc.update("INSERT INTO workspace_takedown_picture (client_id, takedown_id, picture_id, sha256) VALUES (?, ?, ?, ?)", subject.clientId(), id,
-                    picture.id(), picture.sha256());
-        }
+        jdbc.update("INSERT INTO workspace_takedown_picture (client_id, takedown_id, picture_id, sha256) SELECT ?, ?, p.id, p.sha256 FROM unnest(?::uuid[], ?::text[]) "
+                        + "AS p (id, sha256)", subject.clientId(), id, pictures.stream().map(Kept::id).toArray(UUID[]::new),
+                pictures.stream().map(Kept::sha256).toArray(String[]::new));
         return Recording.DONE;
     }
 
     /** Takes back what was said of a listing or a check, by a row of its own; false when there is no such row, or it was taken back already. */
     public boolean undo(Subject subject, UUID takedownId, UUID accountId) {
-        boolean undone = changeAround(subject.clientId(), accountId, () -> jdbc.update("INSERT INTO workspace_takedown (id, client_id, listing_id, design_check_id, undoes, "
-                        + "recorded_by, recorded_at) SELECT ?, client_id, listing_id, design_check_id, id, ?, ? FROM workspace_takedown "
-                        + "WHERE client_id = ? AND id = ? AND " + subject.column() + " = ? AND undoes IS NULL ON CONFLICT (undoes) DO NOTHING", UUID.randomUUID(), accountId,
-                Timestamp.from(clock.instant()), subject.clientId(), takedownId, subject.id()) > 0, () -> around(subject.clientId(), takedownId));
+        boolean undone = Boolean.TRUE.equals(transactions.execute(tx -> {
+            int rows = jdbc.update("INSERT INTO workspace_takedown (id, client_id, listing_id, design_check_id, undoes, recorded_by, recorded_at) "
+                            + "SELECT ?, client_id, listing_id, design_check_id, id, ?, ? FROM workspace_takedown "
+                            + "WHERE client_id = ? AND id = ? AND " + subject.column() + " = ? AND undoes IS NULL ON CONFLICT (undoes) DO NOTHING", UUID.randomUUID(),
+                    accountId, Timestamp.from(clock.instant()), subject.clientId(), takedownId, subject.id());
+            if (rows > 0) {
+                uncheck(subject.clientId(), AROUND_TAKEDOWN, aroundTakedown(subject.clientId(), takedownId));
+            }
+            return rows > 0;
+        }));
         if (undone) {
             log.info("Takedown {} taken back by account {}", takedownId, accountId);
         }
@@ -312,59 +327,56 @@ public class TakenDownDesigns {
     private record Ref(UUID id, UUID accountId) {
     }
 
-    private List<Ref> around(UUID clientId, UUID takedownId) {
-        return refs(AROUND_TAKEDOWN, PictureHash.VERSION, PictureHash.VERSION, clientId, takedownId, near);
+    private Object[] aroundTakedown(UUID clientId, UUID takedownId) {
+        return new Object[] {PictureHash.VERSION, PictureHash.VERSION, clientId, takedownId, near};
     }
 
-    private List<Ref> around(UUID clientId, String sha256, PictureHash hash) {
-        return refs(AROUND_HASH, PictureHash.VERSION, clientId, clientId, sha256, hash.hash(), hash.hash(), near, PictureHash.VERSION, clientId, sha256, sha256,
-                hash.hash(), hash.mirrored(), near);
+    private Object[] aroundHash(UUID clientId, String sha256, PictureHash hash) {
+        return new Object[] {PictureHash.VERSION, clientId, clientId, sha256, hash.hash(), hash.hash(), near, PictureHash.VERSION, clientId, sha256, sha256,
+                hash.hash(), hash.mirrored(), near};
     }
 
-    private List<Ref> refs(String sql, Object... args) {
-        return jdbc.query(sql, (rs, n) -> new Ref(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class)), args);
+    private static Ref ref(ResultSet rs, int n) throws SQLException {
+        return new Ref(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class));
+    }
+
+    /** Has the listings that {@code around} finds count as not checked, and answers which. One statement. */
+    private List<Ref> uncheck(UUID clientId, String around, Object... args) {
+        List<Object> all = new ArrayList<>(List.of(UUID.randomUUID().toString(), clientId));
+        all.addAll(List.of(args));
+        all.add(clientId);
+        return jdbc.query(UNCHECK.formatted(around), TakenDownDesigns::ref, all.toArray());
+    }
+
+    /** Asks for a new audit of these listings, a run for each shop; it is put in the queue after the commit. */
+    private void audit(UUID clientId, UUID accountId, List<Ref> listings) {
+        Map<UUID, List<UUID>> byAccount = new TreeMap<>();
+        listings.forEach(listing -> byAccount.computeIfAbsent(listing.accountId(), id -> new ArrayList<>()).add(listing.id()));
+        byAccount.forEach((account, ids) -> events.publishEvent(new WorkspaceEvents.ListingsChanged(clientId, account, ids, accountId)));
+    }
+
+    /** A line of a takedown nobody was told of yet: {@code takedownId} is the one it says or takes back. */
+    private record Untold(UUID id, UUID clientId, UUID takedownId, UUID recordedBy) {
     }
 
     /**
-     * Writes something that changes what pictures are like, and tells the listings it changes something for, in one transaction. A picture that was kept, or
-     * hashed, by someone else at the same moment saw nothing of it and was not seen: the listings are asked for once more after the commit.
+     * Has the listings with a picture like the next takedown (or the next one taken back) audited again; false when there is none, so the job waits. It looks for
+     * them after the commit of the takedown, so a picture that was kept at the same moment is found as well.
      */
-    private boolean changeAround(UUID clientId, UUID accountId, BooleanSupplier write, Supplier<List<Ref>> listings) {
-        Set<UUID> told = new HashSet<>();
-        boolean written = Boolean.TRUE.equals(transactions.execute(tx -> {
-            if (!write.getAsBoolean()) {
-                return false;
-            }
-            List<Ref> found = listings.get();
-            found.forEach(listing -> told.add(listing.id()));
-            tell(clientId, accountId, found);
-            return true;
+    public boolean tellNext() {
+        return Boolean.TRUE.equals(transactions.execute(tx -> {
+            Optional<Untold> next = jdbc.query("SELECT id, client_id, COALESCE(undoes, id) AS takedown_id, recorded_by FROM workspace_takedown WHERE told_at IS NULL "
+                            + "ORDER BY recorded_at, id LIMIT 1 FOR UPDATE SKIP LOCKED",
+                    (rs, n) -> new Untold(rs.getObject("id", UUID.class), rs.getObject("client_id", UUID.class), rs.getObject("takedown_id", UUID.class),
+                            rs.getObject("recorded_by", UUID.class))).stream().findFirst();
+            next.ifPresent(line -> {
+                List<Ref> around = jdbc.query(AROUND_TAKEDOWN, TakenDownDesigns::ref, aroundTakedown(line.clientId(), line.takedownId()));
+                audit(line.clientId(), line.recordedBy(), around);
+                jdbc.update("UPDATE workspace_takedown SET told_at = ? WHERE client_id = ? AND id = ?", Timestamp.from(clock.instant()), line.clientId(), line.id());
+                log.info("Takedown {}: {} listings are audited again", line.takedownId(), around.size());
+            });
+            return next.isPresent();
         }));
-        if (written) {
-            List<Ref> late = listings.get().stream().filter(listing -> !told.contains(listing.id())).toList();
-            if (!late.isEmpty()) {
-                transactions.executeWithoutResult(tx -> tell(clientId, accountId, late));
-            }
-        }
-        return written;
-    }
-
-    /** The audit of these listings does not hold any more: they are "not checked" until they are audited again, which starts after the commit. */
-    private void tell(UUID clientId, UUID accountId, List<Ref> listings) {
-        if (listings.isEmpty()) {
-            return;
-        }
-        Map<UUID, List<UUID>> byAccount = new TreeMap<>();
-        listings.forEach(listing -> byAccount.computeIfAbsent(listing.accountId(), id -> new ArrayList<>()).add(listing.id()));
-        UUID mark = UUID.randomUUID();
-        byAccount.forEach((account, ids) -> {
-            // in the order of the ids, so that two of these never wait for each other
-            for (UUID id : ids.stream().sorted().toList()) {
-                jdbc.update("UPDATE workspace_listing SET readings_hash = encode(sha256(convert_to(COALESCE(readings_hash, '') || ' takedown ' || ?, 'UTF8')), 'hex') "
-                        + "WHERE client_id = ? AND id = ?", mark.toString(), clientId, id);
-            }
-            events.publishEvent(new WorkspaceEvents.ListingsChanged(clientId, account, ids, accountId));
-        });
     }
 
     // ------------------------------------------------------------------ the job
@@ -421,13 +433,32 @@ public class TakenDownDesigns {
         return store.read(new AssetStore.Key(picture.clientId(), picture.owner(), picture.id()));
     }
 
+    /**
+     * Keeps a hash and has the listings audited again that it says something about. A picture that was kept by someone else at the same moment saw nothing of the
+     * hash and was not seen: the listings are asked for once more after the commit.
+     */
     private void keep(Waiting picture, PictureHash.Reading reading) {
         PictureHash hash = reading.hash();
-        changeAround(picture.clientId(), null, () -> jdbc.update("INSERT INTO workspace_picture_hash (client_id, sha256, version, status, hash, mirrored, hashed_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (client_id, sha256) DO UPDATE SET version = EXCLUDED.version, status = EXCLUDED.status, "
-                        + "hash = EXCLUDED.hash, mirrored = EXCLUDED.mirrored, hashed_at = EXCLUDED.hashed_at", picture.clientId(), picture.sha256(), PictureHash.VERSION,
-                reading.status().name(), hash == null ? null : hash.hash(), hash == null ? null : hash.mirrored(), Timestamp.from(clock.instant())) > 0,
-                () -> hash == null ? List.of() : around(picture.clientId(), picture.sha256(), hash));
+        Set<UUID> told = new HashSet<>();
+        transactions.executeWithoutResult(tx -> {
+            jdbc.update("INSERT INTO workspace_picture_hash (client_id, sha256, version, status, hash, mirrored, hashed_at) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (client_id, sha256) DO UPDATE SET version = EXCLUDED.version, status = EXCLUDED.status, "
+                            + "hash = EXCLUDED.hash, mirrored = EXCLUDED.mirrored, hashed_at = EXCLUDED.hashed_at", picture.clientId(), picture.sha256(), PictureHash.VERSION,
+                    reading.status().name(), hash == null ? null : hash.hash(), hash == null ? null : hash.mirrored(), Timestamp.from(clock.instant()));
+            if (hash != null) {
+                List<Ref> found = uncheck(picture.clientId(), AROUND_HASH, aroundHash(picture.clientId(), picture.sha256(), hash));
+                found.forEach(listing -> told.add(listing.id()));
+                audit(picture.clientId(), null, found);
+            }
+        });
+        if (hash != null) {
+            List<Ref> late = jdbc.query(AROUND_HASH, TakenDownDesigns::ref, aroundHash(picture.clientId(), picture.sha256(), hash)).stream()
+                    .filter(listing -> !told.contains(listing.id())).toList();
+            if (!late.isEmpty()) {
+                Object ids = late.stream().map(Ref::id).toArray(UUID[]::new);
+                transactions.executeWithoutResult(tx -> audit(picture.clientId(), null, uncheck(picture.clientId(), THESE, ids)));
+            }
+        }
         log.info("Picture {} hashed: {}", picture.id(), reading.status());
     }
 }

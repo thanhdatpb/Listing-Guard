@@ -4,7 +4,8 @@
 ALTER TABLE workspace_design_check ADD CONSTRAINT uq_workspace_design_check_client UNIQUE (id, client_id);
 
 -- "Đã bị gỡ": what a lead says happened to one listing or one design check. Appended, never changed: a mistake is taken back by a new row that names the first
--- in undoes. No notice is kept, only the reason and a short note.
+-- in undoes. No notice is kept, only the reason and a short note. told_at is not part of what was said: the job sets it once, when it has asked for a new audit
+-- of the listings with a picture like it.
 CREATE TABLE workspace_takedown (
     id              UUID         NOT NULL,
     client_id       UUID         NOT NULL,
@@ -18,6 +19,7 @@ CREATE TABLE workspace_takedown (
     undoes          UUID,
     recorded_by     UUID         REFERENCES account (id) ON DELETE SET NULL,
     recorded_at     TIMESTAMPTZ  NOT NULL,
+    told_at         TIMESTAMPTZ,
     CONSTRAINT pk_workspace_takedown PRIMARY KEY (id),
     CONSTRAINT uq_workspace_takedown_client UNIQUE (id, client_id),
     -- taken back once
@@ -33,6 +35,7 @@ CREATE TABLE workspace_takedown (
 );
 CREATE INDEX ix_workspace_takedown_listing ON workspace_takedown (client_id, listing_id) WHERE listing_id IS NOT NULL;
 CREATE INDEX ix_workspace_takedown_design ON workspace_takedown (client_id, design_check_id) WHERE design_check_id IS NOT NULL;
+CREATE INDEX ix_workspace_takedown_untold ON workspace_takedown (recorded_at, id) WHERE told_at IS NULL;
 
 -- The pictures that were taken down with it, as they were then: a picture removed from the listing later is still compared with.
 CREATE TABLE workspace_takedown_picture (

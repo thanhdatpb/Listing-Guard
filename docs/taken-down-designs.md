@@ -18,6 +18,9 @@ marketplace, write a short note if it helps, and for a listing tick the pictures
 | the same file | "Cần sửa ngay" | "Giống thiết kế đã bị gỡ ngày {ngày}" | blocked |
 | looks like it, also mirrored, smaller, recompressed or in other colours | "Nên xem" | "Gần giống thiết kế đã bị gỡ ngày {ngày}" | not blocked |
 
+The listings with such a picture count as not checked at once, and a job has them audited again within about a quarter of a minute (the queue of the audit decides when
+they are done). The same happens when a takedown is taken back.
+
 The link to the old listing or design is there only for a person who may see it. Other clients are never compared.
 
 A picture without such a line was only not found to be like a recorded design. A design with one tint over all colours or cropped by 5% is missed most often (10 to

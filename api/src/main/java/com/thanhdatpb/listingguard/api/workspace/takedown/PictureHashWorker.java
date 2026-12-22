@@ -47,7 +47,8 @@ public class PictureHashWorker implements SmartLifecycle {
         while (running) {
             boolean worked = false;
             try {
-                worked = designs.hashNext();
+                // what was taken down goes before the pictures: there can be thousands of those
+                worked = designs.tellNext() || designs.hashNext();
             } catch (RuntimeException e) {
                 // the class only: the message of an error can hold a value
                 log.warn("Picture hashes: {}", e.getClass().getSimpleName());

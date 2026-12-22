@@ -161,6 +161,15 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
         return data(who, request).path("id").asText();
     }
 
+    /** As the job: the listings a takedown changes something for are audited again, by the runs it asked for. */
+    @Override
+    protected void audit() {
+        for (int i = 0; i < 1000 && designs.tellNext(); i++) {
+            // one line a turn
+        }
+        super.audit();
+    }
+
     /** Works the job until nothing is left: the database is shared, so pictures of other tests may be waiting. */
     private void hash() {
         for (int i = 0; i < 1000 && designs.hashNext(); i++) {
@@ -170,6 +179,10 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
 
     private ListingStatusService.Verdict verdict(World w, Listing listing) {
         return statusService.verdicts(w.client(), List.of(listing.id())).get(listing.id());
+    }
+
+    private int runs(World w) {
+        return jdbc.queryForObject("SELECT count(*) FROM workspace_audit_run WHERE client_id = ?", Integer.class, w.client());
     }
 
     private List<Map<String, Object>> alike(Listing listing) {
@@ -201,7 +214,10 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
         assertThat(verdict(w, same).blocks()).as("until it is audited again").containsExactly(ListingStatusService.Block.UNCHECKED);
         assertThat(verdict(w, smaller).blocks()).containsExactly(ListingStatusService.Block.UNCHECKED);
         assertThat(verdict(w, other).blocks()).as("nothing changed for it").isEmpty();
+        int runs = runs(w);
         audit();
+        assertThat(runs(w)).as("a run for each of the two shops that hold such a picture").isEqualTo(runs + 2);
+        assertThat(designs.tellNext()).as("once").isFalse();
         assertThat(alike(same)).singleElement().satisfies(f -> {
             assertThat(f).containsEntry("rule_id", "taken_down_same").containsEntry("level", "error").containsEntry("message", SAME);
         });
@@ -389,6 +405,7 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
             assertThat(counted.count()).as(path + "\n" + counted.describe()).isLessThanOrEqualTo(15);
         }
         for (String path : List.of(of(two), "design-checks/" + first)) {
+            // as many statements for any number of shops, listings and pictures
             var counted = QueryCounter.count(() -> call(w.lead(), takedown(path, DAY, "")));
             assertThat(counted.result().getContentAsString(StandardCharsets.UTF_8)).as(path).contains("DONE");
             assertThat(counted.count()).as(path + "\n" + counted.describe()).isLessThanOrEqualTo(15);
