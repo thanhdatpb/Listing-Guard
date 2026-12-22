@@ -484,6 +484,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/images/{assetId}/objects/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerListingImageObject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/images/{assetId}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lookAtListingImageAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/images/{assetId}/delete": {
         parameters: {
             query?: never;
@@ -1054,6 +1086,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["readDesignCheckAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/objects/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerDesignCheckObject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lookAtDesignCheckAgain"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3162,6 +3226,11 @@ export interface components {
             outcome: string;
             notice: string;
         };
+        PictureObjectAnswers: {
+            answers: {
+                [key: string]: boolean;
+            };
+        };
         AiPersonStatement: {
             containsAiPerson: boolean;
         };
@@ -5175,6 +5244,7 @@ export interface components {
             containsAiPerson: boolean | null;
             aiFinding: components["schemas"]["ListingImageAiFinding"];
             text: components["schemas"]["ListingImageText"];
+            objects: components["schemas"]["PictureObjects"];
         };
         ListingImageAiFinding: {
             reason: string;
@@ -5215,6 +5285,33 @@ export interface components {
             aiDeclaration: boolean;
             pending: boolean;
             items: components["schemas"]["ListingImage"][];
+        };
+        PictureObject: {
+            code: string;
+            name: string;
+            headline: string;
+            level: string;
+            levelLabel: string;
+            canAnswer: boolean;
+            answered: boolean;
+            answeredBy: string | null;
+            answeredAt: string | null;
+            fix: string;
+            questions: components["schemas"]["PictureObjectQuestion"][];
+        };
+        PictureObjectQuestion: {
+            code: string;
+            text: string;
+            answer: boolean | null;
+        };
+        PictureObjects: {
+            status: string;
+            level: string;
+            levelLabel: string;
+            note: string;
+            pending: boolean;
+            canLookAgain: boolean;
+            objects: components["schemas"]["PictureObject"][];
         };
         AppResponseListingHistory: {
             data: components["schemas"]["ListingHistory"];
@@ -5715,6 +5812,7 @@ export interface components {
             textMax: number;
             readingOn: boolean;
             pending: boolean;
+            objectsOn: boolean;
             items: components["schemas"]["DesignCheckRow"][];
         };
         DesignCheckProject: {
@@ -5785,6 +5883,7 @@ export interface components {
             canRecheck: boolean;
             canReadAgain: boolean;
             canAttach: boolean;
+            objects: components["schemas"]["PictureObjects"];
         };
         AppResponseDesignCheckCandidates: {
             data: components["schemas"]["DesignCheckCandidates"];
@@ -7137,6 +7236,57 @@ export interface operations {
             };
         };
     };
+    answerListingImageObject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                assetId: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureObjectAnswers"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    lookAtListingImageAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
     removeListingImage: {
         parameters: {
             query?: never;
@@ -8147,6 +8297,55 @@ export interface operations {
         };
     };
     readDesignCheckAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    answerDesignCheckObject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureObjectAnswers"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    lookAtDesignCheckAgain: {
         parameters: {
             query?: never;
             header?: never;

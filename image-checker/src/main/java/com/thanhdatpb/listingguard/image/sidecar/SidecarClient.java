@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.image.sidecar;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.image.sidecar.SidecarUnavailableException.Reason;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -10,7 +11,9 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -87,6 +90,21 @@ public final class SidecarClient implements AutoCloseable {
         return send(HttpRequest.newBuilder(resolve(path))
                 .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body)), positive(timeout));
+    }
+
+    /**
+     * {@link #post} of one picture as a multipart body with one part named {@code image}; the name of the person's file is never sent.
+     *
+     * @throws SidecarUnavailableException as {@link #post}
+     */
+    public JsonNode postImage(String path, byte[] image, Duration timeout) {
+        String boundary = "lg" + UUID.randomUUID().toString().replace("-", "");
+        ByteArrayOutputStream body = new ByteArrayOutputStream(image.length + 256);
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image\"\r\n"
+                + "Content-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        body.writeBytes(image);
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
+        return post(path, "multipart/form-data; boundary=" + boundary, body.toByteArray(), timeout);
     }
 
     private URI resolve(String path) {

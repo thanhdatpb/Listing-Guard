@@ -11,6 +11,8 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadFindin
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadLine;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
@@ -25,6 +27,7 @@ import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Asset;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.AssetException;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Content;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Kind;
+import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
@@ -57,10 +61,14 @@ public class ListingImagesScreen {
     private final ObjectProvider<ImageTextReader> reader;
     private final ObjectProvider<AuditStore> audits;
     private final ObjectProvider<WorkspaceAuditViews> auditViews;
+    private final ObjectProvider<PictureObjectsScreen> pictureObjects;
+    private final ObjectProvider<PictureLooks> looks;
 
     ListingImagesScreen(ListingPageScreen pages, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties, WorkspaceAccess access,
                         ConsoleMessages messages, AiDisclosure disclosure, ObjectProvider<ImageTextReader> reader, ObjectProvider<AuditStore> audits,
-                        ObjectProvider<WorkspaceAuditViews> auditViews) {
+                        ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks) {
+        this.pictureObjects = pictureObjects;
+        this.looks = looks;
         this.audits = audits;
         this.auditViews = auditViews;
         this.reader = reader;
@@ -113,11 +121,14 @@ public class ListingImagesScreen {
         boolean amazon = found.get().account().marketplace().name().equals("AMAZON");
         Map<UUID, ImageText> texts = texts(service, actor, listing, edit);
         // the screen asks again while a picture is still to be read or its text still to be checked
-        boolean pending = texts.values().stream().anyMatch(text -> text.status().equals("UNREAD") || !text.checked());
+        PictureObjectsScreen seen = pictureObjects.getIfAvailable();
+        Map<UUID, PictureObjects> objects = seen == null ? Map.of() : seen.pictures(listing.clientId(), kept.stream().map(Asset::id).toList(), edit);
+        boolean pending = texts.values().stream().anyMatch(text -> text.status().equals("UNREAD") || !text.checked())
+                || objects.values().stream().anyMatch(PictureObjects::pending);
         return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon, pending,
                 kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
                         asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
-                        amazon ? aiFinding(asset) : null, texts.get(asset.id()))).toList()));
+                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()))).toList()));
     }
 
     private Map<UUID, ImageText> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {
@@ -266,6 +277,43 @@ public class ListingImagesScreen {
             case BUSY -> new Reread(null, answer.retryAfter(), true);
             case LIMITED -> new Reread(null, answer.retryAfter(), false);
         });
+    }
+
+    /** Keeps the person's answers about an object of one picture (ADR-112), with the rights of adding one; empty for a listing they do not see. */
+    public Optional<ImageAnswer> answerObject(Viewer viewer, UUID id, UUID assetId, String code, Map<String, Boolean> answers) {
+        return onPicture(viewer, id, assetId, (actor, kept) -> switch (kept.answer(actor.clientId(), assetId, code, answers, actor.accountId())) {
+            case KEPT -> new ImageAnswer("DONE", messages.get("app.objects.done.answer"));
+            case NOT_SEEN -> new ImageAnswer("REJECTED", messages.get("app.objects.error.not_seen"));
+            case INCOMPLETE -> new ImageAnswer("REJECTED", messages.get("app.objects.error.incomplete"));
+        });
+    }
+
+    /** Puts a picture that could not be looked at back in front of the job; empty for a listing the person does not see. */
+    public Optional<ImageAnswer> lookAgain(Viewer viewer, UUID id, UUID assetId) {
+        return onPicture(viewer, id, assetId, (actor, kept) -> kept.lookAgain(actor.clientId(), assetId)
+                ? new ImageAnswer("DONE", messages.get("app.objects.done.look"))
+                : new ImageAnswer("REJECTED", messages.get("app.objects.error.not_failed")));
+    }
+
+    /** One picture of a listing the person may edit; 404 for no such picture of this listing, 403 without the right. */
+    private Optional<ImageAnswer> onPicture(Viewer viewer, UUID id, UUID assetId, BiFunction<Actor, PictureLooks, ImageAnswer> act) {
+        ListingAssets service = service();
+        PictureLooks kept = looks.getIfAvailable();
+        if (kept == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Actor actor = found.get().actor();
+        if (!canEdit(actor, found.get().listing())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (service.readings(actor, found.get().listing()).stream().noneMatch(picture -> picture.assetId().equals(assetId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return Optional.of(act.apply(actor, kept));
     }
 
     private ImageAnswer refused(String reason) {

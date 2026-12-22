@@ -244,8 +244,11 @@ class WorkspaceRulesTest {
         String designs = Files.readString(Path.of("src/main/resources/db/migration/V108__workspace_design_check.sql"), StandardCharsets.UTF_8);
         assertThat(designs).containsOnlyOnce("DROP ").doesNotContain("DROP TABLE").doesNotContain("DROP COLUMN").doesNotContainIgnoringCase("TRUNCATE")
                 .doesNotContainIgnoringCase("DELETE FROM").contains("REFERENCES workspace_project (id, client_id)");
+        // V109 (ADR-112) creates what was seen in pictures and what was answered (workspace_*, each with client_id); it changes no table
+        String objects = Files.readString(Path.of("src/main/resources/db/migration/V109__workspace_picture_objects.sql"), StandardCharsets.UTF_8);
+        assertThat(objects).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
-                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs;
+                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

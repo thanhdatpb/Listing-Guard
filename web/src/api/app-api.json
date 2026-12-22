@@ -1141,6 +1141,93 @@
         }
       }
     },
+    "/app-api/listings/{id}/images/{assetId}/objects/{code}" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "answerListingImageObject",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "assetId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "code",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PictureObjectAnswers"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/images/{assetId}/look" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "lookAtListingImageAgain",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "assetId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/images/{assetId}/delete" : {
       "post" : {
         "tags" : [ "app-api-listing-images-controller" ],
@@ -2476,6 +2563,77 @@
       "post" : {
         "tags" : [ "app-api-design-check-controller" ],
         "operationId" : "readDesignCheckAgain",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/objects/{code}" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "answerDesignCheckObject",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "code",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PictureObjectAnswers"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/look" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "lookAtDesignCheckAgain",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7594,6 +7752,17 @@
           },
           "notice" : {
             "type" : "string"
+          }
+        }
+      },
+      "PictureObjectAnswers" : {
+        "type" : "object",
+        "properties" : {
+          "answers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "boolean"
+            }
           }
         }
       },
@@ -13464,6 +13633,10 @@
           "text" : {
             "type" : "null",
             "$ref" : "#/components/schemas/ListingImageText"
+          },
+          "objects" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/PictureObjects"
           }
         }
       },
@@ -13581,6 +13754,90 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ListingImage"
+            }
+          }
+        }
+      },
+      "PictureObject" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "headline" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "canAnswer" : {
+            "type" : "boolean"
+          },
+          "answered" : {
+            "type" : "boolean"
+          },
+          "answeredBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "answeredAt" : {
+            "type" : [ "string", "null" ]
+          },
+          "fix" : {
+            "type" : "string"
+          },
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PictureObjectQuestion"
+            }
+          }
+        }
+      },
+      "PictureObjectQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "answer" : {
+            "type" : [ "boolean", "null" ]
+          }
+        }
+      },
+      "PictureObjects" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "pending" : {
+            "type" : "boolean"
+          },
+          "canLookAgain" : {
+            "type" : "boolean"
+          },
+          "objects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PictureObject"
             }
           }
         }
@@ -14934,6 +15191,9 @@
           "pending" : {
             "type" : "boolean"
           },
+          "objectsOn" : {
+            "type" : "boolean"
+          },
           "items" : {
             "type" : "array",
             "items" : {
@@ -15145,6 +15405,10 @@
           },
           "canAttach" : {
             "type" : "boolean"
+          },
+          "objects" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/PictureObjects"
           }
         }
       },

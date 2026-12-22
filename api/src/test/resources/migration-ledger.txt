@@ -100,3 +100,4 @@ V105__catalog_operations.sql
 V106__account_session_epoch.sql
 V107__trademark_reviewer_access.sql
 V108__workspace_design_check.sql
+V109__workspace_picture_objects.sql

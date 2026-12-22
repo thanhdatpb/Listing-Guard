@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckScreen;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
@@ -109,6 +110,28 @@ class AppApiDesignCheckController {
         DesignCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
         return support.ok(screen.readAgain(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    /** The person's answers about an object seen in the picture (ADR-112). */
+    @PostMapping(path = "/{id}/objects/{code}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> answerDesignCheckObject(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                               @PathVariable UUID id, @PathVariable String code,
+                                                                               @RequestBody PictureObjectsView.ObjectAnswers body) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        if (body == null || body.answers() == null) {
+            throw support.bad("answers is required.");
+        }
+        return support.ok(screen.answerObject(viewer, id, code, body.answers()).orElseThrow(support::missing), request);
+    }
+
+    /** Puts a picture that could not be looked at back in front of the job (ADR-112). */
+    @PostMapping(path = "/{id}/look", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> lookAtDesignCheckAgain(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                              @PathVariable UUID id) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.lookAgain(viewer, id).orElseThrow(support::missing), request);
     }
 
     /** The listings of the design's project with this SKU (exactly) that the person may edit. */

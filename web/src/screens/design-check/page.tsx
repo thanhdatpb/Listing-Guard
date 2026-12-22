@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { DesignCheckAnswer, DesignCheckCandidates, DesignCheckPage, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
+import { PictureObjectsBlock } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
 import { fill, get, post } from '../shared';
 import { Caveat } from './index';
@@ -46,6 +47,11 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
   const failed = () => setSaid({ text: t('app.designcheck.failed'), error: true });
   const act = useMutation({
     mutationFn: (action: 'check' | 'read') => post<DesignCheckAnswer>(base + '/' + action, {}, csrf),
+    onSuccess: answered,
+    onError: failed,
+  });
+  const objects = useMutation({
+    mutationFn: (change: { path: string; body: object }) => post<DesignCheckAnswer>(base + change.path, change.body, csrf),
     onSuccess: answered,
     onError: failed,
   });
@@ -91,7 +97,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
       <h1>{page.name}</h1>
       <p className="files-note">{page.project} · {fill(t('app.designcheck.facts'), page.width, page.height, page.kilobytes, marketplace)}</p>
     </div>
-    <Caveat t={t} />
+    <Caveat t={t} objects={page.objects != null} />
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
 
     <section className="files-card design-check-verdict" aria-labelledby="design-check-verdict">
@@ -127,6 +133,12 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
         </section>
       </div>
     </div>
+
+    {page.objects && <section className="files-card" aria-label={t('app.objects.title')}>
+      <PictureObjectsBlock t={t} seen={page.objects} busy={objects.isPending}
+        answer={(code, answers) => { setSaid(null); objects.mutate({ path: '/objects/' + encodeURIComponent(code), body: { answers } }); }}
+        again={() => { setSaid(null); objects.mutate({ path: '/look', body: {} }); }} />
+    </section>}
 
     <section className="files-card" aria-labelledby="design-check-findings">
       <h2 id="design-check-findings">{t('app.designcheck.findings.heading')}</h2>
