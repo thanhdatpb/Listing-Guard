@@ -18,6 +18,7 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - Off by default (`LISTING_GUARD_TSDR_RECHECK_ENABLED`): the button "Kiểm tra trạng thái USPTO" on a trademark finding, answered by a worker of the API. Additive migration V110. The internal app API gains three paths and `uspto` on a finding; `/api/v1` is unchanged. Nothing has talked to the real TSDR. [ADR-113](../adr/ADR-113-uspto-status-of-the-marks-findings-name.md)
 - `tsdr-status --check` tests a new key with one call and stores nothing. The job and the worker store "not found" only when the same run proved the key, because a key of another USPTO service is reported to get `404` for everything; otherwise the run ends `REFUSED`. An answer about another serial number is not used.
 - Beside a finding the app also shows the owner and the goods the USPTO names (additive migration V111). The report of the job lists the marks that `changed` since the last report.
+- An answer a person asked for does not count for the intervals of the job, so the job still asks about that mark.
 - Fixed: the trademark screen failed with an alert made from a catalog version (it read a column that V16 dropped).
 
 ## Sponsored Brands and Display bulksheets (ADR-102)

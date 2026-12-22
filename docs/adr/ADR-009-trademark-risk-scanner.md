@@ -1190,8 +1190,8 @@ with a new key (below).
 
 A mark is not asked about again within `recheck-interval` (30 days) after an `OK` or `NOT_FOUND` answer, nor within
 `error-retry-interval` (1 day) after a failure (`RATE_LIMITED`, `TIMEOUT`, `REFUSED`, `ERROR`, `UNPARSEABLE`). Both look at every
-earlier row of the serial number, whichever run or source made it, so a run started again at once asks about nothing it has
-answers for. Two runs never overlap: the job holds a PostgreSQL advisory lock on the pair `(1414743122, 1398030676)` ("TSDR",
+earlier row of the serial number that a run of the job made, from the TSDR or from a file, so a run started again at once asks about
+nothing it has answers for. A row of the on-demand check (`tsdr_status_run.requested`, ADR-113) does not count. Two runs never overlap: the job holds a PostgreSQL advisory lock on the pair `(1414743122, 1398030676)` ("TSDR",
 "STAT"), which no other query may take, and `deploy/oracle/tsdr-status.sh` adds a host lock.
 
 ### Storage (V34, additive)

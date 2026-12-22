@@ -28,7 +28,7 @@ import org.springframework.util.unit.DataSize;
  * @param maxMarksPerRun         the most marks one live run asks the TSDR about
  * @param unmatchedPerRun        of those, how many may be marks no recent finding named (matched marks come first)
  * @param matchWindow            a finding counts as "recent" for this long (a result is kept 30 days, so more changes nothing)
- * @param recheckInterval        a mark with an {@code OK} or {@code NOT_FOUND} answer is not asked again within this time
+ * @param recheckInterval        a mark with an {@code OK} or {@code NOT_FOUND} answer of the job is not asked again within this time
  * @param errorRetryInterval     a mark whose last try failed is not tried again within this time
  * @param maxConsecutiveFailures the run stops after this many marks in a row that failed
  * @param keepReports            how many report folders are kept

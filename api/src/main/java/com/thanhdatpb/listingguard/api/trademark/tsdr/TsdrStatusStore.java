@@ -146,9 +146,14 @@ public class TsdrStatusStore {
                   WHERE x.catalog_version_id = ?) e ON e.source_id = m.source_id
             """;
 
-    /** True when the mark was asked about so recently that it is not asked again (two intervals: answered, or failed). */
+    /**
+     * True when the job has not asked about the mark so recently that it must wait (two intervals: answered, or failed). A row of
+     * a run marked as requested does not count: the judge and the alerts read only what the job stored ({@link #latestOkOfJobs}),
+     * so an answer a person asked for must not keep the job from asking (ADR-113).
+     */
     private static final String NOT_RECENTLY_CHECKED = """
-            NOT EXISTS (SELECT 1 FROM tsdr_status t WHERE t.serial_number = substr(%s, 7)
+            NOT EXISTS (SELECT 1 FROM tsdr_status t JOIN tsdr_status_run r ON r.id = t.run_id AND NOT r.requested
+                        WHERE t.serial_number = substr(%s, 7)
                         AND ((t.call_result IN ('OK', 'NOT_FOUND') AND t.checked_at > ?)
                              OR (t.call_result NOT IN ('OK', 'NOT_FOUND') AND t.checked_at > ?)))
             """;
@@ -187,7 +192,7 @@ public class TsdrStatusStore {
     // --- choosing marks ---
 
     /**
-     * Marks of the served catalog that findings name, each once, not asked about within the intervals: the highest level of a
+     * Marks of the served catalog that findings name, each once, not asked about by the job within the intervals: the highest level of a
      * finding first, then the number of listings and design checks that name the mark. Never reads what a client typed.
      */
     public List<Candidate> selectMatched(long catalogVersionId, Instant now, Instant matchedFrom, Instant answeredCutoff,
@@ -209,7 +214,7 @@ public class TsdrStatusStore {
                 Timestamp.from(failedCutoff), limit);
     }
 
-    /** Marks of the served catalog with a USPTO serial number, in catalog order, not asked about within the intervals. */
+    /** Marks of the served catalog with a USPTO serial number, in catalog order, not asked about by the job within the intervals. */
     public List<Candidate> selectUnmatched(long catalogVersionId, Instant answeredCutoff, Instant failedCutoff, int limit) {
         String sql = """
                 SELECT e.sid AS source_id, e.display

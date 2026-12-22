@@ -321,6 +321,53 @@ class TsdrStatusJobIntegrationTest {
     }
 
     @Test
+    void anAnswerAPersonAskedForDoesNotKeepTheJobFromAsking() throws Exception {
+        mark("90000001", "Alpha"); // the job answers it
+        mark("90000002", "Bravo"); // answered on demand
+        mark("90000003", "Charlie"); // asked on demand, and the call failed
+        mark("90000004", "Delta"); // answered on demand, and named by nobody
+        named("90000001", 3);
+        for (int i = 1; i <= 4; i++) {
+            server.serve("9000000" + i, Behaviour.OK, FakeTsdrServer.xml(liveCode, null, null));
+        }
+        live(Map.of());
+        assertThat(server.calls("90000001")).isEqualTo(1);
+
+        clock.advance(Duration.ofDays(1));
+        answeredOnDemand("90000001", liveCode); // it does not reset or shorten the interval of the job either
+        answeredOnDemand("90000002", liveCode);
+        answeredOnDemand("90000004", liveCode);
+        long failed = store.startRequestedRun(clock.instant());
+        jdbc.update("INSERT INTO tsdr_status (run_id, serial_number, source, call_result, attempts, checked_at) VALUES (?, '90000003', 'API', 'TIMEOUT', 1, ?)",
+                failed, java.sql.Timestamp.from(clock.instant()));
+        store.finishRun(failed, RunStatus.INCOMPLETE, 1, 1, 1, "asked", clock.instant());
+        named("90000002", 2);
+        named("90000003", 1);
+        server.clearRequests();
+
+        clock.advance(Duration.ofDays(1));
+        live(Map.of("unmatched-per-run", "10"));
+
+        assertThat(server.requests()).extracting(FakeTsdrServer.Request::path).as("not 01: the job itself answered it two days ago")
+                .containsExactly("/ts/cd/casestatus/sn90000002/info.xml", "/ts/cd/casestatus/sn90000003/info.xml", "/ts/cd/casestatus/sn90000004/info.xml");
+        assertThat(store.latestOkOfJobs(List.of("90000002")).get("90000002").checkedAt()).as("the judge and the alerts have the new answer")
+                .isEqualTo(clock.instant());
+
+        server.clearRequests();
+        clock.advance(Duration.ofDays(1));
+        live(Map.of("unmatched-per-run", "10"));
+        assertThat(server.requests()).as("now the job answered every one of them").isEmpty();
+    }
+
+    /** An answer the worker of the on-demand check stored a moment ago. */
+    private void answeredOnDemand(String serial, String code) {
+        long asked = store.startRequestedRun(clock.instant());
+        store.insert(asked, new TsdrAnswers(properties(Map.of()).fields(), statusMap, clock)
+                .read(serial, Source.API, FakeTsdrServer.xml(serial, code, null, null).getBytes(StandardCharsets.UTF_8), 200, 1));
+        store.finishRun(asked, RunStatus.DONE, 1, 1, 0, "asked", clock.instant());
+    }
+
+    @Test
     void aFailedMarkIsNotTriedAgainBeforeTheErrorIntervalAndTheRunIsIncomplete() throws Exception {
         for (int i = 11; i <= 14; i++) {
             mark("900000" + i, "Mark" + i);
@@ -779,19 +826,43 @@ class TsdrStatusJobIntegrationTest {
         String pending = codeOf(UsptoStatusMap.Target.PENDING);
         mark("90000018", "Verdant");
         later(Map.of("90000018", pending));
-        TsdrAnswers answers = new TsdrAnswers(properties(Map.of()).fields(), statusMap, clock);
         for (int day = 0; day < 2; day++) {
-            clock.advance(Duration.ofDays(2));
-            long asked = store.startRequestedRun(clock.instant());
-            store.insert(asked, answers.read("90000018", Source.API, FakeTsdrServer.xml("90000018", liveCode, null, null).getBytes(StandardCharsets.UTF_8), 200, 1));
-            store.finishRun(asked, RunStatus.DONE, 1, 1, 0, "asked", clock.instant());
+            clock.advance(Duration.ofDays(20));
+            answeredOnDemand("90000018", liveCode);
         }
+        named("90000018", 18); // the findings of the first run are no longer recent
         // a run that failed wrote no report
         store.finishRun(store.startRun(Mode.LIVE, catalogId, "tsdr-test", clock.instant()), RunStatus.FAILED, 0, 0, 0, "failed", clock.instant());
 
-        assertThat(changed(live(Map.of()))).containsExactly("PENDING_TO_REGISTERED 90000018 0/0/18");
-        assertThat(server.calls("90000018")).as("answered a moment ago: the job does not ask again").isEqualTo(1);
-        clock.advance(Duration.ofSeconds(10));
+        // the job asks too and gets no answer: the report has the one a person got
+        server.serve("90000018", Behaviour.SERVER_ERROR);
+        assertThat(changed(live(Map.of("download.max-attempts", "1")))).containsExactly("PENDING_TO_REGISTERED 90000018 0/0/18");
+        assertThat(callResult("90000018")).isEqualTo("ERROR");
+
+        // later the job gets the same answer itself, and then waits its interval: no news either time
+        server.serve("90000018", Behaviour.OK, FakeTsdrServer.xml("90000018", liveCode, null, null)).clearRequests();
+        clock.advance(Duration.ofDays(2));
+        assertThat(changed(live(Map.of()))).isEmpty();
+        assertThat(server.calls("90000018")).isEqualTo(1);
+        clock.advance(Duration.ofDays(1));
+        assertThat(changed(live(Map.of()))).isEmpty();
+        assertThat(server.calls("90000018")).isEqualTo(1);
+    }
+
+    @Test
+    void aChangeThatAPersonSawFirstAndTheJobConfirmsIsInOneReport() throws Exception {
+        mark("90000019", "Willow");
+        later(Map.of("90000019", codeOf(UsptoStatusMap.Target.PENDING)));
+        clock.advance(Duration.ofDays(31));
+        named("90000019", 19);
+        answeredOnDemand("90000019", liveCode);
+        server.serve("90000019", Behaviour.OK, FakeTsdrServer.xml("90000019", liveCode, null, null)).clearRequests();
+        clock.advance(Duration.ofDays(1));
+
+        assertThat(changed(live(Map.of()))).containsExactly("PENDING_TO_REGISTERED 90000019 0/0/19");
+        assertThat(server.calls("90000019")).as("the job asked although a person had an answer yesterday").isEqualTo(1);
+
+        clock.advance(Duration.ofDays(1));
         assertThat(changed(live(Map.of()))).isEmpty();
     }
 
