@@ -68,6 +68,9 @@ listing-guard:
       poll-interval: 15s
       auto-start: true
       per-minute: 5
+      # ADR-114: two columns of text are kept one after the other, so that a mark printed over several lines of one column stays together. Off by default;
+      # on, it applies to pictures read from then on.
+      columns: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:false}
     # ADR-111: "Kiểm thiết kế", a design picture checked before any listing exists, and the project role DESIGNER. Off by default; on, it needs the pictures
     # (assets above, with their folder), the projects and the background audit, or the application does not start. Off: no menu entry and /app-api/design-checks is a 404.
     design-check:
@@ -347,10 +350,13 @@ listing-guard:
     # The trademark ruleset (ADR-009), registered for each marketplace below as pack `trademark-risk` (ADR-010).
     ruleset: ${LISTING_GUARD_TRADEMARK_RULESET:classpath:rulesets/trademark-risk-2026-11b.yaml}
     # ADR-082 §1: lowers to INFO a catalog finding on a common English word outside the Nice classes of the listing. Off by default. On, the ruleset
-    # trademark-risk-2026-12b is served instead of `ruleset` above, and the application starts only when the word list it names is stored
+    # below is served instead of `ruleset` above, and the application starts only when the word list it names is stored
     # (scripts/build-common-words.py, then `admin catalog common-words <file>` with this switch off). Measure before you turn it on (docs/trademark-noise-reduction.md).
     noise-reduction:
       enabled: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:false}
+      # 2026-12e also finds marks of four to eight words and shows one ordinary word printed on a product as "Nên xem" (ADR-114).
+      # classpath:rulesets/trademark-risk-2026-12c.yaml goes back to the version before that; both name the same word list.
+      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12e.yaml}
     watchlist:
       # Each client's own list of marks (ADR-031), scanned by every trademark check next to the catalog. The settings file holds
       # the minimum level of a watchlist finding (HIGH) and its messages; it is versioned and immutable like a ruleset. Point this

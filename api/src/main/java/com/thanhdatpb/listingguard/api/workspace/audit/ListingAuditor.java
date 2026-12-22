@@ -475,8 +475,8 @@ public class ListingAuditor {
 
     /**
      * The marks in the text printed on the product, by the path of the test of unsaved text (the catalog, both watchlists, the allowlist; nothing stored,
-     * no quota). Printed text is the most brand-like use of a word, so there is **no noise reduction**. The scanner reads it as a title; the finding and its
-     * sentences say {@code design_text}. Puts the text in {@code texts}. Returns false when it could not be checked in full. The text is never logged.
+     * no quota). Printed text is the most brand-like use of a word, so no Nice class lowers it; one ordinary English word is "Nên xem" with a ruleset that
+     * has the section {@code printed_text} (ADR-114). The scanner reads it as a title; the finding and its sentences say {@code design_text}. Puts the text in {@code texts}. Returns false when it could not be checked in full. The text is never logged.
      */
     private record Supplemental(boolean strict, VerificationScan snapshot) {
         private static final Supplemental LEGACY = new Supplemental(false, null);
@@ -497,7 +497,7 @@ public class ListingAuditor {
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         fields.put("title", designText);
         try {
-            TrademarkResult result = supplementalScan(env, supplemental, fields);
+            TrademarkResult result = printedScan(env, supplemental, fields);
             for (TrademarkFinding finding : result.findings()) {
                 Hit hit = hit(finding, DESIGN_TEXT_FIELD, false);
                 acceptTrademark(env, hit.saying(onDesign(finding.message()), onDesign(finding.suggestion())), result.catalogVersion(), texts, found);
@@ -510,10 +510,11 @@ public class ListingAuditor {
         }
     }
 
-    private TrademarkResult supplementalScan(Env env, Supplemental supplemental, JsonNode fields) {
+    /** The scan of text printed on the product: what the seller typed and what was read from a picture. */
+    private TrademarkResult printedScan(Env env, Supplemental supplemental, JsonNode fields) {
         CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
-        return supplemental.snapshot() == null ? trademarks.evaluate(env.clientId, env.context.projectId(), request)
-                : supplemental.snapshot().scan(request, null);
+        return supplemental.snapshot() == null ? trademarks.evaluatePrinted(env.clientId, env.context.projectId(), request)
+                : supplemental.snapshot().scanPrinted(request);
     }
 
     private boolean verifiedScan(Env env, TrademarkResult result) {
@@ -563,8 +564,8 @@ public class ListingAuditor {
     /**
      * What the pictures of a listing add to its findings: the marks in the text read from each, by the path of the test of unsaved text (the catalog, the
      * watchlist of the client and of the project, the allowlist; nothing stored, no quota, no model), and a WARNING for a picture that was not read in
-     * full. The text is scanned as it is, with **no noise reduction**, so a finding keeps the level of its rule. A picture read and holding no text adds
-     * nothing. Returns false when a text could not be checked in full. The text is never logged.
+     * full. The text is scanned as it is, as text printed on the product ({@link #printedScan}): only one ordinary English word may be lowered, to "Nên xem"
+     * (ADR-114). A picture read and holding no text adds nothing. Returns false when a text could not be checked in full. The text is never logged.
      */
     private boolean pictureFindings(Env env, AuditStore.Pictures pictures, List<NewFinding> found, Supplemental supplemental) {
         if (!picturesKept) {
@@ -605,7 +606,7 @@ public class ListingAuditor {
         String scanned = restored.isEmpty() ? text : text + "\n" + String.join("\n", restored);
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         fields.put("description", scanned);
-        TrademarkResult result = supplementalScan(env, supplemental, fields);
+        TrademarkResult result = printedScan(env, supplemental, fields);
         List<NewFinding> here = new ArrayList<>();
         for (TrademarkFinding finding : result.findings()) {
             acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(), here);
@@ -657,7 +658,7 @@ public class ListingAuditor {
     /**
      * Checks a design that has no listing (ADR-111) by the two paths a listing's design goes through: the text the person typed as the text printed on the
      * product (ADR-105, field {@code design_text}) and the text read from the picture (ADR-104, field {@code image_ocr}, the finding naming {@code pictureId}).
-     * The same scanner, rules, allowlist and watchlists, no noise reduction, nothing stored, counted or logged.
+     * The same scanner, rules, allowlist and watchlists, nothing stored, counted or logged.
      *
      * @param pictureStatus the status of the reading ({@code DONE}, {@code EMPTY}, {@code INCOMPLETE}, {@code FAILED}), null when it was not read
      */
