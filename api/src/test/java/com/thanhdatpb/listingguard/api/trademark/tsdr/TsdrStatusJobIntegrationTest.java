@@ -308,7 +308,8 @@ class TsdrStatusJobIntegrationTest {
         clock.advance(Duration.ofDays(1));
         Result third = live(Map.of());
         assertThat(third.status()).isEqualTo(RunStatus.DONE);
-        assertThat(server.requests()).hasSize(3);
+        assertThat(server.requests()).as("three marks, and the probe that made the 404 of the second run believable").hasSize(4);
+        assertThat(server.calls(FakeTsdrServer.PROBE)).isEqualTo(1);
 
         // past the recheck interval the marks are asked about again
         clock.advance(Duration.ofDays(31));
@@ -362,12 +363,72 @@ class TsdrStatusJobIntegrationTest {
 
         Result result = live(Map.of());
 
-        assertThat(result.status()).isEqualTo(RunStatus.STOPPED);
+        assertThat(result.status()).isEqualTo(RunStatus.REFUSED);
         assertThat(result.needsAttention()).isTrue();
         assertThat(server.requests()).hasSize(1);
         assertThat(rows("")).singleElement().satisfies(row -> assertThat(row).containsEntry("call_result", "REFUSED")
                 .containsEntry("http_status", 401));
         assertEverywhereWithout(KEY, result);
+    }
+
+    @Test
+    void aKeyOfAnotherServiceIsNotAMarkTheUsptoDoesNotKnow() throws Exception {
+        for (int i = 24; i <= 26; i++) {
+            mark("900000" + i, "Mark" + i);
+            named("900000" + i, 30 - i);
+            server.serve("900000" + i, Behaviour.OK);
+        }
+        server.keyOfAnotherService();
+
+        Result result = live(Map.of());
+
+        assertThat(result.status()).isEqualTo(RunStatus.REFUSED);
+        assertThat(result.needsAttention()).isTrue();
+        assertThat(result.message()).startsWith("REFUSED").contains("not a TSDR API key", "uspto:" + FakeTsdrServer.PROBE);
+        assertThat(server.requests()).extracting(FakeTsdrServer.Request::path).as("the first mark and the probe, then no more")
+                .containsExactly("/ts/cd/casestatus/sn90000024/info.xml", "/ts/cd/casestatus/sn" + FakeTsdrServer.PROBE + "/info.xml");
+        assertThat(rows("")).singleElement().satisfies(row -> assertThat(row).containsEntry("serial_number", "90000024")
+                .containsEntry("call_result", "REFUSED").containsEntry("http_status", 404));
+        assertThat(jdbc.queryForMap("SELECT status, message FROM tsdr_status_run")).containsEntry("status", "REFUSED")
+                .hasEntrySatisfying("message", message -> assertThat(message.toString()).contains("not a TSDR API key"));
+        assertThat(report(result).get("counts").get("notFound").asInt()).isZero();
+        // the body of the answer is nowhere, and neither is the key
+        assertEverywhereWithout("BACKEND RESPONSE", result);
+        assertEverywhereWithout(KEY, result);
+    }
+
+    @Test
+    void aProbeThatTimesOutLeavesNothingNotFound() throws Exception {
+        mark("90000027", "Mark27");
+        named("90000027", 2);
+        mark("90000028", "Mark28");
+        named("90000028", 1);
+        server.serve(FakeTsdrServer.PROBE, Behaviour.STALL).serve("90000028", Behaviour.OK);
+
+        Result result = live(Map.of("download.read-timeout", "200ms", "download.max-attempts", "1"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.REFUSED);
+        assertThat(result.message()).contains("TIMEOUT");
+        assertThat(rows("WHERE call_result = 'NOT_FOUND'")).isEmpty();
+        assertThat(server.calls("90000028")).isZero();
+    }
+
+    @Test
+    void theProbeIsOneOfTheCallsOfARun() throws Exception {
+        for (int i = 29; i <= 30; i++) {
+            mark("900000" + i, "Mark" + i);
+            named("900000" + i, 40 - i);
+        }
+        server.serve("90000030", Behaviour.OK);
+
+        Result result = live(Map.of("max-marks-per-run", "2"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.DONE);
+        assertThat(server.requests()).hasSize(2);
+        assertThat(callResult("90000029")).isEqualTo("NOT_FOUND");
+        assertThat(result.notes()).anyMatch(note -> note.contains("1 mark(s) wait for the next run"));
+        live(Map.of("max-marks-per-run", "2"));
+        assertThat(callResult("90000030")).isEqualTo("OK");
     }
 
     @Test

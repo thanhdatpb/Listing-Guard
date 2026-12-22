@@ -22,6 +22,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class FakeTsdrServer implements AutoCloseable {
 
     public static final String KEY_HEADER = "USPTO-API-KEY";
+    /** The serial number of the default probe ({@code download.probe-serial}); it is there unless a test says otherwise. */
+    public static final String PROBE = "78787878";
+    /** What the gateway is reported to say of every serial number when the key is one of another USPTO service. */
+    static final String BACKEND_404 = "<html><body>BACKEND RESPONSE STATUS: 404</body></html>";
 
     /** How a serial number answers. */
     public enum Behaviour {
@@ -29,6 +33,8 @@ public final class FakeTsdrServer implements AutoCloseable {
         OK,
         /** HTTP 404 */
         NOT_FOUND,
+        /** HTTP 404 with the text the gateway is reported to give; it may also mean that the serial number does not exist */
+        BACKEND_NOT_FOUND,
         /** HTTP 429 with Retry-After: 0 on the first request, then OK */
         RATE_LIMITED_ONCE,
         /** HTTP 429 every time */
@@ -59,12 +65,14 @@ public final class FakeTsdrServer implements AutoCloseable {
     private final Map<String, AtomicInteger> seen = new ConcurrentHashMap<>();
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile String requiredKey;
+    private volatile boolean otherService;
 
     public FakeTsdrServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         // a stalled answer must not hold up the next one
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.createContext("/ts/cd/casestatus/", this::status);
+        behaviours.put(PROBE, Behaviour.OK);
         server.start();
     }
 
@@ -75,6 +83,12 @@ public final class FakeTsdrServer implements AutoCloseable {
     /** The key the server accepts; any other (or none) is answered with 401. */
     public FakeTsdrServer requireKey(String key) {
         requiredKey = key;
+        return this;
+    }
+
+    /** The key of the client is one of another USPTO service: every serial number is answered with 404, whatever it was told to answer. */
+    public FakeTsdrServer keyOfAnotherService() {
+        otherService = true;
         return this;
     }
 
@@ -158,10 +172,11 @@ public final class FakeTsdrServer implements AutoCloseable {
         if (action != null) {
             action.run();
         }
-        Behaviour behaviour = behaviours.getOrDefault(serial, Behaviour.NOT_FOUND);
+        Behaviour behaviour = otherService ? Behaviour.BACKEND_NOT_FOUND : behaviours.getOrDefault(serial, Behaviour.NOT_FOUND);
         switch (behaviour) {
             case OK -> send(exchange, 200, documents.getOrDefault(serial, xml("700", "REGISTERED", "2020-01-02")), null);
             case NOT_FOUND -> send(exchange, 404, "", null);
+            case BACKEND_NOT_FOUND -> send(exchange, 404, BACKEND_404, null);
             case RATE_LIMITED_ONCE -> {
                 if (nth == 1) {
                     send(exchange, 429, "", "0");

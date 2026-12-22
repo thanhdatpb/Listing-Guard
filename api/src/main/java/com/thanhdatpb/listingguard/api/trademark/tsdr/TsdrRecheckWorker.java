@@ -26,7 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>No call is made inside a database transaction: a request is taken, the USPTO is asked, and then the answer and the end of the request are stored
  *       together. A request whose worker is gone is taken again when its lease ends, up to {@code max-attempts} times.</li>
  *   <li>An answer goes through {@link TsdrStatusStore}, under a LIVE run marked as requested. A call that fails is stored too and ends the batch, so a TSDR
- *       that does not answer never keeps the lock long.</li>
+ *       that does not answer never keeps the lock long. "Not found" is an answer only when the same batch proved the key ({@link TsdrCalls}).</li>
  *   <li>Only the serial number leaves the server. The log holds serial numbers and results, never a key, a person or a client.</li>
  * </ul>
  */
@@ -85,15 +85,18 @@ public class TsdrRecheckWorker implements SmartLifecycle {
 
     /** One hold of the lock. The run is written with the first call: a batch that asks nothing leaves none. */
     private final class Batch {
+        private final TsdrCalls calls = new TsdrCalls(client, answers);
         private Long runId;
         private int asked;
         private int failed;
-        private boolean stopped;
+        /** How the batch ended early, and why; null while the USPTO takes calls. */
+        private RunStatus stopped;
+        private String stopReason;
 
         private boolean answer() {
             int taken = 0;
             try {
-                while (taken < settings.batchSize() && failed == 0) {
+                while (taken + calls.probes() < settings.batchSize() && failed == 0) {
                     Instant now = clock.instant();
                     Optional<Request> request = requests.claim(now, now.plus(settings.lease()));
                     if (request.isEmpty() || !answer(request.get(), now)) {
@@ -105,8 +108,8 @@ public class TsdrRecheckWorker implements SmartLifecycle {
                 finish(RunStatus.FAILED, "Failed: " + e.getClass().getSimpleName());
                 throw e;
             }
-            finish(stopped ? RunStatus.STOPPED : failed > 0 ? RunStatus.INCOMPLETE : RunStatus.DONE, "On-demand check: " + asked + " asked, " + failed
-                    + " failed.");
+            finish(stopped != null ? stopped : failed > 0 ? RunStatus.INCOMPLETE : RunStatus.DONE, "On-demand check: " + asked + " asked, " + failed
+                    + " failed." + (stopReason == null ? "" : " Stopped: " + stopReason));
             return taken > 0;
         }
 
@@ -121,14 +124,15 @@ public class TsdrRecheckWorker implements SmartLifecycle {
                 requests.finish(request.id(), Status.DONE, now);
                 return true;
             }
-            TsdrClient.Reply reply = client.fetch(request.serial());
+            TsdrCalls.Answer answer = calls.ask(request.serial());
             if (Thread.currentThread().isInterrupted()) {
                 return false;
             }
-            record(request, answers.row(request.serial(), reply));
-            if (reply instanceof TsdrClient.Failure failure && failure.stopsRun()) {
-                stopped = true;
-                recheck.pause(failure.retryAfter());
+            record(request, answer.row());
+            if (answer.endsRun()) {
+                stopped = answer.refused() ? RunStatus.REFUSED : RunStatus.STOPPED;
+                stopReason = answer.row().error();
+                recheck.pause(answer.retryAfter());
                 int closed = requests.closeWaiting(clock.instant());
                 log.warn("tsdr-recheck: the TSDR takes no more calls for now; {} waiting request(s) closed", closed);
             }

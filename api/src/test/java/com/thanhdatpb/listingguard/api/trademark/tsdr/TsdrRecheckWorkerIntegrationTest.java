@@ -371,6 +371,40 @@ class TsdrRecheckWorkerIntegrationTest {
         assertThat(request("90000052")).containsEntry("status", "FAILED");
         assertThat(known("90000052")).isEqualTo(new Known(null, CallResult.UNPARSEABLE, NOW, false));
         assertThat(ask("90000052")).isEqualTo(Outcome.QUEUED);
+        assertThat(server.calls(FakeTsdrServer.PROBE)).as("one probe made the 404 believable").isEqualTo(1);
+        assertThat(answers(FakeTsdrServer.PROBE)).as("and it is not an answer of its own").isEmpty();
+    }
+
+    @Test
+    void aKeyOfAnotherServiceClosesWhatWaitsAndNothingIsStoredAsNotFound(CapturedOutput output) {
+        server.keyOfAnotherService();
+        ask("90000053");
+        ask("90000054");
+
+        worker.runOnce();
+
+        assertThat(server.requests()).extracting(FakeTsdrServer.Request::path).containsExactly("/ts/cd/casestatus/sn90000053/info.xml",
+                "/ts/cd/casestatus/sn" + FakeTsdrServer.PROBE + "/info.xml");
+        assertThat(answers("90000053")).containsExactly("REFUSED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tsdr_status", Integer.class)).isEqualTo(1);
+        assertThat(request("90000053")).containsEntry("status", "FAILED");
+        assertThat(request("90000054")).containsEntry("status", "FAILED");
+        assertThat(ask("90000054")).isEqualTo(Outcome.PAUSED);
+        assertThat(runs()).containsExactly("REFUSED 1/1");
+        assertThat(jdbc.queryForObject("SELECT message FROM tsdr_status_run", String.class)).contains("not a TSDR API key").doesNotContain("BACKEND RESPONSE");
+        assertThat(output.getAll()).contains("not a TSDR API key").doesNotContain(KEY, "BACKEND RESPONSE");
+    }
+
+    @Test
+    void aProbeThatDoesNotAnswerIsNoProof() {
+        server.serve("90000055", Behaviour.BACKEND_NOT_FOUND).serve(FakeTsdrServer.PROBE, Behaviour.STALL);
+        ask("90000055");
+
+        worker.runOnce();
+
+        assertThat(answers("90000055")).containsExactly("REFUSED");
+        assertThat(known("90000055")).isEqualTo(new Known(null, CallResult.REFUSED, NOW, false));
+        assertThat(runs()).containsExactly("REFUSED 1/1");
     }
 
     @Test
@@ -385,7 +419,7 @@ class TsdrRecheckWorkerIntegrationTest {
         assertThat(answers("90000061")).containsExactly("REFUSED");
         assertThat(request("90000062")).containsEntry("status", "FAILED");
         assertThat(ask("90000062")).isEqualTo(Outcome.PAUSED);
-        assertThat(runs()).containsExactly("STOPPED 1/1");
+        assertThat(runs()).containsExactly("REFUSED 1/1");
         String stored = jdbc.queryForObject("SELECT (SELECT string_agg(t::text, ' ') FROM tsdr_status t) || (SELECT string_agg(r::text, ' ') FROM tsdr_status_run r)"
                 + " || (SELECT string_agg(q::text, ' ') FROM workspace_tsdr_request q)", String.class);
         assertThat(stored).contains("90000061").doesNotContain(KEY);

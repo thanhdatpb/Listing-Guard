@@ -26,10 +26,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class TsdrStatusStore {
 
-    /** Keep these enums equal to the {@code CHECK} constraints of V34. */
+    /** Keep these enums equal to the {@code CHECK} constraints of V34 and V111. */
     public enum Mode { LIVE, OFFLINE }
 
-    public enum RunStatus { RUNNING, DONE, INCOMPLETE, STOPPED, FAILED }
+    /** {@code STOPPED}: a limit that lasts, or too many failures. {@code REFUSED}: the key was refused or is not proven. */
+    public enum RunStatus { RUNNING, DONE, INCOMPLETE, STOPPED, REFUSED, FAILED }
 
     public enum Source { API, FILE }
 

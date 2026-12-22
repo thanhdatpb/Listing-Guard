@@ -17,9 +17,10 @@ import org.springframework.util.unit.DataSize;
  * <p><b>What is verified.</b> The base URL, the path of the XML status document and the rate limit (60 requests per key per
  * minute) are read from USPTO's own page https://tsdr.uspto.gov/faqview. The name of the key header
  * ({@code USPTO-API-KEY}) comes from a third-party README and a search snippet quoting the key-manager guide, which could not
- * be read; the names of the elements that hold the status, and the claim that an unknown serial number answers {@code 404},
- * are from memory of the document format. All of those are settings so a correction needs no code, and none is marked
- * verified in the ADR beyond what the page says.
+ * be read; the names of the elements that hold the status are from memory of the document format. All of those are settings so
+ * a correction needs no code, and none is marked verified in the ADR beyond what the page says. That an unknown serial number
+ * answers {@code 404} is from memory too, and a third party reports that a key of another USPTO service gets {@code 404} for
+ * every serial number: see {@link TsdrCalls}.
  *
  * @param dir                    folder of the job's reports, relative to {@code listing-guard.trademark.catalogs-dir}
  * @param maxMarksPerRun         the most marks one live run asks the TSDR about
@@ -99,7 +100,9 @@ public record TsdrProperties(
     /**
      * The calls to the TSDR. Off by default: the job refuses a live run unless {@code enabled} and a key are set.
      *
-     * @param apiKey the key, only from {@code LISTING_GUARD_TSDR_API_KEY}; sent only to the host of {@code baseUrl}
+     * @param apiKey      the key, only from {@code LISTING_GUARD_TSDR_API_KEY}; sent only to the host of {@code baseUrl}
+     * @param probeSerial a serial number that exists (the example of USPTO's FAQ page), asked about to tell a missing mark from a key
+     *                    that gets {@code 404} for everything
      */
     public record Download(
             @DefaultValue("false") boolean enabled,
@@ -115,10 +118,14 @@ public record TsdrProperties(
             @DefaultValue("15s") Duration connectTimeout,
             @DefaultValue("60s") Duration readTimeout,
             @DefaultValue("4MB") DataSize maxResponseSize,
-            @DefaultValue("listing-guard-tsdr-status") String userAgent) {
+            @DefaultValue("listing-guard-tsdr-status") String userAgent,
+            @DefaultValue("78787878") String probeSerial) {
 
         public Download {
             apiKey = apiKey == null ? "" : apiKey.trim();
+            if (!probeSerial.matches("[0-9]{8}")) {
+                throw new IllegalArgumentException("listing-guard.trademark.tsdr.download.probe-serial must be eight digits.");
+            }
             allowedHosts = allowedHosts.stream().map(h -> h.trim().toLowerCase(Locale.ROOT)).filter(h -> !h.isEmpty()).toList();
             if (maxAttempts < 1) {
                 throw new IllegalArgumentException("listing-guard.trademark.tsdr.download.max-attempts must be at least 1.");
@@ -155,7 +162,7 @@ public record TsdrProperties(
             return new Download(enabled, apiKey, apiKeyHeader, baseUrl, statusPath, allowedHosts, minInterval,
                     Math.min(maxAttempts, recheck.callAttempts()), initialBackoff, shorter(maxBackoff, recheck.callTimeout()),
                     shorter(connectTimeout, recheck.callTimeout()), shorter(readTimeout, recheck.callTimeout()), maxResponseSize,
-                    userAgent);
+                    userAgent, probeSerial);
         }
 
         private static Duration shorter(Duration one, Duration other) {

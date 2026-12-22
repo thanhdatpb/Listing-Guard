@@ -31,7 +31,7 @@ import java.util.Set;
  *       {@code max-attempts}, after a delay that doubles from {@code initial-backoff} to {@code max-backoff}. A
  *       {@code Retry-After} is honored; one longer than {@code max-backoff}, or a {@code 429} that lasts, ends the run
  *       ({@link Failure#stopsRun()}) so the next scheduled run continues. {@code 404} and {@code 410} are "not found" and are not
- *       tried again; {@code 401} and {@code 403} end the run.</li>
+ *       tried again ({@link TsdrCalls} decides whether to believe it); {@code 401} and {@code 403} end the run.</li>
  *   <li>The answer is read up to {@code max-response-size}; the job stores three values, never the answer.</li>
  * </ul>
  * {@link HttpURLConnection} is used because it has a read timeout per read, so a stalled body ends.
@@ -96,6 +96,11 @@ public class TsdrClient {
         if (lastRequest == null || called.isAfter(lastRequest)) {
             lastRequest = called;
         }
+    }
+
+    /** The serial number that tells a missing mark from a key that is not one of the TSDR. */
+    String probeSerial() {
+        return settings.probeSerial();
     }
 
     /** The status document of a serial number (eight digits). */
