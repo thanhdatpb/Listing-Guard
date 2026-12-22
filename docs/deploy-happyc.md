@@ -79,10 +79,8 @@ Làm theo [deploy-vps.md mục 6](deploy-vps.md#6-cloudflare). Phần riêng cho
 1. **Tên miền:** một hostname dành cho Listing Guard (ví dụ `listing.example.com`), tên miền nằm trong Cloudflare. Đặt
    `LISTING_GUARD_CONSOLE_BASE_URL` đúng hostname đó.
 2. **Tunnel:** public hostname → HTTP `api:8080`. Token vào `TUNNEL_TOKEN` trong `.env`.
-3. **Access app, cùng policy Allow (email hoặc nhóm), ba path:**
-   - `/console/*`
-   - `/app/*` (thêm cả `/app` nếu Cloudflare không khớp đường dẫn gốc, [frontend.md](frontend.md))
-   - `/app-api/*` (cùng cookie phiên và CSRF của Console)
+3. **Access app, policy Allow (email hoặc nhóm), một path: `/console/*`.** Không phủ `/app`, `/app/*` hay `/app-api/*`: trang đăng nhập ở `/` tải
+   script và style từ `/app/assets/*` (Access ở đó làm `/` trắng), app tự đưa người chưa đăng nhập ở `/app/**` về `/`, và `/app-api` trả 401 khi không có phiên.
 4. **Bypass `health`** cho uptime monitor (Include Everyone).
 5. **Không đặt Access cho `/api/v1/*`** và không phủ Access lên cả hostname: MCP server và các tích hợp chỉ gửi `X-API-Key` (ADR-019).
    API tự trả 401 khi thiếu key. Không đặt `/login` sau Access.

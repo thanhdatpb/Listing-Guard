@@ -123,8 +123,9 @@ Giao diện 2026-12; nhãn có thể đổi. Chi tiết và lý do của từng 
    **`/console/*`**. Policy **Allow**, Include **Emails** = danh sách người dùng. Login method **One-time PIN**. Lưu, rồi chép
    **AUD tag** và **team domain** (`https://<team>.cloudflareaccess.com`) vào `.env`, cùng `ALLOWED_EMAILS` trùng với policy.
    Sau đó `docker compose --profile prod up -d --no-deps api`.
-   - Khi có giao diện mới dưới `/app/*`, thêm **một app riêng** với path `/app/*` và policy giống hệt.
-   - Nhân viên mở **bare domain** để vào trang đăng nhập. Chỉ gắn Access vào `/console/*` và `/app/*`; `/` và `/login` luôn public để hiện form, nhận link email và đăng xuất.
+   - Nhân viên mở **bare domain** để vào trang đăng nhập. Chỉ gắn Access vào `/console/*`; `/` và `/login` luôn public để hiện form, nhận link email và đăng xuất.
+   - **Không đặt `/app/*` sau Access:** trang đăng nhập ở `/` tải script và style từ `/app/assets/*`, và app tự đưa người chưa đăng nhập ở `/app/**` về `/`.
+     Nếu `/` hiện trang trắng, kiểm tra không có Access app nào phủ `/app/*`.
    - **Không đặt `/login` sau Access:** đó là nơi một danh tính bị từ chối đọc email đang dùng và đăng xuất. Với
      `LISTING_GUARD_CONSOLE_AUTH_MODE=BOTH`, đó còn là trang nhận link qua email.
 5. **Bypass cho health:** app thứ hai, path `health`, policy **Bypass**, Include **Everyone**, để uptime monitor gọi `/health`.
@@ -150,8 +151,8 @@ vào cùng trang `/login`, nút Google vẫn đi qua Access (ADR-103, [ADR-108](
 
    `LISTING_GUARD_CONSOLE_BASE_URL` là gốc của link trong thư; thiếu hoặc sai thì link trỏ nhầm chỗ. STARTTLS và xác thực SMTP đã bật sẵn.
 2. **Bật chế độ.** Đặt `LISTING_GUARD_CONSOLE_AUTH_MODE=BOTH`, rồi `docker compose --profile prod up -d --no-deps api`.
-3. **Giữ Access như cũ.** Hai Access app `/console/*` và `/app/*` (nếu có) vẫn dành cho nút Google. **Không bao giờ đặt `/login` sau Access**:
-   đó là trang nhận email + mật khẩu và link. Nút Google luôn đi qua `/console/`, nên Access chỉ phủ `/console/*` cũng đủ.
+3. **Access chỉ ở `/console/*`.** Một Access app `/console/*`, dành cho nút Google. **Không bao giờ đặt `/login` hay `/app/*` sau Access**:
+   `/login` là trang nhận email + mật khẩu và link, và trang đăng nhập tải asset từ `/app/assets/*`. Nút Google luôn đi qua `/console/`, nên Access chỉ phủ `/console/*`.
 4. **Người trong đội lấy mật khẩu đầu tiên thế nào.** Link chỉ được gửi cho email **đã có tài khoản**; nhập email chưa có tài khoản vẫn thấy
    cùng một trang nhưng không có thư và không tạo gì. Tài khoản có từ một trong hai đường: người đó đăng nhập bằng Google một lần (khi
    `LISTING_GUARD_CONSOLE_ACCESS_AUTO_CREATE=true`, họ thành MEMBER của client mặc định), hoặc bạn nhập tài khoản ([mục 8b](#8b-thêm-hoặc-xoá-tài-khoản)).
@@ -521,7 +522,7 @@ docker compose --profile prod --profile admin run --rm admin client display-name
 docker compose --profile prod logs --since 10m api | grep -F 'requestId=<Mã yêu cầu>'
 ```
 
-Nếu bật `/app` lần đầu để kiểm ô chọn project, dùng các cờ và đường dẫn Cloudflare Access trong [hướng dẫn frontend](frontend.md#bật-trên-vps-demo). Sau đó đăng nhập với vai OWNER và mở `/console/` để kiểm trang mở đầu.
+Nếu bật `/app` lần đầu để kiểm ô chọn project, dùng các cờ trong [hướng dẫn frontend](frontend.md#bật-trên-vps-demo); Access vẫn chỉ phủ `/console/*`. Sau đó đăng nhập với vai OWNER và mở `/console/` để kiểm trang mở đầu.
 
 ## Cảnh báo qua email
 

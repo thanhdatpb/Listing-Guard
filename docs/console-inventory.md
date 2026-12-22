@@ -202,7 +202,7 @@ Chỉ template của Console dùng Thymeleaf và htmx (e-mail là văn bản thu
 | `ApiSecurityConfig.bodyLimitFilter` | trần upload của `/console/bulk`, `/reaudit`, `/phrase-screening`, `/workspace/import` | Chuyển sang đường dẫn `/app-api` tương ứng cùng lúc thêm endpoint, nếu không upload quá lớn sẽ lọt |
 | `ApiSecurityConfig`, `ApiKeyFilter`, `CloudflareAccessAuthenticationFilter`, `ConsoleDenialLogFilter`, `DemoConsoleAccess` | `/console/**` | Giữ khớp `/console/**` để chuyển hướng; thêm `/app`, `/app-api` nơi còn thiếu |
 | `scripts/vps/smoke-check.sh` | `/console/` | Đổi kỳ vọng thành 301 (PR #240 đang sửa file này) |
-| Cloudflare Access (cấu hình ngoài repo) | policy `/console/*` | Chủ sở hữu bảo đảm `/app`, `/app/*`, `/app-api/*` đã nằm trong policy trước khi triển khai bước 8 |
+| Cloudflare Access (cấu hình ngoài repo) | policy `/console/*` | Giữ Access chỉ ở `/console/*`; không thêm `/app`, `/app/*`, `/app-api/*`: trang đăng nhập ở `/` tải asset từ `/app/assets/*` ([ADR-110](adr/ADR-110-minimal-sign-in-and-public-root.md)) |
 
 Chuyển hướng 301 của bước 8 đưa mỗi địa chỉ cũ tới **màn tương ứng** theo mục 2 (không phải tất cả về trang mở đầu), giữ `project` và id khi có. Trình duyệt nhớ
 301, nên bảng ánh xạ phải đúng ngay lần đầu và có test cho từng dòng.
