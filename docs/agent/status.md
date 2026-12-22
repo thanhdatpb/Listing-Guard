@@ -88,7 +88,7 @@ Paths in code formatting are repository-relative. This page includes historical 
   or reads TSDR files saved by hand (`--input-dir`, XML or JSON, no key), stores status, date, check time and call result in the
   append-only `tsdr_status` (and `tsdr_status_run`), and writes `catalogs/raw/tsdr/out/<UTC>/report.json` and `dead-marks.csv`:
   **a proposal to leave dead marks out at the next sync, nothing is removed.** A mark answered is not asked again within
-  `recheck-interval` (30d, 1d after a failure); advisory lock `(1414743122, 1398030676)`. The status class comes only from
+  `recheck-interval` (30d, 1d after a failure; answers of the on-demand check do not count); advisory lock `(1414743122, 1398030676)`. The status class comes only from
   `uspto-status-map-2026-11` (`UNKNOWN` is never LIVE or DEAD). **Unverified**: the key header `USPTO-API-KEY`, the status field
   names, the 404 for an unknown serial number and the status code table (only the base URL, the XML path and the 60/min limit are
   from a USPTO page); all are settings (`listing-guard.trademark.tsdr`, `catalogs/raw/tsdr.override.yml`); the TSDR API key is

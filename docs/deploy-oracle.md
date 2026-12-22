@@ -683,7 +683,7 @@ key" met a `404` and could not prove the key with its probe: it stored no "not f
 
 The job asks for at most `TSDR_MAX_MARKS` (100) marks a run, the highest finding level first and then the most named, waits 2
 seconds between requests (the TSDR allows 60 a minute), backs off on `429` and `5xx`, follows no redirect, and does not ask about
-a mark again within `TSDR_RECHECK_INTERVAL` (30 days; one day after a failure). It reads, from the findings, only serial numbers,
+a mark again within `TSDR_RECHECK_INTERVAL` (30 days; one day after a failure; an answer a person asked for in the app does not count). It reads, from the findings, only serial numbers,
 levels, dates and the ids it counts, never what a client typed.
 
 ```bash

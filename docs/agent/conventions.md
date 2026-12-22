@@ -157,7 +157,7 @@ contract tools and release workflow continue to discover exactly one active base
   (`TsdrStatusStore.Details`) goes only beside a finding the viewer may see, never into a log, a report, an export or whatever decides; an
   address, an e-mail, a phone number and an attorney are never read. The advisory-lock pair `(1414743122, 1398030676)` is reserved for this job and the worker of the on-demand check (ADR-113):
   whoever calls the TSDR holds it, and never inside a transaction. An answer a person asked for (`tsdr_status_run.requested`) is
-  shown and decides nothing: whatever decides reads `latestOkOfJobs`. `TsdrStatusOverlay` is the one place that adds a status to an answer: it
+  shown and decides nothing: whatever decides reads `latestOkOfJobs`, and it does not count for the intervals of the job. `TsdrStatusOverlay` is the one place that adds a status to an answer: it
   must stay out of the stored result, the cache identity and every fingerprint, change no level, and add nothing (not even a
   `null` member) while `finding-status.enabled` is false. A change to `tsdrStatuses` updates `docs/api/openapi.json`, the SDK's
   `TsdrStatus` and `docs/integration-guide.md`. Tests use `FakeTsdrServer` and synthetic documents, never the real TSDR.

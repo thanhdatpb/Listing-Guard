@@ -203,7 +203,8 @@ docker compose --profile tsdr-status run --rm tsdr-status --max-marks=5
   registered first, then from live to dead. No alert is opened.
 - **Polite.** At least 2 seconds between requests, backoff for `429` and `5xx`, `Retry-After` honored, a run that stops after a
   refused key, a limit that lasts or five failures in a row, no redirect followed, no more than `TSDR_MAX_MARKS` (100) marks a run,
-  and a mark that was answered is not asked about again within `TSDR_RECHECK_INTERVAL` (30 days; one day after a failure).
+  and a mark the job had an answer for is not asked about again within `TSDR_RECHECK_INTERVAL` (30 days; one day after a failure).
+  An answer a person asked for with the button (below) does not count.
 - **Weekly.** `deploy/oracle/tsdr-status.sh` (host lock, one log per run) and a commented weekly line in
   `deploy/oracle/crontab.example`; see [deploy-oracle.md](deploy-oracle.md#8a-check-the-status-of-catalog-marks-tsdr-status).
 - **Optional, off by default: the status on a finding.** `TSDR_FINDING_STATUS_ENABLED=true` adds the last TSDR status and the date
