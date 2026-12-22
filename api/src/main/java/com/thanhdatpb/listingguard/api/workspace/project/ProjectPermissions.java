@@ -44,7 +44,9 @@ public final class ProjectPermissions {
         /** The project's rule profile: the level of each rule, the allowlist of marks, copying a profile (ADR-067). */
         MANAGE_RULE_PROFILE,
         /** Changes or removes the sentences the reviewers of the project keep for their comments (ADR-072); a reviewer adds them with {@code REVIEW}. */
-        MANAGE_REVIEW
+        MANAGE_REVIEW,
+        /** Says that a listing or a design was taken down by a marketplace, or takes that back (ADR-119): a lead, also in a project switched off. */
+        RECORD_TAKEDOWN
     }
 
     public enum Grant {

@@ -197,6 +197,22 @@ it('offers neither the upload nor the removal to a person who may only look, and
   expect(await screen.findByText('app.images.full')).toBeDefined();
 });
 
+it('records a takedown of the listing with its design and says which picture is like one', async () => {
+  const takedowns = { canRecord: true, marketplace: 'ETSY', today: '2026-12-22', noteMax: 300, reasons: [{ code: 'TRADEMARK', label: 'Trademark' }], entries: [] };
+  const taken = { level: 'WATCH', levelLabel: 'Nên xem', message: 'Gần giống thiết kế đã bị gỡ ngày 20/12/2026', href: '/listings/other' };
+  const { fetcher } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', (path, init) => init?.method === 'POST'
+    ? json({ outcome: 'DONE', notice: 'Recorded.' }) : json(images({ takedowns, items: [{ ...image('a1', 'DESIGN'), takenDown: taken }, image('a2', 'MOCKUP')] })));
+  expect(await screen.findByText('Gần giống thiết kế đã bị gỡ ngày 20/12/2026')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'app.takedown.open' }).getAttribute('href')).toBe('/listings/other');
+  fireEvent.change(screen.getByLabelText('app.takedown.reason'), { target: { value: 'TRADEMARK' } });
+  fireEvent.change(screen.getByLabelText('app.takedown.date'), { target: { value: '2026-12-20' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
+  expect(await screen.findByText('Recorded.')).toBeDefined();
+  const call = posted(fetcher, '/takedowns');
+  expect(String(call?.[0])).toBe('/app-api/listings/l/takedowns');
+  expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({ pictures: ['a1'] });
+});
+
 it('the images screen asks about an AI person on an Amazon listing and shows the finding', async () => {
   const picture = { ...image('a1', 'MOCKUP'), containsAiPerson: null,
     aiFinding: { reason: 'ai_media_check_people', level: 'WARNING', levelLabel: 'Look', message: 'Is a person made by AI?' } };

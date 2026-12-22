@@ -96,6 +96,9 @@ services:
       LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:-}
       # ADR-118: compares those pictures with a gallery of logos (docs/logo-gallery.md); off. Needs the listed objects above and the logo-gallery job.
       LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED: ${LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED:-false}
+      # ADR-119: "Đã bị gỡ" and the pictures like a design that was taken down (docs/taken-down-designs.md); off. Needs the pictures of listings, no sidecar.
+      LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED: ${LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED:-false}
+      LISTING_GUARD_WORKSPACE_TAKEDOWNS_NEAR_DISTANCE: ${LISTING_GUARD_WORKSPACE_TAKEDOWNS_NEAR_DISTANCE:-8}
       # ADR-082 §3: near duplicates inside a client. Off by default; the comparison by meaning also needs the AI sidecar.
       LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED: ${LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED:-false}
       LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD: ${LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD:-0.78}

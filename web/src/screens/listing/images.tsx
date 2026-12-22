@@ -7,6 +7,7 @@ import type { ListingImageAnswer, ListingImages, Translate } from '../../api/cli
 import { ErrorState } from '../../ui/ErrorState';
 import { PictureObjectsBlock } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
+import { TakedownsBlock, TakenDownNote } from '../../ui/Takedowns';
 import { button, field, fill, get, post } from '../shared';
 import '../files.css';
 import './listing.css';
@@ -116,6 +117,16 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     onError: () => setSaid({ text: t('app.images.failed'), error: true }),
   });
 
+  const takedowns = useMutation({
+    mutationFn: (change: { path: string; body: object }) => post<ListingImageAnswer>('/listings/' + encodeURIComponent(id) + '/takedowns' + change.path, change.body, csrf),
+    onSuccess: async answer => {
+      await answered(answer);
+      // its own pictures are like those that were taken down: the listing is checked again
+      await client.invalidateQueries({ queryKey: ['listing', id] });
+    },
+    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+  });
+
   const back = <Link to={'/listings/' + id}>{t('app.images.back')}</Link>;
   if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
     return <div className="files"><h1>{t('app.images.title')}</h1><section className="state"><p>{t('app.listing.missing')}</p>
@@ -169,6 +180,7 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
           {page.aiDeclaration && <label>{t('app.images.ai.label')} <select className={field} value={answer(item.containsAiPerson)} disabled={!page.canEdit || declare.isPending}
             onChange={event => declare.mutate({ asset: item.id, value: event.target.value === '' ? null : event.target.value === 'true' })}>{choices}</select></label>}
           {item.aiFinding && <p><span className="listing-chip" data-severity={item.aiFinding.level}>{item.aiFinding.levelLabel}</span> {item.aiFinding.message}</p>}
+          {item.takenDown && <TakenDownNote t={t} match={item.takenDown} />}
           {item.text && <PictureText t={t} text={item.text} number={index + 1} busy={reread.isPending} again={() => { setSaid(null); reread.mutate(item.id); }} />}
           {item.objects && <PictureObjectsBlock t={t} seen={item.objects} busy={objects.isPending}
             answer={(code, answers) => { setSaid(null); objects.mutate({ path: '/' + encodeURIComponent(item.id) + '/objects/' + encodeURIComponent(code), body: { answers } }); }}
@@ -193,6 +205,10 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
       {page.aiDeclaration && <label>{t('app.images.ai.label')} <select className={field} name="containsAiPerson" defaultValue="">{choices}</select></label>}
       <button type="submit" className="primary" data-primary="true" disabled={upload.isPending}>{t('app.images.upload.submit')}</button>
     </form>}
+    {page.takedowns && (page.takedowns.canRecord || page.takedowns.entries.length > 0) && <TakedownsBlock t={t} takedowns={page.takedowns} busy={takedowns.isPending}
+      pictures={page.items.map(item => ({ id: item.id, label: item.kindLabel, design: item.kind === 'DESIGN' }))}
+      record={report => { setSaid(null); takedowns.mutate({ path: '', body: report }); }}
+      undo={entry => { setSaid(null); takedowns.mutate({ path: '/' + encodeURIComponent(entry) + '/undo', body: {} }); }} />}
     </div>
     {rules.length > 0 && <aside className="editor-side" aria-label={t('app.listing.check.title')}>
       <h2 className="editor-side-title">{t('app.listing.check.title')} <span className="tab-count">{rules.length}</span></h2>

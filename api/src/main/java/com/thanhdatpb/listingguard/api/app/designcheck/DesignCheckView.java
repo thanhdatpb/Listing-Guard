@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.app.designcheck;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
+import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
@@ -42,14 +43,16 @@ public final class DesignCheckView {
      * The page of one check. {@code notes} say why it cannot be "Ổn" when it is not complete (the picture is not read in full, the trademark part did not run in
      * full); {@code groups} are the findings in the three levels, worst first, each group present even when empty. {@code pending} asks the screen to read the
      * page again while the picture is still waiting for the reading job or the look for objects. {@code objects} is null unless the objects of ADR-112 are
-     * looked for; {@code level} is then the worse of the text and of the picture.
+     * looked for; {@code level} is then the worse of the text and of the picture. {@code takedowns} and {@code takenDown} are null unless designs that were taken
+     * down are kept (ADR-119); {@code takenDown} also when the picture is like none of them.
      */
     @Schema(name = "DesignCheckPage")
     public record Page(String id, String name, String projectId, String project, String marketplace, String level, String levelLabel, boolean complete,
                        List<String> notes, String readStatus, String readLabel, boolean readFull, List<Line> lines, @Schema(nullable = true) String typedText,
                        List<Group> groups, int width, int height, long kilobytes, String createdAt, String checkedAt, @Schema(nullable = true) String uploader,
                        boolean pending, boolean canRecheck, boolean canReadAgain, boolean canAttach,
-                       @Schema(nullable = true) PictureObjects objects) {
+                       @Schema(nullable = true) PictureObjects objects, @Schema(nullable = true) TakedownView.Takedowns takedowns,
+                       @Schema(nullable = true) TakedownView.Match takenDown) {
     }
 
     /** A line of the text read; {@code unsure} when the reader had little confidence in it. */

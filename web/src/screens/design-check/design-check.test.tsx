@@ -180,3 +180,18 @@ it('links a logo it may look like to its page and says when no logo is compared'
   expect(screen.getByText('compared with 2 logos')).toBeDefined();
   expect((await axe(container)).violations).toEqual([]);
 });
+
+it('says that the design is like one that was taken down, and a lead records a takedown', async () => {
+  const takedowns = { canRecord: true, marketplace: 'ETSY', today: '2026-12-22', noteMax: 300, reasons: [{ code: 'COPYRIGHT', label: 'Copyright' }], entries: [] };
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'recorded', id: 'c1', listingId: null })
+      : json(page({ takedowns, takenDown: { level: 'FIX', levelLabel: 'Cần sửa ngay', message: 'Giống thiết kế đã bị gỡ ngày 20/12/2026', href: null } })));
+  expect(await screen.findByText('Giống thiết kế đã bị gỡ ngày 20/12/2026')).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.change(screen.getByLabelText('app.takedown.reason'), { target: { value: 'COPYRIGHT' } });
+  fireEvent.change(screen.getByLabelText('app.takedown.date'), { target: { value: '2026-12-20' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
+  expect(await screen.findByText('recorded')).toBeDefined();
+  const sent = fetcher.mock.calls.find(call => String(call[0]).endsWith('/design-checks/c1/takedowns'));
+  expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ reason: 'COPYRIGHT', date: '2026-12-20', marketplace: 'ETSY', note: '', pictures: null });
+});

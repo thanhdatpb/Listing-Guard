@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.listings;
 
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
+import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -15,21 +16,23 @@ public final class ListingImagesView {
 
     /**
      * The pictures of {@code sku}. {@code canEdit} says the person may add and remove, {@code canAdd} that there is room for one more; {@code max} is the most
-     * pictures a listing keeps and the two limits are the largest file and picture the server accepts.
+     * pictures a listing keeps and the two limits are the largest file and picture the server accepts. {@code takedowns} is null unless designs that were taken
+     * down are kept (ADR-119).
      */
     @Schema(name = "ListingImages")
     public record Images(String id, String sku, boolean canEdit, boolean canAdd, int max, long maxMegabytes, long maxMegapixels, boolean aiDeclaration,
-                         boolean pending, List<Image> items) {
+                         boolean pending, List<Image> items, @Schema(nullable = true) TakedownView.Takedowns takedowns) {
     }
 
     /**
      * A picture: its kind ({@code MOCKUP} or {@code DESIGN}) and the word for it, the type found in its bytes, its size in pixels and in kilobytes.
-     * {@code objects} is null unless the objects of ADR-112 are looked for.
+     * {@code objects} is null unless the objects of ADR-112 are looked for, {@code takenDown} unless the picture is like one that was taken down (ADR-119).
      */
     @Schema(name = "ListingImage")
     public record Image(String id, String kind, String kindLabel, String mime, int width, int height, long kilobytes,
                         @Schema(nullable = true) Boolean containsAiPerson, @Schema(nullable = true) ImageAiFinding aiFinding,
-                        @Schema(nullable = true) ImageText text, @Schema(nullable = true) PictureObjects objects) {
+                        @Schema(nullable = true) ImageText text, @Schema(nullable = true) PictureObjects objects,
+                        @Schema(nullable = true) TakedownView.Match takenDown) {
     }
 
     /**

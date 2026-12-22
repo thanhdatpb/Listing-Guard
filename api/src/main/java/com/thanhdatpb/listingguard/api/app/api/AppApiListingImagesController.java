@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView;
+import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.web.Problems;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
@@ -128,6 +129,22 @@ class AppApiListingImagesController {
                                                                                        @PathVariable UUID id, @PathVariable UUID assetId) {
         Viewer viewer = support.viewer(user, request);
         return support.ok(screen().lookAgain(viewer, id, assetId).orElseThrow(support::missing), request);
+    }
+
+    /** Keeps that the listing was taken down by a marketplace, with the pictures that were (ADR-119); for a lead or an owner. */
+    @PostMapping(path = "/{id}/takedowns", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> recordListingTakedown(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                    @PathVariable UUID id, @RequestBody TakedownView.Report body) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().recordTakedown(viewer, id, body).orElseThrow(support::missing), request);
+    }
+
+    /** Takes back one of them, by a row of its own. */
+    @PostMapping(path = "/{id}/takedowns/{takedownId}/undo", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<ListingImagesView.ImageAnswer>> undoListingTakedown(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                  @PathVariable UUID id, @PathVariable UUID takedownId) {
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen().undoTakedown(viewer, id, takedownId).orElseThrow(support::missing), request);
     }
 
     /** The uploader's statement: {@code containsAiPerson} true, false, or null (not declared). */

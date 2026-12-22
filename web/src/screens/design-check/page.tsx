@@ -7,6 +7,7 @@ import type { DesignCheckAnswer, DesignCheckCandidates, DesignCheckPage, Transla
 import { ErrorState } from '../../ui/ErrorState';
 import { PictureObjectsBlock } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
+import { TakedownsBlock, TakenDownNote } from '../../ui/Takedowns';
 import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
 import { fill, get, post } from '../shared';
 import { Caveat } from './index';
@@ -106,6 +107,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
     <section className="files-card design-check-verdict" aria-labelledby="design-check-verdict">
       <h2 id="design-check-verdict">{t('app.designcheck.verdict')}</h2>
       <p><span className="listing-chip design-check-level" data-risk={page.level}>{page.levelLabel}</span></p>
+      {page.takenDown && <TakenDownNote t={t} match={page.takenDown} />}
       {page.notes.map(note => <p key={note} className="files-warn">{note}</p>)}
       <p className="files-note">{fill(t('app.designcheck.checked_at'), page.checkedAt)}{page.uploader && <> · {fill(t('app.designcheck.by'), page.uploader)}</>}</p>
       {page.canRecheck && <div className="files-actions">
@@ -159,6 +161,10 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
           </li>)}</ul>}
       </div>)}
     </section>
+
+    {page.takedowns && (page.takedowns.canRecord || page.takedowns.entries.length > 0) && <TakedownsBlock t={t} takedowns={page.takedowns} busy={objects.isPending}
+      record={report => { setSaid(null); objects.mutate({ path: '/takedowns', body: report }); }}
+      undo={entry => { setSaid(null); objects.mutate({ path: '/takedowns/' + encodeURIComponent(entry) + '/undo', body: {} }); }} />}
 
     {page.canAttach && <section className="files-card" aria-labelledby="design-check-attach">
       <h2 id="design-check-attach">{t('app.designcheck.attach.heading')}</h2>

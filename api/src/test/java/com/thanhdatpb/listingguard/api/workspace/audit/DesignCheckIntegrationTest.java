@@ -310,6 +310,20 @@ class DesignCheckIntegrationTest extends VariationsBase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_tsdr_request WHERE serial_number = ?", Integer.class, serial)).isZero();
     }
 
+    /** What was taken down (ADR-119) is off here, as by default: the answers hold nothing of it and nothing can be recorded. */
+    @Test
+    void withTheTakedownsOffNothingIsSaidAndNothingIsRecorded() throws Exception {
+        World w = world();
+        String id = check(w.lead(), w, "Plain mug", null, Color.PINK);
+        JsonNode page = data(w.lead(), "/app-api/design-checks/" + id);
+        assertThat(page.path("takedowns").isNull()).isTrue();
+        assertThat(page.path("takenDown").isNull()).isTrue();
+        nextRequest();
+        assertThat(mvc.perform(post("/app-api/design-checks/" + id + "/takedowns").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"OTHER\",\"date\":\"2026-12-01\"}").with(signedIn(userOf(w.lead()))).with(csrf().asHeader())).andReturn().getResponse().getStatus())
+                .isEqualTo(404);
+    }
+
     private static String levelOf(List<Map<String, Object>> findings) {
         return findings.stream().map(f -> AuditTypes.Level.of(String.valueOf(f.get("level"))).map(AuditTypes.Level::weight).orElse(2)).anyMatch(weight -> weight >= 3)
                 ? "FIX" : "WATCH";

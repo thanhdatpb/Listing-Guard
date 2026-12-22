@@ -191,6 +191,8 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/ads/accounts/{account}/batches/{batch}", "/app-api/ads/accounts/{account}/batches/{batch}/validate",
                         "/app-api/ads/accounts/{account}/batches/{batch}/export", "/app-api/ads/accounts/{account}/batches/{batch}/results",
                         "/app-api/ads/accounts/{account}/batches/{batch}/results/{result}",
+                        "/app-api/listings/{id}/takedowns", "/app-api/listings/{id}/takedowns/{takedownId}/undo",
+                        "/app-api/design-checks/{id}/takedowns", "/app-api/design-checks/{id}/takedowns/{takedownId}/undo",
                         "/app-api/design-checks", "/app-api/design-checks/{id}", "/app-api/design-checks/{id}/file", "/app-api/design-checks/{id}/check",
                         "/app-api/design-checks/{id}/read", "/app-api/design-checks/{id}/listings", "/app-api/design-checks/{id}/attach",
                         "/app-api/design-checks/{id}/objects/{code}", "/app-api/design-checks/{id}/look",
