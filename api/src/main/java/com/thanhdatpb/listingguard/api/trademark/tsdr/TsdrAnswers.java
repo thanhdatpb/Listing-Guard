@@ -38,18 +38,30 @@ final class TsdrAnswers {
                 null, clock.instant(), failure.message());
     }
 
-    /** A document, parsed: {@code OK} with its status, or {@code UNPARSEABLE}; only its SHA-256 is kept of it. */
+    /**
+     * A document, parsed: {@code OK} with its status, or {@code UNPARSEABLE}, also when it says it is about another serial number; only
+     * its SHA-256 is kept of it.
+     */
     Row read(String serial, Source source, byte[] bytes, Integer httpStatus, Integer attempts) {
         String sha = sha256(bytes);
         Instant at = clock.instant();
         try {
             TsdrStatusParser.Parsed parsed = parser.parse(bytes);
+            if (parsed.serial() != null && !number(parsed.serial()).equals(number(serial))) {
+                throw new TsdrStatusParser.Unparseable("The answer is about another serial number than the one asked for "
+                        + "(listing-guard.trademark.tsdr.fields.serial-number-names).");
+            }
             return new Row(serial, source, CallResult.OK, httpStatus, attempts, parsed.code(), parsed.description(), parsed.date(),
                     classify(parsed.code()), statusMap.version(), sha, at, null);
         } catch (TsdrStatusParser.Unparseable e) {
             return new Row(serial, source, CallResult.UNPARSEABLE, httpStatus, attempts, null, null, null, null, null, sha, at,
                     e.getMessage());
         }
+    }
+
+    /** The digits of a serial number however a document writes it: with a slash, or as a number without its leading zeros. */
+    private static String number(String serial) {
+        return serial.replaceAll("[^0-9]", "").replaceFirst("^0+", "");
     }
 
     String statusMapVersion() {

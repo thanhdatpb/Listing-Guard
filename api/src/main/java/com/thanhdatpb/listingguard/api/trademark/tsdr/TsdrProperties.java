@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -76,17 +77,26 @@ public record TsdrProperties(
 
     /**
      * Names that hold the status in an answer, matched without regard to case on an XML element's local name or a JSON field.
-     * The first name (in list order) that has a plain value anywhere in the document wins. Unverified.
+     * A name may also say what it is in, outermost first and with a slash between ({@code *} for any one element), so that a value
+     * is not taken from elsewhere. The first name (in list order) that has a plain value anywhere in the document wins. Unverified:
+     * {@code tsdr-status --check} says which of them have a value in a real document.
+     *
+     * @param serialNumberNames the serial number the document is about; one that differs from the number asked about makes the
+     *                          answer unreadable, and a document without one is believed
      */
     public record Fields(
             @DefaultValue({"MarkCurrentStatusCode", "status"}) List<String> statusCodeNames,
             @DefaultValue({"MarkCurrentStatusExternalDescriptionText", "extStatusDesc"}) List<String> statusDescriptionNames,
-            @DefaultValue({"MarkCurrentStatusDate", "statusDate"}) List<String> statusDateNames) {
+            @DefaultValue({"MarkCurrentStatusDate", "statusDate"}) List<String> statusDateNames,
+            @DefaultValue({"ApplicationNumber/ApplicationNumberText", "serialNumber"}) List<String> serialNumberNames) {
+
+        private static final Pattern NAME = Pattern.compile("(?:(?:[^/\\s*]+|\\*)/)*[^/\\s*]+");
 
         public Fields {
             statusCodeNames = clean("status-code-names", statusCodeNames);
             statusDescriptionNames = clean("status-description-names", statusDescriptionNames);
             statusDateNames = clean("status-date-names", statusDateNames);
+            serialNumberNames = clean("serial-number-names", serialNumberNames);
         }
 
         /** The names by their setting, in the order an operator reads them. */
@@ -95,13 +105,15 @@ public record TsdrProperties(
             all.put("status-code-names", statusCodeNames);
             all.put("status-description-names", statusDescriptionNames);
             all.put("status-date-names", statusDateNames);
+            all.put("serial-number-names", serialNumberNames);
             return all;
         }
 
         private static List<String> clean(String key, List<String> names) {
             List<String> cleaned = names.stream().map(n -> n.trim().toLowerCase(Locale.ROOT)).filter(n -> !n.isEmpty()).toList();
-            if (cleaned.isEmpty()) {
-                throw new IllegalArgumentException("listing-guard.trademark.tsdr.fields." + key + " needs at least one name.");
+            if (cleaned.isEmpty() || !cleaned.stream().allMatch(NAME.asMatchPredicate())) {
+                throw new IllegalArgumentException("listing-guard.trademark.tsdr.fields." + key + " needs at least one name, and each is "
+                        + "a name, or names with a slash between and * for any one.");
             }
             return cleaned;
         }

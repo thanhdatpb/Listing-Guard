@@ -605,6 +605,7 @@ class TsdrStatusJobIntegrationTest {
         Files.writeString(saved.resolve("90000062.json"),
                 "{\"status\":{\"status\":" + liveCode + ",\"statusDate\":\"20200102\"}}");
         Files.writeString(saved.resolve("sn90000063.xml"), "not a status document");
+        Files.writeString(saved.resolve("sn90000064.xml"), FakeTsdrServer.xml("90000061", deadCode, "CANCELLED", "2023-03-04")); // of another mark
         Files.writeString(saved.resolve("notes.txt"), "left out");
         TsdrProperties off = properties(Map.of("download.enabled", "false"));
 
@@ -612,7 +613,8 @@ class TsdrStatusJobIntegrationTest {
 
         assertThat(first.status()).isEqualTo(RunStatus.INCOMPLETE);
         assertThat(first.notes()).anyMatch(n -> n.contains("notes.txt")).anyMatch(n -> n.contains("sn90000063.xml"));
-        assertThat(rows("WHERE source = 'FILE'")).hasSize(3);
+        assertThat(rows("WHERE source = 'FILE'")).hasSize(4);
+        assertThat(callResult("90000064")).isEqualTo("UNPARSEABLE");
         assertThat(rows("WHERE serial_number = '90000061'").get(0)).containsEntry("status_class", "DEAD")
                 .containsEntry("source", "FILE");
         assertThat(rows("WHERE serial_number = '90000062'").get(0)).containsEntry("status_class", "LIVE");
@@ -624,8 +626,8 @@ class TsdrStatusJobIntegrationTest {
 
         // the same files again: the same bytes are not read into the database twice
         Result second = job(off, false).run(new Options("saved", null, false));
-        assertThat(rows("WHERE source = 'FILE'")).hasSize(3);
-        assertThat(second.notes()).anyMatch(n -> n.contains("3 already stored unchanged"));
+        assertThat(rows("WHERE source = 'FILE'")).hasSize(4);
+        assertThat(second.notes()).anyMatch(n -> n.contains("4 already stored unchanged"));
 
         // a changed file is a new check
         Files.writeString(saved.resolve("sn90000061.xml"), FakeTsdrServer.xml(liveCode, "REGISTERED", "2025-01-01"));

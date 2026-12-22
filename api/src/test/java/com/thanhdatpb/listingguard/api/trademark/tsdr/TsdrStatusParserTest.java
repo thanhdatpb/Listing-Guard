@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -17,7 +18,8 @@ class TsdrStatusParserTest {
     private final TsdrStatusParser parser = new TsdrStatusParser(new TsdrProperties.Fields(
             List.of("MarkCurrentStatusCode", "status"),
             List.of("MarkCurrentStatusExternalDescriptionText", "extStatusDesc"),
-            List.of("MarkCurrentStatusDate", "statusDate")));
+            List.of("MarkCurrentStatusDate", "statusDate"),
+            List.of("ApplicationNumber/ApplicationNumberText", "serialNumber")));
 
     private static byte[] bytes(String text) {
         return text.getBytes(StandardCharsets.UTF_8);
@@ -38,6 +40,39 @@ class TsdrStatusParserTest {
         assertThat(parsed.code()).isEqualTo("603");
         assertThat(parsed.description()).isEqualTo("ABANDONED");
         assertThat(parsed.date()).isEqualTo(LocalDate.of(2019, 8, 20));
+    }
+
+    @Test
+    void readsTheSerialNumberTheDocumentIsAbout() throws Exception {
+        assertThat(parser.parse(bytes(FakeTsdrServer.xml("90000001", "700", null, null))).serial()).isEqualTo("90000001");
+        assertThat(parser.parse(bytes("{\"trademarks\":[{\"status\":{\"serialNumber\":90000001,\"status\":700}}]}")).serial()).isEqualTo("90000001");
+        assertThat(parser.parse(bytes(FakeTsdrServer.xml("700", null, null))).serial()).as("a document that does not say").isNull();
+    }
+
+    @Test
+    void saysWhichNamesHaveAValueAndNeverTheValue() throws Exception {
+        assertThat(parser.named(bytes(FakeTsdrServer.xml("90000001", "700", "REGISTERED", null))).toString()).isEqualTo(
+                "{status-code-names=[markcurrentstatuscode], status-description-names=[markcurrentstatusexternaldescriptiontext], "
+                        + "status-date-names=[], serial-number-names=[applicationnumber/applicationnumbertext]}");
+    }
+
+    @Test
+    void aNameWithWhatItIsInIsNotTakenFromElsewhere() throws Exception {
+        String about = "<t><Other><ApplicationNumberText>90000009</ApplicationNumberText></Other><ApplicationNumber><ApplicationNumberText>90000001"
+                + "</ApplicationNumberText></ApplicationNumber><status>700</status></t>";
+        assertThat(parser.parse(bytes(about)).serial()).isEqualTo("90000001");
+        assertThat(parser.parse(bytes("<t><ApplicationNumberText>90000009</ApplicationNumberText><status>700</status></t>")).serial()).isNull();
+        for (String bad : new String[] {"", "a//b", "/a", "a/", "a b", "a/*"}) {
+            assertThatThrownBy(() -> FakeTsdrServer.properties(Map.of("fields.serial-number-names", bad))).as(bad)
+                    .hasStackTraceContaining("serial-number-names");
+        }
+        assertThat(FakeTsdrServer.properties(Map.of("fields.serial-number-names", "a/*/B")).fields().serialNumberNames()).containsExactly("a/*/b");
+    }
+
+    @Test
+    void theTextOfAnElementIsReadWholeWithItsReferences() throws Exception {
+        assertThat(parser.parse(bytes("<t><status>700</status><extStatusDesc>A &amp; B <![CDATA[< C]]> &#68;</extStatusDesc></t>")).description())
+                .isEqualTo("A & B < C D");
     }
 
     @Test

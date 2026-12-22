@@ -140,6 +140,7 @@ public final class FakeTsdrServer implements AutoCloseable {
                 prefix + "download.max-backoff", "1m",
                 prefix + "download.max-attempts", "3",
                 prefix + "download.read-timeout", "300ms",
+                prefix + "download.base-url", "http://127.0.0.1:1",
                 prefix + "download.allowed-hosts", "127.0.0.1"));
         extra.forEach((key, value) -> values.put(prefix + key, value));
         return new org.springframework.boot.context.properties.bind.Binder(
@@ -147,9 +148,15 @@ public final class FakeTsdrServer implements AutoCloseable {
                 .bindOrCreate("listing-guard.trademark.tsdr", TsdrProperties.class);
     }
 
-    /** A status document in the shape the default field names read. */
+    /** A status document in the shape the default field names read; it does not say which serial number it is about. */
     public static String xml(String code, String description, String date) {
+        return xml(null, code, description, date);
+    }
+
+    /** The same, about this serial number. */
+    public static String xml(String serial, String code, String description, String date) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Transaction xmlns=\"urn:synthetic\"><TrademarkBag><Trademark>"
+                + (serial == null ? "" : "<ApplicationNumber><ApplicationNumberText>" + serial + "</ApplicationNumberText></ApplicationNumber>")
                 + "<MarkCurrentStatusCode>" + code + "</MarkCurrentStatusCode>"
                 + (description == null ? "" : "<MarkCurrentStatusExternalDescriptionText>" + description
                 + "</MarkCurrentStatusExternalDescriptionText>")
@@ -174,14 +181,14 @@ public final class FakeTsdrServer implements AutoCloseable {
         }
         Behaviour behaviour = otherService ? Behaviour.BACKEND_NOT_FOUND : behaviours.getOrDefault(serial, Behaviour.NOT_FOUND);
         switch (behaviour) {
-            case OK -> send(exchange, 200, documents.getOrDefault(serial, xml("700", "REGISTERED", "2020-01-02")), null);
+            case OK -> send(exchange, 200, documents.getOrDefault(serial, xml(serial, "700", "REGISTERED", "2020-01-02")), null);
             case NOT_FOUND -> send(exchange, 404, documents.getOrDefault(serial, ""), null);
             case BACKEND_NOT_FOUND -> send(exchange, 404, BACKEND_404, null);
             case RATE_LIMITED_ONCE -> {
                 if (nth == 1) {
                     send(exchange, 429, "", "0");
                 } else {
-                    send(exchange, 200, documents.getOrDefault(serial, xml("700", "REGISTERED", "2020-01-02")), null);
+                    send(exchange, 200, documents.getOrDefault(serial, xml(serial, "700", "REGISTERED", "2020-01-02")), null);
                 }
             }
             case RATE_LIMITED_ALWAYS -> send(exchange, 429, "", "0");

@@ -112,6 +112,25 @@ class TsdrCallsTest {
     }
 
     @Test
+    void anAnswerAboutAnotherMarkIsNoAnswer() throws Exception {
+        server.serve("90000001", Behaviour.OK, FakeTsdrServer.xml("90000009", "700", "REGISTERED", null))
+                .serve("90000003", Behaviour.OK, FakeTsdrServer.xml("90/000003", "700", "REGISTERED", null))
+                .serve("90000004", Behaviour.OK, FakeTsdrServer.xml("700", "REGISTERED", null));
+        TsdrCalls calls = calls(Map.of());
+
+        TsdrStatusStore.Row other = calls.ask("90000001").row();
+        assertThat(other.result()).isEqualTo(CallResult.UNPARSEABLE);
+        assertThat(other.statusCode()).isNull();
+        assertThat(other.error()).contains("another serial number").doesNotContain("90000009");
+        assertThat(calls.ask("90000003").row().result()).as("the same number, written another way").isEqualTo(CallResult.OK);
+        assertThat(calls.ask("90000004").row().result()).as("a document that does not say").isEqualTo(CallResult.OK);
+
+        // and a probe that is answered about another mark proves nothing
+        server.serve(FakeTsdrServer.PROBE, Behaviour.OK, FakeTsdrServer.xml("90000009", "700", "REGISTERED", null));
+        assertThat(calls(Map.of()).ask("90000002").refused()).isTrue();
+    }
+
+    @Test
     void theProbeItselfIsNotAskedAboutTwice() throws Exception {
         server.serve(FakeTsdrServer.PROBE, Behaviour.NOT_FOUND);
 

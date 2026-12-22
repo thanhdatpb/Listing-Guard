@@ -5,13 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import javax.xml.XMLConstants;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -21,15 +24,20 @@ import javax.xml.stream.XMLStreamReader;
 /**
  * Reads the status of one mark out of a TSDR answer (ADR-009, "TSDR status check"): an XML document or a JSON document, told
  * apart by their first character. It looks for the names the settings give ({@link TsdrProperties.Fields}, unverified),
- * anywhere in the document, and takes the first plain value of the first name that has one. It never guesses: an answer with
- * no status code is {@link Unparseable}, and its text is never copied into a message.
+ * anywhere in the document, and takes the first plain value of the first name that has one. A name may say what the value is in
+ * ({@code ApplicationNumber/ApplicationNumberText}). It never guesses: an answer with no status code is {@link Unparseable}, and
+ * its text is never copied into a message.
  *
- * <p>The XML is read as a stream with no DTD and no external entity. Only the three values are kept.
+ * <p>The XML is read as a stream with no DTD and no external entity. Only the values of those names are kept.
  */
 public final class TsdrStatusParser {
 
-    /** What an answer says. {@code description} and {@code date} may be null. */
-    public record Parsed(String code, String description, LocalDate date) {
+    /**
+     * What an answer says. {@code description} and {@code date} may be null.
+     *
+     * @param serial the serial number the document says it is about, as it writes it, or null when it does not say
+     */
+    public record Parsed(String code, String description, LocalDate date, String serial) {
     }
 
     /** The answer cannot be read as a status. The message names the problem, never the answer's text. */
@@ -41,6 +49,10 @@ public final class TsdrStatusParser {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_VALUE_CHARS = 2000;
+    /** How many values of one name are kept. */
+    private static final int MAX_VALUES = 200;
+    /** The part of a name that stands for any one element or field. */
+    private static final String ANY = "*";
 
     private final TsdrProperties.Fields names;
 
@@ -49,8 +61,8 @@ public final class TsdrStatusParser {
     }
 
     public Parsed parse(byte[] body) throws Unparseable {
-        Map<String, String> found = read(body);
-        String code = first(found, names.statusCodeNames());
+        Found found = read(body);
+        String code = found.first(names.statusCodeNames());
         if (code == null) {
             throw new Unparseable("The answer holds no status code under the configured names "
                     + "(listing-guard.trademark.tsdr.fields.status-code-names).");
@@ -58,19 +70,19 @@ public final class TsdrStatusParser {
         if (!code.matches("[A-Za-z0-9]{1,16}")) {
             throw new Unparseable("The status code in the answer is not a short code of letters and digits.");
         }
-        String description = first(found, names.statusDescriptionNames());
-        return new Parsed(code, description, date(first(found, names.statusDateNames())));
+        return new Parsed(code, found.first(names.statusDescriptionNames()), date(found.first(names.statusDateNames())),
+                found.first(names.serialNumberNames()));
     }
 
     /** For each setting of names, those that have a value in this document. Never a value. */
     Map<String, List<String>> named(byte[] body) throws Unparseable {
-        Map<String, String> found = read(body);
+        Found found = read(body);
         Map<String, List<String>> named = new LinkedHashMap<>();
-        names.all().forEach((setting, wanted) -> named.put(setting, wanted.stream().filter(found::containsKey).toList()));
+        names.all().forEach((setting, wanted) -> named.put(setting, wanted.stream().filter(name -> found.first(name) != null).toList()));
         return named;
     }
 
-    private Map<String, String> read(byte[] body) throws Unparseable {
+    private Found read(byte[] body) throws Unparseable {
         int start = 0;
         if (body.length >= 3 && (body[0] & 0xFF) == 0xEF && (body[1] & 0xFF) == 0xBB && (body[2] & 0xFF) == 0xBF) {
             start = 3;
@@ -81,27 +93,86 @@ public final class TsdrStatusParser {
         if (start >= body.length) {
             throw new Unparseable("The answer is empty.");
         }
-        return switch (body[start]) {
-            case '<' -> xml(body);
-            case '{', '[' -> json(body);
+        Found found = new Found(names.all().values());
+        switch (body[start]) {
+            case '<' -> xml(body, found);
+            case '{', '[' -> json(body, found);
             default -> throw new Unparseable("The answer is neither XML nor JSON.");
-        };
+        }
+        return found;
     }
 
-    private static String first(Map<String, String> found, List<String> names) {
-        for (String name : names) {
-            String value = found.get(name);
-            if (value != null) {
-                return value;
+    /** The plain values of the wanted names, collected in document order while a document is walked. */
+    private static final class Found {
+        /** A wanted name: its parts, the last one being the element or the field that holds the value. */
+        private record Wanted(String name, List<String> parts) {
+        }
+
+        private final Map<String, List<Wanted>> wantedByLastPart = new HashMap<>();
+        private final Map<String, List<String>> values = new HashMap<>();
+        /** The names of the elements or fields that are open, the innermost last. */
+        private final List<String> path = new ArrayList<>();
+
+        Found(Collection<List<String>> wanted) {
+            for (String name : wanted.stream().flatMap(List::stream).distinct().toList()) {
+                List<String> parts = List.of(name.split("/"));
+                wantedByLastPart.computeIfAbsent(parts.get(parts.size() - 1), last -> new ArrayList<>()).add(new Wanted(name, parts));
             }
         }
-        return null;
+
+        void enter(String name) {
+            path.add(name.toLowerCase(Locale.ROOT));
+        }
+
+        void leave() {
+            path.remove(path.size() - 1);
+        }
+
+        /** The text of the element or field entered last, which holds no other. */
+        void value(String text) {
+            String value = text.strip();
+            if (value.isEmpty()) {
+                return;
+            }
+            for (Wanted wanted : wantedByLastPart.getOrDefault(path.get(path.size() - 1), List.of())) {
+                if (isHere(wanted.parts())) {
+                    List<String> found = values.computeIfAbsent(wanted.name(), name -> new ArrayList<>());
+                    if (found.size() < MAX_VALUES) {
+                        found.add(value.length() > MAX_VALUE_CHARS ? value.substring(0, MAX_VALUE_CHARS) : value);
+                    }
+                }
+            }
+        }
+
+        private boolean isHere(List<String> parts) {
+            int offset = path.size() - parts.size();
+            for (int i = 0; i < parts.size() && offset >= 0; i++) {
+                if (!parts.get(i).equals(ANY) && !parts.get(i).equals(path.get(offset + i))) {
+                    return false;
+                }
+            }
+            return offset >= 0;
+        }
+
+        /** The first value of a name, or null. */
+        String first(String name) {
+            List<String> found = values.get(name);
+            return found == null ? null : found.get(0);
+        }
+
+        /** The first value of the first of these names that has one, or null. */
+        String first(List<String> names) {
+            return names.stream().map(this::first).filter(Objects::nonNull).findFirst().orElse(null);
+        }
     }
 
-    /** The first plain, non-blank value for each wanted name (lower case); the element's own text only. */
-    private Map<String, String> xml(byte[] body) throws Unparseable {
-        Set<String> wanted = wanted();
-        Map<String, String> found = new HashMap<>();
+    /** An element that is open: its own text, unless another element is in it. */
+    private static final class Element {
+        private final StringBuilder text = new StringBuilder();
+        private boolean nested;
+    }
+
+    private static void xml(byte[] body, Found found) throws Unparseable {
         XMLInputFactory factory = XMLInputFactory.newFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
@@ -114,14 +185,30 @@ public final class TsdrStatusParser {
         XMLStreamReader reader = null;
         try {
             reader = factory.createXMLStreamReader(new ByteArrayInputStream(body));
+            Deque<Element> open = new ArrayDeque<>();
             while (reader.hasNext()) {
-                if (reader.next() == XMLStreamConstants.START_ELEMENT) {
-                    String name = reader.getLocalName().toLowerCase(Locale.ROOT);
-                    if (wanted.contains(name) && !found.containsKey(name)) {
-                        String text = plainText(reader);
-                        if (text != null) {
-                            found.put(name, text);
+                switch (reader.next()) {
+                    case XMLStreamConstants.START_ELEMENT -> {
+                        if (!open.isEmpty()) {
+                            open.peek().nested = true;
                         }
+                        open.push(new Element());
+                        found.enter(reader.getLocalName());
+                    }
+                    case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA -> {
+                        if (!open.isEmpty() && !open.peek().nested && open.peek().text.length() <= MAX_VALUE_CHARS) {
+                            open.peek().text.append(reader.getText());
+                        }
+                    }
+                    case XMLStreamConstants.END_ELEMENT -> {
+                        Element element = open.pop();
+                        if (!element.nested) {
+                            found.value(element.text.toString());
+                        }
+                        found.leave();
+                    }
+                    default -> {
+                        // a comment, a declaration, a reference that is not resolved: no value
                     }
                 }
             }
@@ -136,67 +223,35 @@ public final class TsdrStatusParser {
                 }
             }
         }
-        return found;
     }
 
-    /** The text of the element the reader is on, or null when it has a child element or no text. Leaves it at its end. */
-    private static String plainText(XMLStreamReader reader) throws XMLStreamException {
-        StringBuilder text = new StringBuilder();
-        boolean nested = false;
-        int depth = 1;
-        while (depth > 0 && reader.hasNext()) {
-            int event = reader.next();
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                nested = true;
-                depth++;
-            } else if (event == XMLStreamConstants.END_ELEMENT) {
-                depth--;
-            } else if (depth == 1 && (event == XMLStreamConstants.CHARACTERS || event == XMLStreamConstants.CDATA)
-                    && text.length() <= MAX_VALUE_CHARS) {
-                text.append(reader.getText());
-            }
-        }
-        String value = text.toString().strip();
-        return nested || value.isEmpty() ? null : value;
-    }
-
-    private Map<String, String> json(byte[] body) throws Unparseable {
+    private static void json(byte[] body, Found found) throws Unparseable {
         JsonNode root;
         try {
             root = JSON.readTree(body);
         } catch (IOException e) {
             throw new Unparseable("The answer is not well-formed JSON.");
         }
-        Map<String, String> found = new HashMap<>();
-        walk(root, wanted(), found);
-        return found;
+        walk("", root, found);
     }
 
-    private static void walk(JsonNode node, Set<String> wanted, Map<String, String> found) {
-        if (node == null) {
+    /** The items of a list have the name of the list; a list of plain values has none. */
+    private static void walk(String name, JsonNode node, Found found) {
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                if (item.isContainerNode()) {
+                    walk(name, item, found);
+                }
+            }
             return;
         }
+        found.enter(name);
         if (node.isObject()) {
-            node.fields().forEachRemaining(entry -> {
-                String name = entry.getKey().toLowerCase(Locale.ROOT);
-                JsonNode value = entry.getValue();
-                if (wanted.contains(name) && !found.containsKey(name) && value.isValueNode() && !value.isNull()) {
-                    String text = value.asText().strip();
-                    if (!text.isEmpty()) {
-                        found.put(name, text.length() > MAX_VALUE_CHARS ? text.substring(0, MAX_VALUE_CHARS) : text);
-                    }
-                }
-                walk(value, wanted, found);
-            });
-        } else if (node.isArray()) {
-            node.forEach(item -> walk(item, wanted, found));
+            node.fields().forEachRemaining(field -> walk(field.getKey(), field.getValue(), found));
+        } else if (!node.isNull() && !node.isMissingNode()) {
+            found.value(node.asText());
         }
-    }
-
-    private Set<String> wanted() {
-        Set<String> wanted = new HashSet<>();
-        names.all().values().forEach(wanted::addAll);
-        return wanted;
+        found.leave();
     }
 
     /** {@code 2019-08-20}, {@code 2019-08-20-04:00}, {@code 2019-08-20T10:00:00Z} or {@code 20190820}; anything else is no date. */
