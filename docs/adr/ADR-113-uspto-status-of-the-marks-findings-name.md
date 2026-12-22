@@ -57,7 +57,7 @@ An answer that says it is about another serial number than the one asked for is 
 ### The owner and the goods
 
 The same answer also names the owner, the registration number and the goods and services by class. They are read with no further call and kept in three
-nullable columns of `tsdr_status` (V111; V110 was already committed). Under the status the screens show "Chủ nhãn theo USPTO" and "Hàng hoá đăng ký", the
+nullable columns of `tsdr_status` (V111; V110 was already committed). Under the status the screens show "Chủ nhãn theo USPTO" and "Hàng hoá trong đơn", the
 goods shortened with "Xem thêm" (a page carries at most 1000 characters of them for each finding, to stay under 150 KB).
 
 - **The owner can be a private person.** The name is sent only beside a finding the viewer may see, by the same check as the status. It is in no log, no
@@ -78,6 +78,8 @@ Nothing. It is shown, with its date and when it was checked. It changes no level
 
 The answers of the job can feed the LLM judge ([ADR-051](ADR-051-trademark-judge-evidence-pack.md), opt-in) and the date of an alert
 ([ADR-077](ADR-077-project-trademark-alerts.md)), as before. An answer a person asked for feeds neither: both read only runs that are not `requested`.
+For the same reason it does not count for the intervals of the job: the job asks about that mark as if nobody had pressed the button, so the judge and the
+alerts are not left with an older answer. The 24 hours of the worker count every answer, the job's too.
 
 ### Words
 
@@ -108,20 +110,23 @@ unknown serial number and for a key of another service, and how the rate limit b
   asked is not shown.
 - A serial number a client typed in its own watchlist is sent to the USPTO when a person presses the button on its finding. The job does not ask about it
   (it is not a mark of the served catalog).
-- An answer a person asked for also counts for the recheck interval of the job: the job does not ask about that mark again for 30 days, so the judge and
-  the alerts keep the job's older answer until then.
+- The job may ask about a mark a person had an answer for a moment ago. That is one more call within the limit of a run.
 - The pause is kept in the memory of the process. After a restart, or with a second instance, the first call finds out again.
-- "Hàng hoá đăng ký" is also the title above the goods of an application that is not registered yet. The words of the USPTO above it say which one it is.
 - When a call fails after an earlier answer, the owner and the goods of that earlier answer stay, with the date it was checked.
-- The names of owners stay in `tsdr_status`, which is append-only and has no retention.
+- The names of owners stay in `tsdr_status`, which is append-only and has no retention (decision 4).
 - A request is deleted after 30 days. A request that was closed without an answer still counts in the person's hour.
 - When a listing is deleted, its last stored trademark check keeps naming its marks to the job until it expires (30 days at most).
 - The `api` container does not read `catalogs/raw/tsdr.override.yml`; only the job does. A corrected header or field name must reach the API too.
 
-## Open questions for the maintainer
+## Decisions of the maintainer (2026-12-22)
 
-1. Is a limit of 20 requests per person and hour right, and should a closed request give its place back?
-2. Should an answer a person asked for keep the job from asking about the mark for 30 days, as it does now?
-3. How long should `tsdr_status` be kept, now that it also holds names of owners? It is append-only and has no retention (ADR-009).
-4. The USPTO's FAQ page shows `https://tsdrapi.uspto.gov/ts/cd/rawImage/{serial}` as the address of a mark's image. It could feed a gallery of logos
+1. The limit stays 20 requests per person and hour, and a request that was closed without an answer still counts.
+2. An answer a person asked for does not count for the intervals of the job.
+3. `fields.owner-when-several` stays `NONE` until a real document has been seen.
+4. How long `tsdr_status` is kept is decided before the move to the company server. Until then it is append-only and has no retention (ADR-009), and it holds
+   names of owners.
+
+## Open question for the maintainer
+
+1. The USPTO's FAQ page shows `https://tsdrapi.uspto.gov/ts/cd/rawImage/{serial}` as the address of a mark's image. It could feed a gallery of logos
    later; nothing of that is built.
