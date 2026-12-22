@@ -144,6 +144,13 @@ services:
       # true adds the last USPTO TSDR status and its check date to each trademark finding (ADR-009, "TSDR status check"): an
       # optional member, never stored. Off by default: the answer is unchanged. Fill it with the tsdr-status job first.
       LISTING_GUARD_TRADEMARK_TSDR_FINDING_STATUS_ENABLED: ${TSDR_FINDING_STATUS_ENABLED:-false}
+      # true adds the button "Kiểm tra trạng thái USPTO" to a trademark finding and the worker that asks the TSDR (ADR-113). Off by
+      # default. On, it needs TSDR_DOWNLOAD_ENABLED=true and the key: the api does not start without them.
+      LISTING_GUARD_TSDR_RECHECK_ENABLED: ${TSDR_RECHECK_ENABLED:-false}
+      LISTING_GUARD_TSDR_RECHECK_HOURLY_LIMIT: ${TSDR_RECHECK_HOURLY_LIMIT:-20}
+      LISTING_GUARD_TSDR_DOWNLOAD_ENABLED: ${TSDR_DOWNLOAD_ENABLED:-false}
+      # the TSDR key; sent only to the TSDR host, never logged. Used by the api only for that button.
+      LISTING_GUARD_TSDR_API_KEY: ${LISTING_GUARD_TSDR_API_KEY:-}
       # Client plans and the monthly quota (ADR-013): off by default, so nothing about a plan is read or enforced.
       # Give every client its plan first: docker compose run --rm admin plan set <client> <FREE|SELLER|PRO>
       LISTING_GUARD_PLANS_ENABLED: ${PLANS_ENABLED:-false}

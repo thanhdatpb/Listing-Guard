@@ -128,6 +128,23 @@ class TsdrClientTest {
     }
 
     @Test
+    void theFirstCallKeepsItsDistanceFromACallOfAnotherProcess() {
+        server.serve("90000001", Behaviour.OK);
+        TsdrClient client = client(Map.of("download.min-interval", "2s"));
+
+        client.lastCalledAt(CLOCK.instant().minusMillis(1500));
+        client.lastCalledAt(CLOCK.instant().minusSeconds(60)); // an older call changes nothing
+        client.fetch("90000001");
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500));
+
+        // the clock of the other process may be ahead: no longer than the interval is waited
+        TsdrClient other = client(Map.of("download.min-interval", "2s"));
+        other.lastCalledAt(CLOCK.instant().plusSeconds(3600));
+        other.fetch("90000001");
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500), Duration.ofSeconds(2));
+    }
+
+    @Test
     void aServerThatStallsIsATimeout() {
         server.serve("90000007", Behaviour.STALL);
 

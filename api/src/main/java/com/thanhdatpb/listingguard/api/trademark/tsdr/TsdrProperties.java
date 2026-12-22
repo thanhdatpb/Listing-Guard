@@ -31,6 +31,7 @@ import org.springframework.util.unit.DataSize;
  * @param keepReports            how many report folders are kept
  * @param lockWait               how long a run of the job waits for the lock: the worker of the on-demand check holds it for a
  *                               few seconds at a time
+ * @param recheck                the check a person asks for on one finding (ADR-113)
  */
 @ConfigurationProperties(prefix = "listing-guard.trademark.tsdr")
 public record TsdrProperties(
@@ -45,7 +46,8 @@ public record TsdrProperties(
         @DefaultValue("2m") Duration lockWait,
         @DefaultValue Fields fields,
         @DefaultValue Download download,
-        @DefaultValue FindingStatus findingStatus) {
+        @DefaultValue FindingStatus findingStatus,
+        @DefaultValue Recheck recheck) {
 
     public TsdrProperties {
         if (lockWait.isNegative()) {
@@ -148,6 +150,18 @@ public record TsdrProperties(
             return !apiKey.isEmpty();
         }
 
+        /** The same address, key and pace, with the fewer tries and shorter waits of a check a person waits for. */
+        Download within(Recheck recheck) {
+            return new Download(enabled, apiKey, apiKeyHeader, baseUrl, statusPath, allowedHosts, minInterval,
+                    Math.min(maxAttempts, recheck.callAttempts()), initialBackoff, shorter(maxBackoff, recheck.callTimeout()),
+                    shorter(connectTimeout, recheck.callTimeout()), shorter(readTimeout, recheck.callTimeout()), maxResponseSize,
+                    userAgent);
+        }
+
+        private static Duration shorter(Duration one, Duration other) {
+            return one.compareTo(other) <= 0 ? one : other;
+        }
+
         /** Never prints the key. */
         @Override
         public String toString() {
@@ -163,5 +177,55 @@ public record TsdrProperties(
      * level, no cache identity and no analysis version.
      */
     public record FindingStatus(@DefaultValue("false") boolean enabled) {
+    }
+
+    /**
+     * "Kiểm tra trạng thái USPTO" on one finding (ADR-113): a person asks, and a worker of the API asks the TSDR. Off by default;
+     * on, it needs {@code download.enabled} and a key, and the workspace and the Console. It shows the status and changes nothing
+     * else.
+     *
+     * @param enabled      whether the button and the worker exist
+     * @param hourlyLimit  the most requests one person makes in an hour
+     * @param freshFor     an answer newer than this is shown at once, with no call
+     * @param pollInterval how often the worker looks for a request
+     * @param lease        how long a request the worker took stays its own; after that it is taken again (a crashed worker)
+     * @param batchSize    the most requests the worker answers while it holds the lock of the job
+     * @param maxAttempts  the most times a request is taken before it is given up
+     * @param callAttempts the most tries of one call, instead of {@code download.max-attempts} when that is more
+     * @param callTimeout  the most one step of a call takes (to connect, to answer, to wait before another try), instead of the
+     *                     longer times of {@code download}: a person waits, and so may the job for the lock
+     * @param pause        how long nothing is asked after the TSDR refused the key or limited the calls for longer than that; a
+     *                     longer wait the TSDR asks for is kept, up to a day
+     * @param autoStart    whether the worker's thread starts with the application (a test turns it off and runs it itself)
+     */
+    public record Recheck(
+            @DefaultValue("false") boolean enabled,
+            @DefaultValue("20") int hourlyLimit,
+            @DefaultValue("24h") Duration freshFor,
+            @DefaultValue("2s") Duration pollInterval,
+            @DefaultValue("5m") Duration lease,
+            @DefaultValue("5") int batchSize,
+            @DefaultValue("3") int maxAttempts,
+            @DefaultValue("2") int callAttempts,
+            @DefaultValue("20s") Duration callTimeout,
+            @DefaultValue("5m") Duration pause,
+            @DefaultValue("true") boolean autoStart) {
+
+        public Recheck {
+            if (hourlyLimit < 1 || batchSize < 1 || maxAttempts < 1 || callAttempts < 1) {
+                throw new IllegalArgumentException("listing-guard.trademark.tsdr.recheck: hourly-limit, batch-size, "
+                        + "max-attempts and call-attempts must be at least 1.");
+            }
+            for (Map.Entry<String, Duration> entry : Map.of("fresh-for", freshFor, "poll-interval", pollInterval, "lease", lease,
+                    "call-timeout", callTimeout).entrySet()) {
+                if (entry.getValue().isNegative() || entry.getValue().isZero()) {
+                    throw new IllegalArgumentException("listing-guard.trademark.tsdr.recheck." + entry.getKey()
+                            + " must be positive.");
+                }
+            }
+            if (pause.isNegative()) {
+                throw new IllegalArgumentException("listing-guard.trademark.tsdr.recheck.pause must not be negative.");
+            }
+        }
     }
 }

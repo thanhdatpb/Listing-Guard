@@ -466,6 +466,39 @@ class TsdrStatusJobIntegrationTest {
     }
 
     @Test
+    void theJobAndTheOnDemandWorkerNeverAskAtTheSameTime() throws Exception {
+        mark("90000054", "Nectar");
+        named("90000054", 1);
+        jdbc.execute("TRUNCATE workspace_tsdr_request");
+        UUID person = jdbc.queryForObject("INSERT INTO account (email, client_id) VALUES (?, ?) RETURNING id", UUID.class, UUID.randomUUID() + "@example.test",
+                clientId);
+        TsdrProperties properties = properties(Map.of("download.read-timeout", "30s"));
+        TsdrRecheckStore requests = new TsdrRecheckStore(jdbc, transactions);
+        TsdrRecheck recheck = new TsdrRecheck(properties.recheck(), requests, store, clock);
+        TsdrRecheckWorker worker = new TsdrRecheckWorker(properties.recheck(), recheck, requests, store, lock,
+                new TsdrClient(properties.download(), clock, duration -> { }), new TsdrAnswers(properties.fields(), statusMap, clock), transactions, clock);
+        List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        server.serve("90000054", Behaviour.OK).whileAsked("90000054", () -> seen.add("the worker works: " + worker.runOnce()));
+        server.serve("90000055", Behaviour.OK).whileAsked("90000055", () -> {
+            try {
+                seen.add(job(properties, true).run(new Options(null, null, false)).message());
+            } catch (IOException e) {
+                seen.add(e.toString());
+            }
+        });
+        recheck.ask(clientId, person, "90000055");
+
+        assertThat(job(properties, true).run(new Options(null, null, false)).status()).isEqualTo(RunStatus.DONE);
+        assertThat(server.calls("90000055")).as("the job was asking").isZero();
+        assertThat(worker.runOnce()).isTrue();
+
+        assertThat(seen).hasSize(2).first().isEqualTo("the worker works: false");
+        assertThat(seen.get(1)).contains("holds the lock");
+        assertThat(server.requests()).hasSize(2);
+        jdbc.execute("TRUNCATE workspace_tsdr_request");
+    }
+
+    @Test
     void offlineFilesAreReadOnceAndNothingIsAskedOverTheNetwork() throws Exception {
         mark("90000061", "Mike");
         named("90000061", 3);

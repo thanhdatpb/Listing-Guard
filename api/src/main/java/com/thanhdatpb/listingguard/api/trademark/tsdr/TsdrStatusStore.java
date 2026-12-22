@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -139,6 +140,15 @@ public class TsdrStatusStore {
                 """, Long.class, Timestamp.from(now), mode.name(), catalogVersionId, catalogVersion);
     }
 
+    /**
+     * A LIVE run of the worker that asks what people requested on a finding (ADR-113); it chose no marks, so it names no catalog.
+     * What it stores is shown, never used to decide ({@link #latestOkOfJobs}).
+     */
+    public long startRequestedRun(Instant now) {
+        return jdbc.queryForObject("INSERT INTO tsdr_status_run (started_at, mode, status, requested) VALUES (?, 'LIVE', 'RUNNING', TRUE) "
+                + "RETURNING id", Long.class, Timestamp.from(now));
+    }
+
     public void finishRun(long runId, RunStatus status, int selected, int recorded, int failed, String message, Instant now) {
         jdbc.update("""
                 UPDATE tsdr_status_run SET finished_at = ?, status = ?, selected = ?, recorded = ?, failed = ?, message = ?
@@ -212,10 +222,34 @@ public class TsdrStatusStore {
         return count != null && count > 0;
     }
 
+    /** When the TSDR was last asked, by the job or by the worker of the on-demand check: the next call keeps its distance. */
+    public Optional<Instant> lastCallAt() {
+        return jdbc.query("SELECT checked_at FROM tsdr_status WHERE source = 'API' ORDER BY id DESC LIMIT 1",
+                (rs, i) -> rs.getTimestamp("checked_at").toInstant()).stream().findFirst();
+    }
+
+    /** True when the USPTO answered about this serial number (a status, or "not found") at or after {@code since}. */
+    public boolean answeredSince(String serial, Instant since) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM tsdr_status WHERE serial_number = ? "
+                + "AND call_result IN ('OK', 'NOT_FOUND') AND checked_at >= ?)", Boolean.class, serial, Timestamp.from(since)));
+    }
+
     // --- reading ---
 
-    /** The last {@code OK} status of each of these serial numbers; a serial number never answered is absent. */
+    /** The last {@code OK} status of each of these serial numbers, to show; a serial number never answered is absent. */
     public Map<String, Latest> latestOk(Collection<String> serials) {
+        return latestOk(serials, "");
+    }
+
+    /**
+     * Like {@link #latestOk}, from the answers of the {@code tsdr-status} job only. Whatever decides something (the evidence of
+     * the LLM judge, the date of an alert) reads this: a status a person asked for is shown and changes no level (ADR-113).
+     */
+    public Map<String, Latest> latestOkOfJobs(Collection<String> serials) {
+        return latestOk(serials, "AND run_id IN (SELECT r.id FROM tsdr_status_run r WHERE NOT r.requested)");
+    }
+
+    private Map<String, Latest> latestOk(Collection<String> serials, String condition) {
         if (serials.isEmpty()) {
             return Map.of();
         }
@@ -225,9 +259,9 @@ public class TsdrStatusStore {
                     SELECT DISTINCT ON (serial_number) serial_number, status_code, status_description, status_date,
                            status_class, checked_at
                     FROM tsdr_status
-                    WHERE call_result = 'OK' AND serial_number = ANY (?)
+                    WHERE call_result = 'OK' AND serial_number = ANY (?) %s
                     ORDER BY serial_number, checked_at DESC, id DESC
-                    """);
+                    """.formatted(condition));
             statement.setArray(1, con.createArrayOf("varchar", serials.toArray(String[]::new)));
             return statement;
         }, (ResultSet rs) -> {

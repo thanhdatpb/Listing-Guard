@@ -170,6 +170,7 @@ public class TsdrStatusJob {
             return new Result(null, RunStatus.DONE, "Dry run: nothing was asked and nothing was written.", notes, false, null);
         }
 
+        store.lastCallAt().ifPresent(client::lastCalledAt);
         long runId = store.startRun(Mode.LIVE, catalog.id(), catalog.version(), now);
         int recorded = 0;
         int failed = 0;

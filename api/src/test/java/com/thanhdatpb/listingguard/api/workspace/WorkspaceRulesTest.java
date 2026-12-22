@@ -247,8 +247,12 @@ class WorkspaceRulesTest {
         // V109 (ADR-112) creates what was seen in pictures and what was answered (workspace_*, each with client_id); it changes no table
         String objects = Files.readString(Path.of("src/main/resources/db/migration/V109__workspace_picture_objects.sql"), StandardCharsets.UTF_8);
         assertThat(objects).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V110 (ADR-113) creates the requests for the USPTO status of a mark (workspace_*, with client_id) and adds one column to the runs of the TSDR job
+        String requests = Files.readString(Path.of("src/main/resources/db/migration/V110__workspace_tsdr_request.sql"), StandardCharsets.UTF_8);
+        assertThat(requests).doesNotContain("DROP ").containsOnlyOnce("ALTER TABLE").contains("ALTER TABLE tsdr_status_run ADD COLUMN requested")
+                .doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
-                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects;
+                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects + "\n" + requests;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {

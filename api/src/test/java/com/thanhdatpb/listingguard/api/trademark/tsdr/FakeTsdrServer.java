@@ -55,6 +55,7 @@ public final class FakeTsdrServer implements AutoCloseable {
     private final HttpServer server;
     private final Map<String, Behaviour> behaviours = new ConcurrentHashMap<>();
     private final Map<String, String> documents = new ConcurrentHashMap<>();
+    private final Map<String, Runnable> actions = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> seen = new ConcurrentHashMap<>();
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile String requiredKey;
@@ -87,6 +88,12 @@ public final class FakeTsdrServer implements AutoCloseable {
 
     public FakeTsdrServer serve(String serial, Behaviour behaviour) {
         return serve(serial, behaviour, null);
+    }
+
+    /** What happens elsewhere while this serial number is being asked about: the answer is sent when {@code action} returns. */
+    public FakeTsdrServer whileAsked(String serial, Runnable action) {
+        actions.put(serial, action);
+        return this;
     }
 
     /** Requests of this serial number. */
@@ -146,6 +153,10 @@ public final class FakeTsdrServer implements AutoCloseable {
         if (requiredKey != null && !requiredKey.equals(key)) {
             send(exchange, 401, "", null);
             return;
+        }
+        Runnable action = actions.get(serial);
+        if (action != null) {
+            action.run();
         }
         Behaviour behaviour = behaviours.getOrDefault(serial, Behaviour.NOT_FOUND);
         switch (behaviour) {

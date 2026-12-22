@@ -17,8 +17,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The client of the USPTO TSDR status document for the {@code tsdr-status} job (ADR-009, "TSDR status check"). It asks about
- * one serial number at a time and never goes beyond what the TSDR allows.
+ * The client of the USPTO TSDR status document for the {@code tsdr-status} job (ADR-009, "TSDR status check") and for the worker
+ * of the on-demand check (ADR-113). It asks about one serial number at a time and never goes beyond what the TSDR allows.
  *
  * <ul>
  *   <li>The key goes only in its header, only to the host of {@code base-url}, and never into a log, an exception, a stored
@@ -46,9 +46,17 @@ public class TsdrClient {
     public record Body(byte[] bytes, int attempts) implements Reply {
     }
 
-    /** A call that did not give a document. {@code message} never holds the key or the answer's text. */
-    public record Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun)
+    /**
+     * A call that did not give a document. {@code message} never holds the key or the answer's text.
+     *
+     * @param retryAfter how long the TSDR asked to wait, when that is longer than {@code max-backoff}; else null
+     */
+    public record Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun, Duration retryAfter)
             implements Reply {
+
+        Failure(CallResult result, Integer httpStatus, int attempts, String message, boolean stopsRun) {
+            this(result, httpStatus, attempts, message, stopsRun, null);
+        }
     }
 
     @FunctionalInterface
@@ -76,6 +84,18 @@ public class TsdrClient {
     static boolean isLoopback(String host) {
         String h = host == null ? "" : host.toLowerCase(Locale.ROOT);
         return h.equals("localhost") || h.equals("127.0.0.1") || h.equals("::1") || h.equals("[::1]");
+    }
+
+    /**
+     * When the TSDR was last called by another holder of the lock (the job, or the worker of the on-demand check), so that the
+     * first request here keeps {@code min-interval} from it too. A time after now counts as now.
+     */
+    public void lastCalledAt(Instant time) {
+        Instant now = clock.instant();
+        Instant called = time.isAfter(now) ? now : time;
+        if (lastRequest == null || called.isAfter(lastRequest)) {
+            lastRequest = called;
+        }
     }
 
     /** The status document of a serial number (eight digits). */
@@ -126,7 +146,7 @@ public class TsdrClient {
                         if (asked.compareTo(settings.maxBackoff()) > 0) {
                             return new Failure(code == 429 ? CallResult.RATE_LIMITED : CallResult.ERROR, code, attempt,
                                     "The TSDR asks to wait " + asked.toSeconds() + " s, longer than max-backoff ("
-                                            + settings.maxBackoff().toSeconds() + " s); the next run continues.", true);
+                                            + settings.maxBackoff().toSeconds() + " s); the next run continues.", true, asked);
                         }
                         wait = asked;
                     }
