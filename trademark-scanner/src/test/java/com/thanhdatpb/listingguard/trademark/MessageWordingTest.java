@@ -6,6 +6,7 @@ import static com.thanhdatpb.listingguard.trademark.ScannerFixtures.sport;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
+import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +48,8 @@ class MessageWordingTest {
                 ruleset.catalogPhrase().message(), ruleset.catalogPhrase().suggestion(),
                 ruleset.catalogFuzzy().message(), ruleset.catalogFuzzy().suggestion(), ruleset.geoSport().message(),
                 ruleset.geoSport().suggestion(), ruleset.colorContainsMark().note(), ruleset.pureColor().message(),
-                ruleset.pureColor().suggestion());
+                ruleset.pureColor().suggestion(), ruleset.noise().wordNote(), ruleset.noise().classNote(),
+                ruleset.noise().productTypeWordNote(), ruleset.printed().note());
     }
 
     @Test
@@ -61,8 +63,9 @@ class MessageWordingTest {
     }
 
     @Test
-    void everyConfiguredTextOfBothRulesetsIsFreeOfForbiddenWording() {
-        for (TrademarkRuleset ruleset : List.of(TestRulesets.test(), TestRulesets.shipped())) {
+    void everyConfiguredTextOfTheRulesetsIsFreeOfForbiddenWording() {
+        for (TrademarkRuleset ruleset : List.of(TestRulesets.test(), TestRulesets.shipped(),
+                TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED))) {
             for (String text : allTexts(ruleset)) {
                 assertThat(forbiddenIn(text)).as(ruleset.version() + ": " + text).isEmpty();
             }

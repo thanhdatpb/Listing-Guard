@@ -15,10 +15,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The catalog lookups of a scan. Input is cut into bounded grams, every run of one to {@code max_ngram_tokens}
- * tokens inside one field; only grams are sent to the catalog, never a whole field. Exact and phrase matches come
- * from one lookup of all grams. Fuzzy candidates are retrieved for the grams that did not match exactly and are
- * long enough, then scored here with {@link Similarity} against the final threshold.
+ * The catalog lookups of a scan. Input is cut into bounded grams, runs of consecutive tokens inside one field; only
+ * grams are sent to the catalog, never a whole field. Exact and phrase matches come from one lookup of all grams of one
+ * to {@code max_exact_tokens} tokens (ADR-114; {@code max_ngram_tokens} in a ruleset without that key). Fuzzy candidates
+ * are retrieved for the grams of at most {@code max_ngram_tokens} tokens that did not match exactly and are long enough,
+ * then scored here with {@link Similarity} against the final threshold.
  */
 final class CatalogHits {
 
@@ -32,8 +33,10 @@ final class CatalogHits {
     private CatalogHits() {
     }
 
-    static List<Gram> grams(ScanContext context) {
-        int max = context.ruleset().matching().maxNgramTokens();
+    /** The grams that are looked up exactly, or the shorter ones that are also compared fuzzily. */
+    static List<Gram> grams(ScanContext context, boolean fuzzy) {
+        TrademarkRuleset.Matching matching = context.ruleset().matching();
+        int max = fuzzy ? matching.maxNgramTokens() : matching.maxExactTokens();
         List<Gram> grams = new ArrayList<>();
         for (NormalizedField field : context.fields()) {
             List<Token> tokens = field.tokens();
@@ -48,7 +51,7 @@ final class CatalogHits {
     }
 
     static List<Hit> exact(ScanContext context) {
-        List<Gram> grams = grams(context);
+        List<Gram> grams = grams(context, false);
         Set<String> forms = new LinkedHashSet<>();
         grams.forEach(gram -> forms.add(gram.text()));
         Map<String, CatalogMark> found = context.catalog().findExact(forms);
@@ -76,7 +79,7 @@ final class CatalogHits {
 
         List<Gram> eligible = new ArrayList<>();
         Set<String> forms = new LinkedHashSet<>();
-        for (Gram gram : grams(context)) {
+        for (Gram gram : grams(context, true)) {
             if (fuzzyEligible(matching, gram.text()) && !exactForms.contains(gram.text())) {
                 eligible.add(gram);
                 forms.add(gram.text());

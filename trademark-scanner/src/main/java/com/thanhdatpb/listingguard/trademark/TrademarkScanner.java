@@ -159,17 +159,31 @@ public final class TrademarkScanner {
      */
     public TrademarkResult scan(TrademarkCheckInput input, Watchlist watchlist, ListingClasses listing) {
         return scan(CanonicalInput.of(input), watchlist, catalog,
-                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), listing);
+                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), listing, false);
+    }
+
+    /**
+     * A scan of text printed on the product (ADR-114), typed by the seller or read from a picture: with a ruleset that has the section
+     * {@code printed_text} one ordinary English word that equals a mark is lowered from HIGH to MEDIUM. With any other ruleset it is exactly
+     * {@link #scan(TrademarkCheckInput, Watchlist)}. A design names no product, so no Nice classes are taken: nothing else lowers a finding.
+     */
+    public TrademarkResult scanPrinted(TrademarkCheckInput input, Watchlist watchlist) {
+        if (input.productType() != null && !input.productType().isBlank()) {
+            throw new IllegalArgumentException("Printed text names no product type");
+        }
+        return scan(CanonicalInput.of(input), watchlist, catalog,
+                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), null, true);
     }
 
     /** Applies the same rule pipeline with a request-scoped catalog lookup. */
     TrademarkResult scan(CanonicalInput canonical, Watchlist watchlist, TrademarkCatalog lookup,
                          Function<ScanContext, List<Candidate>> watchlistCandidates) {
-        return scan(canonical, watchlist, lookup, watchlistCandidates, null);
+        return scan(canonical, watchlist, lookup, watchlistCandidates, null, false);
     }
 
     private TrademarkResult scan(CanonicalInput canonical, Watchlist watchlist, TrademarkCatalog lookup,
-                                 Function<ScanContext, List<Candidate>> watchlistCandidates, ListingClasses listing) {
+                                 Function<ScanContext, List<Candidate>> watchlistCandidates, ListingClasses listing,
+                                 boolean printed) {
         String productType = canonical.productType();
         Set<Integer> productClasses = productType == null ? null : ruleset.productClasses().classesOf(productType);
         Set<String> failed = new LinkedHashSet<>();
@@ -179,7 +193,7 @@ public final class TrademarkScanner {
         ScanContext context = null;
         try {
             context = ScanContext.create(ruleset, lookup, normalizer, canonical, productType, productClasses, listing,
-                    watched(watchlist));
+                    watched(watchlist), printed);
             context.fields().forEach(field -> fieldOrder.add(field.name()));
         } catch (RuntimeException e) {
             log.error("Trademark scan could not normalize the input; every rule is reported as failed", e);

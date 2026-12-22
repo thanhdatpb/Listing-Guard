@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
  * @param productClasses the optional {@code product_classes} section; {@link ProductClasses#NONE} when absent
  * @param genericWords   the optional {@code generic_words} section; {@link GenericWords#NONE} when absent
  * @param sourceLinks    the optional {@code source_links} section; {@link SourceLinks#NONE} when absent
+ * @param printed        the optional {@code printed_text} section; {@link PrintedText#NONE} when absent
  */
 public record TrademarkRuleset(
         String packId,
@@ -45,7 +46,7 @@ public record TrademarkRuleset(
         ProductClasses productClasses,
         GenericWords genericWords,
         SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise,
-        RiskScorerConfig riskScorer) {
+        RiskScorerConfig riskScorer, PrintedText printed) {
 
     public static final String PACK_ID = "trademark-risk";
 
@@ -56,6 +57,18 @@ public record TrademarkRuleset(
 
     public TrademarkRuleset {
         ruleOrder = List.copyOf(ruleOrder);
+    }
+
+    /** A ruleset without the section {@code printed_text}. */
+    public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
+                            NormalizationSettings normalization, Matching matching, Lexicon lexicon, List<String> ruleOrder,
+                            CatalogRule catalogExact, CatalogRule catalogPhrase, CatalogRule catalogFuzzy, GeoSport geoSport,
+                            ColorContainsMark colorContainsMark, PureColor pureColor, ProductClasses productClasses,
+                            GenericWords genericWords, SourceLinks sourceLinks, CatalogCalibration calibration,
+                            NoiseReduction noise, RiskScorerConfig riskScorer) {
+        this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder,
+                catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
+                genericWords, sourceLinks, calibration, noise, riskScorer, PrintedText.NONE);
     }
 
     public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
@@ -89,22 +102,26 @@ public record TrademarkRuleset(
     public TrademarkRuleset withCommonWords(Set<String> words) {
         return new TrademarkRuleset(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon,
                 ruleOrder, catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
-                genericWords, sourceLinks, calibration, noise.withWords(words), riskScorer);
+                genericWords, sourceLinks, calibration, noise.withWords(words), riskScorer,
+                printed);
     }
 
     /**
      * @param scanFields             input fields the rules read ({@code tags} and {@code bullet_points} stand for every item)
-     * @param maxNgramTokens         longest n-gram, in tokens, compared with the catalog
+     * @param maxNgramTokens         longest n-gram, in tokens, compared fuzzily with the catalog
      * @param fuzzyMinChars          shortest gram (characters) that is compared fuzzily
      * @param fuzzyMaxChars          longest gram (characters) that is compared fuzzily
      * @param candidateThreshold     similarity the catalog uses to return candidates (pg_trgm in the database adapter)
      * @param finalThreshold         the Java score a candidate needs to become a fuzzy finding
      * @param scoringAlgorithmVersion the scoring algorithm the thresholds were tuned for; must be the one in the code
      * @param maxSnippetChars        longest text copied into evidence
+     * @param maxExactTokens         longest n-gram, in tokens, looked up exactly; {@code maxNgramTokens} in a ruleset without the key
+     * @param preferLongerMark       at equal risk an exact match of more words wins the span over a shorter one inside it (ADR-114);
+     *                               false in a ruleset without the key: then a one-word mark wins, as the rule order says
      */
     public record Matching(List<String> scanFields, int maxNgramTokens, int fuzzyMinChars, int fuzzyMaxChars,
                            double candidateThreshold, double finalThreshold, String scoringAlgorithmVersion,
-                           int maxSnippetChars) {
+                           int maxSnippetChars, int maxExactTokens, boolean preferLongerMark) {
         public Matching {
             scanFields = List.copyOf(scanFields);
         }
