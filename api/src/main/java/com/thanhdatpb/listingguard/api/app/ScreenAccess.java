@@ -8,6 +8,7 @@ import com.thanhdatpb.listingguard.api.console.workspace.AuditHomeCard;
 import com.thanhdatpb.listingguard.api.console.workspace.ReviewConsole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.dashboard.DashboardReader;
+import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileService;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
@@ -41,10 +42,12 @@ public class ScreenAccess {
     private final ObjectProvider<DashboardReader> dashboards;
     private final ObjectProvider<RuleProfileService> ruleProfiles;
     private final ObjectProvider<AuditHomeCard> audit;
+    private final ObjectProvider<DesignChecks> designChecks;
 
     public ScreenAccess(WorkspaceAccess access, ConsoleMode mode, ConsolePilot pilot, Environment environment, ObjectProvider<QueueService> queue,
                         ObjectProvider<VariationsNavAdvice> variations, ObjectProvider<ReviewConsole> review, ObjectProvider<DashboardReader> dashboards,
-                        ObjectProvider<RuleProfileService> ruleProfiles, ObjectProvider<AuditHomeCard> audit) {
+                        ObjectProvider<RuleProfileService> ruleProfiles, ObjectProvider<AuditHomeCard> audit, ObjectProvider<DesignChecks> designChecks) {
+        this.designChecks = designChecks;
         this.access = access;
         this.mode = mode;
         this.pilot = pilot;
@@ -70,6 +73,10 @@ public class ScreenAccess {
     }
 
     public Decision check(Viewer viewer, ScreenId screen) {
+        if (viewer.designerOnly()) {
+            // ADR-111: a person who only checks designs has that screen and nothing else (DesignerAccess keeps every other address from them)
+            return screen == ScreenId.DESIGN_CHECK ? when(designCheck()) : Decision.FORBIDDEN;
+        }
         if (viewer.trademarkReviewer()) {
             return switch (screen) {
                 case HOME, LISTINGS -> Decision.OPEN;
@@ -101,6 +108,8 @@ public class ScreenAccess {
             case POD -> when(pilot.pod());
             case PHRASES -> when(flag("listing-guard.phrase-screening.enabled"));
             case ADS -> when(flag("listing-guard.ads.sp.enabled") || flag("listing-guard.ads.sb.enabled") || flag("listing-guard.ads.sd.enabled"));
+            // ADR-111: every check of a project for an OWNER, an ADMIN and a LEAD; a DESIGNER their own
+            case DESIGN_CHECK -> designCheck() ? allowed(viewer.owner() || viewer.admin() || viewer.has(ProjectRole.LEAD) || viewer.designer()) : Decision.HIDDEN;
             case STYLE_GUIDE -> flag("listing-guard.console.style-guide.enabled") ? allowed(viewer.admin()) : Decision.HIDDEN;
             case BULK_CHECK, EDIT_COMPARE, HISTORY, REAUDIT -> when(!mode.sheetToolsHidden());
         };
@@ -114,6 +123,11 @@ public class ScreenAccess {
     /** Whether the review of listings exists (ADR-072). */
     public boolean listingReview() {
         return review.getIfAvailable() != null;
+    }
+
+    /** Whether "Kiểm thiết kế" exists (ADR-111): its switch is on, so its service is there. */
+    public boolean designCheck() {
+        return designChecks.getIfAvailable() != null;
     }
 
     /** Whether the boards exist (ADR-074). */

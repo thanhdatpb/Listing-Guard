@@ -1,0 +1,318 @@
+package com.thanhdatpb.listingguard.api.app.designcheck;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.ScreenAccess;
+import com.thanhdatpb.listingguard.api.app.ScreenId;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Answer;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidate;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidates;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Checks;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Finding;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Group;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Line;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Page;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Project;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Row;
+import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
+import com.thanhdatpb.listingguard.api.console.ConsoleDates;
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.workspace.ListingContent;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
+import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
+import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
+import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignCheckException;
+import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
+import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess.DesignScope;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
+import com.thanhdatpb.listingguard.image.ocr.ImageText;
+import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * "Kiểm thiết kế" (ADR-111): the list of the checks a person sees, sending a design, the page of one check, checking it again, having its picture read again
+ * and attaching it to a listing. Every rule is {@link DesignChecks}'s; this class only says it in the person's words. A check the person may not see is a 404, an
+ * action they may not take on one they see a 403, and a refusal they can act on (the file, the name, the text, a full listing) an answer.
+ */
+@Service
+@ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.design-check.enabled:false}")
+public class DesignCheckScreen {
+
+    private final DesignChecks checks;
+    private final ScreenAccess screens;
+    private final ConsoleMessages messages;
+    private final ConsoleAccountRoles people;
+    private final ObjectProvider<ImageTextReader> reader;
+
+    DesignCheckScreen(DesignChecks checks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people, ObjectProvider<ImageTextReader> reader) {
+        this.checks = checks;
+        this.screens = screens;
+        this.messages = messages;
+        this.people = people;
+        this.reader = reader;
+    }
+
+    private Actor actor(Viewer viewer) {
+        if (!screens.open(viewer, ScreenId.DESIGN_CHECK)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return viewer.actor();
+    }
+
+    private boolean readingOn() {
+        return reader.getIfAvailable() != null;
+    }
+
+    private static long megabytes() {
+        return UploadedImage.MAX_BYTES / (1024 * 1024);
+    }
+
+    private static long megapixels() {
+        return UploadedImage.MAX_PIXELS / 1_000_000;
+    }
+
+    // ------------------------------------------------------------------ the list
+
+    /** The checks the person sees, newest first, and the projects they may send a design to. */
+    public Checks list(Viewer viewer) {
+        Actor actor = actor(viewer);
+        List<DesignScope> scopes = checks.scopes(actor);
+        Map<UUID, DesignScope> byId = new HashMap<>();
+        scopes.forEach(scope -> byId.put(scope.project().id(), scope));
+        List<Check> found = checks.list(actor, null);
+        Map<UUID, String> emails = found.stream().anyMatch(check -> everyone(byId.get(check.projectId()))) ? people.emails(actor.clientId()) : Map.of();
+        boolean on = readingOn();
+        List<Row> rows = found.stream().map(check -> new Row(check.id().toString(), check.name(), projectName(byId.get(check.projectId())),
+                check.marketplace().name(), check.level().name(), levelLabel(check.level()), readFull(check), readLabel(check, on),
+                ConsoleDates.dateTime(messages, check.createdAt()), uploader(byId.get(check.projectId()), check, emails))).toList();
+        return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
+                scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), megabytes(), megapixels(),
+                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, on, on && found.stream().anyMatch(check -> check.ocrStatus() == null), rows);
+    }
+
+    private static boolean everyone(DesignScope scope) {
+        return scope != null && scope.grant() == Grant.YES;
+    }
+
+    private static String projectName(DesignScope scope) {
+        return scope == null ? "—" : scope.project().name();
+    }
+
+    private static String uploader(DesignScope scope, Check check, Map<UUID, String> emails) {
+        return everyone(scope) && check.uploadedBy() != null ? emails.getOrDefault(check.uploadedBy(), "—") : null;
+    }
+
+    // ------------------------------------------------------------------ one check
+
+    /** The page of one check; empty for a check the person does not see. */
+    public Optional<Page> page(Viewer viewer, UUID id) {
+        Actor actor = actor(viewer);
+        Optional<Check> found = checks.find(actor, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Check check = found.get();
+        DesignScope scope = checks.scopes(actor).stream().filter(s -> s.project().id().equals(check.projectId())).findFirst().orElse(null);
+        boolean on = readingOn();
+        boolean full = readFull(check);
+        List<String> notes = new ArrayList<>();
+        if (!full) {
+            notes.add(messages.get("app.designcheck.note.unread"));
+            if (!on) {
+                notes.add(messages.get("app.designcheck.note.off"));
+            }
+        } else if (!check.complete()) {
+            notes.add(messages.get("app.designcheck.note.trademark"));
+        }
+        boolean change = checks.canChange(actor, check);
+        String status = check.ocrStatus();
+        boolean again = change && on && status != null && !status.equals(ImageText.Status.DONE.name());
+        Map<UUID, String> emails = everyone(scope) ? people.emails(actor.clientId()) : Map.of();
+        return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), projectName(scope), check.marketplace().name(),
+                check.level().name(), levelLabel(check.level()), check.complete(), notes, status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), full,
+                ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(), check.typedText(), groups(check),
+                check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
+                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, emails), on && status == null, change, again,
+                checks.canAttach(actor, check)));
+    }
+
+    /** The findings in the three levels of the app, each group there even when empty. */
+    private List<Group> groups(Check check) {
+        Map<DesignChecks.Level, List<Finding>> by = new EnumMap<>(DesignChecks.Level.class);
+        for (DesignChecks.Level level : DesignChecks.Level.values()) {
+            by.put(level, new ArrayList<>());
+        }
+        for (DesignChecks.Finding f : check.findings()) {
+            int weight = Level.of(f.level()).map(Level::weight).orElse(2);
+            DesignChecks.Level group = weight >= 3 ? DesignChecks.Level.FIX : weight == 2 ? DesignChecks.Level.WATCH : DesignChecks.Level.OK;
+            by.get(group).add(new Finding(messages.get("reaudit.level." + f.level()), message(f), where(f), source(f), f.mark(), f.suggestion()));
+        }
+        return by.entrySet().stream().map(entry -> new Group(entry.getKey().name(), levelLabel(entry.getKey()), entry.getValue())).toList();
+    }
+
+    private String message(DesignChecks.Finding f) {
+        // the note of a picture not read in full says it in the person's words: "Chưa đọc hết chữ trên ảnh"
+        return ListingAuditor.PICTURE_PACK.equals(f.pack()) ? messages.get("workspace.image.note." + f.ruleId()) : f.message();
+    }
+
+    private String where(DesignChecks.Finding f) {
+        return messages.get(ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? "app.designcheck.where.picture" : "app.designcheck.where.typed");
+    }
+
+    private String source(DesignChecks.Finding f) {
+        return ListingAuditor.PICTURE_PACK.equals(f.pack()) ? messages.get("workspace.audit.source.image_ocr")
+                : messages.get("workspace.audit.source." + f.source().toLowerCase(Locale.ROOT));
+    }
+
+    private String levelLabel(DesignChecks.Level level) {
+        return messages.get("app.level." + level.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** Whether the text on the picture was read in full: read, and neither failed nor cut. */
+    private static boolean readFull(Check check) {
+        String status = check.ocrStatus();
+        return status != null && !status.equals(ImageText.Status.FAILED.name()) && !status.equals(ImageText.Status.INCOMPLETE.name());
+    }
+
+    private String readLabel(Check check, boolean on) {
+        String status = check.ocrStatus();
+        if (status == null) {
+            return messages.get(on ? "workspace.image.status.unread" : "workspace.image.status.off");
+        }
+        return messages.get("workspace.image.status." + status.toLowerCase(Locale.ROOT));
+    }
+
+    /** The bytes of the picture of a check the person sees. */
+    public Optional<DesignChecks.Picture> picture(Viewer viewer, UUID id) {
+        return checks.picture(actor(viewer), id);
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    /**
+     * Sends a design. {@code size} is the size the request says, asked before the bytes are read into memory; {@code bytes} is null when the file could not be
+     * read. A project left out is the only one the person may send to, when there is one.
+     */
+    public Answer upload(Viewer viewer, String project, String name, String marketplace, String typedText, long size, byte[] bytes) {
+        Actor actor = actor(viewer);
+        Marketplace chosen;
+        try {
+            chosen = marketplace == null || marketplace.isBlank() ? Marketplace.AMAZON : Marketplace.valueOf(marketplace.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        UUID projectId;
+        if (project == null || project.isBlank()) {
+            List<DesignScope> open = checks.scopes(actor).stream().filter(scope -> scope.project().enabled()).toList();
+            if (open.size() != 1) {
+                return refused("project_missing");
+            }
+            projectId = open.get(0).project().id();
+        } else {
+            try {
+                projectId = UUID.fromString(project.strip());
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+        }
+        if (bytes == null || size <= 0) {
+            return refused("empty");
+        }
+        if (size > UploadedImage.MAX_BYTES) {
+            return refused("too_large");
+        }
+        try {
+            Check made = checks.create(actor, projectId, name, chosen, typedText, bytes);
+            return new Answer("DONE", messages.get("app.designcheck.done.upload"), made.id().toString(), null);
+        } catch (DesignCheckException e) {
+            return refusal(e);
+        }
+    }
+
+    /** Checks a design again with what is served now; empty for a check the person does not see. */
+    public Optional<Answer> recheck(Viewer viewer, UUID id) {
+        Actor actor = actor(viewer);
+        try {
+            Check check = checks.recheck(actor, id);
+            return Optional.of(new Answer("DONE", messages.get("app.designcheck.done.check"), check.id().toString(), null));
+        } catch (DesignCheckException e) {
+            return answer(e);
+        }
+    }
+
+    /** Puts the picture of a check back to be read; empty for a check the person does not see. */
+    public Optional<Answer> readAgain(Viewer viewer, UUID id) {
+        Actor actor = actor(viewer);
+        if (!readingOn()) {
+            return checks.find(actor, id).map(check -> new Answer("REJECTED", messages.get("app.designcheck.note.off"), check.id().toString(), null));
+        }
+        try {
+            Check check = checks.readAgain(actor, id);
+            return Optional.of(new Answer("DONE", messages.get("app.designcheck.done.read"), check.id().toString(), null));
+        } catch (DesignCheckException e) {
+            return answer(e);
+        }
+    }
+
+    /** The listings of the check's project with this SKU that the person may edit; empty for a check the person does not see. */
+    public Optional<Candidates> candidates(Viewer viewer, UUID id, String sku) {
+        Actor actor = actor(viewer);
+        try {
+            return Optional.of(new Candidates(checks.candidates(actor, id, sku).stream().map(candidate -> new Candidate(candidate.listingId().toString(),
+                    candidate.sku(), candidate.accountName(), candidate.marketplace().name())).toList()));
+        } catch (DesignCheckException e) {
+            if (e.reason() == DesignCheckException.Reason.NOT_FOUND) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    /** Attaches the design to a listing; empty for a check or a listing the person does not see. */
+    public Optional<Answer> attach(Viewer viewer, UUID id, UUID listingId) {
+        Actor actor = actor(viewer);
+        try {
+            ListingAssets.Attached attached = checks.attach(actor, id, listingId);
+            return Optional.of(new Answer("DONE", messages.get(attached.added() ? "app.designcheck.done.attach" : "app.designcheck.done.attached"),
+                    id.toString(), listingId.toString()));
+        } catch (DesignCheckException e) {
+            return answer(e);
+        }
+    }
+
+    private Optional<Answer> answer(DesignCheckException e) {
+        if (e.reason() == DesignCheckException.Reason.NOT_FOUND) {
+            return Optional.empty();
+        }
+        return Optional.of(refusal(e));
+    }
+
+    private Answer refusal(DesignCheckException e) {
+        return switch (e.reason()) {
+            case NOT_FOUND -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            case FORBIDDEN -> throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            default -> refused(e.reason().name().toLowerCase(Locale.ROOT));
+        };
+    }
+
+    private Answer refused(String reason) {
+        return new Answer("REJECTED", messages.get("app.designcheck.error." + reason, Long.toString(megabytes()), Long.toString(megapixels()),
+                Integer.toString(DesignChecks.NAME_MAX), Integer.toString(ListingContent.DESIGN_TEXT_MAX)), null, null);
+    }
+}

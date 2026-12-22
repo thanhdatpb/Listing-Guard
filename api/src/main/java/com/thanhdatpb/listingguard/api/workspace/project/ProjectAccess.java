@@ -39,18 +39,26 @@ public class ProjectAccess {
 
         private final Map<UUID, Project> projects;
         private final Map<UUID, ProjectRole> memberships;
+        /** The projects in which the person is a DESIGNER (ADR-111): kept apart, so that such a membership never makes a project seen. */
+        private final Set<UUID> designs;
         private final Map<UUID, Map<String, String>> settings;
         private final Map<UUID, String> brandCodes;
         private int unread;
         private final Map<UUID, UUID> accountProjects = new HashMap<>();
         private boolean accountsLoaded;
 
-        Grants(Map<UUID, Project> projects, Map<UUID, ProjectRole> memberships, Map<UUID, Map<String, String>> settings, Map<UUID, String> brandCodes) {
+        Grants(Map<UUID, Project> projects, Map<UUID, ProjectRole> memberships, Set<UUID> designs, Map<UUID, Map<String, String>> settings,
+               Map<UUID, String> brandCodes) {
             this.projects = projects;
             this.memberships = memberships;
+            this.designs = designs;
             this.settings = settings;
             this.brandCodes = brandCodes;
         }
+    }
+
+    /** A project in which a person may use "Kiểm thiết kế" (ADR-111): {@code grant} is YES for every check of it, OWN for their own. */
+    public record DesignScope(Project project, Grant grant) {
     }
 
     /**
@@ -146,18 +154,24 @@ public class ProjectAccess {
         }
         Map<UUID, Project> projects = new LinkedHashMap<>();
         Map<UUID, ProjectRole> memberships = new HashMap<>();
+        Set<UUID> designs = new LinkedHashSet<>();
         Map<UUID, Map<String, String>> settings = new HashMap<>();
         Map<UUID, String> brandCodes = new HashMap<>();
         for (ProjectStore.GrantRow row : found) {
             projects.put(row.project().id(), row.project());
-            if (row.role() != null && (actor.role() != ConsoleRole.TRADEMARK_REVIEWER
+            if (row.role() == ProjectRole.DESIGNER) {
+                // ADR-111: the design check is all a designer has of the project; the project is not seen through it
+                if (actor.role() == ConsoleRole.MEMBER) {
+                    designs.add(row.project().id());
+                }
+            } else if (row.role() != null && (actor.role() != ConsoleRole.TRADEMARK_REVIEWER
                     || row.role() == ProjectRole.REVIEWER && row.project().enabled())) {
                 memberships.put(row.project().id(), row.role());
             }
             settings.put(row.project().id(), row.settings());
             brandCodes.putAll(row.brandCodes());
         }
-        Grants grants = new Grants(projects, memberships, settings, brandCodes);
+        Grants grants = new Grants(projects, memberships, designs, settings, brandCodes);
         grants.unread = actor.role() == ConsoleRole.TRADEMARK_REVIEWER || found.isEmpty() ? 0 : found.get(0).unread();
         if (request != null) {
             request.setAttribute(key, grants, RequestAttributes.SCOPE_REQUEST);
@@ -288,6 +302,44 @@ public class ProjectAccess {
     /** Keeps where an account is for the rest of the request, when a page has just read it with the listing (no statement is needed to ask again). */
     public void remember(Actor actor, UUID accountId, UUID projectId) {
         grants(actor).accountProjects.put(accountId, projectId);
+    }
+
+    // ------------------------------------------------------------------ the design check (ADR-111)
+
+    /**
+     * Whether the person may use "Kiểm thiết kế" in the project and whose checks they see there: YES every check (an OWNER, an ADMIN, a LEAD), OWN their own
+     * (a DESIGNER), NO otherwise, and NO for a project of another client or one that does not exist. The cell is {@link ProjectPermissions#designChecks}.
+     */
+    public Grant designChecks(Actor actor, UUID projectId) {
+        if (projectId == null) {
+            return Grant.NO;
+        }
+        Grants grants = grants(actor);
+        if (!grants.projects.containsKey(projectId)) {
+            return Grant.NO;
+        }
+        ProjectRole member = grants.designs.contains(projectId) ? ProjectRole.DESIGNER : grants.memberships.get(projectId);
+        return ProjectPermissions.designChecks(actor.role(), member);
+    }
+
+    /** The projects in which the person may use the design check, in the order of the projects, with what they see in each. */
+    public List<DesignScope> designScopes(Actor actor) {
+        return grants(actor).projects.values().stream().map(project -> new DesignScope(project, designChecks(actor, project.id())))
+                .filter(scope -> scope.grant() != Grant.NO).toList();
+    }
+
+    /** The projects in which the person is a DESIGNER (ADR-111). */
+    public List<Project> designerProjects(Actor actor) {
+        Grants grants = grants(actor);
+        return grants.projects.values().stream().filter(project -> grants.designs.contains(project.id())).toList();
+    }
+
+    /**
+     * Whether the person is a designer and nothing else (ADR-111): a MEMBER who is a DESIGNER in at least one project and sees no project. Such a person may
+     * use only the design check; {@code DesignerAccess} keeps every other address from them.
+     */
+    public boolean designerOnly(Actor actor) {
+        return actor.role() == ConsoleRole.MEMBER && !grants(actor).designs.isEmpty() && visibleProjects(actor).isEmpty();
     }
 
     /** Whether the person may do {@code operation} in at least one project (a menu entry shows only then). */

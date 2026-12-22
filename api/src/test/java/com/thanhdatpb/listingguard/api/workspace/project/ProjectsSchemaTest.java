@@ -81,7 +81,10 @@ class ProjectsSchemaTest {
     @Test
     void everyCheckConstraintEqualsItsJavaEnum() throws IOException {
         String sql = sql();
-        assertThat(values(sql, "ck_workspace_project_member_role")).containsExactlyElementsOf(Arrays.stream(ProjectRole.values()).map(Enum::name).toList());
+        assertThat(values(sql, "ck_workspace_project_member_role")).containsExactly("SELLER", "REVIEWER", "LEAD");
+        // V108 (ADR-111) widens the check with the designer: the last migration that writes it holds every role of the enum
+        String designers = Files.readString(Path.of("src/main/resources/db/migration/V108__workspace_design_check.sql"), StandardCharsets.UTF_8);
+        assertThat(values(designers, "ck_workspace_project_member_role")).containsExactlyElementsOf(Arrays.stream(ProjectRole.values()).map(Enum::name).toList());
         assertThat(values(sql, "ck_workspace_project_setting_type")).containsExactlyElementsOf(
                 Arrays.stream(ProjectSettings.Type.values()).map(Enum::name).toList());
         assertThat(values(sql, "ck_account_role")).containsExactly("OWNER", "ADMIN", "MEMBER");

@@ -187,7 +187,10 @@ public class SettingsScreen {
         UUID id = scope.get().selected();
         List<Member> members = projects.members(actor, id);
         Map<UUID, String> emails = roles.emails(actor.clientId());
-        List<Choice> roleChoices = List.of(ProjectRole.values()).stream().map(role -> new Choice(role.name(), roleLabel(role))).toList();
+        // DESIGNER (ADR-111) is offered only while "Kiểm thiết kế" is on: off, the role would give nothing at all
+        boolean designers = screens.designCheck() || members.stream().anyMatch(member -> member.role() == ProjectRole.DESIGNER);
+        List<Choice> roleChoices = List.of(ProjectRole.values()).stream().filter(role -> role != ProjectRole.DESIGNER || designers)
+                .map(role -> new Choice(role.name(), roleLabel(role))).toList();
         List<Item> items = new ArrayList<>();
         for (Member member : members) {
             List<Form> forms = new ArrayList<>();

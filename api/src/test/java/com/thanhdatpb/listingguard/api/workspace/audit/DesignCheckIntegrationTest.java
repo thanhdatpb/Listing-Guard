@@ -1,0 +1,333 @@
+package com.thanhdatpb.listingguard.api.workspace.audit;
+
+import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
+import com.thanhdatpb.listingguard.api.console.ConsoleRole;
+import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
+import com.thanhdatpb.listingguard.image.ocr.OcrReader;
+import com.thanhdatpb.listingguard.image.ocr.OcrReading;
+import com.thanhdatpb.listingguard.image.sidecar.SidecarState;
+import java.awt.Color;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+
+/**
+ * ADR-111, "Kiểm thiết kế": a designer checks a picture before any listing exists. Who sees which check, the token of every write, a picture not read in full
+ * that is never "Ổn", the same findings as the printed text of a listing, and a design kept on a listing later. Every picture is drawn here and every mark is made up.
+ */
+@TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
+        "listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
+        "listing-guard.workspace.image-text.auto-start=false", "listing-guard.workspace.design-check.enabled=true"})
+class DesignCheckIntegrationTest extends VariationsBase {
+
+    private static final String FOLDER = ImageTextFixtures.folder();
+
+    @DynamicPropertySource
+    static void directory(DynamicPropertyRegistry registry) {
+        registry.add("listing-guard.workspace.assets.directory", () -> FOLDER);
+    }
+
+    @Autowired
+    private ObjectMapper json;
+    @Autowired
+    private ImageTextReader reader;
+    @Autowired
+    private ListingEditor listingEditor;
+    @MockitoBean
+    private OcrReader ocr;
+
+    private static void nextRequest() {
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+    }
+
+    private ConsoleAccount designer(World w, String prefix) {
+        ConsoleAccount account = console.saveAndFlush(new ConsoleAccount(prefix + "-" + UUID.randomUUID() + "@example.test", w.client(), ConsoleRole.MEMBER));
+        projectStore.putMember(w.client(), w.alpha().id(), account.getId(), ProjectRole.DESIGNER, null);
+        return account;
+    }
+
+    private MockHttpServletResponse call(ConsoleAccount who, String path) throws Exception {
+        nextRequest();
+        return mvc.perform(get(path).with(signedIn(userOf(who)))).andReturn().getResponse();
+    }
+
+    private JsonNode data(ConsoleAccount who, String path) throws Exception {
+        MockHttpServletResponse response = call(who, path);
+        assertThat(response.getStatus()).as(path).isEqualTo(200);
+        return json.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("data");
+    }
+
+    private MockMultipartHttpServletRequestBuilder send(UUID project, String name, String text, Color color) {
+        MockMultipartHttpServletRequestBuilder request = multipart("/app-api/design-checks")
+                .file(new MockMultipartFile("file", "a.png", "image/png", ImageTextFixtures.picture(color)));
+        request.param("project", project.toString()).param("name", name).param("marketplace", "ETSY");
+        if (text != null) {
+            request.param("text", text);
+        }
+        return request;
+    }
+
+    private MockHttpServletResponse upload(ConsoleAccount who, UUID project, String name, String text, Color color) throws Exception {
+        nextRequest();
+        return mvc.perform(send(project, name, text, color).with(signedIn(userOf(who))).with(csrf().asHeader())).andReturn().getResponse();
+    }
+
+    /** Sends a design and returns the id of the check. */
+    private String check(ConsoleAccount who, World w, String name, String text, Color color) throws Exception {
+        MockHttpServletResponse response = upload(who, w.alpha().id(), name, text, color);
+        assertThat(response.getStatus()).isEqualTo(200);
+        JsonNode answer = json.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("data");
+        assertThat(answer.path("outcome").asText()).as(answer.toString()).isEqualTo("DONE");
+        return answer.path("id").asText();
+    }
+
+    private MockHttpServletResponse write(ConsoleAccount who, String path) throws Exception {
+        nextRequest();
+        return mvc.perform(post(path).with(signedIn(userOf(who))).with(csrf().asHeader())).andReturn().getResponse();
+    }
+
+    private static List<String> ids(JsonNode list) {
+        List<String> ids = new ArrayList<>();
+        list.path("items").forEach(item -> ids.add(item.path("id").asText()));
+        return ids;
+    }
+
+    private Map<String, Object> row(String id) {
+        return jdbc.queryForMap("SELECT level, complete, ocr_status, ocr_text FROM workspace_design_check WHERE id = ?", UUID.fromString(id));
+    }
+
+    /** Works the reading job until this check was read: the database is shared, so pictures of other tests may stand in front of it. */
+    private void readUntilDone(String id) {
+        for (int i = 0; i < 500 && row(id).get("ocr_status") == null; i++) {
+            if (!reader.readNext()) {
+                break;
+            }
+        }
+        assertThat(row(id).get("ocr_status")).as("the reading job read the design").isNotNull();
+    }
+
+    @Test
+    void aDesignerSeesOnlyTheirChecksAndOnlyThisScreenWhileALeadAnOwnerAndAnAdminSeeEveryCheck() throws Exception {
+        World w = world();
+        ConsoleAccount first = designer(w, "dz1");
+        ConsoleAccount second = designer(w, "dz2");
+        String mine = check(first, w, "Spring mug", null, Color.RED);
+        String theirs = check(second, w, "Autumn mug", null, Color.BLUE);
+
+        assertThat(ids(data(first, "/app-api/design-checks"))).containsExactly(mine);
+        assertThat(ids(data(second, "/app-api/design-checks"))).containsExactly(theirs);
+        assertThat(data(first, "/app-api/design-checks").path("items").get(0).path("uploader").isNull()).isTrue();
+        for (ConsoleAccount everyone : List.of(w.lead(), w.owner(), w.team().adminAccount())) {
+            JsonNode list = data(everyone, "/app-api/design-checks");
+            assertThat(ids(list)).as(everyone.getEmail()).contains(mine, theirs);
+            assertThat(list.path("items").findValuesAsText("uploader")).contains(first.getEmail(), second.getEmail());
+        }
+        assertThat(call(first, "/app-api/design-checks/" + theirs).getStatus()).isEqualTo(404);
+        assertThat(call(first, "/app-api/design-checks/" + theirs + "/file").getStatus()).isEqualTo(404);
+        assertThat(write(first, "/app-api/design-checks/" + theirs + "/check").getStatus()).isEqualTo(404);
+        MockHttpServletResponse picture = call(first, "/app-api/design-checks/" + mine + "/file");
+        assertThat(picture.getStatus()).isEqualTo(200);
+        assertThat(picture.getContentType()).isEqualTo("image/png");
+        assertThat(picture.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(data(w.lead(), "/app-api/design-checks/" + theirs).path("name").asText()).isEqualTo("Autumn mug");
+
+        for (ConsoleAccount other : List.of(w.seller(), w.reviewer(), w.outsider())) {
+            assertThat(call(other, "/app-api/design-checks").getStatus()).as(other.getEmail()).isEqualTo(403);
+            assertThat(call(other, "/app-api/design-checks/" + mine).getStatus()).as(other.getEmail()).isEqualTo(403);
+        }
+        assertThat(upload(first, w.beta().id(), "Beta mug", null, Color.GREEN).getStatus()).as("not in project Beta").isEqualTo(404);
+
+        World elsewhere = world();
+        assertThat(call(elsewhere.owner(), "/app-api/design-checks/" + mine).getStatus()).as("another client").isEqualTo(404);
+        assertThat(call(elsewhere.owner(), "/app-api/design-checks/" + mine + "/file").getStatus()).as("another client").isEqualTo(404);
+        assertThat(ids(data(elsewhere.owner(), "/app-api/design-checks"))).doesNotContain(mine, theirs);
+
+        // a person who only checks designs reaches nothing else, whatever the menu shows
+        assertThat(call(first, "/app-api/listings").getStatus()).isEqualTo(403);
+        assertThat(call(first, "/app-api/overview").getStatus()).isEqualTo(403);
+        assertThat(call(first, "/app/listings").getStatus()).isEqualTo(403);
+        assertThat(call(first, "/console/workspace").getStatus()).as("the old console is only a way to /app").isIn(301, 403);
+        assertThat(call(first, "/app/design-check").getStatus()).isEqualTo(200);
+        JsonNode nav = json.readTree(call(first, "/app-api/nav").getContentAsString(StandardCharsets.UTF_8)).path("nav");
+        assertThat(nav.path("screens").path("DESIGN_ONLY").asBoolean()).isTrue();
+        assertThat(nav.findValuesAsText("href").stream().filter(href -> href.startsWith("/app/")).distinct().toList()).containsExactly("/app/design-check");
+        assertThat(json.readTree(call(w.lead(), "/app-api/nav").getContentAsString(StandardCharsets.UTF_8)).path("nav").findValuesAsText("href"))
+                .contains("/app/design-check");
+        assertThat(json.readTree(call(w.seller(), "/app-api/nav").getContentAsString(StandardCharsets.UTF_8)).path("nav").findValuesAsText("href"))
+                .doesNotContain("/app/design-check");
+    }
+
+    @Test
+    void everyWriteNeedsTheTokenOfTheSession() throws Exception {
+        World w = world();
+        ConsoleAccount designer = designer(w, "dz3");
+        int before = jdbc.queryForObject("SELECT count(*) FROM workspace_design_check WHERE client_id = ?", Integer.class, w.client());
+        nextRequest();
+        assertThat(mvc.perform(send(w.alpha().id(), "No token", null, Color.RED).with(signedIn(userOf(designer)))).andReturn().getResponse().getStatus())
+                .isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_design_check WHERE client_id = ?", Integer.class, w.client())).isEqualTo(before);
+        String id = check(designer, w, "With token", null, Color.RED);
+        for (String action : List.of("/check", "/read")) {
+            nextRequest();
+            assertThat(mvc.perform(post("/app-api/design-checks/" + id + action).with(signedIn(userOf(designer)))).andReturn().getResponse().getStatus())
+                    .as(action).isEqualTo(403);
+        }
+        nextRequest();
+        assertThat(mvc.perform(post("/app-api/design-checks/" + id + "/attach").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"listingId\":\"" + UUID.randomUUID() + "\"}").with(signedIn(userOf(w.lead())))).andReturn().getResponse().getStatus())
+                .isEqualTo(403);
+    }
+
+    @Test
+    void aPictureThatWasNotReadInFullIsNeverOk() throws Exception {
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        serve("design-check", "quorra vale");
+        World w = world();
+        ConsoleAccount designer = designer(w, "dz4");
+        String id = check(designer, w, "Plain mug", null, Color.ORANGE);
+        String page = "/app-api/design-checks/" + id;
+
+        JsonNode unread = data(designer, page);
+        assertThat(unread.path("level").asText()).as("not read yet").isEqualTo("WATCH");
+        assertThat(unread.path("readFull").asBoolean()).isFalse();
+        assertThat(unread.path("notes").size()).as("says why it is not OK").isPositive();
+        assertThat(jdbc.queryForList("SELECT f->>'ruleId' FROM workspace_design_check, jsonb_array_elements(findings) f WHERE id = ? AND f->>'field' = 'image_ocr'",
+                String.class, UUID.fromString(id))).containsExactly("image_text_unread");
+        assertThat(row(id).get("complete")).isEqualTo(false);
+
+        when(ocr.read(any())).thenReturn(new OcrReading(OcrReading.Status.REFUSED, "fake", List.of(), false));
+        readUntilDone(id);
+        assertThat(row(id).get("ocr_status")).isEqualTo("FAILED");
+        assertThat(data(designer, page).path("level").asText()).as("the reading failed").isEqualTo("WATCH");
+        assertThat(data(designer, page).path("canReadAgain").asBoolean()).isTrue();
+
+        assertThat(write(designer, page + "/read").getStatus()).isEqualTo(200);
+        assertThat(row(id).get("ocr_status")).isNull();
+        when(ocr.read(any())).thenReturn(new OcrReading(OcrReading.Status.DONE, "fake",
+                List.of(new OcrReading.Line("PLAIN WORDS", 0.98, 0, 0, 100, 10)), true));
+        readUntilDone(id);
+        assertThat(row(id).get("ocr_status")).isEqualTo("INCOMPLETE");
+        assertThat(data(designer, page).path("level").asText()).as("read in part").isEqualTo("WATCH");
+
+        assertThat(write(designer, page + "/read").getStatus()).isEqualTo(200);
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("PLAIN WORDS"));
+        readUntilDone(id);
+        JsonNode read = data(designer, page);
+        assertThat(row(id).get("ocr_status")).isEqualTo("DONE");
+        assertThat(read.path("readFull").asBoolean()).isTrue();
+        assertThat(read.path("lines").get(0).path("text").asText()).isEqualTo("PLAIN WORDS");
+        assertThat(read.path("level").asText()).as("read in full, nothing found, a catalog served").isEqualTo("OK");
+
+        // the database refuses an OK that was not complete, whatever the code says
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> jdbc.update(
+                "UPDATE workspace_design_check SET complete = false, level = 'OK' WHERE id = ?", UUID.fromString(id)))).isNotNull();
+    }
+
+    @Test
+    void theTypedTextAndThePictureTextGiveTheFindingsOfThePrintedTextOfAListing() throws Exception {
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        serve("design-same", "quorra vale");
+        World w = world();
+        watch(w.team(), "Zorvex Quilt");
+        String printed = "Zorvex Quilt\nsince forever";
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "DC-1", "Blue mug", "Plain.", "gift");
+        listingEditor.save(actorOf(w.seller()), listing.id(), listings.find(w.client(), listing.id()).orElseThrow().version(), Map.of(), printed, null, true);
+        audit();
+        List<Map<String, Object>> expected = jdbc.queryForList("SELECT level, mark, message FROM workspace_listing_finding "
+                + "WHERE listing_id = ? AND field = 'design_text' ORDER BY position", listing.id());
+        assertThat(expected).isNotEmpty();
+
+        ConsoleAccount designer = designer(w, "dz5");
+        String id = check(designer, w, "Quilt mug", printed, Color.MAGENTA);
+        List<Map<String, Object>> found = jdbc.queryForList("SELECT f->>'level' AS level, f->>'mark' AS mark, f->>'message' AS message "
+                + "FROM workspace_design_check, jsonb_array_elements(findings) WITH ORDINALITY AS t(f, n) WHERE id = ? AND f->>'field' = 'design_text' "
+                + "ORDER BY n", UUID.fromString(id));
+        assertThat(found).isEqualTo(expected);
+        assertThat(row(id).get("level")).isEqualTo("FIX".equals(levelOf(expected)) ? "FIX" : "WATCH");
+
+        // the same words read on the picture go through the path of image_ocr, as on a listing
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("ZORVEX QUILT"));
+        String pictured = check(designer, w, "Pictured mug", null, Color.CYAN);
+        readUntilDone(pictured);
+        JsonNode page = data(designer, "/app-api/design-checks/" + pictured);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_design_check, jsonb_array_elements(findings) f WHERE id = ? AND f->>'field' = 'image_ocr' "
+                + "AND f->>'mark' IS NOT NULL", Integer.class, UUID.fromString(pictured))).isEqualTo(1);
+        assertThat(page.path("level").asText()).isNotEqualTo("OK");
+        assertThat(page.path("groups").toString()).contains("Zorvex Quilt");
+    }
+
+    private static String levelOf(List<Map<String, Object>> findings) {
+        return findings.stream().map(f -> AuditTypes.Level.of(String.valueOf(f.get("level"))).map(AuditTypes.Level::weight).orElse(2)).anyMatch(weight -> weight >= 3)
+                ? "FIX" : "WATCH";
+    }
+
+    @Test
+    void aCheckedDesignIsKeptOnAListingWithWhatWasReadAndTheListingIsAuditedByItself() throws Exception {
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("HAPPY DAYS"));
+        World w = world();
+        ConsoleAccount designer = designer(w, "dz6");
+        String id = check(designer, w, "Happy mug", null, Color.YELLOW);
+        readUntilDone(id);
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "DC-2", "Yellow mug", "Plain.", "gift");
+        String base = "/app-api/design-checks/" + id;
+
+        assertThat(data(designer, base).path("canAttach").asBoolean()).as("a designer edits no listing").isFalse();
+        assertThat(data(designer, base + "/listings?sku=DC-2").path("items").size()).isZero();
+        assertThat(data(w.lead(), base).path("canAttach").asBoolean()).isTrue();
+        JsonNode candidates = data(w.lead(), base + "/listings?sku=DC-2");
+        assertThat(candidates.path("items").findValuesAsText("listingId")).containsExactly(listing.id().toString());
+
+        nextRequest();
+        MockHttpServletResponse attached = mvc.perform(post(base + "/attach").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"listingId\":\"" + listing.id() + "\"}").with(signedIn(userOf(w.lead()))).with(csrf().asHeader())).andReturn().getResponse();
+        assertThat(attached.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(attached.getContentAsString(StandardCharsets.UTF_8)).path("data").path("outcome").asText()).isEqualTo("DONE");
+        Map<String, Object> asset = jdbc.queryForMap("SELECT kind, ocr_status, ocr_text, sha256 FROM workspace_listing_asset WHERE listing_id = ? AND deleted_at IS NULL",
+                listing.id());
+        assertThat(asset.get("kind")).isEqualTo("DESIGN");
+        assertThat(asset.get("ocr_status")).isEqualTo("DONE");
+        assertThat(asset.get("ocr_text")).isEqualTo(row(id).get("ocr_text"));
+        assertThat(asset.get("sha256")).isEqualTo(jdbc.queryForObject("SELECT sha256 FROM workspace_design_check WHERE id = ?", String.class, UUID.fromString(id)));
+
+        // the listing is audited by itself: its own run reads its own picture
+        audit();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing_finding WHERE listing_id = ? AND field = 'image_ocr' AND rule_id LIKE 'image_text_%'",
+                Integer.class, listing.id())).as("the copied reading is complete, nothing to warn of").isZero();
+        assertThat(stateOf(listing)).isNotEqualTo("NONE");
+
+        // attached twice is the same picture
+        nextRequest();
+        MockHttpServletResponse again = mvc.perform(post(base + "/attach").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"listingId\":\"" + listing.id() + "\"}").with(signedIn(userOf(w.lead()))).with(csrf().asHeader())).andReturn().getResponse();
+        assertThat(again.getStatus()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing_asset WHERE listing_id = ? AND deleted_at IS NULL", Integer.class, listing.id()))
+                .isEqualTo(1);
+    }
+}

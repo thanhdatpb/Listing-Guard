@@ -26,8 +26,9 @@ public class ImageTextConfig {
     @Bean
     @ConditionalOnBooleanProperty("listing-guard.workspace.assets.enabled")
     @Conditional(SidecarConfigured.class)
-    ImageTextReader imageTextReader(ListingAssets assets, OcrReader ocr, ImageTextProperties properties, Clock clock) {
-        return new ImageTextReader(assets, ocr, properties, clock);
+    ImageTextReader imageTextReader(ListingAssets assets, OcrReader ocr, ImageTextProperties properties, Clock clock,
+                                    org.springframework.beans.factory.ObjectProvider<ReadingQueue> queues) {
+        return new ImageTextReader(assets, ocr, properties, clock, queues);
     }
 
     @Bean

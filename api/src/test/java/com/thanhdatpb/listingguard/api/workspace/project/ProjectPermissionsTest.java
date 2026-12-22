@@ -28,6 +28,7 @@ class ProjectPermissionsTest {
             new Row("MEMBER, LEAD", ConsoleRole.MEMBER, ProjectRole.LEAD, "Y Y Y Y Y Y Y N Y Y Y Y Y Y Y"),
             new Row("MEMBER, SELLER", ConsoleRole.MEMBER, ProjectRole.SELLER, "Y O Y N N O N N N N N N N N N"),
             new Row("MEMBER, REVIEWER", ConsoleRole.MEMBER, ProjectRole.REVIEWER, "Y N N Y N N N N N N N N N N N"),
+            new Row("MEMBER, DESIGNER (ADR-111: only the design check)", ConsoleRole.MEMBER, ProjectRole.DESIGNER, "N N N N N N N N N N N N N N N"),
             new Row("MEMBER, not in the project", ConsoleRole.MEMBER, null, "N N N N N N N N N N N N N N N"),
             new Row("TRADEMARK_REVIEWER, assigned", ConsoleRole.TRADEMARK_REVIEWER, ProjectRole.REVIEWER, "Y N N N Y N N N N N N N N N N"),
             new Row("TRADEMARK_REVIEWER, unassigned", ConsoleRole.TRADEMARK_REVIEWER, null, "N N N N N N N N N N N N N N N"),
@@ -69,6 +70,18 @@ class ProjectPermissionsTest {
                     .isEqualTo(role == ConsoleRole.OWNER ? Grant.YES : Grant.NO);
         }
         assertThat(ProjectPermissions.grant(ConsoleRole.ADMIN, null, Operation.REVIEW, null)).isEqualTo(Grant.NO);
+    }
+
+    @Test
+    void aDesignerSeesOwnChecksAndALeadOwnerOrAdminSeesThemAll() {
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.MEMBER, ProjectRole.DESIGNER)).isEqualTo(Grant.OWN);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.MEMBER, ProjectRole.LEAD)).isEqualTo(Grant.YES);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.OWNER, null)).isEqualTo(Grant.YES);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.ADMIN, null)).isEqualTo(Grant.YES);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.MEMBER, ProjectRole.SELLER)).isEqualTo(Grant.NO);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.MEMBER, ProjectRole.REVIEWER)).isEqualTo(Grant.NO);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.MEMBER, null)).isEqualTo(Grant.NO);
+        assertThat(ProjectPermissions.designChecks(ConsoleRole.TRADEMARK_REVIEWER, ProjectRole.DESIGNER)).isEqualTo(Grant.NO);
     }
 
     @Test

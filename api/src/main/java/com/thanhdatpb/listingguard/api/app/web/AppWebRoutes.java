@@ -12,6 +12,8 @@ public enum AppWebRoutes {
     REVIEW(ScreenId.REVIEW_QUEUE, "review"),
     /** "Quảng cáo" (ADR-100). */
     ADS(ScreenId.ADS, "ads"),
+    /** "Kiểm thiết kế" (ADR-111): the list, the upload and the page of one check under it. */
+    DESIGN_CHECK(ScreenId.DESIGN_CHECK, "design-check"),
     OVERVIEW(ScreenId.PROJECT_STATUS, "overview"),
     PROJECTS(ScreenId.PROJECTS, "projects"),
     /** The alerts of the trademark by mark (ADR-086). */

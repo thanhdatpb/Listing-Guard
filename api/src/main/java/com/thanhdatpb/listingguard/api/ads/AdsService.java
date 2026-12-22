@@ -82,6 +82,8 @@ public class AdsService {
             case LEAD -> Rights.ALL;
             case SELLER -> Rights.SELLER;
             case REVIEWER -> Rights.READ;
+            // ADR-111: never answered by roleIn, which does not count a designer's membership
+            case DESIGNER -> Rights.NONE;
         }).orElse(Rights.NONE);
     }
     /** The products switched on, in their own order. */

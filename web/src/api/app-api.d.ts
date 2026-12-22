@@ -1028,6 +1028,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/design-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesignChecks"];
+        put?: never;
+        post: operations["createDesignCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readDesignCheckAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recheckDesignCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attachDesignCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/check/reaudit/run": {
         parameters: {
             query?: never;
@@ -2236,6 +2300,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["exportChangeDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesignCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesignCheckListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesignCheckFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3726,6 +3838,20 @@ export interface components {
         ExportMarked: {
             done: boolean;
             message: string;
+        };
+        AppResponseDesignCheckAnswer: {
+            data: components["schemas"]["DesignCheckAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        DesignCheckAnswer: {
+            outcome: string;
+            notice: string;
+            id: string | null;
+            listingId: string | null;
+        };
+        DesignCheckAttach: {
+            /** Format: uuid */
+            listingId: string;
         };
         AppResponseReauditRun: {
             data: components["schemas"]["ReauditRun"];
@@ -5571,6 +5697,107 @@ export interface components {
             parent: boolean;
             kind: string;
             fields: components["schemas"]["ExportDiffField"][];
+        };
+        AppResponseDesignCheckList: {
+            data: components["schemas"]["DesignCheckList"];
+            meta: components["schemas"]["Meta"];
+        };
+        DesignCheckList: {
+            projects: components["schemas"]["DesignCheckProject"][];
+            canUpload: boolean;
+            /** Format: int64 */
+            maxMegabytes: number;
+            /** Format: int64 */
+            maxMegapixels: number;
+            /** Format: int32 */
+            nameMax: number;
+            /** Format: int32 */
+            textMax: number;
+            readingOn: boolean;
+            pending: boolean;
+            items: components["schemas"]["DesignCheckRow"][];
+        };
+        DesignCheckProject: {
+            id: string;
+            name: string;
+            enabled: boolean;
+            everyone: boolean;
+        };
+        DesignCheckRow: {
+            id: string;
+            name: string;
+            project: string;
+            marketplace: string;
+            level: string;
+            levelLabel: string;
+            readFull: boolean;
+            readLabel: string;
+            createdAt: string;
+            uploader: string | null;
+        };
+        AppResponseDesignCheckPage: {
+            data: components["schemas"]["DesignCheckPage"];
+            meta: components["schemas"]["Meta"];
+        };
+        DesignCheckFinding: {
+            levelLabel: string;
+            message: string;
+            where: string;
+            source: string;
+            mark: string | null;
+            suggestion: string | null;
+        };
+        DesignCheckGroup: {
+            level: string;
+            label: string;
+            findings: components["schemas"]["DesignCheckFinding"][];
+        };
+        DesignCheckLine: {
+            text: string;
+            unsure: boolean;
+        };
+        DesignCheckPage: {
+            id: string;
+            name: string;
+            projectId: string;
+            project: string;
+            marketplace: string;
+            level: string;
+            levelLabel: string;
+            complete: boolean;
+            notes: string[];
+            readStatus: string;
+            readLabel: string;
+            readFull: boolean;
+            lines: components["schemas"]["DesignCheckLine"][];
+            typedText: string | null;
+            groups: components["schemas"]["DesignCheckGroup"][];
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            /** Format: int64 */
+            kilobytes: number;
+            createdAt: string;
+            checkedAt: string;
+            uploader: string | null;
+            pending: boolean;
+            canRecheck: boolean;
+            canReadAgain: boolean;
+            canAttach: boolean;
+        };
+        AppResponseDesignCheckCandidates: {
+            data: components["schemas"]["DesignCheckCandidates"];
+            meta: components["schemas"]["Meta"];
+        };
+        DesignCheckCandidate: {
+            listingId: string;
+            sku: string;
+            account: string;
+            marketplace: string;
+        };
+        DesignCheckCandidates: {
+            items: components["schemas"]["DesignCheckCandidate"][];
         };
         AppResponseReauditForm: {
             data: components["schemas"]["ReauditForm"];
@@ -7867,6 +8094,128 @@ export interface operations {
             };
         };
     };
+    readDesignChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckList"];
+                };
+            };
+        };
+    };
+    createDesignCheck: {
+        parameters: {
+            query?: {
+                project?: string;
+                name?: string;
+                marketplace?: string;
+                text?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    readDesignCheckAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    recheckDesignCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    attachDesignCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignCheckAttach"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
     reauditRun: {
         parameters: {
             query?: {
@@ -9775,6 +10124,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseExportDiff"];
+                };
+            };
+        };
+    };
+    readDesignCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckPage"];
+                };
+            };
+        };
+    };
+    readDesignCheckListings: {
+        parameters: {
+            query?: {
+                sku?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckCandidates"];
+                };
+            };
+        };
+    };
+    readDesignCheckFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

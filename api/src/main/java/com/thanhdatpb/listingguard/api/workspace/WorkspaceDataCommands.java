@@ -89,6 +89,8 @@ public class WorkspaceDataCommands {
             "workspace_listing_asset",
             // ADR-107 (V104): the design declarations and reviews point at the listings
             "workspace_design_review", "workspace_design_declaration",
+            // ADR-111 (V108): the designs checked before a listing exists point at a project; their pictures are in the same folder
+            "workspace_design_check",
             "workspace_feed_report_row", "workspace_feed_report",
             // ADR-101 (V97): the hints of the leaders, before the projects they may point to
             "workspace_error_hint",
@@ -271,7 +273,7 @@ public class WorkspaceDataCommands {
                     + "Run the command without --confirm to see the counts and the new code.");
         }
         // asked before anything is deleted: rows are the only record of which objects exist
-        var store = assetStoreFor(counts.get("workspace_listing_asset"));
+        var store = assetStoreFor(counts.get("workspace_listing_asset") + counts.get("workspace_design_check"));
         transaction.executeWithoutResult(status -> {
             for (String table : TABLES) {
                 jdbc.update("DELETE FROM " + table + " WHERE client_id = ?", client.getId());
