@@ -9,7 +9,9 @@
 #                                                nhập một catalog, in số nhãn và ngày nguồn; --pin dùng nó và nhớ bản cũ
 #   trademark-setup.sh catalog --back            về lại catalog trước lần --pin gần nhất
 #   trademark-setup.sh noise on|off              giảm nhiễu (docs/trademark-noise-reduction.md)
-#   trademark-setup.sh pictures on|off           kho ảnh, AI sidecar, kiểm thiết kế, vật thể trong ảnh (cần 12 GB RAM)
+#   trademark-setup.sh pictures on|off           kho ảnh, AI sidecar, kiểm thiết kế, vật thể trong ảnh (cần 12 GB RAM); off tắt cả hai phần dưới
+#   trademark-setup.sh takedowns on|off          thiết kế đã bị gỡ (docs/taken-down-designs.md); cần kho ảnh
+#   trademark-setup.sh logos on|off              so ảnh với thư viện logo (docs/logo-gallery.md); cần mọi phần của pictures on
 #   trademark-setup.sh check                     kiểm mọi phần đang bật (chỉ đọc); có lỗi thì trả mã 1
 #   --yes                                        không hỏi lại
 #
@@ -154,6 +156,7 @@ run_job() {
 }
 
 words_loaded() { query "SELECT count(*) FROM common_english_words WHERE list_version = '$WORD_LIST';" || echo ''; }
+logos_loaded() { query "SELECT count(*) FROM logo_gallery;" || echo ''; }
 
 # ---- lệnh ----
 cmd_words() {
@@ -398,16 +401,51 @@ cmd_pictures() {
         exit 1
       fi ;;
     off)
-      change_env "Tắt kho ảnh, kiểm thiết kế và vật thể trong ảnh. Ảnh và kết quả đã có được giữ lại, bật lại là thấy." \
-        "${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=
+      # API không khởi động khi phần thiết kế đã bị gỡ bật mà kho ảnh tắt, và thư viện logo không còn ảnh để so: tắt cả hai trong cùng một lần
+      change_env "Tắt kho ảnh, kiểm thiết kế, vật thể trong ảnh, thiết kế đã bị gỡ và thư viện logo. Ảnh và kết quả đã có được giữ lại, bật lại là thấy." \
+        "${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=false LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false \
+        LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=
       dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
-      echo "  Đã dừng sidecar." ;;
+      echo "  Đã dừng sidecar. pictures on không bật lại hai phần sau: chạy takedowns on và logos on nếu cần." ;;
     *) die "Dùng: trademark-setup.sh pictures on|off" ;;
   esac
 }
 
+cmd_takedowns() {
+  case ${1:-} in
+    on)
+      is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED || die "Phần này cần kho ảnh, đang tắt: chạy trademark-setup.sh pictures on trước. Chưa đổi gì."
+      change_env "Bật phần thiết kế đã bị gỡ. Một job ở nền đọc từng ảnh đã có để so sánh được; không cần sidecar." LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=true ;;
+    off)
+      change_env "Tắt phần thiết kế đã bị gỡ. Những lần gỡ đã ghi được giữ lại, bật lại là thấy." LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=false ;;
+    *) die "Dùng: trademark-setup.sh takedowns on|off" ;;
+  esac
+}
+
+cmd_logos() {
+  case ${1:-} in
+    on)
+      local missing='' count
+      is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED || missing+=', kho ảnh'
+      is_on LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED || missing+=', vật thể trong ảnh'
+      [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]] || missing+=', AI sidecar'
+      [[ -z $missing ]] || die "Phần này cần những phần đang tắt: ${missing#, }. Chạy trademark-setup.sh pictures on trước. Chưa đổi gì."
+      [[ $(sidecar_health) == healthy ]] || die "AI sidecar chưa sẵn sàng: chạy trademark-setup.sh pictures on, nó mở lại sidecar. Chưa đổi gì."
+      count=$(logos_loaded)
+      [[ -n $count ]] || die "Không đọc được thư viện logo trong database. API và Postgres có đang chạy không? Chưa đổi gì."
+      if (( count == 0 )); then
+        say "CẢNH BÁO: thư viện logo đang trống, nên bật lên vẫn chưa so với logo nào và màn hình sẽ nói như vậy. Cách nạp logo: docs/logo-gallery.md"
+      fi
+      change_env "Bật so ảnh với thư viện logo ($count logo). Khi thư viện có logo, ảnh đã xem trước đó được xem lại một lượt ở nền." \
+        LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=true ;;
+    off)
+      change_env "Tắt so ảnh với thư viện logo. Thư viện và câu trả lời đã có được giữ lại." LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false ;;
+    *) die "Dùng: trademark-setup.sh logos on|off" ;;
+  esac
+}
+
 cmd_status() {
-  local count pinned rows
+  local count pinned rows logos
   say "Phần trademark trên máy này"
   echo "  /health                : $( [[ $(health_code) == 200 ]] && echo '200' || echo 'chưa đạt')"
   count=$(words_loaded)
@@ -430,6 +468,9 @@ cmd_status() {
   echo "  Hai cột chữ trên ảnh   : $(on_off LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS)"
   if [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then echo "  AI sidecar             : bật, $( [[ $(sidecar_health) == healthy ]] && echo 'sẵn sàng' || echo 'CHƯA sẵn sàng')"
   else echo "  AI sidecar             : tắt"; fi
+  echo "  Thiết kế đã bị gỡ      : $(on_off LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED)"
+  logos=$(logos_loaded)
+  echo "  Thư viện logo          : $(on_off LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED), ${logos:-không đọc được database}${logos:+ logo trong database}"
   [[ -s $STATE/catalog-previous ]] && echo "  Có thể về catalog trước: trademark-setup.sh catalog --back"
   return 0
 }
@@ -464,6 +505,18 @@ cmd_check() {
     elif [[ $(sidecar_health) == healthy ]]; then report PASS 'AI sidecar sẵn sàng'
     else report FAIL 'AI sidecar chưa sẵn sàng'; fi
   else report WARN 'Phần ảnh tắt (trademark-setup.sh pictures on)'; fi
+  if ! is_on LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED; then report WARN 'Phần thiết kế đã bị gỡ tắt (trademark-setup.sh takedowns on)'
+  elif is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED; then report PASS 'Phần thiết kế đã bị gỡ bật'
+  else report FAIL 'Phần thiết kế đã bị gỡ bật nhưng kho ảnh tắt: API không khởi động được'; fi
+  if ! is_on LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED; then report WARN 'Thư viện logo tắt (trademark-setup.sh logos on)'
+  elif ! is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED || ! is_on LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED || [[ -z $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then
+    report FAIL 'Thư viện logo bật nhưng kho ảnh, vật thể trong ảnh hoặc AI sidecar tắt: không ảnh nào được so'
+  else
+    count=$(logos_loaded)
+    if [[ -z $count ]]; then report FAIL 'Không đọc được thư viện logo trong database'
+    elif (( count > 0 )); then report PASS "Thư viện logo bật: $count logo"
+    else report WARN 'Thư viện logo bật nhưng đang trống: chưa so với logo nào (docs/logo-gallery.md)'; fi
+  fi
   if (( failed )); then echo; echo 'KẾT QUẢ: có lỗi.'; return 1; fi
   echo; echo 'KẾT QUẢ: đạt.'
 }
@@ -472,7 +525,7 @@ args=()
 for a in "$@"; do if [[ $a == --yes ]]; then YES=1; else args+=("$a"); fi; done
 set -- "${args[@]+"${args[@]}"}"
 cmd=${1:-}; shift || true
-[[ $cmd =~ ^(status|words|catalog|noise|pictures|check)$ ]] || { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $cmd =~ ^(status|words|catalog|noise|pictures|takedowns|logos|check)$ ]] || { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ -r $REPO/.env ]] || die "Không đọc được .env trong repo."
 cd "$REPO"
 mkdir -p "$STATE"; chmod 700 "$STATE"

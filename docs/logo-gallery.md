@@ -44,7 +44,9 @@ Run from the checkout on the server; `DC` stands for `docker compose -f docker-c
    DC run --rm logo-gallery --live
    ```
 
-4. Set `LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=true` in `.env` and start the API again. Pictures looked at before are looked at once more, in the background.
+4. Set `LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=true` in `.env` and start the API again; on the server `scripts/vps/trademark-setup.sh logos on` does both. It
+   refuses while the pictures, the object search or the sidecar is off, and warns when the gallery is empty. Pictures looked at before are looked at once more, in
+   the background.
 
 A logo added later needs no new look: the vectors of the pictures are kept and compared again. `--remove=<serial>` takes one logo out, `--clear` empties the
 gallery (needed when the image model of the sidecar changes, because vectors of two models are never compared).

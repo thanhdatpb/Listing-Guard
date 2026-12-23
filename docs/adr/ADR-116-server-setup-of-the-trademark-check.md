@@ -14,7 +14,8 @@ Status: proposed, 2026-12-22.
 
 ### 1. `scripts/vps/trademark-setup.sh`
 
-Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `check`. A step that is done is skipped, so each line can be pasted again.
+Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `takedowns on|off`, `logos on|off`, `check`. A step that is done is skipped, so each
+line can be pasted again.
 
 - **`.env`.** The script says which variables it will set, asks (`--yes` skips the question; without a terminal and without `--yes` it stops), copies `.env` to
   `~/.lg-trademark`, changes only those lines, recreates the API and waits for `/health`. When that fails it puts the copy back byte for byte and
@@ -25,6 +26,10 @@ Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `check
   `--pin` serves the new version and remembers the one before; `--back` returns to it. No version is deleted.
 - **`pictures on`** refuses under 12 GB of RAM (12,000,000,000 bytes of `MemTotal`, so that a "12 GB" server passes). It starts the sidecar first and
   switches the API only when the sidecar is healthy.
+- **`takedowns on`** ([ADR-119](ADR-119-designs-that-were-taken-down.md), added 2026-12-23) refuses while the asset store is off. **`logos on`**
+  ([ADR-118](ADR-118-gallery-of-logos.md)) refuses while the asset store, the object search or the sidecar is off, and warns when the gallery is empty.
+  **`pictures off`** turns both off in the same change of `.env`: the API does not start with the takedowns on and the asset store off, and the gallery has no
+  picture to compare. `pictures on` does not turn them on again.
 - The jobs of `trademark-import` may not end by themselves. The script reads the result line and stops only the container it named itself.
 
 ### 2. `lg-update.sh` and the sidecar
