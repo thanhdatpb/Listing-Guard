@@ -19,18 +19,23 @@ The text read on the picture and the text the designer types go through the same
 The application refuses to start when the flag is on and the asset store, the workspace, the projects or the background audit are missing. Off, the
 menu has no entry and every path under `/app/design-check` and `/app-api/design-checks` answers 404.
 
+Giving a design to a seller ([below](#giving-a-design-to-a-seller)) needs no flag of its own. "Tạo listing" of a design also needs
+`LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED` and `LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED`; without them a design is only attached to a listing that exists.
+
 On a server with Docker Compose, `scripts/vps/trademark-setup.sh pictures on` sets these and starts the sidecar
 ([the server guide](deploy-vps.md#9-catalog-trademark), [ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)). It needs 12 GB of RAM.
 
 ## Who sees what
 
-| | Designer (`DESIGNER`) | Lead | Owner | Admin | Seller, reviewer, trademark reviewer |
-| --- | --- | --- | --- | --- | --- |
-| Send a design to the project | Yes | Yes | Yes | Yes | No |
-| See checks | Only their own | Every check of the project | Every check of the tenant | Every check of the tenant | No (403) |
-| Check again, read again | Their own | Yes | Yes | Yes | No |
-| Attach to a listing | No (edits no listing) | Listings they may edit | Yes | No (edits no listing) | No |
-| Any other screen or API | No (403) | As before | As before | As before | As before |
+| | Designer (`DESIGNER`) | Lead | Owner | Admin | Seller | Reviewer, trademark reviewer |
+| --- | --- | --- | --- | --- | --- | --- |
+| Send a design to the project, send a new version | Yes | Yes | Yes | Yes | No | No |
+| See checks | Only their own | Every check of the project | Every check of the tenant | Every check of the tenant | Only those that are with them | No (403) |
+| Check again, read again, write a reason, confirm the text | Their own | Yes | Yes | Yes | No | No |
+| Give to a seller, take back | Their own | Yes | Yes | Yes | No | No |
+| Give back to the designer | No | No | No | No | Those that are with them | No |
+| Attach to a listing | No (edits no listing) | Listings they may edit | Yes | No (edits no listing) | Listings they may edit | No |
+| Any other screen or API | No (403) | As before | As before | As before | As before | As before |
 
 A lead, an owner or an admin gives the role in "Cài đặt › Thành viên" (the choice is there only while the flag is on). A person
 who is only a designer has no project picker and no search; `/app` opens the design check.
@@ -68,8 +73,29 @@ who is only a designer has no project picker and no search; `/app` opens the des
 6. The list shows each design with a small picture, its level, why it stands there and the one next step. It is filtered by "Cần sửa", "Cần trả lời" (a question is
    open, something is to look at, or a part of the check could not run), "Đang kiểm", "Ổn" and "Tất cả", each with its count. "Trước" and "Tiếp" on a result go
    through the chosen ones. Only the newest two hundred designs are shown and counted.
-7. "Gắn vào listing": a lead or an owner finds a listing of the same project by its SKU and attaches the design. The picture and
+7. "Gắn vào listing": a lead, an owner or the seller who has the design finds a listing of the same project by its SKU and attaches the design. The picture and
    its reading are copied to the listing as a design picture; the listing is then checked on its own.
+
+## Giving a design to a seller
+
+[ADR-124](adr/ADR-124-handing-a-design-to-a-seller.md). A designer gives a checked design straight to a seller of the project; no lead stands in between.
+
+1. **A corrected picture is a new version.** "Gửi bản sửa" on the result page sends it: "Bản 2" of the same design, with its name and marketplace. The list shows the
+   newest version; the older ones stay readable from the page.
+2. **"Giao cho seller" opens when nothing is left to do.** Until then the page says what is left. "Cần sửa ngay" needs a new version, a question needs its answer, and
+   everything that stays "Nên xem" needs a written reason (at most 500 characters), also a part of the check that did not run. The words of the version before are
+   offered. All of it is asked again when the design is given. A reason for a likeness with a design that was taken down counts for that one design only.
+3. **When no machine reads the picture** (reading is off, failed, was cut, or the picture has waited for more than ten minutes) the designer types all the text of the
+   picture and confirms it. The text is checked, the design stays "Nên xem", and everybody sees "Người xác nhận, máy chưa đọc" with the name and the time.
+4. **The seller** finds the design in the menu under "Thiết kế được giao" and in the row "Thiết kế mới được giao" on "Listing", with the picture and the result. "Tạo listing"
+   makes a listing with the design attached; "Gắn vào listing có sẵn" finds one by its SKU.
+5. **"Gửi trả"** gives it back with a note: it stands under "Cần sửa" of the designer, who sends a new version. **"Lấy lại"** takes it back while no listing of the project
+   has the picture.
+6. The numbers in the menu are the notice in the app. E-mails about designs are sent only where the e-mails of the review are on (`LISTING_GUARD_WORKSPACE_REVIEW_EMAIL_ENABLED`),
+   to whoever did not turn them off, with the two counts and a link and nothing else.
+
+A design a seller has is not changed by anybody else, one version is with one seller at a time, and a seller who leaves the project sees it no more. When a late reading or
+a new entry of a design that was taken down makes it "Cần sửa ngay", the seller can only give it back. In a project that is switched off its designs are only read.
 
 ## Objects and characters drawn in the picture
 
@@ -126,8 +152,10 @@ text or mark is printed and nothing is stored. It belongs to no client, so no wa
 
 - Table `workspace_design_check` (V108; the places of the lines read since V114); pictures in the asset store under `client/project/check`, each with a small copy
   (`.small`, at most 320 pixels) once the list has shown it.
-- `workspace purge` deletes the checks and their pictures with the tenant. `workspace export` does not include them yet.
+- Table `workspace_design_step` (V115): the log of the versions, reasons, confirmations, givings, uses, returns and takings back. A row is never changed, but for the
+  time its e-mail went out.
+- `workspace purge` deletes the checks, their pictures and their log with the tenant. `workspace export` does not include them yet.
 - Tables `workspace_picture_look` and `workspace_picture_answer` (V109) for the objects; `workspace purge` deletes them, `workspace export`
   does not include them.
 - Table `workspace_picture_vector` (V112), the image vectors of pictures compared with the gallery of logos: purged, not exported.
-- Logs carry ids only, never the name of a design, its texts or the name of the uploaded file.
+- Logs carry ids only, never the name of a design, its texts, a reason, a note or the name of the uploaded file.

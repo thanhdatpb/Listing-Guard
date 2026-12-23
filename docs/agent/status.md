@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Handing a design to a seller (ADR-124, proposed)
+
+- `feature/design-handoff`: a design has versions, and a designer gives the newest one straight to a seller of the project once nothing is left to fix, to answer or to give a reason for (`DesignHandoffs`, `workspace_design_step`, append-only, V115). Where no machine reads the picture a person confirms its text, and everybody sees that. The seller sees only the designs that are with them, makes a listing of one or attaches it by SKU, or gives it back with a note. Numbers in the menu; e-mail only with the e-mails of the review. No new flag. A trademark scan that failed no longer leaves a design "Ổn". Seen with synthetic designs only. [Guide](../design-check.md#giving-a-design-to-a-seller).
+
 ## Pictures with numbered marks (ADR-123, proposed)
 
 - `feature/design-check-gallery`: the places of the text lines read on a picture are kept (`ocr_boxes` on `workspace_design_check` and `workspace_listing_asset`, V114, nullable). "Kiểm thiết kế" lists the designs with a small picture (`GET /app-api/design-checks/{id}/small`), why each stands where it does and the next step; the result has numbered frames on the picture and the same numbers beside it (`DesignTasks`, `MarkedPicture`). The tab "Ảnh" of a listing has the same frames. No new flag. A picture read before has no frames until "Đọc lại". Seen with synthetic designs only.
