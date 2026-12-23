@@ -21,6 +21,7 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 
 - Off by default (`LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED`, needs the pictures): a lead or an owner records that a marketplace took a listing or a design down (reason, day, marketplace, note). The same picture of the client is then "Cần sửa ngay" and blocks the export; one that looks like it, also mirrored, is "Nên xem" and blocks nothing. `LISTING_GUARD_WORKSPACE_TAKEDOWNS_NEAR_DISTANCE` is how alike (8 of 64 bits). Additive migration V113. [Guide](../taken-down-designs.md), [ADR-119](../adr/ADR-119-designs-that-were-taken-down.md)
 - The internal app API gains `takedowns` and `takenDown` on the pictures of a listing and on a design check, with their routes; `/api/v1` is unchanged.
+- In the form for a listing only its designs are ticked to begin with. A listing without a design has nothing ticked and is refused without a choice, so that a shared size chart does not block every listing that uses it. Beside each picture the form says in how many other listings of the company the same file is used (`elsewhere` in the internal app API).
 
 ## Gallery of logos (ADR-118)
 
@@ -35,7 +36,7 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 
 ## Setting the trademark check up on a server (ADR-116)
 
-- `scripts/vps/trademark-setup.sh` (status, words, catalog, noise, pictures, check): sets the trademark check up one pasted line at a time, asks before it changes `.env`, and puts the old file back when the API does not start. It prints no value of `.env`. [Server guide, section 9](../deploy-vps.md#9-catalog-trademark)
+- `scripts/vps/trademark-setup.sh` (status, words, catalog, noise, pictures, takedowns, logos, check): sets the trademark check up one pasted line at a time, asks before it changes `.env`, and puts the old file back when the API does not start. It prints no value of `.env`. [Server guide, section 9](../deploy-vps.md#9-catalog-trademark)
 - `lg-update.sh` builds and starts the AI sidecar at the same commit when `.env` has it on. A sidecar that fails is reported; the API stays on the new version. Install the script again: `install -m 700 scripts/vps/lg-update.sh ~/lg-update.sh`.
 - `scripts/vps/measure-designs.sh` measures the design check on a folder of real designs on the server and prints totals only. No migration, no API change. [ADR-116](../adr/ADR-116-server-setup-of-the-trademark-check.md)
 

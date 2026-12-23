@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * The thread that makes the pictures nobody has hashed comparable (ADR-119): the pictures of what was taken down first, then all others, oldest first, one at a
+ * The thread that makes the pictures nobody has hashed comparable (ADR-119): the pictures of what was taken down first, then all others, newest first, one at a
  * time. It waits {@code poll-interval} when nothing is left. An upload never waits for it.
  */
 public class PictureHashWorker implements SmartLifecycle {

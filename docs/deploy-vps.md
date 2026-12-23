@@ -359,20 +359,41 @@ cd ~/listing-guard
 T=scripts/vps/trademark-setup.sh
 bash $T status                                     # đang bật gì, có gì trong database (chỉ đọc)
 bash $T words                                      # tải SCOWL, kiểm SHA-256, dựng và nạp danh sách từ thông thường
-bash $T catalog catalogs/raw/hf-uspto-2026-10.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
-bash $T catalog catalogs/raw/hf-uspto-2026-10.jsonl --pin    # dùng bản đó, nhớ bản cũ; về lại: bash $T catalog --back
+M=<yyyy-mm>                                        # SỬA dòng này trước khi dán: tháng của dữ liệu trong file
+bash $T catalog catalogs/raw/hf-uspto-$M.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
+bash $T catalog catalogs/raw/hf-uspto-$M.jsonl --pin    # dùng bản đó, nhớ bản cũ; về lại: bash $T catalog --back
 bash $T noise on                                   # giảm nhiễu, tên nổi tiếng, nhãn dài (cần words trước)
 bash $T pictures on                                # kho ảnh, AI sidecar, kiểm thiết kế, vật thể (từ 12 GB RAM)
+bash $T takedowns on                               # thiết kế đã bị gỡ (cần pictures on trước)
+bash $T logos on                                   # so ảnh với thư viện logo (cần pictures on trước)
 bash $T check                                      # kiểm mọi phần đang bật; có lỗi thì trả mã 1
 ```
 
-**File catalog.** Dựng từ Hugging Face bằng `hf-convert`: lệnh tải 5 file nguồn ở [trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert), rồi
+`pictures off` tắt luôn `takedowns` và `logos`; sau khi bật lại `pictures` thì bật lại từng phần. Cách dùng hai phần đó:
+[thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
+
+**Catalog mỗi tháng.** Nhập lại tháng đang dùng không đổi gì: cùng file thì script nói "Catalog này đã có sẵn trong database", thêm `--pin` thì
+"Catalog này đang được dùng", `.env` giữ nguyên. File khác mà cùng tên thì bị từ chối. Muốn có dữ liệu mới thì làm trọn các bước dưới đây với tháng
+mới: thư mục mới `catalogs/raw/hf-<yyyy-mm>`, tên file mới, nhập, rồi `--pin`. Lần đầu cũng làm như vậy. `bash $T status` cho biết bản đang dùng.
 
 ```bash
-docker compose --profile prod --profile tools run --rm --build hf-convert --input=hf --output=hf-uspto-2026-10.jsonl \
-  --distinctiveness=distinctiveness-2026-11
+cd ~/listing-guard
+T=scripts/vps/trademark-setup.sh
+M=<yyyy-mm>                                        # SỬA: tháng của dữ liệu trong bản mới
+REV=<commit>                                       # SỬA: commit của bản mới, lấy ở trang dataset sau khi đọc card
+B=https://huggingface.co/datasets/illeatmyhat/uspto-trademarks/resolve/$REV
+for f in profile/build_lineage.json lookups/status_codes.csv lookups/_sources.json data/intl_class/data_0.parquet data/case_file/data_0.parquet; do
+  mkdir -p "catalogs/raw/hf-$M/$(dirname $f)" && curl -fL --retry 3 "$B/$f" -o "catalogs/raw/hf-$M/$f" || break
+done
+grep -o '"data_current_through": *"[^"]*"' catalogs/raw/hf-$M/profile/build_lineage.json     # ngày này phải thuộc tháng $M
+docker compose --profile prod --profile tools run --rm --build hf-convert --input=hf-$M --output=hf-uspto-$M.jsonl \
+  --distinctiveness=distinctiveness-2026-11        # tên của một bộ ngưỡng, không phải tháng: giữ nguyên
+bash $T catalog catalogs/raw/hf-uspto-$M.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
+bash $T catalog catalogs/raw/hf-uspto-$M.jsonl --pin    # dùng bản mới; về lại bản cũ: bash $T catalog --back
+bash $T check
 ```
 
+Bản mới có thể có thêm file hoặc tên file khác: xem danh sách file ở trang dataset và [trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert).
 Script lấy tên nguồn, giấy phép và ngày từ báo cáo mà `hf-convert` ghi cạnh file. File từ nguồn khác thì ghi rõ
 `--source=`, `--url=`, `--license=` và `--source-date=`. Máy 8 GB convert được tại chỗ (64 giây); máy 4 GB thì convert ở máy khác.
 
