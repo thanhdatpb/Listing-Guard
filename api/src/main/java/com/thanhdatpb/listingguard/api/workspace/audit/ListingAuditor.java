@@ -56,6 +56,7 @@ import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -67,6 +68,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -351,8 +353,8 @@ public class ListingAuditor {
         boolean requiredInputsComplete = false;
         try {
             var supplemental = new Supplemental(env.verification.required(), snapshot);
-            boolean designRead = designFindings(env, listing.designText(), texts, found, supplemental);
-            boolean picturesRead = pictureFindings(env, pictures, found, supplemental);
+            boolean designRead = designFindings(env, listing.designText(), texts, found, supplemental, onThePictures(pictures));
+            boolean picturesRead = pictureFindings(env, pictures, found, supplemental, texts.values());
             boolean customRead = true;
             if (env.verification.required() && env.marketplace == Marketplace.AMAZON) {
                 custom = verification.customization(listing);
@@ -468,8 +470,9 @@ public class ListingAuditor {
                 reason = TrademarkReason.UNAVAILABLE;
             }
         }
-        boolean designRead = designFindings(env, listing.designText(), texts, found, Supplemental.LEGACY);
-        if (!(pictureFindings(env, store.pictures(env.clientId, listing.id()), found, Supplemental.LEGACY) && designRead) && reason == TrademarkReason.RAN) {
+        AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
+        boolean designRead = designFindings(env, listing.designText(), texts, found, Supplemental.LEGACY, onThePictures(pictures));
+        if (!(pictureFindings(env, pictures, found, Supplemental.LEGACY, texts.values()) && designRead) && reason == TrademarkReason.RAN) {
             reason = TrademarkReason.INCOMPLETE;
             trademarkRan = false;
         }
@@ -499,10 +502,12 @@ public class ListingAuditor {
         }
     }
 
-    private boolean designFindings(Env env, String designText, Map<String, String> texts, List<NewFinding> found, Supplemental supplemental) {
+    private boolean designFindings(Env env, String designText, Map<String, String> texts, List<NewFinding> found, Supplemental supplemental, List<String> onThePicture) {
         if (designText == null) {
             return true;
         }
+        // whose phrase it is may be said in a field of the listing or on a picture (ADR-122)
+        List<String> beside = Stream.concat(texts.values().stream(), onThePicture.stream()).toList();
         texts.put(DESIGN_TEXT_FIELD, designText);
         if (!trademarks.available(env.clientId, env.context.projectId())) {
             return !supplemental.strict();
@@ -510,7 +515,7 @@ public class ListingAuditor {
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         fields.put("title", designText);
         try {
-            TrademarkResult result = printedScan(env, supplemental, fields);
+            TrademarkResult result = printedScan(env, supplemental, fields, beside);
             for (TrademarkFinding finding : result.findings()) {
                 Hit hit = hit(finding, DESIGN_TEXT_FIELD, false);
                 acceptTrademark(env, hit.saying(onDesign(finding.message()), onDesign(finding.suggestion())), result.catalogVersion(), texts, found);
@@ -523,11 +528,11 @@ public class ListingAuditor {
         }
     }
 
-    /** The scan of text printed on the product: what the seller typed and what was read from a picture. */
-    private TrademarkResult printedScan(Env env, Supplemental supplemental, JsonNode fields) {
+    /** The scan of text printed on the product: what the seller typed and what was read from a picture; {@code beside} are the other texts of the listing or design. */
+    private TrademarkResult printedScan(Env env, Supplemental supplemental, JsonNode fields, Collection<String> beside) {
         CheckRequest request = new CheckRequest(env.marketplace.name(), fields);
-        return supplemental.snapshot() == null ? trademarks.evaluatePrinted(env.clientId, env.context.projectId(), request)
-                : supplemental.snapshot().scanPrinted(request);
+        return supplemental.snapshot() == null ? trademarks.evaluatePrinted(env.clientId, env.context.projectId(), request, beside)
+                : supplemental.snapshot().scanPrinted(request, beside);
     }
 
     private boolean verifiedScan(Env env, TrademarkResult result) {
@@ -580,13 +585,15 @@ public class ListingAuditor {
      * full. The text is scanned as it is, as text printed on the product ({@link #printedScan}): only one ordinary English word may be lowered, to "Nên xem"
      * (ADR-114). A picture read and holding no text adds nothing. Returns false when a text could not be checked in full. The text is never logged.
      */
-    private boolean pictureFindings(Env env, AuditStore.Pictures pictures, List<NewFinding> found, Supplemental supplemental) {
+    private boolean pictureFindings(Env env, AuditStore.Pictures pictures, List<NewFinding> found, Supplemental supplemental, Collection<String> beside) {
         if (!picturesKept) {
             return true;
         }
         boolean complete = true;
         boolean checks = trademarks.available(env.clientId, env.context.projectId());
-        for (AuditStore.Picture picture : pictures.items()) {
+        List<String> read = onThePictures(pictures);
+        for (int i = 0; i < pictures.items().size(); i++) {
+            AuditStore.Picture picture = pictures.items().get(i);
             String note = picture.status() == null ? PICTURE_UNREAD
                     : picture.status().equals(ImageText.Status.FAILED.name()) || picture.status().equals(ImageText.Status.INCOMPLETE.name()) ? PICTURE_INCOMPLETE : null;
             if (note != null) {
@@ -594,13 +601,17 @@ public class ListingAuditor {
                 found.add(new NewFinding(PICTURE_PACK, note, Level.WARNING, Source.RULE, IMAGE_OCR_FIELD, null, null, null, null, null, null, null,
                         "Chưa đọc hết chữ trên ảnh", null, false, picture.id()));
             }
-            String text = ImageText.plain(picture.text());
+            String text = read.get(i);
             if (!checks || text.isBlank()) {
                 complete &= !supplemental.strict() || text.isBlank();
                 continue;
             }
             try {
-                complete &= scanPicture(env, picture.id(), text, found, supplemental);
+                // the other pictures of the listing stand beside this one as its fields do
+                List<String> around = new ArrayList<>(read);
+                around.remove(i);
+                around.addAll(beside);
+                complete &= scanPicture(env, picture.id(), text, found, supplemental, around);
             } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
                 complete &= !supplemental.strict();
                 log.debug("No trademark check of the text on a picture ({})", e.getClass().getSimpleName());
@@ -609,7 +620,12 @@ public class ListingAuditor {
         return complete;
     }
 
-    private boolean scanPicture(Env env, UUID picture, String text, List<NewFinding> found, Supplemental supplemental) {
+    /** The text read from each picture, in the order of the pictures; empty for one that was not read or holds no text. */
+    private List<String> onThePictures(AuditStore.Pictures pictures) {
+        return picturesKept ? pictures.items().stream().map(picture -> ImageText.plain(picture.text())).toList() : List.of();
+    }
+
+    private boolean scanPicture(Env env, UUID picture, String text, List<NewFinding> found, Supplemental supplemental, Collection<String> beside) {
         // a stylised font loses the spaces of a mark: the marks the text writes that way are scanned with it, written with their spaces
         Set<String> joined = ImageText.joinedForms(text);
         Set<String> splits = ImageText.splits(joined);
@@ -619,7 +635,7 @@ public class ListingAuditor {
         String scanned = restored.isEmpty() ? text : text + "\n" + String.join("\n", restored);
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         fields.put("description", scanned);
-        TrademarkResult result = printedScan(env, supplemental, fields);
+        TrademarkResult result = printedScan(env, supplemental, fields, beside);
         List<NewFinding> here = new ArrayList<>();
         for (TrademarkFinding finding : result.findings()) {
             acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(), here);
@@ -715,9 +731,9 @@ public class ListingAuditor {
     public DesignDraft checkDesign(Env env, String typedText, UUID pictureId, String pictureStatus, String pictureText) {
         Map<String, String> texts = new LinkedHashMap<>();
         List<NewFinding> found = new ArrayList<>();
-        boolean typed = designFindings(env, typedText, texts, found, Supplemental.LEGACY);
+        boolean typed = designFindings(env, typedText, texts, found, Supplemental.LEGACY, List.of(ImageText.plain(pictureText)));
         boolean picture = pictureFindings(env, new AuditStore.Pictures(null, List.of(new AuditStore.Picture(pictureId, pictureStatus, pictureText))), found,
-                Supplemental.LEGACY);
+                Supplemental.LEGACY, texts.values());
         boolean read = pictureStatus != null && !pictureStatus.equals(ImageText.Status.FAILED.name()) && !pictureStatus.equals(ImageText.Status.INCOMPLETE.name());
         // without a served catalog only the watchlists were asked: a listing in that case is not clean either (TrademarkReason.WATCHLIST_ONLY)
         boolean served = trademarks.available(env.clientId, env.context.projectId()) && env.context.catalogVersion() != null;

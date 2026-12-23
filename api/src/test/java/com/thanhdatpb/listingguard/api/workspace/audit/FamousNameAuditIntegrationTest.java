@@ -36,8 +36,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * ADR-115 in the workspace, with noise reduction on and no catalog served in the whole class: the names of the scanner's own lists are found in the listing fields, in
- * the text of a design and in the check of a design, and the allowlist of a project applies to them. The reader is a fake.
+ * ADR-115 and ADR-122 in the workspace, with noise reduction on and no catalog served in the whole class: the names, slogans and nicknames of the scanner's own lists
+ * are found in the listing fields, in the text of a design and in the check of a design, and the allowlist of a project applies to them. The reader is a fake.
  */
 @TestPropertySource(properties = {"listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
         "listing-guard.workspace.image-text.auto-start=false", "listing-guard.workspace.rule-profiles.enabled=true",
@@ -142,6 +142,91 @@ class FamousNameAuditIntegrationTest extends ProjectAlertsBase {
         assertThat(draft.findings()).extracting(AuditModels.NewFinding::message).allSatisfy(message -> assertThat(message).contains("tên").doesNotContain("description"));
         // with no catalog a design is never "Ổn"
         assertThat(draft.complete()).isFalse();
+    }
+
+    /** ADR-122: a phrase people also say in ordinary English blocks nothing until its owner is named, here in another field of the same listing. */
+    @Test
+    void aSloganIsToFixAndAnOrdinaryPhraseIsToLookAt() {
+        World w = world();
+        Listing slogan = inAlpha(w, "SN-1", "Just Do It mug", "LIVE");
+        Listing phrase = inAlpha(w, "SN-2", "Who dat mug", "LIVE");
+        Listing named = inAlpha(w, "SN-3", "Who dat mug for a football fan", "LIVE");
+        audit();
+
+        assertThat(names(slogan)).containsExactly("title high Just Do It");
+        assertThat(blocks(w, slogan)).contains(ListingStatusService.Block.HIGH);
+        assertThat(names(phrase)).containsExactly("title medium Who Dat");
+        assertThat(blocks(w, phrase)).doesNotContain(ListingStatusService.Block.HIGH);
+        assertThat(names(named)).containsExactly("title high Who Dat");
+    }
+
+    @Test
+    void theAllowlistAppliesToASloganInTheListingAndOnThePicture() {
+        World w = world();
+        profiles.addAllowed(actorOf(w.leadA()), w.alpha().id(), "Dub Nation", "synthetic: a licence of this project");
+        Listing allowed = inAlpha(w, "SN-4", "Dub Nation mug", "LIVE");
+        Listing other = listing(w.team(), w.shopB(), w.templateB(), "SN-5", "Dub Nation mug", w.sellerB().getId(), "LIVE");
+        for (Listing listing : List.of(allowed, other)) {
+            assets.add(actorOf(w.owner()), listing.id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(Color.BLUE));
+        }
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("DUB", "NATION"));
+        for (int i = 0; i < 100 && reader.readNext(); i++) {
+            // one picture at a time: the database is shared
+        }
+        audit();
+
+        assertThat(names(allowed)).isEmpty();
+        assertThat(names(other)).containsExactly("image_ocr high Dub Nation", "title high Dub Nation");
+    }
+
+    @Test
+    void aPhrasePrintedOnADesignHasTheSameLevels() {
+        World w = world();
+        ListingAuditor.Env env = auditor.designEnv(w.client(), Marketplace.ETSY, contexts.of(w.client(), "ETSY", null));
+
+        assertThat(auditor.checkDesign(env, "Chillin with my peeps", UUID.randomUUID(), "DONE", "GOT\nMILK").findings())
+                .extracting(finding -> finding.field() + " " + finding.level().code() + " " + finding.mark()).containsExactly("image_ocr high Got Milk", "design_text medium Peeps");
+        // the typed text and the text read on the picture belong to one design: the cue may stand in either
+        assertThat(auditor.checkDesign(env, "Chillin with my peeps", UUID.randomUUID(), "DONE", "MARSHMALLOW").findings())
+                .extracting(finding -> finding.field() + " " + finding.level().code() + " " + finding.mark()).containsExactly("design_text high Peeps");
+    }
+
+    /** The word that says whose phrase it is stands in the title, the phrase on the picture: one listing. The name of a character keeps the levels of ADR-115. */
+    @Test
+    void aCueInTheListingCountsForAPhraseOnItsPicture() {
+        World w = world();
+        Listing named = inAlpha(w, "SN-6", "Mug for a football fan", "LIVE");
+        Listing plain = inAlpha(w, "SN-7", "Mug for a coffee fan", "LIVE");
+        for (Listing listing : List.of(named, plain)) {
+            assets.add(actorOf(w.owner()), listing.id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(Color.GREEN));
+        }
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("WHO", "DAT"));
+        for (int i = 0; i < 100 && reader.readNext(); i++) {
+            // one picture at a time: the database is shared
+        }
+        audit();
+
+        assertThat(names(named)).containsExactly("image_ocr high Who Dat");
+        assertThat(names(plain)).containsExactly("image_ocr medium Who Dat");
+    }
+
+    /** One listing is one place to look for the owner of a phrase: its other pictures count as its fields do. */
+    @Test
+    void aCueOnAPictureCountsForTheTypedTextAndForAnotherPicture() {
+        World w = world();
+        Listing listing = inAlpha(w, "SN-8", "Plain ceramic mug", "LIVE");
+        jdbc.update("UPDATE workspace_listing SET design_text = 'Chillin with my peeps' WHERE id = ?", listing.id());
+        for (List<String> lines : List.of(List.of("WHO", "DAT"), List.of("MARSHMALLOW", "FOOTBALL"))) {
+            boolean cue = lines.contains("FOOTBALL");
+            assets.add(actorOf(w.owner()), listing.id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(cue ? Color.PINK : Color.CYAN));
+            when(ocr.read(any())).thenReturn(ImageTextFixtures.reading(lines.toArray(String[]::new)));
+            for (int i = 0; i < 100 && reader.readNext(); i++) {
+                // one picture at a time: the database is shared
+            }
+            audit();
+            String level = cue ? "high" : "medium";
+            assertThat(names(listing)).containsExactly("design_text " + level + " Peeps", "image_ocr " + level + " Who Dat");
+        }
     }
 
     @Test
