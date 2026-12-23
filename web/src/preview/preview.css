@@ -1,0 +1,34 @@
+/*
+ * The sheet of the preview frame (ADR-121). It has nothing of the sheet of the app: only what the pages of the Product Preview Studio need, taken from its
+ * src/index.css at b1cec74. No colour of its tailwind.config.js is used by the two pages.
+ */
+@import "tailwindcss" source(none);
+@source "./";
+
+@layer base {
+  /* what Tailwind 3 did, as the Studio keeps it: a grey border, a pointer on a button, a grey placeholder */
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); }
+}
+
+/* Inter stands in for Amazon Ember and Roboto Slab for Guardian Egyptian, which may not be handed out; both are served by the application with their licences */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/brand/fonts/inter-400.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/brand/fonts/inter-500.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('/brand/fonts/inter-600.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('/brand/fonts/inter-700.woff2') format('woff2'); }
+@font-face { font-family: 'Roboto Slab'; font-style: normal; font-weight: 400; font-display: swap; src: url('/brand/fonts/roboto-slab-400.woff2') format('woff2'); }
+@font-face { font-family: 'Roboto Slab'; font-style: normal; font-weight: 500; font-display: swap; src: url('/brand/fonts/roboto-slab-500.woff2') format('woff2'); }
+@font-face { font-family: 'Roboto Slab'; font-style: normal; font-weight: 700; font-display: swap; src: url('/brand/fonts/roboto-slab-700.woff2') format('woff2'); }
+
+.font-amazon { font-family: 'Amazon Ember', 'Amazon Ember Display', 'Inter', -apple-system, 'Segoe UI', Arial, sans-serif; }
+.font-etsy { font-family: 'Guardian Egyptian', 'Guardian Egyptian Web', 'Roboto Slab', Georgia, 'Times New Roman', serif; }
+
+/* the marketplace's page is light, whatever the app around it is */
+:root { color-scheme: light; }
+body { margin: 0; background-color: #fff; color: #0f172a; }
+
+/* the place an issue points at: the line under the text tells the two levels apart without the colour */
+.preview-mark { color: inherit; background: #fdf0c4; text-decoration: underline dotted #8a5a00; text-underline-offset: 3px; }
+.preview-mark[data-level="FIX"] { background: #fbdcd8; text-decoration: underline wavy #b42318; }
+.preview-mark[data-focus] { outline: 2px solid #b42318; outline-offset: 2px; }

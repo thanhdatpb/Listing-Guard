@@ -103,12 +103,14 @@ class AppWebIntegrationTest extends AppApiTestBase {
         }
     }
 
-    /** ADR-121: the preview of a listing is off by default; off, its API is a 404 and the shell is told so. */
+    /** ADR-121: the preview of a listing is off by default; off, its API and its frame are a 404 and the shell is told so. */
     @Test
     void theListingPreviewIsOffByDefault() throws Exception {
         mvc.perform(get("/app-api/nav").with(signedIn(user("admin")))).andExpect(status().isOk()).andExpect(jsonPath("$.nav.screens.PREVIEW_STUDIO").value(false));
         RequestContextHolder.resetRequestAttributes();
         mvc.perform(get("/app-api/listings/" + java.util.UUID.randomUUID() + "/preview").with(signedIn(user("admin")))).andExpect(status().isNotFound());
+        RequestContextHolder.resetRequestAttributes();
+        mvc.perform(get("/app/preview-frame").with(signedIn(user("admin")))).andExpect(status().isNotFound());
     }
 
     @Test

@@ -17,14 +17,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * {@code /app-api/listings/{id}/preview} (ADR-121), with the picture store off: who may see it, what is drawn of a single listing, a set, a child and
- * an Etsy listing, the variants, the places of the findings, a check that is out of date and the budget. Everything is synthetic.
+ * {@code /app-api/listings/{id}/preview} and its frame (ADR-121), with the picture store off: who may see it, what is drawn of a single listing, a set, a child and
+ * an Etsy listing, the variants, the places of the findings, a check that is out of date, the budget, and the headers of the frame. Everything is synthetic.
  */
 @Import(CountingDataSourceConfig.class)
 @TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
@@ -233,5 +234,33 @@ class AppListingPreviewIntegrationTest extends FamilyBase {
             assertThat(counted.count()).as(counted.describe()).isLessThanOrEqualTo(15);
             assertThat(counted.result().getContentAsByteArray().length).isLessThan(150_000);
         }
+    }
+
+    @Test
+    void theFrameIsForPeopleWhoSignedIn() throws Exception {
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        MockHttpServletResponse nobody = mvc.perform(get("/app/preview-frame")).andReturn().getResponse();
+        assertThat(nobody.getStatus()).isEqualTo(302);
+        assertThat(nobody.getRedirectedUrl()).as("the sign-in page, not a page to come back to").isEqualTo("/");
+        // the page beside it keeps what every page has
+        MockHttpServletResponse page = read(world().seller(), "/app/listings");
+        assertThat(page.getHeader("X-Frame-Options")).isEqualTo("DENY");
+        assertThat(page.getHeader("Content-Security-Policy")).contains("frame-ancestors 'none'");
+    }
+
+    @Test
+    @DisabledIfSystemProperty(named = "skip.web", matches = "true")
+    void onlyThePageOfTheFrameMayBeHeldAndOnlyByTheApplication() throws Exception {
+        MockHttpServletResponse frame = read(world().seller(), "/app/preview-frame");
+        assertThat(frame.getStatus()).isEqualTo(200);
+        assertThat(frame.getContentType()).startsWith("text/html");
+        assertThat(frame.getHeader("X-Frame-Options")).isEqualTo("SAMEORIGIN");
+        assertThat(frame.getHeader("Cache-Control")).isEqualTo("no-cache");
+        assertThat(frame.getHeader("Content-Security-Policy")).isEqualTo("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+                + "connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'");
+        for (String path : List.of("/app/listings", "/app/index.html", "/app-api/nav")) {
+            assertThat(read(world().seller(), path).getHeader("X-Frame-Options")).as(path).isEqualTo("DENY");
+        }
+        assertThat(read(world().seller(), "/app/preview.html").getStatus()).as("no second address").isEqualTo(404);
     }
 }

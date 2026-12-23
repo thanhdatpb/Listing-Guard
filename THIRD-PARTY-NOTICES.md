@@ -165,6 +165,9 @@ Apache-2.0 as their model pages state (read 2026-12-03). They are not stored in 
 
 - **Be Vietnam Pro** (Console and `/app`): SIL Open Font License 1.1, files and license in `docs/design/fonts/`. The OFL allows
   bundling with software that is sold; the font may not be sold by itself, and the name rule applies to modified fonts.
+- **Inter** 4.001 and **Roboto Slab** 2.002 (the preview of a listing, ADR-121): SIL Open Font License 1.1 and Apache License 2.0, as
+  the files themselves state. Latin subsets, taken from the Product Preview Studio; files and licenses in
+  `api/src/main/resources/static/brand/fonts/`.
 - Decorative fonts of the OCR measurement set (Anton, Bangers, Lobster, Pacifico: OFL; Permanent Marker: Apache-2.0) are **not**
   committed; they are fetched on the measuring machine (`eval/ocr/README.md`).
 - The Listing Guard logo and design pack in `docs/design/` are the Author's own work.

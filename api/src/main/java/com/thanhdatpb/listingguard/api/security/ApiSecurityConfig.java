@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.app.web.AppWebNav;
+import com.thanhdatpb.listingguard.api.app.web.AppWebPolicy;
 import com.thanhdatpb.listingguard.api.client.ApiKeyRepository;
 import com.thanhdatpb.listingguard.api.client.ClientProvisioning;
 import com.thanhdatpb.listingguard.api.console.CloudflareAccessAuthenticationFilter;
@@ -35,6 +36,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -44,7 +46,10 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.header.HeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter;
+import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
 
 /**
  * Wires the request filters in a fixed order: request id, body size limit, API key, rate limit. Only for web
@@ -55,6 +60,9 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties({SecurityProperties.class, ApiProperties.class, RateLimitProperties.class, ConsoleProperties.class})
 public class ApiSecurityConfig {
+
+    private static final HeaderWriter DENY = new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY);
+    private static final HeaderWriter SAME_ORIGIN = new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN);
 
     @Bean
     public ClientAuthenticator clientAuthenticator(ApiKeyRepository keys, SecurityProperties properties) {
@@ -158,6 +166,8 @@ public class ApiSecurityConfig {
         // /app-api (ADR-080) is the console's own JSON: the same session and CSRF rules as the pages, answered with problems instead of redirects
         http.securityMatcher("/", "/login", "/login/**", "/console", "/console/**", "/logout", "/app", "/app/**", "/app-api", "/app-api/**")
                 .authorizeHttpRequests(authorize -> authorize
+                        // the page inside the preview of a listing is only for people who signed in (ADR-121)
+                        .requestMatchers(AppWebPolicy.FRAME_PATH).authenticated()
                         .requestMatchers("/", "/login", "/login/**", "/app", "/app/**").permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> {
@@ -203,8 +213,11 @@ public class ApiSecurityConfig {
                         })
                         .invalidateHttpSession(true)
                         .deleteCookies("LISTINGGUARDSESSION"))
-                .headers(headers -> headers.referrerPolicy(referrer -> referrer
-                        .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
+                .headers(headers -> headers
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        // no page may be put in a frame, except the preview of a listing in a page of the application itself (ADR-121)
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                        .addHeaderWriter((request, response) -> (isPreviewFrame(request) ? SAME_ORIGIN : DENY).writeHeaders(request, response)));
         http.addFilterAfter(new ConsoleDenialLogFilter(roles), SecurityContextHolderFilter.class);
         // ADR-108: a session that began before the account's password was last set is signed out; Access then signs a person in again if
         // it is on, and otherwise the entry point sends the page to /login
@@ -229,6 +242,10 @@ public class ApiSecurityConfig {
                         .requestMatchers("/app-api", "/app-api/**").denyAll()
                         .anyRequest().permitAll());
         return http.build();
+    }
+
+    private static boolean isPreviewFrame(HttpServletRequest request) {
+        return request.getRequestURI().substring(request.getContextPath().length()).equals(AppWebPolicy.FRAME_PATH);
     }
 
     private static boolean isAppApi(HttpServletRequest request) {
