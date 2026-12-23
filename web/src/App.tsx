@@ -17,6 +17,7 @@ const ListingCreate = lazy(() => import('./screens/listing/create'));
 const ListingClone = lazy(() => import('./screens/listing/clone'));
 const ListingHistory = lazy(() => import('./screens/listing/versions'));
 const ListingImages = lazy(() => import('./screens/listing/images'));
+const ListingPreview = lazy(() => import('./screens/listing/preview'));
 const BulkFixChoose = lazy(() => import('./screens/bulk-fix/form'));
 const BulkFixImpact = lazy(() => import('./screens/bulk-fix/impact'));
 const BulkFixPreview = lazy(() => import('./screens/bulk-fix/preview'));
@@ -155,7 +156,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
   const listing = screen && /^\/listings\/(?!new$|clone$|bulk-fix$)([^/]+)$/.exec(pathname)?.[1];
   // the Customize rows of a set and adding children to it are pages of the set, under its address
-  const children = screen && /^\/listings\/([^/]+)\/(customize|add-children|history|images)$/.exec(pathname)?.[1];
+  const children = screen && /^\/listings\/([^/]+)\/(customize|add-children|history|images|preview)$/.exec(pathname)?.[1];
   // a new listing and a clone are pages of the list too
   const making = !!screen && /^\/listings\/(new|clone)$/.test(pathname);
   // the bulk fix: its choice, its preview and its runs are pages of the list too
@@ -177,7 +178,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const projects = nav.viewer?.projects ?? [];
   const trademarkReviewer = nav.viewer?.clientRole?.code === 'TRADEMARK_REVIEWER';
   const restricted = trademarkReviewer && !['/', '/trademark', '/listings', '/projects/audit'].includes(pathname) && !reviewing &&
-    !listing && !(children && (pathname.endsWith('/history') || pathname.endsWith('/images')));
+    !listing && !(children && /\/(history|images|preview)$/.test(pathname));
 
   return (
     <>
@@ -258,6 +259,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
                 <Route path="/listings/:id/add-children" element={<ListingChildren key={children} t={t} csrf={frame.csrfToken} />} />
                 <Route path="/listings/:id/history" element={<ListingHistory key={children} t={t} csrf={frame.csrfToken} />} />
                 <Route path="/listings/:id/images" element={<ListingImages key={children} t={t} csrf={frame.csrfToken} />} />
+                <Route path="/listings/:id/preview" element={<ListingPreview key={children} t={t} />} />
               </Routes>}
               {making && <Routes>
                 <Route path="/listings/new" element={<ListingCreate t={t} csrf={frame.csrfToken} />} />

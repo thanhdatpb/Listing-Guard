@@ -113,7 +113,7 @@ export const listingPage = {
   rules: [{ id: 'AMAZON:trademark', severity: 'severe', levelLabel: 'Cần sửa ngay', message: "Từ 'Sunvale' ở item_name trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", rows: 6, field: 'title', template: false },
     { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Thiếu product_description ở 1 child', rows: 1, field: 'description', template: false },
     { id: 'AMAZON:trademark_fuzzy', severity: 'caution', levelLabel: 'Nên xem', message: "Cụm 'Sun Vale' ở bullet_point giống nhãn hiệu 'SUNVALE' với độ tương đồng 92%.", rows: 1, field: 'title', template: false }],
-  can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false },
+  can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false, preview: true },
   focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name',
 };
 
