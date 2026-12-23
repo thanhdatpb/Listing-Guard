@@ -17,6 +17,9 @@ import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +43,8 @@ class ListingCheckIntegrationTest extends AppApiTestBase {
 
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    Clock clock;
 
     private String token(MockHttpSession session) throws Exception {
         return body(mvc.perform(get("/app-api/nav").session(session).with(signedIn(user("seller"))))
@@ -85,6 +90,8 @@ class ListingCheckIntegrationTest extends AppApiTestBase {
         assertThat(sample.path("rows").asInt()).isEqualTo(8);
         assertThat(sample.path("data").asText().lines()).hasSize(9);
 
+        // the numbers are kept by the day in UTC of the application's clock; CURRENT_DATE is the day of the machine, another one for some hours in most zones
+        LocalDate day = LocalDate.now(clock.withZone(ZoneOffset.UTC));
         var session = new MockHttpSession();
         MvcResult result = scan(session, token(session), sample.path("data").asText());
         assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString()).isEqualTo(200);
@@ -103,9 +110,9 @@ class ListingCheckIntegrationTest extends AppApiTestBase {
         assertThat(answer.path("rows").get(7).path("level").asText()).isEqualTo("READY");
         assertThat(answer.path("estimate").path("minutes").asInt())
                 .isEqualTo(answer.path("estimate").path("findings").asInt() * 2);
-        var after = jdbc.queryForMap("SELECT total_rows, ready_rows, blocked_rows FROM quick_check_listing_daily "
-                + "WHERE client_id = ? AND check_day = CURRENT_DATE AND marketplace_code = 'ETSY'",
-                user("seller").clientId());
+        // from that day on: midnight UTC may pass during the scan
+        var after = jdbc.queryForMap("SELECT sum(total_rows) AS total_rows, sum(ready_rows) AS ready_rows, sum(blocked_rows) AS blocked_rows "
+                + "FROM quick_check_listing_daily WHERE client_id = ? AND check_day >= ? AND marketplace_code = 'ETSY'", user("seller").clientId(), day);
         assertThat(((Number) after.get("total_rows")).longValue()).isGreaterThanOrEqualTo(8);
         assertThat(((Number) after.get("ready_rows")).longValue()).isGreaterThanOrEqualTo(answer.path("counts").path("ready").asInt());
         assertThat(((Number) after.get("blocked_rows")).longValue()).isGreaterThanOrEqualTo(answer.path("counts").path("blocked").asInt());
