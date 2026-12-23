@@ -134,11 +134,13 @@ public class ListingImagesScreen {
                 || objects.values().stream().anyMatch(PictureObjects::pending);
         TakedownScreen down = takedowns.getIfAvailable();
         Map<UUID, TakedownView.Match> takenDown = down == null ? Map.of() : down.ofListing(actor, listing.id());
+        boolean record = down != null && down.canRecord(actor, listing);
+        Map<UUID, String> elsewhere = record ? down.elsewhere(listing) : Map.of();
         return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon, pending,
                 kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
                         asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
-                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()), takenDown.get(asset.id()))).toList(),
-                down == null ? null : down.takedowns(Subject.listing(actor.clientId(), listing.id()), found.get().account().marketplace(), down.canRecord(actor, listing))));
+                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()), takenDown.get(asset.id()), elsewhere.get(asset.id()))).toList(),
+                down == null ? null : down.takedowns(Subject.listing(actor.clientId(), listing.id()), found.get().account().marketplace(), record)));
     }
 
     private Map<UUID, ImageText> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {

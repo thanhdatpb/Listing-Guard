@@ -93,6 +93,13 @@ public class TakedownScreen {
                                 : by("app.takedown.undone", "app.takedown.undone.by", entry.undoneAt(), canRecord ? entry.undoneBy() : null))).toList());
     }
 
+    /** Beside each picture of the form for a listing: in how many other listings of the client the same file is used, a count and nothing of them. */
+    public Map<UUID, String> elsewhere(Listing listing) {
+        Map<UUID, String> said = new HashMap<>();
+        designs.elsewhere(listing.clientId(), listing.id()).forEach((picture, listings) -> said.put(picture, messages.get("app.takedown.elsewhere", Integer.toString(listings))));
+        return said;
+    }
+
     private String by(String key, String withPerson, Instant at, String email) {
         String when = ConsoleDates.dateTime(messages, at);
         return email == null ? messages.get(key, when) : messages.get(withPerson, when, email);

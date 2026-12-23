@@ -201,9 +201,11 @@ it('records a takedown of the listing with its design and says which picture is 
   const takedowns = { canRecord: true, marketplace: 'ETSY', today: '2026-12-22', noteMax: 300, reasons: [{ code: 'TRADEMARK', label: 'Trademark' }], entries: [] };
   const taken = { level: 'WATCH', levelLabel: 'Nên xem', message: 'Gần giống thiết kế đã bị gỡ ngày 20/12/2026', href: '/listings/other' };
   const { fetcher } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', (path, init) => init?.method === 'POST'
-    ? json({ outcome: 'DONE', notice: 'Recorded.' }) : json(images({ takedowns, items: [{ ...image('a1', 'DESIGN'), takenDown: taken }, image('a2', 'MOCKUP')] })));
+    ? json({ outcome: 'DONE', notice: 'Recorded.' }) : json(images({ takedowns, items: [{ ...image('a1', 'DESIGN'), takenDown: taken },
+      { ...image('a2', 'MOCKUP'), elsewhere: 'Ảnh này đang có ở 3 listing khác' }] })));
   expect(await screen.findByText('Gần giống thiết kế đã bị gỡ ngày 20/12/2026')).toBeDefined();
   expect(screen.getByRole('link', { name: 'app.takedown.open' }).getAttribute('href')).toBe('/listings/other');
+  expect((screen.getByRole('checkbox', { name: /Ảnh này đang có ở 3 listing khác$/ }) as HTMLInputElement).checked).toBe(false);
   fireEvent.change(screen.getByLabelText('app.takedown.reason'), { target: { value: 'TRADEMARK' } });
   fireEvent.change(screen.getByLabelText('app.takedown.date'), { target: { value: '2026-12-20' } });
   fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));

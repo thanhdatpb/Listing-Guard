@@ -55,7 +55,7 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string, pe
     if (path === '/listings/jrs/history') return data(fixtures.peekHistory);
     if (path === '/check/keywords/history') return data(fixtures.keywordPast);
     if (path.startsWith('/check/keywords/k/phrase/')) return data(fixtures.keywordDetail);
-    if (path === '/listings/jrs/images') return data(fixtures.listingImages);
+    if (path === '/listings/jrs/images') return data(role === 'lead' ? fixtures.listingImagesTakedown : fixtures.listingImages);
     if (path.endsWith('/file')) return route.fulfill({ body: picture, contentType: 'image/svg+xml' });
     if (path === '/trademark/report' && role === 'trademark-reviewer') return data({ asked: 1, refused: 0 });
     if (path === '/trademark' && role === 'trademark-reviewer') {
@@ -97,6 +97,11 @@ const screens: Screen[] = [
   } },
   { shot: '06-sua-listing-noi-dung', role: 'seller', path: '/app/listings/jrs', ready: heading(/JRS-0412|Áo jersey/) },
   { shot: '07-sua-listing-anh', role: 'seller', path: '/app/listings/jrs/images', ready: page => expect(page.getByRole('img').nth(6)).toBeVisible() },
+  { shot: '07b-sua-listing-anh-bi-go', role: 'lead', path: '/app/listings/jrs/images', ready: async (page, locale) => {
+    const pictures = page.getByRole('group', { name: (await messages(locale))['app.takedown.pictures'] });
+    await expect(pictures.getByRole('checkbox')).toHaveCount(7);
+    await expect(pictures.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  } },
   { shot: '08-trademark', role: 'seller', path: '/app/trademark', ready: async page => {
     await heading('Trademark')(page);
     await expect(page.getByRole('heading', { name: /^SUNVALE ·/ })).toBeVisible();

@@ -15,6 +15,8 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.perf.CountingDataSourceConfig;
 import com.thanhdatpb.listingguard.api.perf.QueryCounter;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns;
@@ -39,7 +41,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 
 /**
  * ADR-120, the list of "Kiểm thiết kế" with every part of the check turned on: the counts of each level and of what is not fully checked, the newest two hundred,
- * and the budgets of a request. Every picture is drawn here.
+ * and the budgets of a request, also of the pictures of a listing (ADR-119). Every picture is drawn here.
  */
 @Import(CountingDataSourceConfig.class)
 @TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
@@ -64,6 +66,8 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
     private PictureLooks looks;
     @Autowired
     private TakenDownDesigns takenDown;
+    @Autowired
+    private ListingAssets assets;
     @MockitoBean
     private PictureLooker looker;
 
@@ -191,5 +195,45 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         assertThat(sent.count()).as(sent.describe()).isLessThanOrEqualTo(15);
         System.out.printf("Design checks, every part on: list of 200 %d statements and %d bytes, one check at most %d statements, sending one %d%n",
                 counted.count(), body.length, most, sent.count());
+    }
+
+    @Test
+    void thePicturesOfAListingStayWithinTheBudgetOfARequestToo() throws Exception {
+        Listing gone = etsyListing(w, w.owner(), w.alphaShop(), "BT-1", "Plain mug", "A plain mug.", "gift");
+        Listing shown = etsyListing(w, w.owner(), w.alphaShop(), "BT-2", "Plain mug", "A plain mug.", "gift");
+        String design = upload("Thiết kế 1", Color.BLUE);
+        assets.add(actorOf(w.owner()), gone.id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(Color.RED));
+        assets.add(actorOf(w.owner()), gone.id(), ListingAssets.Kind.MOCKUP, ImageTextFixtures.picture(Color.GREEN));
+        for (Color color : List.of(Color.RED, Color.BLUE, Color.GREEN)) {
+            assets.add(actorOf(w.owner()), shown.id(), ListingAssets.Kind.MOCKUP, ImageTextFixtures.picture(color));
+        }
+        // one picture is of a listing that was taken down, one of a design: the way to each is looked up
+        for (String subject : List.of("/app-api/listings/" + gone.id(), LIST + "/" + design)) {
+            assertThat(data(w.lead(), post(subject + "/takedowns").contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"OTHER\",\"date\":\"2026-12-01\"}"))
+                    .path("outcome").asText()).isEqualTo("DONE");
+        }
+        // the model saw a guitar on every picture, and somebody answered about the third one
+        when(looker.look(any())).thenReturn(new LookReading(LookReading.Status.DONE, "fake@1", List.of(new LookReading.Found("guitar", 0.6, 0, 0, 60, 40))));
+        for (int i = 0; i < 1000 && (looks.lookNext() || takenDown.hashNext()); i++) {
+            // one picture a turn
+        }
+        audit();
+        String third = assets.list(actorOf(w.owner()), shown.id()).get(2).id().toString();
+        assertThat(data(w.lead(), post("/app-api/listings/" + shown.id() + "/images/" + third + "/objects/guitar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"answers\":{\"logo\":false,\"brand_word\":false,\"distinct_shape\":false}}")).path("outcome").asText()).isEqualTo("DONE");
+        assertThat(data(w.lead(), post("/app-api/listings/" + shown.id() + "/takedowns").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"OTHER\",\"date\":\"2026-12-02\",\"pictures\":[\"" + third + "\"]}")).path("outcome").asText()).isEqualTo("DONE");
+
+        for (ConsoleAccount who : List.of(w.lead(), w.owner())) {
+            var counted = QueryCounter.count(() -> call(who, get("/app-api/listings/" + shown.id() + "/images")));
+            JsonNode page = json.readTree(counted.result().getContentAsString(StandardCharsets.UTF_8)).path("data");
+            assertThat(page.path("items").get(0).path("takenDown").path("href").asText()).isEqualTo("/listings/" + gone.id());
+            assertThat(page.path("items").get(1).path("takenDown").path("href").asText()).isEqualTo("/design-check/" + design);
+            assertThat(page.path("items").get(2).path("elsewhere").asText()).isEqualTo("Ảnh này đang có ở 1 listing khác");
+            assertThat(page.path("items").get(2).path("objects").path("objects").get(0).path("answeredBy").asText()).isEqualTo(w.lead().getEmail());
+            assertThat(page.path("takedowns").path("entries").get(0).path("recorded").asText()).contains(w.lead().getEmail());
+            System.out.printf("Pictures of a listing, every part on: %d statements%n", counted.count());
+            assertThat(counted.count()).as(counted.describe()).isLessThanOrEqualTo(15);
+        }
     }
 }

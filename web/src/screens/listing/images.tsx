@@ -206,7 +206,7 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
       <button type="submit" className="primary" data-primary="true" disabled={upload.isPending}>{t('app.images.upload.submit')}</button>
     </form>}
     {page.takedowns && (page.takedowns.canRecord || page.takedowns.entries.length > 0) && <TakedownsBlock t={t} takedowns={page.takedowns} busy={takedowns.isPending}
-      pictures={page.items.map(item => ({ id: item.id, label: item.kindLabel, design: item.kind === 'DESIGN' }))}
+      pictures={page.items.map(item => ({ id: item.id, label: item.kindLabel, design: item.kind === 'DESIGN', elsewhere: item.elsewhere }))}
       record={report => { setSaid(null); takedowns.mutate({ path: '', body: report }); }}
       undo={entry => { setSaid(null); takedowns.mutate({ path: '/' + encodeURIComponent(entry) + '/undo', body: {} }); }} />}
     </div>

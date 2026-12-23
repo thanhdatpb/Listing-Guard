@@ -130,6 +130,18 @@ export const listingImages = {
   items: Array.from({ length: 7 }, (_, index) => ({ id: 'img' + (index + 1), kind: 'MOCKUP', kindLabel: 'Mockup', mime: 'image/png', width: 2000, height: 2000, kilobytes: 420 })),
 };
 
+// the same pictures for a lead who may say that they were taken down (ADR-119): none is a design, two are also in other listings
+export const listingImagesTakedown = {
+  ...listingImages,
+  items: listingImages.items.map((image, index) => ({ ...image, elsewhere: index < 2 ? `Ảnh này đang có ở ${index === 0 ? 1204 : 2} listing khác` : null })),
+  takedowns: {
+    canRecord: true, marketplace: 'AMAZON', today: '2026-12-04', noteMax: 300,
+    reasons: [coded('TRADEMARK', 'Nhãn hiệu'), coded('COPYRIGHT', 'Bản quyền'), coded('LIKENESS', 'Hình ảnh hoặc tên của người thật'), coded('OTHER', 'Lý do khác')],
+    entries: [{ id: 'gone', facts: 'Amazon · 01/12/2026 · Nhãn hiệu', note: null, compared: 'Hình mới được so với 1 hình của lần gỡ này',
+      recorded: 'Ghi lúc 02/12/2026 09:15, bởi huy@example.test', undone: null }],
+  },
+};
+
 const markRow = (sku: string, place: string, hint: string, live = true) => ({
   alertId: sku + place, listingId: sku, sku, title: '', place, image: false, status: coded(live ? 'LIVE' : 'DRAFT', live ? 'Đang bán' : 'Đang soạn'), live, hint,
   owner: null, ownerId: null, rootId: sku, href: '/app/listings/jrs', asked: false, canReport: true, closedNote: null,

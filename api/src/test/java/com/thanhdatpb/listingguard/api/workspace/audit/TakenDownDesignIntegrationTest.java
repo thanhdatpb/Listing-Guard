@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccount;
+import com.thanhdatpb.listingguard.api.console.ConsoleLocaleResolver;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.perf.CountingDataSourceConfig;
 import com.thanhdatpb.listingguard.api.perf.QueryCounter;
@@ -19,6 +20,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns;
+import jakarta.servlet.http.Cookie;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -29,6 +31,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -117,7 +120,8 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
 
     private MockHttpServletResponse call(ConsoleAccount who, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
         org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
-        return mvc.perform(request.param("lang", "vi").with(signedIn(userOf(who))).with(csrf().asHeader())).andReturn().getResponse();
+        return mvc.perform(request.param("lang", "vi").cookie(new Cookie(ConsoleLocaleResolver.COOKIE, "vi")).with(signedIn(userOf(who))).with(csrf().asHeader()))
+                .andReturn().getResponse();
     }
 
     private JsonNode data(ConsoleAccount who, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
@@ -153,6 +157,31 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
             assets.add(actorOf(w.owner()), listing.id(), ListingAssets.Kind.DESIGN, picture);
         }
         return listing;
+    }
+
+    private String add(World w, Listing listing, ListingAssets.Kind kind, byte[] picture) {
+        return assets.add(actorOf(w.owner()), listing.id(), kind, picture).id().toString();
+    }
+
+    /** What is said beside each picture of the form, null where nothing is. */
+    private List<String> elsewhere(ConsoleAccount who, Listing listing) throws Exception {
+        List<String> said = new ArrayList<>();
+        for (JsonNode item : images(who, listing).path("items")) {
+            assertThat(item.has("elsewhere")).isTrue();
+            said.add(item.path("elsewhere").textValue());
+        }
+        return said;
+    }
+
+    private String record(World w, Listing listing, String day, String... pictures) throws Exception {
+        String more = pictures.length == 0 ? "" : ",\"pictures\":[\"" + String.join("\",\"", pictures) + "\"]";
+        return data(w.lead(), takedown(of(listing), day, more)).path("outcome").asText();
+    }
+
+    /** The pictures the takedowns of a listing kept. */
+    private List<String> kept(Listing listing) {
+        return jdbc.queryForList("SELECT p.picture_id::text FROM workspace_takedown_picture p JOIN workspace_takedown t ON t.id = p.takedown_id WHERE t.listing_id = ?",
+                String.class, listing.id());
     }
 
     private String upload(ConsoleAccount who, World w, byte[] picture) throws Exception {
@@ -360,6 +389,104 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
         // the line of one listing is not taken back through another
         assertThat(data(w.lead(), post("/app-api/design-checks/" + mine + "/takedowns/" + entry + "/undo")).path("outcome").asText()).isEqualTo("REJECTED");
         assertThat(images(w.owner(), listing).path("takedowns").path("entries").get(0).path("undone").isNull()).isTrue();
+    }
+
+    @Test
+    void aSizeChartOfThreeListingsIsTakenDownOnlyWhenItIsChosen() throws Exception {
+        serve("takedown", "quorra vale");
+        World w = world();
+        byte[] picture = design(71, 1);
+        Listing gone = listing(w, w.alphaShop(), "TD-1", null);
+        String chart = add(w, gone, ListingAssets.Kind.MOCKUP, picture);
+        String own = add(w, gone, ListingAssets.Kind.MOCKUP, design(72, 1));
+        Listing second = listing(w, w.alphaShop(), "TD-2", design(73, 1));
+        add(w, second, ListingAssets.Kind.MOCKUP, picture);
+        Listing third = listing(w, w.betaShop(), "TD-3", null);
+        add(w, third, ListingAssets.Kind.MOCKUP, picture);
+        hash();
+        audit();
+        assertThat(elsewhere(w.lead(), gone)).as("the third is in a project the lead does not see: it counts and is not named")
+                .containsExactly("Ảnh này đang có ở 2 listing khác", null);
+        assertThat(elsewhere(w.seller(), gone)).as("who may not record has no form to read it in").containsExactly(null, null);
+
+        for (String nothing : List.of("", ",\"pictures\":null", ",\"pictures\":[]")) {
+            JsonNode answer = data(w.lead(), takedown(of(gone), DAY, nothing));
+            assertThat(answer.path("outcome").asText()).as(nothing).isEqualTo("REJECTED");
+            assertThat(answer.path("notice").asText()).isEqualTo("Hãy chọn ít nhất một hình của listing này.");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_takedown WHERE client_id = ?", Integer.class, w.client())).isZero();
+        audit();
+        for (Listing listing : List.of(gone, second, third)) {
+            assertThat(verdict(w, listing).blocks()).as(listing.sku()).isEmpty();
+        }
+
+        assertThat(record(w, gone, DAY, own)).isEqualTo("DONE");
+        assertThat(kept(gone)).containsExactly(own);
+        audit();
+        assertThat(verdict(w, gone).blocks()).containsExactly(ListingStatusService.Block.ERROR);
+        for (Listing listing : List.of(second, third)) {
+            assertThat(alike(listing)).as(listing.sku()).isEmpty();
+            assertThat(verdict(w, listing).blocks()).as(listing.sku()).isEmpty();
+        }
+
+        // it is the shared picture that was taken down: whoever says so has read the number
+        assertThat(record(w, gone, "2026-12-02", chart)).isEqualTo("DONE");
+        audit();
+        for (Listing listing : List.of(gone, second, third)) {
+            assertThat(verdict(w, listing).blocks()).as(listing.sku()).containsExactly(ListingStatusService.Block.ERROR);
+        }
+    }
+
+    @Test
+    void withoutAChoiceOnlyTheDesignsOfAListingAreTaken() throws Exception {
+        World w = world();
+        Listing designs = listing(w, w.alphaShop(), "TD-1", null);
+        String front = add(w, designs, ListingAssets.Kind.DESIGN, design(81, 1));
+        add(w, designs, ListingAssets.Kind.MOCKUP, design(82, 1));
+        String back = add(w, designs, ListingAssets.Kind.DESIGN, design(83, 1));
+        assertThat(record(w, designs, DAY)).isEqualTo("DONE");
+        assertThat(kept(designs)).containsExactlyInAnyOrder(front, back);
+
+        Listing oneDesign = listing(w, w.alphaShop(), "TD-2", null);
+        String only = add(w, oneDesign, ListingAssets.Kind.DESIGN, design(84, 1));
+        assertThat(record(w, oneDesign, DAY)).isEqualTo("DONE");
+        assertThat(kept(oneDesign)).containsExactly(only);
+
+        Listing oneMockup = listing(w, w.alphaShop(), "TD-3", null);
+        String mockup = add(w, oneMockup, ListingAssets.Kind.MOCKUP, design(85, 1));
+        assertThat(record(w, oneMockup, DAY)).as("the only picture is not taken by itself either").isEqualTo("REJECTED");
+        assertThat(images(w.lead(), oneMockup).path("takedowns").path("entries")).isEmpty();
+        assertThat(record(w, oneMockup, DAY, mockup)).isEqualTo("DONE");
+        assertThat(kept(oneMockup)).containsExactly(mockup);
+
+        Listing none = listing(w, w.alphaShop(), "TD-4", null);
+        assertThat(record(w, none, DAY)).as("a listing that keeps no picture has none to choose").isEqualTo("DONE");
+        assertThat(kept(none)).isEmpty();
+    }
+
+    @Test
+    void theNumberBesideAPictureIsOfListingsThatAreThereAndNeverOfAnotherClient() throws Exception {
+        World w = world();
+        byte[] picture = design(91, 1);
+        Listing here = listing(w, w.alphaShop(), "TD-1", null);
+        add(w, here, ListingAssets.Kind.MOCKUP, picture);
+        // the same file as a design and as a mock-up is one listing
+        Listing twice = listing(w, w.alphaShop(), "TD-2", picture);
+        add(w, twice, ListingAssets.Kind.MOCKUP, picture);
+        Listing third = listing(w, w.betaShop(), "TD-3", null);
+        String removed = add(w, third, ListingAssets.Kind.MOCKUP, picture);
+        World other = world();
+        Listing far = listing(other, other.alphaShop(), "TD-1", null);
+        add(other, far, ListingAssets.Kind.MOCKUP, picture);
+
+        assertThat(elsewhere(w.owner(), here)).containsExactly("Ảnh này đang có ở 2 listing khác");
+        assertThat(elsewhere(w.owner(), twice)).containsExactly("Ảnh này đang có ở 2 listing khác", "Ảnh này đang có ở 2 listing khác");
+        assertThat(elsewhere(other.owner(), far)).as("three listings of another client have it").containsExactly((String) null);
+
+        assets.remove(actorOf(w.owner()), third.id(), UUID.fromString(removed));
+        assertThat(elsewhere(w.owner(), here)).containsExactly("Ảnh này đang có ở 1 listing khác");
+        jdbc.update("UPDATE workspace_listing SET deleted_at = now() WHERE id = ?", twice.id());
+        assertThat(elsewhere(w.owner(), here)).as("nothing is said of none").containsExactly((String) null);
     }
 
     @Test
