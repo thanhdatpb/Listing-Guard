@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -44,10 +45,11 @@ public class DesignSteps {
         this.clock = clock;
     }
 
+    /** The database keeps microseconds and rounds up: the time is cut first, so that a step is never stored later than it was and an e-mail does not skip it. */
     void add(Check check, Kind kind, UUID actorId, UUID sellerId, UUID listingId, String subject, String note) {
         jdbc.update("INSERT INTO workspace_design_step (client_id, design_id, check_id, kind, actor_id, seller_id, listing_id, subject, note, created_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", check.clientId(), check.version().designId(), check.id(), kind.name(), actorId, sellerId, listingId,
-                subject, note, Timestamp.from(clock.instant()));
+                subject, note, Timestamp.from(clock.instant().truncatedTo(ChronoUnit.MICROS)));
     }
 
     /** Everything that happened to a design, in all its versions, the oldest first. One statement. */
