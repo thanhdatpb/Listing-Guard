@@ -96,10 +96,10 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Rule(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
     }
 
-    /** What the person may do on this page; {@code images} says the pictures of listings are kept, so the way to them is shown, and {@code delete} that the person may delete this listing (one that stands alone). */
+    /** What the person may do on this page; {@code images} says the pictures of listings are kept, so the way to them is shown, {@code delete} that the person may delete this listing (one that stands alone), and {@code preview} that the tab "Xem trước" is on (ADR-121). */
     @Schema(name = "ListingPageCan")
     public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check, boolean customize, boolean add,
-                      boolean stop, boolean images, boolean delete) {
+                      boolean stop, boolean images, boolean delete, boolean preview) {
     }
 
     /** Where the buttons lead: the list the person came from, and the pages that are not built yet. */

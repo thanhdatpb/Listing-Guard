@@ -187,7 +187,8 @@ public class ListingPageScreen {
                 page.anyEditable() && checker.getIfAvailable() != null && page.auditOn(), adding != null && !family.orphan(),
                 adding != null && adding.mayAdd(actor, family),
                 adding != null && !family.orphan() && !family.children().isEmpty() && access.canEdit(actor, family.accountId(), parent.ownerAccountId()),
-                assets.getIfAvailable() != null, found.single() && access.canChangeOwner(actor, found.account().id()));
+                assets.getIfAvailable() != null, found.single() && access.canChangeOwner(actor, found.account().id()),
+                environment.getProperty(ListingPreviewScreen.FLAG, Boolean.class, false));
         Links links = new Links(AppWebRoutes.LISTINGS.path(), exportAddress(), changesAddress());
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,

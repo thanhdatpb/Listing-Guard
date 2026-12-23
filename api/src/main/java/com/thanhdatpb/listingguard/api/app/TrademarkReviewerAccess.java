@@ -23,7 +23,7 @@ public class TrademarkReviewerAccess implements WebMvcConfigurer {
             "/app-api/me", "/app-api/nav", "/app-api/messages", "/app-api/search",
             "/app-api/listings", "/app-api/listings/export", "/app-api/listings/{id}", "/app-api/listings/{id}/history", "/app-api/listings/{id}/design",
             "/app-api/listings/{id}/images", "/app-api/listings/{id}/images/{assetId}/file", "/app-api/listings/{id}/findings/{rowId}",
-            "/app-api/trademark", "/app-api/trademark/export", "/app-api/review", "/app-api/review/{id}",
+            "/app-api/listings/{id}/preview", "/app-api/trademark", "/app-api/trademark/export", "/app-api/review", "/app-api/review/{id}",
             "/app-api/review/{id}/panel", "/app-api/settings/audit");
     private static final Set<String> WRITE = Set.of(
             "/app-api/trademark/report", "/app-api/review/{id}/changes", "/app-api/review/{id}/comments",

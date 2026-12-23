@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.api.MeScreen;
 import com.thanhdatpb.listingguard.api.app.api.MeView;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexScreen;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPreviewScreen;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkScreen;
 import com.thanhdatpb.listingguard.api.app.nav.AppNav;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
@@ -77,12 +78,14 @@ public class AppWebNav {
     private final ScreenAccess screens;
     private final WorkspaceAccess access;
     private final ObjectProvider<TrademarkScreen> trademarks;
+    private final ObjectProvider<ListingPreviewScreen> previews;
 
     public AppWebNav(MeScreen me, Environment environment, MessageSource messages, ObjectProvider<QueueService> queue,
                      ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients,
                      ObjectProvider<ListingIndexScreen> listings, ScreenAccess screens, WorkspaceAccess access,
-                     ObjectProvider<TrademarkScreen> trademarks) {
+                     ObjectProvider<TrademarkScreen> trademarks, ObjectProvider<ListingPreviewScreen> previews) {
         this.trademarks = trademarks;
+        this.previews = previews;
         this.me = me;
         this.clients = clients;
         this.environment = environment;
@@ -114,7 +117,7 @@ public class AppWebNav {
                 .filter(Objects::nonNull).map(role -> messages.getMessage("app.web.role." + role.code().toLowerCase(Locale.ROOT), null, viewer.locale()))
                 .findFirst().orElseGet(() -> roleLabel(viewer, view));
         Map<String, Boolean> flags = new java.util.HashMap<>();
-        flags.put("PREVIEW_STUDIO", false);
+        flags.put("PREVIEW_STUDIO", previews.getIfAvailable() != null);
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
         // ADR-111: the shell of a person who only checks designs has no search and no project picker, which would lead to nothing of theirs
         flags.put("DESIGN_ONLY", viewer.designerOnly());

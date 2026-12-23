@@ -71,6 +71,10 @@ listing-guard:
       # ADR-114: two columns of text are kept one after the other, so that a mark printed over several lines of one column stays together. Off by default;
       # on, it applies to pictures read from then on.
       columns: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:false}
+    # ADR-121: the tab "Xem trước" of a listing, the saved listing drawn as the product page of Amazon or Etsy, with the places the last check found. Off by
+    # default; it needs the listing page and the families. Off: no tab, and its API and its frame (/app/preview-frame) are a 404. It reads only.
+    listing-preview:
+      enabled: ${LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED:false}
     # ADR-111: "Kiểm thiết kế", a design picture checked before any listing exists, and the project role DESIGNER. Off by default; on, it needs the pictures
     # (assets above, with their folder), the projects and the background audit, or the application does not start. Off: no menu entry and /app-api/design-checks is a 404.
     design-check:

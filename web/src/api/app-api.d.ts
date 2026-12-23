@@ -2228,6 +2228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/images/{assetId}/file": {
         parameters: {
             query?: never;
@@ -5293,6 +5309,7 @@ export interface components {
             stop: boolean;
             images: boolean;
             delete: boolean;
+            preview: boolean;
         };
         ListingPageColumn: {
             key: string;
@@ -5366,6 +5383,121 @@ export interface components {
             rows: number;
             field: string;
             template: boolean;
+        };
+        AppResponseListingPreview: {
+            data: components["schemas"]["ListingPreview"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingPreview: {
+            id: string;
+            marketplace: string;
+            layout: string | null;
+            layouts: components["schemas"]["Coded"][];
+            row: string;
+            rows: components["schemas"]["ListingPreviewRow"][];
+            product: components["schemas"]["ListingPreviewProduct"];
+            pictures: components["schemas"]["ListingPreviewPicture"][];
+            pictureNote: string | null;
+            variants: components["schemas"]["ListingPreviewVariantGroup"][];
+            check: components["schemas"]["ListingPreviewCheck"];
+            issues: components["schemas"]["ListingPreviewIssue"][];
+            marks: components["schemas"]["ListingPreviewMark"][];
+            missing: components["schemas"]["ListingPreviewMissing"][];
+            labels: components["schemas"]["ListingPreviewLabels"];
+        };
+        ListingPreviewAttribute: {
+            name: string;
+            value: string;
+        };
+        ListingPreviewCheck: {
+            state: string;
+            level: components["schemas"]["ListingPageRisk"];
+            line: string;
+        };
+        ListingPreviewIssue: {
+            /** Format: int32 */
+            number: number;
+            zone: string;
+            level: string;
+            levelLabel: string;
+            field: string;
+            message: string;
+            suggestion: string | null;
+            marked: boolean;
+            tab: string;
+        };
+        ListingPreviewLabels: {
+            missing: string;
+            noPicture: string;
+            noVideo: string;
+            noAplus: string;
+            picture: string;
+            morePictures: string;
+            zoom: string;
+            tapZoom: string;
+            hiddenFields: string;
+            searchTerms: string;
+            productType: string;
+            category: string;
+            quantity: string;
+            details: string;
+        };
+        ListingPreviewMark: {
+            /** Format: int32 */
+            issue: number;
+            field: string;
+            /** Format: int32 */
+            index: number;
+            /** Format: int32 */
+            start: number;
+            /** Format: int32 */
+            end: number;
+            level: string;
+        };
+        ListingPreviewMissing: {
+            field: string;
+            label: string;
+        };
+        ListingPreviewPicture: {
+            id: string;
+            url: string;
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+        };
+        ListingPreviewProduct: {
+            seller: string;
+            marketplaceId: string | null;
+            title: string | null;
+            brand: string | null;
+            price: string | null;
+            quantity: string | null;
+            bullets: string[];
+            description: string | null;
+            tags: string[];
+            materials: string[];
+            whoMade: string | null;
+            whenMade: string | null;
+            place: string[];
+            productType: string | null;
+            searchTerms: string | null;
+            attributes: components["schemas"]["ListingPreviewAttribute"][];
+        };
+        ListingPreviewRow: {
+            id: string;
+            sku: string;
+            parent: boolean;
+            name: string;
+        };
+        ListingPreviewVariant: {
+            name: string;
+            selected: boolean;
+        };
+        ListingPreviewVariantGroup: {
+            code: string;
+            name: string;
+            items: components["schemas"]["ListingPreviewVariant"][];
         };
         AppResponseListingImages: {
             data: components["schemas"]["ListingImages"];
@@ -10314,6 +10446,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingPage"];
+                };
+            };
+        };
+    };
+    listingPreview: {
+        parameters: {
+            query?: {
+                row?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingPreview"];
                 };
             };
         };
