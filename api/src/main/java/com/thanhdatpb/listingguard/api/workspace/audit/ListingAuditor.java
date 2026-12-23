@@ -33,6 +33,7 @@ import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateRequirementService;
+import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts.Context;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
@@ -170,6 +171,8 @@ public class ListingAuditor {
     private final CloneLeftoverFinder cloneLeftovers;
     private final org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles;
     private final org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements;
+    /** Empty while the designs that were taken down are off (ADR-119). */
+    private final org.springframework.beans.factory.ObjectProvider<TakenDownDesigns> takenDown;
 
     public ListingAuditor(CheckService checks, TrademarkCheckService trademarks, AuditStore store, ReauditBaselines baselines,
                           StrictTrademarkVerification verification,
@@ -177,8 +180,10 @@ public class ListingAuditor {
                           ListingComparison comparison, CloneLeftoverPack clonePack,
                           org.springframework.beans.factory.ObjectProvider<RuleProfiles> profiles,
                           org.springframework.beans.factory.ObjectProvider<TemplateRequirementService> templateRequirements,
+                          org.springframework.beans.factory.ObjectProvider<TakenDownDesigns> takenDown,
                           @Value("${listing-guard.workspace.assets.enabled:false}") boolean picturesKept) {
         this.picturesKept = picturesKept;
+        this.takenDown = takenDown;
         this.verification = verification;
         this.templateRequirements = templateRequirements;
         this.profiles = profiles;
@@ -255,6 +260,11 @@ public class ListingAuditor {
                 : env.analysisVersion;
         Optional<StoredAudit> prior = store.audit(env.clientId, listing.id());
         AuditStore.Pictures pictures = store.pictures(env.clientId, listing.id());
+        List<TakenDownDesigns.Compared> alike = alike(env, listing);
+        if (!alike.isEmpty()) {
+            // only a listing with such a picture has another analysis version, so it is audited again when one comes, changes or goes
+            analysisVersion = AuditHasher.analysis(List.of("analysis1+takedown", analysisVersion, signature(alike)));
+        }
         // an audit stored before V60 has no trademark reason: it is made again once, so the gate knows why its trademark part did not run
         if (prior.isPresent() && prior.get().inputHash().equals(inputHash) && prior.get().analysisVersion().equals(analysisVersion)
                 && prior.get().trademarkReason() != null && Objects.equals(prior.get().readingsHash(), pictures.readingsHash())
@@ -278,6 +288,7 @@ public class ListingAuditor {
             ruleFindings(env, request, result, texts, found);
             alignment.ifPresent(a -> cloneFindings(env, a, listing, texts, found));
             templateFindings(env, listing, found);
+            takenDownFindings(alike, found);
         } catch (QuotaExceededException e) {
             return new Result(Outcome.QUOTA, null);
         } catch (PlanNotAllowedException e) {
@@ -437,6 +448,7 @@ public class ListingAuditor {
             comparison.aligned(env.clientId, listing, env.template).ifPresent(a -> cloneFindings(env, a, listing, texts, found));
         }
         templateFindings(env, listing, found);
+        takenDownFindings(alike(env, listing), found);
         boolean trademarkRan = false;
         TrademarkReason reason = unavailableReason(env);
         if (trademarks.available(env.clientId, env.context.projectId())) {
@@ -634,6 +646,43 @@ public class ListingAuditor {
         }
         String said = sentence.replace("ở description", "ở chữ trên ảnh");
         return said.startsWith("description ") ? "Chữ trên ảnh " + said.substring("description ".length()) : said;
+    }
+
+    // ------------------------------------------------------------------ the pictures a marketplace took down (ADR-119)
+
+    /** The pack of the findings about a picture that is, or looks like, one that was taken down. */
+    public static final String TAKEDOWN_PACK = "taken-down-designs";
+    public static final String TAKEN_DOWN_SAME = "taken_down_same";
+    public static final String TAKEN_DOWN_NEAR = "taken_down_near";
+    /** The field of such a finding: the picture itself, which the finding names ({@code assetId}). */
+    public static final String PICTURE_FIELD = "picture";
+    private static final java.time.format.DateTimeFormatter TAKEN_DOWN_DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final java.util.regex.Pattern DAY = java.util.regex.Pattern.compile("[0-9]{2}/[0-9]{2}/[0-9]{4}");
+
+    /** The pictures of the listing that are, or look like, one of the same client that was taken down. */
+    private List<TakenDownDesigns.Compared> alike(Env env, Listing listing) {
+        TakenDownDesigns designs = takenDown.getIfAvailable();
+        return designs == null ? List.of() : designs.ofListing(env.clientId, listing.id()).stream().filter(TakenDownDesigns.Compared::alike).toList();
+    }
+
+    private static String signature(List<TakenDownDesigns.Compared> alike) {
+        return String.join(",", alike.stream().map(one -> one.pictureId() + " " + one.state() + " " + one.takenDownOn()).toList());
+    }
+
+    /** The same picture is to be fixed first, and blocks "ready to export" like any finding of that level; one that looks like it is only shown. */
+    private static void takenDownFindings(List<TakenDownDesigns.Compared> alike, List<NewFinding> found) {
+        for (TakenDownDesigns.Compared one : alike) {
+            boolean same = one.state() == TakenDownDesigns.State.SAME;
+            found.add(new NewFinding(TAKEDOWN_PACK, same ? TAKEN_DOWN_SAME : TAKEN_DOWN_NEAR, same ? Level.ERROR : Level.WARNING, Source.RULE, PICTURE_FIELD, null,
+                    null, null, null, null, null, null, (same ? "Giống thiết kế đã bị gỡ ngày " : "Gần giống thiết kế đã bị gỡ ngày ")
+                    + TAKEN_DOWN_DAY.format(one.takenDownOn()), null, false, one.pictureId()));
+        }
+    }
+
+    /** The day in the stored sentence of such a finding, for a screen that says it in another language. */
+    public static Optional<java.time.LocalDate> takenDownDay(String message) {
+        java.util.regex.Matcher day = DAY.matcher(message == null ? "" : message);
+        return day.find() ? Optional.of(java.time.LocalDate.parse(day.group(), TAKEN_DOWN_DAY)) : Optional.empty();
     }
 
     // ------------------------------------------------------------------ a design before any listing (ADR-111)

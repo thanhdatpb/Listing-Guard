@@ -356,6 +356,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/takedowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordListingTakedown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/listings/{id}/takedowns/{takedownId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoListingTakedown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/stop": {
         parameters: {
             query?: never;
@@ -1118,6 +1150,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["checkDesignFindingAtUspto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/takedowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordDesignTakedown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/design-checks/{id}/takedowns/{takedownId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoDesignTakedown"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3177,6 +3241,21 @@ export interface components {
             round: string;
             fingerprint: string;
         };
+        TakedownReport: {
+            reason: string;
+            date: string;
+            marketplace: string | null;
+            note: string | null;
+            pictures: string[] | null;
+        };
+        AppResponseListingImageAnswer: {
+            data: components["schemas"]["ListingImageAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingImageAnswer: {
+            outcome: string;
+            notice: string;
+        };
         ListingStopChange: {
             children: string[];
             to: string;
@@ -3276,14 +3355,6 @@ export interface components {
             itemId: string;
             storeName: string;
             liveStatus: string;
-        };
-        AppResponseListingImageAnswer: {
-            data: components["schemas"]["ListingImageAnswer"];
-            meta: components["schemas"]["Meta"];
-        };
-        ListingImageAnswer: {
-            outcome: string;
-            notice: string;
         };
         PictureObjectAnswers: {
             answers: {
@@ -5315,6 +5386,7 @@ export interface components {
             aiFinding: components["schemas"]["ListingImageAiFinding"];
             text: components["schemas"]["ListingImageText"];
             objects: components["schemas"]["PictureObjects"];
+            takenDown: components["schemas"]["TakenDownMatch"];
         };
         ListingImageAiFinding: {
             reason: string;
@@ -5355,6 +5427,7 @@ export interface components {
             aiDeclaration: boolean;
             pending: boolean;
             items: components["schemas"]["ListingImage"][];
+            takedowns: components["schemas"]["Takedowns"];
         };
         PictureObject: {
             code: string;
@@ -5384,6 +5457,33 @@ export interface components {
             pending: boolean;
             canLookAgain: boolean;
             objects: components["schemas"]["PictureObject"][];
+        };
+        TakedownEntry: {
+            id: string;
+            facts: string;
+            note: string | null;
+            compared: string;
+            recorded: string;
+            undone: string | null;
+        };
+        TakedownReason: {
+            code: string;
+            label: string;
+        };
+        Takedowns: {
+            canRecord: boolean;
+            marketplace: string;
+            today: string;
+            /** Format: int32 */
+            noteMax: number;
+            reasons: components["schemas"]["TakedownReason"][];
+            entries: components["schemas"]["TakedownEntry"][];
+        };
+        TakenDownMatch: {
+            level: string;
+            levelLabel: string;
+            message: string;
+            href: string | null;
         };
         AppResponseListingHistory: {
             data: components["schemas"]["ListingHistory"];
@@ -5871,6 +5971,12 @@ export interface components {
             data: components["schemas"]["DesignCheckList"];
             meta: components["schemas"]["Meta"];
         };
+        DesignCheckFilter: {
+            code: string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+        };
         DesignCheckList: {
             projects: components["schemas"]["DesignCheckProject"][];
             canUpload: boolean;
@@ -5882,9 +5988,15 @@ export interface components {
             nameMax: number;
             /** Format: int32 */
             textMax: number;
+            /** Format: int32 */
+            batchMax: number;
             readingOn: boolean;
             pending: boolean;
             objectsOn: boolean;
+            /** Format: int32 */
+            newest: number;
+            cut: boolean;
+            filters: components["schemas"]["DesignCheckFilter"][];
             items: components["schemas"]["DesignCheckRow"][];
         };
         DesignCheckProject: {
@@ -5900,6 +6012,7 @@ export interface components {
             marketplace: string;
             level: string;
             levelLabel: string;
+            unfinished: boolean;
             readFull: boolean;
             readLabel: string;
             createdAt: string;
@@ -5957,6 +6070,8 @@ export interface components {
             canReadAgain: boolean;
             canAttach: boolean;
             objects: components["schemas"]["PictureObjects"];
+            takedowns: components["schemas"]["Takedowns"];
+            takenDown: components["schemas"]["TakenDownMatch"];
         };
         AppResponseDesignCheckCandidates: {
             data: components["schemas"]["DesignCheckCandidates"];
@@ -7070,6 +7185,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseReviewSaid"];
+                };
+            };
+        };
+    };
+    recordListingTakedown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakedownReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
+                };
+            };
+        };
+    };
+    undoListingTakedown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                takedownId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingImageAnswer"];
                 };
             };
         };
@@ -8442,6 +8606,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseUsptoCheckAnswer"];
+                };
+            };
+        };
+    };
+    recordDesignTakedown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakedownReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    undoDesignTakedown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                takedownId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
                 };
             };
         };

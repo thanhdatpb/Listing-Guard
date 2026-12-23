@@ -37,8 +37,10 @@ who is only a designer has no project picker and no search; `/app` opens the des
 
 ## Using it
 
-1. "Kiểm thiết kế" › "Gửi thiết kế": a PNG or JPEG (at most 10 MB and 25 megapixels), a name, the marketplace and, optionally, the
-   printed text, one printed line per line.
+1. "Kiểm thiết kế" › "Gửi thiết kế": up to twenty PNG or JPEG pictures (each at most 10 MB and 25 megapixels), each with its own name and, optionally,
+   its printed text, one printed line per line; the marketplace is for all of them. They are sent one after another. A design that was refused stays in the
+   form with the reason, and "Gửi lại những thiết kế chưa gửi được" sends only those. The name of a file is shown on the page and never sent
+   ([ADR-120](adr/ADR-120-several-designs-at-once.md)).
 2. The result page shows the picture, the text read from it, the typed text and what was found in the three levels: "Cần sửa
    ngay", "Nên xem" and "Ổn".
    With the [noise reduction](trademark-noise-reduction.md) on, one ordinary English word that is also a registered mark is "Nên xem", with the
@@ -48,7 +50,9 @@ who is only a designer has no project picker and no search; `/app` opens the des
    "Đọc lại" asks the reading job to try again. A check without a served trademark catalog is never "Ổn" either.
 4. Every page says "Chưa kiểm logo, sản phẩm và nhân vật trong hình. Hãy tự xem ảnh.": only text is checked.
 5. "Kiểm lại" checks again with the catalog, watchlists and allowlist served now.
-6. "Gắn vào listing": a lead or an owner finds a listing of the same project by its SKU and attaches the design. The picture and
+6. The list counts the designs of each level and those "Chưa kiểm xong" (some part of the check has not run in full yet), and shows the ones of the chosen
+   level. "Trước" and "Tiếp" on a result go through them. Only the newest two hundred designs are shown and counted.
+7. "Gắn vào listing": a lead or an owner finds a listing of the same project by its SKU and attaches the design. The picture and
    its reading are copied to the listing as a design picture; the listing is then checked on its own.
 
 ## Objects and characters drawn in the picture
@@ -83,6 +87,11 @@ flags per code.
 
 Off by default: the parts of the picture are compared with a gallery of registered logos an operator chose. See [the gallery of logos](logo-gallery.md)
 ([ADR-118](adr/ADR-118-gallery-of-logos.md)).
+
+## Designs that were taken down
+
+Off by default: a lead marks a design "Đã bị gỡ", and a design that is the same or looks like it is reported. See
+[designs that were taken down](taken-down-designs.md) ([ADR-119](adr/ADR-119-designs-that-were-taken-down.md)).
 
 ## USPTO status of a mark
 

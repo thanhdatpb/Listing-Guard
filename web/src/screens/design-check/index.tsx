@@ -1,13 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { request } from '../../api/client';
-import type { DesignCheckAnswer, DesignCheckList, Translate } from '../../api/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import type { DesignCheckList, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
-import { fill, get } from '../shared';
-import type { Envelope } from '../shared';
+import { Tabs } from '../../ui/Tabs';
+import { fill } from '../shared';
+import { keeping, shows, useDesignChecks } from './list';
+import { SendDesigns } from './send';
 import '../files.css';
 import '../listing/listing.css';
 import './design-check.css';
@@ -18,34 +18,20 @@ export function Caveat({ t, objects = false }: { t: Translate; objects?: boolean
 }
 
 /**
- * "Kiểm thiết kế" (ADR-111): a design picture is sent and checked before any listing exists, and the checks the person sees are listed. The server judges the
- * picture by its bytes, applies its limits and says what the person may do; nothing is kept in the browser.
+ * "Kiểm thiết kế" (ADR-111): design pictures are sent and checked before any listing exists, and the checks the person sees are listed, by level and those that
+ * are not fully checked yet. The server judges a picture by its bytes, applies its limits, counts and says what the person may do; the choice of the list is kept
+ * in the address, and nothing in the browser.
  */
 export default function DesignCheckScreen({ t, csrf }: { t: Translate; csrf: string }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [file, setFile] = useState<File | null>(null);
-  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null);
-  const view = useQuery({
-    queryKey: ['design-checks'],
-    queryFn: ({ signal }) => get<DesignCheckList>('/design-checks', signal),
-    refetchOnWindowFocus: false,
-    retry: false,
-    // while a picture waits for the reading job, ask again for about two minutes
-    refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000 : false,
-  });
-  const upload = useMutation({
-    mutationFn: (data: FormData) => request<Envelope<DesignCheckAnswer>>('/design-checks', { method: 'POST', body: data }, csrf).then(body => body.data),
-    onSuccess: async answer => {
-      if (answer.outcome === 'DONE' && answer.id) {
-        await client.invalidateQueries({ queryKey: ['design-checks'] });
-        void navigate('/design-check/' + encodeURIComponent(answer.id));
-        return;
-      }
-      setSaid({ text: answer.notice, error: true });
-    },
-    onError: () => setSaid({ text: t('app.designcheck.failed'), error: true }),
-  });
+  const [params, setParams] = useSearchParams();
+  const here = useRef(true);
+  const view = useDesignChecks(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
 
   const head = <div className="page-head"><h1>{t('app.designcheck.title')}</h1></div>;
   if (view.error && !view.data) {
@@ -55,79 +41,53 @@ export default function DesignCheckScreen({ t, csrf }: { t: Translate; csrf: str
   const list = view.data;
   if (!list) return <div className="files design-check">{head}<Skeleton label={t('app.web.loading')} /></div>;
 
-  const open = list.projects.filter(project => project.enabled);
-  const uploaders = list.items.some(item => item.uploader);
-  const send = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!file || file.size === 0) {
-      setSaid({ text: t('app.designcheck.pick'), error: true });
-      return;
-    }
-    const data = new FormData(event.currentTarget);
-    data.set('file', file);
-    setSaid(null);
-    upload.mutate(data);
+  const wanted = params.get('level') ?? '';
+  const level = list.filters.some(filter => filter.code === wanted) ? wanted : 'ALL';
+  const sent = async (only: string | null) => {
+    await client.invalidateQueries({ queryKey: ['design-checks'] });
+    // one design: its result is what the person waits for, unless they went on to something else meanwhile
+    if (only && here.current) void navigate('/design-check/' + encodeURIComponent(only));
   };
 
   return <div className="files design-check" aria-busy={view.isFetching}>
     {head}
     <p className="files-note">{t('app.designcheck.sub')}</p>
     <Caveat t={t} objects={list.objectsOn} />
-    {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
-
-    {list.canUpload ? <form className="files-card" onSubmit={send} aria-labelledby="design-check-upload">
-      <h2 id="design-check-upload">{t('app.designcheck.upload.heading')}</h2>
-      <div className="files-fields">
-        <label className="files-field">{t('app.designcheck.upload.file')}
-          <input type="file" name="file" accept="image/png,image/jpeg" required onChange={event => setFile(event.target.files?.[0] ?? null)} />
-          <span className="files-note">{fill(t('app.designcheck.upload.limits'), list.maxMegabytes, list.maxMegapixels)}</span>
-        </label>
-        <label className="files-field">{t('app.designcheck.upload.name')}
-          <input type="text" name="name" required maxLength={list.nameMax} autoComplete="off" />
-        </label>
-        {open.length > 1 ? <label className="files-field">{t('app.designcheck.upload.project')}
-          <select name="project" required defaultValue="">
-            <option value="" disabled>—</option>
-            {open.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
-        </label> : <input type="hidden" name="project" value={open[0]?.id ?? ''} />}
-        <label className="files-field">{t('app.designcheck.upload.marketplace')}
-          <select name="marketplace" defaultValue="AMAZON">
-            <option value="AMAZON">Amazon</option>
-            <option value="ETSY">Etsy</option>
-          </select>
-        </label>
-      </div>
-      <label className="files-field">{t('app.designcheck.upload.text')}
-        <textarea name="text" rows={3} maxLength={list.textMax} aria-describedby="design-check-hint" />
-        <span id="design-check-hint" className="files-note">{fill(t('app.designcheck.upload.text_hint'), list.textMax)}</span>
-      </label>
-      <div className="files-actions">
-        <button type="submit" className="primary" data-primary="true" disabled={upload.isPending}>{t('app.designcheck.upload.submit')}</button>
-      </div>
-    </form> : <p className="files-note">{t('app.designcheck.upload.none')}</p>}
+    {list.canUpload ? <SendDesigns t={t} csrf={csrf} list={list} done={only => { void sent(only); }} /> : <p className="files-note">{t('app.designcheck.upload.none')}</p>}
 
     <section className="files-card" aria-labelledby="design-check-list">
       <h2 id="design-check-list">{t('app.designcheck.list.heading')}</h2>
-      {list.items.length === 0 ? <p className="files-note">{t('app.designcheck.list.empty')}</p>
-        : <table className="files-cards">
-          <thead><tr>
-            <th scope="col">{t('app.designcheck.col.name')}</th>
-            <th scope="col">{t('app.designcheck.col.project')}</th>
-            <th scope="col">{t('app.designcheck.col.level')}</th>
-            <th scope="col">{t('app.designcheck.col.read')}</th>
-            <th scope="col">{t('app.designcheck.col.when')}</th>
-            {uploaders && <th scope="col">{t('app.designcheck.col.uploader')}</th>}
-          </tr></thead>
-          <tbody>{list.items.map(item => <tr key={item.id}>
-            <td><Link to={'/design-check/' + encodeURIComponent(item.id)}>{item.name}</Link></td>
-            <td data-label={t('app.designcheck.col.project')}>{item.project}</td>
-            <td data-label={t('app.designcheck.col.level')}><span className="listing-chip" data-risk={item.level}>{item.levelLabel}</span></td>
-            <td data-label={t('app.designcheck.col.read')}><span className={item.readFull ? undefined : 'design-check-unread'}>{item.readLabel}</span></td>
-            <td data-label={t('app.designcheck.col.when')}>{item.createdAt}</td>
-            {uploaders && <td data-label={t('app.designcheck.col.uploader')}>{item.uploader ?? '—'}</td>}
-          </tr>)}</tbody>
-        </table>}
+      {list.items.length === 0 ? <p className="files-note">{t('app.designcheck.list.empty')}</p> : <>
+        {list.cut && <p className="files-note">{fill(t('app.designcheck.list.cut'), list.newest)}</p>}
+        <Tabs label={t('app.designcheck.list.filter')} selected={level} onSelect={code => setParams(code === 'ALL' ? {} : { level: code }, { replace: true })}
+          items={list.filters.map(filter => ({ id: filter.code, label: filter.label, count: filter.count,
+            content: filter.code === level ? <Checks t={t} list={list} level={level} /> : null }))} />
+      </>}
     </section>
   </div>;
+}
+
+function Checks({ t, list, level }: { t: Translate; list: DesignCheckList; level: string }) {
+  const rows = list.items.filter(item => shows(level, item));
+  if (rows.length === 0) return <p className="files-note">{t('app.designcheck.list.none_here')}</p>;
+  const uploaders = list.items.some(item => item.uploader);
+  return <table className="files-cards">
+    <thead><tr>
+      <th scope="col">{t('app.designcheck.col.name')}</th>
+      <th scope="col">{t('app.designcheck.col.project')}</th>
+      <th scope="col">{t('app.designcheck.col.level')}</th>
+      <th scope="col">{t('app.designcheck.col.read')}</th>
+      <th scope="col">{t('app.designcheck.col.when')}</th>
+      {uploaders && <th scope="col">{t('app.designcheck.col.uploader')}</th>}
+    </tr></thead>
+    <tbody>{rows.map(item => <tr key={item.id}>
+      <td><Link to={keeping('/design-check/' + encodeURIComponent(item.id), level)}>{item.name}</Link></td>
+      <td data-label={t('app.designcheck.col.project')}>{item.project}</td>
+      <td data-label={t('app.designcheck.col.level')}><span className="listing-chip" data-risk={item.level}>{item.levelLabel}</span>
+        {item.unfinished && <> <span className="design-check-unread">{t('app.designcheck.filter.unfinished')}</span></>}</td>
+      <td data-label={t('app.designcheck.col.read')}><span className={item.readFull ? undefined : 'design-check-unread'}>{item.readLabel}</span></td>
+      <td data-label={t('app.designcheck.col.when')}>{item.createdAt}</td>
+      {uploaders && <td data-label={t('app.designcheck.col.uploader')}>{item.uploader ?? '—'}</td>}
+    </tr>)}</tbody>
+  </table>;
 }

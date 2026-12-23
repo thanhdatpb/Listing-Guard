@@ -104,3 +104,4 @@ V109__workspace_picture_objects.sql
 V110__workspace_tsdr_request.sql
 V111__tsdr_status_details.sql
 V112__logo_gallery.sql
+V113__workspace_takedown.sql

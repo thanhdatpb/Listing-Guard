@@ -27,11 +27,14 @@ function show(element: ReactElement, path: string, answer: (path: string, init?:
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+const filter = (code: string, label: string, count: number) => ({ code, label, count });
+const row = (id: string, name: string, level: string, unfinished: boolean) => ({ id, name, project: 'Alpha', marketplace: 'ETSY', level, levelLabel: level, unfinished,
+  readFull: !unfinished, readLabel: unfinished ? 'Chưa đọc' : 'Đã đọc', createdAt: '22/12/2026 10:00', uploader: null });
 const list = (extra: object = {}) => ({
   projects: [{ id: 'p1', name: 'Alpha', enabled: true, everyone: false }], canUpload: true, maxMegabytes: 10, maxMegapixels: 25, nameMax: 120, textMax: 2000,
-  readingOn: true, pending: false, objectsOn: false,
-  items: [{ id: 'c1', name: 'Spring mug', project: 'Alpha', marketplace: 'ETSY', level: 'WATCH', levelLabel: 'Nên xem', readFull: false,
-    readLabel: 'Chưa đọc', createdAt: '22/12/2026 10:00', uploader: null }],
+  readingOn: true, pending: false, objectsOn: false, batchMax: 20, newest: 200, cut: false,
+  filters: [filter('ALL', 'Tất cả', 1), filter('FIX', 'Cần sửa ngay', 0), filter('WATCH', 'Nên xem', 1), filter('OK', 'Ổn', 0), filter('UNFINISHED', 'Chưa kiểm xong', 1)],
+  items: [row('c1', 'Spring mug', 'WATCH', true)],
   ...extra,
 });
 
@@ -62,14 +65,139 @@ it('lists the checks, always says what is not checked and sends a design', async
 
   const picture = new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' });
   fireEvent.change(screen.getByLabelText(/app.designcheck.upload.file/), { target: { files: [picture] } });
-  fireEvent.change(screen.getByLabelText('app.designcheck.upload.name'), { target: { value: 'Autumn mug' } });
+  const name = screen.getByLabelText('app.designcheck.upload.name 1') as HTMLInputElement;
+  expect(name.value).toBe('app.designcheck.batch.name');
+  fireEvent.change(name, { target: { value: 'Autumn mug' } });
   fireEvent.submit(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }).closest('form')!);
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/design-check/c2'));
   const sent = fetcher.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST');
   const body = (sent?.[1] as RequestInit).body as FormData;
   expect(body.get('project')).toBe('p1');
   expect(body.get('name')).toBe('Autumn mug');
+  // the name of the file stays on the computer of the person
+  expect((body.get('file') as File).name).toBe('design');
+  expect([...body.values()].some(value => String(value).includes('a.png'))).toBe(false);
   expect(new Headers((sent?.[1] as RequestInit).headers).get('X-XSRF-TOKEN')).toBe('token');
+});
+
+/** The form with these files chosen; every request to send is answered by {@code answer}, which hears the name of the design. */
+async function choosing(files: File[], answer: (name: string) => Response) {
+  const shown = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', (_, init) =>
+    init?.method === 'POST' ? answer(String((init.body as FormData).get('name'))) : json(list()));
+  fireEvent.change(await screen.findByLabelText(/app.designcheck.upload.file/), { target: { files } });
+  const names = () => shown.fetcher.mock.calls.filter(call => (call[1] as RequestInit | undefined)?.method === 'POST')
+    .map(call => ((call[1] as RequestInit).body as FormData).get('name'));
+  const rename = (at: number, value: string) => fireEvent.change(screen.getByLabelText('app.designcheck.upload.name ' + at), { target: { value } });
+  return { ...shown, names, rename };
+}
+const file = (name: string, size = 4) => {
+  const made = new File([new Uint8Array(4)], name, { type: 'image/png' });
+  Object.defineProperty(made, 'size', { value: size });
+  return made;
+};
+
+it('sends several designs one after another, says what each came to and sends only the failed ones again', async () => {
+  let busy = true;
+  const { container, names, rename } = await choosing([file('one.png'), file('two.png'), file('three.png')], name => name === 'Two' && busy
+    ? json({ outcome: 'REJECTED', notice: 'too many pictures', id: null, listingId: null }) : json({ outcome: 'DONE', notice: 'ok', id: 'id-' + name, listingId: null }));
+  rename(1, 'One');
+  rename(2, 'Two');
+  rename(3, 'Three');
+  expect(screen.getByText(/two\.png/)).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }));
+  expect(await screen.findByText('too many pictures')).toBeDefined();
+  const again = await screen.findByRole('button', { name: 'app.designcheck.batch.retry' });
+  expect(names()).toEqual(['One', 'Two', 'Three']);
+  expect(screen.getByRole('link', { name: 'app.designcheck.batch.open: One' }).getAttribute('href')).toBe('/design-check/id-One');
+  expect(screen.queryByRole('link', { name: 'app.designcheck.batch.open: Two' })).toBeNull();
+  // several designs: the person stays here
+  expect(screen.getByTestId('where').textContent).toBe('/design-check');
+
+  busy = false;
+  fireEvent.click(again);
+  expect(await screen.findByText('app.designcheck.batch.finished')).toBeDefined();
+  expect(names()).toEqual(['One', 'Two', 'Three', 'Two']);
+});
+
+it('never has two designs on the way at once', async () => {
+  const waiting: ((response: Response) => void)[] = [];
+  const fetcher = vi.fn((_: string, init?: RequestInit) => init?.method === 'POST' ? new Promise<Response>(resolve => { waiting.push(resolve); }) : Promise.resolve(json(list())));
+  await choosing([file('one.png'), file('two.png')], () => json({}));
+  vi.stubGlobal('fetch', fetcher);
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }));
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  expect(screen.getByText('app.designcheck.batch.progress')).toBeDefined();
+  expect(screen.getByText('app.designcheck.batch.sending')).toBeDefined();
+  expect(screen.getByText('app.designcheck.batch.waiting')).toBeDefined();
+  expect((screen.getByLabelText('app.designcheck.upload.name 2') as HTMLInputElement).disabled).toBe(true);
+  waiting[0]!(json({ outcome: 'DONE', notice: 'ok', id: 'x1', listingId: null }));
+  await waitFor(() => expect(waiting).toHaveLength(2));
+  waiting[1]!(json({ outcome: 'DONE', notice: 'ok', id: 'x2', listingId: null }));
+  expect(await screen.findByText('app.designcheck.batch.finished')).toBeDefined();
+});
+
+it('takes twenty designs at once, leaves the others out and sends no file that is too large', async () => {
+  const { names } = await choosing([file('large.png', 11 * 1024 * 1024), ...Array.from({ length: 21 }, (_, at) => file('f' + at + '.png'))],
+    name => json({ outcome: 'DONE', notice: 'ok', id: name, listingId: null }));
+  expect(screen.getByRole('alert').textContent).toBe('app.designcheck.batch.left_out');
+  expect(screen.getAllByLabelText(/^app\.designcheck\.upload\.name /)).toHaveLength(20);
+  fireEvent.click(screen.getAllByRole('button', { name: /^app\.designcheck\.batch\.remove: / })[19]!);
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }));
+  expect(await screen.findByText('app.designcheck.error.too_large')).toBeDefined();
+  await screen.findByRole('button', { name: 'app.designcheck.batch.retry' });
+  expect(names()).toHaveLength(18);
+});
+
+it('stops when the person may not send any more, and keeps what was not sent', async () => {
+  const { names } = await choosing([file('one.png'), file('two.png')], () => new Response('{}', { status: 403, headers: { 'Content-Type': 'application/json' } }));
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }));
+  expect(await screen.findByText('app.designcheck.failed')).toBeDefined();
+  expect(await screen.findByText('app.designcheck.batch.failed')).toBeDefined();
+  expect(names()).toHaveLength(1);
+  expect(screen.getAllByLabelText(/^app\.designcheck\.upload\.name /)).toHaveLength(2);
+});
+
+const three = () => list({ items: [row('c0', 'First', 'FIX', false), row('c1', 'Spring mug', 'WATCH', true), row('c2', 'Third', 'OK', false), row('c3', 'Fourth', 'FIX', true)],
+  filters: [filter('ALL', 'Tất cả', 4), filter('FIX', 'Cần sửa ngay', 2), filter('WATCH', 'Nên xem', 1), filter('OK', 'Ổn', 1), filter('UNFINISHED', 'Chưa kiểm xong', 2)] });
+const names = () => screen.getAllByRole('row').slice(1).map(one => one.querySelector('a')?.textContent);
+
+it('counts the designs of each level and shows those of one', async () => {
+  const { container } = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(three()));
+  expect((await screen.findByRole('tab', { name: 'Tất cả 4' })).getAttribute('aria-selected')).toBe('true');
+  expect(names()).toEqual(['First', 'Spring mug', 'Third', 'Fourth']);
+  fireEvent.click(screen.getByRole('tab', { name: 'Cần sửa ngay 2' }));
+  expect(names()).toEqual(['First', 'Fourth']);
+  expect(screen.getByRole('link', { name: 'Fourth' }).getAttribute('href')).toBe('/design-check/c3?level=FIX');
+  fireEvent.click(screen.getByRole('tab', { name: 'Chưa kiểm xong 2' }));
+  expect(names()).toEqual(['Spring mug', 'Fourth']);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('says when only the newest designs are counted and when a level holds none', async () => {
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check?level=OK', () => json(list({ cut: true })));
+  expect(await screen.findByText('app.designcheck.list.cut')).toBeDefined();
+  expect(screen.getByRole('tab', { name: 'Ổn 0' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByText('app.designcheck.list.none_here')).toBeDefined();
+});
+
+it('goes from one result to the one before and after it, within what the person chose', async () => {
+  const answer = (path: string) => path.endsWith('/design-checks') ? json(three()) : json(page());
+  const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', answer);
+  const link = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href');
+  expect(await link('app.designcheck.previous: First')).toBe('/design-check/c0');
+  expect(await link('app.designcheck.next: Third')).toBe('/design-check/c2');
+  expect((await axe(container)).violations).toEqual([]);
+  cleanup();
+  // the design is "Nên xem" and stands between two of the chosen level
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1?level=FIX', answer);
+  expect(await link('app.designcheck.previous: First')).toBe('/design-check/c0?level=FIX');
+  expect(await link('app.designcheck.next: Fourth')).toBe('/design-check/c3?level=FIX');
+  expect(await link('app.designcheck.back')).toBe('/design-check?level=FIX');
+  cleanup();
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c0', answer);
+  expect(await link('app.designcheck.next: Spring mug')).toBe('/design-check/c1');
+  expect(screen.queryByRole('link', { name: /^app\.designcheck\.previous/ })).toBeNull();
 });
 
 it('says when no project is open to send to and shows who sent what to whoever sees every check', async () => {
@@ -179,4 +307,19 @@ it('links a logo it may look like to its page and says when no logo is compared'
   expect(screen.getByRole('link', { name: 'app.objects.logo.link' }).getAttribute('href')).toBe('https://tsdr.uspto.gov/#caseNumber=90000001');
   expect(screen.getByText('compared with 2 logos')).toBeDefined();
   expect((await axe(container)).violations).toEqual([]);
+});
+
+it('says that the design is like one that was taken down, and a lead records a takedown', async () => {
+  const takedowns = { canRecord: true, marketplace: 'ETSY', today: '2026-12-22', noteMax: 300, reasons: [{ code: 'COPYRIGHT', label: 'Copyright' }], entries: [] };
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'recorded', id: 'c1', listingId: null })
+      : json(page({ takedowns, takenDown: { level: 'FIX', levelLabel: 'Cần sửa ngay', message: 'Giống thiết kế đã bị gỡ ngày 20/12/2026', href: null } })));
+  expect(await screen.findByText('Giống thiết kế đã bị gỡ ngày 20/12/2026')).toBeDefined();
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.change(screen.getByLabelText('app.takedown.reason'), { target: { value: 'COPYRIGHT' } });
+  fireEvent.change(screen.getByLabelText('app.takedown.date'), { target: { value: '2026-12-20' } });
+  fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
+  expect(await screen.findByText('recorded')).toBeDefined();
+  const sent = fetcher.mock.calls.find(call => String(call[0]).endsWith('/design-checks/c1/takedowns'));
+  expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ reason: 'COPYRIGHT', date: '2026-12-20', marketplace: 'ETSY', note: '', pictures: null });
 });

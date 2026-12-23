@@ -1,0 +1,11 @@
+/* "Đã bị gỡ" (ADR-119). Loaded with the screens that show pictures, not with the shell. */
+.takedown-match { margin: 0; overflow-wrap: anywhere; }
+/* a link inside a sentence is not told by its colour alone */
+.takedown-match a { text-decoration: underline; }
+.takedown-entries { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.takedown-entries li { display: grid; gap: var(--space-1); justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.takedown-entries p { margin: 0; }
+.takedown-entries li[data-undone] strong { text-decoration: line-through; }
+.takedowns form { display: grid; gap: var(--space-3); min-width: 0; }
+.takedown-pictures { display: flex; flex-wrap: wrap; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.takedown-pictures label { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; }

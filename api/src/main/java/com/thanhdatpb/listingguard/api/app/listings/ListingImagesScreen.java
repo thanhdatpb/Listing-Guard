@@ -13,6 +13,8 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
+import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen;
+import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
@@ -28,6 +30,7 @@ import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.AssetExcep
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Content;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Kind;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
+import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns.Subject;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import java.util.HashMap;
 import java.util.List;
@@ -63,10 +66,13 @@ public class ListingImagesScreen {
     private final ObjectProvider<WorkspaceAuditViews> auditViews;
     private final ObjectProvider<PictureObjectsScreen> pictureObjects;
     private final ObjectProvider<PictureLooks> looks;
+    private final ObjectProvider<TakedownScreen> takedowns;
 
     ListingImagesScreen(ListingPageScreen pages, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties, WorkspaceAccess access,
                         ConsoleMessages messages, AiDisclosure disclosure, ObjectProvider<ImageTextReader> reader, ObjectProvider<AuditStore> audits,
-                        ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks) {
+                        ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks,
+                        ObjectProvider<TakedownScreen> takedowns) {
+        this.takedowns = takedowns;
         this.pictureObjects = pictureObjects;
         this.looks = looks;
         this.audits = audits;
@@ -125,10 +131,13 @@ public class ListingImagesScreen {
         Map<UUID, PictureObjects> objects = seen == null ? Map.of() : seen.pictures(listing.clientId(), kept.stream().map(Asset::id).toList(), edit);
         boolean pending = texts.values().stream().anyMatch(text -> text.status().equals("UNREAD") || !text.checked())
                 || objects.values().stream().anyMatch(PictureObjects::pending);
+        TakedownScreen down = takedowns.getIfAvailable();
+        Map<UUID, TakedownView.Match> takenDown = down == null ? Map.of() : down.ofListing(actor, listing.id());
         return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon, pending,
                 kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
                         asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
-                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()))).toList()));
+                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()), takenDown.get(asset.id()))).toList(),
+                down == null ? null : down.takedowns(Subject.listing(actor.clientId(), listing.id()), found.get().account().marketplace(), down.canRecord(actor, listing))));
     }
 
     private Map<UUID, ImageText> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {
@@ -293,6 +302,34 @@ public class ListingImagesScreen {
         return onPicture(viewer, id, assetId, (actor, kept) -> kept.lookAgain(actor.clientId(), assetId)
                 ? new ImageAnswer("DONE", messages.get("app.objects.done.look"))
                 : new ImageAnswer("REJECTED", messages.get("app.objects.error.not_failed")));
+    }
+
+    /** Keeps that the listing was taken down (ADR-119); empty for a listing the person does not see. */
+    public Optional<ImageAnswer> recordTakedown(Viewer viewer, UUID id, TakedownView.Report report) {
+        return onTakedowns(viewer, id, (found, down) -> down.record(Subject.listing(found.actor().clientId(), found.listing().id()), found.account().marketplace(), report,
+                found.actor().accountId()));
+    }
+
+    /** Takes back that the listing was taken down; empty for a listing the person does not see. */
+    public Optional<ImageAnswer> undoTakedown(Viewer viewer, UUID id, UUID takedownId) {
+        return onTakedowns(viewer, id, (found, down) -> down.undo(Subject.listing(found.actor().clientId(), found.listing().id()), takedownId, found.actor().accountId()));
+    }
+
+    private Optional<ImageAnswer> onTakedowns(Viewer viewer, UUID id, BiFunction<Found, TakedownScreen, TakedownScreen.Said> act) {
+        service();
+        TakedownScreen down = takedowns.getIfAvailable();
+        if (down == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Optional<Found> found = pages.find(viewer, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!down.canRecord(found.get().actor(), found.get().listing())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        TakedownScreen.Said said = act.apply(found.get(), down);
+        return Optional.of(new ImageAnswer(said.done() ? "DONE" : "REJECTED", said.notice()));
     }
 
     /** One picture of a listing the person may edit; 404 for no such picture of this listing, 403 without the right. */

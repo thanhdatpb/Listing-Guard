@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckScreen;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView;
+import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
@@ -142,6 +143,24 @@ class AppApiDesignCheckController {
         DesignCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
         return support.ok(screen.askUspto(viewer, id, body.serial()).orElseThrow(support::missing), request);
+    }
+
+    /** Keeps that the design was taken down by a marketplace (ADR-119); for a lead or an owner. */
+    @PostMapping(path = "/{id}/takedowns", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> recordDesignTakedown(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                            @PathVariable UUID id, @RequestBody TakedownView.Report body) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.recordTakedown(viewer, id, body).orElseThrow(support::missing), request);
+    }
+
+    /** Takes back one of them, by a row of its own. */
+    @PostMapping(path = "/{id}/takedowns/{takedownId}/undo", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignCheckView.Answer>> undoDesignTakedown(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                          @PathVariable UUID id, @PathVariable UUID takedownId) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.undoTakedown(viewer, id, takedownId).orElseThrow(support::missing), request);
     }
 
     /** The listings of the design's project with this SKU (exactly) that the person may edit. */

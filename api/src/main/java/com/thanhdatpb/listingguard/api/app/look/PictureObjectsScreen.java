@@ -42,13 +42,23 @@ public class PictureObjectsScreen {
         this.people = people;
     }
 
+    /**
+     * What a list says of a picture: its level, whether it was looked at and compared with everything there is (until then it is never "Ổn"), and whether the job
+     * is still to do so.
+     */
+    public record Summary(Level level, boolean finished, boolean pending) {
+    }
+
     /** The level of each picture only, for a list: two statements for all of them. */
-    public Map<UUID, Level> levels(UUID clientId, Collection<UUID> pictureIds) {
+    public Map<UUID, Summary> summaries(UUID clientId, Collection<UUID> pictureIds) {
         Map<UUID, Look> seen = looks.looks(clientId, pictureIds);
         Map<UUID, Map<String, Answered>> answers = looks.answers(clientId, pictureIds);
-        Map<UUID, Level> levels = new LinkedHashMap<>();
-        pictureIds.forEach(id -> levels.put(id, level(seen.get(id), answers.getOrDefault(id, Map.of()))));
-        return levels;
+        Map<UUID, Summary> summaries = new LinkedHashMap<>();
+        pictureIds.forEach(id -> {
+            Look look = seen.get(id);
+            summaries.put(id, new Summary(level(look, answers.getOrDefault(id, Map.of())), look != null && look.done() && !waitsForLogos(look), pending(look)));
+        });
+        return summaries;
     }
 
     private Level level(Look look, Map<String, Answered> answers) {
@@ -75,6 +85,10 @@ public class PictureObjectsScreen {
     /** Whether there are logos this picture was not compared with yet: it is not checked, so it is never "Ổn". */
     private boolean waitsForLogos(Look look) {
         return !look.compared() && looks.logoSearch() == PictureLooks.LogoSearch.ON;
+    }
+
+    private boolean pending(Look look) {
+        return (look == null || look.done() && waitsForLogos(look)) && looks.configured();
     }
 
     /** Each picture as the screen shows it. */
@@ -106,7 +120,7 @@ public class PictureObjectsScreen {
         String note = !done ? messages.get("app.objects.not_checked")
                 : objects.isEmpty() ? none() : messages.get("app.objects.caveat");
         return new PictureObjects(done ? "DONE" : look == null ? "NOT_CHECKED" : "FAILED", level.name(), label(level), note, done ? logoNote(look) : null,
-                (look == null || done && waitsForLogos(look)) && looks.configured(), canChange && look != null && !done && looks.configured(), objects);
+                pending(look), canChange && look != null && !done && looks.configured(), objects);
     }
 
     private SeenObject object(DesignObjects.DesignObject object, Answered answered, Map<UUID, String> emails, Locale locale, boolean canChange) {

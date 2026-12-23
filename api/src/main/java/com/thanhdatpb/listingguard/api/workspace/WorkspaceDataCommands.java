@@ -85,6 +85,8 @@ public class WorkspaceDataCommands {
             "workspace_catalog_audit_history", "workspace_listing_audit", "workspace_audit_run", "workspace_status_override", "workspace_finding_verdict",
             // ADR-073 (V70): the rows of the bulk fixes before the runs, both before the listings and the projects (the history and the saves are set null)
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
+            // ADR-119 (V113): what was taken down points at a listing or a design check, and its rows at each other (one statement deletes them all)
+            "workspace_takedown_picture", "workspace_takedown", "workspace_picture_hash",
             // ADR-081 (V79): the pictures point at the listings
             "workspace_listing_asset",
             // ADR-107 (V104): the design declarations and reviews point at the listings

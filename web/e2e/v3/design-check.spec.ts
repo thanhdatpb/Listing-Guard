@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 /**
  * "Kiểm thiết kế" (ADR-111) at 1440 and 390 px, in both languages and themes: the list with the form of a person who only checks designs, a result whose
  * picture was not read in full (never "Ổn"), and the result a lead sees with what was found and the attachment to a listing. The caveat is on every page,
- * nothing overflows and axe finds nothing serious. Every answer and picture is made up here. `LG_DESIGN_CHECK_SHOTS=<folder>` also writes the pictures.
+ * nothing overflows and axe finds nothing serious. The list is also seen with several designs of which one was refused (ADR-120). Every answer and picture is made up here. `LG_DESIGN_CHECK_SHOTS=<folder>` also writes the pictures.
  */
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 type Locale = 'vi' | 'en';
@@ -50,13 +50,15 @@ function data(locale: Locale, words: Record<string, string>) {
   const unreadLabel = english ? 'Not read yet' : 'Chưa đọc';
   const list = {
     projects: [{ id: project, name: 'Project Global', enabled: true, everyone: false }], canUpload: true, maxMegabytes: 10, maxMegapixels: 25, nameMax: 120,
-    textMax: 2000, readingOn: true, pending: false,
+    textMax: 2000, batchMax: 20, readingOn: true, pending: false, objectsOn: false, newest: 200, cut: false,
+    filters: [['ALL', words['app.designcheck.filter.all'], 3], ['FIX', level('FIX'), 1], ['WATCH', level('WATCH'), 1], ['OK', level('OK'), 1],
+      ['UNFINISHED', words['app.designcheck.filter.unfinished'], 1]].map(([code, label, count]) => ({ code, label, count })),
     items: [
-      { id: 'unread', name: 'Spring mug, front', project: 'Project Global', marketplace: 'ETSY', level: 'WATCH', levelLabel: level('WATCH'), readFull: false,
+      { id: 'unread', name: 'Spring mug, front', project: 'Project Global', marketplace: 'ETSY', level: 'WATCH', levelLabel: level('WATCH'), unfinished: true, readFull: false,
         readLabel: unreadLabel, createdAt: '22/12/2026 10:05', uploader: null },
-      { id: 'found', name: 'Quilt night tee', project: 'Project Global', marketplace: 'AMAZON', level: 'FIX', levelLabel: level('FIX'), readFull: true,
+      { id: 'found', name: 'Quilt night tee', project: 'Project Global', marketplace: 'AMAZON', level: 'FIX', levelLabel: level('FIX'), unfinished: false, readFull: true,
         readLabel: english ? 'Read' : 'Đã đọc', createdAt: '22/12/2026 09:40', uploader: null },
-      { id: 'ok', name: 'Plain words poster', project: 'Project Global', marketplace: 'ETSY', level: 'OK', levelLabel: level('OK'), readFull: true,
+      { id: 'ok', name: 'Plain words poster', project: 'Project Global', marketplace: 'ETSY', level: 'OK', levelLabel: level('OK'), unfinished: false, readFull: true,
         readLabel: english ? 'Read' : 'Đã đọc', createdAt: '21/12/2026 16:20', uploader: null },
     ],
   };
@@ -75,6 +77,17 @@ function data(locale: Locale, words: Record<string, string>) {
     ...unread, id: 'found', name: 'Quilt night tee', marketplace: 'AMAZON', level: 'FIX', levelLabel: level('FIX'), complete: true, notes: [], readStatus: 'DONE',
     readLabel: english ? 'Read' : 'Đã đọc', readFull: true, lines: [{ text: 'ZORVEX QUILT', unsure: false }, { text: 'night owl club', unsure: true }],
     typedText: 'Zorvex Quilt\nnight owl club', uploader: 'mai@example.test', canAttach: true,
+    // ADR-119: like a design that was taken down, with the form of a lead and one line that was taken back
+    takenDown: { level: 'WATCH', levelLabel: level('WATCH'), message: words['app.takedown.near'].replace('{0}', '01/12/2026'), href: '/design-check/ok' },
+    takedowns: {
+      canRecord: true, marketplace: 'AMAZON', today: '2026-12-22', noteMax: 300,
+      reasons: ['trademark', 'copyright', 'likeness', 'other'].map(code => ({ code: code.toUpperCase(), label: words['app.takedown.reason.' + code] })),
+      entries: [{ id: 'd2', facts: 'Amazon · 20/12/2026 · ' + words['app.takedown.reason.trademark'], note: 'A made-up note about a made-up case', compared: words['app.takedown.compared'].replace('{0}', '1'),
+        recorded: words['app.takedown.recorded.by'].replace('{0}', '21/12/2026 09:10').replace('{1}', 'huy@example.test'), undone: null },
+      { id: 'd1', facts: 'Etsy · 18/12/2026 · ' + words['app.takedown.reason.other'], note: null, compared: words['app.takedown.compared'].replace('{0}', '1'),
+        recorded: words['app.takedown.recorded.by'].replace('{0}', '19/12/2026 08:00').replace('{1}', 'huy@example.test'),
+        undone: words['app.takedown.undone.by'].replace('{0}', '19/12/2026 08:05').replace('{1}', 'huy@example.test') }],
+    },
     groups: groups([], [
       { levelLabel: english ? 'High' : 'Cao', message: english ? 'The printed text contains a mark on the watchlist.' : 'Chữ in trên thiết kế có nhãn hiệu trong danh sách theo dõi.',
         where: words['app.designcheck.where.typed'], source: english ? 'Watchlist' : 'Danh sách theo dõi', mark: 'Zorvex Quilt',
@@ -101,6 +114,13 @@ async function serve(page: Page, who: Who, locale: Locale, baseURL: string, sent
     const answer = (value: unknown) => route.fulfill({ json: { data: value, meta: {} } });
     if (path === '/nav') return route.fulfill({ json: frame(who, locale, words) });
     if (path === '/messages') return route.fulfill({ json: { locale, messages: words } });
+    if (path === '/design-checks' && route.request().method() === 'POST') {
+      // the name the person gave decides; the body is searched for the name of a file, which must not be there
+      const body = route.request().postDataBuffer()?.toString('utf8') ?? '';
+      sent.push(body);
+      return answer(body.includes('Night owl') ? { outcome: 'REJECTED', notice: words['app.designcheck.error.busy'], id: null, listingId: null }
+        : { outcome: 'DONE', notice: 'ok', id: 'found', listingId: null });
+    }
     if (path === '/design-checks') return answer(made.list);
     if (path.endsWith('/file')) return route.fulfill({ body: picture, contentType: 'image/svg+xml' });
     if (path === '/design-checks/unread') return answer(made.unread);
@@ -118,6 +138,7 @@ async function serve(page: Page, who: Who, locale: Locale, baseURL: string, sent
 
 const screens = [
   { name: 'list', who: 'designer' as Who, path: '/app/design-check' },
+  { name: 'batch', who: 'designer' as Who, path: '/app/design-check' },
   { name: 'unread', who: 'designer' as Who, path: '/app/design-check/unread' },
   { name: 'found', who: 'lead' as Who, path: '/app/design-check/found' },
 ];
@@ -139,7 +160,18 @@ for (const locale of ['vi', 'en'] as const) {
           await expect(page.locator('select.project')).toHaveCount(0);
           await expect(page.locator('header.top nav a')).toHaveCount(1);
         }
-        if (screen.name === 'list') {
+        if (screen.name === 'batch') {
+          const files = ['secret-one.png', 'secret-two.png', 'secret-three.png'].map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) }));
+          await main.getByLabel(words['app.designcheck.upload.file']).setInputFiles(files);
+          await main.getByLabel(words['app.designcheck.upload.name'] + ' 1', { exact: true }).fill('Spring mug, back, with a name that is long enough to need two lines on a phone');
+          await main.getByLabel(words['app.designcheck.upload.name'] + ' 2', { exact: true }).fill('Night owl');
+          await main.getByRole('button', { name: words['app.designcheck.upload.submit'] }).click();
+          await expect(main.getByText(words['app.designcheck.error.busy'])).toBeVisible();
+          await expect(main.getByRole('button', { name: words['app.designcheck.batch.retry'].replace('{0}', '1') })).toBeVisible();
+          await expect(main.getByRole('link', { name: new RegExp('^' + words['app.designcheck.batch.open']) })).toHaveCount(2);
+          expect(sent).toHaveLength(3);
+          expect(sent.join('\n')).not.toContain('secret-');
+        } else if (screen.name === 'list') {
           await expect(main.getByRole('link', { name: 'Spring mug, front' })).toBeVisible();
           await expect(main.getByRole('button', { name: words['app.designcheck.upload.submit'] })).toBeVisible();
         } else if (screen.name === 'unread') {
@@ -149,8 +181,12 @@ for (const locale of ['vi', 'en'] as const) {
         } else {
           await expect(main.locator('.design-check-level')).toHaveAttribute('data-risk', 'FIX');
           await expect(main.locator('q').first()).toHaveText('Zorvex Quilt');
+          await expect(main.getByRole('link', { name: words['app.takedown.open'] })).toHaveAttribute('href', '/app/design-check/ok');
+          await expect(main.getByRole('button', { name: words['app.takedown.submit'] })).toBeVisible();
+          await expect(main.getByRole('link', { name: words['app.designcheck.previous'] + ': Spring mug, front' })).toHaveAttribute('href', '/app/design-check/unread');
+          await expect(main.getByRole('link', { name: words['app.designcheck.next'] + ': Plain words poster' })).toHaveAttribute('href', '/app/design-check/ok');
         }
-        await expect(main.locator('img')).toHaveCount(screen.name === 'list' ? 0 : 1);
+        await expect(main.locator('img')).toHaveCount(screen.name === 'list' || screen.name === 'batch' ? 0 : 1);
 
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme });

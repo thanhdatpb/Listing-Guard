@@ -793,6 +793,78 @@
         }
       }
     },
+    "/app-api/listings/{id}/takedowns" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "recordListingTakedown",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TakedownReport"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/takedowns/{takedownId}/undo" : {
+      "post" : {
+        "tags" : [ "app-api-listing-images-controller" ],
+        "operationId" : "undoListingTakedown",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "takedownId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingImageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/stop" : {
       "post" : {
         "tags" : [ "app-api-listing-variations-controller" ],
@@ -2662,6 +2734,78 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseUsptoCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/takedowns" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "recordDesignTakedown",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TakedownReport"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/takedowns/{takedownId}/undo" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "undoDesignTakedown",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "takedownId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
                 }
               }
             }
@@ -7588,6 +7732,52 @@
           }
         }
       },
+      "TakedownReport" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : [ "string", "null" ]
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictures" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }
+      },
+      "AppResponseListingImageAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingImageAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingImageAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        }
+      },
       "ListingStopChange" : {
         "type" : "object",
         "properties" : {
@@ -7869,28 +8059,6 @@
             "type" : "string"
           },
           "liveStatus" : {
-            "type" : "string"
-          }
-        }
-      },
-      "AppResponseListingImageAnswer" : {
-        "type" : "object",
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/ListingImageAnswer"
-          },
-          "meta" : {
-            "$ref" : "#/components/schemas/Meta"
-          }
-        }
-      },
-      "ListingImageAnswer" : {
-        "type" : "object",
-        "properties" : {
-          "outcome" : {
-            "type" : "string"
-          },
-          "notice" : {
             "type" : "string"
           }
         }
@@ -13814,6 +13982,10 @@
           "objects" : {
             "type" : "null",
             "$ref" : "#/components/schemas/PictureObjects"
+          },
+          "takenDown" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/TakenDownMatch"
           }
         }
       },
@@ -13932,6 +14104,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ListingImage"
             }
+          },
+          "takedowns" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Takedowns"
           }
         }
       },
@@ -14022,6 +14198,87 @@
             "items" : {
               "$ref" : "#/components/schemas/PictureObject"
             }
+          }
+        }
+      },
+      "TakedownEntry" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "facts" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "compared" : {
+            "type" : "string"
+          },
+          "recorded" : {
+            "type" : "string"
+          },
+          "undone" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "TakedownReason" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Takedowns" : {
+        "type" : "object",
+        "properties" : {
+          "canRecord" : {
+            "type" : "boolean"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "today" : {
+            "type" : "string"
+          },
+          "noteMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TakedownReason"
+            }
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TakedownEntry"
+            }
+          }
+        }
+      },
+      "TakenDownMatch" : {
+        "type" : "object",
+        "properties" : {
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -15340,6 +15597,21 @@
           }
         }
       },
+      "DesignCheckFilter" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "DesignCheckList" : {
         "type" : "object",
         "properties" : {
@@ -15368,6 +15640,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "batchMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "readingOn" : {
             "type" : "boolean"
           },
@@ -15376,6 +15652,19 @@
           },
           "objectsOn" : {
             "type" : "boolean"
+          },
+          "newest" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cut" : {
+            "type" : "boolean"
+          },
+          "filters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckFilter"
+            }
           },
           "items" : {
             "type" : "array",
@@ -15422,6 +15711,9 @@
           },
           "levelLabel" : {
             "type" : "string"
+          },
+          "unfinished" : {
+            "type" : "boolean"
           },
           "readFull" : {
             "type" : "boolean"
@@ -15596,6 +15888,14 @@
           "objects" : {
             "type" : "null",
             "$ref" : "#/components/schemas/PictureObjects"
+          },
+          "takedowns" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Takedowns"
+          },
+          "takenDown" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/TakenDownMatch"
           }
         }
       },

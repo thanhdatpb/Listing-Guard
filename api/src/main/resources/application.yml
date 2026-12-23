@@ -86,6 +86,14 @@ listing-guard:
     # are not checked.
     logo-gallery:
       enabled: ${LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED:false}
+    # ADR-119: "Đã bị gỡ" on a listing or a design check, and the pictures that are the same or look like it (docs/taken-down-designs.md). Off by default; needs the
+    # pictures (assets above), no AI sidecar. The same picture blocks "ready to export" like any finding to fix first; one that looks like it blocks nothing.
+    # near-distance: in how many of 64 bits two pictures may differ and still look alike (0 to 20); 8 was chosen on drawn designs.
+    takedowns:
+      enabled: ${LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED:false}
+      near-distance: ${LISTING_GUARD_WORKSPACE_TAKEDOWNS_NEAR_DISTANCE:8}
+      poll-interval: 15s
+      auto-start: true
     # ADR-117: the operator's file with the scores from which something in a picture is reported (docs/design-check.md). Empty: the starting values, which are
     # unverified. A change needs a restart, no new look at any picture and no new answer. A file with a mistake stops the start.
     picture-thresholds: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:}

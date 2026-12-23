@@ -290,6 +290,9 @@ public class WorkspaceAuditViews {
             boolean off = !readingOn && ListingAuditor.PICTURE_UNREAD.equals(f.ruleId());
             return messages.get("workspace.image.note." + f.ruleId() + (off ? ".off" : ""));
         }
+        if (ListingAuditor.TAKEDOWN_PACK.equals(f.pack())) {
+            return ListingAuditor.takenDownDay(f.message()).map(day -> takenDown(messages, ListingAuditor.TAKEN_DOWN_SAME.equals(f.ruleId()), day)).orElse(f.message());
+        }
         Optional<TemplateFinding> facts = TemplateFinding.PACK.equals(f.pack()) ? TemplateFinding.decode(f.message()) : Optional.empty();
         if (facts.isEmpty()) {
             return f.message();
@@ -297,6 +300,12 @@ public class WorkspaceAuditViews {
         TemplateFinding t = facts.get();
         // the message of each rule is the key "workspace.tpl.finding." and its id; the column and the word of the file are its arguments
         return messages.get("workspace.tpl.finding." + t.rule(), t.column(), t.raw() == null ? "—" : t.raw());
+    }
+
+    /** "Giống thiết kế đã bị gỡ ngày ...", or that a picture may look like it (ADR-119), in the language of the request. */
+    public static String takenDown(ConsoleMessages messages, boolean same, java.time.LocalDate day) {
+        return messages.get(same ? "app.takedown.same" : "app.takedown.near", java.time.format.DateTimeFormatter.ofPattern(messages.get("format.date"),
+                org.springframework.context.i18n.LocaleContextHolder.getLocale()).format(day));
     }
 
     /** One mark found in the text of a picture, in the words of the request. */
@@ -310,7 +319,8 @@ public class WorkspaceAuditViews {
 
     /** Where a finding comes from: the text on a picture says so, whatever found it there (ADR-104). */
     String sourceLabel(StoredFinding f) {
-        return messages.get("workspace.audit.source." + (ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? f.field()
+        return messages.get("workspace.audit.source." + (ListingAuditor.TAKEDOWN_PACK.equals(f.pack()) ? "taken_down"
+                : ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? f.field()
                 : RuleIds.FAMOUS_NAME.equals(f.ruleId()) ? f.ruleId() : f.source().name().toLowerCase(Locale.ROOT)));
     }
 

@@ -207,8 +207,13 @@ class WorkspaceRulesTest {
         // V71 (ADR-074) creates the five tables of the dashboards (workspace_*, each with client_id) and adds two nullable columns to the log of exports
         String dashboards = Files.readString(Path.of("src/main/resources/db/migration/V71__workspace_portfolio_dashboards.sql"), StandardCharsets.UTF_8);
         assertThat(dashboards).doesNotContain("DROP ").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V113 (ADR-119) creates what was taken down, its pictures and the hashes of the pictures (workspace_*, each with client_id); its one ALTER adds the composite
+        // key of the design checks that the takedowns point at
+        String takedowns = Files.readString(Path.of("src/main/resources/db/migration/V113__workspace_takedown.sql"), StandardCharsets.UTF_8);
+        assertThat(takedowns).doesNotContain("DROP ").containsOnlyOnce("ALTER TABLE").contains("ALTER TABLE workspace_design_check ADD CONSTRAINT")
+                .doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String before = sql + "\n" + editor + "\n" + export + "\n" + projects + "\n" + profiles + "\n" + verdicts + "\n" + families + "\n" + variations + "\n" + requirements
-                + "\n" + review + "\n" + queue + "\n" + dashboards;
+                + "\n" + review + "\n" + queue + "\n" + dashboards + "\n" + takedowns;
         // V72 (ADR-077) creates the four tables of the alerts by project (workspace_*, each with client_id); it changes no table
         String alerts = Files.readString(Path.of("src/main/resources/db/migration/V72__workspace_project_alerts.sql"), StandardCharsets.UTF_8);
         assertThat(alerts).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");

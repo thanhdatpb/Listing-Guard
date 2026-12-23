@@ -12,6 +12,16 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Several designs at once (ADR-120)
+
+- "Kiểm thiết kế" (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`) takes up to twenty pictures in one go, each with its own name and printed text. They are sent one after another; what was refused shows the reason and can be sent again. The name of a file is no longer part of the request. [ADR-120](../adr/ADR-120-several-designs-at-once.md)
+- The list has counts and a filter for each level and "Chưa kiểm xong", and a result page goes to the design before and after it. The internal app API gains `batchMax`, `newest`, `cut`, `filters` and `unfinished`; no migration, `/api/v1` is unchanged.
+
+## Designs that were taken down (ADR-119)
+
+- Off by default (`LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED`, needs the pictures): a lead or an owner records that a marketplace took a listing or a design down (reason, day, marketplace, note). The same picture of the client is then "Cần sửa ngay" and blocks the export; one that looks like it, also mirrored, is "Nên xem" and blocks nothing. `LISTING_GUARD_WORKSPACE_TAKEDOWNS_NEAR_DISTANCE` is how alike (8 of 64 bits). Additive migration V113. [Guide](../taken-down-designs.md), [ADR-119](../adr/ADR-119-designs-that-were-taken-down.md)
+- The internal app API gains `takedowns` and `takenDown` on the pictures of a listing and on a design check, with their routes; `/api/v1` is unchanged.
+
 ## Gallery of logos (ADR-118)
 
 - Off by default (`LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED`): the parts of a picture are compared with drawings of registered logos an operator chose. A likeness is "Nên xem" with one question and the USPTO page; it blocks nothing. With an empty gallery the screen says that logos are not checked. Additive migration V112. [Guide](../logo-gallery.md), [ADR-118](../adr/ADR-118-gallery-of-logos.md)

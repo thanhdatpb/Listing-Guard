@@ -29,10 +29,13 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import org.slf4j.Logger;
@@ -173,6 +176,24 @@ public class DesignChecks implements ReadingQueue {
         }
         return jdbc.query("SELECT " + COLUMNS + " FROM workspace_design_check WHERE client_id = ? AND id = ?", this::check, actor.clientId(), id).stream()
                 .findFirst().filter(check -> sees(actor, projects.designChecks(actor, check.projectId()), check));
+    }
+
+    /** Which of these checks the person sees, as {@link #find}. One statement. */
+    public Set<UUID> seen(Actor actor, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        List<Object> args = new ArrayList<>();
+        args.add(actor.clientId());
+        args.addAll(ids);
+        Set<UUID> seen = new HashSet<>();
+        jdbc.query("SELECT id, project_id, uploaded_by FROM workspace_design_check WHERE client_id = ? AND id IN (" + placeholders(ids.size()) + ")", rs -> {
+            Grant grant = projects.designChecks(actor, rs.getObject("project_id", UUID.class));
+            if (grant == Grant.YES || grant == Grant.OWN && actor.accountId().equals(rs.getObject("uploaded_by", UUID.class))) {
+                seen.add(rs.getObject("id", UUID.class));
+            }
+        }, args.toArray());
+        return seen;
     }
 
     private Check visible(Actor actor, UUID id) {
