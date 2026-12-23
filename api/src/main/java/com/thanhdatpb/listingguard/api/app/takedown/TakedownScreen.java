@@ -156,25 +156,38 @@ public class TakedownScreen {
         return matches(actor, designs.ofListing(actor.clientId(), listingId), listingId);
     }
 
+    /**
+     * What the picture of a design check came to against the designs that were taken down, never {@link State#CLEAR}. {@code entry} tells the one it is like from any
+     * other, so that what a person wrote about one counts for no other; null while it is like none.
+     */
+    public record Likeness(State state, String entry) {
+
+        private static Likeness of(Compared compared) {
+            return new Likeness(compared.state(), !compared.alike() ? null
+                    : (compared.listingId() != null ? compared.listingId() : compared.designCheckId()) + " " + compared.takenDownOn());
+        }
+    }
+
     /** What the picture of a design check came to, and how it is said. */
-    public record Alike(State state, Match match) {
+    public record Alike(Likeness likeness, Match match) {
     }
 
     /** The same for one design check; null when there is nothing to say. */
     public Alike ofDesignCheck(Actor actor, UUID checkId) {
         Compared compared = designs.ofDesignChecks(actor.clientId(), List.of(checkId)).get(checkId);
-        return compared == null || compared.state() == State.CLEAR ? null : new Alike(compared.state(), matches(actor, List.of(compared), checkId).get(checkId));
+        return compared == null || compared.state() == State.CLEAR ? null
+                : new Alike(Likeness.of(compared), matches(actor, List.of(compared), checkId).get(checkId));
     }
 
     /** What the pictures of design checks came to, for a list: one statement. A check that is not in the map has nothing to say. */
-    public Map<UUID, State> states(Actor actor, Collection<UUID> checkIds) {
-        Map<UUID, State> states = new HashMap<>();
+    public Map<UUID, Likeness> likenesses(Actor actor, Collection<UUID> checkIds) {
+        Map<UUID, Likeness> likenesses = new HashMap<>();
         designs.ofDesignChecks(actor.clientId(), checkIds).forEach((id, compared) -> {
             if (compared.state() != State.CLEAR) {
-                states.put(id, compared.state());
+                likenesses.put(id, Likeness.of(compared));
             }
         });
-        return states;
+        return likenesses;
     }
 
     /** The level a state brings with it: the same picture is to be fixed first, any other to look at. */

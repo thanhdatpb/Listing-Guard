@@ -108,8 +108,8 @@ public class ScreenAccess {
             case POD -> when(pilot.pod());
             case PHRASES -> when(flag("listing-guard.phrase-screening.enabled"));
             case ADS -> when(flag("listing-guard.ads.sp.enabled") || flag("listing-guard.ads.sb.enabled") || flag("listing-guard.ads.sd.enabled"));
-            // ADR-111: every check of a project for an OWNER, an ADMIN and a LEAD; a DESIGNER their own
-            case DESIGN_CHECK -> designCheck() ? allowed(viewer.owner() || viewer.admin() || viewer.has(ProjectRole.LEAD) || viewer.designer()) : Decision.HIDDEN;
+            // ADR-111: every check of a project for an OWNER, an ADMIN and a LEAD; a DESIGNER their own; ADR-124: a SELLER the designs that were given to them
+            case DESIGN_CHECK -> designCheck() ? allowed(checksDesigns(viewer) || viewer.has(ProjectRole.SELLER)) : Decision.HIDDEN;
             case STYLE_GUIDE -> flag("listing-guard.console.style-guide.enabled") ? allowed(viewer.admin()) : Decision.HIDDEN;
             case BULK_CHECK, EDIT_COMPARE, HISTORY, REAUDIT -> when(!mode.sheetToolsHidden());
         };
@@ -128,6 +128,11 @@ public class ScreenAccess {
     /** Whether "Kiểm thiết kế" exists (ADR-111): its switch is on, so its service is there. */
     public boolean designCheck() {
         return designChecks.getIfAvailable() != null;
+    }
+
+    /** Whether the viewer works on designs somewhere, and so sends them: a seller only gets them (ADR-124). */
+    public static boolean checksDesigns(Viewer viewer) {
+        return viewer.owner() || viewer.admin() || viewer.has(ProjectRole.LEAD) || viewer.designer();
     }
 
     /** Whether the boards exist (ADR-074). */

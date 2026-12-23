@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Making listings (ADR-094, step 7f): {@code /new} (the form of a new listing and making it) and {@code /clone} (what a clone would write, and writing it). A
+ * Making listings (ADR-094, step 7f): {@code /new} (the form of a new listing and making it, also of a design the person was given, ADR-124) and {@code /clone}
+ * (what a clone would write, and writing it). A
  * refusal a person can act on is in the answer; an account or a listing they may not see is a 404 and one they may not write to a 403. Internal like the rest of
  * {@code /app-api}.
  */
@@ -37,9 +38,10 @@ class AppApiListingCreateController {
 
     @GetMapping(path = "/new", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<ListingCreateView.NewForm>> readNewListing(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
-                                                                          @RequestParam(required = false) String account) {
+                                                                          @RequestParam(required = false) String account,
+                                                                          @RequestParam(required = false) String design) {
         Viewer viewer = support.viewer(user, request);
-        return support.ok(screen().form(viewer, account).orElseThrow(support::missing), request);
+        return support.ok(screen().form(viewer, account, design).orElseThrow(support::missing), request);
     }
 
     @PostMapping(path = "/new", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

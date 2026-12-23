@@ -26,7 +26,26 @@ public final class DesignCheckException extends RuntimeException {
         /** the listing already has as many pictures as it may */
         LISTING_FULL,
         /** the picture was read in full, or is waiting to be read: there is nothing to read again */
-        NOTHING_TO_READ
+        NOTHING_TO_READ,
+        /** a newer version of the design is there (ADR-124) */
+        NOT_NEWEST,
+        /** the design is with a seller: it is taken back first */
+        WITH_SELLER,
+        /** the seller gave this version back: a new one is sent, not the same again */
+        GIVEN_BACK,
+        /** the design was checked or read again since the person looked at it */
+        CHANGED,
+        /** nobody was chosen, or not a seller of the project */
+        NO_SELLER,
+        /** a listing uses the design, so it is not taken back */
+        IN_USE,
+        /** what the seller has now needs fixing: it is given back, not used */
+        NEEDS_FIXING,
+        /** a reason or a note without words, or a too long one */
+        NOTE_MISSING,
+        NOTE_TOO_LONG,
+        /** the machine has read the whole picture: there is nothing a person has to vouch for */
+        NOTHING_TO_CONFIRM
     }
 
     private final Reason reason;

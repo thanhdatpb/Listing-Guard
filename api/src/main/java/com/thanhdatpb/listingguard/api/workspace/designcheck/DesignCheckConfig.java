@@ -39,7 +39,14 @@ public class DesignCheckConfig {
             throw new IllegalStateException("listing-guard.workspace.design-check.enabled needs the pictures of listings (listing-guard.workspace.assets.enabled "
                     + "and a folder), the projects (listing-guard.workspace.projects.enabled) and the background audit of the listing workspace.");
         }
-        return new DesignChecks(configured, rules, workspace, pictures, audit, context, jdbc, transactions, mapper, clock,
+        return new DesignChecks(configured, rules, workspace, pictures, audit, context, jdbc, transactions, mapper, clock, new DesignSteps(jdbc, clock),
                 properties.getObject().concurrentUploads());
+    }
+
+    /** Giving a checked design to a seller (ADR-124): part of the design check, with no switch of its own. */
+    @Bean
+    @ConditionalOnBooleanProperty("listing-guard.workspace.design-check.enabled")
+    DesignHandoffs designHandoffs(DesignChecks checks, ProjectAccess projects, JdbcTemplate jdbc, Clock clock) {
+        return new DesignHandoffs(checks, new DesignSteps(jdbc, clock), projects, jdbc, clock);
     }
 }

@@ -86,6 +86,17 @@ class ProjectPermissionsTest {
     }
 
     @Test
+    void aDesignIsGivenToASellerOfTheProjectAndToNobodyElse() {
+        for (ConsoleRole role : ConsoleRole.values()) {
+            for (ProjectRole member : ProjectRole.values()) {
+                assertThat(ProjectPermissions.receivesDesigns(role, member)).as(role + " " + member)
+                        .isEqualTo(role != ConsoleRole.TRADEMARK_REVIEWER && member == ProjectRole.SELLER);
+            }
+            assertThat(ProjectPermissions.receivesDesigns(role, null)).as(role + " who is not in the project").isFalse();
+        }
+    }
+
+    @Test
     void theExportSettingChangesWhatASellerMayExportAndNothingElse() {
         assertThat(ProjectPermissions.grant(ConsoleRole.MEMBER, ProjectRole.SELLER, Operation.EXPORT, ProjectSettings.OWNER_AFTER_APPROVAL)).isEqualTo(Grant.OWN);
         assertThat(ProjectPermissions.grant(ConsoleRole.MEMBER, ProjectRole.SELLER, Operation.EXPORT, ProjectSettings.LEAD_ONLY)).isEqualTo(Grant.NO);

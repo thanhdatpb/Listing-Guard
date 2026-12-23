@@ -18,6 +18,7 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess.DesignScope;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
 import com.thanhdatpb.listingguard.image.SmallPicture;
@@ -41,6 +42,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -50,8 +52,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * "Kiểm thiết kế" (ADR-111): a design picture checked before any listing exists. The picture is kept like the pictures of listings (the same store, limits
  * and reading job of ADR-104); the text read from it and the text the person typed go through the trademark path of a listing's {@code image_ocr} and
  * {@code design_text} ({@link ListingAuditor#checkDesign}), with no matcher of its own. Who sees which check is {@link ProjectAccess#designChecks}: every check
- * of the project for an OWNER, an ADMIN and a LEAD, only one's own for a DESIGNER; a check the person may not see is "not found". Nothing of a picture or of a
- * text is logged, only ids.
+ * of the project for an OWNER, an ADMIN and a LEAD, only one's own for a DESIGNER; and a SELLER sees the ones that are with them (ADR-124,
+ * {@link DesignHandoffs}). A check the person may not see is "not found". Nothing of a picture or of a text is logged, only ids.
+ *
+ * <p>A design has versions (ADR-124): "Bản 1" is the first check, a changed picture is a check of its own that names the first one. The lists show the newest;
+ * the older ones stay as they were and are only read.
  */
 public class DesignChecks implements ReadingQueue {
 
@@ -68,18 +73,57 @@ public class DesignChecks implements ReadingQueue {
                           UUID watchlistEntry, String tsdrUrl, String message, String suggestion, Integer start, Integer end) {
     }
 
+    /** Which version of a design a check is: {@code designId} is the id of its first version, that of the check itself for "Bản 1". */
+    public record Version(UUID designId, int number, boolean newest) {
+    }
+
+    /** Where a version stands with a seller (ADR-124): given and not used yet, kept in a listing, given back with a note, or taken back. */
+    public enum Handed {
+        GIVEN, USED, RETURNED, TAKEN_BACK;
+
+        /** Whether the seller has it: they see it, and nobody changes it. */
+        public boolean away() {
+            return this == GIVEN || this == USED;
+        }
+    }
+
+    /** How a version stands with a seller, with whom ({@code sellerId}, null when that account is gone) and since when. */
+    public record Handoff(Handed state, UUID sellerId, Instant at) {
+    }
+
     /**
-     * One design and what was found in it. {@code ocrStatus} is null until the picture was read; {@code ocrBoxes} says where the lines read stand
-     * ({@link PictureBoxes}), null for a picture not read or read before ADR-123; {@code complete} is false when the trademark part did not run in full or the
-     * picture was not read in full.
+     * One design, in one of its versions, and what was found in it. {@code ocrStatus} is null until the picture was read; {@code ocrBoxes} says where the lines
+     * read stand ({@link PictureBoxes}), null for a picture not read or read before ADR-123. {@code trademarkRan} says whether the trademark part ran in full over
+     * the texts there are, null for a check made before ADR-124; {@code complete} is false when it did not, or when the picture was not read in full.
+     * {@code handoff} is null for a version that was never given to a seller.
      */
     public record Check(UUID id, UUID clientId, UUID projectId, UUID uploadedBy, String name, Marketplace marketplace, String mime, long bytes, int width,
                         int height, String sha256, String ocrStatus, String ocrEngine, String ocrText, String ocrBoxes, String typedText, List<Finding> findings,
-                        Level level, boolean complete, Instant checkedAt, Instant createdAt) {
+                        Level level, Boolean trademarkRan, boolean complete, Version version, Handoff handoff, Instant checkedAt, Instant createdAt) {
 
         /** Whether the text on the picture was read in full, but before the places of its lines were kept: it has no marks until it is read again. */
         public boolean readWithoutPlaces() {
             return ImageText.Status.DONE.name().equals(ocrStatus) && ocrBoxes == null;
+        }
+
+        /** Whether the machine read the text on the picture in full: read, and neither failed nor cut. */
+        public boolean readFull() {
+            return ocrStatus != null && !ocrStatus.equals(ImageText.Status.FAILED.name()) && !ocrStatus.equals(ImageText.Status.INCOMPLETE.name());
+        }
+
+        /** How this version stands with a seller, null when it was never given to one. */
+        public Handed handed() {
+            return handoff == null ? null : handoff.state();
+        }
+
+        /** Whether a seller has this version now. */
+        public boolean away() {
+            return handoff != null && handoff.state().away();
+        }
+
+        /** Whether this person is the seller who has it now. */
+        public boolean with(UUID accountId) {
+            return away() && accountId.equals(handoff.sellerId());
         }
     }
 
@@ -109,7 +153,10 @@ public class DesignChecks implements ReadingQueue {
     };
 
     private static final String COLUMNS = "id, client_id, project_id, uploaded_by, name, marketplace, mime, bytes, width, height, sha256, ocr_status, "
-            + "ocr_engine, ocr_text, ocr_boxes::text AS ocr_boxes, typed_text, findings::text AS findings, level, complete, checked_at, created_at";
+            + "ocr_engine, ocr_text, ocr_boxes::text AS ocr_boxes, typed_text, findings::text AS findings, level, trademark_ran, complete, design_id, version, "
+            + "newest, handoff, given_to, handoff_at, checked_at, created_at";
+    /** A version that is with a seller now, in a statement. */
+    private static final String AWAY = "handoff IN ('GIVEN', 'USED')";
 
     private final AssetStore store;
     private final ProjectAccess projects;
@@ -121,11 +168,12 @@ public class DesignChecks implements ReadingQueue {
     private final TransactionTemplate transactions;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final DesignSteps steps;
     private final Semaphore uploads;
     private final Semaphore smallCopies = new Semaphore(SMALL_AT_A_TIME, true);
 
     DesignChecks(AssetStore store, ProjectAccess projects, WorkspaceAccess access, ListingAssets assets, ListingAuditor auditor, AuditContexts contexts,
-                 JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock, int concurrentUploads) {
+                 JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock, DesignSteps steps, int concurrentUploads) {
         this.store = store;
         this.projects = projects;
         this.access = access;
@@ -136,6 +184,7 @@ public class DesignChecks implements ReadingQueue {
         this.transactions = transactions;
         this.mapper = mapper;
         this.clock = clock;
+        this.steps = steps;
         this.uploads = new Semaphore(concurrentUploads);
     }
 
@@ -151,49 +200,102 @@ public class DesignChecks implements ReadingQueue {
                 : projects.designScopes(actor).stream().filter(scope -> scope.project().id().equals(projectId)).findFirst();
     }
 
-    private static boolean sees(Actor actor, Grant grant, UUID uploadedBy) {
+    /** Whether the person works on this design: it is one of the project's for them, or their own. */
+    private static boolean works(Actor actor, Grant grant, UUID uploadedBy) {
         return grant == Grant.YES || grant == Grant.OWN && actor.accountId().equals(uploadedBy);
     }
 
+    /** Who sees a version: whoever works on the design, and the seller who has this version now, while they are a seller of the project. */
+    private boolean sees(Actor actor, UUID projectId, UUID uploadedBy, Handoff handoff) {
+        return works(actor, projects.designChecks(actor, projectId), uploadedBy)
+                || handoff != null && handoff.state().away() && actor.accountId().equals(handoff.sellerId()) && projects.receivesDesigns(actor, projectId);
+    }
+
+    /** Whether the person works on this design (a designer, a lead, an owner, an admin), and not only sees it because it was given to them. */
+    public boolean works(Actor actor, Check check) {
+        return works(actor, projects.designChecks(actor, check.projectId()), check.uploadedBy());
+    }
+
+    /** The projects in which designs may be given to the person. */
+    public List<Project> receiving(Actor actor) {
+        return projects.receivingProjects(actor);
+    }
+
     /**
-     * The checks the person sees, newest first, at most {@link #LIST_LIMIT}: of one project, or of every project they may use the check in ({@code projectId}
-     * null). One statement.
+     * What the person sees, at most {@link #LIST_LIMIT}: the newest version of the designs they work on, by the day it was sent, and the versions that are with them
+     * as a seller, by the day they were given; the latest first. Of one project, or of every project ({@code projectId} null). One statement.
      */
     public List<Check> list(Actor actor, UUID projectId) {
         List<UUID> all = new ArrayList<>();
         List<UUID> own = new ArrayList<>();
         for (DesignScope scope : projects.designScopes(actor)) {
-            if (projectId != null && !projectId.equals(scope.project().id())) {
-                continue;
+            if (projectId == null || projectId.equals(scope.project().id())) {
+                (scope.grant() == Grant.YES ? all : own).add(scope.project().id());
             }
-            (scope.grant() == Grant.YES ? all : own).add(scope.project().id());
         }
-        if (all.isEmpty() && own.isEmpty()) {
-            return List.of();
-        }
-        List<Object> args = new ArrayList<>();
-        args.add(actor.clientId());
-        StringBuilder where = new StringBuilder();
+        List<UUID> receiving = projects.receivingProjects(actor).stream().map(Project::id).filter(id -> projectId == null || projectId.equals(id)).toList();
+        List<Object> args = new ArrayList<>(List.of(actor.clientId()));
+        List<String> where = new ArrayList<>();
         if (!all.isEmpty()) {
-            where.append("project_id IN (").append(placeholders(all.size())).append(')');
+            where.add("newest AND project_id IN (" + placeholders(all.size()) + ")");
             args.addAll(all);
         }
         if (!own.isEmpty()) {
-            where.append(where.isEmpty() ? "" : " OR ").append("(project_id IN (").append(placeholders(own.size())).append(") AND uploaded_by = ?)");
+            where.add("newest AND project_id IN (" + placeholders(own.size()) + ") AND uploaded_by = ?");
             args.addAll(own);
             args.add(actor.accountId());
         }
-        return jdbc.query("SELECT " + COLUMNS + " FROM workspace_design_check WHERE client_id = ? AND (" + where + ") ORDER BY created_at DESC, id LIMIT "
-                + LIST_LIMIT, this::check, args.toArray());
+        if (!receiving.isEmpty()) {
+            where.add(AWAY + " AND project_id IN (" + placeholders(receiving.size()) + ") AND given_to = ?");
+            args.addAll(receiving);
+            args.add(actor.accountId());
+        }
+        if (where.isEmpty()) {
+            return List.of();
+        }
+        args.add(actor.accountId());
+        return jdbc.query("SELECT " + COLUMNS + " FROM workspace_design_check WHERE client_id = ? AND ((" + String.join(") OR (", where) + ")) "
+                + "ORDER BY CASE WHEN " + AWAY + " AND given_to = ? THEN handoff_at ELSE created_at END DESC, id LIMIT " + LIST_LIMIT, this::check, args.toArray());
     }
 
-    /** A check the person sees; empty for one of another client, of a project they may not use the check in, or another person's when only theirs are. */
+    /**
+     * A check the person sees; empty for one of another client, of a project they may not use the check in, another person's when only theirs are, or one that is not
+     * with them.
+     */
     public Optional<Check> find(Actor actor, UUID id) {
         if (id == null) {
             return Optional.empty();
         }
         return jdbc.query("SELECT " + COLUMNS + " FROM workspace_design_check WHERE client_id = ? AND id = ?", this::check, actor.clientId(), id).stream()
-                .findFirst().filter(check -> sees(actor, projects.designChecks(actor, check.projectId()), check.uploadedBy()));
+                .findFirst().filter(check -> sees(actor, check.projectId(), check.uploadedBy(), check.handoff()));
+    }
+
+    /**
+     * The latest designs that were given to the person as a seller and are not used yet, at most {@code limit}, of the projects that are on: in the others nothing can
+     * be done with one. One statement.
+     */
+    public List<Check> given(Actor actor, int limit) {
+        List<UUID> receiving = projects.receivingProjects(actor).stream().filter(Project::enabled).map(Project::id).toList();
+        if (receiving.isEmpty()) {
+            return List.of();
+        }
+        List<Object> args = new ArrayList<>(List.of(actor.clientId(), actor.accountId()));
+        args.addAll(receiving);
+        return jdbc.query("SELECT " + COLUMNS + " FROM workspace_design_check WHERE client_id = ? AND given_to = ? AND handoff = 'GIVEN' AND project_id IN ("
+                + placeholders(receiving.size()) + ") ORDER BY handoff_at DESC, id LIMIT " + limit, this::check, args.toArray());
+    }
+
+    /** One version of a design, for the line that leads to the others. */
+    public record Sibling(UUID id, int number, boolean newest, UUID uploadedBy, Handoff handoff, Instant createdAt) {
+    }
+
+    /** The versions of the design of a check the person sees, the newest first: every one for whoever works on it, only those that are with a seller for that one. */
+    public List<Sibling> versions(Actor actor, Check check) {
+        return jdbc.query("SELECT id, version, newest, uploaded_by, handoff, given_to, handoff_at, created_at FROM workspace_design_check WHERE client_id = ? "
+                        + "AND (id = ? OR design_id = ?) ORDER BY version DESC", (rs, n) -> new Sibling(rs.getObject("id", UUID.class), rs.getInt("version"),
+                        rs.getBoolean("newest"), rs.getObject("uploaded_by", UUID.class), handoff(rs), rs.getTimestamp("created_at").toInstant()),
+                check.clientId(), check.version().designId(), check.version().designId()).stream()
+                .filter(sibling -> sees(actor, check.projectId(), sibling.uploadedBy(), sibling.handoff())).toList();
     }
 
     /** Which of these checks the person sees, as {@link #find}. One statement. */
@@ -205,21 +307,30 @@ public class DesignChecks implements ReadingQueue {
         args.add(actor.clientId());
         args.addAll(ids);
         Set<UUID> seen = new HashSet<>();
-        jdbc.query("SELECT id, project_id, uploaded_by FROM workspace_design_check WHERE client_id = ? AND id IN (" + placeholders(ids.size()) + ")", rs -> {
-            if (sees(actor, projects.designChecks(actor, rs.getObject("project_id", UUID.class)), rs.getObject("uploaded_by", UUID.class))) {
+        jdbc.query("SELECT id, project_id, uploaded_by, handoff, given_to, handoff_at FROM workspace_design_check WHERE client_id = ? AND id IN ("
+                + placeholders(ids.size()) + ")", rs -> {
+            if (sees(actor, rs.getObject("project_id", UUID.class), rs.getObject("uploaded_by", UUID.class), handoff(rs))) {
                 seen.add(rs.getObject("id", UUID.class));
             }
         }, args.toArray());
         return seen;
     }
 
-    private Check visible(Actor actor, UUID id) {
+    Check visible(Actor actor, UUID id) {
         return find(actor, id).orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND));
     }
 
-    /** Whether the person may check this design again or have it read again: whoever sees it, while its project is on. */
+    /** Whether the person works on this design and its project is on. */
+    boolean open(Actor actor, Check check) {
+        return scope(actor, check.projectId()).filter(scope -> scope.project().enabled() && works(actor, scope.grant(), check.uploadedBy())).isPresent();
+    }
+
+    /**
+     * Whether the person may check this design again, have it read again, answer about it or say why something stays: whoever works on it, while its project is on.
+     * An older version, and one a seller has, are only read (ADR-124).
+     */
     public boolean canChange(Actor actor, Check check) {
-        return scope(actor, check.projectId()).filter(scope -> scope.project().enabled() && sees(actor, scope.grant(), check.uploadedBy())).isPresent();
+        return check.version().newest() && !check.away() && open(actor, check);
     }
 
     /** Whether the person may attach a design to a listing at all: they may edit listings of its project, which a designer never may. */
@@ -240,20 +351,58 @@ public class DesignChecks implements ReadingQueue {
         if (!scope.project().enabled()) {
             throw new DesignCheckException(DesignCheckException.Reason.PROJECT_OFF);
         }
-        String kept = name(name);
-        String typed;
+        return keep(actor, new Draft(projectId, actor.accountId(), name(name), marketplace == null ? Marketplace.AMAZON : marketplace, typed(typedText), null), bytes);
+    }
+
+    /**
+     * Keeps a changed picture as the next version of a design and checks it (ADR-124). The name, the marketplace and the person the design belongs to stay those of
+     * the first version, whoever sends it. The older version stays as it is; the new one starts with nothing answered, no reason written and given to nobody.
+     *
+     * @param before the version it follows, as the person sees it ({@link #find})
+     * @throws DesignCheckException FORBIDDEN when they only have it as a seller or its project is off, NOT_NEWEST, WITH_SELLER while a seller has it and did not use
+     *                              it, NOT_FOUND when it went meanwhile, and the refusals of {@link #create}
+     */
+    public Check revise(Actor actor, Check before, String typedText, byte[] bytes) {
+        if (!open(actor, before)) {
+            throw new DesignCheckException(DesignCheckException.Reason.FORBIDDEN);
+        }
+        revisable(before);
+        return keep(actor, new Draft(before.projectId(), before.uploadedBy(), before.name(), before.marketplace(), typed(typedText), before), bytes);
+    }
+
+    /** Whether the person may send the next version of this design now. */
+    public boolean canRevise(Actor actor, Check check) {
+        return check.version().newest() && check.handed() != Handed.GIVEN && open(actor, check);
+    }
+
+    private static void revisable(Check check) {
+        if (!check.version().newest()) {
+            throw new DesignCheckException(DesignCheckException.Reason.NOT_NEWEST);
+        }
+        if (check.handed() == Handed.GIVEN) {
+            throw new DesignCheckException(DesignCheckException.Reason.WITH_SELLER);
+        }
+    }
+
+    static String typed(String typedText) {
         try {
-            typed = ListingContent.designText(typedText);
+            return ListingContent.designText(typedText);
         } catch (WorkspaceException e) {
             throw new DesignCheckException(DesignCheckException.Reason.TEXT_TOO_LONG);
         }
+    }
+
+    /** What a picture is kept as; {@code before} is the version it follows, null for the first one. */
+    private record Draft(UUID projectId, UUID uploadedBy, String name, Marketplace marketplace, String typed, Check before) {
+    }
+
+    private Check keep(Actor actor, Draft draft, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             throw new DesignCheckException(DesignCheckException.Reason.EMPTY);
         }
         if (bytes.length > UploadedImage.MAX_BYTES) {
             throw new DesignCheckException(DesignCheckException.Reason.TOO_LARGE);
         }
-        Marketplace chosen = marketplace == null ? Marketplace.AMAZON : marketplace;
         if (!uploads.tryAcquire()) {
             throw new DesignCheckException(DesignCheckException.Reason.BUSY);
         }
@@ -261,17 +410,32 @@ public class DesignChecks implements ReadingQueue {
             UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_A_PICTURE));
             UUID id = UUID.randomUUID();
             Instant now = clock.instant();
-            Verdict verdict = verdict(actor.clientId(), projectId, chosen, typed, id, null, null);
-            AssetStore.Key key = new AssetStore.Key(actor.clientId(), projectId, id);
+            Verdict verdict = verdict(actor.clientId(), draft.projectId(), draft.marketplace(), draft.typed(), id, null, null);
+            AssetStore.Key key = new AssetStore.Key(actor.clientId(), draft.projectId(), id);
             String sha = sha256(bytes);
+            Version version = draft.before() == null ? new Version(id, 1, true)
+                    : new Version(draft.before().version().designId(), draft.before().version().number() + 1, true);
+            Check made = new Check(id, actor.clientId(), draft.projectId(), draft.uploadedBy(), draft.name(), draft.marketplace(), image.mime(), bytes.length,
+                    image.width(), image.height(), sha, null, null, null, null, draft.typed(), verdict.findings(), verdict.level(), verdict.trademarkRan(),
+                    verdict.complete(), version, null, now, now);
             boolean[] written = {false};
             try {
                 transactions.executeWithoutResult(tx -> {
+                    if (draft.before() != null) {
+                        lock(draft.before());
+                        // somebody else may have sent the next version, or given this one, in the meantime
+                        revisable(find(actor, draft.before().id()).orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND)));
+                        jdbc.update("UPDATE workspace_design_check SET newest = FALSE WHERE client_id = ? AND id = ?", actor.clientId(), draft.before().id());
+                    }
                     jdbc.update("INSERT INTO workspace_design_check (id, client_id, project_id, uploaded_by, name, marketplace, storage, object_key, sha256, mime, "
-                                    + "bytes, width, height, typed_text, findings, level, complete, checked_at, created_at) "
-                                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)", id, actor.clientId(), projectId, actor.accountId(),
-                            kept, chosen.name(), store.storage(), key.path(), sha, image.mime(), (long) bytes.length, image.width(), image.height(), typed,
-                            json(verdict.findings()), verdict.level().name(), verdict.complete(), Timestamp.from(now), Timestamp.from(now));
+                                    + "bytes, width, height, typed_text, findings, level, trademark_ran, complete, design_id, version, checked_at, created_at) "
+                                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)", id, made.clientId(), made.projectId(),
+                            made.uploadedBy(), made.name(), made.marketplace().name(), store.storage(), key.path(), sha, made.mime(), made.bytes(), made.width(),
+                            made.height(), made.typedText(), json(verdict.findings()), verdict.level().name(), verdict.trademarkRan(), verdict.complete(),
+                            draft.before() == null ? null : version.designId(), version.number(), Timestamp.from(now), Timestamp.from(now));
+                    if (draft.before() != null) {
+                        steps.add(made, DesignSteps.Kind.VERSION, actor.accountId(), null, null, null, null);
+                    }
                     store.put(key, bytes);
                     written[0] = true;
                 });
@@ -282,12 +446,47 @@ public class DesignChecks implements ReadingQueue {
                 }
                 throw e;
             }
-            log.info("Design check {} made in project {} by account {}", id, projectId, actor.accountId());
-            return new Check(id, actor.clientId(), projectId, actor.accountId(), kept, chosen, image.mime(), bytes.length, image.width(), image.height(), sha,
-                    null, null, null, null, typed, verdict.findings(), verdict.level(), verdict.complete(), now, now);
+            log.info("Design check {} made in project {} by account {}, version {}", id, made.projectId(), actor.accountId(), version.number());
+            return made;
         } finally {
             uploads.release();
         }
+    }
+
+    /**
+     * Holds the design until the end of the transaction, by its first version, and this version with it: one person at a time sends a version of it, gives it, takes it
+     * back or uses it, and no check of this version is written in the meantime.
+     */
+    private void lock(Check check) {
+        jdbc.queryForList("SELECT id FROM workspace_design_check WHERE client_id = ? AND id IN (?, ?) ORDER BY id FOR UPDATE", UUID.class, check.clientId(),
+                check.version().designId(), check.id());
+    }
+
+    /**
+     * Does something with a check the person sees while nobody else can do anything with its design.
+     *
+     * @param act decides by the check as it is then, which may not be what the person saw before the wait
+     * @throws DesignCheckException NOT_FOUND when they see it no more
+     */
+    <T> T hold(Actor actor, Check seen, Function<Check, T> act) {
+        return transactions.execute(tx -> {
+            lock(seen);
+            return act.apply(visible(actor, seen.id()));
+        });
+    }
+
+    /**
+     * {@link #hold} for what changes a design or what is known of it: nobody does that while a seller has it, so it is asked again once the design is held.
+     *
+     * @throws DesignCheckException NOT_FOUND, FORBIDDEN as {@link #recheck}
+     */
+    public <T> T change(Actor actor, Check seen, Function<Check, T> act) {
+        return hold(actor, seen, check -> {
+            if (!canChange(actor, check)) {
+                throw new DesignCheckException(DesignCheckException.Reason.FORBIDDEN);
+            }
+            return act.apply(check);
+        });
     }
 
     /** The bytes of the picture of a check the person sees; empty when there is no such check or its object is gone. */
@@ -296,7 +495,7 @@ public class DesignChecks implements ReadingQueue {
                 .map(bytes -> new Picture(check.mime(), bytes)));
     }
 
-    private record Whose(AssetStore.Key key, UUID uploadedBy) {
+    private record Whose(AssetStore.Key key, UUID uploadedBy, Handoff handoff) {
     }
 
     /**
@@ -309,9 +508,10 @@ public class DesignChecks implements ReadingQueue {
         if (id == null) {
             return Optional.empty();
         }
-        return jdbc.query("SELECT project_id, uploaded_by FROM workspace_design_check WHERE client_id = ? AND id = ?", (rs, n) -> new Whose(
-                        new AssetStore.Key(actor.clientId(), rs.getObject("project_id", UUID.class), id), rs.getObject("uploaded_by", UUID.class)), actor.clientId(), id)
-                .stream().findFirst().filter(found -> sees(actor, projects.designChecks(actor, found.key().listingId()), found.uploadedBy()))
+        return jdbc.query("SELECT project_id, uploaded_by, handoff, given_to, handoff_at FROM workspace_design_check WHERE client_id = ? AND id = ?",
+                        (rs, n) -> new Whose(new AssetStore.Key(actor.clientId(), rs.getObject("project_id", UUID.class), id),
+                                rs.getObject("uploaded_by", UUID.class), handoff(rs)), actor.clientId(), id)
+                .stream().findFirst().filter(found -> sees(actor, found.key().listingId(), found.uploadedBy(), found.handoff()))
                 .flatMap(found -> store.readSmall(found.key()).or(() -> makeSmall(found.key()))).map(bytes -> new Picture(SmallPicture.mime(bytes), bytes));
     }
 
@@ -355,12 +555,22 @@ public class DesignChecks implements ReadingQueue {
         if (!canChange(actor, check)) {
             throw new DesignCheckException(DesignCheckException.Reason.FORBIDDEN);
         }
-        Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.id(), check.ocrStatus(), check.ocrText());
-        jdbc.update("UPDATE workspace_design_check SET findings = ?::jsonb, level = ?, complete = ?, checked_at = ? WHERE client_id = ? AND id = ? "
-                        + "AND ocr_status IS NOT DISTINCT FROM ? AND ocr_text IS NOT DISTINCT FROM ?", json(verdict.findings()), verdict.level().name(),
-                verdict.complete(), Timestamp.from(clock.instant()), check.clientId(), check.id(), check.ocrStatus(), check.ocrText());
+        checkAgain(check, check.typedText());
         log.info("Design check {} checked again by account {}", id, actor.accountId());
         return visible(actor, id);
+    }
+
+    /**
+     * Checks a version with what is served now and with this text as the one typed. Nothing is written when it was read again, or given to a seller, in the meantime.
+     *
+     * @return whether it was written
+     */
+    boolean checkAgain(Check check, String typed) {
+        Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), typed, check.id(), check.ocrStatus(), check.ocrText());
+        return jdbc.update("UPDATE workspace_design_check SET typed_text = ?, findings = ?::jsonb, level = ?, trademark_ran = ?, complete = ?, checked_at = ? "
+                        + "WHERE client_id = ? AND id = ? AND ocr_status IS NOT DISTINCT FROM ? AND ocr_text IS NOT DISTINCT FROM ? AND newest "
+                        + "AND (" + AWAY + ") IS NOT TRUE", typed, json(verdict.findings()), verdict.level().name(), verdict.trademarkRan(), verdict.complete(),
+                Timestamp.from(clock.instant()), check.clientId(), check.id(), check.ocrStatus(), check.ocrText()) > 0;
     }
 
     /**
@@ -380,10 +590,10 @@ public class DesignChecks implements ReadingQueue {
         }
         Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.id(), null, null);
         jdbc.update("UPDATE workspace_design_check SET ocr_status = NULL, ocr_engine = NULL, ocr_text = NULL, ocr_boxes = NULL, findings = ?::jsonb, level = ?, "
-                        + "complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status = ? AND ocr_text IS NOT DISTINCT FROM ? "
+                        + "trademark_ran = ?, complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status = ? AND ocr_text IS NOT DISTINCT FROM ? "
                         // a reading that arrived meanwhile is newer than what was asked to be read again
-                        + "AND ocr_boxes IS NOT DISTINCT FROM ?::jsonb", json(verdict.findings()), verdict.level().name(), verdict.complete(),
-                Timestamp.from(clock.instant()), check.clientId(), check.id(), status, check.ocrText(), check.ocrBoxes());
+                        + "AND ocr_boxes IS NOT DISTINCT FROM ?::jsonb AND newest AND (" + AWAY + ") IS NOT TRUE", json(verdict.findings()), verdict.level().name(),
+                verdict.trademarkRan(), verdict.complete(), Timestamp.from(clock.instant()), check.clientId(), check.id(), status, check.ocrText(), check.ocrBoxes());
         log.info("Design check {} put back to be read by account {}", id, actor.accountId());
         return visible(actor, id);
     }
@@ -417,25 +627,34 @@ public class DesignChecks implements ReadingQueue {
     }
 
     /**
-     * Keeps the picture of a check as a DESIGN picture of a listing of the same project, with what was read on it (ADR-111): the reading is copied, not done
-     * again, and the listing is audited by itself afterwards, as after any change of its pictures. The findings of the check are not copied.
+     * The listing a design is to be attached to.
      *
-     * @throws DesignCheckException NOT_FOUND for a check or a listing the person does not see, FORBIDDEN for a listing they may not edit, OTHER_PROJECT, and
-     *                              the refusals of a picture (LISTING_FULL, BUSY, NOT_A_PICTURE)
+     * @throws DesignCheckException NOT_FOUND for a listing the person does not see, OTHER_PROJECT for one of another project than the design's
      */
-    public ListingAssets.Attached attach(Actor actor, UUID id, UUID listingId) {
-        Check check = visible(actor, id);
+    Listing target(Actor actor, Check check, UUID listingId) {
         Listing listing = (listingId == null ? Optional.<Listing>empty() : access.listing(actor, listingId)).filter(found -> found.deletedAt() == null)
                 .orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND));
         if (!check.projectId().equals(projects.projectOfAccount(actor, listing.accountId()))) {
             throw new DesignCheckException(DesignCheckException.Reason.OTHER_PROJECT);
         }
+        return listing;
+    }
+
+    /**
+     * Keeps the picture of a check as a DESIGN picture of a listing of the same project, with what was read on it (ADR-111): the reading is copied, not done
+     * again, and the listing is audited by itself afterwards, as after any change of its pictures. The findings of the check are not copied. That a seller used the
+     * design is kept by {@link DesignHandoffs#attach}, the only way here.
+     *
+     * @param listing what {@link #target} found
+     * @throws DesignCheckException FORBIDDEN for a listing the person may not edit, and the refusals of a picture (LISTING_FULL, BUSY, NOT_A_PICTURE)
+     */
+    ListingAssets.Attached put(Actor actor, Check check, Listing listing) {
         byte[] bytes = store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()))
                 .orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND));
         try {
-            ListingAssets.Attached attached = assets.attachDesign(actor, listing.id(), bytes, check.ocrStatus(), check.ocrEngine(), check.ocrText(),
+            ListingAssets.Attached attached = assets.attachDesign(actor, listing, bytes, check.ocrStatus(), check.ocrEngine(), check.ocrText(),
                     check.ocrBoxes());
-            log.info("Design check {} attached to listing {} as asset {} by account {}", id, listing.id(), attached.asset().id(), actor.accountId());
+            log.info("Design check {} attached to listing {} as asset {} by account {}", check.id(), listing.id(), attached.asset().id(), actor.accountId());
             return attached;
         } catch (ListingAssets.AssetException e) {
             throw new DesignCheckException(switch (e.reason()) {
@@ -479,12 +698,13 @@ public class DesignChecks implements ReadingQueue {
         } catch (RuntimeException e) {
             // the reading is kept all the same, so that the picture does not stand in front of the others; a check that did not run is never OK
             log.warn("Design check {} not checked after its reading ({})", id, e.getClass().getSimpleName());
-            verdict = new Verdict(List.of(), Level.WATCH, false);
+            verdict = new Verdict(List.of(), Level.WATCH, false, false);
         }
+        // a version that is with a seller is read all the same: what the machine finds late is shown to both
         int changed = jdbc.update("UPDATE workspace_design_check SET ocr_status = ?, ocr_engine = ?, ocr_text = ?, ocr_boxes = ?::jsonb, findings = ?::jsonb, "
-                        + "level = ?, complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status IS NULL", read.status().name(),
-                clip(read.engine(), 255), text, PictureBoxes.json(read.boxes()), json(verdict.findings()), verdict.level().name(), verdict.complete(),
-                Timestamp.from(clock.instant()), check.clientId(), check.id());
+                        + "level = ?, trademark_ran = ?, complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status IS NULL", read.status().name(),
+                clip(read.engine(), 255), text, PictureBoxes.json(read.boxes()), json(verdict.findings()), verdict.level().name(), verdict.trademarkRan(),
+                verdict.complete(), Timestamp.from(clock.instant()), check.clientId(), check.id());
         if (changed > 0) {
             log.info("Reading {} kept for design check {}", read.status(), id);
         }
@@ -493,14 +713,14 @@ public class DesignChecks implements ReadingQueue {
     // ------------------------------------------------------------------ the verdict
 
     /** What the trademark path said of a design, and the level it comes to. */
-    record Verdict(List<Finding> findings, Level level, boolean complete) {
+    record Verdict(List<Finding> findings, Level level, boolean trademarkRan, boolean complete) {
     }
 
     private Verdict verdict(UUID clientId, UUID projectId, Marketplace marketplace, String typed, UUID pictureId, String status, String text) {
-        ListingAuditor.Env env = auditor.designEnv(clientId, marketplace, contexts.of(clientId, marketplace.name(), projectId));
+        ListingAuditor.Env env = auditor.designEnv(clientId, marketplace, contexts.ofDesign(clientId, marketplace.name(), projectId));
         ListingAuditor.DesignDraft draft = auditor.checkDesign(env, typed, pictureId, status, text);
         List<Finding> findings = draft.findings().stream().map(DesignChecks::finding).toList();
-        return new Verdict(findings, level(draft.findings(), draft.complete()), draft.complete());
+        return new Verdict(findings, level(draft.findings(), draft.complete()), draft.trademarkRan(), draft.complete());
     }
 
     /** FIX for a finding that needs fixing first (error, high), WATCH for a warning or a check that is not complete, OK only for a complete check with neither. */
@@ -524,8 +744,18 @@ public class DesignChecks implements ReadingQueue {
                 rs.getObject("uploaded_by", UUID.class), rs.getString("name"), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("mime"),
                 rs.getLong("bytes"), rs.getInt("width"), rs.getInt("height"), rs.getString("sha256"), rs.getString("ocr_status"), rs.getString("ocr_engine"),
                 rs.getString("ocr_text"), rs.getString("ocr_boxes"), rs.getString("typed_text"), findings(rs.getString("findings")),
-                Level.valueOf(rs.getString("level")), rs.getBoolean("complete"), rs.getTimestamp("checked_at").toInstant(),
-                rs.getTimestamp("created_at").toInstant());
+                Level.valueOf(rs.getString("level")), rs.getObject("trademark_ran", Boolean.class), rs.getBoolean("complete"), version(rs), handoff(rs),
+                rs.getTimestamp("checked_at").toInstant(), rs.getTimestamp("created_at").toInstant());
+    }
+
+    private static Version version(ResultSet rs) throws SQLException {
+        UUID first = rs.getObject("design_id", UUID.class);
+        return new Version(first == null ? rs.getObject("id", UUID.class) : first, rs.getInt("version"), rs.getBoolean("newest"));
+    }
+
+    private static Handoff handoff(ResultSet rs) throws SQLException {
+        String state = rs.getString("handoff");
+        return state == null ? null : new Handoff(Handed.valueOf(state), rs.getObject("given_to", UUID.class), rs.getTimestamp("handoff_at").toInstant());
     }
 
     private List<Finding> findings(String json) {

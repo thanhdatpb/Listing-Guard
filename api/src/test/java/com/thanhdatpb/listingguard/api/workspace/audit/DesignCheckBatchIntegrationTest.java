@@ -24,6 +24,7 @@ import com.thanhdatpb.listingguard.image.look.LookReading;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
 import java.awt.Color;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -122,8 +123,8 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         JsonNode list = data(designer, get(LIST));
         assertThat(list.path("batchMax").asInt()).isEqualTo(20);
         assertThat(list.path("cut").asBoolean()).isFalse();
-        assertThat(list.path("filters").findValuesAsText("code")).containsExactly("FIX", "ANSWER", "CHECKING", "OK", "ALL");
-        assertThat(list.path("filters").findValuesAsText("label")).containsExactly("Cần sửa", "Cần trả lời", "Đang kiểm", "Ổn", "Tất cả");
+        assertThat(list.path("filters").findValuesAsText("code")).containsExactly("FIX", "ANSWER", "CHECKING", "OK", "GIVEN", "ALL");
+        assertThat(list.path("filters").findValuesAsText("label")).containsExactly("Cần sửa", "Cần trả lời", "Đang kiểm", "Ổn", "Đã giao", "Tất cả");
         assertThat(count(list, "ALL")).isEqualTo(2);
         assertThat(count(list, "CHECKING")).isEqualTo(2);
         assertThat(list.path("items").get(0).path("why").asText()).isEqualTo("Máy đang đọc chữ trên ảnh");
@@ -148,7 +149,7 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         assertThat(list.path("pending").asBoolean()).isFalse();
         assertThat(data(designer, get(LIST + "/" + second)).path("clear").path("label").asText()).isEqualTo("Không thấy vấn đề: 1 dòng chữ trên ảnh");
         assertThat(list.path("items").get(0).path("why").asText()).as("says nothing is safe").isEqualTo("Máy không thấy gì phải sửa, nhưng có thể bỏ sót");
-        assertThat(list.path("items").get(0).path("next").asText()).isEqualTo("Tự xem ảnh");
+        assertThat(list.path("items").get(0).path("next").asText()).isEqualTo("Giao cho seller");
 
         // a design is taken down: the other one is not finished until it was compared
         assertThat(data(w.lead(), post(LIST + "/" + first + "/takedowns").contentType(MediaType.APPLICATION_JSON)
@@ -250,6 +251,124 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         assertThat(sent.count()).as(sent.describe()).isLessThanOrEqualTo(15);
         System.out.printf("Design checks, every part on: list of 200 %d statements and %d bytes, one check at most %d statements, sending one %d%n",
                 counted.count(), body.length, most, sent.count());
+    }
+
+    /** The requests that took more statements than a request may, with what they asked: said together at the end, so that one run shows all of them. */
+    private final List<String> over = new ArrayList<>();
+
+    /** Asks once, and says how many statements that took. */
+    private int within(ConsoleAccount who, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
+        return within(15, who, request);
+    }
+
+    private int within(int limit, ConsoleAccount who, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
+        var counted = QueryCounter.count(() -> call(who, request));
+        String body = counted.result().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(counted.result().getStatus()).as(body).isEqualTo(200);
+        assertThat(json.readTree(body).path("data").path("outcome").asText("DONE")).as(body).isEqualTo("DONE");
+        if (counted.count() > limit) {
+            var asked = request.buildRequest(new org.springframework.mock.web.MockServletContext());
+            over.add(asked.getMethod() + " " + asked.getRequestURI() + ": " + counted.count() + " statements\n" + counted.describe());
+        }
+        return counted.count();
+    }
+
+    private static AbstractMockHttpServletRequestBuilder<?> sent(String path, String body) {
+        return post(path).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    /** A reason for everything there is to look at on a design. */
+    private int explained(String id) throws Exception {
+        JsonNode page = data(designer, get(LIST + "/" + id));
+        List<String> subjects = new ArrayList<>();
+        page.path("tasks").forEach(task -> subjects.add(task.path("keep").path("subject").asText()));
+        page.path("handoff").path("parts").forEach(part -> subjects.add(part.path("subject").asText()));
+        int most = 0;
+        for (String subject : subjects) {
+            most = Math.max(most, within(designer, sent(LIST + "/" + id + "/reasons", "{\"subject\":\"" + subject + "\",\"reason\":\"Từ thường\"}")));
+        }
+        return most;
+    }
+
+    /** ADR-124: two hundred designs that went to a seller, each with reasons and long notes, and every step on the way. */
+    @Test
+    void handingDesignsOverStaysWithinTheBudgetOfARequest() throws Exception {
+        String gone = upload("Gone", Color.GREEN);
+        assertThat(data(w.lead(), sent(LIST + "/" + gone + "/takedowns", "{\"reason\":\"OTHER\",\"date\":\"2026-12-01\"}")).path("outcome").asText()).isEqualTo("DONE");
+        String marks = "[{\"pack\":\"trademark\",\"ruleId\":\"exact_mark\",\"level\":\"medium\",\"source\":\"CATALOG\",\"field\":\"design_text\",\"mark\":\"Teld Brin\","
+                + "\"message\":\"m\"},{\"pack\":\"trademark\",\"ruleId\":\"exact_mark\",\"level\":\"medium\",\"source\":\"CATALOG\",\"field\":\"image_ocr\",\"mark\":"
+                + "\"Zorvex Quilt\",\"message\":\"m\"}]";
+        jdbc.update("INSERT INTO workspace_design_check (id, client_id, project_id, uploaded_by, name, marketplace, storage, object_key, sha256, mime, bytes, width, "
+                + "height, ocr_status, findings, level, complete, trademark_ran, checked_at, created_at, handoff, given_to, handoff_at) SELECT gen_random_uuid(), ?, ?, ?, "
+                + "rpad('Tên thiết kế dài ' || n || ' ', 120, 'ế'), 'ETSY', 'LOCAL', 'none/' || n, encode(sha256(('handed' || n)::bytea), 'hex'), 'image/png', 1, 1, 1, "
+                + "'DONE', ?::jsonb, 'WATCH', TRUE, TRUE, now(), now() - n * interval '1 minute', 'GIVEN', ?, now() FROM generate_series(1, 204) n", w.client(),
+                w.alpha().id(), designer.getId(), marks, w.seller().getId());
+        String step = "INSERT INTO workspace_design_step (client_id, design_id, check_id, kind, actor_id, seller_id, subject, note, created_at) SELECT client_id, id, id, ";
+        for (String mark : List.of("teld brin", "zorvex quilt")) {
+            jdbc.update(step + "'REASON', uploaded_by, NULL, ?, rpad('Lý do ', 500, 'ế'), now() FROM workspace_design_check WHERE given_to = ?", "words:" + mark,
+                    w.seller().getId());
+        }
+        jdbc.update(step + "'GIVEN', uploaded_by, given_to, NULL, NULL, now() FROM workspace_design_check WHERE given_to = ?", w.seller().getId());
+
+        var of = QueryCounter.count(() -> call(w.seller(), get(LIST)));
+        assertThat(of.count()).as(of.describe()).isLessThanOrEqualTo(15);
+        assertThat(json.readTree(of.result().getContentAsString(StandardCharsets.UTF_8)).path("data").path("items")).hasSize(200);
+        assertThat(of.result().getContentAsByteArray().length).as("bytes of the list of a seller").isLessThan(150_000);
+        int strip = within(w.seller(), get(LIST + "/given"));
+        int menu = Math.max(within(w.seller(), get("/app-api/nav")), Math.max(within(designer, get("/app-api/nav")), within(w.owner(), get("/app-api/nav"))));
+
+        // all of them came back, with a note longer than the list shows: the longest rows there are
+        jdbc.update("UPDATE workspace_design_check SET handoff = 'RETURNED' WHERE given_to = ?", w.seller().getId());
+        jdbc.update(step + "'RETURNED', given_to, given_to, NULL, rpad('Ghi chú ', 500, 'ế'), now() FROM workspace_design_check WHERE given_to = ?", w.seller().getId());
+        var back = QueryCounter.count(() -> call(w.lead(), get(LIST)));
+        assertThat(back.count()).as(back.describe()).isLessThanOrEqualTo(15);
+        System.out.printf("Designs that came back: list of a lead %d bytes%n", back.result().getContentAsByteArray().length);
+        assertThat(back.result().getContentAsByteArray().length).as("bytes of the list of a lead").isLessThan(150_000);
+
+        // one design through every step: two versions, a person's word, a reason, given, used, given back, given again, taken back
+        String first = upload("Thiết kế 1", Color.RED);
+        for (int i = 0; i < 1000 && (looks.lookNext() | takenDown.hashNext()); i++) {
+            // one picture a turn
+        }
+        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'FAILED' WHERE id = ?", UUID.fromString(first));
+        int most = within(designer, sent(LIST + "/" + first + "/confirm", "{\"text\":\"Hello there\"}"));
+        most = Math.max(most, explained(first));
+        String toSeller = "{\"sellerId\":\"" + w.seller().getId() + "\"}";
+        most = Math.max(most, within(designer, sent(LIST + "/" + first + "/give", toSeller)));
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "BT-9", "Plain mug", "A plain mug.", "gift");
+        most = Math.max(most, within(w.seller(), get(LIST + "/" + first + "/listings").param("sku", "BT-9")));
+        // this one writes a picture of a listing and queues the check of that listing, as the tab "Ảnh" does
+        int attach = within(24, w.seller(), sent(LIST + "/" + first + "/attach", "{\"listingId\":\"" + listing.id() + "\"}"));
+        most = Math.max(most, within(w.seller(), sent(LIST + "/" + first + "/return", "{\"note\":\"Chữ bị cắt\"}")));
+        var version = multipart(LIST + "/" + first + "/versions").file(new MockMultipartFile("file", "design", "image/png", ImageTextFixtures.picture(Color.BLUE)));
+        most = Math.max(most, within(designer, version.param("text", "Hello there")));
+        String second = data(designer, get(LIST)).path("items").get(0).path("id").asText();
+        for (int i = 0; i < 1000 && (looks.lookNext() | takenDown.hashNext()); i++) {
+            // one picture a turn
+        }
+        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'EMPTY', complete = TRUE WHERE id = ?", UUID.fromString(second));
+        most = Math.max(most, explained(second));
+        int page = Math.max(within(designer, get(LIST + "/" + second)), within(w.lead(), get(LIST + "/" + first)));
+        most = Math.max(most, within(w.lead(), sent(LIST + "/" + second + "/give", toSeller)));
+        most = Math.max(most, within(designer, sent(LIST + "/" + second + "/take-back", "{}")));
+        most = Math.max(most, within(designer, sent(LIST + "/" + second + "/give", toSeller)));
+        page = Math.max(page, within(w.seller(), get(LIST + "/" + second)));
+
+        int form = within(w.seller(), get("/app-api/listings/new").param("design", second));
+        String values = "\"values\":{\"sku\":\"%s\",\"title\":\"Plain mug\",\"description\":\"Plain.\",\"tags\":\"gift\",\"price\":\"19.99\",\"quantity\":\"5\","
+                + "\"category\":\"Mugs\",\"who_made\":\"i_did\",\"when_made\":\"made_to_order\"}}";
+        String account = "{\"account\":\"" + w.alphaShop().id() + "\",";
+        var plain = QueryCounter.count(() -> call(w.seller(), sent("/app-api/listings/new", account + values.formatted("BT-10"))));
+        var made = QueryCounter.count(() -> call(w.seller(), sent("/app-api/listings/new", account + "\"design\":\"" + second + "\"," + values.formatted("BT-11"))));
+        assertThat(plain.result().getContentAsString(StandardCharsets.UTF_8)).contains("DONE");
+        assertThat(made.result().getContentAsString(StandardCharsets.UTF_8)).contains("DONE");
+        assertThat(jdbc.queryForObject("SELECT handoff FROM workspace_design_check WHERE id = ?", String.class, UUID.fromString(second))).isEqualTo("USED");
+        System.out.printf("Designs handed over: list of a seller %d statements and %d bytes, of a lead %d and %d, line on Listing %d, menu %d, page of a design %d, each "
+                        + "step at most %d, attaching %d, form of a new listing %d, a new listing %d and with a design %d%n", of.count(),
+                of.result().getContentAsByteArray().length, back.count(), back.result().getContentAsByteArray().length, strip, menu, page, most, attach, form,
+                plain.count(), made.count());
+        assertThat(over).as("requests that ask more statements than they may").isEmpty();
+        assertThat(made.count() - plain.count()).as("what a design adds to a new listing: finding it, how it stands, and attaching it").isLessThanOrEqualTo(24);
     }
 
     @Test

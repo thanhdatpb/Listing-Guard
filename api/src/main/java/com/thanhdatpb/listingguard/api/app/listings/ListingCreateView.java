@@ -18,10 +18,17 @@ public final class ListingCreateView {
     /**
      * The form of a new listing. Without an account chosen {@code accounts} are the accounts the person may create in and nothing else is set; with one,
      * {@code fields} are the standard columns of its template and {@code extra} the columns that are the account's own. {@code problem} says why the form cannot be
-     * used (the account is off, it has no template); {@code skuPattern} says the project makes the SKU when it is left empty.
+     * used (the account is off, it has no template); {@code skuPattern} says the project makes the SKU when it is left empty. {@code design} is the design the
+     * listing is made of (ADR-124), null for a listing made without one: only the accounts of its project are there then, and an only one is chosen by itself.
      */
     @Schema(name = "ListingNew")
-    public record NewForm(List<Coded> accounts, Coded account, String marketplace, List<NewField> fields, List<NewField> extra, boolean skuPattern, String problem) {
+    public record NewForm(List<Coded> accounts, Coded account, String marketplace, List<NewField> fields, List<NewField> extra, boolean skuPattern, String problem,
+                          @Schema(nullable = true) NewDesign design) {
+    }
+
+    /** The design a new listing is made of: the check its picture is read from, and its name. */
+    @Schema(name = "ListingNewDesign")
+    public record NewDesign(String id, String name) {
     }
 
     /** A column of the form: the key the value is sent by, its header, the standard field it is (empty for none) and whether it is a long text. */
@@ -29,9 +36,9 @@ public final class ListingCreateView {
     public record NewField(String key, String header, String target, boolean multiline) {
     }
 
-    /** What is typed: the account and the value of each column by its key. */
+    /** What is typed: the account and the value of each column by its key; {@code design} is the design the listing is made of, left out for none. */
     @Schema(name = "ListingNewBody")
-    public record NewBody(String account, Map<String, String> values) {
+    public record NewBody(String account, Map<String, String> values, @Schema(nullable = true) String design) {
     }
 
     /** What a creation or a clone did: {@code DONE} or {@code REJECTED}; {@code open} is the listing to open, null when the person goes back to the list. */

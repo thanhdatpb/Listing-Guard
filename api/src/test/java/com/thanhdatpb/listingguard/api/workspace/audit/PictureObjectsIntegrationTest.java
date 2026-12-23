@@ -158,7 +158,7 @@ class PictureObjectsIntegrationTest extends VariationsBase {
 
         World elsewhere = world();
         assertThat(send(elsewhere.owner(), answers(page + "/objects/smartphone", NONE_OF_THEM)).getStatus()).as("another client").isEqualTo(404);
-        assertThat(send(w.seller(), answers(page + "/objects/smartphone", NONE_OF_THEM)).getStatus()).as("not their screen").isEqualTo(403);
+        assertThat(send(w.seller(), answers(page + "/objects/smartphone", NONE_OF_THEM)).getStatus()).as("a design that was not given to them (ADR-124)").isEqualTo(404);
         nextRequest();
         assertThat(mvc.perform(answers(page + "/objects/smartphone", NONE_OF_THEM).with(signedIn(userOf(designer)))).andReturn().getResponse().getStatus())
                 .as("no token").isEqualTo(403);

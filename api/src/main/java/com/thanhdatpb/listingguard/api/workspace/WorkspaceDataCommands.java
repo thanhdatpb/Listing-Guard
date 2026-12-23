@@ -87,6 +87,8 @@ public class WorkspaceDataCommands {
             "workspace_bulk_run_row", "workspace_bulk_run", "workspace_queue_pref",
             // ADR-119 (V113): what was taken down points at a listing or a design check, and its rows at each other (one statement deletes them all)
             "workspace_takedown_picture", "workspace_takedown", "workspace_picture_hash",
+            // ADR-124 (V115): the steps of the designs point at a design check and at the listing it was used in
+            "workspace_design_step",
             // ADR-081 (V79): the pictures point at the listings
             "workspace_listing_asset",
             // ADR-107 (V104): the design declarations and reviews point at the listings

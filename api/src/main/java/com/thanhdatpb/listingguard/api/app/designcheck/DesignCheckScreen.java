@@ -1,8 +1,6 @@
 package com.thanhdatpb.listingguard.api.app.designcheck;
 
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
-import com.thanhdatpb.listingguard.api.app.ScreenAccess;
-import com.thanhdatpb.listingguard.api.app.ScreenId;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Answer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidate;
@@ -13,9 +11,10 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Line;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Page;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Project;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Row;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignStandings.Kept;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Missing;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Standing;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Step;
-import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Todo;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen;
@@ -29,19 +28,16 @@ import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.ListingContent;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
-import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
-import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignCheckException;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess.DesignScope;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
-import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns.State;
 import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns.Subject;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
-import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -50,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
@@ -57,10 +54,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * "Kiểm thiết kế" (ADR-111): the list of the checks a person sees, sending a design, the page of one check, checking it again, having its picture read again
- * and attaching it to a listing. Every rule is {@link DesignChecks}'s; this class only says it in the person's words. A check the person may not see is a 404, an
- * action they may not take on one they see a 403, and a refusal they can act on (the file, the name, the text, a full listing) an answer. With the objects of
- * ADR-112 on, the level shown is the worse of the text (kept with the check) and of the picture (read with it), and the picture's answers are given here.
+ * "Kiểm thiết kế" (ADR-111): the list of the checks a person sees, sending a design, the page of one check, checking it again and having its picture read again.
+ * Every rule is {@link DesignChecks}'s; this class only says it in the person's words, and {@link DesignAnswers} how it went. With the objects of ADR-112 on, the
+ * level shown is the worse of the text (kept with the check) and of the picture (read with it), and the picture's answers are given here. What is between a
+ * designer and a seller is {@link DesignHandoffScreen}'s (ADR-124).
  */
 @Service
 @ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.design-check.enabled:false}")
@@ -71,87 +68,83 @@ public class DesignCheckScreen {
 
     private final DesignChecks checks;
     private final DesignTasks tasks;
-    private final ScreenAccess screens;
+    private final DesignStandings standings;
+    private final DesignHandoffScreen handoffs;
+    private final DesignAnswers answers;
     private final ConsoleMessages messages;
     private final ConsoleAccountRoles people;
-    private final ObjectProvider<ImageTextReader> reader;
     private final ObjectProvider<PictureObjectsScreen> pictureObjects;
     private final ObjectProvider<PictureLooks> looks;
     private final ObjectProvider<UsptoChecks> uspto;
     private final ObjectProvider<TakedownScreen> takedowns;
 
-    DesignCheckScreen(DesignChecks checks, DesignTasks tasks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people,
-                      ObjectProvider<ImageTextReader> reader, ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks,
+    DesignCheckScreen(DesignChecks checks, DesignTasks tasks, DesignStandings standings, DesignHandoffScreen handoffs, DesignAnswers answers,
+                      ConsoleMessages messages, ConsoleAccountRoles people, ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks,
                       ObjectProvider<UsptoChecks> uspto, ObjectProvider<TakedownScreen> takedowns) {
-        this.takedowns = takedowns;
-        this.uspto = uspto;
-        this.pictureObjects = pictureObjects;
-        this.looks = looks;
         this.checks = checks;
         this.tasks = tasks;
-        this.screens = screens;
+        this.standings = standings;
+        this.handoffs = handoffs;
+        this.answers = answers;
         this.messages = messages;
         this.people = people;
-        this.reader = reader;
+        this.pictureObjects = pictureObjects;
+        this.looks = looks;
+        this.uspto = uspto;
+        this.takedowns = takedowns;
     }
 
     private Actor actor(Viewer viewer) {
-        if (!screens.open(viewer, ScreenId.DESIGN_CHECK)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        return viewer.actor();
-    }
-
-    private boolean readingOn() {
-        return reader.getIfAvailable() != null;
-    }
-
-    private static long megabytes() {
-        return UploadedImage.MAX_BYTES / (1024 * 1024);
-    }
-
-    private static long megapixels() {
-        return UploadedImage.MAX_PIXELS / 1_000_000;
+        return answers.actor(viewer);
     }
 
     // ------------------------------------------------------------------ the list
 
-    /** The checks the person sees, newest first, and the projects they may send a design to. */
+    /** The checks the person sees, newest first, and the projects they may send a design to; for a seller, the designs that are with them. */
     public Checks list(Viewer viewer) {
         Actor actor = actor(viewer);
         List<DesignScope> scopes = checks.scopes(actor);
+        Map<UUID, String> projects = new HashMap<>();
+        checks.receiving(actor).forEach(project -> projects.put(project.id(), project.name()));
         Map<UUID, DesignScope> byId = new HashMap<>();
-        scopes.forEach(scope -> byId.put(scope.project().id(), scope));
+        scopes.forEach(scope -> {
+            byId.put(scope.project().id(), scope);
+            projects.put(scope.project().id(), scope.project().name());
+        });
         List<Check> found = checks.list(actor, null);
-        Map<UUID, String> emails = found.stream().anyMatch(check -> everyone(byId.get(check.projectId()))) ? people.emails(actor.clientId()) : Map.of();
-        boolean on = readingOn();
-        PictureObjectsScreen objects = pictureObjects.getIfAvailable();
-        Map<UUID, PictureObjectsScreen.Summary> pictures = objects == null ? Map.of() : objects.summaries(actor.clientId(), found.stream().map(Check::id).toList());
-        TakedownScreen down = takedowns.getIfAvailable();
-        Map<UUID, State> takenDown = down == null ? Map.of() : down.states(actor, found.stream().map(Check::id).toList());
+        Map<UUID, Kept> kept = standings.kept(actor, found);
+        Map<UUID, Standing> standing = standings.of(actor, found, kept);
+        // the name of a colleague: of who sent a design, for whoever sees every design of the project, and of who has it or gave it
+        Map<UUID, String> names = found.stream().anyMatch(check -> check.handoff() != null || everyone(byId.get(check.projectId())))
+                ? people.names(actor.clientId()) : Map.of();
         List<Row> rows = found.stream().map(check -> {
-            PictureObjectsScreen.Summary picture = pictures.get(check.id());
-            State alike = takenDown.get(check.id());
-            DesignChecks.Level level = shown(check, picture == null ? null : picture.level(), alike);
-            Missing missing = missing(check, on, picture == null || picture.finished(), picture != null && picture.pending(), alike);
-            Step step = DesignTasks.step(level, working(missing));
-            Todo todo = tasks.todo(check, picture == null ? List.of() : picture.objects(), alike);
-            return new Row(check.id().toString(), check.name(), scopes.size() == 1 ? null : projectName(byId.get(check.projectId())), step.name(), level.name(),
-                    tasks.label(level), tasks.why(step, todo, missing), tasks.next(step, todo), ConsoleDates.dateTime(messages, check.createdAt()),
-                    uploader(byId.get(check.projectId()), check, emails));
+            DesignHandoffScreen.Place place = handoffs.place(actor, standing.get(check.id()), kept.getOrDefault(check.id(), Kept.NONE), names);
+            DesignChecks.Level level = standing.get(check.id()).level();
+            return new Row(check.id().toString(), check.name(), check.version().number() == 1 ? null : handoffs.label(check.version().number()),
+                    projects.size() == 1 ? null : projects.getOrDefault(check.projectId(), "—"), place.step().name(), level.name(), tasks.label(level), place.why(),
+                    place.next(), ConsoleDates.dateTime(messages, check.createdAt()), uploader(byId.get(check.projectId()), check, names));
         }).toList();
-        boolean pending = on && found.stream().anyMatch(check -> check.ocrStatus() == null) || takenDown.containsValue(State.WAITING)
-                || pictures.values().stream().anyMatch(PictureObjectsScreen.Summary::pending);
         return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
-                scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), megabytes(), megapixels(),
-                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, on, pending, objects != null, DesignChecks.LIST_LIMIT,
-                rows.size() >= DesignChecks.LIST_LIMIT, filters(rows), rows);
+                scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), DesignAnswers.megabytes(),
+                DesignAnswers.megapixels(), DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, standings.readingOn(),
+                standing.values().stream().anyMatch(Standing::working), pictureObjects.getIfAvailable() != null, DesignChecks.LIST_LIMIT,
+                rows.size() >= DesignChecks.LIST_LIMIT, filters(rows, !scopes.isEmpty(), scopes.isEmpty() || !checks.receiving(actor).isEmpty()), rows);
     }
 
-    /** The choices of the list with their counts, each there even when it holds nothing. */
-    private List<Filter> filters(List<Row> rows) {
+    /** The choices of the list with their counts, each there even when it holds nothing: those of a person who works on designs, and those of a seller. */
+    private List<Filter> filters(List<Row> rows, boolean works, boolean receives) {
+        List<Step> steps = new ArrayList<>();
+        if (receives) {
+            steps.add(Step.RECEIVED);
+        }
+        if (works) {
+            steps.addAll(List.of(Step.FIX, Step.ANSWER, Step.CHECKING, Step.OK, Step.GIVEN));
+        }
+        if (receives) {
+            steps.add(Step.USED);
+        }
         List<Filter> filters = new ArrayList<>();
-        for (Step step : Step.values()) {
+        for (Step step : steps) {
             filters.add(new Filter(step.name(), messages.get("app.designcheck.filter." + step.name().toLowerCase(Locale.ROOT)),
                     (int) rows.stream().filter(row -> row.step().equals(step.name())).count()));
         }
@@ -159,43 +152,13 @@ public class DesignCheckScreen {
         return filters;
     }
 
-    /** The part of the check that did not run in full: one the machine is still at before one it cannot do. Null for a check that ran in full. */
-    private static Missing missing(Check check, boolean reading, boolean looked, boolean looking, State alike) {
-        if (check.ocrStatus() == null && reading) {
-            return Missing.READING;
-        }
-        if (looking) {
-            return Missing.LOOKING;
-        }
-        if (alike == State.WAITING) {
-            return Missing.COMPARING;
-        }
-        return !readFull(check) ? Missing.READ : !looked ? Missing.LOOKED : alike == State.FAILED ? Missing.COMPARED : !check.complete() ? Missing.TRADEMARK : null;
-    }
-
-    private static boolean working(Missing missing) {
-        return missing == Missing.READING || missing == Missing.LOOKING || missing == Missing.COMPARING;
-    }
-
-    /**
-     * The level a person sees: that of the text, or a worse one of what is drawn in the picture (ADR-112; null when objects are not looked for) or of its being like
-     * a design that was taken down (ADR-119; null when there is nothing to say).
-     */
-    private static DesignChecks.Level shown(Check check, DesignObjects.Level picture, State takenDown) {
-        DesignObjects.Level alike = takenDown == null ? null : DesignObjects.Level.valueOf(TakedownScreen.level(takenDown).name());
-        return DesignChecks.Level.valueOf(DesignObjects.Level.valueOf(check.level().name()).worse(picture).worse(alike).name());
-    }
-
     private static boolean everyone(DesignScope scope) {
         return scope != null && scope.grant() == Grant.YES;
     }
 
-    private static String projectName(DesignScope scope) {
-        return scope == null ? "—" : scope.project().name();
-    }
-
-    private static String uploader(DesignScope scope, Check check, Map<UUID, String> emails) {
-        return everyone(scope) && check.uploadedBy() != null ? emails.getOrDefault(check.uploadedBy(), "—") : null;
+    /** Who sent a design, for whoever sees every design of the project. */
+    private static String uploader(DesignScope scope, Check check, Map<UUID, String> names) {
+        return everyone(scope) && check.uploadedBy() != null ? names.getOrDefault(check.uploadedBy(), "—") : null;
     }
 
     // ------------------------------------------------------------------ one check
@@ -209,7 +172,7 @@ public class DesignCheckScreen {
         }
         Check check = found.get();
         DesignScope scope = checks.scopes(actor).stream().filter(s -> s.project().id().equals(check.projectId())).findFirst().orElse(null);
-        boolean on = readingOn();
+        boolean on = standings.readingOn();
         boolean change = checks.canChange(actor, check);
         String status = check.ocrStatus();
         PictureObjectsScreen seen = pictureObjects.getIfAvailable();
@@ -217,34 +180,42 @@ public class DesignCheckScreen {
         PictureObjects objects = picture == null ? null : picture.picture();
         TakedownScreen down = takedowns.getIfAvailable();
         TakedownScreen.Alike alike = down == null ? null : down.ofDesignCheck(actor, check.id());
-        State state = alike == null ? null : alike.state();
-        DesignChecks.Level level = shown(check, objects == null ? null : DesignObjects.Level.valueOf(objects.level()), state);
-        Missing missing = missing(check, on, picture == null || picture.finished(), objects != null && objects.pending(), state);
-        boolean pending = working(missing);
+        DesignHandoffScreen.Story story = handoffs.story(actor, check);
+        Standing standing = tasks.standing(check, on, story.kept().confirmed() != null, objects == null ? null : DesignObjects.Level.valueOf(objects.level()),
+                picture == null || picture.finished(), objects != null && objects.pending(), objects == null ? List.of() : objects.objects(),
+                alike == null ? null : alike.likeness());
         // what the USPTO says of a filing moves no level
         UsptoChecks known = uspto.getIfAvailable();
         Map<String, UsptoCheckView.Check> filings = known == null ? Map.of() : known.of(check.findings().stream().map(DesignChecks.Finding::serial).toList());
-        Todo todo = tasks.todo(check, objects == null ? List.of() : objects.objects(), state);
-        DesignTasks.Numbered numbered = tasks.numbered(check, todo, picture == null ? Map.of() : picture.places(),
-                alike == null ? null : alike.match().message(), filings);
-        Map<UUID, String> emails = everyone(scope) ? people.emails(actor.clientId()) : Map.of();
-        return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), projectName(scope), check.marketplace().name(),
-                level.name(), tasks.label(level), check.complete(), tasks.heading(todo, DesignTasks.step(level, pending)), numbered.tasks(), numbered.marks(),
-                notes(check, on, picture, alike, numbered), tasks.clear(check, todo, missing == null), status != null ? status : on ? "UNREAD" : "OFF",
-                readLabel(check, on), readFull(check), ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(),
+        DesignTasks.Numbered numbered = tasks.numbered(check, standing.todo(), picture == null ? Map.of() : picture.places(),
+                alike == null ? null : alike.match().message(), filings, story::keep);
+        String project = scope != null ? scope.project().name() : checks.receiving(actor).stream().filter(p -> p.id().equals(check.projectId()))
+                .map(ProjectModels.Project::name).findFirst().orElse("—");
+        return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), project, check.marketplace().name(),
+                standing.level().name(), tasks.label(standing.level()), check.complete(), tasks.heading(standing.todo(), DesignTasks.step(standing)),
+                numbered.tasks(), numbered.marks(), notes(check, on, change && !standing.confirmed(), picture, alike, numbered),
+                tasks.clear(check, standing.todo(), standing.full()),
+                status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), check.readFull(),
+                ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(),
                 check.typedText(), check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
-                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, emails), pending, change,
-                change && on && status != null && (!status.equals(ImageText.Status.DONE.name()) || check.readWithoutPlaces()), checks.canAttach(actor, check), objects,
+                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, story.names()), standing.working(), change,
+                change && on && status != null && (!status.equals(ImageText.Status.DONE.name()) || check.readWithoutPlaces()),
+                handoffs.canAttach(actor, standing), objects,
                 down == null ? null : down.takedowns(Subject.design(check.clientId(), check.id()), check.marketplace(), down.canRecord(actor, check)),
-                alike == null ? null : alike.match()));
+                alike == null ? null : alike.match(), handoffs.view(actor, standing, story)));
     }
 
-    /** What did not run in full, each in a sentence of its own, and why marks are missing on a picture that was read before they were kept. */
-    private List<String> notes(Check check, boolean on, PictureObjectsScreen.Shown picture, TakedownScreen.Alike alike, DesignTasks.Numbered numbered) {
+    /**
+     * What did not run in full, each in a sentence of its own, and why marks are missing on a picture that was read before they were kept.
+     *
+     * @param types whether it is this person who types the text no machine reads, and did not yet
+     */
+    private List<String> notes(Check check, boolean on, boolean types, PictureObjectsScreen.Shown picture, TakedownScreen.Alike alike,
+                               DesignTasks.Numbered numbered) {
         List<String> notes = new ArrayList<>();
         if (check.ocrStatus() == null) {
-            notes.add(on ? tasks.missing(Missing.READING) : messages.get("app.designcheck.note.off"));
-        } else if (!readFull(check)) {
+            notes.add(on ? tasks.missing(Missing.READING) : messages.get(types ? "app.designcheck.note.off" : "app.designcheck.note.nobody"));
+        } else if (!check.readFull()) {
             notes.add(messages.get("app.designcheck.note.unread"));
         } else if (!check.complete()) {
             notes.add(messages.get("app.designcheck.note.trademark"));
@@ -255,19 +226,13 @@ public class DesignCheckScreen {
             // not looked at, or looked at and not compared with the logos
             notes.add(picture.picture().status().equals("DONE") ? picture.picture().logoNote() : picture.picture().note());
         }
-        if (alike != null && (alike.state() == State.WAITING || alike.state() == State.FAILED)) {
+        if (alike != null && alike.likeness().entry() == null) {
             notes.add(alike.match().message());
         }
         if (numbered.unplaced()) {
             notes.add(messages.get("app.picture.unplaced"));
         }
         return notes;
-    }
-
-    /** Whether the text on the picture was read in full: read, and neither failed nor cut. */
-    private static boolean readFull(Check check) {
-        String status = check.ocrStatus();
-        return status != null && !status.equals(ImageText.Status.FAILED.name()) && !status.equals(ImageText.Status.INCOMPLETE.name());
     }
 
     private String readLabel(Check check, boolean on) {
@@ -310,7 +275,7 @@ public class DesignCheckScreen {
         if (project == null || project.isBlank()) {
             List<DesignScope> open = checks.scopes(actor).stream().filter(scope -> scope.project().enabled()).toList();
             if (open.size() != 1) {
-                return refused("project_missing");
+                return answers.refused("project_missing");
             }
             projectId = open.get(0).project().id();
         } else {
@@ -320,50 +285,37 @@ public class DesignCheckScreen {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
         }
-        if (bytes == null || size <= 0) {
-            return refused("empty");
-        }
-        if (size > UploadedImage.MAX_BYTES) {
-            return refused("too_large");
+        Answer file = answers.refusedFile(size, bytes);
+        if (file != null) {
+            return file;
         }
         try {
-            Check made = checks.create(actor, projectId, name, chosen, typedText, bytes);
-            return new Answer("DONE", messages.get("app.designcheck.done.upload"), made.id().toString(), null);
+            return answers.done("app.designcheck.done.upload", checks.create(actor, projectId, name, chosen, typedText, bytes).id());
         } catch (DesignCheckException e) {
-            return refusal(e);
+            return answers.refusal(e);
         }
     }
 
     /** Checks a design again with what is served now; empty for a check the person does not see. */
     public Optional<Answer> recheck(Viewer viewer, UUID id) {
         Actor actor = actor(viewer);
-        try {
-            Check check = checks.recheck(actor, id);
-            return Optional.of(new Answer("DONE", messages.get("app.designcheck.done.check"), check.id().toString(), null));
-        } catch (DesignCheckException e) {
-            return answer(e);
-        }
+        return answers.of(() -> answers.done("app.designcheck.done.check", checks.recheck(actor, id).id()));
     }
 
     /** Puts the picture of a check back to be read; empty for a check the person does not see. */
     public Optional<Answer> readAgain(Viewer viewer, UUID id) {
         Actor actor = actor(viewer);
-        if (!readingOn()) {
+        if (!standings.readingOn()) {
             return checks.find(actor, id).map(check -> new Answer("REJECTED", messages.get("app.designcheck.note.off"), check.id().toString(), null));
         }
-        try {
-            Check check = checks.readAgain(actor, id);
-            return Optional.of(new Answer("DONE", messages.get("app.designcheck.done.read"), check.id().toString(), null));
-        } catch (DesignCheckException e) {
-            return answer(e);
-        }
+        return answers.of(() -> answers.done("app.designcheck.done.read", checks.readAgain(actor, id).id()));
     }
 
     /** Keeps the person's answers about an object of the design's picture (ADR-112); empty for a check the person does not see. */
     public Optional<Answer> answerObject(Viewer viewer, UUID id, String code, Map<String, Boolean> answers) {
         Actor actor = actor(viewer);
         PictureLooks kept = objectsKept();
-        return changeable(actor, id).map(check -> switch (kept.answer(actor.clientId(), check.id(), code, answers, actor.accountId())) {
+        return changed(actor, id, check -> switch (kept.answer(actor.clientId(), check.id(), code, answers, actor.accountId())) {
             case KEPT -> new Answer("DONE", messages.get("app.objects.done.answer"), check.id().toString(), null);
             case NOT_SEEN -> new Answer("REJECTED", messages.get("app.objects.error.not_seen"), check.id().toString(), null);
             case INCOMPLETE -> new Answer("REJECTED", messages.get("app.objects.error.incomplete"), check.id().toString(), null);
@@ -374,7 +326,7 @@ public class DesignCheckScreen {
     public Optional<Answer> lookAgain(Viewer viewer, UUID id) {
         Actor actor = actor(viewer);
         PictureLooks kept = objectsKept();
-        return changeable(actor, id).map(check -> kept.lookAgain(actor.clientId(), check.id())
+        return changed(actor, id, check -> kept.lookAgain(actor.clientId(), check.id())
                 ? new Answer("DONE", messages.get("app.objects.done.look"), check.id().toString(), null)
                 : new Answer("REJECTED", messages.get("app.objects.error.not_failed"), check.id().toString(), null));
     }
@@ -424,13 +376,12 @@ public class DesignCheckScreen {
         return kept;
     }
 
-    /** A check the person sees and may change; 403 when they see it but its project is off. */
-    private Optional<Check> changeable(Actor actor, UUID id) {
-        Optional<Check> found = checks.find(actor, id);
-        if (found.isPresent() && !checks.canChange(actor, found.get())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        return found;
+    /**
+     * Changes what is known of the picture of a check, while nobody can give the design to a seller; empty for a check the person does not see, 403 for one they may not
+     * change.
+     */
+    private Optional<Answer> changed(Actor actor, UUID id, Function<Check, Answer> act) {
+        return checks.find(actor, id).flatMap(seen -> answers.of(() -> checks.change(actor, seen, act)));
     }
 
     /** The listings of the check's project with this SKU that the person may edit; empty for a check the person does not see. */
@@ -445,37 +396,5 @@ public class DesignCheckScreen {
             }
             throw e;
         }
-    }
-
-    /** Attaches the design to a listing; empty for a check or a listing the person does not see. */
-    public Optional<Answer> attach(Viewer viewer, UUID id, UUID listingId) {
-        Actor actor = actor(viewer);
-        try {
-            ListingAssets.Attached attached = checks.attach(actor, id, listingId);
-            return Optional.of(new Answer("DONE", messages.get(attached.added() ? "app.designcheck.done.attach" : "app.designcheck.done.attached"),
-                    id.toString(), listingId.toString()));
-        } catch (DesignCheckException e) {
-            return answer(e);
-        }
-    }
-
-    private Optional<Answer> answer(DesignCheckException e) {
-        if (e.reason() == DesignCheckException.Reason.NOT_FOUND) {
-            return Optional.empty();
-        }
-        return Optional.of(refusal(e));
-    }
-
-    private Answer refusal(DesignCheckException e) {
-        return switch (e.reason()) {
-            case NOT_FOUND -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-            case FORBIDDEN -> throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-            default -> refused(e.reason().name().toLowerCase(Locale.ROOT));
-        };
-    }
-
-    private Answer refused(String reason) {
-        return new Answer("REJECTED", messages.get("app.designcheck.error." + reason, Long.toString(megabytes()), Long.toString(megapixels()),
-                Integer.toString(DesignChecks.NAME_MAX), Integer.toString(ListingContent.DESIGN_TEXT_MAX)), null, null);
     }
 }

@@ -362,6 +362,30 @@ class TakenDownDesignIntegrationTest extends VariationsBase {
         assertThat(check(elsewhere.owner(), farCheck).path("takenDown").isNull()).isTrue();
     }
 
+    /** ADR-124: what a person wrote about the likeness with one design that was taken down says nothing about the likeness with another one. */
+    @Test
+    void aReasonIsKeptForTheLikenessItWasWrittenAbout() throws Exception {
+        World w = world();
+        ConsoleAccount designer = designer(w);
+        Listing first = listing(w, w.alphaShop(), "TD-1", design(81, 1));
+        Listing second = listing(w, w.alphaShop(), "TD-2", design(81, 0.8));
+        String mine = upload(designer, w, design(81, 0.5));
+        hash();
+        takeDown(w.lead(), of(first));
+        JsonNode keep = check(designer, mine).path("tasks").get(0).path("keep");
+        assertThat(keep.path("reason").isNull()).isTrue();
+        assertThat(data(designer, post("/app-api/design-checks/" + mine + "/reasons").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
+                Map.of("subject", keep.path("subject").asText(), "reason", "Another drawing, compared by hand")))).path("outcome").asText()).isEqualTo("DONE");
+        assertThat(check(designer, mine).path("tasks").get(0).path("keep").path("reason").asText()).isEqualTo("Another drawing, compared by hand");
+
+        String entry = images(w.lead(), first).path("takedowns").path("entries").get(0).path("id").asText();
+        assertThat(data(w.lead(), post("/app-api/" + of(first) + "/takedowns/" + entry + "/undo")).path("outcome").asText()).isEqualTo("DONE");
+        assertThat(check(designer, mine).path("takenDown").isNull()).isTrue();
+        takeDown(w.lead(), of(second));
+        assertThat(check(designer, mine).path("takenDown").path("message").asText()).isEqualTo(NEAR);
+        assertThat(check(designer, mine).path("tasks").get(0).path("keep").path("reason").isNull()).as("nobody wrote about this one").isTrue();
+    }
+
     @Test
     void onlyALeadOfTheProjectOrAnOwnerRecordsAndNothingIsKeptOfAnotherClient() throws Exception {
         World w = world();

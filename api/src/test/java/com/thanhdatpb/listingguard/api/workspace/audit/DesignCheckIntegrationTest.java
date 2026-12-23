@@ -43,6 +43,7 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 /**
  * ADR-111, "Kiểm thiết kế": a designer checks a picture before any listing exists. Who sees which check, the token of every write, a picture not read in full
  * that is never "Ổn", the same findings as the printed text of a listing, and a design kept on a listing later. Every picture is drawn here and every mark is made up.
+ * What is between a designer and a seller is in {@link DesignHandoffIntegrationTest}.
  */
 @TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
         "listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
@@ -170,10 +171,15 @@ class DesignCheckIntegrationTest extends VariationsBase {
         }
         assertThat(data(w.lead(), "/app-api/design-checks/" + theirs).path("name").asText()).isEqualTo("Autumn mug");
 
-        for (ConsoleAccount other : List.of(w.seller(), w.reviewer(), w.outsider())) {
+        for (ConsoleAccount other : List.of(w.reviewer(), w.outsider())) {
             assertThat(call(other, "/app-api/design-checks").getStatus()).as(other.getEmail()).isEqualTo(403);
             assertThat(call(other, "/app-api/design-checks/" + mine).getStatus()).as(other.getEmail()).isEqualTo(403);
             assertThat(call(other, "/app-api/design-checks/" + mine + "/small").getStatus()).as(other.getEmail()).isEqualTo(403);
+        }
+        // ADR-124: the screen is open to a seller, who sees the designs that were given to them and no other
+        assertThat(ids(data(w.seller(), "/app-api/design-checks"))).isEmpty();
+        for (String part : List.of("", "/file", "/small")) {
+            assertThat(call(w.seller(), "/app-api/design-checks/" + mine + part).getStatus()).as(part).isEqualTo(404);
         }
         assertThat(upload(first, w.beta().id(), "Beta mug", null, Color.GREEN).getStatus()).as("not in project Beta").isEqualTo(404);
 
@@ -194,7 +200,7 @@ class DesignCheckIntegrationTest extends VariationsBase {
         assertThat(nav.findValuesAsText("href").stream().filter(href -> href.startsWith("/app/")).distinct().toList()).containsExactly("/app/design-check");
         assertThat(json.readTree(call(w.lead(), "/app-api/nav").getContentAsString(StandardCharsets.UTF_8)).path("nav").findValuesAsText("href"))
                 .contains("/app/design-check");
-        assertThat(json.readTree(call(w.seller(), "/app-api/nav").getContentAsString(StandardCharsets.UTF_8)).path("nav").findValuesAsText("href"))
+        assertThat(json.readTree(call(w.reviewer(), "/app-api/nav").getContentAsString(StandardCharsets.UTF_8)).path("nav").findValuesAsText("href"))
                 .doesNotContain("/app/design-check");
     }
 

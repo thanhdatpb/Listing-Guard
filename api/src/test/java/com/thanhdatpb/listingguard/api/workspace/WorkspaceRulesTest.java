@@ -259,8 +259,15 @@ class WorkspaceRulesTest {
         // V112 (ADR-118) creates the gallery of logos, which belongs to no client, and the vectors of the pictures (workspace_*, with client_id); it changes no table
         String logos = Files.readString(Path.of("src/main/resources/db/migration/V112__logo_gallery.sql"), StandardCharsets.UTF_8);
         assertThat(logos).doesNotContain("DROP ").doesNotContain("ALTER TABLE").doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V115 (ADR-124) creates the steps of the designs (workspace_*, with client_id and composite keys to the check and the listing); its one ALTER adds the columns
+        // of the versions and of the seller to the design checks
+        String handoff = Files.readString(Path.of("src/main/resources/db/migration/V115__workspace_design_handoff.sql"), StandardCharsets.UTF_8);
+        assertThat(handoff).doesNotContain("DROP ").containsOnlyOnce("ALTER TABLE").contains("ALTER TABLE workspace_design_check")
+                .contains("FOREIGN KEY (listing_id, client_id) REFERENCES workspace_listing (id, client_id)")
+                .doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
-                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects + "\n" + requests + "\n" + logos;
+                + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects + "\n" + requests + "\n" + logos
+                + "\n" + handoff;
         Matcher tables = Pattern.compile("CREATE TABLE ((?:workspace|ads)_\\w+)").matcher(all);
         List<String> created = new ArrayList<>();
         while (tables.find()) {
