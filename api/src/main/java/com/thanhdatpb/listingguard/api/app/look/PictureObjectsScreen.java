@@ -13,8 +13,10 @@ import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks.Answered;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks.Look;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.look.DesignObjects.Level;
+import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -43,20 +45,23 @@ public class PictureObjectsScreen {
     }
 
     /**
-     * What a list says of a picture: its level, whether it was looked at and compared with everything there is (until then it is never "Ổn"), and whether the job
-     * is still to do so.
+     * What a list says of a picture: its level, whether it was looked at and compared with everything there is (until then it is never "Ổn"), whether the job is
+     * still to do so, and what was seen, without the name of whoever answered.
      */
-    public record Summary(Level level, boolean finished, boolean pending) {
+    public record Summary(Level level, boolean finished, boolean pending, List<SeenObject> objects) {
     }
 
-    /** The level of each picture only, for a list: two statements for all of them. */
+    /** What each picture came to, for a list: two statements for all of them. */
     public Map<UUID, Summary> summaries(UUID clientId, Collection<UUID> pictureIds) {
         Map<UUID, Look> seen = looks.looks(clientId, pictureIds);
         Map<UUID, Map<String, Answered>> answers = looks.answers(clientId, pictureIds);
+        Locale locale = LocaleContextHolder.getLocale();
         Map<UUID, Summary> summaries = new LinkedHashMap<>();
         pictureIds.forEach(id -> {
             Look look = seen.get(id);
-            summaries.put(id, new Summary(level(look, answers.getOrDefault(id, Map.of())), look != null && look.done() && !waitsForLogos(look), pending(look)));
+            Map<String, Answered> given = answers.getOrDefault(id, Map.of());
+            summaries.put(id, new Summary(level(look, given), look != null && look.done() && !waitsForLogos(look), pending(look),
+                    objects(look, given, Map.of(), locale, false)));
         });
         return summaries;
     }
@@ -91,25 +96,55 @@ public class PictureObjectsScreen {
         return (look == null || look.done() && waitsForLogos(look)) && looks.configured();
     }
 
+    /**
+     * A picture as the screen shows it and where on it the objects stand (ADR-123), by their code: the part of the picture where the model was most sure of each.
+     * A logo is told from a part that is not kept, so it has no place. {@code finished} as in {@link Summary}.
+     */
+    public record Shown(PictureObjects picture, Map<String, List<ImageText.Box>> places, boolean finished) {
+
+        /** The same picture with numbers given to those of its objects that are something to do and have a place, from {@code next} on. */
+        public Shown numbered(int next) {
+            int number = next;
+            List<SeenObject> objects = new ArrayList<>();
+            for (SeenObject object : picture.objects()) {
+                objects.add(places.containsKey(object.code()) && !Level.OK.name().equals(object.level()) ? object.numbered(number++) : object);
+            }
+            return new Shown(picture.with(objects), places, finished);
+        }
+    }
+
     /** Each picture as the screen shows it. */
-    public Map<UUID, PictureObjects> pictures(UUID clientId, Collection<UUID> pictureIds, boolean canChange) {
+    public Map<UUID, Shown> pictures(UUID clientId, Collection<UUID> pictureIds, boolean canChange) {
         Map<UUID, Look> seen = looks.looks(clientId, pictureIds);
         Map<UUID, Map<String, Answered>> answers = looks.answers(clientId, pictureIds);
         boolean someoneAnswered = answers.values().stream().flatMap(of -> of.values().stream()).anyMatch(a -> a.answeredBy() != null);
         Map<UUID, String> emails = someoneAnswered ? people.emails(clientId) : Map.of();
         Locale locale = LocaleContextHolder.getLocale();
-        Map<UUID, PictureObjects> pictures = new LinkedHashMap<>();
+        Map<UUID, Shown> pictures = new LinkedHashMap<>();
         for (UUID id : pictureIds) {
             pictures.put(id, picture(seen.get(id), answers.getOrDefault(id, Map.of()), emails, locale, canChange));
         }
         return pictures;
     }
 
-    private PictureObjects picture(Look look, Map<String, Answered> answers, Map<UUID, String> emails, Locale locale, boolean canChange) {
+    private Shown picture(Look look, Map<String, Answered> answers, Map<UUID, String> emails, Locale locale, boolean canChange) {
         Level level = level(look, answers);
         boolean done = look != null && look.done();
-        List<SeenObject> objects = new ArrayList<>();
+        List<SeenObject> objects = objects(look, answers, emails, locale, canChange);
+        Map<String, List<ImageText.Box>> places = new HashMap<>();
         if (done) {
+            looks.detected(look).forEach(detected -> places.put(detected.object().code(), List.of(new ImageText.Box(detected.found().left(),
+                    detected.found().top(), detected.found().right(), detected.found().bottom()))));
+        }
+        String note = !done ? messages.get("app.objects.not_checked")
+                : objects.isEmpty() ? none() : messages.get("app.objects.caveat");
+        return new Shown(new PictureObjects(done ? "DONE" : look == null ? "NOT_CHECKED" : "FAILED", level.name(), label(level), note, done ? logoNote(look) : null,
+                pending(look), canChange && look != null && !done && looks.configured(), objects), places, done && !waitsForLogos(look));
+    }
+
+    private List<SeenObject> objects(Look look, Map<String, Answered> answers, Map<UUID, String> emails, Locale locale, boolean canChange) {
+        List<SeenObject> objects = new ArrayList<>();
+        if (look != null && look.done()) {
             for (DesignObjects.Detected detected : looks.detected(look)) {
                 objects.add(object(detected.object(), answers.get(detected.object().code()), emails, locale, canChange));
             }
@@ -117,10 +152,7 @@ public class PictureObjectsScreen {
                 objects.add(logo(logo, answers.get(logo.code()), emails, canChange));
             }
         }
-        String note = !done ? messages.get("app.objects.not_checked")
-                : objects.isEmpty() ? none() : messages.get("app.objects.caveat");
-        return new PictureObjects(done ? "DONE" : look == null ? "NOT_CHECKED" : "FAILED", level.name(), label(level), note, done ? logoNote(look) : null,
-                pending(look), canChange && look != null && !done && looks.configured(), objects);
+        return objects;
     }
 
     private SeenObject object(DesignObjects.DesignObject object, Answered answered, Map<UUID, String> emails, Locale locale, boolean canChange) {
@@ -131,7 +163,7 @@ public class PictureObjectsScreen {
         String at = given == null ? null : ConsoleDates.dateTime(messages, answered.answeredAt());
         return new SeenObject(object.code(), name, messages.get(object.character() ? "app.objects.headline.character" : "app.objects.headline", name), level.name(), label(level), canChange, given != null, by, at,
                 object.fix().of(locale),
-                object.questions().stream().map(q -> new ObjectQuestion(q.code(), q.text().of(locale), given == null ? null : given.get(q.code()))).toList(), null);
+                object.questions().stream().map(q -> new ObjectQuestion(q.code(), q.text().of(locale), given == null ? null : given.get(q.code()))).toList(), null, null);
     }
 
     private static String by(Answered answered, Map<UUID, String> emails) {
@@ -146,7 +178,7 @@ public class PictureObjectsScreen {
                 same == null ? null : by(answered, emails), same == null ? null : ConsoleDates.dateTime(messages, answered.answeredAt()),
                 messages.get("app.objects.logo.fix", logo.label()),
                 List.of(new ObjectQuestion(PictureLooks.SAME_LOGO, messages.get("app.objects.logo.question", logo.label()), same)),
-                "https://tsdr.uspto.gov/#caseNumber=" + logo.serial() + "&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch");
+                "https://tsdr.uspto.gov/#caseNumber=" + logo.serial() + "&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch", null);
     }
 
     private String logoNote(Look look) {

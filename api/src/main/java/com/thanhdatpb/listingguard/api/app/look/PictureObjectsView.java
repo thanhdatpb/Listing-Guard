@@ -19,16 +19,25 @@ public final class PictureObjectsView {
     public record PictureObjects(String status, String level, String levelLabel, String note, @Schema(nullable = true) String logoNote,
                                  boolean pending, boolean canLookAgain,
                                  List<SeenObject> objects) {
+
+        PictureObjects with(List<SeenObject> others) {
+            return new PictureObjects(status, level, levelLabel, note, logoNote, pending, canLookAgain, others);
+        }
     }
 
     /**
      * An object the model reports. {@code headline} says only that it may be there. {@code answered} is true once every question has an answer; then
-     * {@code answeredBy} and {@code answeredAt} say who and when. A logo of the gallery (ADR-118) also has {@code link}, its page of the USPTO.
+     * {@code answeredBy} and {@code answeredAt} say who and when. A logo of the gallery (ADR-118) also has {@code link}, its page of the USPTO. {@code number}
+     * is that of its mark on a picture of a listing (ADR-123), null for one that has none; on "Kiểm thiết kế" the things to do have the numbers.
      */
     @Schema(name = "PictureObject")
     public record SeenObject(String code, String name, String headline, String level, String levelLabel, boolean canAnswer, boolean answered,
                              @Schema(nullable = true) String answeredBy, @Schema(nullable = true) String answeredAt, String fix,
-                             List<ObjectQuestion> questions, @Schema(nullable = true) String link) {
+                             List<ObjectQuestion> questions, @Schema(nullable = true) String link, @Schema(nullable = true) Integer number) {
+
+        SeenObject numbered(int given) {
+            return new SeenObject(code, name, headline, level, levelLabel, canAnswer, answered, answeredBy, answeredAt, fix, questions, link, given);
+        }
     }
 
     /** A yes-or-no question about one object; {@code answer} is null until a person answered. */

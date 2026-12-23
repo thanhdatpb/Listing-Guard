@@ -87,4 +87,4 @@ as a catalog mark, and the report of the most matched catalog marks leaves it ou
 4. A play on words such as "Barbie-Q" is found as the name in it ("Cần sửa ngay", labelled "Nên xem" in the hard set). Recommendation: keep it; a person
    decides.
 5. Aliases of the snapshot (Coke, Barca) are not read: many are abbreviations or first names. Recommendation: a short reviewed list of aliases in a later
-   version; it would close three more known gaps.
+   version; it would close three more known gaps. **Done in [ADR-122](ADR-122-slogans-and-nicknames.md)** (`trademark-risk-2026-12g`).

@@ -14,8 +14,8 @@ Status: proposed, 2026-12-22.
 
 ### 1. `scripts/vps/trademark-setup.sh`
 
-Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `takedowns on|off`, `logos on|off`, `check`. A step that is done is skipped, so each
-line can be pasted again.
+Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `takedowns on|off`, `logos on|off`, `preview on|off`, `check`. A step that is done is
+skipped, so each line can be pasted again.
 
 - **`.env`.** The script says which variables it will set, asks (`--yes` skips the question; without a terminal and without `--yes` it stops), copies `.env` to
   `~/.lg-trademark`, changes only those lines, recreates the API and waits for `/health`. When that fails it puts the copy back byte for byte and
@@ -30,6 +30,9 @@ line can be pasted again.
   ([ADR-118](ADR-118-gallery-of-logos.md)) refuses while the asset store, the object search or the sidecar is off, and warns when the gallery is empty.
   **`pictures off`** turns both off in the same change of `.env`: the API does not start with the takedowns on and the asset store off, and the gallery has no
   picture to compare. `pictures on` does not turn them on again.
+- **`preview on`** ([ADR-121](ADR-121-listing-preview.md), added 2026-12-23) turns on the tab "Xem trước" and the asset store, without the sidecar and so without the
+  rule of 12 GB. It refuses while the page of a listing is not served and names the lines of `.env` that are missing. The asset store is shared: `pictures off` leaves it
+  on while the preview is on, and `preview off` leaves it on while a part of the pictures is on. The one that goes last turns it off, and both say which it is.
 - The jobs of `trademark-import` may not end by themselves. The script reads the result line and stops only the container it named itself.
 
 ### 2. `lg-update.sh` and the sidecar

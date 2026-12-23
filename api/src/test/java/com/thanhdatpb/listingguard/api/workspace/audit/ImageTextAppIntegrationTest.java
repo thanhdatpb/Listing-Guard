@@ -18,6 +18,7 @@ import com.thanhdatpb.listingguard.image.ocr.OcrReader;
 import com.thanhdatpb.listingguard.image.sidecar.SidecarState;
 import java.awt.Color;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -97,6 +98,20 @@ class ImageTextAppIntegrationTest extends VariationsBase {
         assertThat(text.path("lines").get(0).path("text").asText()).isEqualTo("ZORVEX QUILT");
         assertThat(text.path("checked").asBoolean()).isTrue();
         assertThat(text.path("findings").size()).isEqualTo(1);
+        // ADR-123: what was found has a number, and the same number stands on the line of the picture
+        JsonNode marks = data(w.seller(), images).path("items").get(0).path("marks");
+        assertThat(text.path("findings").get(0).path("number").asInt()).isEqualTo(1);
+        assertThat(marks).hasSize(1);
+        assertThat(marks.get(0).path("number").asInt()).isEqualTo(1);
+        assertThat(List.of(marks.get(0).path("left").asInt(), marks.get(0).path("top").asInt(), marks.get(0).path("right").asInt(), marks.get(0).path("bottom").asInt()))
+                .containsExactly(0, 0, 100, 10);
+        assertThat(text.path("unplaced").isNull()).isTrue();
+        jdbc.update("UPDATE workspace_listing_asset SET ocr_boxes = NULL WHERE listing_id = ?", listing.id());
+        JsonNode old = data(w.seller(), images).path("items").get(0);
+        assertThat(old.path("marks")).as("read before its places were kept").isEmpty();
+        assertThat(old.path("text").path("findings").get(0).path("number").isNull()).isTrue();
+        assertThat(old.path("text").path("unplaced").asText()).isNotBlank();
+        assertThat(data(w.reviewer(), images).path("items").get(0).path("text").path("unplaced").isNull()).as("cannot have it read again").isTrue();
         JsonNode panel = data(w.seller(), "/app-api/listings/" + listing.id() + "/findings/" + listing.id());
         assertThat(panel.path("groups").findValuesAsText("image")).contains(unread.path("items").get(0).path("id").asText());
 

@@ -85,8 +85,7 @@ public class ImageTextReader {
             if (reading.status() == OcrReading.Status.NOT_READY || reading.status() == OcrReading.Status.NOT_ENABLED) {
                 return new Answer(Outcome.NOT_READY, 0);
             }
-            ImageText.Assembled read = ImageText.assemble(reading, properties.columns());
-            assets.keepReading(actor, listing, assetId, read.status().name(), read.engine(), read.text());
+            assets.keepReading(actor, listing, assetId, ImageText.assemble(reading, properties.columns()));
             return new Answer(Outcome.READ, 0);
         } finally {
             one.release();

@@ -4,7 +4,7 @@ import { Price } from '../../../words';
 
 // Sticky bottom action bar (real Amazon app pattern): slides up once the user
 // scrolls past the in-flow buy box, keeping the primary CTA always reachable.
-const MobileStickyCTA = ({ price }: { price: string | null }) => {
+const MobileStickyCTA = ({ price, customized }: { price: string | null; customized: boolean | null }) => {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ const MobileStickyCTA = ({ price }: { price: string | null }) => {
         tabIndex={visible ? 0 : -1}
         className="flex-1 min-h-[44px] bg-[#FFD814] hover:bg-[#F7CA00] active:bg-[#DDB100] border border-[#FCD200] rounded-full text-[15px] font-medium shadow-[0_1px_2px_rgba(15,17,17,0.15)]"
       >
-        Customize now
+        {customized === false ? 'Add to Cart' : 'Customize now'}
       </button>
     </div>
   );

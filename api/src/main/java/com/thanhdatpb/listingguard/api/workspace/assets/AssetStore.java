@@ -20,6 +20,12 @@ public interface AssetStore {
 
     Optional<byte[]> read(Key key);
 
+    /** Keeps the small copy of a picture beside it (ADR-123): made from the picture, so it can be made again and is no loss when it is missing. */
+    void putSmall(Key key, byte[] bytes);
+
+    Optional<byte[]> readSmall(Key key);
+
+    /** Deletes a picture and its small copy. */
     void delete(Key key);
 
     /** Deletes every object of one client: the last step of a purge. */

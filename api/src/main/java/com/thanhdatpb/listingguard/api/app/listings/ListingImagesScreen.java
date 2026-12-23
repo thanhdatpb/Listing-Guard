@@ -12,8 +12,9 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadLine;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.FoundListing;
+import com.thanhdatpb.listingguard.api.app.look.PictureMark;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
-import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
+import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.SeenObject;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
@@ -22,6 +23,8 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetProperties;
+import com.thanhdatpb.listingguard.api.workspace.assets.PictureBoxes;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
@@ -32,7 +35,10 @@ import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Content;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.Kind;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns.Subject;
+import com.thanhdatpb.listingguard.image.ocr.ImageText.Box;
+import com.thanhdatpb.listingguard.image.ocr.ImageText.Part;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -126,39 +132,82 @@ public class ListingImagesScreen {
         boolean edit = canEdit(actor, listing);
         // the disclosure is a rule of Amazon US: other marketplaces are neither asked nor judged
         boolean amazon = found.get().account().marketplace().name().equals("AMAZON");
-        Map<UUID, ImageText> texts = texts(service, actor, listing, edit);
+        Map<UUID, Read> texts = texts(service, actor, listing, edit);
         // the screen asks again while a picture is still to be read or its text still to be checked
         PictureObjectsScreen seen = pictureObjects.getIfAvailable();
-        Map<UUID, PictureObjects> objects = seen == null ? Map.of() : seen.pictures(listing.clientId(), kept.stream().map(Asset::id).toList(), edit);
-        boolean pending = texts.values().stream().anyMatch(text -> text.status().equals("UNREAD") || !text.checked())
-                || objects.values().stream().anyMatch(PictureObjects::pending);
+        Map<UUID, PictureObjectsScreen.Shown> objects = seen == null ? Map.of()
+                : seen.pictures(listing.clientId(), kept.stream().map(Asset::id).toList(), edit);
+        boolean pending = texts.values().stream().map(Read::text).anyMatch(text -> text.status().equals("UNREAD") || !text.checked())
+                || objects.values().stream().anyMatch(shown -> shown.picture().pending());
         TakedownScreen down = takedowns.getIfAvailable();
         Map<UUID, TakedownView.Match> takenDown = down == null ? Map.of() : down.ofListing(actor, listing.id());
         boolean record = down != null && down.canRecord(actor, listing);
         Map<UUID, String> elsewhere = record ? down.elsewhere(listing) : Map.of();
         return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon, pending,
-                kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
-                        asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
-                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()), takenDown.get(asset.id()), elsewhere.get(asset.id()))).toList(),
+                kept.stream().map(asset -> {
+                    Read read = texts.get(asset.id());
+                    List<PictureMark> marks = new ArrayList<>(read == null ? List.of() : read.marks());
+                    // the objects of the picture go on with the numbers of its text
+                    PictureObjectsScreen.Shown shown = objects.get(asset.id());
+                    if (shown != null) {
+                        shown = shown.numbered(marks.stream().mapToInt(PictureMark::number).max().orElse(0) + 1);
+                        for (SeenObject object : shown.picture().objects()) {
+                            if (object.number() != null) {
+                                marks.addAll(PictureMark.of(object.number(), object.level(), marked(object.number(), object.name(), object.levelLabel()),
+                                        shown.places().get(object.code())));
+                            }
+                        }
+                    }
+                    return new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
+                            asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
+                            amazon ? aiFinding(asset) : null, read == null ? null : read.text(), shown == null ? null : shown.picture(),
+                            takenDown.get(asset.id()), elsewhere.get(asset.id()), marks);
+                }).toList(),
                 down == null ? null : down.takedowns(Subject.listing(actor.clientId(), listing.id()), found.get().account().marketplace(), record)));
     }
 
-    private Map<UUID, ImageText> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {
+    private String marked(int number, String what, String level) {
+        return messages.get("app.picture.mark", Integer.toString(number), what, level);
+    }
+
+    /** What was read on one picture and found in it, and the places of what was found. */
+    private record Read(ImageText text, List<PictureMark> marks) {
+    }
+
+    private Map<UUID, Read> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {
         AuditStore store = audits.getIfAvailable();
         WorkspaceAuditViews views = auditViews.getIfAvailable();
         Optional<AuditStore.AuditAndFindings> audit = store == null || views == null ? Optional.empty() : store.auditAndFindings(actor.clientId(), listing.id());
         boolean checked = audit.isPresent() && !audit.get().audit().picturesChanged();
         boolean on = reader.getIfAvailable() != null;
-        Map<UUID, ImageText> texts = new HashMap<>();
+        Map<UUID, Read> texts = new HashMap<>();
         for (ListingAssets.Reading reading : service.readings(actor, listing)) {
             String status = reading.status() != null ? reading.status() : on ? "UNREAD" : "OFF";
-            List<ReadFinding> findings = !checked ? List.of() : audit.get().findings().stream()
-                    .filter(f -> reading.assetId().equals(f.assetId()) && !ListingAuditor.PICTURE_PACK.equals(f.pack()))
-                    .map(views::pictureLine)
-                    .map(line -> new ReadFinding(line.severity(), line.level(), line.message(), line.source(), line.mark())).toList();
-            texts.put(reading.assetId(), new ImageText(status, messages.get("workspace.image.status." + status.toLowerCase(Locale.ROOT)), edit && on,
+            List<Box> lines = PictureBoxes.of(reading.boxes());
+            List<PictureMark> marks = new ArrayList<>();
+            List<ReadFinding> findings = new ArrayList<>();
+            boolean unplaced = false;
+            int next = 1;
+            for (StoredFinding f : checked ? audit.get().findings() : List.<StoredFinding>of()) {
+                if (!reading.assetId().equals(f.assetId()) || ListingAuditor.PICTURE_PACK.equals(f.pack())) {
+                    continue;
+                }
+                WorkspaceAuditViews.PictureLine line = views.pictureLine(f);
+                // what is only noted has no mark, and neither has what is said of the whole picture
+                List<PictureMark> placed = f.level().weight() < 2 || !ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? List.of()
+                        : PictureMark.of(next, f.level().weight() >= 3 ? "FIX" : "WATCH", marked(next, f.mark() == null ? line.source() : f.mark(), line.level()),
+                                com.thanhdatpb.listingguard.image.ocr.ImageText.places(reading.text(), lines,
+                                        f.hasSpan() ? new Part(f.spanStart(), f.spanEnd()) : null, f.mark()));
+                findings.add(new ReadFinding(line.severity(), line.level(), line.message(), line.source(), line.mark(), placed.isEmpty() ? null : next));
+                if (!placed.isEmpty()) {
+                    marks.addAll(placed);
+                    next++;
+                }
+                unplaced |= f.level().weight() >= 2 && ListingAuditor.IMAGE_OCR_FIELD.equals(f.field());
+            }
+            texts.put(reading.assetId(), new Read(new ImageText(status, messages.get("workspace.image.status." + status.toLowerCase(Locale.ROOT)), edit && on,
                     com.thanhdatpb.listingguard.image.ocr.ImageText.lines(reading.text()).stream().map(line -> new ReadLine(line.text(), line.unsure())).toList(),
-                    checked, findings));
+                    checked, findings, unplaced && lines == null && edit && on ? messages.get("app.picture.unplaced") : null), marks));
         }
         return texts;
     }

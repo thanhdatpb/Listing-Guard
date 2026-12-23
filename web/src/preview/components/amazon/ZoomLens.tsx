@@ -41,15 +41,9 @@ const ZoomLens = ({ src, hiResSrc, imgWidth, imgHeight, alt = 'Product image', c
       const availableWidth = window.innerWidth - rect.right - panelGap - 16;
       setVisiblePanelWidth(Math.min(panelWidth, Math.max(280, availableWidth)));
     }
-    const galleryColumn = containerRef.current?.closest<HTMLElement>('[data-amazon-gallery-column]');
-    if (galleryColumn) galleryColumn.style.zIndex = '40';
   };
 
-  const handleMouseLeave = () => {
-    setHover(false);
-    const galleryColumn = containerRef.current?.closest<HTMLElement>('[data-amazon-gallery-column]');
-    if (galleryColumn) galleryColumn.style.zIndex = '';
-  };
+  const handleMouseLeave = () => setHover(false);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     const el = containerRef.current;

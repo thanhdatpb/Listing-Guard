@@ -8,6 +8,7 @@ import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.Set;
@@ -31,10 +32,11 @@ public final class ScanContext {
     private final Set<String> brandWords;
     private final Set<String> watched;
     private final boolean printed;
+    private final Memo<List<List<String>>> beside;
 
     private ScanContext(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<NormalizedField> fields,
                         String productType, Set<Integer> productClasses, ListingClasses listingClasses,
-                        Set<String> brandWords, Set<String> watched, boolean printed) {
+                        Set<String> brandWords, Set<String> watched, boolean printed, Supplier<List<List<String>>> beside) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.fields = List.copyOf(fields);
@@ -43,6 +45,7 @@ public final class ScanContext {
         this.brandWords = Set.copyOf(brandWords);
         this.watched = Set.copyOf(watched);
         this.printed = printed;
+        this.beside = new Memo<>(beside);
         if (productClasses == null && listingClasses != null) {
             productClasses = new HashSet<>(listingClasses.classes());
         }
@@ -76,13 +79,16 @@ public final class ScanContext {
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,
                                      ListingClasses listing, Set<String> watched) {
-        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, listing, watched, false);
+        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, listing, watched, false, List.of());
     }
 
-    /** @param printed the text is printed on the product, so the ruleset's {@code printed_text} section applies (ADR-114) */
+    /**
+     * @param printed the text is printed on the product, so the ruleset's {@code printed_text} section applies (ADR-114)
+     * @param beside  the other texts of the same listing or design (ADR-122): not scanned, a cue of a phrase may stand there
+     */
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,
-                                     ListingClasses listing, Set<String> watched, boolean printed) {
+                                     ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside) {
         List<NormalizedField> fields = new ArrayList<>();
         Set<String> brandWords = new HashSet<>();
         for (CanonicalInput.Field field : canonical.fields()) {
@@ -95,7 +101,7 @@ public final class ScanContext {
         }
         boolean applies = ruleset.noise().declared() && productType == null;
         return new ScanContext(ruleset, catalog, fields, productType, productClasses, applies ? listing : null, brandWords,
-                watched, printed);
+                watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList());
     }
 
     /** The determined classes of a stored listing; null for a request with a product type or without classes. */
@@ -106,6 +112,11 @@ public final class ScanContext {
     /** Whether the text is printed on the product (ADR-114). */
     boolean printed() {
         return printed;
+    }
+
+    /** The tokens of the other texts of the same listing or design, read only when a rule asks for them. */
+    List<List<String>> beside() {
+        return beside.get();
     }
 
     /** Whether the word stands in the listing's brand or shop name. */

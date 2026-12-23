@@ -51,7 +51,7 @@ final class PreviewVariants {
     private PreviewVariants() {
     }
 
-    /** The variants of a set with the values of {@code chosen} selected; none for a listing that stands alone. */
+    /** The variants of a set with the values of {@code chosen} (null: of no child) selected; none for a listing that stands alone. */
     static Variants of(Family family, UUID chosen) {
         List<Listing> children = family.children();
         if (children.isEmpty()) {

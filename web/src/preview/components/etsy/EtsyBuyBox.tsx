@@ -10,7 +10,7 @@ const OPTIONS: Record<string, string> = { COLOR: 'Color', SIZE: 'Size', STYLE: '
 // EtsyBuyBox — the right-hand purchase column of an Etsy listing.
 // The <title> and <item details> blocks are the TEXT-zone editable content.
 const EtsyBuyBox = ({ product, variants }: { product: ListingPreview['product']; variants: ListingPreview['variants'] }) => {
-  const { title, seller, price, materials } = product;
+  const { title, seller, price, materials, personalization } = product;
   const [qty, setQty] = useState(1);
   const [showItemDetails, setShowItemDetails] = useState(true);
   const parts = price ? priceParts(price) : null;
@@ -49,6 +49,14 @@ const EtsyBuyBox = ({ product, variants }: { product: ListingPreview['product'];
           </label>
         </div>
       ))}
+
+      {/* ── What the shop asks the buyer to write, when the listing asks for it ── */}
+      {personalization && (
+        <div className="mb-3 text-[13px]">
+          <p className="font-semibold text-gray-800 mb-1">Personalization</p>
+          <p className="whitespace-pre-wrap break-words text-gray-700">{personalization}</p>
+        </div>
+      )}
 
       <button inert className="text-[13px] text-gray-700 underline underline-offset-2 self-start mb-4 hover:text-gray-900">
         + Create your option

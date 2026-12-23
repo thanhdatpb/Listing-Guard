@@ -2,7 +2,7 @@
 .picture-objects { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
 .picture-objects p { margin: 0; }
 .picture-object-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; width: 100%; }
-.picture-object, .picture-object form { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.picture-object, .picture-questions, .picture-questions form { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; overflow-wrap: anywhere; }
 .picture-question { display: flex; flex-wrap: wrap; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
 .picture-question legend { padding: 0; }
 .picture-question label { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; }

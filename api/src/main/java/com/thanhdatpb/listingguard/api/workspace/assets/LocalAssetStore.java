@@ -14,12 +14,14 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * {@link AssetStore} in a folder of this machine: {@code <root>/<client>/<listing>/<asset>}. A picture is written to a temporary folder of the root first
- * and then moved into place, so a reader never sees half of one. The folder is not part of {@code pg_dump}: it has to be backed up with the database.
+ * {@link AssetStore} in a folder of this machine: {@code <root>/<client>/<listing>/<asset>}, a small copy beside it as {@code <asset>.small}. A picture is
+ * written to a temporary folder of the root first and then moved into place, so a reader never sees half of one. The folder is not part of {@code pg_dump}: it
+ * has to be backed up with the database.
  */
 public final class LocalAssetStore implements AssetStore {
 
     private static final String TEMPORARY = ".tmp";
+    private static final String SMALL = ".small";
 
     private final Path root;
 
@@ -43,9 +45,22 @@ public final class LocalAssetStore implements AssetStore {
         return root.resolve(key.clientId().toString()).resolve(key.listingId().toString()).resolve(key.assetId().toString());
     }
 
+    private Path small(Key key) {
+        return file(key).resolveSibling(key.assetId() + SMALL);
+    }
+
     @Override
     public void put(Key key, byte[] bytes) {
-        Path target = file(key);
+        write(file(key), bytes, false);
+    }
+
+    /** Two requests may make the same copy at the same time: the later one takes the place of the other. */
+    @Override
+    public void putSmall(Key key, byte[] bytes) {
+        write(small(key), bytes, true);
+    }
+
+    private void write(Path target, byte[] bytes, boolean again) {
         try {
             Path temporary = Files.createTempFile(root.resolve(TEMPORARY), "asset", null);
             try {
@@ -54,7 +69,11 @@ public final class LocalAssetStore implements AssetStore {
                 try {
                     Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
                 } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temporary, target);
+                    if (again) {
+                        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        Files.move(temporary, target);
+                    }
                 }
             } finally {
                 Files.deleteIfExists(temporary);
@@ -66,8 +85,17 @@ public final class LocalAssetStore implements AssetStore {
 
     @Override
     public Optional<byte[]> read(Key key) {
+        return bytes(file(key));
+    }
+
+    @Override
+    public Optional<byte[]> readSmall(Key key) {
+        return bytes(small(key));
+    }
+
+    private static Optional<byte[]> bytes(Path file) {
         try {
-            return Optional.of(Files.readAllBytes(file(key)));
+            return Optional.of(Files.readAllBytes(file));
         } catch (NoSuchFileException e) {
             return Optional.empty();
         } catch (IOException e) {
@@ -78,6 +106,7 @@ public final class LocalAssetStore implements AssetStore {
     @Override
     public void delete(Key key) {
         try {
+            Files.deleteIfExists(small(key));
             Files.deleteIfExists(file(key));
         } catch (IOException e) {
             throw new UncheckedIOException("An asset could not be deleted", e);

@@ -252,6 +252,7 @@ public class ListingEditScreen {
         }
         FamilyPageViews.Page page = views.build(actor, family, found.get().account(), new FamilyPageViews.Typed(typed, versions), items, null);
         FamilyPageViews.Shown shown = views.shown(actor, family, found.get().account());
+        Map<UUID, String> names = PreviewVariants.of(family, null).names();
         List<CheckedRow> rows = new ArrayList<>();
         for (FamilyPageViews.GridRow row : page.rows()) {
             DraftChecker.Item item = items.get(row.id());
@@ -262,7 +263,7 @@ public class ListingEditScreen {
             String error = item.valid() ? null : messages.get("workspace.error." + item.errorCode());
             // a finding of typed text is not stored: there is nothing to check again at the USPTO
             ListingPageView.Findings findings = panel == null ? null : pages.findingsOf(panel, shown, pages.risk(row.auditCode()), panel.checkedAt(), false, Map.of());
-            rows.add(new CheckedRow(pages.row(row, typedDesign(typed, family, row.id())), findings, item.valid(), error));
+            rows.add(new CheckedRow(pages.row(row, typedDesign(typed, family, row.id())).named(names.getOrDefault(row.id(), "")), findings, item.valid(), error));
         }
         return Optional.of(new Checked("CHECKED", messages.get("workspace.family.check.done", rows.size()), null, rows));
     }

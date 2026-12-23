@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import { discard } from '../../drafts';
 import ListingScreen from './index';
 import { size } from './edit';
 
@@ -46,10 +47,11 @@ function show(answer: (path: string, init?: RequestInit) => Response, path = '/l
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/listings/:id" element={<ListingScreen t={t} csrf="token" />} /></Routes><Where /></MemoryRouter></QueryClientProvider>) };
+    <Routes><Route path="/listings/:id" element={<ListingScreen t={t} csrf="token" />} /><Route path="/listings/:id/images" element={<Link to="/listings/p">content</Link>} /></Routes>
+    <Where /></MemoryRouter></QueryClientProvider>) };
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); act(discard); vi.unstubAllGlobals(); });
 
 it('draws a set as a grid with the words of the checks and no "OK" for what was not checked', async () => {
   const { container } = show(() => json(page()));
@@ -159,6 +161,11 @@ it('moves the address of a child to the address of its set, with the row in view
   show(path => json(path.includes('/listings/c2') ? page({ id: 'p', focus: 'c2' }) : page()), '/listings/c2');
   await screen.findByRole('table');
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/listings/p?row=c2'));
+  cleanup();
+  // the row a person chose on another tab wins over the one of the address
+  show(path => json(path.includes('/listings/c2') ? page({ id: 'p', focus: 'c2' }) : page()), '/listings/c2?row=c1');
+  await screen.findByRole('table');
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/listings/p?row=c1'));
 });
 
 it('tells a person who may not see the listing, without the listing', async () => {
@@ -216,6 +223,68 @@ it('shows what two people changed and writes nothing when somebody saved first',
   expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Mine');
   fireEvent.click(screen.getByRole('button', { name: 'app.listing.conflict.reload' }));
   await waitFor(() => expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Plain mug red'));
+});
+
+it('keeps the text a person typed over a newer page only once they saw both, and then saves it with the new version', async () => {
+  let title = 'Plain mug red';
+  let version = 1;
+  const { fetcher } = show((path, init) => {
+    if (init?.method !== 'POST') {
+      return json(page({ ...mine, rows: [row('p', 'MUG-P', { parent: true }), row('c1', 'MUG-P-01', { version, cells: [cell('v.c1.item_name', title), cell('v.c1.bullet_point1', 'Holds hot drinks')] })] }));
+    }
+    if (JSON.parse(String(init.body)).rows[0].version === version) return saved();
+    return json({ outcome: 'CONFLICT', notice: 'Somebody saved.', conflict: [{ id: 'c1', sku: 'MUG-P-01', cells: [
+      { key: 'item_name', label: 'Title', base: 'Plain mug red', yours: 'Mine', theirs: title, yoursChanged: true, theirsChanged: true }] }] });
+  });
+  await screen.findByRole('table');
+  typeInto('Title (MUG-P-01)', 'Mine');
+  title = 'Theirs';
+  version = 2;
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.save' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.listing.conflict.keep' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'app.listing.conflict.keep' })).toBeNull());
+  expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Mine');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.save' }));
+  expect(await screen.findByText('Saved 1 row.')).toBeDefined();
+  const saves = fetcher.mock.calls.filter(entry => String(entry[0]).endsWith('/save')).map(entry => JSON.parse(String((entry[1] as RequestInit).body)));
+  expect(saves).toEqual([1, 2].map(version => ({ rows: [{ id: 'c1', version, values: { item_name: 'Mine' } }] })));
+});
+
+it('keeps what was typed when the person goes to another tab of the listing and comes back', async () => {
+  show(() => json(page({ ...mine, can: { ...mine.can, images: true } })));
+  await screen.findByRole('table');
+  typeInto('Title (MUG-P-01)', 'Not saved');
+  expect(screen.getByRole('link', { name: /^app\.listing\.tab\.content/ }).textContent).toContain('app.listing.row.unsaved');
+  fireEvent.click(screen.getByRole('link', { name: 'app.listing.images.open' }));
+  expect(screen.queryByRole('table')).toBeNull();
+  fireEvent.click(screen.getByText('content'));
+  await screen.findByRole('table');
+  expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Not saved');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.discard' }));
+  expect((screen.getByRole('textbox', { name: 'Title (MUG-P-01)' }) as HTMLInputElement).value).toBe('Plain mug red');
+  expect(screen.getByRole('link', { name: /^app\.listing\.tab\.content/ }).textContent).not.toContain('app.listing.row.unsaved');
+});
+
+it('says that a row the person typed in is not in the set any more, and keeps the text of the others', async () => {
+  let rows = [row('p', 'MUG-P', { parent: true }), row('c1', 'MUG-P-01'), row('c2', 'MUG-P-02')];
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? saved() : json(page({ ...mine, can: { ...mine.can, images: true }, rows })));
+  await screen.findByRole('table');
+  typeInto('Title (MUG-P-01)', 'Kept');
+  typeInto('Title (MUG-P-02)', 'Gone');
+  rows = rows.slice(0, 2);
+  fireEvent.click(screen.getByRole('link', { name: 'app.listing.images.open' }));
+  fireEvent.click(screen.getByText('content'));
+  expect((await screen.findByRole('alert')).textContent).toBe('app.listing.edit.gone');
+  fireEvent.click(screen.getByRole('button', { name: 'app.listing.edit.save' }));
+  await waitFor(() => expect(posted(fetcher, 'save')).toEqual({ rows: [{ id: 'c1', version: 1, values: { item_name: 'Kept' } }] }));
+});
+
+it('leads a finding of a picture to the pictures of its row', async () => {
+  const [group] = findings().groups;
+  show(path => path.includes('/findings/') ? json(findings({ groups: [{ ...group, field: 'image_ocr', column: null, findings: [{ ...group.findings[0], image: 'a1' }] }] })) : json(page()));
+  await screen.findByRole('table');
+  fireEvent.click(screen.getAllByRole('button', { name: 'app.listing.findings.show' })[1]);
+  expect((await screen.findByRole('link', { name: 'app.listing.findings.image' })).getAttribute('href')).toBe('/listings/p/images?row=c1');
 });
 
 it('tests the typed text when the person leaves the cell and shows the result as a draft, writing nothing', async () => {

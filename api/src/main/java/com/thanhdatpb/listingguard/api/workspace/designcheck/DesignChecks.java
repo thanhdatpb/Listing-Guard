@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceExcept
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
+import com.thanhdatpb.listingguard.api.workspace.assets.PictureBoxes;
 import com.thanhdatpb.listingguard.api.workspace.assets.ReadingQueue;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
@@ -19,6 +20,7 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess.DesignScope;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
+import com.thanhdatpb.listingguard.image.SmallPicture;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import java.security.MessageDigest;
@@ -38,6 +40,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,18 +60,27 @@ public class DesignChecks implements ReadingQueue {
         FIX, WATCH, OK
     }
 
-    /** A finding as the check keeps it (JSON in {@code findings}): what the trademark path said, without positions, for the text typed or read. */
+    /**
+     * A finding as the check keeps it (JSON in {@code findings}): what the trademark path said, for the text typed or read. {@code start} and {@code end}
+     * (exclusive) are where the mark stands in that text (ADR-123), null when that is not known, as for a check made before.
+     */
     public record Finding(String pack, String ruleId, String level, String source, String field, String mark, String serial, String catalogVersion,
-                          UUID watchlistEntry, String tsdrUrl, String message, String suggestion) {
+                          UUID watchlistEntry, String tsdrUrl, String message, String suggestion, Integer start, Integer end) {
     }
 
     /**
-     * One design and what was found in it. {@code ocrStatus} is null until the picture was read; {@code complete} is false when the trademark part did not
-     * run in full or the picture was not read in full.
+     * One design and what was found in it. {@code ocrStatus} is null until the picture was read; {@code ocrBoxes} says where the lines read stand
+     * ({@link PictureBoxes}), null for a picture not read or read before ADR-123; {@code complete} is false when the trademark part did not run in full or the
+     * picture was not read in full.
      */
     public record Check(UUID id, UUID clientId, UUID projectId, UUID uploadedBy, String name, Marketplace marketplace, String mime, long bytes, int width,
-                        int height, String sha256, String ocrStatus, String ocrEngine, String ocrText, String typedText, List<Finding> findings, Level level,
-                        boolean complete, Instant checkedAt, Instant createdAt) {
+                        int height, String sha256, String ocrStatus, String ocrEngine, String ocrText, String ocrBoxes, String typedText, List<Finding> findings,
+                        Level level, boolean complete, Instant checkedAt, Instant createdAt) {
+
+        /** Whether the text on the picture was read in full, but before the places of its lines were kept: it has no marks until it is read again. */
+        public boolean readWithoutPlaces() {
+            return ImageText.Status.DONE.name().equals(ocrStatus) && ocrBoxes == null;
+        }
     }
 
     /** The bytes of a picture and the type found in them. */
@@ -87,12 +99,17 @@ public class DesignChecks implements ReadingQueue {
     public static final int NAME_MAX = 120;
     /** The most listings offered for one SKU. */
     private static final int CANDIDATES_MAX = 20;
+    /** The longer side of the small copy of a picture, in pixels: about twice what the list draws, for a sharp screen. */
+    static final int SMALL_SIDE = 320;
+    /** How many small copies are made at a time (a picture may have 40 million points), and how long a request waits for its turn. */
+    private static final int SMALL_AT_A_TIME = 2;
+    private static final long SMALL_WAIT_SECONDS = 10;
 
     private static final TypeReference<List<Finding>> FINDINGS = new TypeReference<>() {
     };
 
     private static final String COLUMNS = "id, client_id, project_id, uploaded_by, name, marketplace, mime, bytes, width, height, sha256, ocr_status, "
-            + "ocr_engine, ocr_text, typed_text, findings::text AS findings, level, complete, checked_at, created_at";
+            + "ocr_engine, ocr_text, ocr_boxes::text AS ocr_boxes, typed_text, findings::text AS findings, level, complete, checked_at, created_at";
 
     private final AssetStore store;
     private final ProjectAccess projects;
@@ -105,6 +122,7 @@ public class DesignChecks implements ReadingQueue {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final Semaphore uploads;
+    private final Semaphore smallCopies = new Semaphore(SMALL_AT_A_TIME, true);
 
     DesignChecks(AssetStore store, ProjectAccess projects, WorkspaceAccess access, ListingAssets assets, ListingAuditor auditor, AuditContexts contexts,
                  JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock, int concurrentUploads) {
@@ -133,8 +151,8 @@ public class DesignChecks implements ReadingQueue {
                 : projects.designScopes(actor).stream().filter(scope -> scope.project().id().equals(projectId)).findFirst();
     }
 
-    private static boolean sees(Actor actor, Grant grant, Check check) {
-        return grant == Grant.YES || grant == Grant.OWN && actor.accountId().equals(check.uploadedBy());
+    private static boolean sees(Actor actor, Grant grant, UUID uploadedBy) {
+        return grant == Grant.YES || grant == Grant.OWN && actor.accountId().equals(uploadedBy);
     }
 
     /**
@@ -175,7 +193,7 @@ public class DesignChecks implements ReadingQueue {
             return Optional.empty();
         }
         return jdbc.query("SELECT " + COLUMNS + " FROM workspace_design_check WHERE client_id = ? AND id = ?", this::check, actor.clientId(), id).stream()
-                .findFirst().filter(check -> sees(actor, projects.designChecks(actor, check.projectId()), check));
+                .findFirst().filter(check -> sees(actor, projects.designChecks(actor, check.projectId()), check.uploadedBy()));
     }
 
     /** Which of these checks the person sees, as {@link #find}. One statement. */
@@ -188,8 +206,7 @@ public class DesignChecks implements ReadingQueue {
         args.addAll(ids);
         Set<UUID> seen = new HashSet<>();
         jdbc.query("SELECT id, project_id, uploaded_by FROM workspace_design_check WHERE client_id = ? AND id IN (" + placeholders(ids.size()) + ")", rs -> {
-            Grant grant = projects.designChecks(actor, rs.getObject("project_id", UUID.class));
-            if (grant == Grant.YES || grant == Grant.OWN && actor.accountId().equals(rs.getObject("uploaded_by", UUID.class))) {
+            if (sees(actor, projects.designChecks(actor, rs.getObject("project_id", UUID.class)), rs.getObject("uploaded_by", UUID.class))) {
                 seen.add(rs.getObject("id", UUID.class));
             }
         }, args.toArray());
@@ -202,7 +219,7 @@ public class DesignChecks implements ReadingQueue {
 
     /** Whether the person may check this design again or have it read again: whoever sees it, while its project is on. */
     public boolean canChange(Actor actor, Check check) {
-        return scope(actor, check.projectId()).filter(scope -> scope.project().enabled() && sees(actor, scope.grant(), check)).isPresent();
+        return scope(actor, check.projectId()).filter(scope -> scope.project().enabled() && sees(actor, scope.grant(), check.uploadedBy())).isPresent();
     }
 
     /** Whether the person may attach a design to a listing at all: they may edit listings of its project, which a designer never may. */
@@ -267,7 +284,7 @@ public class DesignChecks implements ReadingQueue {
             }
             log.info("Design check {} made in project {} by account {}", id, projectId, actor.accountId());
             return new Check(id, actor.clientId(), projectId, actor.accountId(), kept, chosen, image.mime(), bytes.length, image.width(), image.height(), sha,
-                    null, null, null, typed, verdict.findings(), verdict.level(), verdict.complete(), now, now);
+                    null, null, null, null, typed, verdict.findings(), verdict.level(), verdict.complete(), now, now);
         } finally {
             uploads.release();
         }
@@ -277,6 +294,54 @@ public class DesignChecks implements ReadingQueue {
     public Optional<Picture> picture(Actor actor, UUID id) {
         return find(actor, id).flatMap(check -> store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()))
                 .map(bytes -> new Picture(check.mime(), bytes)));
+    }
+
+    private record Whose(AssetStore.Key key, UUID uploadedBy) {
+    }
+
+    /**
+     * A small copy of the picture of a check the person sees, by the rule of {@link #find}: for the list, which shows many (ADR-123). It is made when it is first
+     * asked for, a few at a time, and kept beside the picture. Empty when there is no such check or its object is gone or cannot be drawn.
+     *
+     * @throws DesignCheckException BUSY when too many others are being made
+     */
+    public Optional<Picture> small(Actor actor, UUID id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return jdbc.query("SELECT project_id, uploaded_by FROM workspace_design_check WHERE client_id = ? AND id = ?", (rs, n) -> new Whose(
+                        new AssetStore.Key(actor.clientId(), rs.getObject("project_id", UUID.class), id), rs.getObject("uploaded_by", UUID.class)), actor.clientId(), id)
+                .stream().findFirst().filter(found -> sees(actor, projects.designChecks(actor, found.key().listingId()), found.uploadedBy()))
+                .flatMap(found -> store.readSmall(found.key()).or(() -> makeSmall(found.key()))).map(bytes -> new Picture(SmallPicture.mime(bytes), bytes));
+    }
+
+    private Optional<byte[]> makeSmall(AssetStore.Key key) {
+        try {
+            if (!smallCopies.tryAcquire(SMALL_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new DesignCheckException(DesignCheckException.Reason.BUSY);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new DesignCheckException(DesignCheckException.Reason.BUSY);
+        }
+        try {
+            Optional<byte[]> meanwhile = store.readSmall(key);
+            if (meanwhile.isPresent()) {
+                return meanwhile;
+            }
+            Optional<byte[]> made = store.read(key).flatMap(picture -> SmallPicture.of(picture, SMALL_SIDE));
+            made.ifPresent(bytes -> {
+                try {
+                    store.putSmall(key, bytes);
+                } catch (RuntimeException e) {
+                    // it is shown all the same, and made again the next time
+                    log.warn("The small copy of design check {} was not kept ({})", key.assetId(), e.getClass().getSimpleName());
+                }
+            });
+            return made;
+        } finally {
+            smallCopies.release();
+        }
     }
 
     /**
@@ -299,8 +364,8 @@ public class DesignChecks implements ReadingQueue {
     }
 
     /**
-     * Puts a picture that was not read in full (FAILED, INCOMPLETE) or held no text (EMPTY) back in front of the reading job, which reads it and checks the design
-     * again. A picture read in full, or still waiting, has nothing to read again.
+     * Puts a picture that was not read in full (FAILED, INCOMPLETE), held no text (EMPTY) or was read before the places of its lines were kept back in front of the
+     * reading job, which reads it and checks the design again. Any other picture read in full, or one still waiting, has nothing to read again.
      *
      * @throws DesignCheckException NOT_FOUND, FORBIDDEN as {@link #recheck}, NOTHING_TO_READ
      */
@@ -310,13 +375,15 @@ public class DesignChecks implements ReadingQueue {
             throw new DesignCheckException(DesignCheckException.Reason.FORBIDDEN);
         }
         String status = check.ocrStatus();
-        if (status == null || status.equals(ImageText.Status.DONE.name())) {
+        if (status == null || status.equals(ImageText.Status.DONE.name()) && !check.readWithoutPlaces()) {
             throw new DesignCheckException(DesignCheckException.Reason.NOTHING_TO_READ);
         }
         Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.id(), null, null);
-        jdbc.update("UPDATE workspace_design_check SET ocr_status = NULL, ocr_engine = NULL, ocr_text = NULL, findings = ?::jsonb, level = ?, complete = ?, "
-                        + "checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status = ?", json(verdict.findings()), verdict.level().name(), verdict.complete(),
-                Timestamp.from(clock.instant()), check.clientId(), check.id(), status);
+        jdbc.update("UPDATE workspace_design_check SET ocr_status = NULL, ocr_engine = NULL, ocr_text = NULL, ocr_boxes = NULL, findings = ?::jsonb, level = ?, "
+                        + "complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status = ? AND ocr_text IS NOT DISTINCT FROM ? "
+                        // a reading that arrived meanwhile is newer than what was asked to be read again
+                        + "AND ocr_boxes IS NOT DISTINCT FROM ?::jsonb", json(verdict.findings()), verdict.level().name(), verdict.complete(),
+                Timestamp.from(clock.instant()), check.clientId(), check.id(), status, check.ocrText(), check.ocrBoxes());
         log.info("Design check {} put back to be read by account {}", id, actor.accountId());
         return visible(actor, id);
     }
@@ -366,7 +433,8 @@ public class DesignChecks implements ReadingQueue {
         byte[] bytes = store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()))
                 .orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND));
         try {
-            ListingAssets.Attached attached = assets.attachDesign(actor, listing.id(), bytes, check.ocrStatus(), check.ocrEngine(), check.ocrText());
+            ListingAssets.Attached attached = assets.attachDesign(actor, listing.id(), bytes, check.ocrStatus(), check.ocrEngine(), check.ocrText(),
+                    check.ocrBoxes());
             log.info("Design check {} attached to listing {} as asset {} by account {}", id, listing.id(), attached.asset().id(), actor.accountId());
             return attached;
         } catch (ListingAssets.AssetException e) {
@@ -413,9 +481,10 @@ public class DesignChecks implements ReadingQueue {
             log.warn("Design check {} not checked after its reading ({})", id, e.getClass().getSimpleName());
             verdict = new Verdict(List.of(), Level.WATCH, false);
         }
-        int changed = jdbc.update("UPDATE workspace_design_check SET ocr_status = ?, ocr_engine = ?, ocr_text = ?, findings = ?::jsonb, level = ?, complete = ?, "
-                        + "checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status IS NULL", read.status().name(), clip(read.engine(), 255), text,
-                json(verdict.findings()), verdict.level().name(), verdict.complete(), Timestamp.from(clock.instant()), check.clientId(), check.id());
+        int changed = jdbc.update("UPDATE workspace_design_check SET ocr_status = ?, ocr_engine = ?, ocr_text = ?, ocr_boxes = ?::jsonb, findings = ?::jsonb, "
+                        + "level = ?, complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status IS NULL", read.status().name(),
+                clip(read.engine(), 255), text, PictureBoxes.json(read.boxes()), json(verdict.findings()), verdict.level().name(), verdict.complete(),
+                Timestamp.from(clock.instant()), check.clientId(), check.id());
         if (changed > 0) {
             log.info("Reading {} kept for design check {}", read.status(), id);
         }
@@ -445,7 +514,7 @@ public class DesignChecks implements ReadingQueue {
 
     private static Finding finding(NewFinding f) {
         return new Finding(f.pack(), f.ruleId(), f.level().code(), f.source().name(), f.field(), f.mark(), f.serial(), f.catalogVersion(), f.watchlistEntry(),
-                f.tsdrUrl(), f.message(), f.suggestion());
+                f.tsdrUrl(), f.message(), f.suggestion(), f.spanStart(), f.spanEnd());
     }
 
     // ------------------------------------------------------------------ rows
@@ -454,8 +523,9 @@ public class DesignChecks implements ReadingQueue {
         return new Check(rs.getObject("id", UUID.class), rs.getObject("client_id", UUID.class), rs.getObject("project_id", UUID.class),
                 rs.getObject("uploaded_by", UUID.class), rs.getString("name"), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("mime"),
                 rs.getLong("bytes"), rs.getInt("width"), rs.getInt("height"), rs.getString("sha256"), rs.getString("ocr_status"), rs.getString("ocr_engine"),
-                rs.getString("ocr_text"), rs.getString("typed_text"), findings(rs.getString("findings")), Level.valueOf(rs.getString("level")),
-                rs.getBoolean("complete"), rs.getTimestamp("checked_at").toInstant(), rs.getTimestamp("created_at").toInstant());
+                rs.getString("ocr_text"), rs.getString("ocr_boxes"), rs.getString("typed_text"), findings(rs.getString("findings")),
+                Level.valueOf(rs.getString("level")), rs.getBoolean("complete"), rs.getTimestamp("checked_at").toInstant(),
+                rs.getTimestamp("created_at").toInstant());
     }
 
     private List<Finding> findings(String json) {

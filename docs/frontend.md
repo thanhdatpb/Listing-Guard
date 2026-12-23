@@ -115,7 +115,9 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 `LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED` và `LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED`. Khi tắt: không có tab, API và khung trả 404.
 
 - **Mã gốc.** `web/src/preview/` là mã của Product Preview Studio tại `b1cec74`, chuyển sang TypeScript. Dòng đầu mỗi file ghi đường dẫn gốc. Commit đầu chỉ chuyển mã nên so được
-  từng file với Studio; mọi khác biệt nhìn thấy được nằm trong bảng của ADR-121.
+  từng file với Studio; mọi khác biệt nhìn thấy được nằm trong bảng của ADR-121. Từ nay mã này sống ở đây: sửa trực tiếp, không chuyển lại từ Studio.
+- **Bộ biến thể.** Không có `?row=` thì bộ mở ở con đầu tiên; `?row=` thắng, kể cả listing cha. Con chưa có mockup riêng được vẽ bằng mockup của cha, kèm một dòng nói rõ và vấn đề của
+  những ảnh đó lấy từ lần kiểm của cha. Tab "Ảnh" có cùng ô chọn (`RowChooser` trong `head.tsx`), và dòng đang chọn đi theo giữa Nội dung, Ảnh và Xem trước.
 - **Khung riêng.** `web/preview.html` là entry thứ hai của Vite, có CSS riêng (`web/src/preview/preview.css`). Tailwind của app không đọc `web/src/preview/`, nên hai bên không dùng chung class.
   Spring phát khung tại `/app/preview-frame`, chỉ cho người đã đăng nhập; Vite cũng phát ở địa chỉ đó. Chỉ địa chỉ này có `frame-ancestors 'self'` và `X-Frame-Options: SAMEORIGIN`.
 - **Dữ liệu.** Tab (`web/src/screens/listing/preview.tsx`) đọc view model rồi gửi vào khung bằng `postMessage` (`web/src/preview/protocol.ts`). Hai bên kiểm `origin` và `source`.
@@ -124,6 +126,22 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 - **Chữ.** Chữ của Listing Guard trong khung đi cùng view model (`labels`). Chữ tiếng Anh của trang sàn là cảnh nền, nằm trong component.
 - **Kiểm.** `size.mjs` có dòng cho khung: tối đa 60.000 B gzip ngoài các file của khung app. `npm run build` rồi `npm run e2e:v3 -- preview` mở cả hai sàn ở 1280 và 390 px dưới đúng CSP
   của `AppWebPolicy`; đặt `LG_PREVIEW_SHOTS=<thư mục>` để ghi thêm ảnh.
+
+### Chữ chưa lưu trên tab Nội dung
+
+`web/src/drafts.ts` giữ chữ đã gõ mà chưa lưu, trong bộ nhớ của trang, phía trên các route: đổi tab của cùng listing thì còn, tải lại trang thì mất, và không bao giờ ghi vào
+`localStorage` hay `sessionStorage`. `useLeaving` (`web/src/leave.tsx`, dùng trong `App.tsx`) giữ màn đang mở cho tới khi người dùng trả lời câu hỏi rời listing, vì `BrowserRouter` không có
+`useBlocker`. Màn nào cho gõ vào listing thì ghi qua `typeText` và gửi bằng `editBody`; đừng giữ một bản riêng trong state. Trong test, gọi `discard()` sau mỗi ca.
+
+## Màn Kiểm thiết kế, và ảnh có đánh số
+
+[ADR-111](adr/ADR-111-design-check-before-listing.md), [ADR-123](adr/ADR-123-pictures-with-numbered-marks.md): `/app/design-check` (danh sách) và `/app/design-check/{id}` (kết quả), mỗi màn một
+route lazy. Java xếp thứ tự, đếm và viết câu (`DesignTasks`); React chỉ vẽ.
+
+- `web/src/ui/MarkedPicture.tsx` vẽ ảnh với các khung đánh số (`PictureMark`: số, mức, nhãn, bốn cạnh tính bằng pixel của ảnh). Khung đặt theo phần trăm nên đúng ở mọi cỡ. Bấm số thì tới
+  phần tử mà `target(number)` trỏ vào; phần tử đó cần `id` và `tabIndex={-1}`. Tab "Ảnh" của listing dùng cùng phần này.
+- Ảnh trong danh sách lấy từ `GET /app-api/design-checks/{id}/small` (cạnh dài tối đa 320 px, `no-store`), tải khi cuộn tới. Lỗi thì ô ảnh để trống.
+- Bộ lọc nằm trong địa chỉ (`?level=FIX|ANSWER|CHECKING|OK`); `WATCH` và `UNFINISHED` cũ vẫn mở đúng chỗ (`list.ts`).
 
 ## Màn Trademark và Kiểm nhanh
 

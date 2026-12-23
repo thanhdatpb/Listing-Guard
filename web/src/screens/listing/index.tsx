@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
+import { DESIGN, discard, editBody, forget, keepOver, sending, typeText, useTyped, written } from '../../drafts';
 import type { ListingAnswer, ListingChecked, ListingCheckedRow, ListingConflictRow, ListingEditBody, ListingFinding, ListingFindings, ListingOperated, ListingOperationBody, ListingPage, ListingPageColumn, ListingPageRow, ListingSaved, Translate, UsptoCheck } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
@@ -51,11 +52,7 @@ function Marked({ value, spans }: { value: string; spans: Span[] }) {
 
 const cellId = (row: string, column: string) => 'cell-' + row + '-' + column;
 
-/** The key the text printed on the product is typed and pointed at under: it is no column of the template (ADR-105). */
-const DESIGN = '@design';
 const DESIGN_MAX = 2000;
-
-type Typed = Record<string, Record<string, string>>;
 
 function Cell({ row, shown, column, index, spans, edit }: {
   row: ListingPageRow; shown: ListingPageRow; column: ListingPageColumn; index: number; spans: Span[];
@@ -78,8 +75,8 @@ function DesignCell({ row, spans, edit }: { row: ListingPageRow; spans: Span[]; 
   </td>;
 }
 
-function Findings({ id, findings, columns, goTo, filing, draft, t }: {
-  id: string; findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void;
+function Findings({ pictures, findings, columns, goTo, filing, draft, t }: {
+  pictures: string; findings: ListingFindings; columns: ListingPageColumn[]; goTo: (column: string, start: number | null, end: number | null) => void;
   filing: (known: UsptoCheck) => ReactNode; draft: boolean; t: Translate;
 }) {
   const label = (key: string | null | undefined) => columns.find(column => column.key === key)?.label;
@@ -99,7 +96,7 @@ function Findings({ id, findings, columns, goTo, filing, draft, t }: {
         {finding.mark && <> <q>{finding.mark}</q></>}
         {finding.suggestion && <span className="listing-suggestion">{fill(t('app.listing.findings.suggestion'), finding.suggestion)}</span>}
         <span className="files-note" title={finding.rule}> {finding.source}</span>
-        {finding.image && <> <Link className="listing-link" to={'/listings/' + id + '/images'}>{t('app.listing.findings.image')}</Link></>}
+        {finding.image && <> <Link className="listing-link" to={pictures}>{t('app.listing.findings.image')}</Link></>}
         {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '', finding.start ?? null, finding.end ?? null)}>
           {fill(t('app.listing.findings.goto'), label(group.column) ?? group.column)}</button></>}
         {finding.uspto && filing(finding.uspto)}
@@ -124,8 +121,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const [rule, setRule] = useState('');
   const [open, setOpen] = useState<string[]>([]);
   const [outlined, setOutlined] = useState('');
-  // what was typed (only what differs from what is stored), the tests of it, and what the last save or test said
-  const [typed, setTyped] = useState<Typed>({});
+  // what was typed (only what differs from what is stored) is kept above the tabs of the listing; the tests of it and what the last save or test said are not
+  const typed = useTyped(page?.id ?? id);
   const [checked, setChecked] = useState<Record<string, ListingCheckedRow>>({});
   // a page that was left after a write (children added) says what was done
   const arrived = (useLocation().state as { notice?: string } | null)?.notice;
@@ -135,11 +132,15 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const [wide, setWide] = useState<{ row: string; column: string } | null>(null);
   const [preview, setPreview] = useState<ListingOperated | null>(null);
 
-  // any listing of a set names its page: the address becomes the one of the set, with that row in view
+  // a row that somebody removed meanwhile takes its unsaved text along, and the page says so
   useEffect(() => {
-    if (page && page.id !== id) navigate({ pathname: '/listings/' + page.id, search: page.focus ? '?row=' + page.focus : '' }, { replace: true });
-  }, [page, id, navigate]);
+    if (page?.id === id && forget(page)) setSaid({ text: t('app.listing.edit.gone'), error: true });
+  }, [page, id, t]);
+  // any listing of a set names its page: the address becomes the one of the set, with that row, or the one the address names, in view
   const focus = params.get('row') ?? page?.focus ?? '';
+  useEffect(() => {
+    if (page && page.id !== id) navigate({ pathname: '/listings/' + page.id, search: focus && '?row=' + focus }, { replace: true });
+  }, [page, id, focus, navigate]);
   useEffect(() => {
     if (page && focus) document.getElementById('row-' + focus)?.scrollIntoView?.({ block: 'center' });
   }, [page, focus]);
@@ -176,18 +177,11 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   }, [findingsOf, shown]);
 
   // ---- what the person typed
-  const dirtyRows = Object.keys(typed).filter(row => Object.keys(typed[row]).length > 0);
+  const dirtyRows = Object.keys(typed);
   const dirty = dirtyRows.length > 0;
-  const body = (): ListingEditBody => ({
-    rows: dirtyRows.map(row => ({ id: row, version: page?.rows.find(line => line.id === row)?.version ?? 0, values: typed[row] })),
-  });
+  const body = () => editBody(page);
   const type = (row: ListingPageRow, column: string, stored: string, text: string) => {
-    setTyped(current => {
-      const next = { ...current, [row.id]: { ...current[row.id] } };
-      if (text === stored) delete next[row.id][column];
-      else next[row.id][column] = text;
-      return next;
-    });
+    if (page) typeText(page, row, column, stored, text);
     // the places a test pointed at moved with the text: the test of this row is not a test of the text any more
     setChecked(current => {
       if (!(row.id in current)) return current;
@@ -200,6 +194,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ['listing', id] });
     await client.invalidateQueries({ queryKey: ['listing', 'findings', id] });
+    // a save may end when the person is on "Xem trước" already
+    void client.invalidateQueries({ queryKey: ['listing', 'preview', id] });
     void client.invalidateQueries({ queryKey: ['nav'] });
   };
   const refusal = () => setSaid({ text: t('app.listing.edit.failed'), error: true });
@@ -253,20 +249,24 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   };
   const save = useMutation({
     mutationFn: (edit: ListingEditBody) => post<ListingSaved>('/listings/' + encodeURIComponent(id) + '/save', edit, csrf),
-    onSuccess: async result => {
-      setSaid({ text: result.notice, error: result.outcome === 'CONFLICT' || result.outcome === 'REJECTED' });
-      if (result.outcome === 'CONFLICT') {
-        setConflict(result.conflict);
+    onMutate: sending,
+    onSuccess: async (result, edit) => {
+      const refused = result.outcome === 'CONFLICT' || result.outcome === 'REJECTED';
+      setSaid({ text: result.notice, error: refused });
+      setConflict(result.outcome === 'CONFLICT' ? result.conflict : null);
+      if (refused) {
+        written({ rows: [] });
         return;
       }
-      setConflict(null);
-      if (result.outcome === 'REJECTED') return;
       // the page is read again before the typed text goes, so a cell never shows the old text between the two
       await refresh();
-      setTyped({});
+      written(edit, client.getQueryData<ListingPage>(['listing', id]));
       setChecked({});
     },
-    onError: refusal,
+    onError: () => {
+      written({ rows: [] });
+      refusal();
+    },
   });
   const check = useMutation({
     mutationFn: (edit: ListingEditBody) => post<ListingChecked>('/listings/' + encodeURIComponent(id) + '/check', edit, csrf),
@@ -294,7 +294,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
   const saveNow = () => { if (dirty && !save.isPending) save.mutate(body()); };
   const saveKey = useRef(saveNow);
   saveKey.current = saveNow;
-  // Ctrl/Cmd+S saves; a leave with unsaved text asks first
+  // Ctrl/Cmd+S saves
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -323,12 +323,6 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  useEffect(() => {
-    if (!dirty) return;
-    const onLeave = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', onLeave);
-    return () => window.removeEventListener('beforeunload', onLeave);
-  }, [dirty]);
 
   // leaving a cell tests what was typed: the test writes nothing
   const testOnBlur = () => {
@@ -397,7 +391,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         <span className={dirty ? 'text-warning' : 'text-success'}>{dirty ? fill(t('app.listing.edit.dirty'), dirtyRows.length) : fill(t('app.listing.saved'), header.updatedLabel)}</span>
         {dirty && page.can.check && <button type="button" className={button} disabled={check.isPending} onClick={() => check.mutate(body())}>
           {check.isPending ? t('app.listing.edit.checking') : t('app.listing.edit.check')}</button>}
-        {dirty && <button type="button" className="btn btn-quiet" disabled={save.isPending} onClick={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); }}>
+        {dirty && <button type="button" className="btn btn-quiet" disabled={save.isPending} onClick={() => { discard(); setChecked({}); setConflict(null); setSaid(null); }}>
           {t('app.listing.edit.discard')}</button>}
         <button type="button" className="primary" data-primary="true" disabled={!dirty || save.isPending} onClick={saveNow}>
           {save.isPending ? t('app.listing.edit.saving') : t('app.listing.edit.save')}</button>
@@ -419,8 +413,11 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     {page.head.pending > 0 && <p className="files-note">{fill(t('app.listing.pending'), page.head.pending)} <Link to={page.links.changes.replace(/^\/app/, '')}>{t('app.listing.pending.open')}</Link></p>}
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
     {conflict && <Conflict rows={conflict} t={t}
-      onTake={() => { setTyped({}); setChecked({}); setConflict(null); setSaid(null); void refresh(); }}
-      onKeep={() => { setConflict(null); setSaid(null); void refresh(); }} />}
+      onTake={() => { discard(); setChecked({}); setConflict(null); setSaid(null); void refresh(); }}
+      onKeep={() => { setConflict(null); setSaid(null); void refresh().then(() => {
+        const now = client.getQueryData<ListingPage>(['listing', page.id]);
+        if (now) keepOver(now, conflict);
+      }); }} />}
 
     {header.divergent && <p className="files-warn">{t('app.listing.divergent')}</p>}
 
@@ -464,7 +461,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
                 {row.stale && !checked[row.id] && <span className="files-note">{t('app.listing.row.stale')}</span>}
                 {row.needsExport && <span className="files-note">{t('app.listing.row.reexport')}</span>}
                 {row.otherTemplate && <span className="files-note">{t('app.listing.row.othertemplate')}</span>}
-                {typed[row.id] && Object.keys(typed[row.id]).length > 0 && <span className="files-note">{t('app.listing.row.unsaved')}</span>}
+                {typed[row.id] && <span className="files-note">{t('app.listing.row.unsaved')}</span>}
                 <button type="button" className="listing-link" aria-expanded={open.includes(row.id)} onClick={() => toggle(row.id)}>
                   {open.includes(row.id) ? t('app.listing.findings.hide') : t('app.listing.findings.show')}</button>
               </th>
@@ -526,7 +523,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
         <h2>{fill(t('app.listing.findings.title'), row.sku)}</h2>
         {!entry.draft && result.isLoading && <Skeleton label={t('app.web.loading')} />}
         {!entry.draft && result.error && <p className="files-error" role="alert">{t('app.web.failed')}</p>}
-        {entry.data && <Findings id={id} findings={entry.data} columns={[...page.columns, design]} draft={entry.draft} t={t}
+        {entry.data && <Findings pictures={'/listings/' + page.id + '/images' + (single ? '' : '?row=' + rowId)} findings={entry.data} columns={[...page.columns, design]} draft={entry.draft} t={t}
           goTo={(column, start, end) => goTo(rowId, column, start, end)}
           filing={known => <UsptoStatus t={t} csrf={csrf} filing={known} path={findingsPath(rowId) + '/uspto-check'}
             changed={() => { void client.invalidateQueries({ queryKey: ['listing', 'findings', id] }); }} />} />}

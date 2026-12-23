@@ -186,8 +186,8 @@ public class ListingAssets {
     public record Attached(Asset asset, boolean added) {
     }
 
-    /** A reading copied with a picture: {@code status} is DONE, EMPTY, INCOMPLETE or FAILED. */
-    private record Copied(String status, String engine, String text) {
+    /** A reading copied with a picture: {@code status} is DONE, EMPTY, INCOMPLETE or FAILED, {@code boxes} the places as {@link PictureBoxes} writes them. */
+    private record Copied(String status, String engine, String text, String boxes) {
     }
 
     /**
@@ -196,9 +196,10 @@ public class ListingAssets {
      * the one there; if it was never read, it takes the copied reading.
      *
      * @param status the status of the reading, null when the design was not read yet: the job then reads the copy
+     * @param boxes  where its lines stand, as {@link PictureBoxes} writes them; null for a reading that kept no places
      * @throws AssetException as {@link #add(Actor, UUID, Kind, byte[])}
      */
-    public Attached attachDesign(Actor actor, UUID listingId, byte[] bytes, String status, String engine, String text) {
+    public Attached attachDesign(Actor actor, UUID listingId, byte[] bytes, String status, String engine, String text, String boxes) {
         Listing listing = editable(actor, listingId);
         if (!uploads.tryAcquire()) {
             throw new AssetException(AssetException.Reason.BUSY);
@@ -206,7 +207,7 @@ public class ListingAssets {
         try {
             UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new AssetException(AssetException.Reason.NOT_A_PICTURE));
             boolean[] added = new boolean[1];
-            Asset asset = keep(actor, listing, Kind.DESIGN, image, bytes, null, status == null ? null : new Copied(status, engine, text), added);
+            Asset asset = keep(actor, listing, Kind.DESIGN, image, bytes, null, status == null ? null : new Copied(status, engine, text, boxes), added);
             return new Attached(asset, added[0]);
         } finally {
             uploads.release();
@@ -231,9 +232,9 @@ public class ListingAssets {
                         jdbc.update("UPDATE workspace_listing_asset SET contains_ai_person = ? WHERE client_id = ? AND id = ?", containsAiPerson,
                                 actor.clientId(), same.get().id());
                     }
-                    if (reading != null && jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? "
-                            + "AND id = ? AND ocr_status IS NULL", reading.status(), clip(reading.engine(), 255), clip(reading.text(), OCR_TEXT_MAX),
-                            actor.clientId(), same.get().id()) > 0) {
+                    if (reading != null && jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ?, ocr_boxes = ?::jsonb "
+                            + "WHERE client_id = ? AND id = ? AND ocr_status IS NULL", reading.status(), clip(reading.engine(), 255),
+                            clip(reading.text(), OCR_TEXT_MAX), reading.boxes(), actor.clientId(), same.get().id()) > 0) {
                         changed(actor.clientId(), listing.accountId(), listingId, actor.accountId());
                     }
                     return same.get();
@@ -247,12 +248,12 @@ public class ListingAssets {
                         Integer.class, actor.clientId(), listingId);
                 Instant now = clock.instant();
                 jdbc.update("INSERT INTO workspace_listing_asset (id, client_id, listing_id, kind, storage, object_key, sha256, mime, bytes, width, height, "
-                        + "position, created_by, created_at, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa, ocr_status, ocr_engine, ocr_text) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, actor.clientId(), listingId, kind.name(),
+                        + "position, created_by, created_at, contains_ai_person, ai_tag_present, ai_source_type, ai_c2pa, ocr_status, ocr_engine, ocr_text, "
+                        + "ocr_boxes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)", id, actor.clientId(), listingId, kind.name(),
                         store.storage(), key.path(), sha, image.mime(), (long) bytes.length, image.width(), image.height(), position, actor.accountId(),
                         Timestamp.from(now), containsAiPerson, facts.tagPresent(), facts.digitalSourceType(), facts.c2paPresent(),
                         reading == null ? null : reading.status(), reading == null ? null : clip(reading.engine(), 255),
-                        reading == null ? null : clip(reading.text(), OCR_TEXT_MAX));
+                        reading == null ? null : clip(reading.text(), OCR_TEXT_MAX), reading == null ? null : reading.boxes());
                 changed(actor.clientId(), listing.accountId(), listingId, actor.accountId());
                 store.put(key, bytes);
                 written[0] = true;
@@ -293,8 +294,11 @@ public class ListingAssets {
                 .flatMap(mime -> store.read(new AssetStore.Key(actor.clientId(), listingId, assetId)).map(bytes -> new Content(mime, bytes)));
     }
 
-    /** What the sidecar read on a picture (ADR-082 §2); {@code status} is DONE, EMPTY, INCOMPLETE or FAILED, null when the picture was never read. */
-    public record Reading(UUID assetId, Kind kind, int position, String status, String engine, String text) {
+    /**
+     * What the sidecar read on a picture (ADR-082 §2); {@code status} is DONE, EMPTY, INCOMPLETE or FAILED, null when the picture was never read. {@code boxes}
+     * says where its lines stand, as {@link PictureBoxes} reads it; null for a reading of before ADR-123.
+     */
+    public record Reading(UUID assetId, Kind kind, int position, String status, String engine, String text, String boxes) {
     }
 
     /**
@@ -305,9 +309,10 @@ public class ListingAssets {
         if (!listing.clientId().equals(actor.clientId()) || listing.deletedAt() != null) {
             return List.of();
         }
-        return jdbc.query("SELECT id, kind, position, ocr_status, ocr_engine, ocr_text FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? "
-                + "AND deleted_at IS NULL ORDER BY position, created_at", (rs, n) -> new Reading(rs.getObject("id", UUID.class), Kind.valueOf(rs.getString("kind")),
-                rs.getInt("position"), rs.getString("ocr_status"), rs.getString("ocr_engine"), rs.getString("ocr_text")), actor.clientId(), listing.id());
+        return jdbc.query("SELECT id, kind, position, ocr_status, ocr_engine, ocr_text, ocr_boxes::text AS boxes FROM workspace_listing_asset "
+                + "WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL ORDER BY position, created_at", (rs, n) -> new Reading(rs.getObject("id", UUID.class),
+                Kind.valueOf(rs.getString("kind")), rs.getInt("position"), rs.getString("ocr_status"), rs.getString("ocr_engine"), rs.getString("ocr_text"),
+                rs.getString("boxes")), actor.clientId(), listing.id());
     }
 
     /**
@@ -316,39 +321,40 @@ public class ListingAssets {
      * @throws AssetException the listing is not seen, is not editable by the person, or has no such picture
      */
     public void keepReading(Actor actor, UUID listingId, UUID assetId, String status, String engine, String text) {
-        write(actor, editable(actor, listingId), assetId, status, engine, text);
+        write(actor, editable(actor, listingId), assetId, status, engine, text, null);
     }
 
     /**
-     * {@link #keepReading(Actor, UUID, UUID, String, String, String)} for a caller that has just read the listing through {@link WorkspaceAccess#listing}; the
+     * Keeps a reading of the sidecar, with where its lines stand (ADR-123), for a caller that has just read the listing through {@link WorkspaceAccess#listing}: the
      * listing is not read again, who may edit it is asked all the same.
      *
-     * @throws AssetException as the other
+     * @throws AssetException as {@link #keepReading(Actor, UUID, UUID, String, String, String)}
      */
-    public void keepReading(Actor actor, Listing listing, UUID assetId, String status, String engine, String text) {
+    public void keepReading(Actor actor, Listing listing, UUID assetId, ImageText.Assembled read) {
         if (!readable(actor, listing)) {
             throw new AssetException(AssetException.Reason.NOT_FOUND);
         }
         if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
             throw new AssetException(AssetException.Reason.FORBIDDEN);
         }
-        write(actor, listing, assetId, status, engine, text);
+        write(actor, listing, assetId, read.status().name(), read.engine(), read.text(), PictureBoxes.json(read.boxes()));
     }
 
-    private void write(Actor actor, Listing listing, UUID assetId, String status, String engine, String text) {
-        if (!save(actor.clientId(), listing.accountId(), listing.id(), assetId, actor.accountId(), status, engine, text, false)) {
+    private void write(Actor actor, Listing listing, UUID assetId, String status, String engine, String text, String boxes) {
+        if (!save(actor.clientId(), listing.accountId(), listing.id(), assetId, actor.accountId(), status, engine, text, boxes, false)) {
             throw new AssetException(AssetException.Reason.NOT_FOUND);
         }
         log.info("Reading {} kept for asset {} of listing {} by account {}", status, assetId, listing.id(), actor.accountId());
     }
 
-    private boolean save(UUID clientId, UUID accountId, UUID listingId, UUID assetId, UUID actorId, String status, String engine, String text, boolean onlyUnread) {
+    private boolean save(UUID clientId, UUID accountId, UUID listingId, UUID assetId, UUID actorId, String status, String engine, String text, String boxes,
+                         boolean onlyUnread) {
         String kept = text == null ? null : text.length() > OCR_TEXT_MAX ? text.substring(0, OCR_TEXT_MAX) : text;
         return Boolean.TRUE.equals(transactions.execute(tx -> {
             lock(clientId, listingId);
-            int changed = jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ? WHERE client_id = ? AND listing_id = ? "
-                    + "AND id = ? AND deleted_at IS NULL" + (onlyUnread ? " AND ocr_status IS NULL" : ""), status,
-                    engine == null ? null : engine.length() > 255 ? engine.substring(0, 255) : engine, kept, clientId, listingId, assetId);
+            int changed = jdbc.update("UPDATE workspace_listing_asset SET ocr_status = ?, ocr_engine = ?, ocr_text = ?, ocr_boxes = ?::jsonb WHERE client_id = ? "
+                    + "AND listing_id = ? AND id = ? AND deleted_at IS NULL" + (onlyUnread ? " AND ocr_status IS NULL" : ""), status,
+                    engine == null ? null : engine.length() > 255 ? engine.substring(0, 255) : engine, kept, boxes, clientId, listingId, assetId);
             if (changed == 0) {
                 return false;
             }
@@ -387,7 +393,8 @@ public class ListingAssets {
 
     /** Keeps what the job read, unless the picture was read or removed meanwhile. */
     void keepRead(Unread unread, ImageText.Assembled read) {
-        if (save(unread.clientId(), unread.accountId(), unread.listingId(), unread.assetId(), null, read.status().name(), read.engine(), read.text(), true)) {
+        if (save(unread.clientId(), unread.accountId(), unread.listingId(), unread.assetId(), null, read.status().name(), read.engine(), read.text(),
+                PictureBoxes.json(read.boxes()), true)) {
             log.info("Reading {} kept for asset {} of listing {}", read.status(), unread.assetId(), unread.listingId());
         }
     }
@@ -408,8 +415,8 @@ public class ListingAssets {
         Listing listing = editable(actor, listingId);
         boolean removed = Boolean.TRUE.equals(transactions.execute(tx -> {
             lock(actor.clientId(), listingId);
-            int changed = jdbc.update("UPDATE workspace_listing_asset SET deleted_at = ?, ocr_text = NULL WHERE client_id = ? AND listing_id = ? AND id = ? "
-                    + "AND deleted_at IS NULL", Timestamp.from(clock.instant()), actor.clientId(), listingId, assetId);
+            int changed = jdbc.update("UPDATE workspace_listing_asset SET deleted_at = ?, ocr_text = NULL, ocr_boxes = NULL WHERE client_id = ? AND listing_id = ? "
+                    + "AND id = ? AND deleted_at IS NULL", Timestamp.from(clock.instant()), actor.clientId(), listingId, assetId);
             if (changed == 0) {
                 return false;
             }

@@ -9,12 +9,13 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidate
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Candidates;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Checks;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Filter;
-import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Finding;
-import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Group;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Line;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Page;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Project;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Row;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Missing;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Step;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Todo;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen;
@@ -30,8 +31,6 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
-import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
-import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignCheckException;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
@@ -43,9 +42,7 @@ import com.thanhdatpb.listingguard.api.workspace.takedown.TakenDownDesigns.Subje
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
-import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -73,6 +70,7 @@ public class DesignCheckScreen {
     static final int BATCH_MAX = 20;
 
     private final DesignChecks checks;
+    private final DesignTasks tasks;
     private final ScreenAccess screens;
     private final ConsoleMessages messages;
     private final ConsoleAccountRoles people;
@@ -82,14 +80,15 @@ public class DesignCheckScreen {
     private final ObjectProvider<UsptoChecks> uspto;
     private final ObjectProvider<TakedownScreen> takedowns;
 
-    DesignCheckScreen(DesignChecks checks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people, ObjectProvider<ImageTextReader> reader,
-                      ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks, ObjectProvider<UsptoChecks> uspto,
-                      ObjectProvider<TakedownScreen> takedowns) {
+    DesignCheckScreen(DesignChecks checks, DesignTasks tasks, ScreenAccess screens, ConsoleMessages messages, ConsoleAccountRoles people,
+                      ObjectProvider<ImageTextReader> reader, ObjectProvider<PictureObjectsScreen> pictureObjects, ObjectProvider<PictureLooks> looks,
+                      ObjectProvider<UsptoChecks> uspto, ObjectProvider<TakedownScreen> takedowns) {
         this.takedowns = takedowns;
         this.uspto = uspto;
         this.pictureObjects = pictureObjects;
         this.looks = looks;
         this.checks = checks;
+        this.tasks = tasks;
         this.screens = screens;
         this.messages = messages;
         this.people = people;
@@ -134,26 +133,48 @@ public class DesignCheckScreen {
             PictureObjectsScreen.Summary picture = pictures.get(check.id());
             State alike = takenDown.get(check.id());
             DesignChecks.Level level = shown(check, picture == null ? null : picture.level(), alike);
-            boolean unfinished = !check.complete() || !readFull(check) || picture != null && !picture.finished() || alike == State.WAITING || alike == State.FAILED;
-            return new Row(check.id().toString(), check.name(), projectName(byId.get(check.projectId())), check.marketplace().name(), level.name(),
-                    levelLabel(level), unfinished, readFull(check), readLabel(check, on), ConsoleDates.dateTime(messages, check.createdAt()),
+            Missing missing = missing(check, on, picture == null || picture.finished(), picture != null && picture.pending(), alike);
+            Step step = DesignTasks.step(level, working(missing));
+            Todo todo = tasks.todo(check, picture == null ? List.of() : picture.objects(), alike);
+            return new Row(check.id().toString(), check.name(), scopes.size() == 1 ? null : projectName(byId.get(check.projectId())), step.name(), level.name(),
+                    tasks.label(level), tasks.why(step, todo, missing), tasks.next(step, todo), ConsoleDates.dateTime(messages, check.createdAt()),
                     uploader(byId.get(check.projectId()), check, emails));
         }).toList();
+        boolean pending = on && found.stream().anyMatch(check -> check.ocrStatus() == null) || takenDown.containsValue(State.WAITING)
+                || pictures.values().stream().anyMatch(PictureObjectsScreen.Summary::pending);
         return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
                 scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), megabytes(), megapixels(),
-                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, on, on && found.stream().anyMatch(check -> check.ocrStatus() == null)
-                        || takenDown.containsValue(State.WAITING) || pictures.values().stream().anyMatch(PictureObjectsScreen.Summary::pending), objects != null, DesignChecks.LIST_LIMIT, rows.size() >= DesignChecks.LIST_LIMIT, filters(rows), rows);
+                DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, on, pending, objects != null, DesignChecks.LIST_LIMIT,
+                rows.size() >= DesignChecks.LIST_LIMIT, filters(rows), rows);
     }
 
     /** The choices of the list with their counts, each there even when it holds nothing. */
     private List<Filter> filters(List<Row> rows) {
         List<Filter> filters = new ArrayList<>();
-        filters.add(new Filter("ALL", messages.get("app.designcheck.filter.all"), rows.size()));
-        for (DesignChecks.Level level : DesignChecks.Level.values()) {
-            filters.add(new Filter(level.name(), levelLabel(level), (int) rows.stream().filter(row -> row.level().equals(level.name())).count()));
+        for (Step step : Step.values()) {
+            filters.add(new Filter(step.name(), messages.get("app.designcheck.filter." + step.name().toLowerCase(Locale.ROOT)),
+                    (int) rows.stream().filter(row -> row.step().equals(step.name())).count()));
         }
-        filters.add(new Filter("UNFINISHED", messages.get("app.designcheck.filter.unfinished"), (int) rows.stream().filter(Row::unfinished).count()));
+        filters.add(new Filter("ALL", messages.get("app.designcheck.filter.all"), rows.size()));
         return filters;
+    }
+
+    /** The part of the check that did not run in full: one the machine is still at before one it cannot do. Null for a check that ran in full. */
+    private static Missing missing(Check check, boolean reading, boolean looked, boolean looking, State alike) {
+        if (check.ocrStatus() == null && reading) {
+            return Missing.READING;
+        }
+        if (looking) {
+            return Missing.LOOKING;
+        }
+        if (alike == State.WAITING) {
+            return Missing.COMPARING;
+        }
+        return !readFull(check) ? Missing.READ : !looked ? Missing.LOOKED : alike == State.FAILED ? Missing.COMPARED : !check.complete() ? Missing.TRADEMARK : null;
+    }
+
+    private static boolean working(Missing missing) {
+        return missing == Missing.READING || missing == Missing.LOOKING || missing == Missing.COMPARING;
     }
 
     /**
@@ -189,68 +210,58 @@ public class DesignCheckScreen {
         Check check = found.get();
         DesignScope scope = checks.scopes(actor).stream().filter(s -> s.project().id().equals(check.projectId())).findFirst().orElse(null);
         boolean on = readingOn();
-        boolean full = readFull(check);
-        List<String> notes = new ArrayList<>();
-        if (!full) {
-            notes.add(messages.get("app.designcheck.note.unread"));
-            if (!on) {
-                notes.add(messages.get("app.designcheck.note.off"));
-            }
-        } else if (!check.complete()) {
-            notes.add(messages.get("app.designcheck.note.trademark"));
-        }
         boolean change = checks.canChange(actor, check);
         String status = check.ocrStatus();
-        boolean again = change && on && status != null && !status.equals(ImageText.Status.DONE.name());
         PictureObjectsScreen seen = pictureObjects.getIfAvailable();
-        PictureObjects objects = seen == null ? null : seen.pictures(actor.clientId(), List.of(check.id()), change).get(check.id());
+        PictureObjectsScreen.Shown picture = seen == null ? null : seen.pictures(actor.clientId(), List.of(check.id()), change).get(check.id());
+        PictureObjects objects = picture == null ? null : picture.picture();
         TakedownScreen down = takedowns.getIfAvailable();
         TakedownScreen.Alike alike = down == null ? null : down.ofDesignCheck(actor, check.id());
-        DesignChecks.Level level = shown(check, objects == null ? null : DesignObjects.Level.valueOf(objects.level()), alike == null ? null : alike.state());
+        State state = alike == null ? null : alike.state();
+        DesignChecks.Level level = shown(check, objects == null ? null : DesignObjects.Level.valueOf(objects.level()), state);
+        Missing missing = missing(check, on, picture == null || picture.finished(), objects != null && objects.pending(), state);
+        boolean pending = working(missing);
+        // what the USPTO says of a filing moves no level
+        UsptoChecks known = uspto.getIfAvailable();
+        Map<String, UsptoCheckView.Check> filings = known == null ? Map.of() : known.of(check.findings().stream().map(DesignChecks.Finding::serial).toList());
+        Todo todo = tasks.todo(check, objects == null ? List.of() : objects.objects(), state);
+        DesignTasks.Numbered numbered = tasks.numbered(check, todo, picture == null ? Map.of() : picture.places(),
+                alike == null ? null : alike.match().message(), filings);
         Map<UUID, String> emails = everyone(scope) ? people.emails(actor.clientId()) : Map.of();
         return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), projectName(scope), check.marketplace().name(),
-                level.name(), levelLabel(level), check.complete(), notes, status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), full,
-                ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(), check.typedText(), groups(check),
-                check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
-                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, emails),
-                on && status == null || objects != null && objects.pending() || alike != null && alike.state() == State.WAITING, change, again, checks.canAttach(actor, check), objects,
+                level.name(), tasks.label(level), check.complete(), tasks.heading(todo, DesignTasks.step(level, pending)), numbered.tasks(), numbered.marks(),
+                notes(check, on, picture, alike, numbered), tasks.clear(check, todo, missing == null), status != null ? status : on ? "UNREAD" : "OFF",
+                readLabel(check, on), readFull(check), ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(),
+                check.typedText(), check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
+                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, emails), pending, change,
+                change && on && status != null && (!status.equals(ImageText.Status.DONE.name()) || check.readWithoutPlaces()), checks.canAttach(actor, check), objects,
                 down == null ? null : down.takedowns(Subject.design(check.clientId(), check.id()), check.marketplace(), down.canRecord(actor, check)),
                 alike == null ? null : alike.match()));
     }
 
-    /** The findings in the three levels of the app, each group there even when empty. What the USPTO says of a filing moves none of them. */
-    private List<Group> groups(Check check) {
-        UsptoChecks known = uspto.getIfAvailable();
-        Map<String, UsptoCheckView.Check> filings = known == null ? Map.of() : known.of(check.findings().stream().map(DesignChecks.Finding::serial).toList());
-        Map<DesignChecks.Level, List<Finding>> by = new EnumMap<>(DesignChecks.Level.class);
-        for (DesignChecks.Level level : DesignChecks.Level.values()) {
-            by.put(level, new ArrayList<>());
+    /** What did not run in full, each in a sentence of its own, and why marks are missing on a picture that was read before they were kept. */
+    private List<String> notes(Check check, boolean on, PictureObjectsScreen.Shown picture, TakedownScreen.Alike alike, DesignTasks.Numbered numbered) {
+        List<String> notes = new ArrayList<>();
+        if (check.ocrStatus() == null) {
+            notes.add(on ? tasks.missing(Missing.READING) : messages.get("app.designcheck.note.off"));
+        } else if (!readFull(check)) {
+            notes.add(messages.get("app.designcheck.note.unread"));
+        } else if (!check.complete()) {
+            notes.add(messages.get("app.designcheck.note.trademark"));
         }
-        for (DesignChecks.Finding f : check.findings()) {
-            int weight = Level.of(f.level()).map(Level::weight).orElse(2);
-            DesignChecks.Level group = weight >= 3 ? DesignChecks.Level.FIX : weight == 2 ? DesignChecks.Level.WATCH : DesignChecks.Level.OK;
-            by.get(group).add(new Finding(messages.get("reaudit.level." + f.level()), message(f), where(f), source(f), f.mark(), f.suggestion(),
-                    f.serial() == null ? null : filings.get(f.serial())));
+        if (picture != null && picture.picture().pending()) {
+            notes.add(tasks.missing(Missing.LOOKING));
+        } else if (picture != null && !picture.finished()) {
+            // not looked at, or looked at and not compared with the logos
+            notes.add(picture.picture().status().equals("DONE") ? picture.picture().logoNote() : picture.picture().note());
         }
-        return by.entrySet().stream().map(entry -> new Group(entry.getKey().name(), levelLabel(entry.getKey()), entry.getValue())).toList();
-    }
-
-    private String message(DesignChecks.Finding f) {
-        // the note of a picture not read in full says it in the person's words: "Chưa đọc hết chữ trên ảnh"
-        return ListingAuditor.PICTURE_PACK.equals(f.pack()) ? messages.get("workspace.image.note." + f.ruleId()) : f.message();
-    }
-
-    private String where(DesignChecks.Finding f) {
-        return messages.get(ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? "app.designcheck.where.picture" : "app.designcheck.where.typed");
-    }
-
-    private String source(DesignChecks.Finding f) {
-        return ListingAuditor.PICTURE_PACK.equals(f.pack()) ? messages.get("workspace.audit.source.image_ocr")
-                : messages.get("workspace.audit.source." + (RuleIds.FAMOUS_NAME.equals(f.ruleId()) ? f.ruleId() : f.source().toLowerCase(Locale.ROOT)));
-    }
-
-    private String levelLabel(DesignChecks.Level level) {
-        return messages.get("app.level." + level.name().toLowerCase(Locale.ROOT));
+        if (alike != null && (alike.state() == State.WAITING || alike.state() == State.FAILED)) {
+            notes.add(alike.match().message());
+        }
+        if (numbered.unplaced()) {
+            notes.add(messages.get("app.picture.unplaced"));
+        }
+        return notes;
     }
 
     /** Whether the text on the picture was read in full: read, and neither failed nor cut. */
@@ -270,6 +281,15 @@ public class DesignCheckScreen {
     /** The bytes of the picture of a check the person sees. */
     public Optional<DesignChecks.Picture> picture(Viewer viewer, UUID id) {
         return checks.picture(actor(viewer), id);
+    }
+
+    /** The small copy of the picture of a check the person sees, for the list (ADR-123); 503 while too many others are being made. */
+    public Optional<DesignChecks.Picture> small(Viewer viewer, UUID id) {
+        try {
+            return checks.small(actor(viewer), id);
+        } catch (DesignCheckException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        }
     }
 
     // ------------------------------------------------------------------ actions

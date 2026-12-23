@@ -73,7 +73,8 @@ class MessageWordingTest {
     @Test
     void everyConfiguredTextOfTheRulesetsIsFreeOfForbiddenWording() {
         for (TrademarkRuleset ruleset : List.of(TestRulesets.test(), TestRulesets.shipped(),
-                TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED))) {
+                TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED),
+                TrademarkRulesetLoader.loadClasspath(PhraseListTest.SHIPPED))) {
             for (String text : allTexts(ruleset)) {
                 assertThat(forbiddenIn(text)).as(ruleset.version() + ": " + text).isEmpty();
             }

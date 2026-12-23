@@ -366,10 +366,12 @@ bash $T noise on                                   # giảm nhiễu, tên nổi 
 bash $T pictures on                                # kho ảnh, AI sidecar, kiểm thiết kế, vật thể (từ 12 GB RAM)
 bash $T takedowns on                               # thiết kế đã bị gỡ (cần pictures on trước)
 bash $T logos on                                   # so ảnh với thư viện logo (cần pictures on trước)
+bash $T preview on                                 # tab "Xem trước" của listing và kho ảnh; không cần sidecar, không cần 12 GB RAM
 bash $T check                                      # kiểm mọi phần đang bật; có lỗi thì trả mã 1
 ```
 
-`pictures off` tắt luôn `takedowns` và `logos`; sau khi bật lại `pictures` thì bật lại từng phần. Cách dùng hai phần đó:
+`pictures off` tắt luôn `takedowns` và `logos`; sau khi bật lại `pictures` thì bật lại từng phần. `pictures` và `preview` dùng chung kho ảnh: tắt phần này thì kho
+ảnh vẫn bật khi phần kia đang bật. `preview on` cần trang listing của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó. Cách dùng hai phần đó:
 [thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
 
 **Catalog mỗi tháng.** Nhập lại tháng đang dùng không đổi gì: cùng file thì script nói "Catalog này đã có sẵn trong database", thêm `--pin` thì

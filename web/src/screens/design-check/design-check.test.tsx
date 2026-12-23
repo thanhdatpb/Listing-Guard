@@ -28,35 +28,42 @@ function show(element: ReactElement, path: string, answer: (path: string, init?:
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const filter = (code: string, label: string, count: number) => ({ code, label, count });
-const row = (id: string, name: string, level: string, unfinished: boolean) => ({ id, name, project: 'Alpha', marketplace: 'ETSY', level, levelLabel: level, unfinished,
-  readFull: !unfinished, readLabel: unfinished ? 'Chưa đọc' : 'Đã đọc', createdAt: '22/12/2026 10:00', uploader: null });
+const row = (id: string, name: string, step: string, next = 'Mở') => ({ id, name, step, level: step === 'FIX' || step === 'OK' ? step : 'WATCH',
+  levelLabel: step === 'FIX' ? 'Cần sửa ngay' : step === 'OK' ? 'Ổn' : 'Nên xem', why: 'why ' + id, next, createdAt: '22/12/2026 10:00' });
+const filters = (fix: number, answer: number, checking: number, ok: number) => [filter('FIX', 'Cần sửa', fix), filter('ANSWER', 'Cần trả lời', answer),
+  filter('CHECKING', 'Đang kiểm', checking), filter('OK', 'Ổn', ok), filter('ALL', 'Tất cả', fix + answer + checking + ok)];
 const list = (extra: object = {}) => ({
   projects: [{ id: 'p1', name: 'Alpha', enabled: true, everyone: false }], canUpload: true, maxMegabytes: 10, maxMegapixels: 25, nameMax: 120, textMax: 2000,
   readingOn: true, pending: false, objectsOn: false, batchMax: 20, newest: 200, cut: false,
-  filters: [filter('ALL', 'Tất cả', 1), filter('FIX', 'Cần sửa ngay', 0), filter('WATCH', 'Nên xem', 1), filter('OK', 'Ổn', 0), filter('UNFINISHED', 'Chưa kiểm xong', 1)],
-  items: [row('c1', 'Spring mug', 'WATCH', true)],
+  filters: filters(0, 0, 1, 0),
+  items: [row('c1', 'Spring mug', 'CHECKING')],
   ...extra,
 });
 
-const group = (level: string, label: string, findings: object[] = []) => ({ level, label, findings });
+const words = (number: number, title: string, level = 'FIX', reasons: object[] = [{ message: 'Trùng nhãn', source: 'Danh mục', date: 'dữ liệu ngày 20/12/2026', suggestion: null, link: null }]) => ({
+  number, kind: 'WORDS', level, levelLabel: level === 'FIX' ? 'Cần sửa ngay' : 'Nên xem', title, question: false, where: 'Chữ trên ảnh', reasons, object: null });
+const mark = (number: number, left: number, top: number, right: number, bottom: number, level = 'FIX') => ({ number, level, label: number + ': mark', left, top, right, bottom });
 const page = (extra: object = {}) => ({
   id: 'c1', name: 'Spring mug', projectId: 'p1', project: 'Alpha', marketplace: 'ETSY', level: 'WATCH', levelLabel: 'Nên xem', complete: false,
   notes: ['Chưa đọc hết chữ trên ảnh'], readStatus: 'UNREAD', readLabel: 'Chưa đọc', readFull: false, lines: [], typedText: null,
-  groups: [group('FIX', 'Cần sửa ngay'), group('WATCH', 'Nên xem', [{ levelLabel: 'Cảnh báo', message: 'Chưa đọc hết chữ trên ảnh', where: 'Chữ trên ảnh',
-    source: 'Chữ trên ảnh', mark: null, suggestion: null }]), group('OK', 'Ổn')],
+  heading: 'Chưa kiểm đủ: hãy tự xem ảnh', tasks: [], marks: [], clear: { label: 'Chữ đã đọc và chữ đã gõ', notes: [], objects: [] },
   width: 60, height: 40, kilobytes: 1, createdAt: '22/12/2026 10:00', checkedAt: '22/12/2026 10:00', uploader: null, pending: false, objects: null,
   canRecheck: true, canReadAgain: false, canAttach: false, ...extra,
 });
 
-it('lists the checks, always says what is not checked and sends a design', async () => {
+it('lists the checks with their pictures, always says what can be missed and sends a design', async () => {
   const { fetcher, container } = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', (path, init) =>
     init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'ok', id: 'c2', listingId: null }) : json(list()));
   expect(await screen.findByRole('link', { name: 'Spring mug' })).toBeDefined();
   expect(screen.getByRole('heading', { level: 1, name: 'app.designcheck.title' })).toBeDefined();
   expect(screen.getByRole('note').textContent).toBe('app.designcheck.caveat');
   expect(screen.getByRole('link', { name: 'Spring mug' }).getAttribute('href')).toBe('/design-check/c1');
-  // a designer sees only their own checks: no column of who sent them
-  expect(screen.queryByText('app.designcheck.col.uploader')).toBeNull();
+  // the small copy of the application, why the design stands there and the one next step
+  expect(container.querySelector('.design-list img')?.getAttribute('src')).toBe('/app-api/design-checks/c1/small');
+  expect(screen.getByText('why c1')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Mở: Spring mug' }).getAttribute('href')).toBe('/design-check/c1');
+  // a designer of one project sees only their own checks: neither who sent them nor the project
+  expect(screen.getByText('22/12/2026 10:00')).toBeDefined();
   expect((await axe(container)).violations).toEqual([]);
 
   fireEvent.submit(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }).closest('form')!);
@@ -120,6 +127,22 @@ it('sends several designs one after another, says what each came to and sends on
   expect(names()).toEqual(['One', 'Two', 'Three', 'Two']);
 });
 
+it('takes pictures dropped anywhere on the form, and leaves a dropped text alone', async () => {
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(list()));
+  const form = (await screen.findByLabelText(/app.designcheck.upload.file/)).closest('form')!;
+  const drop = form.querySelector('.design-drop')!;
+  const files = { types: ['Files'], files: [file('one.png'), file('two.png')] };
+  expect(fireEvent.dragOver(form, { dataTransfer: { types: ['text/plain'] } })).toBe(true);
+  expect(drop.hasAttribute('data-over')).toBe(false);
+  expect(fireEvent.dragOver(form, { dataTransfer: files })).toBe(false);
+  expect(drop.hasAttribute('data-over')).toBe(true);
+  expect(fireEvent.drop(form, { dataTransfer: files })).toBe(false);
+  expect(drop.hasAttribute('data-over')).toBe(false);
+  expect(screen.getAllByText(/(one|two)\.png/)).toHaveLength(2);
+  expect(fireEvent.drop(form, { dataTransfer: { types: ['text/plain'], files: [] } })).toBe(true);
+  expect(screen.getAllByText(/(one|two)\.png/)).toHaveLength(2);
+});
+
 it('never has two designs on the way at once', async () => {
   const waiting: ((response: Response) => void)[] = [];
   const fetcher = vi.fn((_: string, init?: RequestInit) => init?.method === 'POST' ? new Promise<Response>(resolve => { waiting.push(resolve); }) : Promise.resolve(json(list())));
@@ -158,20 +181,41 @@ it('stops when the person may not send any more, and keeps what was not sent', a
   expect(screen.getAllByLabelText(/^app\.designcheck\.upload\.name /)).toHaveLength(2);
 });
 
-const three = () => list({ items: [row('c0', 'First', 'FIX', false), row('c1', 'Spring mug', 'WATCH', true), row('c2', 'Third', 'OK', false), row('c3', 'Fourth', 'FIX', true)],
-  filters: [filter('ALL', 'Tất cả', 4), filter('FIX', 'Cần sửa ngay', 2), filter('WATCH', 'Nên xem', 1), filter('OK', 'Ổn', 1), filter('UNFINISHED', 'Chưa kiểm xong', 2)] });
-const names = () => screen.getAllByRole('row').slice(1).map(one => one.querySelector('a')?.textContent);
+const three = () => list({ items: [row('c0', 'First', 'FIX', 'Xem chỗ cần sửa'), row('c1', 'Spring mug', 'ANSWER', 'Trả lời 1 câu'), row('c2', 'Third', 'OK'), row('c3', 'Fourth', 'FIX')],
+  filters: filters(2, 1, 0, 1) });
+const names = () => [...document.querySelectorAll('.design-list-name')].map(one => one.textContent);
 
-it('counts the designs of each level and shows those of one', async () => {
+it('counts the designs by what is left to do and shows those of one kind', async () => {
   const { container } = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(three()));
   expect((await screen.findByRole('tab', { name: 'Tất cả 4' })).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Cần sửa 2', 'Cần trả lời 1', 'Đang kiểm 0', 'Ổn 1', 'Tất cả 4']);
   expect(names()).toEqual(['First', 'Spring mug', 'Third', 'Fourth']);
-  fireEvent.click(screen.getByRole('tab', { name: 'Cần sửa ngay 2' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Cần sửa 2' }));
   expect(names()).toEqual(['First', 'Fourth']);
   expect(screen.getByRole('link', { name: 'Fourth' }).getAttribute('href')).toBe('/design-check/c3?level=FIX');
-  fireEvent.click(screen.getByRole('tab', { name: 'Chưa kiểm xong 2' }));
-  expect(names()).toEqual(['Spring mug', 'Fourth']);
+  expect(screen.getByRole('link', { name: 'Xem chỗ cần sửa: First' }).getAttribute('href')).toBe('/design-check/c0?level=FIX');
+  fireEvent.click(screen.getByRole('tab', { name: 'Cần trả lời 1' }));
+  expect(names()).toEqual(['Spring mug']);
   expect((await axe(container)).violations).toEqual([]);
+});
+
+it('keeps an address from before the list counted by what is left to do', async () => {
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check?level=WATCH', () => json(three()));
+  expect((await screen.findByRole('tab', { name: 'Cần trả lời 1' })).getAttribute('aria-selected')).toBe('true');
+  cleanup();
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check?level=UNFINISHED', () => json(three()));
+  expect((await screen.findByRole('tab', { name: 'Đang kiểm 0' })).getAttribute('aria-selected')).toBe('true');
+  cleanup();
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check?level=nothing', () => json(three()));
+  expect((await screen.findByRole('tab', { name: 'Tất cả 4' })).getAttribute('aria-selected')).toBe('true');
+});
+
+it('shows a grey field where the small copy cannot be had', async () => {
+  const { container } = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(list()));
+  await screen.findByRole('link', { name: 'Spring mug' });
+  const picture = container.querySelector('.design-list img') as HTMLImageElement;
+  fireEvent.error(picture);
+  expect(picture.hidden).toBe(true);
 });
 
 it('says when only the newest designs are counted and when a level holds none', async () => {
@@ -189,7 +233,7 @@ it('goes from one result to the one before and after it, within what the person 
   expect(await link('app.designcheck.next: Third')).toBe('/design-check/c2');
   expect((await axe(container)).violations).toEqual([]);
   cleanup();
-  // the design is "Nên xem" and stands between two of the chosen level
+  // the design waits for an answer and stands between two of the chosen kind
   show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1?level=FIX', answer);
   expect(await link('app.designcheck.previous: First')).toBe('/design-check/c0?level=FIX');
   expect(await link('app.designcheck.next: Fourth')).toBe('/design-check/c3?level=FIX');
@@ -202,22 +246,63 @@ it('goes from one result to the one before and after it, within what the person 
 
 it('says when no project is open to send to and shows who sent what to whoever sees every check', async () => {
   show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(list({ canUpload: false, projects: [],
-    items: [{ ...list().items[0], uploader: 'designer@example.test' }] })));
+    items: [{ ...list().items[0], project: 'Alpha', uploader: 'designer@example.test' }] })));
   expect(await screen.findByText('app.designcheck.upload.none')).toBeDefined();
-  expect(screen.getByText('designer@example.test')).toBeDefined();
+  expect(screen.getByText('22/12/2026 10:00 · Alpha · designer@example.test')).toBeDefined();
   expect(screen.queryByRole('button', { name: 'app.designcheck.upload.submit' })).toBeNull();
 });
 
-it('shows a picture not read in full as not OK, with the caveat and the three levels', async () => {
+it('shows a picture not read in full as not OK, with the caveat and what the server says is left', async () => {
   const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page()));
   expect(await screen.findByRole('heading', { level: 1, name: 'Spring mug' })).toBeDefined();
   expect(screen.getByRole('note').textContent).toBe('app.designcheck.caveat');
-  expect(screen.getAllByText('Chưa đọc hết chữ trên ảnh').length).toBeGreaterThan(0);
-  expect(screen.getAllByText('Cần sửa ngay').length).toBe(1);
-  expect(screen.getAllByText('Ổn').length).toBe(1);
+  expect(screen.getByRole('heading', { level: 2, name: 'Chưa kiểm đủ: hãy tự xem ảnh' })).toBeDefined();
+  expect(screen.getByText('Chưa đọc hết chữ trên ảnh')).toBeDefined();
+  expect(screen.getByText('Nên xem')).toBeDefined();
+  expect(screen.queryByText('Ổn')).toBeNull();
   expect(screen.getByRole('img').getAttribute('src')).toBe('/app-api/design-checks/c1/file');
   expect(screen.queryByText('app.designcheck.attach.heading')).toBeNull();
   expect((await axe(container)).violations).toEqual([]);
+});
+
+it('puts a number at every place on the picture and leads from it to the words with the same number', async () => {
+  const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ heading: 'Sửa 2 chỗ, xem 1 chỗ', width: 200, height: 100,
+    tasks: [words(1, 'Zorvex Quilt'), words(2, 'Quorra'), words(3, 'Brin', 'WATCH')],
+    marks: [mark(1, 20, 10, 120, 30), mark(1, 20, 60, 120, 80), mark(2, 20, 10, 120, 30), mark(3, 150, 90, 400, 100, 'WATCH')] })));
+  expect(await screen.findByRole('heading', { level: 2, name: 'Sửa 2 chỗ, xem 1 chỗ' })).toBeDefined();
+  // two finds in one line share its frame; a place that reaches over the edge ends there
+  const places = [...container.querySelectorAll<HTMLElement>('.marked-place')];
+  expect(places.map(place => place.textContent)).toEqual(['12', '1', '3']);
+  expect(places.map(place => [place.style.left, place.style.top, place.style.width, place.style.height])).toEqual(
+    [['10%', '10%', '50%', '20%'], ['10%', '60%', '50%', '20%'], ['75%', '90%', '25%', '10%']]);
+  expect(places.map(place => place.dataset.risk)).toEqual(['FIX', 'FIX', 'WATCH']);
+  // a photo that the browser turned upright: the places are measured in what is drawn
+  const picture = screen.getByRole('img') as HTMLImageElement;
+  Object.defineProperties(picture, { naturalWidth: { value: 100 }, naturalHeight: { value: 200 } });
+  fireEvent.load(picture);
+  expect([places[0].style.left, places[0].style.top]).toEqual(['20%', '5%']);
+
+  const number = screen.getByRole('link', { name: '3: mark' });
+  expect(number.getAttribute('href')).toBe('#design-task-3');
+  fireEvent.click(number);
+  expect(document.activeElement?.id).toBe('design-task-3');
+  expect(document.activeElement?.textContent).toContain('Brin');
+  expect(screen.getAllByText('Danh mục · dữ liệu ngày 20/12/2026')).toHaveLength(3);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('folds what has no problem in one line, with what the rules only note', async () => {
+  const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ level: 'OK', levelLabel: 'Ổn', complete: true, notes: [],
+    readFull: true, readLabel: 'Đã đọc', heading: 'Máy không thấy gì phải sửa', lines: [{ text: 'HAPPY DAYS', unsure: true }], typedText: 'happy days',
+    clear: { label: 'Không thấy vấn đề: 1 dòng chữ trên ảnh', notes: [{ message: 'only noted', source: 'Danh mục', date: null, suggestion: null, link: null }], objects: [] } })));
+  const fold = (await screen.findByText('Không thấy vấn đề: 1 dòng chữ trên ảnh')).closest('details') as HTMLDetailsElement;
+  expect(fold.open).toBe(false);
+  expect(fold.textContent).toContain('HAPPY DAYS');
+  expect(fold.textContent).toContain('happy days');
+  expect(fold.textContent).toContain('only noted');
+  expect(container.querySelector('.design-task')).toBeNull();
+  // the machine can miss things: said also when it found nothing
+  expect(screen.getByRole('note').textContent).toBe('app.designcheck.caveat');
 });
 
 it('finds a listing by its SKU and attaches the design to it', async () => {
@@ -225,7 +310,7 @@ it('finds a listing by its SKU and attaches the design to it', async () => {
     if (path.endsWith('/attach')) return json({ outcome: 'DONE', notice: 'attached', id: 'c1', listingId: 'l1' });
     if (path.includes('/listings?')) return json({ items: [{ listingId: 'l1', sku: 'DC-2', account: 'Alpha Shop', marketplace: 'ETSY' }] });
     return json(page({ canAttach: true, level: 'OK', levelLabel: 'Ổn', complete: true, notes: [], readFull: true, readStatus: 'DONE', readLabel: 'Đã đọc',
-      lines: [{ text: 'HAPPY DAYS', unsure: false }], groups: [group('FIX', 'Cần sửa ngay'), group('WATCH', 'Nên xem'), group('OK', 'Ổn')] }));
+      lines: [{ text: 'HAPPY DAYS', unsure: false }] }));
   });
   expect(await screen.findByText('HAPPY DAYS')).toBeDefined();
   fireEvent.change(screen.getByLabelText('app.designcheck.attach.sku'), { target: { value: 'DC-2' } });
@@ -243,13 +328,13 @@ it('says a check the person does not see is not there', async () => {
 
 it('asks the USPTO again about the filing of a finding, and offers it for no other finding', async () => {
   let filing: object = { serial: '90000001', status: 'Not checked again', pending: false };
-  const mark = { levelLabel: 'Cao', message: 'Trùng nhãn', where: 'Chữ in', source: 'Danh mục', mark: 'Brintal Cove', suggestion: null };
+  const reason = { message: 'Trùng nhãn', source: 'Danh mục', date: null, suggestion: null, link: 'https://tsdr.uspto.gov/#caseNumber=90000001' };
   const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) => {
     if (init?.method === 'POST') {
       filing = { ...filing, note: 'Being checked', pending: true };
       return json({ outcome: 'QUEUED', notice: 'Requested' });
     }
-    return json(page({ groups: [group('FIX', 'Cần sửa ngay', [{ ...mark, uspto: filing }]), group('WATCH', 'Nên xem', [{ ...mark, mark: 'Own word' }]), group('OK', 'Ổn')] }));
+    return json(page({ tasks: [words(1, 'Brintal Cove', 'FIX', [{ ...reason, uspto: filing }]), words(2, 'Own word', 'WATCH', [{ ...reason, link: null }])] }));
   });
   expect(await screen.findByText('Not checked again')).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'app.uspto.check' }));
@@ -257,8 +342,9 @@ it('asks the USPTO again about the filing of a finding, and offers it for no oth
   const sent = fetcher.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST');
   expect(String(sent?.[0])).toBe('/app-api/design-checks/c1/uspto-check');
   expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ serial: '90000001' });
-  // the finding stays in the group of its level
+  // the finding keeps its level, and its page of the register opens beside the app
   expect(screen.getAllByText('Cần sửa ngay').length).toBe(1);
+  expect(screen.getByRole('link', { name: 'app.objects.logo.link' }).getAttribute('rel')).toBe('noopener noreferrer');
   expect((await axe(container)).violations).toEqual([]);
 });
 
@@ -270,10 +356,16 @@ const seen = (extra: object = {}) => ({
   ...extra,
 });
 
+/** The thing to do about an object of the picture, as the server words it. */
+const about = (object: string, question: boolean, extra: object = {}) => ({ ...words(1, 'điện thoại', 'WATCH', [{ message: 'Có thể có điện thoại trong hình', source: 'Danh sách', date: null,
+  suggestion: null, link: null, ...extra }]), kind: 'OBJECT', where: null, question, object });
+
 it('asks a person about an object seen in the picture and sends every answer at once', async () => {
   const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
-    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null }) : json(page({ objects: seen() })));
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null })
+      : json(page({ objects: seen(), tasks: [about('smartphone', true)], marks: [mark(1, 0, 0, 30, 30, 'WATCH')] })));
   expect(await screen.findByText('Có thể có điện thoại trong hình')).toBeDefined();
+  expect(screen.getByRole('link', { name: '1: mark' })).toBeDefined();
   expect(screen.getByRole('note').textContent).toBe('app.designcheck.caveat.objects');
   const save = screen.getByRole('button', { name: 'app.objects.save' }) as HTMLButtonElement;
   const no = screen.getAllByRole('radio', { name: 'app.objects.no' });
@@ -287,11 +379,28 @@ it('asks a person about an object seen in the picture and sends every answer at 
   expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ answers: { apple_logo: false, notch_island: false } });
 });
 
+it('keeps an answer that came to nothing in the fold, where it can still be changed', async () => {
+  const fine = { ...seen().objects[0], level: 'OK', levelLabel: 'Ổn', answered: true, answeredBy: 'mai@example.test', answeredAt: '22/12/2026 10:10',
+    questions: [{ code: 'apple_logo', text: 'Apple logo?', answer: false }] };
+  const { fetcher } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null })
+      : json(page({ objects: seen({ level: 'OK', objects: [fine] }), clear: { label: 'Không thấy vấn đề: 1 hình đã trả lời', notes: [], objects: ['smartphone'] } })));
+  const fold = (await screen.findByText('Không thấy vấn đề: 1 hình đã trả lời')).closest('details') as HTMLDetailsElement;
+  expect(fold.textContent).toContain('Có thể có điện thoại trong hình');
+  fireEvent.click(screen.getByText('Không thấy vấn đề: 1 hình đã trả lời'));
+  fireEvent.click(screen.getByLabelText('app.objects.yes'));
+  fireEvent.click(screen.getByRole('button', { name: 'app.objects.save' }));
+  expect(await screen.findByText('saved')).toBeDefined();
+  const sent = fetcher.mock.calls.find(call => String(call[0]).endsWith('/design-checks/c1/objects/smartphone'));
+  expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ answers: { apple_logo: true } });
+});
+
 it('says a picture was not looked at and offers to look again', async () => {
   const { fetcher } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
     init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'again', id: 'c1', listingId: null })
-      : json(page({ objects: seen({ status: 'FAILED', note: 'Chưa kiểm được hình', canLookAgain: true, objects: [] }) })));
-  expect(await screen.findByText('Chưa kiểm được hình')).toBeDefined();
+      : json(page({ notes: ['Chưa kiểm được hình'], objects: seen({ status: 'FAILED', note: 'Chưa kiểm được hình', canLookAgain: true, objects: [] }) })));
+  // said above the fold and again in it, beside the other parts of the picture
+  expect(await screen.findAllByText('Chưa kiểm được hình')).toHaveLength(2);
   expect(screen.queryByRole('radio')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'app.objects.again' }));
   expect(await screen.findByText('again')).toBeDefined();
@@ -302,7 +411,7 @@ it('links a logo it may look like to its page and says when no logo is compared'
   const logo = { ...seen().objects[0], code: 'logo-90000001', headline: 'Có thể giống logo Nêm', link: 'https://tsdr.uspto.gov/#caseNumber=90000001',
     questions: [{ code: 'same_logo', text: 'Same logo?', answer: null }] };
   const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () =>
-    json(page({ objects: seen({ logoNote: 'compared with 2 logos', objects: [logo] }) })));
+    json(page({ objects: seen({ logoNote: 'compared with 2 logos', objects: [logo] }), tasks: [about(logo.code, true, { message: logo.headline, link: logo.link })] })));
   expect(await screen.findByText('Có thể giống logo Nêm')).toBeDefined();
   expect(screen.getByRole('link', { name: 'app.objects.logo.link' }).getAttribute('href')).toBe('https://tsdr.uspto.gov/#caseNumber=90000001');
   expect(screen.getByText('compared with 2 logos')).toBeDefined();
@@ -313,8 +422,11 @@ it('says that the design is like one that was taken down, and a lead records a t
   const takedowns = { canRecord: true, marketplace: 'ETSY', today: '2026-12-22', noteMax: 300, reasons: [{ code: 'COPYRIGHT', label: 'Copyright' }], entries: [] };
   const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
     init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'recorded', id: 'c1', listingId: null })
-      : json(page({ takedowns, takenDown: { level: 'FIX', levelLabel: 'Cần sửa ngay', message: 'Giống thiết kế đã bị gỡ ngày 20/12/2026', href: null } })));
+      : json(page({ takedowns, takenDown: { level: 'FIX', levelLabel: 'Cần sửa ngay', message: 'Giống thiết kế đã bị gỡ ngày 20/12/2026', href: '/design-check/gone' },
+        tasks: [{ ...words(1, 'Giống thiết kế đã bị gỡ ngày 20/12/2026', 'FIX', [{ message: 'Một sàn đã gỡ hình này.', source: 'Thiết kế bị gỡ', date: null, suggestion: null, link: null }]),
+          kind: 'LIKE', where: null }] })));
   expect(await screen.findByText('Giống thiết kế đã bị gỡ ngày 20/12/2026')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'app.takedown.open' }).getAttribute('href')).toBe('/design-check/gone');
   expect((await axe(container)).violations).toEqual([]);
   fireEvent.change(screen.getByLabelText('app.takedown.reason'), { target: { value: 'COPYRIGHT' } });
   fireEvent.change(screen.getByLabelText('app.takedown.date'), { target: { value: '2026-12-20' } });

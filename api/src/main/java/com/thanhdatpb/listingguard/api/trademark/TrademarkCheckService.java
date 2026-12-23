@@ -18,6 +18,7 @@ import com.thanhdatpb.listingguard.trademark.TrademarkResult;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
 import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistEntry;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -299,8 +300,10 @@ public class TrademarkCheckService {
     /**
      * {@link #evaluate(UUID, UUID, CheckRequest)} of text printed on a product (ADR-114), typed by the seller or read from a picture: with a ruleset that has
      * the section {@code printed_text} one ordinary English word that equals a mark is MEDIUM instead of HIGH. With any other ruleset it is the scan above.
+     *
+     * @param beside the other texts of the same listing or design: not scanned, but a phrase may be named there as its owner's (ADR-122)
      */
-    public TrademarkResult evaluatePrinted(UUID clientId, UUID projectId, CheckRequest request) {
+    public TrademarkResult evaluatePrinted(UUID clientId, UUID projectId, CheckRequest request, Collection<String> beside) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
@@ -308,7 +311,7 @@ public class TrademarkCheckService {
         var components = watchlist.watchlist().fingerprintComponents();
         return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
                 .orElseGet(() -> prepare(marketplace, watchlist, components).scanner())
-                .scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist());
+                .scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), beside);
     }
 
     /** Captures one catalog and one watchlist for all supplemental scans of a strict workspace audit. */
@@ -345,8 +348,8 @@ public class TrademarkCheckService {
         }
 
         /** {@link #evaluatePrinted} with this catalog and watchlist. */
-        public TrademarkResult scanPrinted(CheckRequest request) {
-            return scanner.scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist());
+        public TrademarkResult scanPrinted(CheckRequest request, Collection<String> beside) {
+            return scanner.scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), beside);
         }
 
         public Set<String> restoreSpaces(Set<String> joined, Set<String> splits) {

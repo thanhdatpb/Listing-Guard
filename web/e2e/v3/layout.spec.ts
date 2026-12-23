@@ -273,7 +273,7 @@ for (const locale of ['vi', 'en'] as const) {
       const partial = { code: 'PARTIAL', label: copy.partial };
       const none = { code: 'NONE', label: copy.none };
       const rows = [partial, none].map((risk, i) => ({
-        ...fixtures.listingPage.rows[i], risk, errors: 0, warnings: 0, rules: [], hasFindings: false,
+        ...fixtures.listingPage.rows[i + 1], risk, errors: 0, warnings: 0, rules: [], hasFindings: false,
       }));
       await page.route(url => url.pathname === '/app-api/listings/jrs', route => route.fulfill({ json: { data: {
         ...fixtures.listingPage, risk: partial, rows, head: { children: 2, ok: 0, watch: 0, fix: 0, unchecked: 2, pending: 0 },
@@ -305,6 +305,84 @@ for (const locale of ['vi', 'en'] as const) {
       await expect(dialog).toBeHidden();
       await expect(page.getByRole('main')).toBeFocused();
     });
+  });
+}
+
+for (const size of sizes) {
+  test(`the tabs of one listing at ${size.width}: the row and the text that is not saved go along, and leaving asks first`, async ({ page, baseURL }) => {
+    const words = await messages('vi');
+    const child = fixtures.listingPage.rows[2];
+    await page.setViewportSize(size);
+    await page.addInitScript({ path: axePath });
+    await serve(page, 'seller', 'vi', baseURL!);
+    await page.route(url => url.pathname === `/app-api/listings/${child.id}/images`, route => route.fulfill({ json: {
+      data: { ...fixtures.listingImages, id: child.id, sku: child.sku, items: [] }, meta: {} } }));
+    await page.goto('/app/listings');
+    await page.getByRole('button', { name: 'Sửa ngay', exact: true }).click();
+    const text = page.getByRole('textbox', { name: `Title (${child.sku})`, exact: true });
+    await text.fill('Chữ vừa gõ');
+    const content = page.getByRole('link', { name: new RegExp('^' + words['app.listing.tab.content']) });
+    await expect(content).toContainText(words['app.listing.row.unsaved']);
+
+    await page.getByRole('link', { name: new RegExp('^' + words['app.listing.images.open']) }).click();
+    const rows = page.getByRole('combobox', { name: words['app.images.row'], exact: true });
+    await expect(rows).toHaveValue('jrs');
+    await expect(rows.getByRole('option').nth(0)).toHaveText(words['app.images.row.shared']);
+    await expect(rows.getByRole('option').nth(2)).toHaveText(`Red / M · ${child.sku}`);
+    await audit(page, size.width, 'pictures of the parent');
+    await rows.selectOption(child.id);
+    await expect(page).toHaveURL(`/app/listings/jrs/images?row=${child.id}`);
+    await expect(page.getByText(words['app.images.row.borrows'], { exact: true })).toBeVisible();
+    await audit(page, size.width, 'pictures of a child');
+    await content.click();
+    await expect(page).toHaveURL(`/app/listings/jrs?row=${child.id}`);
+    await expect(text).toHaveValue('Chữ vừa gõ');
+
+    // another address: the question stands over the listing, and "stay" gives its address back
+    const list = page.getByRole('navigation', { name: words['app.web.navigation'], exact: true }).getByRole('link', { name: /^Listing/ });
+    const question = page.getByRole('dialog', { name: words['app.listing.leave.title'], exact: true });
+    await list.click();
+    await expect(question.getByRole('button', { name: words['app.listing.leave.stay'], exact: true })).toBeFocused();
+    await audit(page, size.width, 'the question');
+    await page.keyboard.press('Enter');
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(`/app/listings/jrs?row=${child.id}`);
+    await expect(text).toHaveValue('Chữ vừa gõ');
+
+    // the way back of the browser: from tab to tab nothing is asked; to the list, which is another load of the app, the browser asks for itself
+    await page.goBack();
+    await expect(rows).toHaveValue(child.id);
+    await page.goBack();
+    await expect(page).toHaveURL('/app/listings/jrs');
+    await expect(text).toHaveValue('Chữ vừa gõ');
+    await expect(question).toHaveCount(0);
+    const asked = page.waitForEvent('dialog');
+    await page.evaluate(() => window.history.back());
+    const own = await asked;
+    expect(own.type()).toBe('beforeunload');
+    await own.dismiss();
+    await expect(page).toHaveURL('/app/listings/jrs');
+    await expect(text).toHaveValue('Chữ vừa gõ');
+
+    await list.click();
+    await question.getByRole('button', { name: words['app.listing.leave.go'], exact: true }).click();
+    await heading('Listing')(page);
+    await expect(page).toHaveURL('/app/listings');
+    await page.goBack();
+    await expect(text).toHaveValue(child.title);
+    await expect(content).not.toContainText(words['app.listing.row.unsaved']);
+
+    // forward again to the list, inside the same load: asked, and Escape stays
+    await text.fill('Gõ lại');
+    await page.goForward();
+    await expect(question).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL('/app/listings/jrs');
+    await expect(text).toHaveValue('Gõ lại');
+    const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state]));
+    expect(kept, 'what was typed is not kept in the browser').not.toContain('Gõ lại');
+    expect(kept).not.toContain('Chữ vừa gõ');
   });
 }
 

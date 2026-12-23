@@ -103,6 +103,46 @@ const scenery = ['[inert]', '[data-zone][title]', '.tracking-wider'];
 const sizes = [{ width: 1280, height: 900 }, { width: 390, height: 844 }];
 const listings = { amazon: { ...amazon, pictures: pictures(7) }, etsy: { ...etsy, pictures: pictures(3) } };
 
+test('the zoom panel of an Amazon picture lies above the columns beside it, in both layouts that have one', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { words, inside, frame } = await open(page, 'en', listings.amazon);
+  for (const code of ['HOME_VERTICAL', 'HOME_HORIZONTAL']) {
+    await page.getByRole('combobox', { name: words['app.preview.layout'] }).selectOption(code);
+    await page.mouse.move(0, 0);
+    await expect(inside.getByTestId('zoom-panel')).toHaveCount(0);
+    await inside.locator('[data-amazon-gallery-column] [style*="crosshair"]').filter({ visible: true }).hover();
+    await expect(inside.getByTestId('zoom-panel')).toBeVisible();
+    const found = await frame.evaluate(() => {
+      const panel = document.querySelector('[data-testid="zoom-panel"]')!;
+      const box = panel.getBoundingClientRect();
+      const beside = document.querySelector('[data-amazon-gallery-column]')!.nextElementSibling!.getBoundingClientRect();
+      const points = [0.05, 0.35, 0.65, 0.95].flatMap(x => [0.05, 0.35, 0.65, 0.95].map(y => [box.left + box.width * x, box.top + box.height * y]))
+        .filter(([x, y]) => x < window.innerWidth && y < window.innerHeight);
+      return { over: Math.min(box.right, beside.right) - Math.max(box.left, beside.left), seen: points.length, covered: points.filter(([x, y]) => !panel.contains(document.elementFromPoint(x, y))).length };
+    });
+    expect(found.over, `${code}: the panel opens over the next column`).toBeGreaterThan(100);
+    expect(found.seen, code).toBeGreaterThan(7);
+    expect(found.covered, `${code}: places of the panel that something covers`).toBe(0);
+  }
+});
+
+test('on a phone the price, the title and the choices of an Etsy listing come before the reviews and the shop, on a computer they stand beside them', async ({ page }) => {
+  const preview = { ...listings.etsy, variants: amazon.variants };
+  const { words, inside } = await open(page, 'en', preview);
+  const main = inside.getByRole('main');
+  const places = { price: main.getByText('$18.00').first(), title: main.getByRole('heading', { level: 1 }), size: main.getByRole('combobox', { name: 'Size' }), asked: main.getByText('Type the name to print'),
+    reviews: main.getByRole('heading', { name: 'Reviews for this item' }), shop: main.getByRole('heading', { name: 'Kestrel Lane' }) };
+  const where = async () => Object.fromEntries(await Promise.all(Object.entries(places).map(async ([name, place]) => [name, (await place.boundingBox())!] as const)));
+  const wide = await where();
+  expect(wide.title.x, 'beside the gallery').toBeGreaterThan(wide.reviews.x + 300);
+  expect(wide.title.y).toBeLessThan(wide.reviews.y);
+  await page.getByRole('button', { name: words['app.preview.device.phone'], exact: true }).click();
+  await expect.poll(async () => { const { title, reviews } = await where(); return Math.abs(title.x - reviews.x) < 40; }).toBe(true);
+  const narrow = await where();
+  const order = ['price', 'title', 'size', 'asked', 'reviews', 'shop'];
+  expect(Object.keys(narrow).sort((a, b) => narrow[a].y - narrow[b].y)).toEqual(order);
+});
+
 for (const [name, preview] of Object.entries(listings)) {
   for (const size of sizes) {
     for (const locale of ['vi', 'en'] as const) {

@@ -2,13 +2,25 @@ import { useQuery } from '@tanstack/react-query';
 import type { DesignCheckList } from '../../api/client';
 import { get } from '../shared';
 
-type Row = DesignCheckList['items'][number];
+export type Row = DesignCheckList['items'][number];
 
-/** Whether a choice of the list (ALL, a level or UNFINISHED) shows this check; a word that is no choice shows everything. */
-export const shows = (code: string, row: Row) => code === 'UNFINISHED' ? row.unfinished : !['FIX', 'WATCH', 'OK'].includes(code) || row.level === code;
+/** Where a design stands (ADR-123): something to fix, something to answer or to look at, still at work, or nothing left. */
+const STEPS = ['FIX', 'ANSWER', 'CHECKING', 'OK'];
+/** The words of the list before it counted steps (ADR-120): an address somebody kept still leads to the same designs, or nearly. */
+const BEFORE: Record<string, string> = { WATCH: 'ANSWER', UNFINISHED: 'CHECKING' };
+
+/** The choice of the list an address names; a word that is no choice stands for all of them. */
+export const chosen = (params: URLSearchParams) => {
+  const word = params.get('level') ?? '';
+  const code = BEFORE[word] ?? word;
+  return STEPS.includes(code) ? code : 'ALL';
+};
+
+/** Whether a choice of the list shows this check. */
+export const shows = (code: string, row: Row) => !STEPS.includes(code) || row.step === code;
 
 /** An address of the design check that keeps the choice the person made in the list. */
-export const keeping = (path: string, code: string) => ['FIX', 'WATCH', 'OK', 'UNFINISHED'].includes(code) ? path + '?' + new URLSearchParams({ level: code }) : path;
+export const keeping = (path: string, code: string) => STEPS.includes(code) ? path + '?' + new URLSearchParams({ level: code }) : path;
 
 /** The checks the person sees, shared by the list and by the way from one result to the next. */
 export const useDesignChecks = (polling: boolean) => useQuery({

@@ -139,6 +139,7 @@ const HomeKitchenHorizontalGallery = ({ images = [], videos = [] }: { images?: s
       {/* Zoom panel */}
       {bg && canZoom && (
         <div
+          data-testid="zoom-panel"
           className="absolute top-0 border border-gray-200 bg-white shadow-xl rounded-sm"
           style={{
             left: 'calc(100% + 8px)',

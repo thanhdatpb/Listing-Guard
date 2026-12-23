@@ -145,7 +145,7 @@ class DesignCheckIntegrationTest extends VariationsBase {
 
         assertThat(ids(data(first, "/app-api/design-checks"))).containsExactly(mine);
         assertThat(ids(data(second, "/app-api/design-checks"))).containsExactly(theirs);
-        assertThat(data(first, "/app-api/design-checks").path("items").get(0).path("uploader").isNull()).isTrue();
+        assertThat(data(first, "/app-api/design-checks").path("items").get(0).has("uploader")).as("a designer sees only their own").isFalse();
         for (ConsoleAccount everyone : List.of(w.lead(), w.owner(), w.team().adminAccount())) {
             JsonNode list = data(everyone, "/app-api/design-checks");
             assertThat(ids(list)).as(everyone.getEmail()).contains(mine, theirs);
@@ -158,17 +158,29 @@ class DesignCheckIntegrationTest extends VariationsBase {
         assertThat(picture.getStatus()).isEqualTo(200);
         assertThat(picture.getContentType()).isEqualTo("image/png");
         assertThat(picture.getHeader("Cache-Control")).isEqualTo("no-store");
+        // ADR-123: the list shows a small copy, under the rule of the picture itself
+        assertThat(call(first, "/app-api/design-checks/" + theirs + "/small").getStatus()).isEqualTo(404);
+        for (ConsoleAccount who : List.of(first, w.lead(), first)) {
+            MockHttpServletResponse small = call(who, "/app-api/design-checks/" + mine + "/small");
+            assertThat(small.getStatus()).as(who.getEmail()).isEqualTo(200);
+            assertThat(small.getContentType()).isEqualTo("image/jpeg");
+            assertThat(small.getHeader("Cache-Control")).isEqualTo("no-store");
+            assertThat(small.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+            assertThat(small.getContentAsByteArray()).isNotEmpty();
+        }
         assertThat(data(w.lead(), "/app-api/design-checks/" + theirs).path("name").asText()).isEqualTo("Autumn mug");
 
         for (ConsoleAccount other : List.of(w.seller(), w.reviewer(), w.outsider())) {
             assertThat(call(other, "/app-api/design-checks").getStatus()).as(other.getEmail()).isEqualTo(403);
             assertThat(call(other, "/app-api/design-checks/" + mine).getStatus()).as(other.getEmail()).isEqualTo(403);
+            assertThat(call(other, "/app-api/design-checks/" + mine + "/small").getStatus()).as(other.getEmail()).isEqualTo(403);
         }
         assertThat(upload(first, w.beta().id(), "Beta mug", null, Color.GREEN).getStatus()).as("not in project Beta").isEqualTo(404);
 
         World elsewhere = world();
         assertThat(call(elsewhere.owner(), "/app-api/design-checks/" + mine).getStatus()).as("another client").isEqualTo(404);
         assertThat(call(elsewhere.owner(), "/app-api/design-checks/" + mine + "/file").getStatus()).as("another client").isEqualTo(404);
+        assertThat(call(elsewhere.owner(), "/app-api/design-checks/" + mine + "/small").getStatus()).as("another client").isEqualTo(404);
         assertThat(ids(data(elsewhere.owner(), "/app-api/design-checks"))).doesNotContain(mine, theirs);
 
         // a person who only checks designs reaches nothing else, whatever the menu shows
@@ -282,7 +294,82 @@ class DesignCheckIntegrationTest extends VariationsBase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_design_check, jsonb_array_elements(findings) f WHERE id = ? AND f->>'field' = 'image_ocr' "
                 + "AND f->>'mark' IS NOT NULL", Integer.class, UUID.fromString(pictured))).isEqualTo(1);
         assertThat(page.path("level").asText()).isNotEqualTo("OK");
-        assertThat(page.path("groups").toString()).contains("Zorvex Quilt");
+
+        // one mark is one thing to do, and its number stands on the line of the picture (ADR-123)
+        assertThat(page.path("tasks")).hasSize(1);
+        JsonNode task = page.path("tasks").get(0);
+        assertThat(task.path("number").asInt()).isEqualTo(1);
+        assertThat(task.path("kind").asText()).isEqualTo("WORDS");
+        assertThat(task.path("title").asText()).isEqualToIgnoringCase("Zorvex Quilt");
+        assertThat(task.path("reasons")).hasSize(1);
+        assertThat(task.path("reasons").get(0).path("date").asText()).as("how old the source is").isNotBlank();
+        assertThat(page.path("marks")).hasSize(1);
+        assertThat(box(page.path("marks").get(0))).containsExactly(1, 0, 0, 100, 10);
+        assertThat(page.path("marks").get(0).path("level").asText()).isEqualTo(task.path("level").asText());
+
+        // the typed text holds the same mark and has no place: one thing to do for both
+        String both = check(designer, w, "Both mug", printed, Color.GRAY);
+        readUntilDone(both);
+        JsonNode together = data(designer, "/app-api/design-checks/" + both);
+        assertThat(together.path("tasks")).hasSize(1);
+        assertThat(together.path("tasks").get(0).path("where").asText()).contains(",");
+        assertThat(together.path("marks")).hasSize(1);
+        JsonNode row = data(designer, "/app-api/design-checks").path("items").get(0);
+        assertThat(row.path("id").asText()).isEqualTo(both);
+        assertThat(row.path("why").asText()).containsIgnoringCase("Zorvex Quilt");
+        assertThat(row.path("next").asText()).isNotBlank();
+
+        // a mark on fifteen lines has twelve frames, and none of its lines is counted as one without a problem
+        List<String> repeated = new ArrayList<>(java.util.Collections.nCopies(15, "ZORVEX QUILT"));
+        repeated.add("HELLO THERE");
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading(repeated.toArray(String[]::new)));
+        String often = check(designer, w, "Wrapping paper", null, Color.LIGHT_GRAY);
+        readUntilDone(often);
+        JsonNode wrapped = data(designer, "/app-api/design-checks/" + often);
+        assertThat(wrapped.path("tasks")).hasSize(1);
+        assertThat(wrapped.path("marks")).hasSize(12);
+        assertThat(wrapped.path("clear").path("label").asText()).isEqualTo("No problem found: lines of text on the picture: 1");
+    }
+
+    /** The number of a mark and its box: left, top, right, bottom. */
+    private static List<Integer> box(JsonNode mark) {
+        return List.of(mark.path("number").asInt(), mark.path("left").asInt(), mark.path("top").asInt(), mark.path("right").asInt(), mark.path("bottom").asInt());
+    }
+
+    /** ADR-123: a picture read before the places of its lines were kept has no marks and says why, until it is read again. */
+    @Test
+    void aDesignReadBeforeItsPlacesWereKeptGetsItsMarksWhenItIsReadAgain() throws Exception {
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("HELLO THERE", "ZORVEX", "QUILT"));
+        serve("design-places", "quorra vale");
+        World w = world();
+        watch(w.team(), "Zorvex Quilt");
+        ConsoleAccount designer = designer(w, "dz8");
+        String id = check(designer, w, "Old mug", null, Color.DARK_GRAY);
+        readUntilDone(id);
+        String base = "/app-api/design-checks/" + id;
+        JsonNode placed = data(designer, base);
+        assertThat(placed.path("marks")).as("a mark over two lines stands on both").hasSize(2);
+        assertThat(box(placed.path("marks").get(0))).containsExactly(1, 0, 20, 100, 30);
+        assertThat(box(placed.path("marks").get(1))).containsExactly(1, 0, 40, 100, 50);
+        assertThat(placed.path("canReadAgain").asBoolean()).isFalse();
+        assertThat(write(designer, base + "/read").getStatus()).isEqualTo(200);
+        assertThat(row(id).get("ocr_status")).as("read in full, with its places: nothing to read again").isEqualTo("DONE");
+        int notes = placed.path("notes").size();
+
+        jdbc.update("UPDATE workspace_design_check SET ocr_boxes = NULL WHERE id = ?", UUID.fromString(id));
+        JsonNode old = data(designer, base);
+        assertThat(old.path("tasks")).as("what was found is still there").hasSize(1);
+        assertThat(old.path("marks")).isEmpty();
+        assertThat(old.path("notes").size()).as("says why there is no number").isEqualTo(notes + 1);
+        assertThat(old.path("clear").path("label").asText()).as("nobody can say which line holds the mark").isEqualTo("The text that was read and typed");
+        assertThat(old.path("canReadAgain").asBoolean()).isTrue();
+
+        assertThat(write(designer, base + "/read").getStatus()).isEqualTo(200);
+        assertThat(row(id).get("ocr_status")).isNull();
+        readUntilDone(id);
+        assertThat(data(designer, base).path("marks")).hasSize(2);
+        assertThat(data(designer, base).path("notes").size()).isEqualTo(notes);
     }
 
     /** The check of a filing at the USPTO (ADR-113) is off here, as by default: the answers hold nothing of it, and asking finds nothing. */
@@ -351,8 +438,9 @@ class DesignCheckIntegrationTest extends VariationsBase {
                 .content("{\"listingId\":\"" + listing.id() + "\"}").with(signedIn(userOf(w.lead()))).with(csrf().asHeader())).andReturn().getResponse();
         assertThat(attached.getStatus()).isEqualTo(200);
         assertThat(json.readTree(attached.getContentAsString(StandardCharsets.UTF_8)).path("data").path("outcome").asText()).isEqualTo("DONE");
-        Map<String, Object> asset = jdbc.queryForMap("SELECT kind, ocr_status, ocr_text, sha256 FROM workspace_listing_asset WHERE listing_id = ? AND deleted_at IS NULL",
-                listing.id());
+        Map<String, Object> asset = jdbc.queryForMap("SELECT kind, ocr_status, ocr_text, ocr_boxes::text AS places, sha256 FROM workspace_listing_asset "
+                + "WHERE listing_id = ? AND deleted_at IS NULL", listing.id());
+        assertThat(asset.get("places")).as("where the lines stand comes along").isEqualTo("[[0, 0, 100, 10]]");
         assertThat(asset.get("kind")).isEqualTo("DESIGN");
         assertThat(asset.get("ocr_status")).isEqualTo("DONE");
         assertThat(asset.get("ocr_text")).isEqualTo(row(id).get("ocr_text"));

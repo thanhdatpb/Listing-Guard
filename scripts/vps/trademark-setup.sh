@@ -12,6 +12,7 @@
 #   trademark-setup.sh pictures on|off           kho ảnh, AI sidecar, kiểm thiết kế, vật thể trong ảnh (cần 12 GB RAM); off tắt cả hai phần dưới
 #   trademark-setup.sh takedowns on|off          thiết kế đã bị gỡ (docs/taken-down-designs.md); cần kho ảnh
 #   trademark-setup.sh logos on|off              so ảnh với thư viện logo (docs/logo-gallery.md); cần mọi phần của pictures on
+#   trademark-setup.sh preview on|off            tab "Xem trước" của listing và kho ảnh, không có AI sidecar nên không cần 12 GB RAM
 #   trademark-setup.sh check                     kiểm mọi phần đang bật (chỉ đọc); có lỗi thì trả mã 1
 #   --yes                                        không hỏi lại
 #
@@ -355,6 +356,49 @@ cmd_noise() {
   esac
 }
 
+# Phần ảnh nào đang dùng kho ảnh, ngoài tab "Xem trước": rỗng khi không có phần nào.
+pictures_using_store() {
+  local parts=''
+  if is_on LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED; then parts+=', kiểm thiết kế'; fi
+  if is_on LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED; then parts+=', vật thể trong ảnh'; fi
+  if is_on LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED; then parts+=', thiết kế đã bị gỡ'; fi
+  if is_on LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED; then parts+=', thư viện logo'; fi
+  if [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then parts+=', AI sidecar'; fi
+  printf '%s' "${parts#, }"
+}
+
+# Tab "Xem trước" chỉ có khi những phần này bật (ListingPreviewScreen, AppNavEnabled): in tên dòng .env đang thiếu.
+preview_missing() {
+  local key missing=''
+  for key in LISTING_GUARD_CONSOLE_ENABLED LISTING_GUARD_WORKSPACE_ENABLED LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED LISTING_GUARD_APP_NAV_ENABLED \
+    LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED; do
+    is_on "$key" || missing+=" $key=true"
+  done
+  [[ $(envget LISTING_GUARD_CONSOLE_MODE | tr '[:upper:]' '[:lower:]') == workspace ]] || missing+=' LISTING_GUARD_CONSOLE_MODE=workspace'
+  printf '%s' "${missing# }"
+}
+
+cmd_preview() {
+  local missing used changes
+  case ${1:-} in
+    on)
+      missing=$(preview_missing)
+      [[ -z $missing ]] || die "Tab \"Xem trước\" nằm trên trang listing của app. .env còn thiếu: $missing. Chưa đổi gì."
+      changes=(LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED=true LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true)
+      [[ -n $(envget LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY) ]] || changes+=(LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets)
+      change_env "Bật tab \"Xem trước\" và kho ảnh của listing. Không dùng AI sidecar: chữ trên ảnh chỉ được đọc khi có pictures on." "${changes[@]}" ;;
+    off)
+      used=$(pictures_using_store)
+      if [[ -n $used ]]; then
+        change_env "Tắt tab \"Xem trước\". Kho ảnh vẫn bật vì còn phần đang dùng: $used." LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED=false
+      else
+        change_env "Tắt tab \"Xem trước\" và kho ảnh, tab \"Ảnh\" của listing cũng ẩn. Ảnh đã có được giữ lại, bật lại là thấy." \
+          LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED=false LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false
+      fi ;;
+    *) die "Dùng: trademark-setup.sh preview on|off" ;;
+  esac
+}
+
 sidecar_health() {
   local id; id=$(dc --profile ai ps -q ai-sidecar 2>/dev/null | head -1)
   [[ -n $id ]] || { echo none; return; }
@@ -402,9 +446,14 @@ cmd_pictures() {
       fi ;;
     off)
       # API không khởi động khi phần thiết kế đã bị gỡ bật mà kho ảnh tắt, và thư viện logo không còn ảnh để so: tắt cả hai trong cùng một lần
-      change_env "Tắt kho ảnh, kiểm thiết kế, vật thể trong ảnh, thiết kế đã bị gỡ và thư viện logo. Ảnh và kết quả đã có được giữ lại, bật lại là thấy." \
-        "${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=false LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false \
-        LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=
+      local off=("${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=false LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=)
+      if is_on LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED; then
+        change_env "Tắt kiểm thiết kế, vật thể trong ảnh, thiết kế đã bị gỡ và thư viện logo. Kho ảnh vẫn bật vì tab \"Xem trước\" đang dùng (tắt: preview off). Kết quả đã có được giữ lại, bật lại là thấy." \
+          "${off[@]}"
+      else
+        change_env "Tắt kho ảnh, kiểm thiết kế, vật thể trong ảnh, thiết kế đã bị gỡ và thư viện logo. Ảnh và kết quả đã có được giữ lại, bật lại là thấy." \
+          "${off[@]}" LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false
+      fi
       dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
       echo "  Đã dừng sidecar. pictures on không bật lại hai phần sau: chạy takedowns on và logos on nếu cần." ;;
     *) die "Dùng: trademark-setup.sh pictures on|off" ;;
@@ -471,6 +520,7 @@ cmd_status() {
   echo "  Thiết kế đã bị gỡ      : $(on_off LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED)"
   logos=$(logos_loaded)
   echo "  Thư viện logo          : $(on_off LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED), ${logos:-không đọc được database}${logos:+ logo trong database}"
+  echo "  Xem trước listing      : $(on_off LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED)"
   [[ -s $STATE/catalog-previous ]] && echo "  Có thể về catalog trước: trademark-setup.sh catalog --back"
   return 0
 }
@@ -517,6 +567,10 @@ cmd_check() {
     elif (( count > 0 )); then report PASS "Thư viện logo bật: $count logo"
     else report WARN 'Thư viện logo bật nhưng đang trống: chưa so với logo nào (docs/logo-gallery.md)'; fi
   fi
+  if ! is_on LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED; then report WARN 'Tab "Xem trước" tắt (trademark-setup.sh preview on)'
+  elif [[ -n $(preview_missing) ]]; then report FAIL "Tab \"Xem trước\" bật nhưng không hiện, .env còn thiếu: $(preview_missing)"
+  elif is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED; then report PASS 'Tab "Xem trước" bật'
+  else report WARN 'Tab "Xem trước" bật nhưng kho ảnh tắt: ô ảnh để trống (trademark-setup.sh preview on)'; fi
   if (( failed )); then echo; echo 'KẾT QUẢ: có lỗi.'; return 1; fi
   echo; echo 'KẾT QUẢ: đạt.'
 }
@@ -525,7 +579,7 @@ args=()
 for a in "$@"; do if [[ $a == --yes ]]; then YES=1; else args+=("$a"); fi; done
 set -- "${args[@]+"${args[@]}"}"
 cmd=${1:-}; shift || true
-[[ $cmd =~ ^(status|words|catalog|noise|pictures|takedowns|logos|check)$ ]] || { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $cmd =~ ^(status|words|catalog|noise|pictures|takedowns|logos|preview|check)$ ]] || { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ -r $REPO/.env ]] || die "Không đọc được .env trong repo."
 cd "$REPO"
 mkdir -p "$STATE"; chmod 700 "$STATE"

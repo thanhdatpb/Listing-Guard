@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import type { ListingPage } from '../../api/client';
+import { discard, typeText } from '../../drafts';
 import { amazon, etsy } from '../../preview/sample';
 import { EditorHead } from './head';
 import PreviewScreen from './preview';
@@ -46,7 +47,7 @@ beforeEach(() => vi.stubGlobal('ResizeObserver', class {
   observe() { this.changed([{ contentRect: { width: 960, height: 600 } }]); }
   disconnect() {}
 }));
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); act(discard); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('sends the listing to the frame when the frame says it is there, and to nobody else', async () => {
   const { container } = show('/listings/set/preview');
@@ -69,17 +70,32 @@ it('sends the listing to the frame when the frame says it is there, and to nobod
   expect((await axe(container, { iframes: false })).violations).toEqual([]);
 });
 
-it('is a tab only when it is on, and draws the row of the set that the content tab stands at', () => {
-  const head = (at: string, preview: boolean) => render(<MemoryRouter initialEntries={[at]}>
-    <EditorHead t={t} id="set" tab="content" page={{ can: { preview } } as ListingPage} /></MemoryRouter>);
-  head('/listings/set?row=red-m', true);
-  expect(screen.getByRole('link', { name: 'app.preview.tab' }).getAttribute('href')).toBe('/listings/set/preview?row=red-m');
-  cleanup();
+it('is a tab only when it is on, and the row the address names goes along from tab to tab', () => {
+  const head = (at: string, preview: boolean, tab: 'content' | 'images' | 'preview' = 'content') => render(<MemoryRouter initialEntries={[at]}>
+    <EditorHead t={t} id="set" tab={tab} page={{ can: { preview, images: true } } as ListingPage} /></MemoryRouter>);
+  for (const tab of ['content', 'images', 'preview'] as const) {
+    head('/listings/set?row=red-m&device=phone', true, tab);
+    expect(screen.getByRole('link', { name: 'app.listing.tab.content' }).getAttribute('href')).toBe('/listings/set?row=red-m');
+    expect(screen.getByRole('link', { name: 'app.listing.images.open' }).getAttribute('href')).toBe('/listings/set/images?row=red-m');
+    expect(screen.getByRole('link', { name: 'app.preview.tab' }).getAttribute('href')).toBe('/listings/set/preview?row=red-m');
+    cleanup();
+  }
   head('/listings/set', true);
   expect(screen.getByRole('link', { name: 'app.preview.tab' }).getAttribute('href')).toBe('/listings/set/preview');
   cleanup();
   head('/listings/set', false);
   expect(screen.queryByRole('link', { name: 'app.preview.tab' })).toBeNull();
+});
+
+it('says on every tab of the listing that text typed on the content is not saved', () => {
+  const row = { id: 'red-m', version: 1, designText: '', cells: [{ value: 'Mug' }] };
+  render(<MemoryRouter><EditorHead t={t} id="set" tab="preview" /></MemoryRouter>);
+  const content = () => screen.getByRole('link', { name: /^app\.listing\.tab\.content/ }).textContent;
+  expect(content()).not.toContain('app.listing.row.unsaved');
+  act(() => typeText({ id: 'set', columns: [{ key: 'item_name' }], rows: [row] } as unknown as ListingPage, row as never, 'item_name', 'Mug', 'Blue mug'));
+  expect(content()).toContain('app.listing.row.unsaved');
+  act(discard);
+  expect(content()).not.toContain('app.listing.row.unsaved');
 });
 
 it('keeps the choices in the address, and leaves the usual ones out of it', async () => {
@@ -96,7 +112,7 @@ it('keeps the choices in the address, and leaves the usual ones out of it', asyn
   expect(where()).toBe('/listings/set/preview?project=one&layout=HOME_VERTICAL&marks=off');
   expect(sent.at(-1)?.[0]).toMatchObject({ layout: 'HOME_VERTICAL', marks: false });
   const rows = screen.getByRole<HTMLSelectElement>('combobox', { name: 'app.preview.row' });
-  expect([...rows.options].map(option => option.text)).toEqual(['app.preview.row.parent', 'JRS-1-RS · Red / S', 'JRS-1-RM · Red / M']);
+  expect([...rows.options].map(option => option.text)).toEqual(['app.preview.row.parent', 'Red / S · JRS-1-RS', 'Red / M · JRS-1-RM']);
   fireEvent.change(rows, { target: { value: 'red-m' } });
   await waitFor(() => expect(asked.at(-1)).toContain('/listings/set/preview?row=red-m'));
   await waitFor(() => expect(sent.at(-1)?.[0]).toMatchObject({ preview: { row: 'red-m' }, layout: 'HOME_VERTICAL' }));
@@ -121,12 +137,12 @@ it('lists the issues by zone, leads each to its tab and scrolls the frame to the
   ready();
   const text = within(screen.getByRole('region', { name: 'app.preview.zone.text' }));
   expect(text.getAllByRole('listitem')).toHaveLength(3);
-  expect(text.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(Array(3).fill('/listings/red-s'));
+  expect(text.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(Array(3).fill('/listings/set?row=red-s'));
   // the third has no place on the page, and says so instead of leading to a wrong one
   expect(text.getAllByRole('button')).toHaveLength(2);
   expect(text.getByText('app.preview.issue.unmarked')).toBeDefined();
   const image = within(screen.getByRole('region', { name: 'app.preview.zone.image' }));
-  expect(image.getByRole('link', { name: 'app.preview.issue.images' }).getAttribute('href')).toBe('/listings/red-s/images');
+  expect(image.getByRole('link', { name: 'app.preview.issue.images' }).getAttribute('href')).toBe('/listings/set/images?row=red-s');
   expect(image.queryByRole('button')).toBeNull();
 
   const first = text.getByRole('button', { name: /Quiet Harbor is a registered mark/ });
@@ -147,6 +163,18 @@ it('says that it draws the saved content, why there is no picture, what is missi
   expect(within(screen.getByRole('region', { name: 'app.preview.missing' })).getByText('Brand')).toBeDefined();
   expect(screen.getByText('The check is out of date.')).toBeDefined();
   // nothing found is said of a check that holds, not of this one
+  expect(screen.queryByText('app.preview.issues.none')).toBeNull();
+});
+
+it('leads an issue of a shared picture to the pictures of the parent, and calls nothing fine while those were not checked in full', async () => {
+  const shared = { ...amazon.issues[3], number: 1, field: 'Text on the picture · 1 · Mockup · picture of the parent listing', row: 'set' };
+  show('/listings/set/preview', () => ({ ...amazon, issues: [shared], marks: [], pictureNote: 'These are the shared pictures of the set.', buttonNote: 'Nobody can tell the button.' }));
+  expect((await screen.findByRole('link', { name: 'app.preview.issue.images.shared' })).getAttribute('href')).toBe('/listings/set/images?row=set');
+  expect(screen.getByText('These are the shared pictures of the set.')).toBeDefined();
+  expect(screen.getByText('Nobody can tell the button.')).toBeDefined();
+  cleanup();
+  show('/listings/set/preview', () => ({ ...amazon, issues: [], marks: [], check: { ...amazon.check, level: null, sharedLine: 'The shared pictures were not checked in full.' } }));
+  expect(await screen.findByText('The shared pictures were not checked in full.')).toBeDefined();
   expect(screen.queryByText('app.preview.issues.none')).toBeNull();
 });
 

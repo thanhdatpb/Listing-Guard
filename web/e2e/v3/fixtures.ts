@@ -94,7 +94,7 @@ export const listings = {
 const risk = (code: string, label: string) => ({ code, label });
 const title = (color: string, size: string) => `Women's Crop Top Football Jersey, Sunvale Style Mesh Tee - ${color}, Size ${size}`;
 const pageRow = (sku: string, color: string, size: string, price: string, parent = false) => ({
-  id: sku, sku, parent, title: title(color, size), status: coded('LIVE', 'Đang bán'), risk: risk('FIX', 'Cần sửa ngay'), version: 1, editable: true, divergent: false,
+  id: sku, sku, parent, name: parent ? '' : `${color} / ${size}`, title: title(color, size), status: coded('LIVE', 'Đang bán'), risk: risk('FIX', 'Cần sửa ngay'), version: 1, editable: true, divergent: false,
   stale: false, otherTemplate: false, needsExport: false, errors: 1, warnings: 0, rules: ['AMAZON:title_length'], hasFindings: true, added: false, stopped: false, designText: '',
   cells: [['item_name', title(color, size)], ['color', color], ['size', size], ['price', price]].map(([name, value]) => ({ name, value, mark: null, markLabel: null, editable: true })),
 });
@@ -108,7 +108,7 @@ export const listingPage = {
   risk: risk('FIX', 'Cần sửa ngay'), gate: { active: true, lines: [{ id: 'JRS-0412-S-RD', sku: 'JRS-0412-S-RD', reasons: ['Còn mục cần sửa ngay'], opened: false, openedReason: null }], reasonMax: 500 },
   head: { children: 6, ok: 0, watch: 0, fix: 6, unchecked: 0, pending: 0 },
   columns: [column('item_name', 'Title', true), column('color', 'Màu'), column('size', 'Size'), column('price', 'Giá')],
-  rows: [pageRow('JRS-0412-S-RD', 'Red', 'S', '$24.99'), pageRow('JRS-0412-M-RD', 'Red', 'M', '$24.99'), pageRow('JRS-0412-L-RD', 'Red', 'L', '$26.99'),
+  rows: [{ ...pageRow('JRS-0412', '', '', '', true), id: 'jrs' }, pageRow('JRS-0412-S-RD', 'Red', 'S', '$24.99'), pageRow('JRS-0412-M-RD', 'Red', 'M', '$24.99'), pageRow('JRS-0412-L-RD', 'Red', 'L', '$26.99'),
     pageRow('JRS-0412-S-BK', 'Black', 'S', '$24.99'), pageRow('JRS-0412-M-BK', 'Black', 'M', '$24.99'), pageRow('JRS-0412-L-BK', 'Black', 'L', '$26.99')],
   rules: [{ id: 'AMAZON:trademark', severity: 'severe', levelLabel: 'Cần sửa ngay', message: "Từ 'Sunvale' ở item_name trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", rows: 6, field: 'title', template: false },
     { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Thiếu product_description ở 1 child', rows: 1, field: 'description', template: false },
@@ -127,7 +127,13 @@ export const peekHistory = { versions: [{ version: 2, kind: 'Sửa', status: 'Đ
 
 export const listingImages = {
   id: 'jrs', sku: 'JRS-0412', canEdit: true, canAdd: true, max: 12, maxMegabytes: 10, maxMegapixels: 40,
-  items: Array.from({ length: 7 }, (_, index) => ({ id: 'img' + (index + 1), kind: 'MOCKUP', kindLabel: 'Mockup', mime: 'image/png', width: 2000, height: 2000, kilobytes: 420 })),
+  items: Array.from({ length: 7 }, (_, index) => ({ id: 'img' + (index + 1), kind: 'MOCKUP', kindLabel: 'Mockup', mime: 'image/png', width: 2000, height: 2000, kilobytes: 420,
+    marks: [] as object[] })).map((image, index) => index !== 1 ? image : { ...image,
+    // a mark in the text of the second picture, with its place (ADR-123)
+    marks: [{ number: 1, level: 'FIX', label: '1: Zorvex Quilt, Cần sửa ngay', left: 400, top: 900, right: 1600, bottom: 1100 }],
+    text: { status: 'DONE', statusLabel: 'Đã đọc chữ trên ảnh', canReread: true, lines: [{ text: 'ZORVEX QUILT', unsure: false }], checked: true, unplaced: null,
+      findings: [{ severity: 'severe', level: 'Cần sửa ngay', message: 'Chữ trên ảnh có nhãn hiệu trong danh sách theo dõi.', source: 'Danh sách theo dõi', mark: 'Zorvex Quilt', number: 1 }] },
+  }),
 };
 
 // the same pictures for a lead who may say that they were taken down (ADR-119): none is a design, two are also in other listings

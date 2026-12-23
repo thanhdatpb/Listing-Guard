@@ -52,7 +52,7 @@ import org.junit.jupiter.api.Test;
  *       Every id in must-catch that is NOT in known-gaps must pass. An id in known-gaps that now passes
  *       fails the test (known-gaps must only shrink). known-gaps may only shrink, never grow.
  *       A case passes when the scanner of the first release, the Step5 scorer, or the served ruleset with its lists of
- *       well-known names (ADR-115) and an empty catalog gives the expected level.
+ *       well-known names (ADR-115, ADR-122) and an empty catalog gives the expected level.
  *       Reports counts: must-catch total, passing, known gaps, by case_type.
  *   <li>Layer 2 (aggregate): per-level metrics over the three golden sets ({@code amazon-us-pod-400.v4.jsonl},
  *       {@code amazon-us-pod-300-precision.v4.jsonl}, {@code amazon-us-pod-hard-150.v1.1.jsonl}) with the brand register.
@@ -883,7 +883,7 @@ class GoldenHarnessTest {
         Set<String> newPassingGaps = new LinkedHashSet<>();
         Set<String> oldPassNewFails = new LinkedHashSet<>();
         Set<String> listPassingGaps = new LinkedHashSet<>();
-        TrademarkScanner lists = new TrademarkScanner(GoldenSets.ruleset(FamousNameTest.SHIPPED), new InMemoryTrademarkCatalog("empty", List.of()));
+        TrademarkScanner lists = new TrademarkScanner(GoldenSets.ruleset(PhraseListTest.SHIPPED), new InMemoryTrademarkCatalog("empty", List.of()));
 
         try {
             for (JsonNode node : readJsonl(MUST_CATCH)) {

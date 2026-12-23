@@ -70,7 +70,7 @@ final class ImageDecoder {
     }
     private static int scale(int value, int bits) { long max = bits >= 31 ? 0x7fffffffL : (1L << bits) - 1; return (int) ((value * 255L + max / 2) / max); }
 
-    private static BufferedImage orient(BufferedImage source, int orientation) {
+    static BufferedImage orient(BufferedImage source, int orientation) {
         if (orientation == 1) return source;
         int sw = source.getWidth(), sh = source.getHeight();
         boolean swap = orientation >= 5;

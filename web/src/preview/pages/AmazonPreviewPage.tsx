@@ -79,8 +79,8 @@ const AmazonPreviewPage = ({ product, images, videos = [], variants, caseType }:
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-7 relative overflow-visible">
 
-            {/* Gallery — 🔴 IMAGE zone (sticky) */}
-            <div data-amazon-gallery-column className="md:col-span-5 overflow-visible md:sticky md:top-2 self-start">
+            {/* Gallery — 🔴 IMAGE zone (sticky). Under the mouse it lies above the columns beside it, for its zoom panel opens over them in every layout */}
+            <div data-amazon-gallery-column className="md:col-span-5 overflow-visible md:sticky md:top-2 self-start hover:z-40">
               <EditableZone zone="IMAGE">
                 <ProductGallery images={images} videos={videos} caseType={caseType} />
               </EditableZone>
@@ -124,7 +124,7 @@ const AmazonPreviewPage = ({ product, images, videos = [], variants, caseType }:
 
             {/* BuyBox — sticky */}
             <div className="md:col-span-3 flex md:justify-end md:sticky md:top-2 self-start">
-              <BuyBox price={product.price} seller={product.seller} />
+              <BuyBox price={product.price} seller={product.seller} customized={product.customized} />
             </div>
           </div>
         </div>
@@ -151,10 +151,11 @@ const AmazonPreviewPage = ({ product, images, videos = [], variants, caseType }:
         </div>
       </div>
 
-      {(product.searchTerms || product.productType) && (
+      {(product.searchTerms || product.itemHighlights || product.productType) && (
         <section className="mx-auto mt-3 max-w-[1500px] bg-white px-4 py-5" aria-label={labels.hiddenFields}>
           <h2 className="mb-2 text-sm font-bold">{labels.hiddenFields}</h2>
           {product.searchTerms && <p className="text-sm break-words"><strong>{labels.searchTerms}:</strong> {product.searchTerms}</p>}
+          {product.itemHighlights && <p className="text-sm break-words"><strong>{labels.itemHighlights}:</strong> {product.itemHighlights}</p>}
           {product.productType && <p className="text-sm break-words"><strong>{labels.productType}:</strong> {product.productType}</p>}
         </section>
       )}
@@ -392,7 +393,7 @@ const AmazonPreviewPage = ({ product, images, videos = [], variants, caseType }:
       <div className="h-16 md:hidden bg-[#131A22]" />
 
       {/* ── Sticky bottom CTA — mobile only ── */}
-      <MobileStickyCTA price={product.price} />
+      <MobileStickyCTA price={product.price} customized={product.customized} />
     </div>
   );
 };

@@ -157,15 +157,21 @@ public final class TrademarkRulesetLoader {
         return PrintedText.of(list, sha, minLetters, shortWords, protectedWords, note);
     }
 
-    /** ADR-115: optional, so a ruleset published before it finds what it found. The lists are the scanner's own, named with their SHA-256. */
+    /**
+     * ADR-115: optional, so a ruleset published before it finds what it found. The lists are the scanner's own, named with their SHA-256. The list of phrases and
+     * its groups are optional together (ADR-122).
+     */
     private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer) {
         if (section == null) {
             return null;
         }
         parseSource(section.section("source"));
         Map<String, String> lists = section.stringMap("lists");
-        if (!lists.keySet().equals(Set.copyOf(FamousNameSettings.LISTS))) {
-            throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS);
+        boolean phrases = lists.containsKey(FamousNameSettings.PHRASES);
+        Set<String> named = new HashSet<>(lists.keySet());
+        named.remove(FamousNameSettings.PHRASES);
+        if (!named.equals(Set.copyOf(FamousNameSettings.LISTS))) {
+            throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and may name " + FamousNameSettings.PHRASES);
         }
         lists.forEach((list, sha) -> {
             String held = FamousNames.sha256(list);
@@ -176,6 +182,9 @@ public final class TrademarkRulesetLoader {
         Section groups = section.section("groups");
         Map<FamousNames.Group, FamousNameSettings.Text> texts = new EnumMap<>(FamousNames.Group.class);
         for (FamousNames.Group group : FamousNames.Group.values()) {
+            if (!phrases && FamousNames.Group.OF_PHRASES.contains(group)) {
+                continue;
+            }
             Section entry = groups.section(group.name().toLowerCase(Locale.ROOT));
             RiskLevel risk = parseRisk(entry);
             if (risk == RiskLevel.LOW) {

@@ -36,7 +36,7 @@ const detail = {
 const design = { required: true, rows: [{ id: 'jrs', sku: 'JRS-0412', state: detail.state }, { id: 'red', sku: 'JRS-0412-RED', state: coded('NOT_REVIEWED', 'Chưa xác nhận thiết kế') }], selected: detail };
 const images = {
   id: 'jrs', sku: 'JRS-0412', canEdit: false, canAdd: false, max: 8, maxMegabytes: 10, maxMegapixels: 40, aiDeclaration: false, pending: false,
-  items: [{ id: 'p1', kind: 'DESIGN', kindLabel: 'Thiết kế', mime: 'image/png', width: 900, height: 1200, kilobytes: 80, containsAiPerson: null, aiFinding: null,
+  items: [{ id: 'p1', kind: 'DESIGN', kindLabel: 'Thiết kế', mime: 'image/png', width: 900, height: 1200, kilobytes: 80, containsAiPerson: null, aiFinding: null, marks: [],
     text: { status: 'EMPTY', statusLabel: 'Không đọc thấy chữ', canReread: false, lines: [], checked: true, findings: [] } }],
 };
 const review = {
