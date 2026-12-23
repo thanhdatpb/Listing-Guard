@@ -1,16 +1,15 @@
-# The objects looked for in a design picture (ADR-112). A published list is not edited: a change is a new version.
+# The objects and characters looked for in a design picture (ADR-112, ADR-117). A published list is not edited: a change is a new version.
 # The Java application holds a copy of this file (image-checker/src/main/resources/design-objects/); a test compares the two byte for byte.
 #
 # phrases    English label phrases; the sidecar turns them into text vectors when its image is built.
-# threshold  the score from which the object is reported. UNVERIFIED: no threshold here was measured on real designs.
 # questions  kind "mark": a brand logo or brand word, "yes" asks for a fix first. kind "feature": another recognisable trait, "yes" asks for a look.
-version: design-objects-2026-12
-verified: false
+# The score from which something is reported is not part of the list: the operator sets it (picture thresholds, ADR-117).
+# An answer of a person stays valid under a new list while the questions of its object are word for word the same.
+version: design-objects-2026-12b
 objects:
   - code: smartphone
     name: { vi: "điện thoại", en: "phone" }
     phrases: [a photo of a smartphone, a drawing of a smartphone, a person holding a smartphone]
-    threshold: 0.10
     questions:
       - { code: apple_logo, kind: mark, vi: "Có logo quả táo của Apple không?", en: "Is there an Apple logo?" }
       - { code: camera_cluster, kind: feature, vi: "Cụm camera có giống iPhone không?", en: "Does the camera cluster look like an iPhone's?" }
@@ -24,7 +23,6 @@ objects:
   - code: game_controller
     name: { vi: "tay cầm chơi game", en: "game controller" }
     phrases: [a photo of a game controller, a drawing of a video game controller, a gamepad]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo của hãng máy chơi game không?", en: "Is there a logo of a console maker?" }
       - { code: brand_word, kind: mark, vi: "Có chữ PlayStation, Xbox, Nintendo hoặc Switch không?", en: "Is the word PlayStation, Xbox, Nintendo or Switch there?" }
@@ -37,7 +35,6 @@ objects:
   - code: sneaker
     name: { vi: "giày thể thao", en: "sneaker" }
     phrases: [a photo of a sneaker, a drawing of a sneaker, a pair of sports shoes]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo hoặc vạch trang trí đặc trưng của một hãng giày không?", en: "Is there a shoe brand's logo or signature stripes?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên dòng giày không?", en: "Is a brand or model name written?" }
@@ -49,7 +46,6 @@ objects:
   - code: headphones
     name: { vi: "tai nghe", en: "headphones" }
     phrases: [a photo of headphones, a drawing of headphones, a person wearing headphones]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo của hãng tai nghe không?", en: "Is there a headphone maker's logo?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
@@ -61,7 +57,6 @@ objects:
   - code: laptop
     name: { vi: "máy tính xách tay", en: "laptop" }
     phrases: [a photo of a laptop computer, a drawing of a laptop computer, a person using a laptop]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo quả táo hoặc logo hãng máy tính không?", en: "Is there an Apple logo or another computer maker's logo?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
@@ -73,7 +68,6 @@ objects:
   - code: wrist_watch
     name: { vi: "đồng hồ đeo tay", en: "wrist watch" }
     phrases: [a photo of a wrist watch, a drawing of a wrist watch, a smartwatch on a wrist]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo của hãng đồng hồ không?", en: "Is there a watch maker's logo?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
@@ -85,7 +79,6 @@ objects:
   - code: camera
     name: { vi: "máy ảnh", en: "camera" }
     phrases: [a photo of a camera, a drawing of a photo camera, a person holding a camera]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo của hãng máy ảnh không (kể cả chấm tròn đỏ kiểu Leica)?", en: "Is there a camera maker's logo (a red dot like Leica's included)?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a brand or model name written?" }
@@ -97,7 +90,6 @@ objects:
   - code: car
     name: { vi: "ô tô", en: "car" }
     phrases: [a photo of a car, a drawing of a car, an illustration of an automobile]
-    threshold: 0.10
     questions:
       - { code: badge, kind: mark, vi: "Có logo hãng xe không?", en: "Is there a car maker's badge?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu xe không?", en: "Is a make or model name written?" }
@@ -109,7 +101,6 @@ objects:
   - code: motorcycle
     name: { vi: "xe máy", en: "motorcycle" }
     phrases: [a photo of a motorcycle, a drawing of a motorcycle, a person riding a motorbike]
-    threshold: 0.10
     questions:
       - { code: badge, kind: mark, vi: "Có logo hãng xe không?", en: "Is there a motorcycle maker's badge?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu xe không?", en: "Is a make or model name written?" }
@@ -121,7 +112,6 @@ objects:
   - code: tractor
     name: { vi: "máy kéo", en: "tractor" }
     phrases: [a photo of a farm tractor, a drawing of a tractor, an illustration of a tractor]
-    threshold: 0.10
     questions:
       - { code: badge, kind: mark, vi: "Có logo hãng máy kéo không (ví dụ con hươu John Deere)?", en: "Is there a tractor maker's logo (for example the John Deere deer)?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu không?", en: "Is a make or model name written?" }
@@ -133,7 +123,6 @@ objects:
   - code: toy_brick
     name: { vi: "gạch đồ chơi lắp ráp", en: "toy building brick" }
     phrases: [a photo of toy building bricks, a drawing of a plastic toy brick, a toy block minifigure]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo LEGO không?", en: "Is there a LEGO logo?" }
       - { code: brand_word, kind: mark, vi: "Có chữ LEGO hoặc tên hãng đồ chơi không?", en: "Is the word LEGO or a toy maker's name there?" }
@@ -146,7 +135,6 @@ objects:
   - code: teddy_bear
     name: { vi: "gấu bông", en: "teddy bear" }
     phrases: [a photo of a teddy bear, a drawing of a teddy bear, a plush toy bear]
-    threshold: 0.10
     questions:
       - { code: brand_tag, kind: mark, vi: "Có logo, nhãn hoặc khuy tai của hãng đồ chơi không?", en: "Is there a toy maker's logo, tag or ear button?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên nhân vật không?", en: "Is a brand or character name written?" }
@@ -158,7 +146,6 @@ objects:
   - code: guitar
     name: { vi: "đàn guitar", en: "guitar" }
     phrases: [a photo of a guitar, a drawing of a guitar, a person playing a guitar]
-    threshold: 0.10
     questions:
       - { code: logo, kind: mark, vi: "Có logo hãng đàn trên đầu cần không?", en: "Is there a guitar maker's logo on the headstock?" }
       - { code: brand_word, kind: mark, vi: "Có chữ tên hãng hoặc tên mẫu đàn không?", en: "Is a brand or model name written?" }
@@ -166,3 +153,45 @@ objects:
     fix:
       vi: "Vẽ lại thành một cây đàn chung chung: bỏ logo và chữ, đổi dáng thân đàn và đầu cần."
       en: "Redraw it as a generic guitar: no logo or brand word, and a different body and headstock."
+
+# Characters often printed on made-to-order products: 30 names the scanner's characters.v1.json calls distinctive. Which ones to take is a judgement, no
+# sales or takedown data is behind it. Every one has the same phrases, the same one question and the same advice, with its own name.
+characters:
+  # the best ones by score of one picture
+  show_at_most: 3
+  phrases: ["a drawing of {name}", "a cartoon picture of {name}", "the character {name}"]
+  question: { code: is_character, kind: mark, vi: "Nhân vật trong hình có phải {name} không?", en: "Is the character in the picture {name}?" }
+  fix:
+    vi: "Bỏ nhân vật này khỏi thiết kế và dùng một nhân vật do bạn tự nghĩ ra. Đổi màu hoặc vẽ lại kiểu khác thì vẫn là nhân vật đó."
+    en: "Take this character out of the design and use one of your own. A new colour or drawing style leaves it the same character."
+  list:
+    - { code: mickey_mouse, name: "Mickey Mouse" }
+    - { code: minnie_mouse, name: "Minnie Mouse" }
+    - { code: donald_duck, name: "Donald Duck" }
+    - { code: winnie_the_pooh, name: "Winnie the Pooh" }
+    - { code: tigger, name: "Tigger" }
+    - { code: eeyore, name: "Eeyore" }
+    - { code: spider_man, name: "Spider-Man" }
+    - { code: iron_man, name: "Iron Man" }
+    - { code: captain_america, name: "Captain America" }
+    - { code: deadpool, name: "Deadpool" }
+    - { code: darth_vader, name: "Darth Vader" }
+    - { code: yoda, name: "Yoda" }
+    - { code: grogu, name: "Grogu" }
+    - { code: stormtrooper, name: "Stormtrooper" }
+    - { code: pikachu, name: "Pikachu" }
+    - { code: charizard, name: "Charizard" }
+    - { code: hello_kitty, name: "Hello Kitty" }
+    - { code: kuromi, name: "Kuromi" }
+    - { code: my_melody, name: "My Melody" }
+    - { code: spongebob, name: "SpongeBob" }
+    - { code: patrick_star, name: "Patrick Star" }
+    - { code: sonic_the_hedgehog, name: "Sonic the Hedgehog" }
+    - { code: super_mario, name: "Super Mario" }
+    - { code: bugs_bunny, name: "Bugs Bunny" }
+    - { code: tweety, name: "Tweety" }
+    - { code: scooby_doo, name: "Scooby-Doo" }
+    - { code: wonder_woman, name: "Wonder Woman" }
+    - { code: homer_simpson, name: "Homer Simpson" }
+    - { code: ninja_turtles, name: "Ninja Turtles" }
+    - { code: naruto, name: "Naruto" }

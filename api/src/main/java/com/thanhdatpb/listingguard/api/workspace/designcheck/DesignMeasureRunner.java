@@ -10,6 +10,7 @@ import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Level;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.look.LookReading;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
+import com.thanhdatpb.listingguard.image.look.PictureThresholds;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.ocr.OcrReader;
 import com.thanhdatpb.listingguard.image.ocr.OcrReading;
@@ -68,14 +69,17 @@ public class DesignMeasureRunner implements ApplicationRunner {
     private final AuditContexts contexts;
     private final OcrReader ocr;
     private final PictureLooker looker;
+    private final PictureThresholds thresholds;
     private final boolean columns;
     private final DesignObjects objects = DesignObjects.load();
 
-    public DesignMeasureRunner(ListingAuditor auditor, AuditContexts contexts, OcrReader ocr, PictureLooker looker, ImageTextProperties imageText) {
+    public DesignMeasureRunner(ListingAuditor auditor, AuditContexts contexts, OcrReader ocr, PictureLooker looker, PictureThresholds thresholds,
+                               ImageTextProperties imageText) {
         this.auditor = auditor;
         this.contexts = contexts;
         this.ocr = ocr;
         this.looker = looker;
+        this.thresholds = thresholds;
         this.columns = imageText.columns();
     }
 
@@ -146,6 +150,12 @@ public class DesignMeasureRunner implements ApplicationRunner {
         private int pictures;
         private int fix;
         private int watch;
+
+        /** What the model reported on one picture; nobody answered, so it is "Nên xem". */
+        private void add(int reported) {
+            pictures += reported > 0 ? 1 : 0;
+            watch += reported;
+        }
     }
 
     private String measure(Path folder, Map<String, Level> labelled, boolean withLabels, Marketplace marketplace, boolean look) throws IOException {
@@ -174,8 +184,8 @@ public class DesignMeasureRunner implements ApplicationRunner {
         int unread = 0;
         int unlooked = 0;
         int incomplete = 0;
-        int withObjects = 0;
-        int shownObjects = 0;
+        Rule things = new Rule();
+        Rule characters = new Rule();
         for (Path file : files) {
             byte[] image;
             try {
@@ -193,15 +203,16 @@ public class DesignMeasureRunner implements ApplicationRunner {
             if (look) {
                 LookReading looked = look(image);
                 if (looked.status() == LookReading.Status.DONE) {
-                    detected = objects.detected(looked.found());
+                    detected = objects.detected(looked.found(), thresholds);
                 } else {
                     unlooked++;
                 }
             }
             long end = System.nanoTime();
             if (!detected.isEmpty()) {
-                withObjects++;
-                shownObjects += detected.size();
+                int ofPeople = (int) detected.stream().filter(one -> one.object().character()).count();
+                characters.add(ofPeople);
+                things.add(detected.size() - ofPeople);
                 level = level == Level.OK ? Level.WATCH : level;
             }
             unread += read.status() == ImageText.Status.FAILED || read.status() == ImageText.Status.INCOMPLETE ? 1 : 0;
@@ -225,7 +236,8 @@ public class DesignMeasureRunner implements ApplicationRunner {
         StringBuilder out = new StringBuilder();
         out.append("Ruleset ").append(context.trademarkRuleset()).append("; catalog: ")
                 .append(context.catalogVersion() == null ? "không có (chưa ảnh nào kiểm xong)" : context.catalogVersion()).append('\n');
-        out.append("Danh sách vật thể: ").append(look ? objects.version() + (objects.verified() ? "" : " (ngưỡng chưa được kiểm chứng)") : "không tìm").append('\n');
+        out.append("Danh sách vật thể và nhân vật: ").append(look ? objects.version() + (thresholds.fromOperator() ? " (ngưỡng của máy chủ này)"
+                : " (ngưỡng ban đầu, chưa được kiểm chứng)") : "không tìm").append('\n');
         out.append("Ảnh đã kiểm: ").append(files.size()).append("; tệp khác bị bỏ qua: ").append(others).append('\n');
         out.append("Chưa đọc hết chữ: ").append(unread).append("; chưa kiểm xong: ").append(incomplete);
         if (look) {
@@ -236,10 +248,11 @@ public class DesignMeasureRunner implements ApplicationRunner {
             out.append(row(name(level), levels.getOrDefault(level, 0), files.size()));
         }
         out.append("\nPhát hiện theo quy tắc (số ảnh; số phát hiện Cần sửa ngay / Nên xem)\n");
-        rules.forEach((rule, r) -> out.append(String.format(Locale.ROOT, "  %-28s %5d ảnh; %d / %d\n", rule, r.pictures, r.fix, r.watch)));
         if (look) {
-            out.append(String.format(Locale.ROOT, "  %-28s %5d ảnh; 0 / %d\n", "design_objects", withObjects, shownObjects));
+            rules.put("design_objects", things);
+            rules.put("design_characters", characters);
         }
+        rules.forEach((rule, r) -> out.append(String.format(Locale.ROOT, "  %-28s %5d ảnh; %d / %d\n", rule, r.pictures, r.fix, r.watch)));
         if (withLabels) {
             out.append("\nSo với nhãn của người (hàng: nhãn; cột: Cần sửa ngay / Nên xem / Ổn)\n");
             for (Level label : Level.values()) {

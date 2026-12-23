@@ -14,14 +14,17 @@ COPY requirements.lock ./
 RUN pip install --no-cache-dir --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock
 
 # The object search (ADR-112): the whole look model is fetched in a stage of its own, which makes the text vectors of the
-# list and keeps the image part only. Nothing else of that stage reaches the image.
+# list and keeps the image part only. Nothing else of that stage reaches the image. The model is a layer of its own, so a
+# new list does not fetch it again.
 FROM packages AS look
-COPY app/__init__.py app/models.py app/objects.py ./app/
-COPY download_models.py build_labels.py design-objects-2026-12.yaml ./
+COPY app/__init__.py app/models.py ./app/
+COPY download_models.py ./
 RUN HF_HOME=/tmp/hf python download_models.py /source look \
-    && HF_HUB_OFFLINE=1 python build_labels.py /source/look /look design-objects-2026-12.yaml \
-    && chmod -R a+rX /look \
-    && rm -rf /tmp/hf /source
+    && rm -rf /tmp/hf
+COPY app/objects.py ./app/
+COPY build_labels.py design-objects-2026-12b.yaml ./
+RUN HF_HUB_OFFLINE=1 python build_labels.py /source/look /look design-objects-2026-12b.yaml \
+    && chmod -R a+rX /look
 
 FROM packages
 
@@ -33,7 +36,7 @@ RUN HF_HOME=/tmp/hf python download_models.py /models \
 COPY --from=look /look /models/look
 
 COPY app ./app
-COPY design-objects-2026-12.yaml measure_objects.py ./
+COPY design-objects-2026-12b.yaml measure_objects.py ./
 
 RUN useradd --uid 10001 --create-home sidecar
 LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary"

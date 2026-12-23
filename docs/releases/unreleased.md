@@ -12,6 +12,11 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Characters in pictures, and thresholds of the operator (ADR-117)
+
+- The list of what is looked for in pictures (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED`) is `design-objects-2026-12b`: the thirteen objects and thirty characters, each with one question. At most the three best characters of a picture are shown. Every picture is looked at again once; the answers given before stay. The AI sidecar must be built at the same commit.
+- `LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS` names a file of the operator with the scores from which something is reported. A new threshold needs no new look and loses no answer. Compose mounts the git-ignored folder `operator/`. No migration, no change to `/api/v1`. [ADR-117](../adr/ADR-117-picture-list-with-characters-and-operator-thresholds.md)
+
 ## Setting the trademark check up on a server (ADR-116)
 
 - `scripts/vps/trademark-setup.sh` (status, words, catalog, noise, pictures, check): sets the trademark check up one pasted line at a time, asks before it changes `.env`, and puts the old file back when the API does not start. It prints no value of `.env`. [Server guide, section 9](../deploy-vps.md#9-catalog-trademark)

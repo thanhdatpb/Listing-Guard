@@ -55,7 +55,7 @@ public class PictureObjectsScreen {
             return Level.WATCH;
         }
         Level level = Level.OK;
-        for (DesignObjects.Detected detected : looks.objects().detected(look.found())) {
+        for (DesignObjects.Detected detected : looks.detected(look)) {
             Answered answered = answers.get(detected.object().code());
             level = level.worse(detected.object().level(answered == null ? null : answered.answers()));
         }
@@ -81,12 +81,12 @@ public class PictureObjectsScreen {
         boolean done = look != null && look.done();
         List<SeenObject> objects = new ArrayList<>();
         if (done) {
-            for (DesignObjects.Detected detected : looks.objects().detected(look.found())) {
+            for (DesignObjects.Detected detected : looks.detected(look)) {
                 objects.add(object(detected.object(), answers.get(detected.object().code()), emails, locale, canChange));
             }
         }
         String note = !done ? messages.get("app.objects.not_checked")
-                : objects.isEmpty() ? messages.get("app.objects.none", looks.objects().objects().size()) : messages.get("app.objects.caveat");
+                : objects.isEmpty() ? none() : messages.get("app.objects.caveat");
         return new PictureObjects(done ? "DONE" : look == null ? "NOT_CHECKED" : "FAILED", level.name(), label(level), note,
                 look == null && looks.configured(), canChange && look != null && !done && looks.configured(), objects);
     }
@@ -97,9 +97,14 @@ public class PictureObjectsScreen {
         String name = object.name().of(locale);
         String by = given == null ? null : answered.answeredBy() == null ? "—" : emails.getOrDefault(answered.answeredBy(), "—");
         String at = given == null ? null : ConsoleDates.dateTime(messages, answered.answeredAt());
-        return new SeenObject(object.code(), name, messages.get("app.objects.headline", name), level.name(), label(level), canChange, given != null, by, at,
+        return new SeenObject(object.code(), name, messages.get(object.character() ? "app.objects.headline.character" : "app.objects.headline", name), level.name(), label(level), canChange, given != null, by, at,
                 object.fix().of(locale),
                 object.questions().stream().map(q -> new ObjectQuestion(q.code(), q.text().of(locale), given == null ? null : given.get(q.code()))).toList());
+    }
+
+    private String none() {
+        long characters = looks.objects().objects().stream().filter(DesignObjects.DesignObject::character).count();
+        return messages.get("app.objects.none", looks.objects().objects().size() - characters, characters);
     }
 
     private String label(Level level) {

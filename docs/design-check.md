@@ -51,18 +51,33 @@ who is only a designer has no project picker and no search; `/app` opens the des
 6. "Gắn vào listing": a lead or an owner finds a listing of the same project by its SKU and attaches the design. The picture and
    its reading are copied to the listing as a design picture; the listing is then checked on its own.
 
-## Objects drawn in the picture
+## Objects and characters drawn in the picture
 
 Off by default ([ADR-112](adr/ADR-112-listed-objects-drawn-in-a-picture.md)): `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true`. It needs the asset
 store, and the AI sidecar to look. It works on the pictures of listings (tab "Ảnh") too, and does not need the design check itself.
 
 - A short list of objects is looked for: phone, game controller, sneaker, headphones, laptop, wrist watch, camera, car, motorcycle, tractor, toy
-  brick, teddy bear, guitar. Logos and characters are not.
+  brick, teddy bear, guitar; and thirty characters ([ADR-117](adr/ADR-117-picture-list-with-characters-and-operator-thresholds.md)). Logos are not.
 - The page says "Có thể có điện thoại trong hình" and asks questions. A yes to a logo or a brand word is "Cần sửa ngay", a yes to another question
   "Nên xem", all no "Ổn". Who answered and when is kept and shown.
+- A character has one question, "Nhân vật trong hình có phải {tên} không?": yes is "Cần sửa ngay", no is "Ổn". At most the three best of a picture are shown.
 - A picture not looked at says "Chưa kiểm được hình" and is never "Ổn"; after a failure "Kiểm hình lại" tries again.
 - It blocks nothing: not ready, approval or export.
-- The thresholds are unverified; see [the sidecar's measuring tool](../ai-sidecar/README.md#the-object-search).
+- An answer stays valid under a new list or another threshold while the picture and the questions are the same.
+
+**Thresholds.** Everything starts at a score of 0.10, which is unverified. To change that on a server, write `operator/picture-thresholds.yaml` in the checkout
+(the folder is git-ignored), set `LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS=/operator/picture-thresholds.yaml` in `.env` and recreate the API:
+
+```yaml
+objects:
+  default: 0.10        # every object and character without a line of its own
+  smartphone: 0.15
+  pikachu: 0.20
+```
+
+Nothing is looked at again and no answer is lost. A file with a mistake stops the start. The codes are in
+[the list](../ai-sidecar/design-objects-2026-12b.yaml); [the sidecar's measuring tool](../ai-sidecar/README.md#the-object-search) shows found, missed and false
+flags per code.
 
 ## USPTO status of a mark
 

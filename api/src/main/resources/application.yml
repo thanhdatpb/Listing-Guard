@@ -76,11 +76,14 @@ listing-guard:
     design-check:
       enabled: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED:false}
     # ADR-112: listed objects (a phone, a sneaker...) drawn in the pictures of listings and of the design check. Off by default; needs the pictures (assets
-    # above). Without the AI sidecar every picture says it was not checked. It adds no finding to an audit and blocks nothing. Thresholds are unverified.
+    # above). Without the AI sidecar every picture says it was not checked. It adds no finding to an audit and blocks nothing.
     design-objects:
       enabled: ${LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED:false}
       poll-interval: 15s
       auto-start: true
+    # ADR-117: the operator's file with the scores from which something in a picture is reported (docs/design-check.md). Empty: the starting values, which are
+    # unverified. A change needs a restart, no new look at any picture and no new answer. A file with a mistake stops the start.
+    picture-thresholds: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:}
     # ADR-082 §3: near duplicates inside a client. Off by default; needs the workspace. The vectors are made by a background job and only when the AI sidecar
     # (listing-guard.ai.sidecar.base-url) is set; without it the search still finds near copies of a title (pg_trgm) and says the rest is not on.
     # threshold is the cosine similarity from which a listing is shown (0.78 is a default, not a measure: docs/ocr-and-embedding-measurement.md).

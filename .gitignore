@@ -105,3 +105,6 @@ replay_pid*.log
 
 # Playwright MCP local state (page snapshots and screenshots of browser sessions)
 .playwright-mcp/
+
+# files the operator of a server writes, such as picture-thresholds.yaml (ADR-117)
+/operator/
