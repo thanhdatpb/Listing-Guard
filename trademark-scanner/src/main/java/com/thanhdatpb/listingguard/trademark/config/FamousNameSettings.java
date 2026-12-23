@@ -9,7 +9,8 @@ import java.util.Set;
 
 /**
  * The optional rule {@code famous_name} of a ruleset (ADR-115): names of the lists in the scanner's own jar, found without any catalog. A finding says that the
- * name is on a list of well-known names; it never claims a registration.
+ * name is on a list of well-known names; it never claims a registration. The list of slogans, product names, fan names and catchphrases is optional (ADR-122): a
+ * ruleset that does not name it finds what it found.
  *
  * @param groups        what a finding of each group says and its level
  * @param ownerCueWords how many words away from a name that needs a cue a word such as "official" counts
@@ -25,6 +26,8 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
 
     /** The lists a ruleset must name, with the SHA-256 of their content. */
     static final List<String> LISTS = List.of("characters.v1.json", "us-sports-teams.v1.json", "event-terms.v1.json", "famous-entities.v2.jsonl.gz");
+    /** The list a ruleset may name, together with the groups {@link FamousNames.Group#OF_PHRASES}. */
+    public static final String PHRASES = "slogans-and-nicknames.v1.json";
 
     public FamousNameSettings {
         groups = Map.copyOf(new EnumMap<>(groups));
@@ -34,6 +37,11 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
 
     public Text of(FamousNames.Group group) {
         return groups.get(group);
+    }
+
+    /** Whether the ruleset reads the list {@link #PHRASES}. */
+    public boolean phrases() {
+        return groups.keySet().containsAll(FamousNames.Group.OF_PHRASES);
     }
 
     /** The highest level a finding of the rule can have. */

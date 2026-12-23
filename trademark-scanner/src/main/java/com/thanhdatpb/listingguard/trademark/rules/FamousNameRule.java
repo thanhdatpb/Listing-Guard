@@ -37,7 +37,7 @@ final class FamousNameRule implements TrademarkRule {
         FamousNameSettings settings = context.ruleset().famousName();
         List<NormalizedField> fields = context.fields();
         List<Candidate> result = new ArrayList<>(soFar);
-        for (FamousNames.Match match : names.find(fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList())) {
+        for (FamousNames.Match match : names.find(fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList(), context::beside)) {
             NormalizedField field = fields.get(match.text());
             int last = match.endExclusive() - 1;
             RiskLevel risk = settings.of(match.group()).risk();

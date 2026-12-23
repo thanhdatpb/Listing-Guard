@@ -16,14 +16,19 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * The names of the well-known lists in one listing or one picture (ADR-115): characters, US teams, protected event terms and the Wikidata snapshot. Being on a list
@@ -32,18 +37,27 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The texts of one call belong together: a name that needs a cue (a character called Belle, a team called Giants) is reported only when its franchise, its owner,
  * another name of the franchise or its sport is named somewhere in them.
+ *
+ * <p>A ruleset may also name the list of slogans, product names, fan names and catchphrases (ADR-122). A phrase of it that people also say in ordinary English is
+ * reported without a cue too, in a group of its own ({@link Group#PHRASE_ORDINARY_SENSE}), and here only the names of its owner and the cues of its entry count.
  */
 public final class FamousNames {
 
     /** What a name is; the ruleset gives each group its level and its sentence. */
-    public enum Group { CHARACTER, CHARACTER_ORDINARY_SENSE, TEAM, TEAM_NICKNAME, EVENT, ENTITY, PERSON }
+    public enum Group {
+        CHARACTER, CHARACTER_ORDINARY_SENSE, TEAM, TEAM_NICKNAME, EVENT, ENTITY, PERSON,
+        SLOGAN, PRODUCT, FAN_NAME, CATCHPHRASE, PHRASE_ORDINARY_SENSE;
+
+        /** The groups of the list of phrases (ADR-122): a ruleset has them together with that list, or not at all. */
+        public static final Set<Group> OF_PHRASES = Collections.unmodifiableSet(EnumSet.range(SLOGAN, PHRASE_ORDINARY_SENSE));
+    }
 
     /**
      * @param text         index of the text in the call
      * @param start        first token of the name in that text
      * @param endExclusive the token after the last one
      * @param name         the name as the list writes it
-     * @param detail       the franchise, the league or the event; empty for the other groups
+     * @param detail       the franchise, the league, the event or whose phrase it is; empty for the other groups
      * @param review       the list suggests to look at it, not to fix it
      */
     public record Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review) {
@@ -59,6 +73,10 @@ public final class FamousNames {
     private record Name(String name, String franchise, boolean needsCue, boolean ordinarySense, Set<List<String>> cues) {
     }
 
+    /** One way to write an entry of the list of phrases. */
+    private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues) {
+    }
+
     private final SportsTeams teams;
     private final EventTerms events;
     private final FamousEntitySnapshot entities;
@@ -66,6 +84,8 @@ public final class FamousNames {
     /** Match form to the name; a name with a hyphen also has the form written as one word. */
     private final Map<String, Name> characters = new LinkedHashMap<>();
     private int longestCharacter;
+    /** The first word of a phrase to the phrases that begin with it; empty when the ruleset does not name their list. */
+    private final Map<String, List<Phrase>> phrases = new HashMap<>();
 
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
@@ -74,6 +94,9 @@ public final class FamousNames {
         this.events = EventTerms.shipped(normalizer);
         this.entities = SNAPSHOTS.computeIfAbsent(normalization, key -> FamousEntitySnapshot.loadClasspath(FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer));
         readCharacters(normalizer);
+        if (settings.phrases()) {
+            readPhrases(normalizer);
+        }
     }
 
     /** SHA-256 of a list in the jar; the line ends of a text list do not count, so a checkout on Windows gives the same value. */
@@ -94,13 +117,16 @@ public final class FamousNames {
         }
     }
 
-    private void readCharacters(TextNormalizer normalizer) {
-        JsonNode items;
-        try (InputStream in = FamousNames.class.getResourceAsStream("/" + DIRECTORY + "characters.v1.json")) {
-            items = JSON.readTree(in.readAllBytes()).path("items");
+    private static JsonNode items(String list) {
+        try (InputStream in = FamousNames.class.getResourceAsStream("/" + DIRECTORY + list)) {
+            return JSON.readTree(in.readAllBytes()).path("items");
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read the list of characters", e);
+            throw new UncheckedIOException("Cannot read " + list, e);
         }
+    }
+
+    private void readCharacters(TextNormalizer normalizer) {
+        JsonNode items = items("characters.v1.json");
         Map<String, Set<List<String>>> byFranchise = new LinkedHashMap<>();
         for (JsonNode item : items) {
             Set<List<String>> cues = byFranchise.computeIfAbsent(item.path("franchise").asText(), franchise -> new LinkedHashSet<>());
@@ -126,6 +152,30 @@ public final class FamousNames {
         }
     }
 
+    private void readPhrases(TextNormalizer normalizer) {
+        for (JsonNode item : items(FamousNameSettings.PHRASES)) {
+            String text = item.path("text").asText();
+            String owner = item.path("owner").asText();
+            Group group = Group.valueOf(item.path("group").asText().toUpperCase(Locale.ROOT));
+            Set<List<String>> cues = new LinkedHashSet<>(spellings(owner, normalizer));
+            item.path("cues").forEach(cue -> cues.addAll(spellings(cue.asText(), normalizer)));
+            for (List<String> tokens : spellings(text, normalizer)) {
+                phrases.computeIfAbsent(tokens.get(0), word -> new ArrayList<>())
+                        .add(new Phrase(text, owner, group, item.path("needs_cue").asBoolean(), tokens, Set.copyOf(cues)));
+            }
+        }
+    }
+
+    /** "The Lion King" as "lion king", "Coca-Cola" as "coca cola" and "cocacola": a text leaves out the article and the hyphen. */
+    private static Set<List<String>> spellings(String text, TextNormalizer normalizer) {
+        Set<List<String>> spellings = new LinkedHashSet<>();
+        for (String written : List.of(text, text.replace("-", ""))) {
+            List<String> tokens = normalizer.tokenTexts(written);
+            spellings.add(tokens.size() > 1 && ARTICLES.contains(tokens.get(0)) ? List.copyOf(tokens.subList(1, tokens.size())) : List.copyOf(tokens));
+        }
+        return spellings;
+    }
+
     /** The owners of "Lucasfilm (Disney)" or "Toei/Shueisha", each a cue of its own; a longer remark in brackets is not a name. */
     private static List<String> owners(String owner) {
         List<String> names = new ArrayList<>();
@@ -143,9 +193,10 @@ public final class FamousNames {
     /**
      * Every name in the texts of one listing or one picture, in the order of the texts. Names of one place are all returned: the caller keeps the highest.
      *
-     * @param texts the normalized tokens of each field
+     * @param texts  the normalized tokens of each field
+     * @param beside the tokens of other texts of the same listing or design, asked for only when a phrase needs a cue the texts do not hold; no name is looked for in them
      */
-    public List<Match> find(List<List<String>> texts) {
+    public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside) {
         List<Match> found = new ArrayList<>();
         for (int text = 0; text < texts.size(); text++) {
             List<String> tokens = texts.get(text);
@@ -156,6 +207,7 @@ public final class FamousNames {
             others.remove(text);
             for (int start = 0; start < tokens.size(); start++) {
                 character(texts, text, start, found);
+                phrase(texts, beside, text, start, found);
             }
             for (SportsTeams.TeamMatch match : teams.find(tokens, others)) {
                 found.add(new Match(match.cue() ? Group.TEAM : Group.TEAM_NICKNAME, text, match.start(), match.endExclusive(), match.team().fullName(),
@@ -188,14 +240,34 @@ public final class FamousNames {
         }
     }
 
-    private boolean hasCue(Name name, List<List<String>> texts, int text, int start, int end) {
+    private void phrase(List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, List<Match> found) {
+        List<String> tokens = texts.get(text);
+        for (Phrase phrase : phrases.getOrDefault(tokens.get(start), List.of())) {
+            int end = start + phrase.tokens().size();
+            if (end <= tokens.size() && tokens.subList(start, end).equals(phrase.tokens())) {
+                boolean named = !phrase.needsCue() || anyStands(phrase.cues(), texts, text, start, end, true)
+                        || anyStands(phrase.cues(), beside.get(), -1, -1, -1, true);
+                found.add(new Match(named ? phrase.group() : Group.PHRASE_ORDINARY_SENSE, text, start, end, phrase.text(), phrase.owner(), false));
+            }
+        }
+    }
+
+    /** Whether one of the cues stands in any of the texts, outside the name itself; {@code around}: a longer cue may hold the name, as "Cleveland Cavs" does. */
+    private static boolean anyStands(Set<List<String>> cues, List<List<String>> texts, int text, int start, int end, boolean around) {
         for (int i = 0; i < texts.size(); i++) {
             List<String> tokens = texts.get(i);
-            for (List<String> cue : name.cues()) {
-                if (holds(tokens, cue, i == text ? start : -1, i == text ? end : -1)) {
+            for (List<String> cue : cues) {
+                if (holds(tokens, cue, i == text ? start : -1, i == text ? end : -1, around)) {
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    private boolean hasCue(Name name, List<List<String>> texts, int text, int start, int end) {
+        if (anyStands(name.cues(), texts, text, start, end, false)) {
+            return true;
         }
         // "official Belle shirt": the words that claim an owner count next to the name only, they are common in a long description
         List<String> tokens = texts.get(text);
@@ -204,10 +276,12 @@ public final class FamousNames {
         return Step5bExtension.hasExplicitOwnerCue(near, start - from, end - from);
     }
 
-    /** Whether the phrase stands in the tokens, word for word, outside {@code start..end}. */
-    private static boolean holds(List<String> tokens, List<String> phrase, int start, int end) {
+    /** Whether the phrase stands in the tokens, word for word, outside {@code start..end}, or {@code around} it. */
+    private static boolean holds(List<String> tokens, List<String> phrase, int start, int end, boolean around) {
         for (int i = 0; i + phrase.size() <= tokens.size(); i++) {
-            if ((i + phrase.size() <= start || i >= end) && tokens.subList(i, i + phrase.size()).equals(phrase)) {
+            boolean outside = i + phrase.size() <= start || i >= end;
+            boolean longer = around && i <= start && i + phrase.size() >= end && phrase.size() > end - start;
+            if ((outside || longer) && tokens.subList(i, i + phrase.size()).equals(phrase)) {
                 return true;
             }
         }

@@ -1,13 +1,4 @@
-{"id":"TM-0033","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Barca","expected":"Cần sửa ngay","actual":"Ổn"}
 {"id":"TM-0084","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Beatles Yellow Submarine","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0109","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Ice Cold Coke","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0194","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Swoosh Life","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0200","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Dub Nation","expected":"Cần sửa ngay","actual":"Ổn"}
+{"id":"TM-0109","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Ice Cold Coke","expected":"Cần sửa ngay","actual":"Nên xem"}
+{"id":"TM-0194","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Swoosh Life","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0208","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Peter Parker","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0240","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Big Mac","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0250","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Taste the Feeling","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0318","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"sports_college","mark_text":"Man United","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0331","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Gotta Catch Em All","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0360","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Just Do It","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"TM-0384","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Iron Throne","expected":"Cần sửa ngay","actual":"Ổn"}
-{"id":"PM-0178","dataset":"amazon-us-pod-300-precision.v4.jsonl","case_type":"character_or_franchise","mark_text":"Gotta Catch Em All","expected":"Cần sửa ngay","actual":"Ổn"}
