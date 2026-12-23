@@ -68,9 +68,12 @@ public class TakenDownDesigns {
     public record Report(Reason reason, LocalDate takenDownOn, Marketplace marketplace, String note) {
     }
 
-    /** One row of the history of a listing or a check; {@code undoneAt} is null while it counts. {@code pictures} is how many are compared with. */
-    public record Entry(UUID id, Reason reason, LocalDate takenDownOn, Marketplace marketplace, String note, int pictures, UUID recordedBy, Instant recordedAt,
-                        UUID undoneBy, Instant undoneAt) {
+    /**
+     * One row of the history of a listing or a check; {@code undoneAt} is null while it counts. {@code pictures} is how many are compared with. {@code recordedBy}
+     * and {@code undoneBy} are the e-mails of these accounts, null when they are gone: the caller shows them only to a person who may see them.
+     */
+    public record Entry(UUID id, Reason reason, LocalDate takenDownOn, Marketplace marketplace, String note, int pictures, String recordedBy, Instant recordedAt,
+                        String undoneBy, Instant undoneAt) {
     }
 
     /** What saying it came to; everything but DONE wrote nothing. */
@@ -200,13 +203,14 @@ public class TakenDownDesigns {
 
     /** What was said of a listing or a check, newest first, with what was taken back. One statement. */
     public List<Entry> history(Subject subject) {
-        return jdbc.query("SELECT t.id, t.reason, t.taken_down_on, t.marketplace, t.note, t.recorded_by, t.recorded_at, u.recorded_by AS undone_by, "
+        return jdbc.query("SELECT t.id, t.reason, t.taken_down_on, t.marketplace, t.note, r.email AS recorded_by, t.recorded_at, b.email AS undone_by, "
                         + "u.recorded_at AS undone_at, (SELECT count(*) FROM workspace_takedown_picture p WHERE p.client_id = t.client_id AND p.takedown_id = t.id) AS pictures "
                         + "FROM workspace_takedown t LEFT JOIN workspace_takedown u ON u.undoes = t.id AND u.client_id = t.client_id "
+                        + "LEFT JOIN account r ON r.id = t.recorded_by AND r.client_id = t.client_id LEFT JOIN account b ON b.id = u.recorded_by AND b.client_id = t.client_id "
                         + "WHERE t.client_id = ? AND t." + subject.column() + " = ? AND t.undoes IS NULL ORDER BY t.recorded_at DESC, t.id",
                 (rs, n) -> new Entry(rs.getObject("id", UUID.class), Reason.valueOf(rs.getString("reason")), rs.getDate("taken_down_on").toLocalDate(),
-                        Marketplace.valueOf(rs.getString("marketplace")), rs.getString("note"), rs.getInt("pictures"), rs.getObject("recorded_by", UUID.class),
-                        rs.getTimestamp("recorded_at").toInstant(), rs.getObject("undone_by", UUID.class),
+                        Marketplace.valueOf(rs.getString("marketplace")), rs.getString("note"), rs.getInt("pictures"), rs.getString("recorded_by"),
+                        rs.getTimestamp("recorded_at").toInstant(), rs.getString("undone_by"),
                         rs.getTimestamp("undone_at") == null ? null : rs.getTimestamp("undone_at").toInstant()), subject.clientId(), subject.id());
     }
 

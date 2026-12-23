@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadFindin
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadLine;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.FoundListing;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen;
@@ -114,13 +115,13 @@ public class ListingImagesScreen {
     /** The pictures of the listing; empty for a listing the person may not see. */
     public Optional<Images> read(Viewer viewer, UUID id) {
         ListingAssets service = service();
-        Optional<Found> found = pages.find(viewer, id);
+        Optional<FoundListing> found = pages.findListing(viewer, id);
         if (found.isEmpty()) {
             return Optional.empty();
         }
         Actor actor = found.get().actor();
         Listing listing = found.get().listing();
-        List<Asset> kept = service.list(actor, listing.id());
+        List<Asset> kept = service.list(actor, listing);
         int max = properties.getObject().maxPerListing();
         boolean edit = canEdit(actor, listing);
         // the disclosure is a rule of Amazon US: other marketplaces are neither asked nor judged
