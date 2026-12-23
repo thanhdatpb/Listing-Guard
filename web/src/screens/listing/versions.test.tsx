@@ -15,9 +15,10 @@ function Where() {
   return <output data-testid="where">{location.pathname + location.search + '|' + ((location.state as { notice?: string } | null)?.notice ?? '')}</output>;
 }
 
-function show(element: ReactElement, path: string, answer: (path: string, init?: RequestInit) => Response) {
-  // the head above the pictures also reads the listing itself, for the tabs the person may open
-  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/listings/l') ? json({ can: {} }) : answer(String(input), init));
+function show(element: ReactElement, path: string, answer: (path: string, init?: RequestInit) => Response | Promise<Response>) {
+  // the head above the pictures also reads the listing itself, for the tabs the person may open and the rows of its set
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/listings/l')
+    ? json({ id: 'l', can: {}, rules: [], rows: [{ id: 'l', sku: 'ETSY-1', parent: true, name: '' }] }) : answer(String(input), init));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
@@ -131,6 +132,10 @@ it('says there are no saves yet for a set that was never saved', async () => {
 
 // ---------------------------------------------------------------- images
 
+/** The page of a set as the pictures tab reads it: a parent and two children, one of them named by its SKU alone. */
+const family = { id: 'p', sku: 'MUG-P', title: 'Plain mug', header: null, can: { images: true, preview: true }, rules: [],
+  rows: [{ id: 'p', sku: 'MUG-P', parent: true, name: '' }, { id: 'c1', sku: 'MUG-P-01', parent: false, name: 'Red / S' }, { id: 'c2', sku: 'MUG-P-02', parent: false, name: '' }] };
+
 const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1,
   text: { status: 'EMPTY', statusLabel: 'No text', canReread: false, lines: [] as object[], checked: true, findings: [] as object[] } });
 const images = (extra: object = {}) => ({ id: 'l', sku: 'ETSY-1', canEdit: true, canAdd: true, max: 2, maxMegabytes: 10, maxMegapixels: 25, items: [image('a1', 'DESIGN')], ...extra });
@@ -142,6 +147,45 @@ it('lists the pictures of a listing and shows each one from the server', async (
   const shown = screen.getByRole('img', { name: 'app.images.alt' });
   expect(shown.getAttribute('src')).toBe('/app-api/listings/l/images/a1/file');
   expect(screen.getByText('Design')).toBeDefined();
+});
+
+it('stands at the pictures the whole set shares, and at those of the child a person chooses', async () => {
+  const of = (id: string) => images({ id, sku: id, max: 20, items: id === 'p' ? [image('a1', 'MOCKUP')] : [image('b1', 'DESIGN')] });
+  const { fetcher, container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/p/images', (path, init) => init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'Done.' })
+    : json(path.endsWith('/listings/p') ? family : of(path.split('/')[3])));
+  const chooser = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'app.images.row' });
+  expect([...chooser.options].map(option => option.text)).toEqual(['app.images.row.shared', 'Red / S · MUG-P-01', 'MUG-P-02']);
+  expect(chooser.value).toBe('p');
+  expect(screen.getByRole('img', { name: 'app.images.alt' }).getAttribute('src')).toBe('/app-api/listings/p/images/a1/file');
+  expect(screen.queryByText('app.images.row.borrows')).toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+
+  chooser.focus();
+  fireEvent.change(chooser, { target: { value: 'c1' } });
+  await waitFor(() => expect(screen.getByRole('img', { name: 'app.images.alt' }).getAttribute('src')).toBe('/app-api/listings/c1/images/b1/file'));
+  expect(screen.getByTestId('where').textContent).toBe('/listings/p/images?row=c1|');
+  // it is the same chooser, so the keyboard stays on it, and the row goes along to the other tabs
+  expect(document.activeElement).toBe(chooser);
+  expect(screen.getByRole('link', { name: 'app.listing.tab.content' }).getAttribute('href')).toBe('/listings/p?row=c1');
+  expect(screen.getByRole('link', { name: 'app.preview.tab' }).getAttribute('href')).toBe('/listings/p/preview?row=c1');
+  // a design is no mockup: the preview draws this child with the pictures of the set
+  expect(screen.getByText('app.images.row.borrows')).toBeDefined();
+  // what is done is done to the child
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.delete.aria' }));
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.delete.confirm' }));
+  expect(await screen.findByText('Done.')).toBeDefined();
+  expect(String(posted(fetcher, '/delete')?.[0])).toBe('/app-api/listings/c1/images/b1/delete');
+});
+
+it('moves the address of a child to its set with the child chosen, and shows nothing of a row that is not in the set', async () => {
+  const answer = (path: string) => json(path.endsWith('/listings/p') || path.endsWith('/listings/c1') ? family : images({ id: path.split('/')[3] }));
+  show(<ImagesScreen t={t} csrf="token" />, '/listings/c1/images', answer);
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/listings/p/images?row=c1|'));
+  expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'app.images.row' })).value).toBe('c1');
+  cleanup();
+  const { fetcher } = show(<ImagesScreen t={t} csrf="token" />, '/listings/p/images?row=other', answer);
+  expect(await screen.findByText('app.listing.missing')).toBeDefined();
+  expect(fetcher.mock.calls.some(call => String(call[0]).includes('/listings/other'))).toBe(false);
 });
 
 it('sends the chosen file to the server and reads the list again', async () => {
@@ -162,6 +206,34 @@ it('sends the chosen file to the server and reads the list again', async () => {
   expect((body.get('file') as File).size).toBe(4);
   expect(new Headers((call?.[1] as RequestInit).headers).get('X-XSRF-TOKEN')).toBe('token');
   await waitFor(() => expect(screen.getAllByRole('img', { name: 'app.images.alt' })).toHaveLength(2));
+});
+
+it('says which row an answer is about when it comes after another row was chosen, and leaves the file of that one alone', async () => {
+  let end: (response: Response) => void = () => undefined;
+  const { fetcher, container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/p/images?row=c1', (path, init) => init?.method === 'POST'
+    ? new Promise<Response>(resolve => { end = resolve; }) : json(path.endsWith('/listings/p') ? family : images({ id: path.split('/')[3], items: [] })));
+  const chooser = await screen.findByRole('combobox', { name: 'app.images.row' });
+  const input = () => container.querySelector('input[type="file"]') as HTMLInputElement;
+  const pick = (name: string) => fireEvent.change(input(), { target: { files: [new File(['x'], name, { type: 'image/png' })] } });
+  await waitFor(() => expect(input()).not.toBeNull());
+  pick('first.png');
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
+  await waitFor(() => expect(posted(fetcher, '/listings/c1/images')).toBeDefined());
+  fireEvent.change(chooser, { target: { value: 'c2' } });
+  await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/listings/c2/images'))).toBe(true));
+  pick('second.png');
+  const reads = () => fetcher.mock.calls.filter(call => String(call[0]).endsWith('/listings/c1/images') && !call[1]?.method).length;
+  const before = reads();
+  end(json({ outcome: 'DONE', notice: 'Added.' }));
+  expect(await screen.findByText('MUG-P-01: Added.')).toBeDefined();
+  // the pictures of the first row are read again when it is chosen, and the file for the second is still there to send
+  fireEvent.click(screen.getByRole('button', { name: 'app.images.upload.submit' }));
+  await waitFor(() => expect(posted(fetcher, '/listings/c2/images')).toBeDefined());
+  expect(((posted(fetcher, '/listings/c2/images')?.[1] as RequestInit).body as FormData).get('file')).toHaveProperty('name', 'second.png');
+  end(json({ outcome: 'DONE', notice: 'Added.' }));
+  expect(await screen.findByText('Added.')).toBeDefined();
+  fireEvent.change(chooser, { target: { value: 'c1' } });
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
 });
 
 it('asks for a file before it sends anything, and says what the server refused', async () => {

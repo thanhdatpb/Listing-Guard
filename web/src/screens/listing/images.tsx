@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingImageAnswer, ListingImages, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
@@ -12,7 +12,7 @@ import { button, field, fill, get, post } from '../shared';
 import '../files.css';
 import './listing.css';
 import type { ListingPage } from '../../api/client';
-import { EditorHead } from './head';
+import { EditorHead, RowChooser } from './head';
 
 type Envelope<T> = { data: T };
 
@@ -40,101 +40,123 @@ function PictureText({ t, text, number, busy, again }: {
 
 /**
  * "Ảnh" of a listing: the mockups and designs kept with it, adding one and removing one. The picture is read by the server, which judges it by what it
- * contains and not by its name; the limits it says are the ones it applies. Nothing is kept in the browser.
+ * contains and not by its name; the limits it says are the ones it applies. Nothing is kept in the browser. The pictures of a set are those of one of its rows: the
+ * parent, whose pictures the whole set shares, or a child, which the address names.
  */
 export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }) {
   const { id = '' } = useParams();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const client = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null);
   const [removing, setRemoving] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const base = '/listings/' + encodeURIComponent(id) + '/images';
-  const view = useQuery({
-    queryKey: ['listing', 'images', id],
-    queryFn: ({ signal }) => get<ListingImages>(base, signal),
-    refetchOnWindowFocus: false,
-    retry: false,
-    // while a picture is still to be read or checked, ask again for about two minutes
-    refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000 : false,
-  });
-  // the head of the editor and what the checks found: the same answer the content tab reads
+  const row = params.get('row') ?? id;
+  // the head of the editor, the rows of the set and what the checks found: the same answer the content tab reads
   const listing = useQuery({
     queryKey: ['listing', id],
     queryFn: ({ signal }) => get<ListingPage>('/listings/' + encodeURIComponent(id), signal),
     refetchOnWindowFocus: false,
     retry: false,
   });
+  const set = listing.data;
+  // the address of a child becomes the one of its set with that child chosen, as on the content tab
+  useEffect(() => {
+    if (set && set.id !== id) navigate({ pathname: '/listings/' + set.id + '/images', search: '?' + new URLSearchParams({ row }) }, { replace: true });
+  }, [set, id, row, navigate]);
+  // a row that is not one of the set has no pictures here
+  const known = row === id || set?.rows.some(line => line.id === row);
+  const view = useQuery({
+    queryKey: ['listing', 'images', row],
+    queryFn: ({ signal }) => get<ListingImages>('/listings/' + encodeURIComponent(row) + '/images', signal),
+    enabled: known === true,
+    // the chooser stays where it is while the pictures of another row are read
+    placeholderData: previous => previous,
+    refetchOnWindowFocus: false,
+    retry: false,
+    // while a picture is still to be read or checked, ask again for about two minutes
+    refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000 : false,
+  });
+  // what is done is done to the listing whose pictures are on the screen
+  const at = '/listings/' + encodeURIComponent(view.data?.id ?? row);
+  const base = at + '/images';
   const chooser = useRef<HTMLInputElement>(null);
   const choose = () => chooser.current?.click();
-  const answered = async (answer: ListingImageAnswer) => {
-    setSaid({ text: answer.notice, error: answer.outcome !== 'DONE' });
-    if (answer.outcome === 'DONE') await client.invalidateQueries({ queryKey: ['listing', 'images', id] });
+  // an answer that comes after another row was chosen names the row it is about, and leaves the form of the chosen one alone
+  const onMutate = () => row;
+  const tell = (text: string, error: boolean, of = row) =>
+    setSaid({ text: of === row ? text : (set?.rows.find(line => line.id === of)?.sku ?? '') + ': ' + text, error });
+  const failed = (_: Error, __: unknown, of?: string) => tell(t('app.images.failed'), true, of);
+  const answered = async (answer: ListingImageAnswer, _: unknown, of: string) => {
+    tell(answer.notice, answer.outcome !== 'DONE', of);
+    if (answer.outcome === 'DONE') await client.invalidateQueries({ queryKey: ['listing', 'images', of] });
   };
   const declare = useMutation({
     mutationFn: (change: { asset: string; value: boolean | null }) =>
       post<ListingImageAnswer>(base + '/' + encodeURIComponent(change.asset) + '/ai-person', { containsAiPerson: change.value }, csrf),
-    onSuccess: answered,
-    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+    onMutate, onSuccess: answered, onError: failed,
   });
   const upload = useMutation({
     mutationFn: (data: FormData) => request<Envelope<ListingImageAnswer>>(base, { method: 'POST', body: data }, csrf).then(body => body.data),
-    onSuccess: async answer => {
-      await answered(answer);
-      if (answer.outcome === 'DONE') {
+    onMutate,
+    onSuccess: async (answer, data, of) => {
+      if (answer.outcome === 'DONE' && of === row) {
         form.current?.reset();
         setFile(null);
       }
+      await answered(answer, data, of);
     },
-    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+    onError: failed,
   });
   const remove = useMutation({
     mutationFn: (asset: string) => post<ListingImageAnswer>(base + '/' + encodeURIComponent(asset) + '/delete', {}, csrf),
-    onSuccess: async answer => {
-      setRemoving('');
-      await answered(answer);
+    onMutate,
+    onSuccess: async (answer, asset, of) => {
+      if (of === row) setRemoving('');
+      await answered(answer, asset, of);
     },
-    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+    onError: failed,
   });
 
   const reread = useMutation({
     mutationFn: (asset: string) => post<ListingImageAnswer>(base + '/' + encodeURIComponent(asset) + '/read', {}, csrf),
-    onSuccess: async answer => {
-      await answered(answer);
+    onMutate,
+    onSuccess: async (answer, asset, of) => {
+      await answered(answer, asset, of);
       // the check of the listing reads the new text too
       await client.invalidateQueries({ queryKey: ['listing', id] });
     },
-    onError: error => setSaid({
-      text: t(error instanceof ApiError && error.status === 503 ? 'app.images.text.busy'
-        : error instanceof ApiError && error.status === 429 ? 'app.images.text.limited' : 'app.images.failed'),
-      error: true,
-    }),
+    onError: (error, _, of) => tell(t(error instanceof ApiError && error.status === 503 ? 'app.images.text.busy'
+      : error instanceof ApiError && error.status === 429 ? 'app.images.text.limited' : 'app.images.failed'), true, of),
   });
 
   const objects = useMutation({
     mutationFn: (change: { path: string; body: object }) => post<ListingImageAnswer>(base + change.path, change.body, csrf),
-    onSuccess: answered,
-    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+    onMutate, onSuccess: answered, onError: failed,
   });
 
   const takedowns = useMutation({
-    mutationFn: (change: { path: string; body: object }) => post<ListingImageAnswer>('/listings/' + encodeURIComponent(id) + '/takedowns' + change.path, change.body, csrf),
-    onSuccess: async answer => {
-      await answered(answer);
+    mutationFn: (change: { path: string; body: object }) => post<ListingImageAnswer>(at + '/takedowns' + change.path, change.body, csrf),
+    onMutate,
+    onSuccess: async (answer, change, of) => {
+      await answered(answer, change, of);
       // its own pictures are like those that were taken down: the listing is checked again
       await client.invalidateQueries({ queryKey: ['listing', id] });
     },
-    onError: () => setSaid({ text: t('app.images.failed'), error: true }),
+    onError: failed,
   });
 
   const back = <Link to={'/listings/' + id}>{t('app.images.back')}</Link>;
-  if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
+  // without the rows of the set nobody can say whether the row is one of them
+  const error = view.error ?? (known ? null : listing.error);
+  if ((set && !known) || (error instanceof ApiError && (error.status === 403 || error.status === 404))) {
     return <div className="files"><h1>{t('app.images.title')}</h1><section className="state"><p>{t('app.listing.missing')}</p>
       <Link className="primary" data-primary="true" to="/listings">{t('app.listing.back')}</Link></section></div>;
   }
-  if (view.error && !view.data) {
+  if (error && !view.data) {
     return <div className="files">{back}<ErrorState title={t('app.web.failed')} detail={t('app.web.failed.detail')} requestLabel={t('app.ui.demo.request')}
-      retry={{ label: t('app.web.retry'), run: () => { void view.refetch(); } }} /></div>;
+      retry={{ label: t('app.web.retry'), run: () => { void (known ? view : listing).refetch(); } }} /></div>;
   }
   const page = view.data;
   if (!page) return <div className="files">{back}<Skeleton label={t('app.web.loading')} /></div>;
@@ -152,15 +174,25 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     upload.mutate(data);
   };
 
-  const rules = listing.data?.rules ?? [];
+  const rules = set?.rules ?? [];
   const answer = (value: boolean | null) => value === null ? '' : String(value);
   const choices = <><option value="">{t('app.images.ai.unknown')}</option><option value="true">{t('app.images.ai.yes')}</option>
     <option value="false">{t('app.images.ai.no')}</option></>;
-  const source = (asset: string) => '/app-api/listings/' + encodeURIComponent(id) + '/images/' + asset + '/file';
+  const source = (asset: string) => '/app-api' + base + '/' + asset + '/file';
+  const rows = set?.rows ?? [];
+  const child = rows.some(line => line.id === page.id && !line.parent);
   return <div className="files listing editor" aria-busy={view.isFetching}>
-    <EditorHead t={t} id={id} page={listing.data} tab="images" images={page.items.length + '/' + page.max} heading={fill(t('app.images.heading'), page.sku)} />
+    <EditorHead t={t} id={id} page={set} tab="images" images={page.items.length + '/' + page.max} heading={fill(t('app.images.heading'), page.sku)} />
     <div className={rules.length > 0 ? 'editor-cols' : undefined}>
     <div className="editor-main">
+    {rows.length > 1 && <RowChooser label={t('app.images.row')} rows={rows} value={row} parent={t('app.images.row.shared')} choose={line => {
+      setSaid(null);
+      setRemoving('');
+      setFile(null);
+      form.current?.reset();
+      setParams({ row: line }, { replace: true });
+    }} />}
+    {child && set?.can.preview && !page.items.some(item => item.kind === 'MOCKUP') && <p className="files-note">{t('app.images.row.borrows')}</p>}
     <div className="page-head">
       <p className="files-note">{fill(t('app.images.sub'), page.maxMegabytes, page.maxMegapixels, page.max)}</p>
       {page.canAdd && <button type="button" className={button} onClick={choose}>{t('app.images.upload.open')}</button>}
