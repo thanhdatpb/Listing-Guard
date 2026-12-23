@@ -80,6 +80,33 @@ it('shows the problem of an account that cannot be used and no form', async () =
   expect(screen.queryByRole('button', { name: 'app.new.create' })).toBeNull();
 });
 
+it('makes the listing of a design: only the accounts of its project, and its id goes with what is typed', async () => {
+  const design = { id: 'c1', name: 'Spring mug' };
+  // two accounts to choose from: the design stays in the address
+  const two = show(<CreateScreen t={t} csrf="token" />, '/listings/new?design=c1', () => json(form({ account: null, marketplace: null, fields: [], extra: [], design,
+    accounts: [{ code: 'a1', label: 'Alpha Shop' }, { code: 'a2', label: 'Alpha Two' }] })));
+  expect((await screen.findByRole('link', { name: 'Alpha Two' })).getAttribute('href')).toBe('/listings/new?account=a2&design=c1');
+  expect(String(two.fetcher.mock.calls[0][0])).toBe('/app-api/listings/new?design=c1');
+  expect(screen.getByText('app.new.design')).toBeDefined();
+  cleanup();
+  // the only one was chosen by the server, so the address has none
+  const { fetcher } = show(<CreateScreen t={t} csrf="token" />, '/listings/new?design=c1', (_, init) => init?.method === 'POST'
+    ? json({ outcome: 'DONE', notice: 'With the design.', open: 'l9', account: 'a1', count: 1 }) : json(form({ design })));
+  fireEvent.change(await screen.findByLabelText(/SKU/), { target: { value: 'NEW-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.new.create' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/listings/l9|With the design.'));
+  expect(posted(fetcher, '/listings/new')).toEqual({ account: 'a1', values: { sku: 'NEW-1' }, design: 'c1' });
+});
+
+it('says why no listing can be made of a design and leads back to it', async () => {
+  const { container } = show(<CreateScreen t={t} csrf="token" />, '/listings/new?design=c1', () => json(form({ account: null, marketplace: null, fields: [], extra: [],
+    problem: 'Hãy gửi trả cho designer.', design: { id: 'c1', name: 'Spring mug' } })));
+  expect((await screen.findByRole('alert')).textContent).toBe('Hãy gửi trả cho designer.');
+  expect(screen.getByRole('link', { name: 'Spring mug' }).getAttribute('href')).toBe('/design-check/c1');
+  expect(screen.queryByText('app.new.none')).toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
 // ---------------------------------------------------------------- clone
 
 const item = (id: string, sku: string, newSku: string, problems: string[] = []) => ({ id, sku, newSku, title: 'A mug', role: 'Parent', problems, parent: null });

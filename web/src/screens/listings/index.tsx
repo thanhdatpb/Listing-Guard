@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
@@ -17,6 +17,10 @@ import { ActionButton } from '../../ui/action';
 import { levelPill } from '../../ui/level';
 import { Peek, TitleEdit } from './peek';
 import './listings.css';
+
+// the designs given to a seller (ADR-124): loaded only for whoever can get any
+// without it the listings are still all there, so a part that cannot be loaded draws nothing
+const DesignsGivenLine = lazy(() => import('../design-check/given').catch(() => ({ default: () => null })));
 
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
 const emptyKeys: Record<string, string> = {
@@ -55,7 +59,7 @@ function Issue({ row, t }: { row: ListingIndex['rows'][number]; t: Translate }) 
   </span>;
 }
 
-export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
+export default function Listings({ t, csrf, designs }: { t: Translate; csrf: string; designs?: boolean }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -290,6 +294,7 @@ export default function Listings({ t, csrf }: { t: Translate; csrf: string }) {
     {removing && <ConfirmDialog danger title={removing.title} detail={removing.detail} confirm={t('app.listings.remove.run')}
       cancel={t('app.listings.cancel')} onCancel={() => setRemoving(null)}
       onConfirm={() => { remove.mutate({ ids: removing.ids, skus: removing.skus }); setRemoving(null); }} />}
+    {designs && <Suspense fallback={null}><DesignsGivenLine t={t} csrf={csrf} /></Suspense>}
     {data.strip && <AlertStrip title={more.length ? lead + '.' : lead} detail={more.join('. ')} action={{ label: data.strip.action.label, run: go(data.strip.action.href) }} />}
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     {notice && notice.lines.length > 0 && <div><p>{fill(t('app.listings.problems'), notice.lines.length)}</p>

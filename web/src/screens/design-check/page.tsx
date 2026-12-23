@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
-import { ApiError } from '../../api/client';
-import type { DesignCheckAnswer, DesignCheckCandidates, DesignCheckPage, Translate } from '../../api/client';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { DesignCheckAnswer, DesignCheckPage, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
 import { MarkedPicture, MarkNumber } from '../../ui/MarkedPicture';
 import { ObjectQuestions, SeenObject } from '../../ui/PictureObjects';
@@ -11,6 +9,9 @@ import { Skeleton } from '../../ui/Skeleton';
 import { TakedownsBlock } from '../../ui/Takedowns';
 import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
 import { fill, get, post } from '../shared';
+import { Attach, outdated } from './attach';
+import type { Said } from './attach';
+import { ConfirmText, Give, GiveBack, History, Place, Reason, Revise, Versions } from './handoff';
 import { Caveat } from './index';
 import { chosen, keeping, neighbours, useDesignChecks } from './list';
 import '../files.css';
@@ -18,7 +19,10 @@ import '../listing/listing.css';
 import './design-check.css';
 
 type Task = DesignCheckPage['tasks'][number];
-type Reason = Task['reasons'][number];
+type Line = Task['reasons'][number];
+
+/** The longest text a person types about a picture: the server says it in the list, which stands beside the page. */
+const TEXT_MAX = 2000;
 
 /** The element of the thing to do that has this number: the number on the picture leads to it. */
 const target = (number: number) => 'design-task-' + number;
@@ -27,15 +31,25 @@ const target = (number: number) => 'design-task-' + number;
  * The result of one design check (ADR-111, ADR-123): the picture with numbered marks on the left, and on the right what is to fix, to answer and to look at with the
  * same numbers. What has no problem is folded in one line. The server counts, orders and words all of it, and says why the result cannot be "Ổn" when the picture
  * was not read in full. A lead or an owner may attach the design to a listing of its project; the listing is still audited on its own.
+ *
+ * <p>Between a designer and a seller (ADR-124) the page also has the versions of the design, the reasons why something to look at stays, and giving it on: what is
+ * still to do before, whom it can go to, and for the seller who has it a new listing, a listing that is there already, or the way back with a note.
  */
 export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: string }) {
   const { id = '' } = useParams();
   const client = useQueryClient();
-  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null);
+  const navigate = useNavigate();
+  const arrived = (useLocation().state as { notice?: string } | null)?.notice;
+  const [said, setSaid] = useState<Said>(arrived ? { text: arrived, error: false } : null);
   const base = '/design-checks/' + encodeURIComponent(id);
   const uspto = useUsptoPolling();
   const level = chosen(useSearchParams()[0]);
   const list = useDesignChecks(false);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
   const view = useQuery({
     queryKey: ['design-check', id],
     queryFn: ({ signal }) => get<DesignCheckPage>(base, signal),
@@ -46,19 +60,32 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
       : uspto(query.queryHash, query.state.data?.tasks.some(task => task.reasons.some(reason => reason.uspto?.pending))),
   });
   const again = () => client.invalidateQueries({ queryKey: ['design-check', id] });
-  const answered = async (answer: DesignCheckAnswer) => {
-    setSaid({ text: answer.notice, error: answer.outcome !== 'DONE' });
-    if (answer.outcome === 'DONE') {
-      await again();
-      await client.invalidateQueries({ queryKey: ['design-checks'] });
-    }
+  // the lists of the designs, and the number of those that wait for the person in the menu
+  const lists = async () => {
+    await client.invalidateQueries({ queryKey: ['design-checks'] });
+    void client.invalidateQueries({ queryKey: ['nav'] });
   };
   const act = useMutation({
     mutationFn: (change: { path: string; body?: object }) => post<DesignCheckAnswer>(base + change.path, change.body ?? {}, csrf),
     onMutate: () => setSaid(null),
-    onSuccess: answered,
-    onError: () => setSaid({ text: t('app.designcheck.failed'), error: true }),
+    onSuccess: async (answer, change) => {
+      if (answer.outcome === 'DONE' && change.path === '/return') {
+        // the design went back to the designer, so there is no page of it any more for the seller
+        if (here.current) await navigate('/design-check', { state: { notice: answer.notice } });
+        await lists();
+        return;
+      }
+      setSaid({ text: answer.notice, error: answer.outcome !== 'DONE' });
+      // also when it was refused: somebody else may have done something with the design, and then the page must not offer what cannot be done
+      await again();
+      if (answer.outcome === 'DONE') await lists();
+    },
+    onError: async error => {
+      setSaid({ text: t('app.designcheck.failed'), error: true });
+      if (outdated(error)) await again();
+    },
   });
+  const run = (path: string, body?: object) => act.mutate({ path, body });
 
   // the way back, to the one before and to the one after keep to what the person chose in the list
   const { previous, next } = neighbours(list.data?.items ?? [], id, level);
@@ -66,7 +93,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
   const back = <nav className="design-check-steps" aria-label={t('app.designcheck.steps')}>
     <Link to={keeping('/design-check', level)}>{t('app.designcheck.back')}</Link>{step(previous, t('app.designcheck.previous'))}{step(next, t('app.designcheck.next'))}
   </nav>;
-  if (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404)) {
+  if (outdated(view.error)) {
     return <div className="files design-check">{back}<h1>{t('app.designcheck.title')}</h1>
       <section className="state"><p>{t('app.designcheck.missing')}</p></section></div>;
   }
@@ -82,15 +109,23 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
   const seen = page.objects;
   const answer = (code: string, answers: Record<string, boolean>) => act.mutate({ path: '/objects/' + encodeURIComponent(code), body: { answers } });
   const object = (code: string | null | undefined) => seen?.objects.find(one => one.code === code);
-  const reason = (line: Reason) => <ReasonLine key={line.source + line.message} t={t} csrf={csrf} reason={line} path={base + '/uspto-check'} changed={() => { void again(); }} />;
-  const button = (path: string, word: string) => <button type="button" className="btn btn-small" disabled={act.isPending} onClick={() => act.mutate({ path })}>{word}</button>;
+  const reason = (line: Line) => <ReasonLine key={line.source + line.message} t={t} csrf={csrf} reason={line} path={base + '/uspto-check'} changed={() => { void again(); }} />;
+  const button = (path: string, word: string) => <button type="button" className="btn btn-small" disabled={act.isPending} onClick={() => run(path)}>{word}</button>;
+  const { handoff } = page;
+  const to = (version: string) => keeping('/design-check/' + encodeURIComponent(version), level);
+  const kept = (keep: NonNullable<Task['keep']>, about: string) => <Reason key={keep.subject} t={t} keep={keep} about={about} may={handoff.canKeep} busy={act.isPending}
+    max={handoff.noteMax} act={run} />;
+  const textMax = list.data?.textMax ?? TEXT_MAX;
 
   return <div className="files design-check" aria-busy={view.isFetching}>
     {back}
     <div className="page-head"><div>
-      <div className="editor-title"><h1>{page.name}</h1> <span className="listing-chip design-check-level" data-risk={page.level}>{page.levelLabel}</span></div>
+      <div className="editor-title"><h1>{page.name}{handoff.versions.length > 1 && <> · {handoff.label}</>}</h1>{' '}
+        <span className="listing-chip design-check-level" data-risk={page.level}>{page.levelLabel}</span></div>
       <p className="files-note">{page.project} · {fill(t('app.designcheck.facts'), page.width, page.height, page.kilobytes, marketplace)}</p>
     </div></div>
+    <Versions t={t} handoff={handoff} id={page.id} to={to} />
+    <Place t={t} handoff={handoff} id={page.id} busy={act.isPending} act={run} to={to} />
     <Caveat t={t} objects={seen != null} />
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}
 
@@ -113,8 +148,14 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
               <ul className="design-reasons">{task.reasons.map(reason)}</ul>
               {asked && <ObjectQuestions key={asked.answeredAt} t={t} object={asked} busy={act.isPending} answer={answers => answer(asked.code, answers)} />}
               {task.kind === 'LIKE' && page.takenDown?.href && <p><Link to={page.takenDown.href}>{t('app.takedown.open')}</Link></p>}
+              {task.keep && kept(task.keep, task.title)}
             </li>;
           })}</ol>}
+          {(handoff.canKeep ? handoff.parts : handoff.parts.filter(part => part.reason)).length > 0 && <>
+            <h3>{t('app.designcheck.keep.parts')}</h3>
+            {handoff.canKeep && <p className="files-note">{t('app.designcheck.keep.parts.why')}</p>}
+            <ul className="design-tasks">{handoff.parts.map(part => <li key={part.subject} className="design-task"><p>{part.label}</p>{kept(part, part.label ?? '')}</li>)}</ul>
+          </>}
           <details className="design-check-clear">
             <summary>{page.clear.label}</summary>
             <h3>{t('app.designcheck.read.heading')}</h3>
@@ -142,17 +183,37 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
           </div>}
         </section>
 
-        {page.canAttach && <Attach t={t} base={base} csrf={csrf} said={setSaid} />}
+        {handoff.canConfirm && <ConfirmText key={(handoff.confirmed ?? '') + (page.typedText ?? '')} t={t} typed={page.typedText ?? ''} max={textMax} busy={act.isPending} act={run} />}
+        {handoff.canGive && <Give key={handoff.sellers.length} t={t} handoff={handoff} busy={act.isPending} act={run} />}
+        {!handoff.canGive && handoff.left && <p className="files-warn">{handoff.left}</p>}
+        {(page.canAttach || handoff.canCreate) && <section className="files-card" aria-labelledby="design-check-attach">
+          <h2 id="design-check-attach">{t(handoff.canCreate ? 'app.designcheck.do.use' : 'app.designcheck.attach.heading')}</h2>
+          {handoff.canCreate && <>
+            <div className="files-actions"><Link className="primary" data-primary="true" to={'/listings/new?' + new URLSearchParams({ design: page.id })}>
+              {t('app.designcheck.create')}</Link></div>
+            <h3>{t('app.designcheck.existing')}</h3>
+          </>}
+          {page.canAttach && <Attach t={t} id={page.id} csrf={csrf} said={setSaid} done={() => { void again().then(lists); }}
+            changed={() => { void again(); }} />}
+        </section>}
+        {handoff.canReturn && <GiveBack t={t} max={handoff.noteMax} busy={act.isPending} act={run} />}
+        {handoff.canRevise && <Revise t={t} id={page.id} csrf={csrf} open={handoff.state === 'RETURNED' || page.level === 'FIX'} typed={page.typedText ?? ''} max={textMax}
+          said={setSaid} changed={() => { void again(); }} sent={answer => {
+            void lists();
+            // a large picture may take so long that the person is on another page by now
+            if (here.current) void navigate(to(answer.id ?? ''), { state: { notice: answer.notice } });
+          }} />}
         {page.takedowns && (page.takedowns.canRecord || page.takedowns.entries.length > 0) && <TakedownsBlock t={t} takedowns={page.takedowns} busy={act.isPending}
           record={report => act.mutate({ path: '/takedowns', body: report })}
           undo={entry => act.mutate({ path: '/takedowns/' + encodeURIComponent(entry) + '/undo' })} />}
+        <History t={t} steps={handoff.steps} />
       </div>
     </div>
   </div>;
 }
 
 /** Why something is to do, by one source: what it says, who says it and how old that is, its page of the USPTO, and what to do instead. */
-function ReasonLine({ t, csrf, reason, path, changed }: { t: Translate; csrf: string; reason: Reason; path: string; changed: () => void }) {
+function ReasonLine({ t, csrf, reason, path, changed }: { t: Translate; csrf: string; reason: Line; path: string; changed: () => void }) {
   return <li>
     <p>{reason.message}</p>
     <p className="files-note">{[reason.source, reason.date].filter(Boolean).join(' · ')}
@@ -160,48 +221,4 @@ function ReasonLine({ t, csrf, reason, path, changed }: { t: Translate; csrf: st
     {reason.suggestion && <p>{t('app.objects.fix')}: {reason.suggestion}</p>}
     {reason.uspto && <UsptoStatus t={t} csrf={csrf} filing={reason.uspto} path={path} changed={changed} />}
   </li>;
-}
-
-/** A lead or an owner keeps the design on a listing of its project, found by its SKU. */
-function Attach({ t, base, csrf, said }: { t: Translate; base: string; csrf: string; said: (words: { text: string; error: boolean } | null) => void }) {
-  const [sku, setSku] = useState('');
-  const [found, setFound] = useState<DesignCheckCandidates | null>(null);
-  const [attached, setAttached] = useState('');
-  const onError = () => said({ text: t('app.designcheck.failed'), error: true });
-  const search = useMutation({
-    mutationFn: (value: string) => get<DesignCheckCandidates>(base + '/listings?' + new URLSearchParams({ sku: value }), new AbortController().signal),
-    onSuccess: setFound, onError,
-  });
-  const attach = useMutation({
-    mutationFn: (listingId: string) => post<DesignCheckAnswer>(base + '/attach', { listingId }, csrf),
-    onSuccess: answer => {
-      said({ text: answer.notice, error: answer.outcome !== 'DONE' });
-      if (answer.outcome === 'DONE' && answer.listingId) setAttached(answer.listingId);
-    },
-    onError,
-  });
-  const find = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    said(null);
-    setAttached('');
-    search.mutate(sku.trim());
-  };
-  return <section className="files-card" aria-labelledby="design-check-attach">
-    <h2 id="design-check-attach">{t('app.designcheck.attach.heading')}</h2>
-    <p className="files-note">{t('app.designcheck.attach.text')}</p>
-    <form className="files-actions" onSubmit={find} role="search">
-      <label className="files-field">{t('app.designcheck.attach.sku')}
-        <input type="text" name="sku" required value={sku} onChange={event => setSku(event.target.value)} autoComplete="off" />
-      </label>
-      <button type="submit" className="btn" disabled={search.isPending || !sku.trim()}>{t('app.designcheck.attach.find')}</button>
-    </form>
-    {found && (found.items.length === 0 ? <p className="files-note">{t('app.designcheck.attach.none')}</p>
-      : <ul className="design-check-candidates">{found.items.map(item => <li key={item.listingId}>
-        <span><strong>{item.sku}</strong> · {item.account} · {item.marketplace}</span>
-        {attached === item.listingId
-          ? <Link to={'/listings/' + encodeURIComponent(item.listingId)}>{t('app.designcheck.attach.open')}</Link>
-          : <button type="button" className="btn btn-small" disabled={attach.isPending} onClick={() => { said(null); attach.mutate(item.listingId); }}>
-            {t('app.designcheck.attach.submit')}</button>}
-      </li>)}</ul>)}
-  </section>;
 }
