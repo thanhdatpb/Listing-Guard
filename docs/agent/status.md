@@ -11,6 +11,7 @@ Paths in code formatting are repository-relative. This page includes historical 
 ## Preview of a listing (ADR-121, proposed)
 
 - `feature/listing-preview`: the tab "Xem trước" (`/app/listings/{id}/preview`) draws the saved listing as the product page of Amazon or Etsy with the two pages of the Product Preview Studio (`b1cec74`, ported to `web/src/preview/`), in a frame of its own (`/app/preview-frame`), and marks the stored findings on it. Read only, no migration. Off by default (`LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED`). Seen with synthetic listings only. Not built: the search results, comments, uploads, A+ content and videos.
+- `fix/preview-follow-up`: a child without a mockup is drawn with those of its parent (and with the issues of the parent's check), a set opens at its first child, the tab "Ảnh" chooses a row of the set, text typed on "Nội dung" survives a change of tab and leaving the listing asks first (`web/src/drafts.ts`, `web/src/leave.tsx`), five places of the two pages are put right, and `trademark-setup.sh` gets `preview on|off`. No migration and no new flag. The display code is no longer ported from the Studio.
 
 ## Several designs at once (ADR-120, proposed)
 

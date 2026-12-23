@@ -17,6 +17,9 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - Off by default (`LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED`, needs the page of a listing and the families): the tab "Xem trước" of a listing draws the saved listing as the product page of Amazon or Etsy, on a computer or a phone, with the places the last check found and the issues beside it. It is read only. What the listing does not have is said to be missing; no rating, coupon, colour or delivery date is made up. [ADR-121](../adr/ADR-121-listing-preview.md)
 - The two pages are the code of our Product Preview Studio at `b1cec74`, ported to `web/src/preview/`. They are drawn in a frame, `/app/preview-frame`, the only page that may be framed, and only by the application itself. Inter (SIL OFL 1.1) and Roboto Slab (Apache-2.0) are new in `/brand/fonts`.
 - The internal app API gains `GET /app-api/listings/{id}/preview` and `can.preview`. No migration, no write, and `/api/v1` is unchanged.
+- In the preview a set opens at its first variation. A variation without a mockup of its own is drawn with the mockups of its parent and says so. The Amazon button is "Customize now" only for a customized listing. The Etsy page shows every level of the category, the personalization text, and on a phone the price before the reviews.
+- Without a flag: the tab "Ảnh" of a set has a chooser for the pictures of one variation, and the chosen row is kept between the tabs. Text typed on "Nội dung" and not saved is kept when a person goes to another tab of the same listing, the tab says "Chưa lưu", and leaving the listing asks first. It is kept in memory only.
+- On a server: `scripts/vps/trademark-setup.sh preview on|off` turns the preview and the picture store on without the AI sidecar. `pictures off` leaves the picture store on while the preview is on.
 
 ## Several designs at once (ADR-120)
 
