@@ -38,7 +38,10 @@ public final class TakedownView {
     public record Match(String level, String levelLabel, String message, @Schema(nullable = true) String href) {
     }
 
-    /** What a lead says: {@code date} is yyyy-MM-dd; {@code pictures} are those of the listing that were taken down, left out for its designs. */
+    /**
+     * What a lead says: {@code date} is yyyy-MM-dd; {@code pictures} are those of the listing that were taken down, left out for its designs. A listing that keeps
+     * pictures but no design is refused without them.
+     */
     @Schema(name = "TakedownReport")
     public record Report(String reason, String date, @Schema(nullable = true) String marketplace, @Schema(nullable = true) String note,
                          @Schema(nullable = true) List<UUID> pictures) {

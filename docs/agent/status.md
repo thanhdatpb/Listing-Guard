@@ -15,6 +15,7 @@ Paths in code formatting are repository-relative. This page includes historical 
 ## Designs that were taken down (ADR-119, proposed)
 
 - `feature/taken-down-designs`: a lead records "Đã bị gỡ" on a listing or a design check (`workspace_takedown`, append-only, V113), each kept picture gets a hash of 64 bits (`PictureHash`), and the same picture of the client is "Cần sửa ngay" and blocks the export, one that looks like it is "Nên xem". Off by default (`LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED`). The distance 8 was chosen on 200 drawn designs; real designs are unknown. [Guide](../taken-down-designs.md).
+- `fix/takedown-pictures-and-server-switches`: a listing without a design is not taken down without a choice of pictures, each picture of the form says in how many other listings of the client it is used, and `trademark-setup.sh` gets `takedowns` and `logos` (ADR-116). No migration.
 
 ## Gallery of logos (ADR-118, proposed)
 

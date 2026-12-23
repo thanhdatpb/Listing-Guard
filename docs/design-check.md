@@ -48,7 +48,17 @@ who is only a designer has no project picker and no search; `/app` opens the des
    With it on, names of the scanner's own lists are found too, with or without a catalog ([ADR-115](adr/ADR-115-well-known-names.md)).
 3. A picture that is not read yet, whose reading failed or was cut is never "Ổn": the page says "Chưa đọc hết chữ trên ảnh".
    "Đọc lại" asks the reading job to try again. A check without a served trademark catalog is never "Ổn" either.
-4. Every page says "Chưa kiểm logo, sản phẩm và nhân vật trong hình. Hãy tự xem ảnh.": only text is checked.
+4. The text is always checked: what was typed, and what the AI sidecar read on the picture. The rest of the picture is checked only with the flags
+   below, each off by default, and every page says what is not checked:
+
+   | Flag that is on | Also checked | What the page says |
+   | --- | --- | --- |
+   | none of them | nothing else | "Chưa kiểm logo, sản phẩm và nhân vật trong hình. Hãy tự xem ảnh." |
+   | `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED` | a short list of [objects and characters](#objects-and-characters-drawn-in-the-picture) | "Chưa kiểm logo trong hình. Chỉ tìm một danh sách ngắn các đồ vật và nhân vật, và có thể bỏ sót. Hãy tự xem ảnh." |
+   | `LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED`, needs the flag above | the logos of the operator's [gallery](logo-gallery.md), no others | the line above, and with the objects one of "Đã so với {n} logo trong thư viện. Logo khác chưa được kiểm.", "Chưa kiểm logo: thư viện logo đang trống." and "Hình này chưa được so với thư viện logo." |
+   | `LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED` | designs of the company that were [taken down](taken-down-designs.md) | a line only when the design is the same as one of them or looks like it, or when it was not compared yet or could not be read |
+
+   The objects and the logos need the AI sidecar. The designs that were taken down do not.
 5. "Kiểm lại" checks again with the catalog, watchlists and allowlist served now.
 6. The list counts the designs of each level and those "Chưa kiểm xong" (some part of the check has not run in full yet), and shows the ones of the chosen
    level. "Trước" and "Tiếp" on a result go through them. Only the newest two hundred designs are shown and counted.

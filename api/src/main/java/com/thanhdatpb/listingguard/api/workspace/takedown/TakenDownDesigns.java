@@ -68,9 +68,12 @@ public class TakenDownDesigns {
     public record Report(Reason reason, LocalDate takenDownOn, Marketplace marketplace, String note) {
     }
 
-    /** One row of the history of a listing or a check; {@code undoneAt} is null while it counts. {@code pictures} is how many are compared with. */
-    public record Entry(UUID id, Reason reason, LocalDate takenDownOn, Marketplace marketplace, String note, int pictures, UUID recordedBy, Instant recordedAt,
-                        UUID undoneBy, Instant undoneAt) {
+    /**
+     * One row of the history of a listing or a check; {@code undoneAt} is null while it counts. {@code pictures} is how many are compared with. {@code recordedBy}
+     * and {@code undoneBy} are the e-mails of these accounts, null when they are gone: the caller shows them only to a person who may see them.
+     */
+    public record Entry(UUID id, Reason reason, LocalDate takenDownOn, Marketplace marketplace, String note, int pictures, String recordedBy, Instant recordedAt,
+                        String undoneBy, Instant undoneAt) {
     }
 
     /** What saying it came to; everything but DONE wrote nothing. */
@@ -79,7 +82,7 @@ public class TakenDownDesigns {
         /** no date, or one that has not come yet */
         DATE,
         NOTE_TOO_LONG,
-        /** none of the pictures of the listing was chosen, or one that is not of it */
+        /** none of the pictures of the listing was chosen and none is its design, or one was chosen that is not of it */
         PICTURES,
         /** the same thing is already said of it */
         ALREADY
@@ -200,13 +203,14 @@ public class TakenDownDesigns {
 
     /** What was said of a listing or a check, newest first, with what was taken back. One statement. */
     public List<Entry> history(Subject subject) {
-        return jdbc.query("SELECT t.id, t.reason, t.taken_down_on, t.marketplace, t.note, t.recorded_by, t.recorded_at, u.recorded_by AS undone_by, "
+        return jdbc.query("SELECT t.id, t.reason, t.taken_down_on, t.marketplace, t.note, r.email AS recorded_by, t.recorded_at, b.email AS undone_by, "
                         + "u.recorded_at AS undone_at, (SELECT count(*) FROM workspace_takedown_picture p WHERE p.client_id = t.client_id AND p.takedown_id = t.id) AS pictures "
                         + "FROM workspace_takedown t LEFT JOIN workspace_takedown u ON u.undoes = t.id AND u.client_id = t.client_id "
+                        + "LEFT JOIN account r ON r.id = t.recorded_by AND r.client_id = t.client_id LEFT JOIN account b ON b.id = u.recorded_by AND b.client_id = t.client_id "
                         + "WHERE t.client_id = ? AND t." + subject.column() + " = ? AND t.undoes IS NULL ORDER BY t.recorded_at DESC, t.id",
                 (rs, n) -> new Entry(rs.getObject("id", UUID.class), Reason.valueOf(rs.getString("reason")), rs.getDate("taken_down_on").toLocalDate(),
-                        Marketplace.valueOf(rs.getString("marketplace")), rs.getString("note"), rs.getInt("pictures"), rs.getObject("recorded_by", UUID.class),
-                        rs.getTimestamp("recorded_at").toInstant(), rs.getObject("undone_by", UUID.class),
+                        Marketplace.valueOf(rs.getString("marketplace")), rs.getString("note"), rs.getInt("pictures"), rs.getString("recorded_by"),
+                        rs.getTimestamp("recorded_at").toInstant(), rs.getString("undone_by"),
                         rs.getTimestamp("undone_at") == null ? null : rs.getTimestamp("undone_at").toInstant()), subject.clientId(), subject.id());
     }
 
@@ -214,8 +218,8 @@ public class TakenDownDesigns {
      * Keeps that a listing or a design check was taken down, with the pictures it had. The listings of the client that hold such a picture are "not checked" from
      * then on; the job has them audited again ({@link #tellNext}), however many they are.
      *
-     * @param pictures the pictures of the listing that were taken down; null for its designs, or all of them when none is kept as a design. Not read for a check,
-     *                 which has one picture
+     * @param pictures the pictures of the listing that were taken down; null for its designs. A listing that keeps pictures but no design is {@link
+     *                 Recording#PICTURES} without a choice: one of them can be a size chart that many listings use. Not read for a check, which has one picture
      * @param today    the day it is for the person, so that a date that has not come yet is refused
      */
     public Recording record(Subject subject, Report report, Collection<UUID> pictures, UUID accountId, LocalDate today) {
@@ -254,15 +258,10 @@ public class TakenDownDesigns {
                         ? "SELECT id, sha256, kind = 'DESIGN' AS design FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL"
                         : "SELECT id, sha256, TRUE AS design FROM workspace_design_check WHERE client_id = ? AND id = ?",
                 (rs, n) -> new Kept(rs.getObject("id", UUID.class), rs.getString("sha256"), rs.getBoolean("design")), subject.clientId(), subject.id());
-        List<Kept> pictures;
-        if (!listing || chosen == null) {
-            boolean designs = kept.stream().anyMatch(Kept::design);
-            pictures = kept.stream().filter(picture -> !designs || picture.design()).toList();
-        } else {
-            pictures = kept.stream().filter(picture -> chosen.contains(picture.id())).toList();
-            if (pictures.size() != Set.copyOf(chosen).size() || pictures.isEmpty() && !kept.isEmpty()) {
-                return Recording.PICTURES;
-            }
+        boolean said = listing && chosen != null;
+        List<Kept> pictures = kept.stream().filter(picture -> said ? chosen.contains(picture.id()) : picture.design()).toList();
+        if (said && pictures.size() != Set.copyOf(chosen).size() || pictures.isEmpty() && !kept.isEmpty()) {
+            return Recording.PICTURES;
         }
         jdbc.update("INSERT INTO workspace_takedown (id, client_id, listing_id, design_check_id, reason, taken_down_on, marketplace, note, recorded_by, recorded_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, subject.clientId(), subject.listingId(), subject.designCheckId(), report.reason().name(),
@@ -289,6 +288,21 @@ public class TakenDownDesigns {
             log.info("Takedown {} taken back by account {}", takedownId, accountId);
         }
         return undone;
+    }
+
+    /**
+     * In how many other listings of the client each picture of a listing is used as well, the same file, by the id of the picture: those a takedown of that picture
+     * would hold back too. A picture no other listing has is not in the map. One statement.
+     */
+    public Map<UUID, Integer> elsewhere(UUID clientId, UUID listingId) {
+        Map<UUID, Integer> listings = new HashMap<>();
+        jdbc.query("SELECT m.id, count(DISTINCT a.listing_id) AS listings FROM workspace_listing_asset m JOIN workspace_listing_asset a ON a.client_id = m.client_id "
+                + "AND a.sha256 = m.sha256 AND a.listing_id <> m.listing_id AND a.deleted_at IS NULL JOIN workspace_listing l ON l.id = a.listing_id "
+                + "AND l.client_id = a.client_id AND l.deleted_at IS NULL WHERE m.client_id = ? AND m.listing_id = ? AND m.deleted_at IS NULL GROUP BY m.id",
+                rs -> {
+                    listings.put(rs.getObject("id", UUID.class), rs.getInt("listings"));
+                }, clientId, listingId);
+        return listings;
     }
 
     // ------------------------------------------------------------------ comparing

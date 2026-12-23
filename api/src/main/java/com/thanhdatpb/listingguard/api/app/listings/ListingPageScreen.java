@@ -129,18 +129,22 @@ public class ListingPageScreen {
     }
 
     Optional<Found> find(Viewer viewer, UUID id) {
+        return findListing(viewer, id).map(one -> {
+            Listing listing = one.listing();
+            Family family = families.familyOf(one.actor(), listing).orElseGet(() -> new Family(listing.accountId(), listing.sku(), listing, List.of()));
+            return new Found(one.actor(), listing, one.account(), family);
+        });
+    }
+
+    /** A listing the person may see, with its shop. */
+    record FoundListing(Actor actor, Listing listing, SellerAccount account) {
+    }
+
+    /** The listing without the set it is in, for a screen that shows nothing of the set: one statement less than {@link #find}. */
+    Optional<FoundListing> findListing(Viewer viewer, UUID id) {
         Actor actor = viewer.actor();
-        Optional<Listing> listing = access.listing(actor, id);
-        if (listing.isEmpty()) {
-            return Optional.empty();
-        }
-        Optional<SellerAccount> account = access.account(actor, listing.get().accountId());
-        if (account.isEmpty()) {
-            return Optional.empty();
-        }
-        Family family = families.familyOf(actor, listing.get())
-                .orElseGet(() -> new Family(listing.get().accountId(), listing.get().sku(), listing.get(), List.of()));
-        return Optional.of(new Found(actor, listing.get(), account.get(), family));
+        return access.listing(actor, id)
+                .flatMap(listing -> access.account(actor, listing.accountId()).map(account -> new FoundListing(actor, listing, account)));
     }
 
     /** The page of the set the listing is in, or of the listing itself; empty for a listing the person may not see. */

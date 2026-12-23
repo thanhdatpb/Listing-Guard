@@ -1,6 +1,6 @@
 # ADR-119: designs that were taken down, and pictures like them
 
-Status: proposed, 2026-12-22. Extends [ADR-081](ADR-081-split-pane-workbench-and-hybrid-ai-sidecar.md) (pictures) and [ADR-111](ADR-111-design-check-before-listing.md) (design check).
+Status: proposed, 2026-12-22; the choice of pictures in decision 1 amended 2026-12-23. Extends [ADR-081](ADR-081-split-pane-workbench-and-hybrid-ai-sidecar.md) (pictures) and [ADR-111](ADR-111-design-check-before-listing.md) (design check).
 
 ## Context
 
@@ -14,6 +14,12 @@ company has.
 
 - A lead of the project or an owner marks a listing or a design check "Đã bị gỡ": reason (trademark, copyright, likeness or name of a real person, other), the
   day, the marketplace, a note of at most 300 characters. For a listing they choose the pictures; its designs are chosen to begin with.
+- A listing that keeps pictures but no design has nothing chosen, and the server refuses a report without a choice (`PICTURES`). The first version took all of
+  its pictures then: a size chart among them would have blocked every listing of the company that uses the same file. A listing without any picture is still
+  recorded, with nothing to compare.
+- Beside each picture the form says in how many other listings of the company the same file (SHA-256) is used now, and nothing for none. Only a person who may
+  record gets the number, and only the number: it also counts listings of projects they do not see. Deleted listings and removed pictures do not count.
+- The request for the pictures of a listing takes 15 statements with every part of the check on, which is its limit (`DesignCheckBatchIntegrationTest`).
 - `workspace_takedown` (V113) is append-only. Taking one back is a new row that names the first. `workspace_takedown_picture` keeps the SHA-256 of the pictures
   at that moment, so the comparison also works after the listing or its picture is gone.
 - No notice file is stored, and the form says not to paste one.

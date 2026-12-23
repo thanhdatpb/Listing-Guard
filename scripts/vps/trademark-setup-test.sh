@@ -29,6 +29,7 @@ case $command in
     [[ ! -f $FAKE/db-down ]] || exit 1
     case $sql in
       *common_english_words*) cat "$FAKE/words" ;;
+      *logo_gallery*) cat "$FAKE/logos" ;;
       *"ORDER BY id DESC LIMIT 10"*) while read -r v; do echo "$v|3|2026-10-01|2026-12-22"; done < "$FAKE/catalogs" ;;
       *"SELECT version FROM"*) want=$(sed -E "s/.*version = '([^']*)'.*/\1/" <<< "$sql"); grep -xF "$want" "$FAKE/catalogs" || true ;;
       *"' nhãn, ngày nguồn '"*) echo '3 nhãn, ngày nguồn 2026-10-01' ;;
@@ -38,7 +39,11 @@ case $command in
   up)
     if [[ $* == *ai-sidecar* ]]; then [[ ! -f $FAKE/sidecar-bad ]] || exit 1; echo healthy > "$FAKE/sidecar"; exit 0; fi
     cp "$LG_REPO/.env" "$FAKE/running-env"
-    if [[ -s $FAKE/bad-setting ]] && grep -qxF "$(cat "$FAKE/bad-setting")" "$FAKE/running-env"; then echo 503 > "$FAKE/health"; else echo 200 > "$FAKE/health"; fi ;;
+    if [[ -s $FAKE/bad-setting ]] && grep -qxF "$(cat "$FAKE/bad-setting")" "$FAKE/running-env"; then echo 503 > "$FAKE/health"
+    # như API thật: không khởi động khi phần thiết kế đã bị gỡ bật mà kho ảnh tắt
+    elif grep -qx 'LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=true' "$FAKE/running-env" && ! grep -qx 'LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true' "$FAKE/running-env"; then
+      echo 503 > "$FAKE/health"
+    else echo 200 > "$FAKE/health"; fi ;;
   build) [[ ! -f $FAKE/sidecar-bad ]] ;;
   stop) echo none > "$FAKE/sidecar" ;;
   ps) [[ $(cat "$FAKE/sidecar") == none ]] || echo sidecar-id ;;
@@ -111,7 +116,7 @@ LISTING_GUARD_WORKSPACE_AUDIT_ENABLED="true"
 LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true
 LISTING_GUARD_TSDR_API_KEY=secret-key
 EOF
-  echo 0 > "$FAKE/words"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
+  echo 0 > "$FAKE/words"; echo 0 > "$FAKE/logos"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
   echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"; : > "$FAKE/calls"
 }
 ALL=$TMP/all-output; : > "$ALL"
@@ -123,6 +128,9 @@ says() { grep -qF -- "$1" "$TMP/out" || fail "thiếu câu: $1"; }
 same_env() { cmp -s "$REPO/.env" "$TMP/env-before" || fail "$1: .env đã bị sửa"; }
 keep_env() { cp "$REPO/.env" "$TMP/env-before"; }
 env_has() { grep -qxF -- "$1" "$REPO/.env" || fail ".env thiếu một dòng mong đợi (${1%%=*})"; }
+says_not() { ! grep -qF -- "$1" "$TMP/out" || fail "thừa câu: $1"; }
+one_line() { [[ $(diff "$TMP/env-before" "$REPO/.env" | grep -c '^>') == 1 ]] || fail "$1 sửa nhiều hơn một dòng"; }
+runs_env() { cmp -s "$REPO/.env" "$FAKE/running-env" || fail "$1: API không chạy với .env này"; }
 
 # ---- status và lời gọi sai ----
 reset; keep_env
@@ -167,6 +175,8 @@ cmp -s "$TMP/marks-2026-10.jsonl" "$REPO/catalogs/raw/marks-2026-10.jsonl" || fa
 cp "$manifest" "$TMP/manifest-before"
 run catalog "$TMP/marks-2026-10.jsonl" --pin --yes; ok 'catalog --pin'; says 'đã có sẵn'; env_has TRADEMARK_CATALOG_VERSION=marks-2026-10-0a1b
 cmp -s "$manifest" "$TMP/manifest-before" || fail 'manifest có mục trùng'
+keep_env; run catalog "$TMP/marks-2026-10.jsonl" --pin --yes; ok 'nhập lại tháng đang dùng'; says 'đang được dùng'; says 'không sửa gì'; same_env 'nhập lại tháng đang dùng'
+cmp -s "$manifest" "$TMP/manifest-before" || fail 'nhập lại tháng đang dùng đã sửa manifest'
 grep -qxF old-9z "$FAKE/catalogs" || fail 'bản cũ không còn'
 run catalog --back --yes; ok 'catalog --back'; env_has TRADEMARK_CATALOG_VERSION=old-9z
 run catalog --back --yes; ok 'catalog --back lần hai'; env_has TRADEMARK_CATALOG_VERSION=marks-2026-10-0a1b
@@ -207,6 +217,60 @@ echo none > "$FAKE/sidecar"; run check; no 'sidecar chết'; says 'AI sidecar ch
 echo healthy > "$FAKE/sidecar"; echo other > "$FAKE/catalogs"; run check; no 'catalog không có trong database'
 touch "$FAKE/db-down"; run check; no 'database không đọc được'; rm "$FAKE/db-down"
 run pictures off --yes; ok 'pictures off'; env_has LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar chưa dừng'
+
+# ---- takedowns và logos ----
+ASSETS=LISTING_GUARD_WORKSPACE_ASSETS_ENABLED OBJECTS=LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED SIDECAR=LISTING_GUARD_AI_SIDECAR_BASE_URL
+TAKEDOWNS=LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED LOGOS=LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED
+reset; keep_env
+run takedowns on --yes; no 'takedowns on khi kho ảnh tắt'; says 'cần kho ảnh'; says 'Chưa đổi gì'; same_env 'takedowns on khi kho ảnh tắt'
+run logos on --yes; no 'logos on khi mọi phần tắt'; says 'kho ảnh, vật thể trong ảnh, AI sidecar'; same_env 'logos on khi mọi phần tắt'
+[[ ! -e $FAKE/running-env ]] || fail 'API đã được tạo lại khi bị từ chối'
+run status; ok status; says 'Thiết kế đã bị gỡ      : tắt'; says 'Thư viện logo          : tắt, 0 logo trong database'
+run check; ok 'check khi hai phần tắt'; says 'takedowns on'; says 'logos on'
+run takedowns; no 'takedowns không nói on hay off'; run takedowns maybe --yes; no 'takedowns maybe'; run logos maybe --yes; no 'logos maybe'; same_env 'lời gọi sai'
+
+# một phần tắt là đủ để từ chối
+run pictures on --yes; ok 'pictures on'; cp "$REPO/.env" "$TMP/env-pictures"
+for off in "$ASSETS=false" "$OBJECTS=false" "$SIDECAR="; do
+  sed -i "s|^${off%%=*}=.*|$off|" "$REPO/.env"; keep_env
+  run logos on --yes; no "logos on khi ${off%%=*} tắt"; says 'pictures on trước'; same_env "logos on khi ${off%%=*} tắt"
+  cp "$TMP/env-pictures" "$REPO/.env"
+done
+keep_env; echo none > "$FAKE/sidecar"
+run logos on --yes; no 'logos on khi sidecar không chạy'; says 'AI sidecar chưa sẵn sàng'; same_env 'logos on khi sidecar không chạy'
+run takedowns on --yes; ok 'takedowns on không cần sidecar'; env_has "$TAKEDOWNS=true"; one_line 'takedowns on'; runs_env 'takedowns on'
+cmp -s "$TMP/env-before" "$(ls -t "$HOME"/.lg-trademark/env-* | head -1)" || fail 'takedowns on: không có bản chép .env'
+echo healthy > "$FAKE/sidecar"; keep_env
+run takedowns on --yes; ok 'takedowns on lần hai'; says 'không sửa gì'; same_env 'takedowns on lần hai'
+run logos on; no 'logos on không --yes'; same_env 'logos on không --yes'
+touch "$FAKE/db-down"; run logos on --yes; no 'logos on khi không đọc được database'; says 'Không đọc được thư viện logo'; same_env 'logos on khi không đọc được database'; rm "$FAKE/db-down"
+
+# thư viện trống thì báo nhưng vẫn bật; có logo thì không báo
+run logos on --yes; ok 'logos on khi thư viện trống'; says 'CẢNH BÁO: thư viện logo đang trống'; env_has "$LOGOS=true"; one_line 'logos on'; runs_env 'logos on'
+run check; ok 'check khi thư viện trống'; says 'WARN  Thư viện logo bật nhưng đang trống'; says 'PASS  Phần thiết kế đã bị gỡ bật'
+echo 12 > "$FAKE/logos"
+run check; ok 'check khi có logo'; says 'PASS  Thư viện logo bật: 12 logo'
+run status; ok status; says 'Thiết kế đã bị gỡ      : bật'; says 'Thư viện logo          : bật, 12 logo trong database'
+run logos off --yes; ok 'logos off'; env_has "$LOGOS=false"; run logos on --yes; ok 'logos on khi có logo'; says_not 'đang trống'; says '12 logo'
+
+# /health không đạt thì .env cũ trở lại
+for one in takedowns logos; do
+  key=$TAKEDOWNS; [[ $one == takedowns ]] || key=$LOGOS
+  run $one off --yes; ok "$one off"; env_has "$key=false"; keep_env; echo "$key=true" > "$FAKE/bad-setting"
+  run $one on --yes; no "$one on khi API không lên"; says 'đã đặt lại .env cũ'; same_env "$one on khi API không lên"; runs_env "$one on khi API không lên"
+  rm "$FAKE/bad-setting"; run $one on --yes; ok "$one on"; env_has "$key=true"
+done
+
+# pictures off tắt cả hai trong cùng một lần, nếu không API không lên
+run pictures off --yes; ok 'pictures off khi hai phần đang bật'; says "$TAKEDOWNS"; says "$LOGOS"
+env_has "$TAKEDOWNS=false"; env_has "$LOGOS=false"; env_has "$ASSETS=false"; runs_env 'pictures off'; [[ $(cat "$FAKE/health") == 200 ]] || fail 'API không lên sau pictures off'
+keep_env; run pictures off --yes; ok 'pictures off lần hai'; says 'không sửa gì'; same_env 'pictures off lần hai'
+run pictures on --yes; ok 'pictures on lại'; env_has "$TAKEDOWNS=false"; env_has "$LOGOS=false"
+
+# .env sửa tay: check nói phần nào không chạy được
+sed -i -e "s|^$ASSETS=.*|$ASSETS=false|" -e "s|^$TAKEDOWNS=.*|$TAKEDOWNS=true|" -e "s|^$LOGOS=.*|$LOGOS=true|" "$REPO/.env"
+run check; no 'check khi kho ảnh tắt'; says 'FAIL  Phần thiết kế đã bị gỡ bật nhưng kho ảnh tắt'; says 'FAIL  Thư viện logo bật nhưng'
+run pictures off --yes; ok 'pictures off sửa .env sai'; run check; ok 'check sau pictures off'
 
 # ---- hỏi và trả lời ----
 if command -v script >/dev/null; then

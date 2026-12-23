@@ -13986,6 +13986,9 @@
           "takenDown" : {
             "type" : "null",
             "$ref" : "#/components/schemas/TakenDownMatch"
+          },
+          "elsewhere" : {
+            "type" : [ "string", "null" ]
           }
         }
       },

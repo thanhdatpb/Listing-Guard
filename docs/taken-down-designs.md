@@ -8,6 +8,10 @@ same picture anywhere in the company is "Cần sửa ngay", and one that looks l
 Open the pictures of the listing (`/listings/{id}/images`) or the design in "Kiểm thiết kế". In the block "Đã bị gỡ" choose the reason and the day, check the
 marketplace, write a short note if it helps, and for a listing tick the pictures that were taken down. Do not paste the notice itself.
 
+- The designs of a listing are ticked to begin with. In a listing without a picture of the kind "Design" nothing is ticked, and the form is refused until you
+  tick one.
+- "Ảnh này đang có ở {n} listing khác" beside a picture says how many other listings of the company use the same file. It is only a number, without names, and
+  also counts projects you do not see. A picture you tick blocks the export of all of them: leave a shared size chart out, unless it is what was taken down.
 - Only a lead of the project or an owner can do it. Everyone who may see the listing or the design sees what was recorded.
 - Nothing is overwritten. "Rút lại" (take back) adds a line; the first one stays readable.
 
@@ -32,6 +36,9 @@ A picture without such a line was only not found to be like a recorded design. A
 LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true
 LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=true
 ```
+
+On a server with Docker Compose, `scripts/vps/trademark-setup.sh takedowns on` sets the second line after `pictures on`
+([the server guide](deploy-vps.md#9-catalog-trademark)). `pictures off` turns it off as well, because the API does not start with it on and the pictures off.
 
 It needs the pictures and no AI sidecar. After the start a job reads the kept pictures one at a time and stores a hash of 64 bits for each; until a picture has its
 hash, a design check says that it was not compared yet. How long the job takes on the server was not measured.

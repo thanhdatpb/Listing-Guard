@@ -4,7 +4,6 @@ import com.thanhdatpb.listingguard.api.app.takedown.TakedownView.Choice;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownView.Entry;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownView.Match;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownView.Takedowns;
-import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
@@ -59,16 +58,13 @@ public class TakedownScreen {
     private final WorkspaceAccess access;
     private final ObjectProvider<DesignChecks> checks;
     private final ConsoleMessages messages;
-    private final ConsoleAccountRoles people;
     private final Clock clock;
 
-    TakedownScreen(TakenDownDesigns designs, WorkspaceAccess access, ObjectProvider<DesignChecks> checks, ConsoleMessages messages, ConsoleAccountRoles people,
-                   Clock clock) {
+    TakedownScreen(TakenDownDesigns designs, WorkspaceAccess access, ObjectProvider<DesignChecks> checks, ConsoleMessages messages, Clock clock) {
         this.designs = designs;
         this.access = access;
         this.checks = checks;
         this.messages = messages;
-        this.people = people;
         this.clock = clock;
     }
 
@@ -87,19 +83,25 @@ public class TakedownScreen {
     public Takedowns takedowns(Subject subject, Marketplace marketplace, boolean canRecord) {
         List<TakenDownDesigns.Entry> entries = designs.history(subject);
         // the name of a colleague only for a person who may record too: a designer sees no other person of the project
-        Map<UUID, String> emails = canRecord && !entries.isEmpty() ? people.emails(subject.clientId()) : Map.of();
         return new Takedowns(canRecord, marketplace.name(), today().toString(), TakenDownDesigns.NOTE_MAX,
                 Stream.of(Reason.values()).map(reason -> new Choice(reason.name(), label(reason))).toList(),
                 entries.stream().map(entry -> new Entry(entry.id().toString(),
                         messages.get("app.takedown.facts", market(entry.marketplace()), day(entry.takenDownOn()), label(entry.reason())), entry.note(),
                         entry.pictures() == 0 ? messages.get("app.takedown.compared.none") : messages.get("app.takedown.compared", Integer.toString(entry.pictures())),
-                        by("app.takedown.recorded", "app.takedown.recorded.by", entry.recordedAt(), entry.recordedBy(), emails),
-                        entry.undoneAt() == null ? null : by("app.takedown.undone", "app.takedown.undone.by", entry.undoneAt(), entry.undoneBy(), emails))).toList());
+                        by("app.takedown.recorded", "app.takedown.recorded.by", entry.recordedAt(), canRecord ? entry.recordedBy() : null),
+                        entry.undoneAt() == null ? null
+                                : by("app.takedown.undone", "app.takedown.undone.by", entry.undoneAt(), canRecord ? entry.undoneBy() : null))).toList());
     }
 
-    private String by(String key, String withPerson, Instant at, UUID person, Map<UUID, String> emails) {
+    /** Beside each picture of the form for a listing: in how many other listings of the client the same file is used, a count and nothing of them. */
+    public Map<UUID, String> elsewhere(Listing listing) {
+        Map<UUID, String> said = new HashMap<>();
+        designs.elsewhere(listing.clientId(), listing.id()).forEach((picture, listings) -> said.put(picture, messages.get("app.takedown.elsewhere", Integer.toString(listings))));
+        return said;
+    }
+
+    private String by(String key, String withPerson, Instant at, String email) {
         String when = ConsoleDates.dateTime(messages, at);
-        String email = person == null ? null : emails.get(person);
         return email == null ? messages.get(key, when) : messages.get(withPerson, when, email);
     }
 

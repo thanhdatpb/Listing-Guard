@@ -13,8 +13,9 @@ const takedowns = (extra: Partial<Takedowns> = {}): Takedowns => ({
   reasons: [{ code: 'TRADEMARK', label: 'Trademark' }, { code: 'OTHER', label: 'Another reason' }],
   entries: [{ id: 'd1', facts: 'Trademark · 20/12/2026 · Etsy', note: 'second one', compared: 'compared with 1', recorded: 'Recorded 21/12/2026', undone: null }], ...extra,
 });
-const pictures = [{ id: 'a1', label: 'Mockup', design: false }, { id: 'a2', label: 'Design', design: true }];
-const block = (given: Takedowns, record = vi.fn(), undo = vi.fn(), own: typeof pictures = pictures) =>
+type Picture = { id: string; label: string; design: boolean; elsewhere?: string | null };
+const pictures: Picture[] = [{ id: 'a1', label: 'Mockup', design: false }, { id: 'a2', label: 'Design', design: true }];
+const block = (given: Takedowns, record = vi.fn(), undo = vi.fn(), own = pictures) =>
   ({ record, undo, ...render(<TakedownsBlock t={t} takedowns={given} pictures={own} busy={false} record={record} undo={undo} />) });
 
 it('records what was taken down with the designs chosen to begin with', async () => {
@@ -31,6 +32,30 @@ it('records what was taken down with the designs chosen to begin with', async ()
   expect((await axe(container)).violations).toEqual([]);
   fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
   expect(record).toHaveBeenCalledWith({ reason: 'TRADEMARK', date: '2026-12-20', marketplace: 'ETSY', note: 'first', pictures: ['a2'] });
+});
+
+it('chooses nothing of a listing without a design and says in how many other listings a picture is', async () => {
+  const shared = 'Ảnh này đang có ở 2 listing khác';
+  const { container, record } = block(takedowns({ entries: [] }), vi.fn(), vi.fn(),
+    [{ id: 'a1', label: 'Mockup', design: false, elsewhere: shared }, { id: 'a2', label: 'Mockup', design: false, elsewhere: null }]);
+  const chart = screen.getByRole('checkbox', { name: '1 · Mockup ' + shared }) as HTMLInputElement;
+  const own = screen.getByRole('checkbox', { name: '2 · Mockup' }) as HTMLInputElement;
+  expect([chart.checked, own.checked]).toEqual([false, false]);
+  expect(screen.getAllByText(shared)).toHaveLength(1);
+  expect((await axe(container)).violations).toEqual([]);
+  // nothing chosen is sent as nothing chosen, and the server says so
+  fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
+  expect(record.mock.calls[0]?.[0]).toMatchObject({ pictures: [] });
+  fireEvent.click(own);
+  fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
+  expect(record.mock.calls[1]?.[0]).toMatchObject({ pictures: ['a2'] });
+});
+
+it.each([[false, []], [true, ['a1']]])('asks about the only picture of a listing too (a design: %s)', (design, sent) => {
+  const { record } = block(takedowns(), vi.fn(), vi.fn(), [{ id: 'a1', label: 'Picture', design }]);
+  expect((screen.getByRole('checkbox', { name: '1 · Picture' }) as HTMLInputElement).checked).toBe(design);
+  fireEvent.submit(screen.getByRole('form', { name: 'app.takedown.submit' }));
+  expect(record.mock.calls[0]?.[0]).toMatchObject({ pictures: sent });
 });
 
 it('sends no picture for a design check, which has one', () => {

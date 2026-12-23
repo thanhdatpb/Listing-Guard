@@ -118,9 +118,16 @@ public class ListingAssets {
 
     /** The pictures of a listing, in the order they were added. */
     public List<Asset> list(Actor actor, UUID listingId) {
-        visible(actor, listingId);
+        return list(actor, visible(actor, listingId));
+    }
+
+    /** {@link #list(Actor, UUID)} for a caller that has just read the listing through {@link WorkspaceAccess#listing}: it is not read again. */
+    public List<Asset> list(Actor actor, Listing listing) {
+        if (!readable(actor, listing)) {
+            return List.of();
+        }
         return jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL "
-                + "ORDER BY position, created_at", ASSET, actor.clientId(), listingId).stream().map(asset -> withFacts(actor, asset)).toList();
+                + "ORDER BY position, created_at", ASSET, actor.clientId(), listing.id()).stream().map(asset -> withFacts(actor, asset)).toList();
     }
 
     /** A picture kept before its metadata was read (V90) is read once, from its bytes; a picture whose object is gone stays unread. */

@@ -5387,6 +5387,7 @@ export interface components {
             text: components["schemas"]["ListingImageText"];
             objects: components["schemas"]["PictureObjects"];
             takenDown: components["schemas"]["TakenDownMatch"];
+            elsewhere: string | null;
         };
         ListingImageAiFinding: {
             reason: string;

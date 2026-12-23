@@ -27,12 +27,13 @@ public final class ListingImagesView {
     /**
      * A picture: its kind ({@code MOCKUP} or {@code DESIGN}) and the word for it, the type found in its bytes, its size in pixels and in kilobytes.
      * {@code objects} is null unless the objects of ADR-112 are looked for, {@code takenDown} unless the picture is like one that was taken down (ADR-119).
+     * {@code elsewhere} says to a person who may record a takedown in how many other listings the same file is used; null when in none.
      */
     @Schema(name = "ListingImage")
     public record Image(String id, String kind, String kindLabel, String mime, int width, int height, long kilobytes,
                         @Schema(nullable = true) Boolean containsAiPerson, @Schema(nullable = true) ImageAiFinding aiFinding,
                         @Schema(nullable = true) ImageText text, @Schema(nullable = true) PictureObjects objects,
-                        @Schema(nullable = true) TakedownView.Match takenDown) {
+                        @Schema(nullable = true) TakedownView.Match takenDown, @Schema(nullable = true) String elsewhere) {
     }
 
     /**

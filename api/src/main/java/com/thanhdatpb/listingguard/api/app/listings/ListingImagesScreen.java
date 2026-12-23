@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadFindin
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.ReadLine;
 import com.thanhdatpb.listingguard.api.app.listings.ListingImagesView.Images;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.Found;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPageScreen.FoundListing;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView.PictureObjects;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen;
@@ -114,13 +115,13 @@ public class ListingImagesScreen {
     /** The pictures of the listing; empty for a listing the person may not see. */
     public Optional<Images> read(Viewer viewer, UUID id) {
         ListingAssets service = service();
-        Optional<Found> found = pages.find(viewer, id);
+        Optional<FoundListing> found = pages.findListing(viewer, id);
         if (found.isEmpty()) {
             return Optional.empty();
         }
         Actor actor = found.get().actor();
         Listing listing = found.get().listing();
-        List<Asset> kept = service.list(actor, listing.id());
+        List<Asset> kept = service.list(actor, listing);
         int max = properties.getObject().maxPerListing();
         boolean edit = canEdit(actor, listing);
         // the disclosure is a rule of Amazon US: other marketplaces are neither asked nor judged
@@ -133,11 +134,13 @@ public class ListingImagesScreen {
                 || objects.values().stream().anyMatch(PictureObjects::pending);
         TakedownScreen down = takedowns.getIfAvailable();
         Map<UUID, TakedownView.Match> takenDown = down == null ? Map.of() : down.ofListing(actor, listing.id());
+        boolean record = down != null && down.canRecord(actor, listing);
+        Map<UUID, String> elsewhere = record ? down.elsewhere(listing) : Map.of();
         return Optional.of(new Images(listing.id().toString(), listing.sku(), edit, edit && kept.size() < max, max, megabytes(), megapixels(), amazon, pending,
                 kept.stream().map(asset -> new Image(asset.id().toString(), asset.kind().name(), messages.get("workspace.asset.kind." + asset.kind().name()),
                         asset.mime(), asset.width(), asset.height(), Math.max(1, asset.bytes() / 1024), amazon ? asset.containsAiPerson() : null,
-                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()), takenDown.get(asset.id()))).toList(),
-                down == null ? null : down.takedowns(Subject.listing(actor.clientId(), listing.id()), found.get().account().marketplace(), down.canRecord(actor, listing))));
+                        amazon ? aiFinding(asset) : null, texts.get(asset.id()), objects.get(asset.id()), takenDown.get(asset.id()), elsewhere.get(asset.id()))).toList(),
+                down == null ? null : down.takedowns(Subject.listing(actor.clientId(), listing.id()), found.get().account().marketplace(), record)));
     }
 
     private Map<UUID, ImageText> texts(ListingAssets service, Actor actor, Listing listing, boolean edit) {
