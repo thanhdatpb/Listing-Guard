@@ -7,22 +7,63 @@
   background: var(--warning-subtle);
   color: var(--ink);
 }
-.design-check-unread { color: var(--warning); font-weight: 600; }
 .design-check-level { font-size: 15px; padding: 4px 12px; }
-.design-check-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-.design-check-texts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.design-check-cols, .design-check-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .design-check-picture { margin: 0; justify-items: center; }
-.design-check-picture img { display: block; max-width: 100%; height: auto; max-height: 28rem; object-fit: contain; background: var(--surface-0); border-radius: var(--radius-md); }
+/* the numbers are placed on the drawn picture, so it is never drawn into a box of another shape */
+.design-check-picture img { width: auto; max-height: min(70vh, 40rem); border-radius: var(--radius-md); }
+.design-check-picture a:not(.mark-number) { display: inline-block; min-height: 24px; }
+
+/* the designs of the list: the picture, where it stands and why, and the one next step */
+.design-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.design-list > li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  overflow-wrap: anywhere;
+}
+.design-list > li + li { border-top: 1px solid var(--border); }
+.design-list-picture { width: 6rem; height: 6rem; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--control-border); }
+.design-list-picture img { width: 100%; height: 100%; object-fit: contain; }
+.design-list-words { display: grid; gap: 2px; min-width: 0; }
+.design-list-words p { margin: 0; }
+.design-list-name { display: inline-block; min-height: 24px; font-weight: 600; }
+.design-list .btn { grid-column: 2; justify-self: start; }
+
+/* what is to do, with the numbers of the picture */
+.design-tasks, .design-reasons { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.design-task {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--space-4);
+}
+.design-task[data-risk="FIX"] { border-color: color-mix(in srgb, var(--danger) 35%, var(--surface-1)); }
+.design-task:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.design-task h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 15px; }
+.design-task :is(p, .design-reasons), .design-check-clear p { margin: 0; }
+.design-reasons > li { display: grid; gap: 2px; min-width: 0; }
+/* a link in a line of text is not told from it by its color alone */
+.design-reasons a { text-decoration: underline; }
+.design-check-clear { border-top: 1px solid var(--border); padding-top: var(--space-2); }
+.design-check-clear summary { min-height: 24px; cursor: pointer; font-weight: 600; }
+.design-check-clear h3 { margin: var(--space-3) 0 var(--space-1); font-size: 14px; }
 .design-check-lines { margin: 0; padding-left: 1.2em; font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
 .design-check-typed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px; }
-.design-check-group { display: grid; gap: var(--space-2); }
-.design-check-group h3 { display: flex; align-items: center; gap: var(--space-2); font-size: 15px; }
 .design-check-candidates { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .design-check-candidates li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
 .design-check .files-actions .files-field { flex: 1 1 14rem; }
 .design-check .files-actions:has(.files-field) { align-items: end; }
 
-/* the designs to send, one row a file, and the way from one result to the next */
+/* the designs to send, one row a file, and the way from one result to the next; pictures may be dropped anywhere on the form */
+.design-drop { padding: var(--space-4); border: 1px dashed var(--control-border); border-radius: var(--radius-md); }
+.design-drop[data-over] { border-color: var(--brand); background: var(--brand-subtle); }
 .design-batch { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .design-batch li { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); justify-items: start; padding-top: var(--space-3); border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .design-batch li > .files-fields { width: 100%; }
@@ -31,6 +72,11 @@
 .design-check-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .design-check-steps a { min-height: 24px; }
 
+@media (min-width: 640px) {
+  .design-list > li { grid-template-columns: 6rem minmax(0, 1fr) auto; }
+  .design-list .btn { grid-column: auto; justify-self: end; }
+}
 @media (min-width: 900px) {
-  .design-check-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .design-check-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .design-check-picture { position: sticky; top: var(--space-4); }
 }

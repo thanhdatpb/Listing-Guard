@@ -53,6 +53,7 @@ export type DesignCheckCandidates = components['schemas']['DesignCheckCandidates
 export type ListingImages = components['schemas']['ListingImages'];
 export type ListingImageAnswer = components['schemas']['ListingImageAnswer'];
 export type PictureObjects = components['schemas']['PictureObjects'];
+export type PictureMark = components['schemas']['PictureMark'];
 export type Takedowns = components['schemas']['Takedowns'];
 export type TakenDownMatch = components['schemas']['TakenDownMatch'];
 export type TakedownReport = components['schemas']['TakedownReport'];

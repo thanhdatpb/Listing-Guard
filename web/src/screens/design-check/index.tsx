@@ -6,21 +6,22 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { Tabs } from '../../ui/Tabs';
 import { fill } from '../shared';
-import { keeping, shows, useDesignChecks } from './list';
+import { chosen, keeping, shows, useDesignChecks } from './list';
+import type { Row } from './list';
 import { SendDesigns } from './send';
 import '../files.css';
 import '../listing/listing.css';
 import './design-check.css';
 
-/** The line every page of the design check shows: what is not checked in a picture. With the objects of ADR-112 on, a short list of things is looked for. */
+/** The line every page of the design check shows: what the machine can miss. With the objects of ADR-112 on, a short list of things is looked for. */
 export function Caveat({ t, objects = false }: { t: Translate; objects?: boolean }) {
   return <p className="design-check-caveat" role="note">{t(objects ? 'app.designcheck.caveat.objects' : 'app.designcheck.caveat')}</p>;
 }
 
 /**
- * "Kiểm thiết kế" (ADR-111): design pictures are sent and checked before any listing exists, and the checks the person sees are listed, by level and those that
- * are not fully checked yet. The server judges a picture by its bytes, applies its limits, counts and says what the person may do; the choice of the list is kept
- * in the address, and nothing in the browser.
+ * "Kiểm thiết kế" (ADR-111, ADR-123): design pictures are sent and checked before any listing exists, and the checks the person sees are listed with their pictures,
+ * by what is left to do. The server judges a picture by its bytes, applies its limits, counts and says why a design stands where it does and what comes next; the
+ * choice of the list is kept in the address, and nothing in the browser.
  */
 export default function DesignCheckScreen({ t, csrf }: { t: Translate; csrf: string }) {
   const client = useQueryClient();
@@ -41,8 +42,7 @@ export default function DesignCheckScreen({ t, csrf }: { t: Translate; csrf: str
   const list = view.data;
   if (!list) return <div className="files design-check">{head}<Skeleton label={t('app.web.loading')} /></div>;
 
-  const wanted = params.get('level') ?? '';
-  const level = list.filters.some(filter => filter.code === wanted) ? wanted : 'ALL';
+  const level = chosen(params);
   const sent = async (only: string | null) => {
     await client.invalidateQueries({ queryKey: ['design-checks'] });
     // one design: its result is what the person waits for, unless they went on to something else meanwhile
@@ -70,24 +70,19 @@ export default function DesignCheckScreen({ t, csrf }: { t: Translate; csrf: str
 function Checks({ t, list, level }: { t: Translate; list: DesignCheckList; level: string }) {
   const rows = list.items.filter(item => shows(level, item));
   if (rows.length === 0) return <p className="files-note">{t('app.designcheck.list.none_here')}</p>;
-  const uploaders = list.items.some(item => item.uploader);
-  return <table className="files-cards">
-    <thead><tr>
-      <th scope="col">{t('app.designcheck.col.name')}</th>
-      <th scope="col">{t('app.designcheck.col.project')}</th>
-      <th scope="col">{t('app.designcheck.col.level')}</th>
-      <th scope="col">{t('app.designcheck.col.read')}</th>
-      <th scope="col">{t('app.designcheck.col.when')}</th>
-      {uploaders && <th scope="col">{t('app.designcheck.col.uploader')}</th>}
-    </tr></thead>
-    <tbody>{rows.map(item => <tr key={item.id}>
-      <td><Link to={keeping('/design-check/' + encodeURIComponent(item.id), level)}>{item.name}</Link></td>
-      <td data-label={t('app.designcheck.col.project')}>{item.project}</td>
-      <td data-label={t('app.designcheck.col.level')}><span className="listing-chip" data-risk={item.level}>{item.levelLabel}</span>
-        {item.unfinished && <> <span className="design-check-unread">{t('app.designcheck.filter.unfinished')}</span></>}</td>
-      <td data-label={t('app.designcheck.col.read')}><span className={item.readFull ? undefined : 'design-check-unread'}>{item.readLabel}</span></td>
-      <td data-label={t('app.designcheck.col.when')}>{item.createdAt}</td>
-      {uploaders && <td data-label={t('app.designcheck.col.uploader')}>{item.uploader ?? '—'}</td>}
-    </tr>)}</tbody>
-  </table>;
+  return <ul className="design-list">{rows.map(item => <Design key={item.id} item={item} to={keeping('/design-check/' + encodeURIComponent(item.id), level)} />)}</ul>;
+}
+
+/** One design: its picture, where it stands, why, and the one next step. */
+function Design({ item, to }: { item: Row; to: string }) {
+  return <li>
+    <span className="design-list-picture"><img src={'/app-api/design-checks/' + encodeURIComponent(item.id) + '/small'} alt="" loading="lazy" decoding="async"
+      onError={event => { event.currentTarget.hidden = true; }} /></span>
+    <div className="design-list-words">
+      <p><Link className="design-list-name" to={to}>{item.name}</Link> <span className="listing-chip" data-risk={item.level}>{item.levelLabel}</span></p>
+      <p>{item.why}</p>
+      <p className="files-note">{[item.createdAt, item.project, item.uploader].filter(Boolean).join(' · ')}</p>
+    </div>
+    <Link className="btn btn-small" to={to} aria-label={item.next + ': ' + item.name}>{item.next}</Link>
+  </li>;
 }

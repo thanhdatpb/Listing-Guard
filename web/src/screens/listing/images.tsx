@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingImageAnswer, ListingImages, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
+import { MarkedPicture, MarkNumber } from '../../ui/MarkedPicture';
 import { PictureObjectsBlock } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
 import { TakedownsBlock, TakenDownNote } from '../../ui/Takedowns';
@@ -16,9 +17,9 @@ import { EditorHead, RowChooser } from './head';
 
 type Envelope<T> = { data: T };
 
-/** What was read from the text on one picture, and what the check of the listing found in it. */
-function PictureText({ t, text, number, busy, again }: {
-  t: Translate; text: NonNullable<ListingImages['items'][number]['text']>; number: number; busy: boolean; again: () => void;
+/** What was read from the text on one picture, and what the check of the listing found in it, with the numbers the finds have on the picture. */
+function PictureText({ t, text, number, busy, again, target }: {
+  t: Translate; text: NonNullable<ListingImages['items'][number]['text']>; number: number; busy: boolean; again: () => void; target: (number: number) => string;
 }) {
   return <div className="image-text">
     <p><strong>{t('app.images.text.title')}</strong></p>
@@ -29,10 +30,15 @@ function PictureText({ t, text, number, busy, again }: {
         {line.unsure && <span className="files-note"> ({t('app.images.text.unsure')})</span>}</li>)}</ul>
       {!text.checked ? <p className="files-note">{t('app.images.text.checking')}</p>
         : text.findings.length === 0 ? <p className="files-note">{t('app.images.text.nofindings')}</p>
-          : <ul className="listing-rules">{text.findings.map((finding, at) => <li key={at} className="listing-rule" data-severity={finding.severity}>
-            <span className="listing-chip" data-severity={finding.severity}>{finding.level}</span> <span>{finding.message}</span>
-            {finding.mark && <> <q>{finding.mark}</q></>} <span className="files-note">{finding.source}</span></li>)}</ul>}
+          : <ul className="listing-rules">{text.findings.map((finding, at) => {
+            const placed = finding.number ?? null;
+            return <li key={at} className="listing-rule" data-severity={finding.severity} id={placed === null ? undefined : target(placed)} tabIndex={placed === null ? undefined : -1}>
+              {placed !== null && <><MarkNumber number={placed} level={finding.severity === 'severe' ? 'FIX' : 'WATCH'} /> </>}
+              <span className="listing-chip" data-severity={finding.severity}>{finding.level}</span> <span>{finding.message}</span>
+              {finding.mark && <> <q>{finding.mark}</q></>} <span className="files-note">{finding.source}</span></li>;
+          })}</ul>}
     </>}
+    {text.unplaced && <p className="files-note">{text.unplaced}</p>}
     {text.canReread && <button type="button" className="btn btn-small" disabled={busy} aria-label={fill(t('app.images.text.reread.aria'), number)} onClick={again}>
       {t('app.images.text.reread')}</button>}
   </div>;
@@ -204,24 +210,30 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     {page.items.length === 0 && <section className="files-card"><h2>{t('app.images.empty.title')}</h2><p>{t('app.images.empty.text')}</p></section>}
     {(page.items.length > 0 || page.canAdd) && <section className="files-card">
       <ul className="image-grid" aria-label={t('app.images.caption')}>
-        {page.items.map((item, index) => <li key={item.id}>
-          <a href={source(item.id)} target="_blank" rel="noopener noreferrer" aria-label={fill(t('app.images.open'), index + 1)}>
-            <img src={source(item.id)} alt={fill(t('app.images.alt'), index + 1)} className="listing-thumb" loading="lazy" width={150} height={200} /></a>
+        {page.items.map((item, index) => {
+          const open = (picture: ReactNode) => <a href={source(item.id)} target="_blank" rel="noopener noreferrer" aria-label={fill(t('app.images.open'), index + 1)}>{picture}</a>;
+          const alt = fill(t('app.images.alt'), index + 1);
+          const target = (number: number) => 'found-' + item.id + '-' + number;
+          return <li key={item.id} data-marked={item.marks.length > 0 || undefined}>
+          {item.marks.length > 0
+            ? <MarkedPicture src={source(item.id)} alt={alt} width={item.width} height={item.height} marks={item.marks} target={target} lazy around={open} />
+            : open(<img src={source(item.id)} alt={alt} className="listing-thumb" loading="lazy" width={150} height={200} />)}
           <p><strong>{index + 1} · <span>{item.kindLabel}</span></strong></p>
           <p className="files-note">{fill(t('app.images.px'), item.width + ' x ' + item.height)} · {fill(t('app.images.kb'), item.kilobytes)}</p>
           {page.aiDeclaration && <label>{t('app.images.ai.label')} <select className={field} value={answer(item.containsAiPerson)} disabled={!page.canEdit || declare.isPending}
             onChange={event => declare.mutate({ asset: item.id, value: event.target.value === '' ? null : event.target.value === 'true' })}>{choices}</select></label>}
           {item.aiFinding && <p><span className="listing-chip" data-severity={item.aiFinding.level}>{item.aiFinding.levelLabel}</span> {item.aiFinding.message}</p>}
           {item.takenDown && <TakenDownNote t={t} match={item.takenDown} />}
-          {item.text && <PictureText t={t} text={item.text} number={index + 1} busy={reread.isPending} again={() => { setSaid(null); reread.mutate(item.id); }} />}
-          {item.objects && <PictureObjectsBlock t={t} seen={item.objects} busy={objects.isPending}
+          {item.text && <PictureText t={t} text={item.text} number={index + 1} busy={reread.isPending} again={() => { setSaid(null); reread.mutate(item.id); }} target={target} />}
+          {item.objects && <PictureObjectsBlock t={t} seen={item.objects} busy={objects.isPending} target={target}
             answer={(code, answers) => { setSaid(null); objects.mutate({ path: '/' + encodeURIComponent(item.id) + '/objects/' + encodeURIComponent(code), body: { answers } }); }}
             again={() => { setSaid(null); objects.mutate({ path: '/' + encodeURIComponent(item.id) + '/look', body: {} }); }} />}
           {page.canEdit && (removing === item.id ? <div className="files-actions">
             <button type="button" className="btn btn-small btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}>{t('app.images.delete.confirm')}</button>
             <button type="button" className="btn btn-small" onClick={() => setRemoving('')}>{t('app.images.delete.cancel')}</button></div>
             : <button type="button" className="btn btn-small btn-quiet" aria-label={fill(t('app.images.delete.aria'), index + 1)} onClick={() => setRemoving(item.id)}>{t('app.images.delete')}</button>)}
-        </li>)}
+          </li>;
+        })}
         {page.canAdd && <li><button type="button" className="image-add" onClick={choose}>{t('app.images.add.tile')}</button></li>}
       </ul>
     </section>}

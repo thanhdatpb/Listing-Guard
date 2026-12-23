@@ -127,7 +127,13 @@ export const peekHistory = { versions: [{ version: 2, kind: 'Sửa', status: 'Đ
 
 export const listingImages = {
   id: 'jrs', sku: 'JRS-0412', canEdit: true, canAdd: true, max: 12, maxMegabytes: 10, maxMegapixels: 40,
-  items: Array.from({ length: 7 }, (_, index) => ({ id: 'img' + (index + 1), kind: 'MOCKUP', kindLabel: 'Mockup', mime: 'image/png', width: 2000, height: 2000, kilobytes: 420 })),
+  items: Array.from({ length: 7 }, (_, index) => ({ id: 'img' + (index + 1), kind: 'MOCKUP', kindLabel: 'Mockup', mime: 'image/png', width: 2000, height: 2000, kilobytes: 420,
+    marks: [] as object[] })).map((image, index) => index !== 1 ? image : { ...image,
+    // a mark in the text of the second picture, with its place (ADR-123)
+    marks: [{ number: 1, level: 'FIX', label: '1: Zorvex Quilt, Cần sửa ngay', left: 400, top: 900, right: 1600, bottom: 1100 }],
+    text: { status: 'DONE', statusLabel: 'Đã đọc chữ trên ảnh', canReread: true, lines: [{ text: 'ZORVEX QUILT', unsure: false }], checked: true, unplaced: null,
+      findings: [{ severity: 'severe', level: 'Cần sửa ngay', message: 'Chữ trên ảnh có nhãn hiệu trong danh sách theo dõi.', source: 'Danh sách theo dõi', mark: 'Zorvex Quilt', number: 1 }] },
+  }),
 };
 
 // the same pictures for a lead who may say that they were taken down (ADR-119): none is a design, two are also in other listings

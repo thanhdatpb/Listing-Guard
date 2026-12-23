@@ -40,8 +40,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 /**
- * ADR-120, the list of "Kiểm thiết kế" with every part of the check turned on: the counts of each level and of what is not fully checked, the newest two hundred,
- * and the budgets of a request, also of the pictures of a listing (ADR-119). Every picture is drawn here.
+ * ADR-120 and ADR-123, the list of "Kiểm thiết kế" with every part of the check turned on: the counts of what is to fix, to answer and still being checked, the
+ * newest two hundred, and the budgets of a request, also of the pictures of a listing (ADR-119). Every picture is drawn here.
  */
 @Import(CountingDataSourceConfig.class)
 @TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
@@ -116,43 +116,92 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
     }
 
     @Test
-    void aDesignIsUnfinishedUntilEachPartOfTheCheckRanAndIsCountedInItsLevel() throws Exception {
+    void aDesignIsBeingCheckedUntilEachPartRanAndIsThenCountedWhereItStands() throws Exception {
         String first = upload("Thiết kế 1", Color.RED);
         String second = upload("Thiết kế 2", Color.BLUE);
         JsonNode list = data(designer, get(LIST));
         assertThat(list.path("batchMax").asInt()).isEqualTo(20);
         assertThat(list.path("cut").asBoolean()).isFalse();
-        assertThat(list.path("filters").findValuesAsText("code")).containsExactly("ALL", "FIX", "WATCH", "OK", "UNFINISHED");
-        assertThat(list.path("filters").findValuesAsText("label")).containsExactly("Tất cả", "Cần sửa ngay", "Nên xem", "Ổn", "Chưa kiểm xong");
+        assertThat(list.path("filters").findValuesAsText("code")).containsExactly("FIX", "ANSWER", "CHECKING", "OK", "ALL");
+        assertThat(list.path("filters").findValuesAsText("label")).containsExactly("Cần sửa", "Cần trả lời", "Đang kiểm", "Ổn", "Tất cả");
         assertThat(count(list, "ALL")).isEqualTo(2);
-        assertThat(count(list, "UNFINISHED")).isEqualTo(2);
+        assertThat(count(list, "CHECKING")).isEqualTo(2);
+        assertThat(list.path("items").get(0).path("why").asText()).isEqualTo("Máy đang đọc chữ trên ảnh");
 
         // the text is read, but nobody looked at the picture yet
         readInFull(first);
         readInFull(second);
         list = data(designer, get(LIST));
         assertThat(count(list, "OK")).as("not before the picture was looked at").isZero();
-        assertThat(count(list, "UNFINISHED")).isEqualTo(2);
+        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'DONE', ocr_text = 'HELLO THERE' WHERE id = ?", UUID.fromString(second));
+        assertThat(data(designer, get(LIST + "/" + second)).path("clear").path("label").asText()).as("nothing is without a problem while a part is at work")
+                .doesNotContain("dòng chữ");
+        assertThat(count(list, "CHECKING")).isEqualTo(2);
+        assertThat(list.path("items").get(0).path("why").asText()).isEqualTo("Máy đang tìm đồ vật và nhân vật trong hình");
         assertThat(list.path("pending").asBoolean()).as("the list is asked for again until the job came to it").isTrue();
         for (int i = 0; i < 1000 && looks.lookNext(); i++) {
             // one picture a turn
         }
         list = data(designer, get(LIST));
         assertThat(count(list, "OK")).isEqualTo(2);
-        assertThat(count(list, "UNFINISHED")).isZero();
+        assertThat(count(list, "CHECKING")).isZero();
         assertThat(list.path("pending").asBoolean()).isFalse();
+        assertThat(data(designer, get(LIST + "/" + second)).path("clear").path("label").asText()).isEqualTo("Không thấy vấn đề: 1 dòng chữ trên ảnh");
+        assertThat(list.path("items").get(0).path("why").asText()).as("says nothing is safe").isEqualTo("Máy không thấy gì phải sửa, nhưng có thể bỏ sót");
+        assertThat(list.path("items").get(0).path("next").asText()).isEqualTo("Tự xem ảnh");
 
         // a design is taken down: the other one is not finished until it was compared
         assertThat(data(w.lead(), post(LIST + "/" + first + "/takedowns").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"TRADEMARK\",\"date\":\"2026-12-01\"}")).path("outcome").asText()).isEqualTo("DONE");
         list = data(designer, get(LIST));
         assertThat(count(list, "FIX")).as("the design itself").isEqualTo(1);
-        assertThat(count(list, "WATCH")).isEqualTo(1);
-        assertThat(count(list, "UNFINISHED")).isEqualTo(1);
+        assertThat(count(list, "CHECKING")).isEqualTo(1);
+        for (JsonNode item : list.path("items")) {
+            boolean itself = item.path("id").asText().equals(first);
+            assertThat(item.path("why").asText()).isEqualTo(itself ? "Giống một thiết kế đã bị gỡ" : "Máy đang so với các thiết kế đã bị gỡ");
+            assertThat(item.path("next").asText()).isEqualTo(itself ? "Xem chỗ cần sửa" : "Mở");
+        }
         for (int i = 0; i < 1000 && takenDown.hashNext(); i++) {
             // one picture a turn
         }
-        assertThat(count(data(designer, get(LIST)), "UNFINISHED")).isZero();
+        assertThat(count(data(designer, get(LIST)), "CHECKING")).isZero();
+    }
+
+    /** ADR-123: an answer a person owes stands apart from what is to fix, with the number of questions; the page counts the same things. */
+    @Test
+    void aDesignWithAQuestionIsAskedAboutAndThePageCountsTheSame() throws Exception {
+        when(looker.look(any())).thenReturn(new LookReading(LookReading.Status.DONE, "fake@1", List.of(new LookReading.Found("pikachu", 0.5, 10, 5, 50, 35))));
+        String id = upload("Thiết kế 1", Color.ORANGE);
+        readInFull(id);
+        for (int i = 0; i < 1000 && (looks.lookNext() || takenDown.hashNext()); i++) {
+            // one picture a turn
+        }
+        JsonNode list = data(designer, get(LIST));
+        assertThat(count(list, "ANSWER")).isEqualTo(1);
+        assertThat(list.path("items").get(0).path("level").asText()).isEqualTo("WATCH");
+        assertThat(list.path("items").get(0).path("why").asText()).isEqualTo("Có thể là nhân vật Pikachu");
+        assertThat(list.path("items").get(0).path("next").asText()).isEqualTo("Trả lời 1 câu");
+        JsonNode page = data(designer, get(LIST + "/" + id));
+        assertThat(page.path("heading").asText()).isEqualTo("Trả lời 1 câu hỏi");
+        assertThat(page.path("tasks").get(0).path("question").asBoolean()).isTrue();
+        assertThat(page.path("marks").get(0).path("label").asText()).startsWith("1: ").endsWith("Nên xem");
+
+        assertThat(data(designer, post(LIST + "/" + id + "/objects/pikachu").contentType(MediaType.APPLICATION_JSON).content("{\"answers\":{\"is_character\":true}}"))
+                .path("outcome").asText()).isEqualTo("DONE");
+        assertThat(count(data(designer, get(LIST)), "FIX")).isEqualTo(1);
+        page = data(designer, get(LIST + "/" + id));
+        assertThat(page.path("heading").asText()).isEqualTo("Sửa 1 chỗ");
+        assertThat(page.path("tasks").get(0).path("reasons").get(0).path("suggestion").asText()).isNotBlank();
+
+        assertThat(data(designer, post(LIST + "/" + id + "/objects/pikachu").contentType(MediaType.APPLICATION_JSON).content("{\"answers\":{\"is_character\":false}}"))
+                .path("outcome").asText()).isEqualTo("DONE");
+        page = data(designer, get(LIST + "/" + id));
+        assertThat(page.path("heading").asText()).isEqualTo("Máy không thấy gì phải sửa");
+        assertThat(page.path("tasks")).isEmpty();
+        assertThat(page.path("marks")).isEmpty();
+        assertThat(page.path("clear").path("label").asText()).isEqualTo("Không thấy vấn đề: 1 hình đã trả lời");
+        assertThat(page.path("clear").path("objects").get(0).asText()).isEqualTo("pikachu");
+        assertThat(count(data(designer, get(LIST)), "OK")).isEqualTo(1);
     }
 
     @Test
@@ -160,11 +209,16 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         String one = upload("One", Color.RED);
         assertThat(data(w.lead(), post(LIST + "/" + one + "/takedowns").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"OTHER\",\"date\":\"2026-12-01\"}")).path("outcome").asText()).isEqualTo("DONE");
+        // half of them hold two marks, one of a name longer than the list shows
+        String marks = "[{\"pack\":\"trademark\",\"ruleId\":\"exact_mark\",\"level\":\"%s\",\"source\":\"CATALOG\",\"field\":\"design_text\",\"mark\":\"Quorra Vale and the Friends of "
+                + "the Teld Brin Society\",\"message\":\"m\"},{\"pack\":\"trademark\",\"ruleId\":\"exact_mark\",\"level\":\"%s\",\"source\":\"CATALOG\",\"field\":\"image_ocr\","
+                + "\"mark\":\"Zorvex Quilt\",\"message\":\"m\"}]";
         jdbc.update("INSERT INTO workspace_design_check (id, client_id, project_id, uploaded_by, name, marketplace, storage, object_key, sha256, mime, bytes, width, "
                 + "height, ocr_status, findings, level, complete, checked_at, created_at) SELECT gen_random_uuid(), ?, ?, ?, rpad('Tên thiết kế dài ' || n || ' ', 120, 'ế'), "
-                + "'ETSY', 'LOCAL', 'none/' || n, encode(sha256(('batch' || n)::bytea), 'hex'), 'image/png', 1, 1, 1, 'DONE', '[]'::jsonb, "
+                + "'ETSY', 'LOCAL', 'none/' || n, encode(sha256(('batch' || n)::bytea), 'hex'), 'image/png', 1, 1, 1, 'DONE', "
+                + "CASE WHEN n % 4 = 0 THEN ?::jsonb WHEN n % 4 = 1 THEN ?::jsonb ELSE '[]'::jsonb END, "
                 + "CASE WHEN n % 4 = 0 THEN 'FIX' WHEN n % 4 = 1 THEN 'WATCH' ELSE 'OK' END, TRUE, now(), now() - n * interval '1 minute' "
-                + "FROM generate_series(1, 204) n", w.client(), w.alpha().id(), designer.getId());
+                + "FROM generate_series(1, 204) n", w.client(), w.alpha().id(), designer.getId(), marks.formatted("high", "high"), marks.formatted("medium", "medium"));
 
         var counted = QueryCounter.count(() -> call(w.lead(), get(LIST)));
 
@@ -177,7 +231,8 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         assertThat(list.path("cut").asBoolean()).isTrue();
         assertThat(list.path("newest").asInt()).isEqualTo(200);
         assertThat(count(list, "ALL")).isEqualTo(200);
-        assertThat(count(list, "FIX") + count(list, "WATCH") + count(list, "OK")).isEqualTo(200);
+        assertThat(count(list, "FIX")).isEqualTo(50);
+        assertThat(count(list, "FIX") + count(list, "ANSWER") + count(list, "CHECKING") + count(list, "OK")).isEqualTo(200);
         int most = 0;
         String shown = list.path("items").get(1).path("id").asText();
         for (var request : List.of(get(LIST + "/" + one), get(LIST + "/" + shown))) {
@@ -231,6 +286,8 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
             assertThat(page.path("items").get(1).path("takenDown").path("href").asText()).isEqualTo("/design-check/" + design);
             assertThat(page.path("items").get(2).path("elsewhere").asText()).isEqualTo("Ảnh này đang có ở 1 listing khác");
             assertThat(page.path("items").get(2).path("objects").path("objects").get(0).path("answeredBy").asText()).isEqualTo(w.lead().getEmail());
+            assertThat(page.path("items").get(0).path("marks").get(0).path("number").asInt()).isEqualTo(1);
+            assertThat(page.path("items").get(2).path("marks")).as("answered, and nothing is left of it").isEmpty();
             assertThat(page.path("takedowns").path("entries").get(0).path("recorded").asText()).contains(w.lead().getEmail());
             System.out.printf("Pictures of a listing, every part on: %d statements%n", counted.count());
             assertThat(counted.count()).as(counted.describe()).isLessThanOrEqualTo(15);

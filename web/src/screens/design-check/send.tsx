@@ -10,13 +10,15 @@ type Design = { key: number; file: File; name: string; text: string; state: 'WAI
 
 /**
  * The form of "Kiểm thiết kế": up to twenty designs, each with its own name and printed text, sent one after another by a request of its own. The name of a file
- * is shown here, so that the person knows which one they name, and never sent. What the server refused stays in the list with the reason and can be sent again;
- * a design that arrived is not sent twice. {@code done} hears when the sending ended, with the check when the person sent just one.
+ * is shown here, so that the person knows which one they name, and never sent. Pictures may be dropped anywhere on the form. What the server refused stays in the
+ * list with the reason and can be sent again; a design that arrived is not sent twice. {@code done} hears when the sending ended, with the check when the person
+ * sent just one.
  */
 export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: string; list: DesignCheckList; done: (only: string | null) => void }) {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
+  const [over, setOver] = useState(false);
   const number = useRef(0);
   const keys = useRef(0);
   const open = list.projects.filter(project => project.enabled);
@@ -97,16 +99,30 @@ export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: strin
       : designs.length > 1 && sent === designs.length ? fill(t('app.designcheck.batch.finished'), sent) : '';
   const states = { WAITING: t('app.designcheck.batch.waiting'), SENDING: t('app.designcheck.batch.sending'), SENT: t('app.designcheck.batch.sent') };
 
-  return <form className="files-card" onSubmit={event => { void send(event); }} aria-labelledby="design-check-upload">
+  return <form className="files-card" onSubmit={event => { void send(event); }} aria-labelledby="design-check-upload"
+    onDragOver={event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      setOver(!busy);
+    }}
+    onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }}
+    onDrop={event => {
+      const files = [...event.dataTransfer.files];
+      if (files.length === 0) return;
+      event.preventDefault();
+      setOver(false);
+      if (!busy) choose(files);
+    }}>
     <h2 id="design-check-upload">{t('app.designcheck.upload.heading')}</h2>
+    <label className="files-field design-drop" data-over={over || undefined}>{t('app.designcheck.upload.file')}
+      <input type="file" multiple accept="image/png,image/jpeg" disabled={busy} aria-describedby="design-check-limits" onChange={event => {
+        choose([...event.target.files ?? []]);
+        event.target.value = '';
+      }} />
+      <span id="design-check-limits" className="files-note">{fill(t('app.designcheck.upload.limits'), list.maxMegabytes, list.maxMegapixels)}
+        {' '}{fill(t('app.designcheck.batch.note'), list.batchMax)}</span>
+    </label>
     <div className="files-fields">
-      <label className="files-field">{t('app.designcheck.upload.file')}
-        <input type="file" multiple accept="image/png,image/jpeg" disabled={busy} aria-describedby="design-check-limits" onChange={event => {
-          choose([...event.target.files ?? []]);
-          event.target.value = '';
-        }} />
-        <span id="design-check-limits" className="files-note">{fill(t('app.designcheck.upload.limits'), list.maxMegabytes, list.maxMegapixels)} {fill(t('app.designcheck.batch.note'), list.batchMax)}</span>
-      </label>
       {open.length > 1 ? <label className="files-field">{t('app.designcheck.upload.project')}
         <select name="project" required defaultValue="">
           <option value="" disabled>—</option>

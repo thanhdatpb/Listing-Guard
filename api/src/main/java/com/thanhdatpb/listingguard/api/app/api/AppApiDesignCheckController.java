@@ -86,7 +86,18 @@ class AppApiDesignCheckController {
     ResponseEntity<byte[]> readDesignCheckFile(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id) {
         DesignCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
-        DesignChecks.Picture picture = screen.picture(viewer, id).orElseThrow(support::missing);
+        return bytes(screen.picture(viewer, id).orElseThrow(support::missing));
+    }
+
+    /** A small copy of the picture, for the list, which shows many (ADR-123). */
+    @GetMapping(path = "/{id}/small")
+    ResponseEntity<byte[]> readDesignCheckSmall(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request, @PathVariable UUID id) {
+        DesignCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return bytes(screen.small(viewer, id).orElseThrow(support::missing));
+    }
+
+    private static ResponseEntity<byte[]> bytes(DesignChecks.Picture picture) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(picture.mime()))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")

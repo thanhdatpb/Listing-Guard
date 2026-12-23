@@ -136,7 +136,7 @@ it('says there are no saves yet for a set that was never saved', async () => {
 const family = { id: 'p', sku: 'MUG-P', title: 'Plain mug', header: null, can: { images: true, preview: true }, rules: [],
   rows: [{ id: 'p', sku: 'MUG-P', parent: true, name: '' }, { id: 'c1', sku: 'MUG-P-01', parent: false, name: 'Red / S' }, { id: 'c2', sku: 'MUG-P-02', parent: false, name: '' }] };
 
-const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1,
+const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1, marks: [] as object[],
   text: { status: 'EMPTY', statusLabel: 'No text', canReread: false, lines: [] as object[], checked: true, findings: [] as object[] } });
 const images = (extra: object = {}) => ({ id: 'l', sku: 'ETSY-1', canEdit: true, canAdd: true, max: 2, maxMegabytes: 10, maxMegapixels: 25, items: [image('a1', 'DESIGN')], ...extra });
 
@@ -320,4 +320,30 @@ it('shows the text read from a picture with what was found in it, and reads it a
   fireEvent.click(screen.getByRole('button', { name: 'app.images.text.reread.aria' }));
   expect(await screen.findByText('Read again.')).toBeTruthy();
   expect(posted(fetcher, '/images/a1/read')).toBeDefined();
+});
+
+it('puts the numbers of what was found on the picture, the text first and the things seen after it', async () => {
+  const thing = { code: 'smartphone', name: 'điện thoại', headline: 'Có thể có điện thoại', level: 'WATCH', levelLabel: 'Nên xem', canAnswer: true, answered: false, answeredBy: null,
+    answeredAt: null, fix: 'draw another', questions: [{ code: 'apple_logo', text: 'Apple logo?', answer: null }], number: 2 };
+  const picture = { ...read({ status: 'DONE', lines: [{ text: 'ZORVEX', unsure: false }],
+    findings: [{ severity: 'severe', level: 'Fix now', message: 'Matches a mark', source: 'Picture', mark: 'zorvex', number: 1 },
+      { severity: 'note', level: 'Note', message: 'Only noted', source: 'Picture', mark: 'mug', number: null }] }),
+  objects: { status: 'DONE', level: 'WATCH', levelLabel: 'Nên xem', note: 'guess only', pending: false, canLookAgain: false, objects: [thing] },
+  marks: [{ number: 1, level: 'FIX', label: '1: zorvex, Fix now', left: 3, top: 2, right: 15, bottom: 6 }, { number: 2, level: 'WATCH', label: '2: điện thoại', left: 0, top: 10, right: 30, bottom: 20 }] };
+  const { container } = show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ items: [picture, image('a2', 'MOCKUP')] })));
+  const first = await screen.findByRole('link', { name: '1: zorvex, Fix now' });
+  // the way to the full size stays, and only the picture with something found is drawn in its own shape
+  expect(screen.getAllByRole('link', { name: 'app.images.open' }).map(link => link.getAttribute('href'))).toEqual(['/app-api/listings/l/images/a1/file', '/app-api/listings/l/images/a2/file']);
+  expect(container.querySelectorAll('.marked-picture')).toHaveLength(1);
+  expect(container.querySelectorAll('li[data-marked]')).toHaveLength(1);
+  fireEvent.click(first);
+  expect(document.activeElement?.textContent).toContain('Matches a mark');
+  fireEvent.click(screen.getByRole('link', { name: '2: điện thoại' }));
+  expect(document.activeElement?.textContent).toContain('Có thể có điện thoại');
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('says why the text read before has no numbers', async () => {
+  show(<ImagesScreen t={t} csrf="token" />, '/listings/l/images', () => json(images({ items: [read({ status: 'DONE', canReread: true, unplaced: 'read it again' })] })));
+  expect(await screen.findByText('read it again')).toBeTruthy();
 });

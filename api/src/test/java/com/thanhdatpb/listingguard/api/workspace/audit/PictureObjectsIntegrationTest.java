@@ -130,6 +130,15 @@ class PictureObjectsIntegrationTest extends VariationsBase {
         assertThat(phone.path("code").asText()).isEqualTo("smartphone");
         assertThat(phone.path("level").asText()).isEqualTo("WATCH");
         assertThat(phone.path("answered").asBoolean()).isFalse();
+        // ADR-123: the question is a thing to do, and its number stands where the model saw it
+        JsonNode asked = data(designer, get(page));
+        JsonNode task = asked.path("tasks").get(0);
+        assertThat(List.of(task.path("kind").asText(), task.path("object").asText(), task.path("level").asText())).containsExactly("OBJECT", "smartphone", "WATCH");
+        assertThat(task.path("question").asBoolean()).isTrue();
+        assertThat(asked.path("marks")).hasSize(1);
+        JsonNode mark = asked.path("marks").get(0);
+        assertThat(List.of(mark.path("number").asInt(), mark.path("left").asInt(), mark.path("top").asInt(), mark.path("right").asInt(), mark.path("bottom").asInt()))
+                .containsExactly(task.path("number").asInt(), 1, 1, 30, 30);
 
         assertThat(data(designer, answers(page + "/objects/smartphone", "{\"answers\":{\"apple_logo\":true}}")).path("outcome").asText())
                 .isEqualTo("REJECTED");
@@ -257,6 +266,10 @@ class PictureObjectsIntegrationTest extends VariationsBase {
         lookUntilDone(asset.toString());
         JsonNode picture = data(w.lead(), get(images)).path("items").get(0).path("objects");
         assertThat(picture.path("objects").get(0).path("code").asText()).isEqualTo("smartphone");
+        assertThat(picture.path("objects").get(0).path("number").asInt()).isEqualTo(1);
+        JsonNode marks = data(w.lead(), get(images)).path("items").get(0).path("marks");
+        assertThat(marks).hasSize(1);
+        assertThat(marks.get(0).path("right").asInt()).isEqualTo(30);
         assertThat(data(w.lead(), answers(images + "/" + asset + "/objects/smartphone", NONE_OF_THEM.replace("\"brand_word\":false", "\"brand_word\":true")))
                 .path("outcome").asText()).isEqualTo("DONE");
         assertThat(data(w.lead(), get(images)).path("items").get(0).path("objects").path("level").asText()).isEqualTo("FIX");

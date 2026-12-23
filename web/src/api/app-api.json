@@ -5932,6 +5932,34 @@
         }
       }
     },
+    "/app-api/design-checks/{id}/small" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignCheckSmall",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/design-checks/{id}/listings" : {
       "get" : {
         "tags" : [ "app-api-design-check-controller" ],
@@ -14409,6 +14437,12 @@
           },
           "elsewhere" : {
             "type" : [ "string", "null" ]
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PictureMark"
+            }
           }
         }
       },
@@ -14466,6 +14500,9 @@
             "items" : {
               "$ref" : "#/components/schemas/ListingImageTextFinding"
             }
+          },
+          "unplaced" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -14486,6 +14523,10 @@
           },
           "mark" : {
             "type" : [ "string", "null" ]
+          },
+          "number" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         }
       },
@@ -14534,6 +14575,37 @@
           }
         }
       },
+      "PictureMark" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "left" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "top" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "right" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bottom" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PictureObject" : {
         "type" : "object",
         "properties" : {
@@ -14575,6 +14647,10 @@
           },
           "link" : {
             "type" : [ "string", "null" ]
+          },
+          "number" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         }
       },
@@ -16124,9 +16200,9 @@
             "type" : "string"
           },
           "project" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
-          "marketplace" : {
+          "step" : {
             "type" : "string"
           },
           "level" : {
@@ -16135,13 +16211,10 @@
           "levelLabel" : {
             "type" : "string"
           },
-          "unfinished" : {
-            "type" : "boolean"
+          "why" : {
+            "type" : "string"
           },
-          "readFull" : {
-            "type" : "boolean"
-          },
-          "readLabel" : {
+          "next" : {
             "type" : "string"
           },
           "createdAt" : {
@@ -16163,46 +16236,22 @@
           }
         }
       },
-      "DesignCheckFinding" : {
+      "DesignCheckClear" : {
         "type" : "object",
         "properties" : {
-          "levelLabel" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "where" : {
-            "type" : "string"
-          },
-          "source" : {
-            "type" : "string"
-          },
-          "mark" : {
-            "type" : [ "string", "null" ]
-          },
-          "suggestion" : {
-            "type" : [ "string", "null" ]
-          },
-          "uspto" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/UsptoCheck"
-          }
-        }
-      },
-      "DesignCheckGroup" : {
-        "type" : "object",
-        "properties" : {
-          "level" : {
-            "type" : "string"
-          },
           "label" : {
             "type" : "string"
           },
-          "findings" : {
+          "notes" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/DesignCheckFinding"
+              "$ref" : "#/components/schemas/DesignCheckReason"
+            }
+          },
+          "objects" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
             }
           }
         }
@@ -16245,11 +16294,29 @@
           "complete" : {
             "type" : "boolean"
           },
+          "heading" : {
+            "type" : "string"
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckTask"
+            }
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PictureMark"
+            }
+          },
           "notes" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
+          },
+          "clear" : {
+            "$ref" : "#/components/schemas/DesignCheckClear"
           },
           "readStatus" : {
             "type" : "string"
@@ -16268,12 +16335,6 @@
           },
           "typedText" : {
             "type" : [ "string", "null" ]
-          },
-          "groups" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DesignCheckGroup"
-            }
           },
           "width" : {
             "type" : "integer",
@@ -16319,6 +16380,66 @@
           "takenDown" : {
             "type" : "null",
             "$ref" : "#/components/schemas/TakenDownMatch"
+          }
+        }
+      },
+      "DesignCheckReason" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestion" : {
+            "type" : [ "string", "null" ]
+          },
+          "link" : {
+            "type" : [ "string", "null" ]
+          },
+          "uspto" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/UsptoCheck"
+          }
+        }
+      },
+      "DesignCheckTask" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "question" : {
+            "type" : "boolean"
+          },
+          "where" : {
+            "type" : [ "string", "null" ]
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckReason"
+            }
+          },
+          "object" : {
+            "type" : [ "string", "null" ]
           }
         }
       },

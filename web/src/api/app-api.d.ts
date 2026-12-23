@@ -2516,6 +2516,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/design-checks/{id}/small": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesignCheckSmall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/design-checks/{id}/listings": {
         parameters: {
             query?: never;
@@ -5528,6 +5544,7 @@ export interface components {
             objects: components["schemas"]["PictureObjects"];
             takenDown: components["schemas"]["TakenDownMatch"];
             elsewhere: string | null;
+            marks: components["schemas"]["PictureMark"][];
         };
         ListingImageAiFinding: {
             reason: string;
@@ -5546,6 +5563,7 @@ export interface components {
             lines: components["schemas"]["ListingImageLine"][];
             checked: boolean;
             findings: components["schemas"]["ListingImageTextFinding"][];
+            unplaced: string | null;
         };
         ListingImageTextFinding: {
             severity: string;
@@ -5553,6 +5571,8 @@ export interface components {
             message: string;
             source: string;
             mark: string | null;
+            /** Format: int32 */
+            number: number | null;
         };
         ListingImages: {
             id: string;
@@ -5570,6 +5590,20 @@ export interface components {
             items: components["schemas"]["ListingImage"][];
             takedowns: components["schemas"]["Takedowns"];
         };
+        PictureMark: {
+            /** Format: int32 */
+            number: number;
+            level: string;
+            label: string;
+            /** Format: int32 */
+            left: number;
+            /** Format: int32 */
+            top: number;
+            /** Format: int32 */
+            right: number;
+            /** Format: int32 */
+            bottom: number;
+        };
         PictureObject: {
             code: string;
             name: string;
@@ -5583,6 +5617,8 @@ export interface components {
             fix: string;
             questions: components["schemas"]["PictureObjectQuestion"][];
             link: string | null;
+            /** Format: int32 */
+            number: number | null;
         };
         PictureObjectQuestion: {
             code: string;
@@ -6149,13 +6185,12 @@ export interface components {
         DesignCheckRow: {
             id: string;
             name: string;
-            project: string;
-            marketplace: string;
+            project: string | null;
+            step: string;
             level: string;
             levelLabel: string;
-            unfinished: boolean;
-            readFull: boolean;
-            readLabel: string;
+            why: string;
+            next: string;
             createdAt: string;
             uploader: string | null;
         };
@@ -6163,19 +6198,10 @@ export interface components {
             data: components["schemas"]["DesignCheckPage"];
             meta: components["schemas"]["Meta"];
         };
-        DesignCheckFinding: {
-            levelLabel: string;
-            message: string;
-            where: string;
-            source: string;
-            mark: string | null;
-            suggestion: string | null;
-            uspto: components["schemas"]["UsptoCheck"];
-        };
-        DesignCheckGroup: {
-            level: string;
+        DesignCheckClear: {
             label: string;
-            findings: components["schemas"]["DesignCheckFinding"][];
+            notes: components["schemas"]["DesignCheckReason"][];
+            objects: string[];
         };
         DesignCheckLine: {
             text: string;
@@ -6190,13 +6216,16 @@ export interface components {
             level: string;
             levelLabel: string;
             complete: boolean;
+            heading: string;
+            tasks: components["schemas"]["DesignCheckTask"][];
+            marks: components["schemas"]["PictureMark"][];
             notes: string[];
+            clear: components["schemas"]["DesignCheckClear"];
             readStatus: string;
             readLabel: string;
             readFull: boolean;
             lines: components["schemas"]["DesignCheckLine"][];
             typedText: string | null;
-            groups: components["schemas"]["DesignCheckGroup"][];
             /** Format: int32 */
             width: number;
             /** Format: int32 */
@@ -6213,6 +6242,26 @@ export interface components {
             objects: components["schemas"]["PictureObjects"];
             takedowns: components["schemas"]["Takedowns"];
             takenDown: components["schemas"]["TakenDownMatch"];
+        };
+        DesignCheckReason: {
+            message: string;
+            source: string;
+            date: string | null;
+            suggestion: string | null;
+            link: string | null;
+            uspto: components["schemas"]["UsptoCheck"];
+        };
+        DesignCheckTask: {
+            /** Format: int32 */
+            number: number;
+            kind: string;
+            level: string;
+            levelLabel: string;
+            title: string;
+            question: boolean;
+            where: string | null;
+            reasons: components["schemas"]["DesignCheckReason"][];
+            object: string | null;
         };
         AppResponseDesignCheckCandidates: {
             data: components["schemas"]["DesignCheckCandidates"];
@@ -10873,6 +10922,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseDesignCheckPage"];
+                };
+            };
+        };
+    };
+    readDesignCheckSmall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
