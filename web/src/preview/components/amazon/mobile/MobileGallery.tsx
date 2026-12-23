@@ -1,10 +1,12 @@
 // Ported from frontend/src/components/amazon/mobile/MobileGallery.jsx of HappyC_Product_Preview_Studio at b1cec74.
 import { useState, useRef, useCallback } from 'react';
 import { Share2, ZoomIn, X } from 'lucide-react';
+import { put, useWords } from '../../../words';
 
 // MobileGallery — full-width swipe carousel + dot indicators, shared by every
 // Amazon case on mobile (real Amazon shows a single swipeable image carousel).
 const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: string[]; videos?: string[]; caseType?: number }) => {
+  const { labels } = useWords();
   const [broken, setBroken] = useState(new Set<number>());
   const [idx, setIdx] = useState(0);
   const [zoomSrc, setZoomSrc] = useState<string | null>(null);
@@ -17,6 +19,7 @@ const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: st
     ...(videos || []).map(src => ({ src, type: 'video' as const })),
   ].slice(0, mediaLimit);
   const validMedia = allMedia.filter((_, i) => !broken.has(i));
+  const more = images.length + videos.length - allMedia.length;
 
   const handleError = useCallback((media: { src: string; type: 'image' | 'video' }) => {
     setBroken(prev => new Set([...prev, allMedia.indexOf(media)]));
@@ -36,7 +39,7 @@ const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: st
   if (validMedia.length === 0) {
     return (
       <div className="flex items-center justify-center h-80 bg-gray-100 rounded-sm text-gray-400 text-sm">
-        No images / video yet
+        {labels.noPicture}
       </div>
     );
   }
@@ -51,6 +54,9 @@ const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: st
           onScroll={onScroll}
           className="flex overflow-x-auto snap-x snap-mandatory"
           style={{ scrollbarWidth: 'none' }}
+          role="group"
+          aria-label="Product photos"
+          tabIndex={0}
         >
           {validMedia.map((media, i) => (
             <div key={i} className="snap-center shrink-0 w-full aspect-square flex items-center justify-center bg-white">
@@ -71,6 +77,7 @@ const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: st
 
         {/* Share — top right */}
         <button
+          inert
           className="absolute top-2 right-2 w-9 h-9 rounded-full bg-white border border-[#D5D9D9] shadow-xs flex items-center justify-center text-gray-600 active:bg-gray-100"
           aria-label="Share product"
         >
@@ -104,6 +111,8 @@ const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: st
         </div>
       )}
 
+      {more > 0 && <p className="mt-2 text-center text-xs text-gray-500">{put(labels.morePictures, more)}</p>}
+
       {/* Full-screen tap-to-zoom viewer. The Studio uses react-zoom-pan-pinch, whose inline <style> our CSP blocks. */}
       {zoomSrc && (
         <div className="fixed inset-0 z-[60] bg-black">
@@ -123,7 +132,7 @@ const MobileGallery = ({ images = [], videos = [], caseType = 1 }: { images?: st
             />
           </div>
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/85 text-xs bg-black/40 px-3 py-1.5 rounded-full pointer-events-none">
-            Tap to zoom
+            {labels.tapZoom}
           </div>
         </div>
       )}

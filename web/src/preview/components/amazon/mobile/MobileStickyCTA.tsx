@@ -1,11 +1,11 @@
 // Ported from frontend/src/components/amazon/mobile/MobileStickyCTA.jsx of HappyC_Product_Preview_Studio at b1cec74.
 import { useState, useEffect } from 'react';
+import { Price } from '../../../words';
 
 // Sticky bottom action bar (real Amazon app pattern): slides up once the user
 // scrolls past the in-flow buy box, keeping the primary CTA always reachable.
-const MobileStickyCTA = ({ price }: { price: number }) => {
+const MobileStickyCTA = ({ price }: { price: string | null }) => {
   const [visible, setVisible] = useState(false);
-  const cur = Number(price) || 0;
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > 400);
@@ -16,6 +16,7 @@ const MobileStickyCTA = ({ price }: { price: number }) => {
 
   return (
     <div
+      inert
       className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 shadow-[0_-2px_10px_rgba(0,0,0,0.08)] px-4 pt-2.5 flex items-center gap-3 transition-transform duration-200 ease-out ${
         visible ? 'translate-y-0' : 'translate-y-full'
       }`}
@@ -23,9 +24,7 @@ const MobileStickyCTA = ({ price }: { price: number }) => {
       aria-hidden={!visible}
     >
       <div className="flex items-start leading-none text-gray-900">
-        <span className="text-[12px] relative top-0.5">$</span>
-        <span className="text-[20px] font-medium">{Math.floor(cur)}</span>
-        <span className="text-[12px] relative top-0.5">{(cur % 1).toFixed(2).substring(2)}</span>
+        <Price price={price} mark="text-[12px] relative top-0.5" whole="text-[20px] font-medium" />
       </div>
       <button
         tabIndex={visible ? 0 : -1}

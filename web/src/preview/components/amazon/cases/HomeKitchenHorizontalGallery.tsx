@@ -1,12 +1,14 @@
 // Ported from frontend/src/components/amazon/cases/HomeKitchenHorizontalGallery.jsx of HappyC_Product_Preview_Studio at b1cec74.
 import { useState, useRef, useCallback } from 'react';
 import type { MouseEvent } from 'react';
+import { useWords } from '../../../words';
 
 const ZOOM = 2.6;
 const PANEL_W = 520;
 const PANEL_H = 420;
 
 const HomeKitchenHorizontalGallery = ({ images = [], videos = [] }: { images?: string[]; videos?: string[] }) => {
+  const { labels } = useWords();
   const [brokenSet, setBrokenSet] = useState(new Set<number>());
   const [activeIdx, setActiveIdx] = useState(0);
   const [lens, setLens] = useState<{ l: number; t: number; w: number; h: number } | null>(null);
@@ -55,7 +57,7 @@ const HomeKitchenHorizontalGallery = ({ images = [], videos = [] }: { images?: s
   if (validMedia.length === 0) {
     return (
       <div className="flex items-center justify-center h-96 bg-gray-100 rounded-sm text-gray-400 text-sm">
-        Chưa có ảnh / video
+        {labels.noPicture}
       </div>
     );
   }
@@ -152,7 +154,7 @@ const HomeKitchenHorizontalGallery = ({ images = [], videos = [] }: { images?: s
 
       {canZoom && !bg && (
         <p className="mt-2 text-center text-xs text-gray-500">
-          Di chuột lên ảnh để phóng to
+          {labels.zoom}
         </p>
       )}
     </div>

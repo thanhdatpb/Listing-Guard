@@ -4,6 +4,7 @@ import EditableZone from '../../shared/EditableZone';
 import UploadPlaceholder from '../UploadPlaceholder';
 import ZoomLens from '../ZoomLens';
 import amazonCase2Tokens from '../amazonCase2Tokens';
+import { put, useWords } from '../../../words';
 
 const { thumbRail, videoSlot, moreBadge } = amazonCase2Tokens;
 
@@ -17,10 +18,11 @@ const VISIBLE_THUMB_LIMIT = 6;
 
 // Case 2 (Home & Kitchen) desktop gallery — vertical thumbnail rail + hover
 // zoom lens. Thumbnail/video counts are 100% data-driven (productData.images /
-// productData.videos): 0 images renders 0 thumbs (just an upload prompt in
+// productData.videos): 0 images renders 0 thumbs (just an empty slot in
 // the main viewer), N images renders N thumbs (collapsing into "+N" past
 // VISIBLE_THUMB_LIMIT). No fixed image/video count is assumed anywhere.
 const HomeKitchenVerticalGallery = ({ images = [], videos = [] }: { images?: string[]; videos?: string[] }) => {
+  const { labels } = useWords();
   // activeIdx: 0..images.length-1 = image thumbs, images.length = video slot
   const [activeIdx, setActiveIdx] = useState(0);
   // Video nào đang phát trong slot video. Rail giữ MỘT ô gộp "N VIDEOS" đúng như
@@ -67,7 +69,7 @@ const HomeKitchenVerticalGallery = ({ images = [], videos = [] }: { images?: str
                   type="button"
                   onClick={() => setActiveIdx(i)}
                   onMouseEnter={() => setActiveIdx(i)}
-                  aria-label={`Ảnh ${i + 1}${showMoreBadge ? ` (+${hiddenCount} ảnh khác)` : ''}`}
+                  aria-label={put(labels.picture, i + 1) + (showMoreBadge ? ` (${put(labels.morePictures, hiddenCount)})` : '')}
                   aria-pressed={selected}
                   className="relative flex items-center justify-center border transition-colors"
                   style={{
@@ -84,6 +86,7 @@ const HomeKitchenVerticalGallery = ({ images = [], videos = [] }: { images?: str
                   />
                   {showMoreBadge && (
                     <span
+                      aria-hidden="true"
                       className="absolute inset-0 flex items-center justify-center font-bold"
                       style={{
                         width: moreBadge.size,
@@ -114,7 +117,7 @@ const HomeKitchenVerticalGallery = ({ images = [], videos = [] }: { images?: str
                 type="button"
                 onClick={() => setActiveIdx(videoIdx)}
                 onMouseEnter={() => setActiveIdx(videoIdx)}
-                aria-label={`${videos.length} video sản phẩm`}
+                aria-label="Videos"
                 aria-pressed={isVideoActive}
                 className="flex items-center justify-center border overflow-hidden transition-colors"
                 style={{
@@ -167,7 +170,7 @@ const HomeKitchenVerticalGallery = ({ images = [], videos = [] }: { images?: str
                 việc chuyển video phải nằm ở đây, nếu không các video sau
                 sẽ không có cách nào xem được. */}
             {videos.length > 1 && (
-              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Chọn video">
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Videos">
                 {videos.map((_, idx) => (
                   <button
                     key={idx}
@@ -199,7 +202,7 @@ const HomeKitchenVerticalGallery = ({ images = [], videos = [] }: { images?: str
                     draggable={false}
                   />
                 ) : (
-                  <UploadPlaceholder zone="IMAGE" radius={8} label="Upload ảnh chính" />
+                  <UploadPlaceholder zone="IMAGE" radius={8} />
                 )}
               </ZoomLens>
             </div>

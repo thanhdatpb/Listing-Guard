@@ -4,22 +4,22 @@ import type { ReactNode } from 'react';
 import { Play, Share2 } from 'lucide-react';
 import EditableZone from '../../shared/EditableZone';
 import UploadPlaceholder from '../UploadPlaceholder';
+import { put, useWords } from '../../../words';
 
-// Case 1 desktop gallery — a "ready to upload" scaffold: 6 image slots + 1 video
-// slot (real Amazon Case 1 media max). Empty slots render an upload placeholder
-// at the exact measured size so swapping in real media never shifts layout.
-const MAX_IMAGES = 6;
+// Case 1 desktop gallery — 7 media slots, the most the real page shows: 6 images
+// and the video, or 7 images when there is no video (the Studio keeps the last
+// slot for a video and loses the seventh image). Empty slots render a placeholder
+// at the exact measured size so real media never shifts the layout.
+const MAX_MEDIA = 7;
 const MAIN_W = 369;          // measured main image box
 const THUMB_SIZE = 48;    // square Amazon-style thumbnail
 
-const ClothingGallery = ({ images = [], videos = [], showUploadSlots = true }: { images?: string[]; videos?: string[]; showUploadSlots?: boolean }) => {
-  // Product API mode shows only the media that exists on the source listing.
-  // Task mode keeps the upload scaffold so the gallery stays ready for editing.
-  const imageSlots: (string | null)[] = showUploadSlots
-    ? Array.from({ length: MAX_IMAGES }, (_, i) => images[i] || null)
-    : images;
+const ClothingGallery = ({ images = [], videos = [] }: { images?: string[]; videos?: string[] }) => {
+  const { labels } = useWords();
   const videoSlot = videos[0] || null;
-  const hasVideoSlot = showUploadSlots || videos.length > 0;
+  const hasVideoSlot = videoSlot !== null || images.length < MAX_MEDIA;
+  const imageSlots: (string | null)[] = Array.from({ length: hasVideoSlot ? MAX_MEDIA - 1 : MAX_MEDIA }, (_, i) => images[i] || null);
+  const more = images.length - imageSlots.length;
   const videoIndex = imageSlots.length;
   const [activeIdx, setActiveIdx] = useState(0);
 
@@ -40,7 +40,7 @@ const ClothingGallery = ({ images = [], videos = [], showUploadSlots = true }: {
               type="button"
               onClick={() => setActiveIdx(i)}
               onMouseEnter={() => setActiveIdx(i)}
-              aria-label={`Ảnh ${i + 1}`}
+              aria-label={put(labels.picture, i + 1)}
               aria-pressed={selected}
               className={`overflow-hidden rounded-lg border bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E77600] ${
                 selected
@@ -62,7 +62,7 @@ const ClothingGallery = ({ images = [], videos = [], showUploadSlots = true }: {
               type="button"
               onClick={() => setActiveIdx(videoIndex)}
               onMouseEnter={() => setActiveIdx(videoIndex)}
-              aria-label={videoSlot ? 'Video sản phẩm' : 'Thêm video sản phẩm'}
+              aria-label={videoSlot ? 'Video' : labels.noVideo}
               aria-pressed={isVideoActive}
               className={`relative block shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E77600] ${
                 isVideoActive
@@ -92,7 +92,7 @@ const ClothingGallery = ({ images = [], videos = [], showUploadSlots = true }: {
             <MainFrame>
               {activeSrc
                 ? <video src={activeSrc} controls className="h-full w-full object-contain" />
-                : <UploadPlaceholder zone="VIDEO" radius={8} label={`Upload video (${MAIN_W}×${MAIN_W})`} />}
+                : <UploadPlaceholder zone="VIDEO" radius={8} />}
               <ShareBtn />
             </MainFrame>
           </EditableZone>
@@ -101,11 +101,12 @@ const ClothingGallery = ({ images = [], videos = [], showUploadSlots = true }: {
             {activeSrc ? (
               <img src={activeSrc} alt="Main product view" className="h-full w-full object-contain" />
             ) : (
-              <UploadPlaceholder zone="IMAGE" radius={8} label={`Upload ảnh chính (${MAIN_W}×${MAIN_W})`} />
+              <UploadPlaceholder zone="IMAGE" radius={8} />
             )}
             <ShareBtn />
           </MainFrame>
         )}
+        {more > 0 && <p className="mt-2 text-xs text-gray-500">{put(labels.morePictures, more)}</p>}
       </div>
     </div>
   );
@@ -123,6 +124,7 @@ const MainFrame = ({ children }: { children: ReactNode }) => (
 
 const ShareBtn = () => (
   <button
+    inert
     className="absolute top-2 right-2 w-9 h-9 rounded-full bg-white border border-[#D5D9D9] shadow-xs flex items-center justify-center text-gray-500 hover:text-gray-800 hover:shadow-md transition-all z-10"
     aria-label="Share product"
   >

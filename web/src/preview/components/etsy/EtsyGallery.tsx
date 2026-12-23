@@ -1,12 +1,16 @@
 // Ported from frontend/src/components/etsy/EtsyGallery.jsx of HappyC_Product_Preview_Studio at b1cec74.
 import { useEffect, useRef, useState } from 'react';
+import type { SyntheticEvent } from 'react';
 import { Play, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import useIsMobile from '../../hooks/useIsMobile';
+import { put, useWords } from '../../words';
 
-const PLACEHOLDER = 'https://upload.wikimedia.org/wikipedia/commons/1/14/No_Image_Available.jpg';
+// A picture that cannot be loaded leaves its slot empty; the Studio puts a picture of another host there.
+const leaveEmpty = (event: SyntheticEvent<HTMLImageElement>) => { event.currentTarget.style.visibility = 'hidden'; };
 
 // Etsy mobile uses a full-width swipe carousel; desktop keeps the thumbnail rail.
 const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?: string[] }) => {
+  const { labels } = useWords();
   const mobile = useIsMobile();
   const trackRef = useRef<HTMLDivElement>(null);
   const allMedia: { src: string; type: 'image' | 'video' }[] = [
@@ -16,7 +20,7 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
   const [activeIdx, setActiveIdx] = useState(0);
   const total = allMedia.length;
   const activeIndex = total ? activeIdx % total : 0;
-  const active = allMedia[activeIndex] || { src: PLACEHOLDER, type: 'image' };
+  const active = allMedia[activeIndex];
   const go = (dir: number) => setActiveIdx((i) => (i + dir + total) % total);
 
   const handleScroll = () => {
@@ -33,7 +37,7 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
   if (total === 0) {
     return (
       <div className="flex aspect-square items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-400">
-        Chưa có ảnh hoặc video
+        {labels.noPicture}
       </div>
     );
   }
@@ -46,7 +50,9 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
           onScroll={handleScroll}
           className="flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
           style={{ scrollbarWidth: 'none' }}
-          aria-label="Ảnh và video sản phẩm"
+          role="group"
+          aria-label="Product photos"
+          tabIndex={0}
         >
           {allMedia.map((media, idx) => (
             <div key={idx} className="h-full w-full shrink-0 snap-center">
@@ -56,16 +62,16 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
                   controls
                   preload="metadata"
                   playsInline
-                  aria-label={`Video sản phẩm ${idx + 1}`}
+                  aria-label={`Video ${idx + 1}`}
                   className="h-full w-full bg-black object-contain"
                 />
               ) : (
                 <img
                   src={media.src}
-                  alt={`Ảnh sản phẩm ${idx + 1}`}
+                  alt={put(labels.picture, idx + 1)}
                   loading={idx === 0 ? 'eager' : 'lazy'}
                   className="h-full w-full object-cover"
-                  onError={(event) => { event.currentTarget.src = PLACEHOLDER; }}
+                  onError={leaveEmpty}
                 />
               )}
             </div>
@@ -85,7 +91,7 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
           <button
             key={idx}
             onClick={() => setActiveIdx(idx)}
-            aria-label={media.type === 'video' ? `Video ${idx + 1}` : `Ảnh ${idx + 1}`}
+            aria-label={media.type === 'video' ? `Video ${idx + 1}` : put(labels.picture, idx + 1)}
             aria-pressed={activeIndex === idx}
             className={`relative aspect-square overflow-hidden rounded-lg border transition-all
               ${activeIndex === idx ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-400'}`}
@@ -100,7 +106,7 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
                 alt=""
                 loading="lazy"
                 className="h-full w-full object-cover"
-                onError={(event) => { event.currentTarget.src = PLACEHOLDER; }}
+                onError={leaveEmpty}
               />
             )}
           </button>
@@ -113,17 +119,16 @@ const EtsyGallery = ({ images = [], videos = [] }: { images?: string[]; videos?:
             <video key={active.src} src={active.src} controls preload="metadata" playsInline className="h-full w-full object-cover" />
           ) : (
             <img
+              key={active.src}
               src={active.src}
               alt="Main product view"
               loading="lazy"
               className="h-full w-full object-cover"
-              onError={(event) => { event.currentTarget.src = PLACEHOLDER; }}
+              onError={leaveEmpty}
             />
           )}
-          <span className="absolute left-3 top-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-900 shadow-xs">
-            Bestseller
-          </span>
           <button
+            inert
             className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-white text-gray-700 shadow-sm transition-colors hover:text-red-500 active:text-red-500"
             aria-label="Add to favorites"
           >

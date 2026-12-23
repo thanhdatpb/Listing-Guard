@@ -57,7 +57,7 @@ const HeaderMobile = ({
           <input
             type="text"
             placeholder={searchPlaceholder}
-            aria-label="Từ khoá tìm kiếm Amazon"
+            aria-label="Search Amazon"
             className="h-full min-w-0 flex-1 px-3 text-base text-[#111] outline-hidden"
             {...controlledSearchProps}
           />
@@ -65,7 +65,7 @@ const HeaderMobile = ({
             type="submit"
             disabled={searchLoading}
             className="flex h-full w-12 items-center justify-center bg-[#FEBD69] active:bg-[#F3A847] disabled:cursor-wait disabled:opacity-70"
-            aria-label={searchLoading ? 'Đang tìm kiếm Amazon' : 'Tìm kiếm Amazon'}
+            aria-label={searchLoading ? 'Searching' : 'Go'}
           >
             {searchLoading
               ? <Loader2 size={21} className="animate-spin text-[#111]" aria-hidden="true" />

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import EditableZone from '../shared/EditableZone';
 import UploadPlaceholder from './UploadPlaceholder';
+import { useWords } from '../../words';
 
 // A+ "Featured content" carousel — structure measured from the real Amazon page.
 // Viewport 1293×530 (100% + aspect-ratio), overflow hidden. Track width is
@@ -12,9 +13,10 @@ import UploadPlaceholder from './UploadPlaceholder';
 // display:none. currentSlide is the single source of truth for both the
 // transform and the active dot. Circular via modulo. No autoplay.
 //
-// Slides are DATA-DRIVEN (productData.aPlusSlides). Empty → one default upload
+// Slides are DATA-DRIVEN (productData.aPlusSlides). Empty → one default empty
 // slot. Each slide is its own IMAGE (red) EditableZone with id `aplus-slide-N`.
 const AplusCarousel = ({ slides = [] }: { slides?: string[] }) => {
+  const { labels } = useWords();
   const items: (string | null)[] = slides.length > 0 ? slides : [null]; // empty → 1 default placeholder slide
   const total = items.length;
 
@@ -59,7 +61,7 @@ const AplusCarousel = ({ slides = [] }: { slides?: string[] }) => {
                 <div className="w-full h-full overflow-hidden" style={{ borderRadius: 0 }}>
                   {src
                     ? <img src={src} alt={`A+ slide ${i + 1}`} loading="lazy" className="w-full h-full" style={{ objectFit: 'fill', borderRadius: 0 }} />
-                    : <UploadPlaceholder zone="IMAGE" radius={0} label={`Upload slide A+ #${i + 1}`} />}
+                    : <UploadPlaceholder zone="IMAGE" radius={0} label={labels.noAplus} />}
                 </div>
               </EditableZone>
             </div>

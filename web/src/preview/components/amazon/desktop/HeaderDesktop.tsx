@@ -77,7 +77,7 @@ const HeaderDesktop = ({
           <select
             className="h-full bg-[#F3F3F3] border-r border-[#CDCDCD] text-[#111] text-xs px-2 outline-hidden cursor-pointer"
             style={{ minWidth: 52, maxWidth: 56 }}
-            aria-label="Danh mục Amazon"
+            aria-label="Department"
           >
             <option>All</option>
             <option>Clothing</option>
@@ -86,7 +86,7 @@ const HeaderDesktop = ({
           <input
             type="text"
             placeholder={searchPlaceholder}
-            aria-label="Từ khoá tìm kiếm Amazon"
+            aria-label="Search Amazon"
             className="h-full min-w-0 flex-1 px-3 text-base text-[#111] outline-hidden"
             {...controlledSearchProps}
           />
@@ -94,7 +94,7 @@ const HeaderDesktop = ({
             type="submit"
             disabled={searchLoading}
             className="flex h-full w-12 shrink-0 items-center justify-center bg-[#FF9900] transition-colors hover:bg-[#E47911] disabled:cursor-wait disabled:bg-[#f3a847]"
-            aria-label={searchLoading ? 'Đang tìm kiếm Amazon' : 'Tìm kiếm Amazon'}
+            aria-label={searchLoading ? 'Searching' : 'Go'}
           >
             {searchLoading
               ? <Loader2 size={20} className="animate-spin text-[#111]" aria-hidden="true" />
