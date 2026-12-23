@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Gallery of logos (ADR-118, proposed)
+
+- `feature/logo-gallery`: the parts of a picture are compared with image vectors of logos an operator chose (`logo_gallery`, `workspace_picture_vector`, V112); `hf-convert --logo-candidates`, the one-shot job `logo-gallery`, `AI_SIDECAR_LOGO_GRID`. Off by default (`LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED`). The drawing address of the USPTO was never asked, and nothing was measured on a real logo. [Guide](../logo-gallery.md).
+
 ## Characters in pictures (ADR-117, proposed)
 
 - `feature/picture-list-2`: list `design-objects-2026-12b` (thirteen objects, thirty characters), thresholds in a file of the operator, and answers that stay valid under a new list while the questions are the same. No migration. Recall on real designs is unknown.

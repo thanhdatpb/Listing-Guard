@@ -10,6 +10,16 @@ public interface PictureLooker {
     /** @param image the bytes of one JPEG or PNG */
     LookReading look(byte[] image);
 
+    /** As {@link #look}, with the image vector of every part of the picture, for the gallery of logos (ADR-118). */
+    default LookReading lookWithVectors(byte[] image) {
+        return look(image);
+    }
+
+    /** The image vector of one logo, without the empty paper around it (ADR-118). */
+    default LogoVector logo(byte[] image) {
+        return LogoVector.without(LookReading.Status.NOT_ENABLED);
+    }
+
     /** The looker of an installation without a sidecar. */
     static PictureLooker disabled() {
         return new PictureLooker() {

@@ -92,7 +92,7 @@ public class WorkspaceDataCommands {
             // ADR-111 (V108): the designs checked before a listing exists point at a project; their pictures are in the same folder
             "workspace_design_check",
             // ADR-112 (V109): what was seen in pictures and what people answered; they name pictures, with no foreign key
-            "workspace_picture_answer", "workspace_picture_look",
+            "workspace_picture_answer", "workspace_picture_vector", "workspace_picture_look",
             // ADR-113 (V110): who asked for the USPTO status of a mark; a serial number and a person, with no foreign key to a listing
             "workspace_tsdr_request",
             "workspace_feed_report_row", "workspace_feed_report",

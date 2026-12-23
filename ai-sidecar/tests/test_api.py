@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import limits, models
+from app import limits, models, objects
 from app.engines import OcrLine
 from app.main import create_app
 
@@ -57,14 +57,17 @@ class FakeLooker:
         if self.load_error:
             raise self.load_error
 
-    def score(self, pictures):
+    def look(self, pictures):
         self.seen.extend(picture.size for picture in pictures)
         if self.during:
             during, self.during = self.during, None
             during()
         if self.error:
             raise self.error
-        return [dict(self.scores) for _ in pictures]
+        return [objects.Seen(dict(self.scores), self.vector(picture)) for picture in pictures]
+
+    def vector(self, picture):
+        return [1.0] + [0.0] * (models.LOOK_DIMENSIONS - 1)
 
 
 def client(ocr=None, embedder=None, looker=None):

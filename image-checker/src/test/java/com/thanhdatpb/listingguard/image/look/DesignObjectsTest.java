@@ -130,6 +130,21 @@ class DesignObjectsTest {
     }
 
     @Test
+    void theOperatorsFileAlsoSaysFromWhichLikenessALogoIsReported(@TempDir Path folder) throws Exception {
+        assertThat(PictureThresholds.starting().logo("90000001")).isEqualTo(PictureThresholds.STARTING_LOGO);
+        Path file = folder.resolve("thresholds.yaml");
+        Files.writeString(file, "logos:\n  default: 0.9\n  \"90000001\": 0.7\n");
+        PictureThresholds thresholds = PictureThresholds.read(file, list);
+        assertThat(thresholds.logo("90000001")).isEqualTo(0.7);
+        assertThat(thresholds.logo("90000002")).isEqualTo(0.9);
+        assertThat(thresholds.object("smartphone")).as("objects without a line start where they start").isEqualTo(PictureThresholds.STARTING);
+        for (String wrong : List.of("logos:\n  some_logo: 0.7\n", "logos:\n  \"90000001\": 1.2\n")) {
+            Files.writeString(file, wrong);
+            assertThatThrownBy(() -> PictureThresholds.read(file, list)).as(wrong).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
     void atMostTheThreeBestCharactersOfAPictureAreReported() {
         assertThat(list.detected(List.of(found("yoda", 0.3), found("pikachu", 0.5), found("grogu", 0.9), found("naruto", 0.4), found("guitar", 0.2),
                 found("tigger", 0.09)), PictureThresholds.starting())).extracting(detected -> detected.object().code())

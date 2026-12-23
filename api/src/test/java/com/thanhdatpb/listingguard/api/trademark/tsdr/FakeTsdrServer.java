@@ -64,6 +64,7 @@ public final class FakeTsdrServer implements AutoCloseable {
     private final Map<String, Runnable> actions = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> seen = new ConcurrentHashMap<>();
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
+    private final Map<String, byte[]> drawings = new ConcurrentHashMap<>();
     private volatile String requiredKey;
     private volatile boolean otherService;
 
@@ -72,6 +73,7 @@ public final class FakeTsdrServer implements AutoCloseable {
         // a stalled answer must not hold up the next one
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.createContext("/ts/cd/casestatus/", this::status);
+        server.createContext("/ts/cd/rawImage/", this::drawing);
         behaviours.put(PROBE, Behaviour.OK);
         server.start();
     }
@@ -102,6 +104,12 @@ public final class FakeTsdrServer implements AutoCloseable {
 
     public FakeTsdrServer serve(String serial, Behaviour behaviour) {
         return serve(serial, behaviour, null);
+    }
+
+    /** The drawing of this serial number (ADR-118); any other is answered with 404. */
+    public FakeTsdrServer drawing(String serial, byte[] bytes) {
+        drawings.put(serial, bytes);
+        return this;
     }
 
     /** What happens elsewhere while this serial number is being asked about: the answer is sent when {@code action} returns. */
@@ -193,6 +201,22 @@ public final class FakeTsdrServer implements AutoCloseable {
                 + "<GoodsServicesBag>" + goods + "</GoodsServicesBag><ApplicantBag>" + parties + "</ApplicantBag>"
                 + "<RecordAttorney><Contact><Name><EntityName>Synthetic Attorney</EntityName><PersonName><PersonFullName>Synthetic Attorney</PersonFullName>"
                 + "</PersonName></Name>" + contact + "</Contact></RecordAttorney></Trademark></TrademarkBag></Transaction>";
+    }
+
+    private void drawing(HttpExchange exchange) throws IOException {
+        String path = exchange.getRequestURI().getPath();
+        String key = exchange.getRequestHeaders().getFirst(KEY_HEADER);
+        requests.add(new Request(path, key));
+        byte[] bytes = drawings.get(path.substring("/ts/cd/rawImage/".length()));
+        if (requiredKey != null && !requiredKey.equals(key)) {
+            send(exchange, 401, "", null);
+        } else if (otherService || bytes == null) {
+            send(exchange, 404, otherService ? BACKEND_404 : "", null);
+        } else {
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        }
     }
 
     private void status(HttpExchange exchange) throws IOException {

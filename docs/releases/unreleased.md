@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Gallery of logos (ADR-118)
+
+- Off by default (`LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED`): the parts of a picture are compared with drawings of registered logos an operator chose. A likeness is "Nên xem" with one question and the USPTO page; it blocks nothing. With an empty gallery the screen says that logos are not checked. Additive migration V112. [Guide](../logo-gallery.md), [ADR-118](../adr/ADR-118-gallery-of-logos.md)
+- `hf-convert --logo-candidates=<owners.txt>` lists the live marks with a drawing of those owners. The one-shot job `logo-gallery` fills the gallery from a folder, or with `--live` from the USPTO (at most 200 a run; what the USPTO answers is unverified).
+- The AI sidecar returns image vectors (`/internal/look?vectors=true`, `/internal/logo`) and has the setting `AI_SIDECAR_LOGO_GRID`; build it at the same commit. The internal app API gains `logoNote` and `link`; `/api/v1` is unchanged.
+
 ## Characters in pictures, and thresholds of the operator (ADR-117)
 
 - The list of what is looked for in pictures (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED`) is `design-objects-2026-12b`: the thirteen objects and thirty characters, each with one question. At most the three best characters of a picture are shown. Every picture is looked at again once; the answers given before stay. The AI sidecar must be built at the same commit.

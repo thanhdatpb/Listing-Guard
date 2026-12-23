@@ -46,6 +46,8 @@ services:
       - "8000"
     environment:
       AI_SIDECAR_THREADS: ${AI_SIDECAR_THREADS:-2}
+      # the parts of a picture compared with the gallery of logos (ADR-118): standard (14) or fine (55, about four times as slow)
+      AI_SIDECAR_LOGO_GRID: ${AI_SIDECAR_LOGO_GRID:-standard}
 
   api:
     image: ghcr.io/thanhdatpb/listing-guard:${LISTING_GUARD_VERSION:?Set LISTING_GUARD_VERSION in .env}
@@ -109,6 +111,8 @@ services:
       LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED: ${LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED:-false}
       # the operator's thresholds for what is seen in pictures (ADR-117), for example /operator/picture-thresholds.yaml; empty: the starting values
       LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:-}
+      # ADR-118: compares those pictures with a gallery of logos (docs/logo-gallery.md); off. Needs the listed objects above and the logo-gallery job.
+      LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED: ${LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED:-false}
       # ADR-082 §3: near duplicates inside a client. Off by default; the comparison by meaning also needs the AI sidecar.
       LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED: ${LISTING_GUARD_WORKSPACE_DUPLICATES_ENABLED:-false}
       LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD: ${LISTING_GUARD_WORKSPACE_DUPLICATES_THRESHOLD:-0.78}
@@ -353,6 +357,7 @@ services:
       LISTING_GUARD_AI_SIDECAR_BASE_URL: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}
       LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:-false}
       LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS: ${LISTING_GUARD_WORKSPACE_PICTURE_THRESHOLDS:-}
+      LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED: ${LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED:-false}
       LISTING_GUARD_TRADEMARK_CATALOG_VERSION: ${TRADEMARK_CATALOG_VERSION:-}
       LISTING_GUARD_TRADEMARK_ACTIVATION_FOLLOW: ${TRADEMARK_FOLLOW_ACTIVATION:-false}
       LISTING_GUARD_TRADEMARK_RULESET: ${LISTING_GUARD_TRADEMARK_RULESET:-classpath:rulesets/trademark-risk-2026-11b.yaml}
@@ -360,6 +365,34 @@ services:
       LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12f.yaml}
     volumes:
       - ./operator:/operator:ro
+
+  # Fills the gallery of logos from catalogs/raw/logos (logos.csv and one picture for each serial number; ADR-118, docs/logo-gallery.md) with the AI
+  # sidecar. It asks the USPTO for missing drawings only with --live, at most 200 a run, with the settings, key and lock of tsdr-status.
+  #   docker compose -f docker-compose.prod.yml --profile prod --profile tools run --rm logo-gallery --dry-run
+  #   docker compose -f docker-compose.prod.yml --profile prod --profile tools run --rm logo-gallery
+  #   docker compose -f docker-compose.prod.yml --profile prod --profile tools run --rm logo-gallery --live [--max=<n>]
+  logo-gallery:
+    image: ghcr.io/thanhdatpb/listing-guard:${LISTING_GUARD_VERSION:?Set LISTING_GUARD_VERSION in .env}
+    profiles: ["tools"]
+    mem_limit: ${JOB_MEM_LIMIT:-1g}
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: logo-gallery
+      JAVA_TOOL_OPTIONS: ${JOB_JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70.0}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      DB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CATALOGS_DIR: /catalogs
+      LISTING_GUARD_AI_SIDECAR_BASE_URL: ${LISTING_GUARD_AI_SIDECAR_BASE_URL:-}
+      LISTING_GUARD_TSDR_DOWNLOAD_ENABLED: ${TSDR_DOWNLOAD_ENABLED:-false}
+      # the TSDR key; sent only to the TSDR host, never logged. Empty while the calls are off.
+      LISTING_GUARD_TSDR_API_KEY: ${LISTING_GUARD_TSDR_API_KEY:-}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/catalogs/raw/tsdr.override.yml
+    volumes:
+      - ./catalogs/raw:/catalogs/raw:ro
 
   # Converts USPTO Trademark Applications Daily XML files (DTD V2.0) in catalogs/raw/ to one jsonl-1 file in the same
   # folder (ADR-009): the latest record of each serial number, filtered. Unverified against real data. Local files only;

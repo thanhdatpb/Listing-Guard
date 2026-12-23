@@ -36,8 +36,8 @@ class Embedder(Protocol):
 class Looker(Protocol):
     def load(self) -> None: ...
 
-    def score(self, pictures: list) -> list[dict[str, float]]:
-        """For each RGB ``PIL.Image.Image``, a score between 0 and 1 per object code of the list."""
+    def look(self, pictures: list) -> list[objects.Seen]:
+        """For each RGB ``PIL.Image.Image``, a score between 0 and 1 per object code of the list and its normalised vector."""
         ...
 
 
@@ -69,22 +69,22 @@ class SiglipLooker:
         self._processor = SiglipImageProcessor.from_pretrained(str(self._directory), local_files_only=True)
         self._model = SiglipVisionModel.from_pretrained(str(self._directory), local_files_only=True).eval()
 
-    def score(self, pictures: list) -> list[dict[str, float]]:
+    def look(self, pictures: list) -> list[objects.Seen]:
         import torch
 
-        scores: list[dict[str, float]] = []
+        seen: list[objects.Seen] = []
         with torch.inference_mode():
             for start in range(0, len(pictures), LOOK_BATCH):
                 pixels = self._processor(images=pictures[start:start + LOOK_BATCH], return_tensors="pt")
                 image = torch.nn.functional.normalize(self._model(**pixels).pooler_output, dim=-1)
                 probabilities = torch.sigmoid(image @ self._vectors.T * self._scale + self._bias)
-                for row in probabilities.tolist():
+                for row, vector in zip(probabilities.tolist(), image.tolist(), strict=True):
                     of_picture: dict[str, float] = {}
                     for code_index, probability in zip(self._code_of_vector, row):
                         code = self._codes[code_index]
                         of_picture[code] = max(probability, of_picture.get(code, 0.0))
-                    scores.append(of_picture)
-        return scores
+                    seen.append(objects.Seen(of_picture, vector))
+        return seen
 
 
 class PaddleOcrEngine:

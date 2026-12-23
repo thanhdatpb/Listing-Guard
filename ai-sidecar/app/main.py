@@ -18,7 +18,7 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from . import limits, models, objects
+from . import limits, logos, models, objects
 from .engines import Embedder, Looker, OcrEngine, PaddleOcrEngine, SentenceEmbedder, SiglipLooker
 
 log = logging.getLogger("ai-sidecar")
@@ -146,7 +146,9 @@ def decode_image(data: bytes) -> Image.Image:
 
 def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_background: bool = True,
                ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0,
-               look_wait_seconds: float = 0.0) -> FastAPI:
+               look_wait_seconds: float = 0.0, logo_grid: str = "standard") -> FastAPI:
+    if logo_grid not in logos.GRIDS:
+        raise ValueError("The grid of the logo search is standard or fine")
     ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr)
     embed_slot = Slot("embed", models.EMBEDDING.id, embedder)
     look_slot = Slot("look", models.LOOK.id, looker)
@@ -168,6 +170,7 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
     app.add_middleware(BodyLimit, limits_by_path={
         "/internal/ocr": limits.MAX_IMAGE_REQUEST_BYTES,
         "/internal/look": limits.MAX_IMAGE_REQUEST_BYTES,
+        "/internal/logo": limits.MAX_IMAGE_REQUEST_BYTES,
         "/internal/embed": limits.MAX_EMBED_REQUEST_BYTES,
     })
 
@@ -201,12 +204,23 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
             "truncated": len(lines) > limits.MAX_OCR_LINES,
         }
 
-    # one picture in, the best score of every object of the list out; the threshold is the caller's (ADR-112)
+    # one picture in, the best score of every object of the list out; the threshold is the caller's (ADR-112). With
+    # ``vectors=true`` also the image vector of every part, for the caller's gallery of logos (ADR-118)
     @app.post("/internal/look")
-    def look(image: UploadFile = File()):
+    def look(image: UploadFile = File(), vectors: bool = False):
         picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
-        found = look_slot.run(lambda engine: objects.look(engine, picture), look_wait_seconds)
-        return {"model": models.LOOK.id, "list": objects.LIST_VERSION, "objects": found}
+        if not vectors:
+            found = look_slot.run(lambda engine: objects.look(engine, picture), look_wait_seconds)
+            return {"model": models.LOOK.id, "list": objects.LIST_VERSION, "objects": found}
+        found, parts = look_slot.run(lambda engine: logos.look(engine, picture, logo_grid), look_wait_seconds)
+        return {"model": models.LOOK.id, "list": objects.LIST_VERSION, "objects": found, "dims": models.LOOK_DIMENSIONS,
+                "parts": parts}
+
+    # one logo in, its image vector out, without the empty paper around it (ADR-118)
+    @app.post("/internal/logo")
+    def logo(image: UploadFile = File()):
+        picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
+        return logos.answer_of(look_slot.run(lambda engine: logos.vector(engine, picture), look_wait_seconds))
 
     @app.post("/internal/embed")
     def embed(request: EmbedRequest):
@@ -224,4 +238,5 @@ def production_app() -> FastAPI:
     threads = max(1, int(os.environ.get("AI_SIDECAR_THREADS", "2")))
     listed = objects.load_list(Path(__file__).resolve().parent.parent / f"{objects.LIST_VERSION}.yaml")
     looker = SiglipLooker(root / models.LOOK.directory, [one.code for one in listed], threads)
-    return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads), looker)
+    return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads), looker,
+                      logo_grid=os.environ.get("AI_SIDECAR_LOGO_GRID", "standard"))

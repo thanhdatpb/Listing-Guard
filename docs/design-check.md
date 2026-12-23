@@ -79,6 +79,11 @@ Nothing is looked at again and no answer is lost. A file with a mistake stops th
 [the list](../ai-sidecar/design-objects-2026-12b.yaml); [the sidecar's measuring tool](../ai-sidecar/README.md#the-object-search) shows found, missed and false
 flags per code.
 
+## Logos
+
+Off by default: the parts of the picture are compared with a gallery of registered logos an operator chose. See [the gallery of logos](logo-gallery.md)
+([ADR-118](adr/ADR-118-gallery-of-logos.md)).
+
 ## USPTO status of a mark
 
 Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md)): a trademark finding with a USPTO serial number shows the last known
@@ -98,4 +103,5 @@ text or mark is printed and nothing is stored. It belongs to no client, so no wa
 - `workspace purge` deletes the checks and their pictures with the tenant. `workspace export` does not include them yet.
 - Tables `workspace_picture_look` and `workspace_picture_answer` (V109) for the objects; `workspace purge` deletes them, `workspace export`
   does not include them.
+- Table `workspace_picture_vector` (V112), the image vectors of pictures compared with the gallery of logos: purged, not exported.
 - Logs carry ids only, never the name of a design, its texts or the name of the uploaded file.

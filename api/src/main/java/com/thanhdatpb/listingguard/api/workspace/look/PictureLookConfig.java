@@ -30,9 +30,16 @@ public class PictureLookConfig {
         return file.isBlank() ? PictureThresholds.starting() : PictureThresholds.read(Path.of(file.strip()), DesignObjects.load());
     }
 
+    /** The gallery of logos (ADR-118), off by default. Pictures are compared with it only while the search for objects is on, by the same job. */
+    @Bean
+    @ConditionalOnBooleanProperty("listing-guard.workspace.logo-gallery.enabled")
+    LogoGallery logoGallery(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+        return new LogoGallery(jdbc, mapper, clock);
+    }
+
     @Bean
     @ConditionalOnBooleanProperty("listing-guard.workspace.design-objects.enabled")
-    PictureLooks pictureLooks(PictureThresholds thresholds, ObjectProvider<AssetStore> store, PictureLooker looker, Environment environment, JdbcTemplate jdbc, ObjectMapper mapper,
+    PictureLooks pictureLooks(PictureThresholds thresholds, ObjectProvider<LogoGallery> gallery, ObjectProvider<AssetStore> store, PictureLooker looker, Environment environment, JdbcTemplate jdbc, ObjectMapper mapper,
                               Clock clock) {
         AssetStore pictures = store.getIfAvailable();
         if (pictures == null) {
@@ -40,7 +47,7 @@ public class PictureLookConfig {
                     + "(listing-guard.workspace.assets.enabled and a folder).");
         }
         boolean sidecar = !environment.getProperty("listing-guard.ai.sidecar.base-url", "").isBlank();
-        return new PictureLooks(thresholds, pictures, looker, sidecar, jdbc, mapper, clock);
+        return new PictureLooks(thresholds, gallery.getIfAvailable(), pictures, looker, sidecar, jdbc, mapper, clock);
     }
 
     @Bean

@@ -75,5 +75,8 @@ LOOK = PinnedModel(
 
 EMBEDDING_DIMENSIONS = 384
 
+# the length of an image vector of LOOK
+LOOK_DIMENSIONS = 768
+
 OCR_ENGINE = "paddleocr"
 OCR_MODEL_ID = f"{OCR_DETECTION.id}+{OCR_RECOGNITION.id}"

@@ -147,6 +147,7 @@ public record TsdrProperties(
      * The calls to the TSDR. Off by default: the job refuses a live run unless {@code enabled} and a key are set.
      *
      * @param apiKey      the key, only from {@code LISTING_GUARD_TSDR_API_KEY}; sent only to the host of {@code baseUrl}
+     * @param imagePath   the drawing of a mark, from USPTO's FAQ page; the type and the size of the answer are unverified (ADR-118)
      * @param probeSerial a serial number that exists (the example of USPTO's FAQ page), asked about to tell a missing mark from a key
      *                    that gets {@code 404} for everything
      */
@@ -156,6 +157,7 @@ public record TsdrProperties(
             @DefaultValue("USPTO-API-KEY") String apiKeyHeader,
             @DefaultValue("https://tsdrapi.uspto.gov") String baseUrl,
             @DefaultValue("/ts/cd/casestatus/sn{serial}/info.xml") String statusPath,
+            @DefaultValue("/ts/cd/rawImage/{serial}") String imagePath,
             @DefaultValue("tsdrapi.uspto.gov") List<String> allowedHosts,
             @DefaultValue("2s") Duration minInterval,
             @DefaultValue("4") int maxAttempts,
@@ -179,12 +181,8 @@ public record TsdrProperties(
             if (minInterval.isNegative() || initialBackoff.isNegative() || maxBackoff.isNegative()) {
                 throw new IllegalArgumentException("listing-guard.trademark.tsdr.download: intervals must not be negative.");
             }
-            if (statusPath.indexOf("{serial}") < 0 || statusPath.indexOf("{serial}") != statusPath.lastIndexOf("{serial}")
-                    || !statusPath.startsWith("/") || statusPath.contains("?") || statusPath.contains("#")
-                    || statusPath.chars().anyMatch(Character::isWhitespace)) {
-                throw new IllegalArgumentException("listing-guard.trademark.tsdr.download.status-path must start with / and "
-                        + "contain {serial} once, with no query, fragment or space.");
-            }
+            path("status-path", statusPath);
+            path("image-path", imagePath);
             URI base = URI.create(baseUrl);
             String host = base.getHost() == null ? "" : base.getHost().toLowerCase(Locale.ROOT);
             boolean https = "https".equalsIgnoreCase(base.getScheme());
@@ -196,6 +194,15 @@ public record TsdrProperties(
             if (!allowedHosts.contains(host)) {
                 throw new IllegalArgumentException("listing-guard.trademark.tsdr.download.allowed-hosts must contain the host "
                         + "of base-url (" + host + ").");
+            }
+        }
+
+        private static void path(String key, String path) {
+            if (path.indexOf("{serial}") < 0 || path.indexOf("{serial}") != path.lastIndexOf("{serial}")
+                    || !path.startsWith("/") || path.contains("?") || path.contains("#")
+                    || path.chars().anyMatch(Character::isWhitespace)) {
+                throw new IllegalArgumentException("listing-guard.trademark.tsdr.download." + key + " must start with / and "
+                        + "contain {serial} once, with no query, fragment or space.");
             }
         }
 
@@ -214,7 +221,7 @@ public record TsdrProperties(
         }
 
         private Download tried(int attempts, Duration atMost) {
-            return new Download(enabled, apiKey, apiKeyHeader, baseUrl, statusPath, allowedHosts, minInterval, attempts,
+            return new Download(enabled, apiKey, apiKeyHeader, baseUrl, statusPath, imagePath, allowedHosts, minInterval, attempts,
                     initialBackoff, shorter(maxBackoff, atMost), shorter(connectTimeout, atMost), shorter(readTimeout, atMost),
                     maxResponseSize, userAgent, probeSerial);
         }

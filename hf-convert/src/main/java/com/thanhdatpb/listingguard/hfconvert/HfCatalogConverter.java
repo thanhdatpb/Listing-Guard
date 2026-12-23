@@ -257,7 +257,15 @@ public final class HfCatalogConverter {
         return "'" + text.replace("'", "''") + "'";
     }
 
-    private static String list(List<HfDataset.ParquetFile> files) {
+    /** A SQL expression for an owner's name as names are compared: capitals, no punctuation, no legal suffix; null when nothing is left. */
+    static String ownerName(String column, HfOwnerColumns owner) {
+        String suffixes = String.join("|", owner.suffixes());
+        String suffixPattern = "(?:^| )(?:" + suffixes + ")(?: (?:" + suffixes + "))*$";
+        return "nullif(regexp_replace(trim(regexp_replace(upper(replace(" + column + ", '.', '')), "
+                + "'[[:punct:][:space:]\\p{P}]+', ' ', 'g')), " + literal(suffixPattern) + ", ''), '')";
+    }
+
+    static String list(List<HfDataset.ParquetFile> files) {
         return files.stream().map(f -> literal(f.duckdbPath())).collect(Collectors.joining(", ", "[", "]"));
     }
 
@@ -783,8 +791,6 @@ public final class HfCatalogConverter {
                     statement.execute("CREATE TEMP TABLE owner_counts (normalized VARCHAR, owner_count BIGINT)");
                     return;
                 }
-                String suffixPattern = "(?:^| )(?:" + String.join("|", owner.suffixes())
-                        + ")(?: (?:" + String.join("|", owner.suffixes()) + "))*$";
                 statement.execute("""
                         CREATE TEMP TABLE owner_counts AS
                         WITH latest_party AS (
@@ -798,8 +804,7 @@ public final class HfCatalogConverter {
                             QUALIFY TRY_CAST(trim(o.%s) AS INTEGER) = max(TRY_CAST(trim(o.%s) AS INTEGER))
                                 OVER (PARTITION BY c.serial)
                         ), names AS (
-                            SELECT serial, nullif(regexp_replace(trim(regexp_replace(upper(replace(raw_name, '.', '')),
-                                '[[:punct:][:space:]\\p{P}]+', ' ', 'g')), %s, ''), '') AS owner_name
+                            SELECT serial, %s AS owner_name
                             FROM latest_party
                         )
                         SELECT c.normalized,
@@ -808,7 +813,7 @@ public final class HfCatalogConverter {
                         FROM candidates c LEFT JOIN names n USING (serial) GROUP BY c.normalized
                         """.formatted(owner.name(), list(ownerFiles), owner.serial(), owner.date(), owner.file(),
                         owner.party(), owner.party(), owner.firstParty(), owner.lastParty(), owner.party(), owner.party(),
-                        literal(suffixPattern)));
+                        ownerName("raw_name", owner)));
             }
         }
 

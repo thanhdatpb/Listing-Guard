@@ -1,0 +1,10 @@
+# Profile for the one-shot logo-gallery job (ADR-118): no web server, the process ends when the job ends. It makes the image vectors of the logos in
+# catalogs/raw/logos with the AI sidecar. It asks the USPTO only with --live, under the settings and the lock of the tsdr-status job.
+spring:
+  main:
+    web-application-type: none
+
+listing-guard:
+  workspace:
+    logo-gallery:
+      enabled: true
