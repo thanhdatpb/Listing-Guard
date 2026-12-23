@@ -164,7 +164,8 @@ public class ListingPageScreen {
         boolean exported = marks != null && marks.values().stream().anyMatch(FamilyChanges::exportedBefore);
         FamilyPageViews.Page page = views.build(actor, family, found.account(), FamilyPageViews.Typed.none(), Map.of(), focus, marks);
         Map<UUID, String> printed = printed(family);
-        List<Row> rows = page.rows().stream().map(row -> marked(row(row, printed.getOrDefault(row.id(), "")), marks, exported)).toList();
+        Map<UUID, String> names = PreviewVariants.of(family, null).names();
+        List<Row> rows = page.rows().stream().map(row -> marked(row(row, printed.getOrDefault(row.id(), "")), marks, exported).named(names.getOrDefault(row.id(), ""))).toList();
         int pending = exported ? (int) rows.stream().filter(row -> row.added() || pendingChange(marks, row)).count() : 0;
         EditorViews editor = editorViews.getIfAvailable();
         EditorLimits limits = editor == null ? null : editor.limits(found.account(), head);
@@ -259,7 +260,7 @@ public class ListingPageScreen {
         ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
         return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
                 row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), rules, cells,
-                row.findingsHref() != null, false, false, designText);
+                row.findingsHref() != null, false, false, designText, "");
     }
 
     /** A child nobody exported yet in a set that was exported is {@code added}; a child that was stopped is {@code stopped}, exported or not. */

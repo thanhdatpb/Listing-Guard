@@ -16,12 +16,14 @@ import java.util.List;
  * @param layouts      the layouts a person may choose, empty for Etsy
  * @param row          the listing drawn, one of {@code rows}
  * @param rows         the parent and the children of a set, or the listing that stands alone
- * @param pictures     the mockups in the order the seller gave them, never a design
- * @param pictureNote  why there is no picture, null when there is one
+ * @param pictures     the mockups in the order the seller gave them, never a design; those of the parent for a child without any of its own
+ * @param pictureNote  why there is no picture, or that they are the pictures of the parent; null when they are the listing's own
+ * @param buttonNote   why nobody can tell which button the page has; null when the listing tells, and for Etsy
  */
 @Schema(name = "ListingPreview")
 public record ListingPreviewView(String id, String marketplace, @Schema(nullable = true) String layout, List<Coded> layouts, String row, List<RowChoice> rows,
-                                 Product product, List<Picture> pictures, @Schema(nullable = true) String pictureNote, List<VariantGroup> variants,
+                                 Product product, List<Picture> pictures, @Schema(nullable = true) String pictureNote,
+                                 @Schema(nullable = true) String buttonNote, List<VariantGroup> variants,
                                  Check check, List<Issue> issues, List<Mark> marks, List<MissingField> missing, Labels labels) {
 
     /** A listing that can be drawn: its SKU, and what tells it from the other children when its columns say so. */
@@ -32,13 +34,16 @@ public record ListingPreviewView(String id, String marketplace, @Schema(nullable
     /**
      * What the listing says, as the seller wrote it. {@code seller} is the name of the selling account. {@code place} is the category path the listing has (the
      * product type of an Amazon listing, the category of an Etsy one). {@code price} is the text of the file: no currency is kept with it.
+     * {@code customized} says whether the listing has an Amazon Custom row, and is null when nothing says so.
      */
     @Schema(name = "ListingPreviewProduct")
     public record Product(String seller, @Schema(nullable = true) String marketplaceId, @Schema(nullable = true) String title,
                           @Schema(nullable = true) String brand, @Schema(nullable = true) String price, @Schema(nullable = true) String quantity,
                           List<String> bullets, @Schema(nullable = true) String description, List<String> tags, List<String> materials,
                           @Schema(nullable = true) String whoMade, @Schema(nullable = true) String whenMade, List<String> place,
-                          @Schema(nullable = true) String productType, @Schema(nullable = true) String searchTerms, List<Attribute> attributes) {
+                          @Schema(nullable = true) String productType, @Schema(nullable = true) String searchTerms,
+                          @Schema(nullable = true) String itemHighlights, @Schema(nullable = true) String personalization,
+                          @Schema(nullable = true) Boolean customized, List<Attribute> attributes) {
     }
 
     /** An attribute column of the row: its name as words and its value. */
@@ -65,20 +70,21 @@ public record ListingPreviewView(String id, String marketplace, @Schema(nullable
 
     /**
      * What the last check says. {@code state} is CURRENT, PARTIAL (not everything was checked), STALE (the listing changed after it), NONE or OFF;
-     * {@code level} is one of the three levels, and null when the check does not allow one to be named; {@code line} says the state in a sentence.
+     * {@code level} is one of the three levels, and null when the check does not allow one to be named; {@code line} says the state in a sentence, and
+     * {@code sharedLine} that the pictures of the parent, which this child is drawn with, were not checked in full.
      */
     @Schema(name = "ListingPreviewCheck")
-    public record Check(String state, @Schema(nullable = true) Risk level, String line) {
+    public record Check(String state, @Schema(nullable = true) Risk level, String line, @Schema(nullable = true) String sharedLine) {
     }
 
     /**
      * A finding. {@code zone} is TEXT or IMAGE, {@code level} FIX or WATCH; {@code field} is the name of the field, with the number the pictures tab gives a
      * picture when it is about one; {@code marked} says that the text it is about is marked on the page, and
-     * {@code tab} is where it is put right: CONTENT or IMAGES of the listing {@code row}.
+     * {@code tab} is where it is put right: CONTENT or IMAGES of the listing {@code row}, which is the parent for a picture of the parent.
      */
     @Schema(name = "ListingPreviewIssue")
     public record Issue(int number, String zone, String level, String levelLabel, String field, String message, @Schema(nullable = true) String suggestion,
-                        boolean marked, String tab) {
+                        boolean marked, String tab, String row) {
     }
 
     /**
@@ -97,6 +103,6 @@ public record ListingPreviewView(String id, String marketplace, @Schema(nullable
     /** The words of Listing Guard inside the frame, which has no way to ask for them; the rest of its text is the marketplace's own. */
     @Schema(name = "ListingPreviewLabels")
     public record Labels(String missing, String noPicture, String noVideo, String noAplus, String picture, String morePictures, String zoom, String tapZoom,
-                         String hiddenFields, String searchTerms, String productType, String category, String quantity, String details) {
+                         String hiddenFields, String searchTerms, String itemHighlights, String productType, String category, String quantity, String details) {
     }
 }

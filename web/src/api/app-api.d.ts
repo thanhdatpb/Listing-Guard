@@ -3574,6 +3574,7 @@ export interface components {
             added: boolean;
             stopped: boolean;
             designText: string;
+            name: string;
         };
         UsptoCheck: {
             serial: string;
@@ -5398,6 +5399,7 @@ export interface components {
             product: components["schemas"]["ListingPreviewProduct"];
             pictures: components["schemas"]["ListingPreviewPicture"][];
             pictureNote: string | null;
+            buttonNote: string | null;
             variants: components["schemas"]["ListingPreviewVariantGroup"][];
             check: components["schemas"]["ListingPreviewCheck"];
             issues: components["schemas"]["ListingPreviewIssue"][];
@@ -5413,6 +5415,7 @@ export interface components {
             state: string;
             level: components["schemas"]["ListingPageRisk"];
             line: string;
+            sharedLine: string | null;
         };
         ListingPreviewIssue: {
             /** Format: int32 */
@@ -5425,6 +5428,7 @@ export interface components {
             suggestion: string | null;
             marked: boolean;
             tab: string;
+            row: string;
         };
         ListingPreviewLabels: {
             missing: string;
@@ -5437,6 +5441,7 @@ export interface components {
             tapZoom: string;
             hiddenFields: string;
             searchTerms: string;
+            itemHighlights: string;
             productType: string;
             category: string;
             quantity: string;
@@ -5482,6 +5487,9 @@ export interface components {
             place: string[];
             productType: string | null;
             searchTerms: string | null;
+            itemHighlights: string | null;
+            personalization: string | null;
+            customized: boolean | null;
             attributes: components["schemas"]["ListingPreviewAttribute"][];
         };
         ListingPreviewRow: {

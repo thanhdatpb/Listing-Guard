@@ -11,7 +11,7 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { button, fill, get } from '../shared';
 import '../files.css';
-import { EditorHead } from './head';
+import { EditorHead, RowChooser } from './head';
 import './listing.css';
 import './preview.css';
 
@@ -73,12 +73,13 @@ function Issues({ t, preview, chosen, show, panel }: {
   t: Translate; preview: ListingPreview; chosen: number | undefined; show: (issue: number) => void; panel: Ref<HTMLElement>;
 }) {
   const { check, issues, missing } = preview;
-  const at = '/listings/' + encodeURIComponent(preview.row);
+  const at = '/listings/' + encodeURIComponent(preview.id);
   return <aside ref={panel} tabIndex={-1} className="editor-side" aria-label={t('app.preview.issues')}>
     <h2 className="editor-side-title">{t('app.preview.issues')}{issues.length > 0 && <> <span className="tab-count">{issues.length}</span></>}</h2>
     <p className={check.state === 'CURRENT' ? 'files-note' : 'files-warn'}>
       {check.level && <span className="listing-chip" data-risk={check.level.code}>{check.level.label}</span>} {check.line}</p>
-    {check.state === 'CURRENT' && issues.length === 0 && <p className="files-note">{t('app.preview.issues.none')}</p>}
+    {check.sharedLine && <p className="files-warn">{check.sharedLine}</p>}
+    {check.state === 'CURRENT' && !check.sharedLine && issues.length === 0 && <p className="files-note">{t('app.preview.issues.none')}</p>}
     {ZONES.map(zone => {
       const found = issues.filter(issue => issue.zone === zone.code);
       return found.length > 0 && <section key={zone.code} className="preview-zone" aria-label={t(zone.key)}>
@@ -95,7 +96,8 @@ function Issues({ t, preview, chosen, show, panel }: {
               ? <button type="button" className="preview-issue" aria-pressed={chosen === issue.number} onClick={() => show(issue.number)}>
                 {text}<span className="preview-show">{t('app.preview.issue.show')}</span></button>
               : <div className="preview-issue">{text}{issue.zone === 'TEXT' && <span className="files-note">{t('app.preview.issue.unmarked')}</span>}</div>}
-            <Link to={issue.tab === 'IMAGES' ? at + '/images' : at}>{t(issue.tab === 'IMAGES' ? 'app.preview.issue.images' : 'app.preview.issue.content')}</Link>
+            <Link to={at + (issue.tab === 'IMAGES' ? '/images' : '') + (preview.rows.length > 1 ? '?row=' + issue.row : '')}>{t(issue.tab !== 'IMAGES' ? 'app.preview.issue.content'
+              : issue.row === preview.row ? 'app.preview.issue.images' : 'app.preview.issue.images.shared')}</Link>
           </li>;
         })}</ul>
       </section>;
@@ -177,6 +179,7 @@ export default function PreviewScreen({ t }: { t: Translate }) {
       <div className="editor-main">
         <p className="files-note">{t('app.preview.saved')}</p>
         {preview.pictureNote && <p className="files-note">{preview.pictureNote}</p>}
+        {preview.buttonNote && <p className="files-note">{preview.buttonNote}</p>}
         <section ref={stage} className="preview-stage" aria-label={t('app.preview.tab')}>
           <div className="preview-bar">
             <div role="group" className="preview-devices" aria-label={t('app.preview.device')}>
@@ -188,10 +191,8 @@ export default function PreviewScreen({ t }: { t: Translate }) {
             {preview.layouts.length > 0 && <label>{t('app.preview.layout')} <select value={layout ?? ''}
               onChange={event => change('layout', event.target.value === preview.layout ? null : event.target.value)}>
               {preview.layouts.map(choice => <option key={choice.code} value={choice.code}>{choice.label}</option>)}</select></label>}
-            {preview.rows.length > 1 && <label>{t('app.preview.row')} <select value={preview.row}
-              onChange={event => { setFocus(null); change('row', event.target.value); }}>
-              {preview.rows.map(line => <option key={line.id} value={line.id}>
-                {line.parent ? fill(t('app.preview.row.parent'), line.sku) : [line.sku, line.name].filter(Boolean).join(' · ')}</option>)}</select></label>}
+            {preview.rows.length > 1 && <RowChooser label={t('app.preview.row')} rows={preview.rows} value={preview.row} parent={t('app.preview.row.parent')}
+              choose={line => { setFocus(null); change('row', line); }} />}
             <label className="files-check"><input type="checkbox" checked={marks} onChange={event => change('marks', event.target.checked ? null : 'off')} />
               {t('app.preview.marks')}</label>
             {document.fullscreenEnabled && <button type="button" className={button}

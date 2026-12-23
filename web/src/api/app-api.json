@@ -8662,6 +8662,9 @@
           },
           "designText" : {
             "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -14018,6 +14021,9 @@
           "pictureNote" : {
             "type" : [ "string", "null" ]
           },
+          "buttonNote" : {
+            "type" : [ "string", "null" ]
+          },
           "variants" : {
             "type" : "array",
             "items" : {
@@ -14073,6 +14079,9 @@
           },
           "line" : {
             "type" : "string"
+          },
+          "sharedLine" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -14105,6 +14114,9 @@
             "type" : "boolean"
           },
           "tab" : {
+            "type" : "string"
+          },
+          "row" : {
             "type" : "string"
           }
         }
@@ -14140,6 +14152,9 @@
             "type" : "string"
           },
           "searchTerms" : {
+            "type" : "string"
+          },
+          "itemHighlights" : {
             "type" : "string"
           },
           "productType" : {
@@ -14272,6 +14287,15 @@
           },
           "searchTerms" : {
             "type" : [ "string", "null" ]
+          },
+          "itemHighlights" : {
+            "type" : [ "string", "null" ]
+          },
+          "personalization" : {
+            "type" : [ "string", "null" ]
+          },
+          "customized" : {
+            "type" : [ "boolean", "null" ]
           },
           "attributes" : {
             "type" : "array",

@@ -25,12 +25,13 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * {@code /app-api/listings/{id}/preview} and its frame (ADR-121), with the picture store off: who may see it, what is drawn of a single listing, a set, a child and
- * an Etsy listing, the variants, the places of the findings, a check that is out of date, the budget, and the headers of the frame. Everything is synthetic.
+ * an Etsy listing, the variants, the button of an Amazon page, the places of the findings, a check that is out of date, the budget, and the headers of the frame.
+ * Everything is synthetic.
  */
 @Import(CountingDataSourceConfig.class)
 @TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
         "listing-guard.workspace.listing-preview.enabled=true"})
-class AppListingPreviewIntegrationTest extends FamilyBase {
+class AppListingPreviewIntegrationTest extends VariationsBase {
 
     @Autowired
     private ObjectMapper json;
@@ -69,7 +70,11 @@ class AppListingPreviewIntegrationTest extends FamilyBase {
         SellerAccount shop = amazonShop(w, "Amazon Alpha");
         List<Listing> set = family(w, shop, "MUG-P", 3);
 
-        JsonNode parent = data(w.seller(), preview(set.get(0)));
+        // the set opens at its first child: the parent has no price and is not sold, and stays a row to choose
+        JsonNode opened = data(w.seller(), preview(set.get(0)));
+        assertThat(opened.path("row").asText()).isEqualTo(set.get(1).id().toString());
+        assertThat(opened.path("product").path("price").asText()).isEqualTo("12.50");
+        JsonNode parent = data(w.seller(), preview(set.get(0)) + "?row=" + set.get(0).id());
         assertThat(parent.path("marketplace").asText()).isEqualTo("AMAZON");
         assertThat(parent.path("row").asText()).isEqualTo(set.get(0).id().toString());
         assertThat(texts(parent.path("rows"), "sku")).containsExactly("MUG-P", "MUG-P-01", "MUG-P-02", "MUG-P-03");
@@ -106,6 +111,60 @@ class AppListingPreviewIntegrationTest extends FamilyBase {
         assertThat(child.path("pictures")).isEmpty();
         assertThat(child.path("pictureNote").asText()).isNotBlank();
         child.path("labels").forEach(label -> assertThat(label.asText()).isNotBlank());
+        // the page of the set names its rows the same way, for the chooser of its pictures
+        assertThat(texts(data(w.seller(), "/app-api/listings/" + set.get(0).id()).path("rows"), "name")).containsExactly("", "Red / S1", "Blue / S1", "Green / S1");
+    }
+
+    @Test
+    void theButtonOfAnAmazonPageFollowsTheCustomizeFileOfTheAccount() throws Exception {
+        World w = world();
+        SellerAccount shop = amazonShop(w, "Amazon Alpha");
+        List<Listing> set = family(w, shop, "MUG-P", 2);
+
+        // no Customize file was ever read: nobody can tell, the button stays as it is and a line says so
+        JsonNode unknown = data(w.seller(), preview(set.get(1)));
+        assertThat(unknown.path("product").path("customized").isNull()).isTrue();
+        assertThat(unknown.path("buttonNote").asText()).isNotBlank();
+
+        importCustom(w, shop, List.of(List.of("MUG-P-01", "Front", "Your name"), List.of("MUG-P-02", "", "")));
+        JsonNode customized = data(w.seller(), preview(set.get(1)));
+        assertThat(customized.path("product").path("customized").asBoolean()).isTrue();
+        assertThat(customized.path("buttonNote").isNull()).isTrue();
+        // a row that holds nothing but the SKU customizes nothing
+        JsonNode plain = data(w.seller(), preview(set.get(2)));
+        assertThat(plain.path("product").path("customized").isBoolean()).isTrue();
+        assertThat(plain.path("product").path("customized").asBoolean()).isFalse();
+        assertThat(plain.path("buttonNote").isNull()).isTrue();
+        assertThat(data(w.seller(), preview(set.get(0)) + "?row=" + set.get(0).id()).path("product").path("customized").asBoolean()).as("a set with a child that is").isTrue();
+
+        // the question is one of Amazon
+        JsonNode etsy = data(w.seller(), preview(etsyListing(w, w.seller(), w.alphaShop(), "ETSY-1", "Blue mug", "Plain.", "gift")));
+        assertThat(etsy.path("product").path("customized").isNull()).isTrue();
+        assertThat(etsy.path("buttonNote").isNull()).isTrue();
+    }
+
+    @Test
+    void whatTheMarketplaceShowsElsewhereIsHandedOverInFull() throws Exception {
+        World w = world();
+        Map<String, String> typed = new java.util.LinkedHashMap<>(Map.of("sku", "ETSY-1", "title", "Blue mug", "description", "Plain.", "tags", "gift", "price", "19.99",
+                "quantity", "5", "who_made", "i_did", "when_made", "made_to_order"));
+        typed.put("category", "Home & Living > Kitchen & Dining > Drinkware > Mugs");
+        typed.put("personalization", "Type the name to print.");
+        JsonNode etsy = data(w.seller(), preview(editor.create(actorOf(w.seller()), w.alphaShop().id(), typed)));
+        assertThat(texts(etsy.path("product").path("place"), null)).containsExactly("Home & Living", "Kitchen & Dining", "Drinkware", "Mugs");
+        assertThat(etsy.path("product").path("personalization").asText()).isEqualTo("Type the name to print.");
+
+        SellerAccount shop = amazonShop(w, "Amazon Alpha");
+        List<String> columns = new ArrayList<>(COLUMNS);
+        columns.add("item_highlights");
+        Map<String, String> row = child("LONE-1", "", "Red", "S");
+        row.put("parent_child", "");
+        row.put("item_highlights", "Dishwasher safe");
+        importFile(w.team(), shop, flatFile(columns, List.of(row(columns, row))));
+        JsonNode amazon = data(w.lead(), preview(bySku(w.team(), shop, "LONE-1")));
+        assertThat(amazon.path("product").path("itemHighlights").asText()).isEqualTo("Dishwasher safe");
+        assertThat(amazon.path("product").path("personalization").isNull()).isTrue();
+        assertThat(amazon.path("labels").path("itemHighlights").asText()).isNotBlank();
     }
 
     @Test
@@ -172,6 +231,7 @@ class AppListingPreviewIntegrationTest extends FamilyBase {
         page.path("issues").forEach(issue -> {
             assertThat(issue.path("zone").asText()).isEqualTo("TEXT");
             assertThat(issue.path("tab").asText()).isEqualTo("CONTENT");
+            assertThat(issue.path("row").asText()).isEqualTo(etsy.id().toString());
             assertThat(issue.path("level").asText()).isIn("WATCH", "FIX");
             assertThat(issue.path("levelLabel").asText()).isIn("Nên xem", "Cần sửa ngay", "Take a look", "Worth a look", "Fix now");
         });
