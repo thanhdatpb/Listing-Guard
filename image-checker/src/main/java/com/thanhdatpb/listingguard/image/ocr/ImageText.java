@@ -1,14 +1,21 @@
 package com.thanhdatpb.listingguard.image.ocr;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The text of one picture as it is kept (ADR-082 §2, ADR-104): the lines of a reading from top to bottom and then from left to right, joined by newlines.
- * A line the engine is not sure of is kept and marked. Text over {@link #MAX_CHARS} is cut and the reading is then {@link Status#INCOMPLETE}.
+ * A line the engine is not sure of is kept and marked. Text over {@link #MAX_CHARS} is cut and the reading is then {@link Status#INCOMPLETE}. Where each kept line
+ * stands on the picture is kept beside it (ADR-123), so that a mark found in the text can be shown there.
  */
 public final class ImageText {
 
@@ -25,13 +32,38 @@ public final class ImageText {
     private static final int SPLIT_PARTS = 4;
     /** The most forms made from one text, so that a picture full of text cannot grow without bound. */
     private static final int MAX_FORMS = 40_000;
+    /** The most lines one find is shown on: a word repeated all over a design is seen without a mark on each. */
+    public static final int MAX_PLACES = 12;
+    private static final Pattern WORD = Pattern.compile("\\S+");
+    private static final Pattern NO_LETTER = Pattern.compile("[^\\p{L}\\p{N}]+");
+    private static final Pattern ACCENT = Pattern.compile("\\p{M}+");
 
     public enum Status {
         DONE, EMPTY, INCOMPLETE, FAILED
     }
 
-    /** {@code text} is null for a failed reading; {@code engine} is null when the engine did not name itself. */
-    public record Assembled(Status status, String engine, String text) {
+    /** Where a kept line stands on the picture, in pixels of the picture as a person sees it (a turned photo is upright). */
+    public record Box(int left, int top, int right, int bottom) {
+    }
+
+    /** A part of a plain text ({@link #plain}); {@code end} is exclusive. */
+    public record Part(int start, int end) {
+    }
+
+    /**
+     * {@code text} is null for a failed reading; {@code engine} is null when the engine did not name itself. {@code boxes} has one box for each kept line, in the
+     * order of the text, and is null when nothing was read.
+     */
+    public record Assembled(Status status, String engine, String text, List<Box> boxes) {
+
+        public Assembled {
+            boxes = boxes == null ? null : List.copyOf(boxes);
+        }
+
+        public Assembled(Status status, String engine, String text) {
+            this(status, engine, text, null);
+        }
+
         @Override
         public String toString() {
             return "Assembled[status=" + status + "]";
@@ -61,6 +93,7 @@ public final class ImageText {
             return new Assembled(Status.FAILED, engine, null);
         }
         StringBuilder text = new StringBuilder();
+        List<Box> boxes = new ArrayList<>();
         boolean cut = reading.truncated();
         List<OcrReading.Line> rows = ordered(reading.lines());
         for (OcrReading.Line line : columns ? byColumn(rows) : rows) {
@@ -74,14 +107,16 @@ public final class ImageText {
                 if (room > UNSURE.length()) {
                     int end = Character.isHighSurrogate(kept.charAt(room - 1)) ? room - 1 : room;
                     text.append(text.isEmpty() ? "" : "\n").append(kept, 0, end);
+                    boxes.add(new Box(line.left(), line.top(), line.right(), line.bottom()));
                 }
                 cut = true;
                 break;
             }
             text.append(text.isEmpty() ? "" : "\n").append(kept);
+            boxes.add(new Box(line.left(), line.top(), line.right(), line.bottom()));
         }
         Status status = cut ? Status.INCOMPLETE : text.isEmpty() ? Status.EMPTY : Status.DONE;
-        return new Assembled(status, engine, text.toString());
+        return new Assembled(status, engine, text.toString(), boxes);
     }
 
     /**
@@ -173,6 +208,100 @@ public final class ImageText {
     /** The kept text without the marks: what is checked. */
     public static String plain(String kept) {
         return String.join("\n", lines(kept).stream().map(Line::text).toList());
+    }
+
+    /** Where on the picture some of its text is shown: the {@link #touched} lines, at most twelve. */
+    public static List<Box> places(String kept, List<Box> boxes, Part at, String words) {
+        return touched(kept, boxes, at, words).stream().limit(MAX_PLACES).toList();
+    }
+
+    /**
+     * Where on the picture some of its text stands (ADR-123): the boxes of the lines that {@code at}, a part of the plain text, touches, and of every other line
+     * with the same words. Without a part, as for a check made before places were kept, {@code words} are looked for. From top to bottom; empty when the reading
+     * kept no boxes, so that nothing is ever marked at a guess.
+     */
+    public static List<Box> touched(String kept, List<Box> boxes, Part at, String words) {
+        List<Line> lines = lines(kept);
+        if (boxes == null || lines.isEmpty() || boxes.size() != lines.size()) {
+            return List.of();
+        }
+        Set<Integer> found = new TreeSet<>();
+        String printed = words;
+        if (at != null) {
+            int from = 0;
+            for (int i = 0; i < lines.size(); i++) {
+                int to = from + lines.get(i).text().length();
+                if (at.start() < to && at.end() > from) {
+                    found.add(i);
+                }
+                from = to + 1;
+            }
+            String plain = plain(kept);
+            if (at.start() >= 0 && at.start() < at.end() && at.end() <= plain.length()) {
+                printed = plain.substring(at.start(), at.end());
+            }
+        }
+        found.addAll(holding(lines, printed));
+        return found.stream().map(boxes::get).toList();
+    }
+
+    /** The lines in which these words stand one after the other, also across the end of a line, or written as one word. */
+    private static Set<Integer> holding(List<Line> lines, String words) {
+        List<String> wanted = words(words);
+        Set<Integer> found = new TreeSet<>();
+        if (wanted.isEmpty()) {
+            return found;
+        }
+        List<String> all = new ArrayList<>();
+        List<Integer> lineOf = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            for (String word : words(lines.get(i).text())) {
+                all.add(word);
+                lineOf.add(i);
+            }
+            if (glued(lines.get(i).text(), words).isPresent()) {
+                found.add(i);
+            }
+        }
+        for (int i = 0; i + wanted.size() <= all.size(); i++) {
+            if (all.subList(i, i + wanted.size()).equals(wanted)) {
+                found.addAll(lineOf.subList(i, i + wanted.size()));
+            }
+        }
+        return found;
+    }
+
+    private static List<String> words(String text) {
+        if (text == null) {
+            return List.of();
+        }
+        String folded = ACCENT.matcher(Normalizer.normalize(text, Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT);
+        return NO_LETTER.splitAsStream(folded).filter(word -> !word.isEmpty()).toList();
+    }
+
+    /**
+     * Where in a plain text a mark stands that is written there without its spaces ("JUSTDOIT") or with more of them ("J U S T"): the word or the whole line, as
+     * {@link #joinedForms} takes them. The first one; empty when there is none.
+     */
+    public static Optional<Part> glued(String plain, String mark) {
+        String wanted = join(mark);
+        if (wanted.isEmpty()) {
+            return Optional.empty();
+        }
+        int from = 0;
+        for (String line : plain.split("\n", -1)) {
+            Matcher word = WORD.matcher(line);
+            while (word.find()) {
+                if (join(word.group()).equals(wanted)) {
+                    return Optional.of(new Part(from + word.start(), from + word.end()));
+                }
+            }
+            if (join(line).equals(wanted)) {
+                return Optional.of(new Part(from, from + line.length()));
+            }
+            from += line.length() + 1;
+        }
+        return Optional.empty();
     }
 
     /**

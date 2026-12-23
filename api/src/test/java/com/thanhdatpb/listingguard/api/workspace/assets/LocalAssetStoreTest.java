@@ -40,6 +40,25 @@ class LocalAssetStoreTest {
     }
 
     @Test
+    void theSmallCopyStandsBesideItsPictureAndGoesWithIt(@TempDir Path folder) throws IOException {
+        LocalAssetStore store = new LocalAssetStore(folder);
+        AssetStore.Key key = key(UUID.randomUUID());
+        store.put(key, new byte[] {1, 2, 3});
+        assertThat(store.readSmall(key)).isEmpty();
+
+        store.putSmall(key, new byte[] {4});
+        store.putSmall(key, new byte[] {5});
+
+        assertThat(store.readSmall(key)).hasValue(new byte[] {5});
+        assertThat(store.read(key)).hasValue(new byte[] {1, 2, 3});
+        store.delete(key);
+        assertThat(store.readSmall(key)).isEmpty();
+        try (Stream<Path> left = Files.list(folder.resolve(key.path()).getParent())) {
+            assertThat(left).isEmpty();
+        }
+    }
+
+    @Test
     void deletingAClientLeavesTheOthers(@TempDir Path folder) {
         LocalAssetStore store = new LocalAssetStore(folder);
         UUID gone = UUID.randomUUID();
@@ -48,6 +67,7 @@ class LocalAssetStoreTest {
         AssetStore.Key other = key(UUID.randomUUID());
         for (AssetStore.Key key : new AssetStore.Key[] {one, two, other}) {
             store.put(key, new byte[] {1});
+            store.putSmall(key, new byte[] {2});
         }
 
         store.deleteClient(gone);
@@ -55,6 +75,7 @@ class LocalAssetStoreTest {
 
         assertThat(folder.resolve(gone.toString())).doesNotExist();
         assertThat(store.read(other)).isPresent();
+        assertThat(store.readSmall(other)).isPresent();
     }
 
     @Test

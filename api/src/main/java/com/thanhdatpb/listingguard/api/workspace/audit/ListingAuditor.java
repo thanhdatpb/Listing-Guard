@@ -638,22 +638,38 @@ public class ListingAuditor {
         TrademarkResult result = printedScan(env, supplemental, fields, beside);
         List<NewFinding> here = new ArrayList<>();
         for (TrademarkFinding finding : result.findings()) {
-            acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(), here);
+            acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(IMAGE_OCR_FIELD, scanned), here);
         }
         // one finding a mark and picture, the worst: a mark written without its spaces is also near to itself
         Set<String> said = new HashSet<>();
         here.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight()))
                 .filter(f -> said.add(f.mark() == null ? f.identity() : f.source() + "|" + f.mark().toLowerCase(java.util.Locale.ROOT)))
-                .map(f -> onPicture(f).ofPicture(picture))
+                .map(f -> onPicture(f, inTheText(f, text, scanned)).ofPicture(picture))
                 .forEach(found::add);
         // without a served catalog only the watchlist was asked, which is what the text of the listing gets too
         return supplemental.strict() ? supplemental.canVerify() && verifiedScan(env, result) : result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
     }
 
-    /** The scanner was given the text as a description; its sentences are made to say where the text is. */
-    private static NewFinding onPicture(NewFinding f) {
-        return new NewFinding(f.pack(), f.ruleId(), f.level(), f.source(), f.field(), null, null, f.mark(), f.serial(), f.catalogVersion(),
-                f.watchlistEntry(), f.tsdrUrl(), onPicture(f.message()), onPicture(f.suggestion()), f.isNew());
+    /** The scanner was given the text as a description; its sentences are made to say where the text is. {@code at} is where in the text read it stands. */
+    private static NewFinding onPicture(NewFinding f, ImageText.Part at) {
+        return new NewFinding(f.pack(), f.ruleId(), f.level(), f.source(), f.field(), at == null ? null : at.start(), at == null ? null : at.end(), f.mark(),
+                f.serial(), f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), onPicture(f.message()), onPicture(f.suggestion()), f.isNew());
+    }
+
+    /**
+     * Where a finding of {@code scanned} stands in the text read from the picture (ADR-123). The marks put behind that text with their spaces are not on the
+     * picture: such a finding stands where the mark is written without them. Null when that is not known.
+     */
+    private static ImageText.Part inTheText(NewFinding f, String text, String scanned) {
+        if (f.spanStart() == null || f.spanEnd() == null) {
+            return null;
+        }
+        if (f.spanStart() < text.length()) {
+            return new ImageText.Part(f.spanStart(), Math.min(f.spanEnd(), text.length()));
+        }
+        int from = scanned.lastIndexOf('\n', f.spanStart() - 1) + 1;
+        int to = scanned.indexOf('\n', f.spanStart());
+        return ImageText.glued(text, scanned.substring(from, to < 0 ? scanned.length() : to)).orElse(null);
     }
 
     private static String onPicture(String sentence) {
