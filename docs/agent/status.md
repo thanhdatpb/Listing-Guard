@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Slogans and nicknames (ADR-122, proposed)
+
+- `feature/slogans-and-nicknames`: ruleset `trademark-risk-2026-12g`, served by the noise reduction flag (off by default), adds the list `slogans-and-nicknames.v1.json` (166 entries, unverified) to the rule `famous_name`: slogans, product names, fan names and catchphrases. A phrase with an ordinary sense is "Nên xem" until its owner or sport stands in the same listing or design (`TrademarkScanner.scanPrinted` takes the other texts for that). No migration. Nine known gaps closed (13 to 4). [Measurements](../eval/slogans-and-nicknames-2026-12-23.md).
+
 ## Preview of a listing (ADR-121, proposed)
 
 - `feature/listing-preview`: the tab "Xem trước" (`/app/listings/{id}/preview`) draws the saved listing as the product page of Amazon or Etsy with the two pages of the Product Preview Studio (`b1cec74`, ported to `web/src/preview/`), in a frame of its own (`/app/preview-frame`), and marks the stored findings on it. Read only, no migration. Off by default (`LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED`). Seen with synthetic listings only. Not built: the search results, comments, uploads, A+ content and videos.

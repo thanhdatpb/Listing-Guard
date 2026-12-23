@@ -1,6 +1,6 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12f` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12g` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -49,6 +49,17 @@ vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong pa
   giữ một phát hiện, mức cao hơn.
 - **Quay về 12e** (không có tên nổi tiếng): `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12e.yaml`.
 - Số đo: [báo cáo 2026-12-22](eval/famous-names-2026-12-22.md).
+
+## Khẩu hiệu, tên sản phẩm, biệt danh (ADR-122, pack 12g)
+
+- Cùng luật `famous_name`, thêm danh sách thứ năm gồm 166 mục: khẩu hiệu quảng cáo, tên sản phẩm của thương hiệu lớn, biệt danh và tên cổ động viên của câu lạc bộ và đội
+  Mỹ, câu nói nổi tiếng trong phim và game. Mọi mục đều là `unverified`: soạn từ hiểu biết chung, chưa đối chiếu với sổ đăng ký nào.
+- **Cần sửa ngay:** cụm đủ đặc trưng (ví dụ "Just Do It", "Iron Throne").
+- **Nên xem:** cụm cũng dùng trong tiếng Anh thường ngày (ví dụ "Who Dat", "Life Is Good"). Lên "Cần sửa ngay" khi listing hay thiết kế có tên chủ sở hữu hoặc môn thể thao;
+  từ đó có thể ở title hoặc ở ảnh khác, còn cụm ở trên ảnh.
+- Chỉ khớp nguyên cụm, đúng từng từ. Allowlist của project áp dụng.
+- **Quay về 12f** (không có danh sách này): `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12f.yaml`.
+- Số đo: [báo cáo 2026-12-23](eval/slogans-and-nicknames-2026-12-23.md).
 
 ## Nice Class của listing
 

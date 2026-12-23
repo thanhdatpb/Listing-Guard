@@ -12,6 +12,10 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Slogans, product names and nicknames (ADR-122)
+
+- With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12g`: the rule `famous_name` also finds 166 slogans, product names, fan names and catchphrases ("Just Do It", "Big Mac", "Roll Tide"). A phrase people also use in ordinary English is "Nên xem" and becomes "Cần sửa ngay" only when its owner or sport stands in the same listing or design. `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12f.yaml` goes back. The workspace is audited again once. No migration, no change to `/api/v1`. [ADR-122](../adr/ADR-122-slogans-and-nicknames.md), [measurements](../eval/slogans-and-nicknames-2026-12-23.md)
+
 ## A listing as its marketplace would draw it (ADR-121)
 
 - Off by default (`LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED`, needs the page of a listing and the families): the tab "Xem trước" of a listing draws the saved listing as the product page of Amazon or Etsy, on a computer or a phone, with the places the last check found and the issues beside it. It is read only. What the listing does not have is said to be missing; no rating, coupon, colour or delivery date is made up. [ADR-121](../adr/ADR-121-listing-preview.md)
