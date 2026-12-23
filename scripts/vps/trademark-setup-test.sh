@@ -272,6 +272,59 @@ sed -i -e "s|^$ASSETS=.*|$ASSETS=false|" -e "s|^$TAKEDOWNS=.*|$TAKEDOWNS=true|" 
 run check; no 'check khi kho ảnh tắt'; says 'FAIL  Phần thiết kế đã bị gỡ bật nhưng kho ảnh tắt'; says 'FAIL  Thư viện logo bật nhưng'
 run pictures off --yes; ok 'pictures off sửa .env sai'; run check; ok 'check sau pictures off'
 
+# ---- preview ----
+PREVIEW=LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED
+reset; keep_env
+run status; ok status; says 'Xem trước listing      : tắt'
+run check --yes; says 'preview on'
+run preview on --yes; no 'preview on khi trang listing chưa bật'; says LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED; says LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED
+says LISTING_GUARD_APP_NAV_ENABLED; says LISTING_GUARD_CONSOLE_MODE=workspace; says 'Chưa đổi gì'; same_env 'preview on khi trang listing chưa bật'
+[[ ! -e $FAKE/running-env ]] || fail 'API đã được tạo lại khi bị từ chối'
+printf '%s\n' LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED=true LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED=true LISTING_GUARD_APP_NAV_ENABLED=true LISTING_GUARD_CONSOLE_MODE=Workspace >> "$REPO/.env"
+cp "$REPO/.env" "$TMP/env-page"
+# một phần tắt là đủ để từ chối
+for off in LISTING_GUARD_CONSOLE_ENABLED=false LISTING_GUARD_WORKSPACE_ENABLED=false LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=false LISTING_GUARD_CONSOLE_MODE=classic; do
+  sed -i "s|^${off%%=*}=.*|$off|" "$REPO/.env"; keep_env
+  run preview on --yes; no "preview on khi $off"; says "${off%%=*}"; same_env "preview on khi $off"; cp "$TMP/env-page" "$REPO/.env"
+done
+
+# máy 4 GB, không sidecar: bật được, và chỉ thêm ba dòng
+echo 'MemTotal:        4000000 kB' > "$FAKE/meminfo"; keep_env; : > "$FAKE/calls"
+run preview; no 'preview không nói on hay off'; run preview maybe --yes; no 'preview maybe'; run preview on; no 'preview on không --yes'; same_env 'preview on không --yes'
+echo "$PREVIEW=true" > "$FAKE/bad-setting"
+run preview on --yes; no 'preview on khi API không lên'; says 'đã đặt lại .env cũ'; same_env 'preview on khi API không lên'; runs_env 'preview on khi API không lên'; rm "$FAKE/bad-setting"
+run preview on --yes; ok 'preview on trên máy 4 GB'; env_has "$PREVIEW=true"; env_has "$ASSETS=true"; env_has LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets; runs_env 'preview on'
+[[ $(diff "$TMP/env-before" "$REPO/.env" | grep -c '^[<>]') == 3 ]] || fail 'preview on sửa nhiều hơn ba dòng'
+! grep -q ai-sidecar "$FAKE/calls" || fail 'preview on đã động tới sidecar'
+keep_env; run preview on --yes; ok 'preview on lần hai'; says 'không sửa gì'; same_env 'preview on lần hai'
+run status; ok status; says 'Xem trước listing      : bật'; says 'Kho ảnh                : bật'; says 'AI sidecar             : tắt'
+echo 4 > "$FAKE/words"; run check; ok 'check khi chỉ có preview'; says 'PASS  Tab "Xem trước" bật'; says 'không có sidecar'
+run preview off --yes; ok 'preview off'; env_has "$PREVIEW=false"; env_has "$ASSETS=false"; runs_env 'preview off'
+keep_env; run preview off --yes; ok 'preview off lần hai'; says 'không sửa gì'; same_env 'preview off lần hai'
+
+# thư mục người vận hành đã chọn thì giữ
+sed -i 's|^LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=.*|LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/chosen|' "$REPO/.env"
+run preview on --yes; ok 'preview on lại'; env_has LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/chosen
+
+# hai phần dùng chung kho ảnh: phần nào tắt trước cũng để kho lại cho phần kia, phần tắt sau thì tắt kho
+echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"
+run pictures on --yes; ok 'pictures on khi có preview'; run takedowns on --yes; ok 'takedowns on khi có preview'
+run pictures off --yes; ok 'pictures off khi có preview'; says 'preview off'; says_not "$ASSETS"; env_has "$ASSETS=true"; env_has "$PREVIEW=true"; env_has "$TAKEDOWNS=false"; env_has "$SIDECAR="
+runs_env 'pictures off khi có preview'; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'pictures off khi có preview: sidecar chưa dừng'
+run check; ok 'check sau pictures off khi có preview'
+run pictures on --yes; ok 'pictures on lại khi có preview'; keep_env
+run preview off --yes; ok 'preview off khi có pictures'; says 'Kho ảnh vẫn bật'; says 'kiểm thiết kế, vật thể trong ảnh, AI sidecar'; env_has "$PREVIEW=false"; env_has "$ASSETS=true"; one_line 'preview off khi có pictures'
+run pictures off --yes; ok 'pictures off sau preview off'; env_has "$ASSETS=false"
+run takedowns on --yes; no 'takedowns on khi kho ảnh đã tắt'
+run preview on --yes; ok 'preview on'; run takedowns on --yes; ok 'takedowns on chỉ cần kho ảnh'; run preview off --yes; ok 'preview off khi có takedowns'
+says 'thiết kế đã bị gỡ'; env_has "$ASSETS=true"; [[ $(cat "$FAKE/health") == 200 ]] || fail 'API không lên sau preview off'
+
+# .env sửa tay: check nói vì sao tab không hiện
+sed -i -e "s|^$PREVIEW=.*|$PREVIEW=true|" -e "s|^$TAKEDOWNS=.*|$TAKEDOWNS=false|" -e "s|^$ASSETS=.*|$ASSETS=false|" "$REPO/.env"
+run check; ok 'check khi preview bật mà kho ảnh tắt'; says 'WARN  Tab "Xem trước" bật nhưng kho ảnh tắt'
+sed -i 's|^LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED=.*|LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED=false|' "$REPO/.env"
+run check; no 'check khi preview bật mà thiếu families'; says 'FAIL  Tab "Xem trước" bật nhưng không hiện'; says LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED
+
 # ---- hỏi và trả lời ----
 if command -v script >/dev/null; then
   reset; echo 4 > "$FAKE/words"; keep_env
