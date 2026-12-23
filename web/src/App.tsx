@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleHelp, LockKeyhole } from 'lucide-react';
 import { Component, lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { ApiError, request, translator } from './api/client';
 import type { Frame, Messages, Translate } from './api/client';
+import { useLeaving } from './leave';
 import { Search } from './Search';
 import { Skeleton } from './ui/Skeleton';
 
@@ -138,7 +139,8 @@ export function App() {
 export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const nav = frame.nav;
   const groups = nav.groups ?? [];
-  const { pathname } = useLocation();
+  const { location, question } = useLeaving(t);
+  const { pathname } = location;
   const [params, setParams] = useSearchParams();
   const localPath = '/app' + pathname;
   // a screen owns its address and the addresses under it (the tabs of "Kiểm nhanh")
@@ -253,8 +255,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
                 ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />} /></Routes>
                 : <ReviewQueue t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />)}
               {notices && <Notices t={t} csrf={frame.csrfToken} />}
-              {listing && <Routes><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} csrf={frame.csrfToken} />} /></Routes>}
-              {children && <Routes>
+              {listing && <Routes location={location}><Route path="/listings/:id" element={<ListingScreen key={listing} t={t} csrf={frame.csrfToken} />} /></Routes>}
+              {children && <Routes location={location}>
                 <Route path="/listings/:id/customize" element={<ListingCustomize key={children} t={t} csrf={frame.csrfToken} />} />
                 <Route path="/listings/:id/add-children" element={<ListingChildren key={children} t={t} csrf={frame.csrfToken} />} />
                 <Route path="/listings/:id/history" element={<ListingHistory key={children} t={t} csrf={frame.csrfToken} />} />
@@ -279,6 +281,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             </>}
           </Suspense>
         </ErrorBoundary>
+        {question}
       </main>
     </>
   );
