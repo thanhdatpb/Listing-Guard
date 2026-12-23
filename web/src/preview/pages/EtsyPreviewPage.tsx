@@ -23,16 +23,15 @@ const EtsyPreviewPage = ({ product: pd, images, videos = [], variants }: Props) 
 
       <main className="max-w-[1200px] mx-auto pt-4 px-4 pb-16">
         {/* Breadcrumb */}
-        <nav className="text-[13px] text-gray-500 mb-4 flex items-center gap-1.5">
+        <nav className="text-[13px] text-gray-500 mb-4 flex flex-wrap items-center gap-1.5">
           <a inert href="#" className="hover:underline">Homepage</a>
-          {pd.place.length > 0 && <span>/</span>}
-          {pd.place.slice(0, 2).map((crumb) => <span key={crumb} className="text-gray-700">{crumb}</span>)}
+          {pd.place.map((crumb, i) => <Fragment key={i}><span>/</span><span className="text-gray-700">{crumb}</span></Fragment>)}
         </nav>
 
-        {/* ── Two-column: gallery (left) + buy box (right) ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* ── Two columns: gallery, reviews and shop (left) + buy box (right). On a phone the buy box comes right after the gallery ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-8 lg:gap-y-0">
 
-          {/* Left column */}
+          {/* Gallery */}
           <div className="lg:col-span-7">
             {videos.length > 0 ? (
               <EditableZone zone="VIDEO">
@@ -45,13 +44,10 @@ const EtsyPreviewPage = ({ product: pd, images, videos = [], variants }: Props) 
                 <EtsyGallery images={images} videos={videos} />
               </EditableZone>
             )}
-
-            <EtsyReviews />
-            <EtsyShopCard shopName={pd.seller} />
           </div>
 
           {/* Right column — sticky buy box */}
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2">
             <div className="lg:sticky lg:top-4">
               <EditableZone zone="TEXT">
                 <EtsyBuyBox product={pd} variants={variants} />
@@ -70,6 +66,12 @@ const EtsyPreviewPage = ({ product: pd, images, videos = [], variants }: Props) 
                 </section>
               </EditableZone>
             </div>
+          </div>
+
+          {/* Under the gallery — reviews and shop */}
+          <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2">
+            <EtsyReviews />
+            <EtsyShopCard shopName={pd.seller} />
           </div>
         </div>
 

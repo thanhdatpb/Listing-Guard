@@ -4,7 +4,8 @@ import { Price } from '../../words';
 
 // Right-hand purchase column — matches the real Amazon "Customize now" flow
 // for made-to-order / personalized products (reference: image 2). Scenery: nothing in it can be reached.
-const BuyBox = ({ price, seller }: { price: string | null; seller: string }) => {
+// The button is "Add to Cart" only when the listing is known not to be customized (null: nobody can tell).
+const BuyBox = ({ price, seller, customized }: { price: string | null; seller: string; customized: boolean | null }) => {
   return (
     <div inert className="w-full md:max-w-[300px] text-[13px] text-[#0F1111]">
       {/* ── Main purchase box ── */}
@@ -21,14 +22,14 @@ const BuyBox = ({ price, seller }: { price: string | null; seller: string }) => 
           <span className="hover:underline">Deliver to New York<br />10001</span>
         </div>
 
-        {/* Customize now */}
+        {/* Customize now, or Add to Cart */}
         <button className="w-full min-h-[44px] py-2.5 bg-[#FFD814] hover:bg-[#F7CA00] active:bg-[#DDB100] border border-[#FCD200] rounded-full text-[13px] shadow-[0_1px_2px_rgba(15,17,17,0.15)] transition-colors cursor-pointer mb-2">
-          Customize now
+          {customized === false ? 'Add to Cart' : 'Customize now'}
         </button>
-        <div className="text-[12px] text-[#565959] leading-snug mb-4">
+        {customized !== false && <div className="text-[12px] text-[#565959] leading-snug mb-4">
           By clicking "Customize now", you agree to these{' '}
           <a href="#" className="text-[#007185] hover:text-[#C45500] hover:underline">Terms and Conditions.</a>
-        </div>
+        </div>}
 
         {/* Seller info grid */}
         <div className="grid grid-cols-[86px_1fr] gap-y-2 text-[12px] text-[#565959]">

@@ -83,6 +83,42 @@ describe('variants', () => {
   });
 });
 
+describe('what the page says of the listing', () => {
+  it('has "Add to Cart" only for a listing that is known not to be customized', () => {
+    const buttons = (customized: boolean | null) => {
+      const container = draw({ ...amazon, product: { ...amazon.product, customized } });
+      const found = [...container.querySelectorAll('button')].map(button => button.textContent).filter(text => /^(Customize now|Add to Cart)$/.test(text ?? ''));
+      const terms = /Terms and Conditions/.test(container.textContent ?? '');
+      cleanup();
+      return [...found, terms];
+    };
+    // in the box and on the bar of a phone
+    expect(buttons(true)).toEqual(['Customize now', 'Customize now', true]);
+    expect(buttons(false)).toEqual(['Add to Cart', 'Add to Cart', false]);
+    expect(buttons(null)).toEqual(['Customize now', 'Customize now', true]);
+  });
+
+  it('keeps the highlights of the item with the fields buyers do not see', () => {
+    draw(amazon);
+    expect(within(screen.getByRole('region', { name: 'Fields buyers do not see' })).getByText('Breathable knit')).toBeDefined();
+  });
+
+  it('draws every level of an Etsy category, and what the buyer is asked to write under the choices', () => {
+    const container = draw(etsy);
+    expect(container.querySelector('main nav')?.textContent).toBe('Homepage/Home & Living/Kitchen & Dining/Drinkware/Mugs');
+    expect(container.textContent).toContain('Type the name to print,\nup to 12 letters.');
+    cleanup();
+    expect(draw({ ...etsy, product: { ...etsy.product, personalization: null } }).textContent).not.toContain('Personalization');
+  });
+
+  it('comes on a phone before the reviews and the shop: the order of the page is the order of the code', () => {
+    const text = draw(etsy).querySelector('main')?.textContent ?? '';
+    const places = ['$18.00', 'Slow morning mug', 'Personalization', 'Add to cart', 'reviews'].map(part => text.toLowerCase().indexOf(part.toLowerCase()));
+    expect(places.every(place => place >= 0)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+});
+
 describe('what the listing does not have', () => {
   it('is said to be missing, never filled in', () => {
     const container = draw({ ...amazon, product: nothing, variants: [], pictures: [], marks: [], issues: [] });
