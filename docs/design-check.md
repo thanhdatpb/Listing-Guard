@@ -37,32 +37,37 @@ who is only a designer has no project picker and no search; `/app` opens the des
 
 ## Using it
 
-1. "Kiểm thiết kế" › "Gửi thiết kế": up to twenty PNG or JPEG pictures (each at most 10 MB and 25 megapixels), each with its own name and, optionally,
-   its printed text, one printed line per line; the marketplace is for all of them. They are sent one after another. A design that was refused stays in the
+1. "Kiểm thiết kế" › "Gửi thiết kế": choose or drop up to twenty PNG or JPEG pictures (each at most 10 MB and 25 megapixels), each with its own name and,
+   optionally, its printed text, one printed line per line; the marketplace is for all of them. They are sent one after another. A design that was refused stays in the
    form with the reason, and "Gửi lại những thiết kế chưa gửi được" sends only those. The name of a file is shown on the page and never sent
    ([ADR-120](adr/ADR-120-several-designs-at-once.md)).
-2. The result page shows the picture, the text read from it, the typed text and what was found in the three levels: "Cần sửa
-   ngay", "Nên xem" and "Ổn".
+2. The result page shows the picture on the left with numbered frames, and on the right what is to do ("Sửa 1 chỗ, trả lời 1 câu hỏi, xem 2 chỗ") with the same
+   numbers ([ADR-123](adr/ADR-123-pictures-with-numbered-marks.md)). Each card names the word or object, its level, the reason, the source with the date of its
+   data, the link to the USPTO and the question, if there is one. What has no problem is folded in one line, with the text read and the typed text in it.
+   The levels are "Cần sửa ngay", "Nên xem" and "Ổn". A logo of the gallery has a card and no frame.
    With the [noise reduction](trademark-noise-reduction.md) on, one ordinary English word that is also a registered mark is "Nên xem", with the
    reason, not "Cần sửa ngay" ([ADR-114](adr/ADR-114-long-marks-and-printed-text.md)). A phrase, a name on the watchlist and a well-known brand keep their level.
    With it on, names of the scanner's own lists are found too, with or without a catalog ([ADR-115](adr/ADR-115-well-known-names.md)), and so are slogans,
    product names, fan names and catchphrases ([ADR-122](adr/ADR-122-slogans-and-nicknames.md)).
-3. A picture that is not read yet, whose reading failed or was cut is never "Ổn": the page says "Chưa đọc hết chữ trên ảnh".
-   "Đọc lại" asks the reading job to try again. A check without a served trademark catalog is never "Ổn" either.
+3. A picture that is not read yet, whose reading failed or was cut is never "Ổn", and the page says why: "Máy đang đọc chữ trên ảnh" while it waits, "Chưa bật
+   đọc chữ trên ảnh" when nothing reads pictures, and "Chưa đọc hết chữ trên ảnh" after a reading that failed or was cut. "Đọc lại" asks the reading job to
+   try again. A check without a served trademark catalog is never "Ổn" either.
+   A picture that was read before the frames existed has none on its text; the page says so, and "Đọc lại" adds them.
 4. The text is always checked: what was typed, and what the AI sidecar read on the picture. The rest of the picture is checked only with the flags
    below, each off by default, and every page says what is not checked:
 
    | Flag that is on | Also checked | What the page says |
    | --- | --- | --- |
-   | none of them | nothing else | "Chưa kiểm logo, sản phẩm và nhân vật trong hình. Hãy tự xem ảnh." |
-   | `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED` | a short list of [objects and characters](#objects-and-characters-drawn-in-the-picture) | "Chưa kiểm logo trong hình. Chỉ tìm một danh sách ngắn các đồ vật và nhân vật, và có thể bỏ sót. Hãy tự xem ảnh." |
+   | none of them | nothing else | "Máy chỉ kiểm chữ, nên bỏ sót logo, sản phẩm và nhân vật trong hình. Hãy tự xem ảnh." |
+   | `LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED` | a short list of [objects and characters](#objects-and-characters-drawn-in-the-picture) | "Máy có thể bỏ sót logo và nhân vật: nó chỉ tìm một danh sách ngắn. Hãy tự xem ảnh." |
    | `LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED`, needs the flag above | the logos of the operator's [gallery](logo-gallery.md), no others | the line above, and with the objects one of "Đã so với {n} logo trong thư viện. Logo khác chưa được kiểm.", "Chưa kiểm logo: thư viện logo đang trống." and "Hình này chưa được so với thư viện logo." |
    | `LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED` | designs of the company that were [taken down](taken-down-designs.md) | a line only when the design is the same as one of them or looks like it, or when it was not compared yet or could not be read |
 
    The objects and the logos need the AI sidecar. The designs that were taken down do not.
 5. "Kiểm lại" checks again with the catalog, watchlists and allowlist served now.
-6. The list counts the designs of each level and those "Chưa kiểm xong" (some part of the check has not run in full yet), and shows the ones of the chosen
-   level. "Trước" and "Tiếp" on a result go through them. Only the newest two hundred designs are shown and counted.
+6. The list shows each design with a small picture, its level, why it stands there and the one next step. It is filtered by "Cần sửa", "Cần trả lời" (a question is
+   open, something is to look at, or a part of the check could not run), "Đang kiểm", "Ổn" and "Tất cả", each with its count. "Trước" and "Tiếp" on a result go
+   through the chosen ones. Only the newest two hundred designs are shown and counted.
 7. "Gắn vào listing": a lead or an owner finds a listing of the same project by its SKU and attaches the design. The picture and
    its reading are copied to the listing as a design picture; the listing is then checked on its own.
 
@@ -119,7 +124,8 @@ text or mark is printed and nothing is stored. It belongs to no client, so no wa
 
 ## Data and operations
 
-- Table `workspace_design_check` (V108); pictures in the asset store under `client/project/check`.
+- Table `workspace_design_check` (V108; the places of the lines read since V114); pictures in the asset store under `client/project/check`, each with a small copy
+  (`.small`, at most 320 pixels) once the list has shown it.
 - `workspace purge` deletes the checks and their pictures with the tenant. `workspace export` does not include them yet.
 - Tables `workspace_picture_look` and `workspace_picture_answer` (V109) for the objects; `workspace purge` deletes them, `workspace export`
   does not include them.

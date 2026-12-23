@@ -133,6 +133,16 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 `localStorage` hay `sessionStorage`. `useLeaving` (`web/src/leave.tsx`, dùng trong `App.tsx`) giữ màn đang mở cho tới khi người dùng trả lời câu hỏi rời listing, vì `BrowserRouter` không có
 `useBlocker`. Màn nào cho gõ vào listing thì ghi qua `typeText` và gửi bằng `editBody`; đừng giữ một bản riêng trong state. Trong test, gọi `discard()` sau mỗi ca.
 
+## Màn Kiểm thiết kế, và ảnh có đánh số
+
+[ADR-111](adr/ADR-111-design-check-before-listing.md), [ADR-123](adr/ADR-123-pictures-with-numbered-marks.md): `/app/design-check` (danh sách) và `/app/design-check/{id}` (kết quả), mỗi màn một
+route lazy. Java xếp thứ tự, đếm và viết câu (`DesignTasks`); React chỉ vẽ.
+
+- `web/src/ui/MarkedPicture.tsx` vẽ ảnh với các khung đánh số (`PictureMark`: số, mức, nhãn, bốn cạnh tính bằng pixel của ảnh). Khung đặt theo phần trăm nên đúng ở mọi cỡ. Bấm số thì tới
+  phần tử mà `target(number)` trỏ vào; phần tử đó cần `id` và `tabIndex={-1}`. Tab "Ảnh" của listing dùng cùng phần này.
+- Ảnh trong danh sách lấy từ `GET /app-api/design-checks/{id}/small` (cạnh dài tối đa 320 px, `no-store`), tải khi cuộn tới. Lỗi thì ô ảnh để trống.
+- Bộ lọc nằm trong địa chỉ (`?level=FIX|ANSWER|CHECKING|OK`); `WATCH` và `UNFINISHED` cũ vẫn mở đúng chỗ (`list.ts`).
+
 ## Màn Trademark và Kiểm nhanh
 
 [ADR-086](adr/ADR-086-trademark-by-mark-and-quick-check.md): `/app/trademark` (`GET /app-api/trademark`, cùng `/export`, `/report`, `/email`) và `/app/check`

@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Designs in pictures, with numbered marks (ADR-123)
+
+- "Kiểm thiết kế" (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`) lists the designs with a small picture, one sentence that says why each stands where it does, and one next step. The filters are "Cần sửa", "Cần trả lời", "Đang kiểm", "Ổn" and "Tất cả", with counts; old addresses keep working. Pictures can be dropped on the form.
+- The result has the picture on the left with numbered frames and on the right what to fix, answer and look at, with the same numbers, the reason, the source and the date of the data. What has no problem is folded in one line. The pictures of a listing have the same frames.
+- Additive migration V114 keeps the places of the text lines read on a picture. A picture read before has no frames on its text until "Đọc lại" is pressed; nothing is read or checked again by itself. The internal app API of the design check changes, `/api/v1` does not. [ADR-123](../adr/ADR-123-pictures-with-numbered-marks.md)
+
 ## Slogans, product names and nicknames (ADR-122)
 
 - With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12g`: the rule `famous_name` also finds 166 slogans, product names, fan names and catchphrases ("Just Do It", "Big Mac", "Roll Tide"). A phrase people also use in ordinary English is "Nên xem" and becomes "Cần sửa ngay" only when its owner or sport stands in the same listing or design. `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12f.yaml` goes back. The workspace is audited again once. No migration, no change to `/api/v1`. [ADR-122](../adr/ADR-122-slogans-and-nicknames.md), [measurements](../eval/slogans-and-nicknames-2026-12-23.md)
