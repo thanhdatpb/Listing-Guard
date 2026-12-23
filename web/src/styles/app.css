@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
+/* The marketplace pages of the preview frame have their own sheet (src/preview/preview.css); their classes must not grow this one. */
+@source not "../preview";
 
 :root {
   font-family: var(--font-sans);

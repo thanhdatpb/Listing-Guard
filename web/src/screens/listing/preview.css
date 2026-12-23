@@ -1,0 +1,23 @@
+/* "Xem trước" of a listing (ADR-121): the bar of choices, the frame that stands for a screen of its own width, and the issues beside it. */
+.preview-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.preview-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-4); }
+.preview-bar label:not(.files-check) { display: grid; gap: 2px; min-width: 0; font-size: 13px; color: var(--ink-muted); }
+.preview-devices { display: flex; }
+.preview-devices .btn { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.preview-devices .btn + .btn { margin-inline-start: -1px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.preview-devices [aria-pressed="true"] { position: relative; border-color: var(--brand); color: var(--brand-text); }
+
+/* the screen of the device inside a border of 1 px, in the middle of a wider room */
+.preview-box { justify-self: center; width: 100%; max-width: 1282px; height: max(28rem, calc(100vh - 16rem)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; }
+.preview-box[data-device="phone"] { max-width: 392px; }
+.preview-box iframe { max-width: none; border: 0; transform-origin: 0 0; }
+.preview-stage:fullscreen { grid-template-rows: auto minmax(0, 1fr); padding: var(--space-3); background: var(--surface-0); }
+.preview-stage:fullscreen .preview-box { height: auto; }
+
+.preview-zone { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.files .preview-zone h3 { font-size: 14px; }
+.preview-issue { display: grid; gap: 4px; width: 100%; margin-bottom: var(--space-2); padding: 0; text-align: left; color: inherit; background: none; border: 0; }
+.preview-show { color: var(--brand-text); text-decoration: underline; }
+.preview-zone .listing-rule:has([aria-pressed="true"]) { border-color: var(--brand); outline: 1px solid var(--brand); }
+.preview-missing { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.preview-missing li { padding: 0 8px; border: 1px dashed var(--border); border-radius: 999px; color: var(--ink-muted); font-size: 13px; }

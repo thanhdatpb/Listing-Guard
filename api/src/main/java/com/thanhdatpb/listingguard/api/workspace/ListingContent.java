@@ -120,6 +120,11 @@ public class ListingContent {
         return standardFields.build(marketplace, uses(template, data), data, template.mapping().separators());
     }
 
+    /** Only the standard fields of {@link #build}, for a page that draws what the listing says (ADR-121). */
+    public com.fasterxml.jackson.databind.node.ObjectNode fields(Marketplace marketplace, Template template, Map<String, String> data) {
+        return build(marketplace, template, data).fields();
+    }
+
     /**
      * The role of a row: the parent/child column if the person gave one, a parent SKU makes a child, a row other rows name as their parent is a
      * parent, anything else stands alone: the import's rule.

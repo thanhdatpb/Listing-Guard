@@ -5288,6 +5288,41 @@
         }
       }
     },
+    "/app-api/listings/{id}/preview" : {
+      "get" : {
+        "tags" : [ "app-api-listing-preview-controller" ],
+        "operationId" : "listingPreview",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "row",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/images/{assetId}/file" : {
       "get" : {
         "tags" : [ "app-api-listing-images-controller" ],
@@ -13722,6 +13757,9 @@
           },
           "delete" : {
             "type" : "boolean"
+          },
+          "preview" : {
+            "type" : "boolean"
           }
         }
       },
@@ -13927,6 +13965,364 @@
           },
           "template" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "AppResponseListingPreview" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingPreview"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingPreview" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "marketplace" : {
+            "type" : "string"
+          },
+          "layout" : {
+            "type" : [ "string", "null" ]
+          },
+          "layouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Coded"
+            }
+          },
+          "row" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewRow"
+            }
+          },
+          "product" : {
+            "$ref" : "#/components/schemas/ListingPreviewProduct"
+          },
+          "pictures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewPicture"
+            }
+          },
+          "pictureNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "variants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewVariantGroup"
+            }
+          },
+          "check" : {
+            "$ref" : "#/components/schemas/ListingPreviewCheck"
+          },
+          "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewIssue"
+            }
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewMark"
+            }
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewMissing"
+            }
+          },
+          "labels" : {
+            "$ref" : "#/components/schemas/ListingPreviewLabels"
+          }
+        }
+      },
+      "ListingPreviewAttribute" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewCheck" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ListingPageRisk"
+          },
+          "line" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewIssue" : {
+        "type" : "object",
+        "properties" : {
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "zone" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "suggestion" : {
+            "type" : [ "string", "null" ]
+          },
+          "marked" : {
+            "type" : "boolean"
+          },
+          "tab" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewLabels" : {
+        "type" : "object",
+        "properties" : {
+          "missing" : {
+            "type" : "string"
+          },
+          "noPicture" : {
+            "type" : "string"
+          },
+          "noVideo" : {
+            "type" : "string"
+          },
+          "noAplus" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "type" : "string"
+          },
+          "morePictures" : {
+            "type" : "string"
+          },
+          "zoom" : {
+            "type" : "string"
+          },
+          "tapZoom" : {
+            "type" : "string"
+          },
+          "hiddenFields" : {
+            "type" : "string"
+          },
+          "searchTerms" : {
+            "type" : "string"
+          },
+          "productType" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewMark" : {
+        "type" : "object",
+        "properties" : {
+          "issue" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "start" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "end" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "level" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewMissing" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewPicture" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ListingPreviewProduct" : {
+        "type" : "object",
+        "properties" : {
+          "seller" : {
+            "type" : "string"
+          },
+          "marketplaceId" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          },
+          "brand" : {
+            "type" : [ "string", "null" ]
+          },
+          "price" : {
+            "type" : [ "string", "null" ]
+          },
+          "quantity" : {
+            "type" : [ "string", "null" ]
+          },
+          "bullets" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "materials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "whoMade" : {
+            "type" : [ "string", "null" ]
+          },
+          "whenMade" : {
+            "type" : [ "string", "null" ]
+          },
+          "place" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "productType" : {
+            "type" : [ "string", "null" ]
+          },
+          "searchTerms" : {
+            "type" : [ "string", "null" ]
+          },
+          "attributes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewAttribute"
+            }
+          }
+        }
+      },
+      "ListingPreviewRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "parent" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPreviewVariant" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "selected" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingPreviewVariantGroup" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingPreviewVariant"
+            }
           }
         }
       },

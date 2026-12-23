@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## A listing as its marketplace would draw it (ADR-121)
+
+- Off by default (`LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED`, needs the page of a listing and the families): the tab "Xem trước" of a listing draws the saved listing as the product page of Amazon or Etsy, on a computer or a phone, with the places the last check found and the issues beside it. It is read only. What the listing does not have is said to be missing; no rating, coupon, colour or delivery date is made up. [ADR-121](../adr/ADR-121-listing-preview.md)
+- The two pages are the code of our Product Preview Studio at `b1cec74`, ported to `web/src/preview/`. They are drawn in a frame, `/app/preview-frame`, the only page that may be framed, and only by the application itself. Inter (SIL OFL 1.1) and Roboto Slab (Apache-2.0) are new in `/brand/fonts`.
+- The internal app API gains `GET /app-api/listings/{id}/preview` and `can.preview`. No migration, no write, and `/api/v1` is unchanged.
+
 ## Several designs at once (ADR-120)
 
 - "Kiểm thiết kế" (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`) takes up to twenty pictures in one go, each with its own name and printed text. They are sent one after another; what was refused shows the reason and can be sent again. The name of a file is no longer part of the request. [ADR-120](../adr/ADR-120-several-designs-at-once.md)

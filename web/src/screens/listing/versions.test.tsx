@@ -16,7 +16,8 @@ function Where() {
 }
 
 function show(element: ReactElement, path: string, answer: (path: string, init?: RequestInit) => Response) {
-  const fetcher = vi.fn(async (input: string, init?: RequestInit) => answer(String(input), init));
+  // the head above the pictures also reads the listing itself, for the tabs the person may open
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/listings/l') ? json({ can: {} }) : answer(String(input), init));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>

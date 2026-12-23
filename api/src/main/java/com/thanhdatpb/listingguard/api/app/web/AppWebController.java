@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.app.web;
 
 import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.ViewerResolver;
+import com.thanhdatpb.listingguard.api.app.listings.ListingPreviewScreen;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +39,11 @@ class AppWebController {
 
     private final ObjectProvider<ScreenAccess> screens;
 
-    AppWebController(ObjectProvider<AppWebNav> nav, Environment environment, ObjectProvider<ViewerResolver> viewers, ObjectProvider<ScreenAccess> screens) {
+    private final ObjectProvider<ListingPreviewScreen> previews;
+
+    AppWebController(ObjectProvider<AppWebNav> nav, Environment environment, ObjectProvider<ViewerResolver> viewers, ObjectProvider<ScreenAccess> screens,
+                     ObjectProvider<ListingPreviewScreen> previews) {
+        this.previews = previews;
         this.screens = screens;
         this.nav = nav;
         this.environment = environment;
@@ -94,6 +99,15 @@ class AppWebController {
         return resource(request, "index.html", CacheControl.noCache());
     }
 
+    /** The page that draws the preview of a listing, inside a page of the app and for people who signed in (ADR-121). It holds no listing: the page around it sends one. */
+    @GetMapping(path = AppWebPolicy.FRAME_PATH, produces = "text/html")
+    ResponseEntity<Resource> previewFrame(HttpServletRequest request) {
+        if (previews.getIfAvailable() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return resource(request, "preview.html", CacheControl.noCache(), AppWebPolicy.FRAME_VALUE);
+    }
+
     @GetMapping("/app/assets/{name:[a-zA-Z0-9_.-]+}")
     ResponseEntity<Resource> asset(HttpServletRequest request, @PathVariable String name) {
         if (!name.matches(".+-[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9]+")) {
@@ -103,6 +117,10 @@ class AppWebController {
     }
 
     private ResponseEntity<Resource> resource(HttpServletRequest request, String name, CacheControl cache) {
+        return resource(request, name, cache, POLICY);
+    }
+
+    private ResponseEntity<Resource> resource(HttpServletRequest request, String name, CacheControl cache, String policy) {
         if (nav.getIfAvailable() == null) {
             return ResponseEntity.status(HttpStatus.FOUND).header("Location", request.getContextPath() + "/console").build();
         }
@@ -110,7 +128,7 @@ class AppWebController {
         if (!file.exists()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return ResponseEntity.ok().cacheControl(cache).header("Content-Security-Policy", POLICY)
+        return ResponseEntity.ok().cacheControl(cache).header("Content-Security-Policy", policy)
                 .contentType(MediaTypeFactory.getMediaType(file).orElse(MediaType.APPLICATION_OCTET_STREAM)).body(file);
     }
 }

@@ -1,11 +1,22 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import tailwindcss from '@tailwindcss/vite';
+import type { Connect } from 'vite';
 
 const backend = 'http://localhost:8080';
+const page = (name: string) => fileURLToPath(new URL(name, import.meta.url));
+
+/** The preview of a listing is a page of its own (ADR-121); Spring serves it at this address, and so do the servers of Vite. */
+const previewFrame = ({ middlewares }: { middlewares: Connect.Server }) => {
+  middlewares.use((request, _response, next) => {
+    if (request.url === '/app/preview-frame') request.url = '/app/preview.html';
+    next();
+  });
+};
 
 export default defineConfig({
   base: '/app/',
-  plugins: [tailwindcss(), {
+  plugins: [tailwindcss(), { name: 'preview-frame-address', configureServer: previewFrame, configurePreviewServer: previewFrame }, {
     name: 'keep-variant-grid-lazy',
     apply: 'build',
     generateBundle(_options, bundle) {
@@ -36,6 +47,7 @@ export default defineConfig({
     outDir: 'target/classes/META-INF/resources/app',
     emptyOutDir: true,
     manifest: true,
+    rollupOptions: { input: [page('index.html'), page('preview.html')] },
     target: ['chrome111', 'edge111', 'firefox128', 'safari16.4'],
   },
   test: { environment: 'jsdom', exclude: ['e2e/**', 'node_modules/**', 'target/**'] },

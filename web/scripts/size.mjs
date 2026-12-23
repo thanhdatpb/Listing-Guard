@@ -31,6 +31,9 @@ const listingRoutes = Object.keys(manifest).filter(key => /\/screens\/listings\/
 const initial = new Set([...shell, ...listingRoutes.flatMap(key => [...closure(key)])]);
 budget('Khung + Listing JS', total(initial, '.js'), 120_000);
 budget('Khung + Listing CSS', total(initial, '.css'), 25_000);
+// the page inside the preview of a listing (ADR-121): what it loads beyond the files of the shell
+const frame = new Set([...closure('preview.html')].filter(asset => !shell.has(asset)));
+budget('Khung xem trước (preview.html)', total(frame, '.js') + total(frame, '.css'), 60_000);
 const styleGuide = Object.keys(manifest).find(key => manifest[key].src === 'src/screens/styleguide.tsx'
   || manifest[key].name === 'styleguide');
 const styleGuideAssets = styleGuide ? closure(styleGuide) : new Set();

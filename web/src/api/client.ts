@@ -9,6 +9,7 @@ export type ListingRemoval = components['schemas']['ListingRemovalView'];
 export type ListingPage = components['schemas']['ListingPage'];
 export type ListingPageRow = components['schemas']['ListingPageRow'];
 export type ListingPageColumn = components['schemas']['ListingPageColumn'];
+export type ListingPreview = components['schemas']['ListingPreview'];
 export type ListingFindings = components['schemas']['ListingFindings'];
 export type ListingFinding = components['schemas']['ListingFinding'];
 export type ListingSaved = components['schemas']['ListingSaveAnswer'];
