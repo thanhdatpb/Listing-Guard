@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Names of the lists of well-known names (ADR-115). It needs no catalog, like the watchlist, and a finding has no source record: being on a list says nothing about
@@ -18,6 +19,8 @@ import java.util.Map;
  */
 final class FamousNameRule implements TrademarkRule {
 
+    /** What to write instead of the name, for the scanner; empty when the list does not say. */
+    static final String INSTEAD = "instead";
     /** The placeholder that tells the scanner which group's sentence to use. */
     static final String GROUP = "group";
 
@@ -30,6 +33,11 @@ final class FamousNameRule implements TrademarkRule {
     @Override
     public String id() {
         return RuleIds.FAMOUS_NAME;
+    }
+
+    @Override
+    public Set<String> cuesIn(List<List<String>> texts) {
+        return names.cuesIn(texts);
     }
 
     @Override
@@ -48,7 +56,8 @@ final class FamousNameRule implements TrademarkRule {
             int end = field.tokens().get(last).end();
             result.add(new Candidate(id(), risk, field.name(), match.start(), last, start, end, field.join(match.start(), last), match.name(),
                     match.start() == last ? MatchType.EXACT : MatchType.PHRASE, 1.0,
-                    Map.of(GROUP, match.group().name(), "token", context.snippet(field, start, end), "field", field.name(), "name", match.name(), "detail", match.detail()),
+                    Map.of(GROUP, match.group().name(), "token", context.snippet(field, start, end), "field", field.name(), "name", match.name(), "detail", match.detail(),
+                            INSTEAD, match.instead()),
                     false, List.of()));
         }
         return result;

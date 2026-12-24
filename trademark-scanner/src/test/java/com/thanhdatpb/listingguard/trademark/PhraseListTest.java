@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
-import com.thanhdatpb.listingguard.trademark.config.FamousNameSettings;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetException;
@@ -30,6 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class PhraseListTest {
 
     static final String SHIPPED = "rulesets/trademark-risk-2026-12g.yaml";
+    private static final String LIST = "slogans-and-nicknames.v1.json";
 
     private static final TrademarkRuleset RULESET = TrademarkRulesetLoader.loadClasspath(SHIPPED);
     private static final TrademarkScanner SCANNER = TrademarkScanner.withoutCatalog(RULESET);
@@ -47,7 +47,7 @@ class PhraseListTest {
     }
 
     private static List<Entry> entries() {
-        return StreamSupport.stream(json(FamousNameSettings.PHRASES).path("items").spliterator(), false).map(item -> {
+        return StreamSupport.stream(json(LIST).path("items").spliterator(), false).map(item -> {
             List<String> cues = new ArrayList<>();
             item.path("cues").forEach(cue -> cues.add(cue.asText()));
             return new Entry(item.path("text").asText(), item.path("owner").asText(), item.path("group").asText(), item.path("needs_cue").asBoolean(), cues);
@@ -70,7 +70,7 @@ class PhraseListTest {
 
     @Test
     void everyEntryIsUnverifiedAndSaysWhoseItIs() {
-        JsonNode list = json(FamousNameSettings.PHRASES);
+        JsonNode list = json(LIST);
 
         assertThat(list.path("source").path("status").asText()).isEqualTo("unverified");
         assertThat(list.path("items").size()).isBetween(130, 180);
@@ -85,7 +85,7 @@ class PhraseListTest {
     /** A serial number has eight digits; being on the list says nothing about a register. */
     @Test
     void noEntryHoldsASerialNumberOrClaimsARegistration() {
-        assertThat(TestRulesets.text("matching/" + FamousNameSettings.PHRASES)).doesNotContainPattern("[0-9]{7}");
+        assertThat(TestRulesets.text("matching/" + LIST)).doesNotContainPattern("[0-9]{7}");
         for (Entry entry : entries()) {
             assertThat(entry.text() + " " + entry.owner() + " " + entry.cues()).doesNotContainPattern("(?i)regist|serial|trademark|uspto|[®™]");
         }
@@ -271,16 +271,16 @@ class PhraseListTest {
 
     @Test
     void theListAndItsGroupsAreNamedTogether() {
-        String sha = FamousNames.sha256(FamousNameSettings.PHRASES);
-        String line = "      " + FamousNameSettings.PHRASES + ": " + sha + "\n";
+        String sha = FamousNames.sha256(LIST);
+        String line = "      " + LIST + ": " + sha + "\n";
         assertThat(yaml()).contains(line);
 
         assertThatThrownBy(() -> TrademarkRulesetLoader.parse(yaml().replace(sha, "0".repeat(64)))).isInstanceOf(TrademarkRulesetException.class)
-                .hasMessageContaining(FamousNameSettings.PHRASES);
+                .hasMessageContaining(LIST);
         // the groups without the list, and the list without a group
         assertThatThrownBy(() -> TrademarkRulesetLoader.parse(yaml().replace(line, ""))).isInstanceOf(TrademarkRulesetException.class);
         assertThatThrownBy(() -> TrademarkRulesetLoader.parse(yaml().replace("      fan_name:\n", "      nickname:\n"))).isInstanceOf(TrademarkRulesetException.class);
-        assertThat(RULESET.famousName().phrases()).isTrue();
-        assertThat(TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED).famousName().phrases()).isFalse();
+        assertThat(RULESET.famousName().hasPhrases()).isTrue();
+        assertThat(TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED).famousName().hasPhrases()).isFalse();
     }
 }

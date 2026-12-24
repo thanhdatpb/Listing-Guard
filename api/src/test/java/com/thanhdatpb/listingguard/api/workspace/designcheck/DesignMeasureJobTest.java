@@ -102,7 +102,7 @@ class DesignMeasureJobTest {
         all[1] = "--spring.datasource.username=" + POSTGRES.getUsername();
         all[2] = "--spring.datasource.password=" + POSTGRES.getPassword();
         all[3] = "--listing-guard.ai.sidecar.base-url=http://127.0.0.1:" + sidecar.getAddress().getPort();
-        all[4] = "--listing-guard.trademark.ruleset=classpath:rulesets/trademark-risk-2026-12g.yaml";
+        all[4] = "--listing-guard.trademark.ruleset=classpath:rulesets/trademark-risk-2026-12h.yaml";
         all[5] = "--listing-guard.workspace.assets.directory=" + dir.resolve("assets");
         System.arraycopy(options, 0, all, 6, options.length);
         PrintStream before = System.out;

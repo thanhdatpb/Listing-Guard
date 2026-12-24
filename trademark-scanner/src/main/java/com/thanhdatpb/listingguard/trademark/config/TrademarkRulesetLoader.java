@@ -159,7 +159,8 @@ public final class TrademarkRulesetLoader {
 
     /**
      * ADR-115: optional, so a ruleset published before it finds what it found. The lists are the scanner's own, named with their SHA-256. The list of phrases and
-     * its groups are optional together (ADR-122).
+     * its groups are optional together (ADR-122). The list of characters and that of phrases have versions, and a ruleset may let the cues of a name stand in any text
+     * of the listing or design and say what to write instead of an entry (ADR-129).
      */
     private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer) {
         if (section == null) {
@@ -167,11 +168,12 @@ public final class TrademarkRulesetLoader {
         }
         parseSource(section.section("source"));
         Map<String, String> lists = section.stringMap("lists");
-        boolean phrases = lists.containsKey(FamousNameSettings.PHRASES);
         Set<String> named = new HashSet<>(lists.keySet());
-        named.remove(FamousNameSettings.PHRASES);
-        if (!named.equals(Set.copyOf(FamousNameSettings.LISTS))) {
-            throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and may name " + FamousNameSettings.PHRASES);
+        String characters = versionOf(FamousNameSettings.CHARACTERS, named);
+        String phrases = versionOf(FamousNameSettings.PHRASES, named);
+        if (characters == null || !named.equals(Set.copyOf(FamousNameSettings.LISTS))) {
+            throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and one list " + FamousNameSettings.CHARACTERS
+                    + ", and may name one list " + FamousNameSettings.PHRASES);
         }
         lists.forEach((list, sha) -> {
             String held = FamousNames.sha256(list);
@@ -182,7 +184,7 @@ public final class TrademarkRulesetLoader {
         Section groups = section.section("groups");
         Map<FamousNames.Group, FamousNameSettings.Text> texts = new EnumMap<>(FamousNames.Group.class);
         for (FamousNames.Group group : FamousNames.Group.values()) {
-            if (!phrases && FamousNames.Group.OF_PHRASES.contains(group)) {
+            if (phrases == null && FamousNames.Group.OF_PHRASES.contains(group)) {
                 continue;
             }
             Section entry = groups.section(group.name().toLowerCase(Locale.ROOT));
@@ -198,8 +200,20 @@ public final class TrademarkRulesetLoader {
         int minLetters = section.integer("min_letters", 1, 20);
         Set<String> ordinary = names(section, "ordinary_labels", normalizer);
         Set<String> cueOnly = names(section, "characters_with_an_ordinary_sense", normalizer);
+        boolean allTexts = section.optionalFlag("cues_from_all_texts", false);
+        String instead = section.optionalText("instead");
+        if (instead != null) {
+            Templates.validate(section.path() + ".instead", instead, Set.of("instead"));
+        }
         section.finish();
-        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly);
+        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead);
+    }
+
+    /** The one list of these versions among the names, which is taken out of them; null for none. Of two the second stays, and the caller refuses it. */
+    private static String versionOf(Pattern versions, Set<String> named) {
+        String list = named.stream().filter(name -> versions.matcher(name).matches()).sorted().findFirst().orElse(null);
+        named.remove(list);
+        return list;
     }
 
     private static Set<String> names(Section section, String key, TextNormalizer normalizer) {

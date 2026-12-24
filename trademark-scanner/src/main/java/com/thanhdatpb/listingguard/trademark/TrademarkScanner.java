@@ -26,6 +26,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -160,8 +162,30 @@ public final class TrademarkScanner {
      * @param listing null when the classes are not determined: then nothing is lowered for want of them
      */
     public TrademarkResult scan(TrademarkCheckInput input, Watchlist watchlist, ListingClasses listing) {
+        return scan(input, watchlist, listing, List.of());
+    }
+
+    /**
+     * {@link #scan(TrademarkCheckInput, Watchlist, ListingClasses)} of the fields of a listing that has a text beside them, printed on the product (ADR-129).
+     *
+     * @param beside what {@link #cuesIn} found in that text. The caller names it in the {@link #fingerprint}, because it can change a finding
+     */
+    public TrademarkResult scan(TrademarkCheckInput input, Watchlist watchlist, ListingClasses listing, Collection<String> beside) {
         return scan(CanonicalInput.of(input), watchlist, catalog,
-                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), listing, false, List.of());
+                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), listing, false, beside);
+    }
+
+    /**
+     * The words of a text that can say whose name one in another text of the same listing is, as the scanner's lists write them and sorted (ADR-129): nothing else
+     * of the text can change the scan of the other one. Empty with a ruleset that does not read cues from all texts, and for a null text.
+     */
+    public SortedSet<String> cuesIn(String text) {
+        SortedSet<String> cues = new TreeSet<>();
+        if (text != null) {
+            List<List<String>> tokens = List.of(normalizer.tokenTexts(text));
+            rules.forEach(rule -> cues.addAll(rule.cuesIn(tokens)));
+        }
+        return cues;
     }
 
     /**
@@ -377,7 +401,9 @@ public final class TrademarkScanner {
             case RuleIds.FAMOUS_NAME -> {
                 // the lists say different things of a name, so each group has its own sentence
                 var text = ruleset.famousName().of(FamousNames.Group.valueOf(candidate.placeholders().get("group")));
-                yield message ? text.message() : text.suggestion();
+                String instead = candidate.placeholders().get("instead");
+                yield message ? text.message()
+                        : instead.isEmpty() || ruleset.famousName().instead() == null ? text.suggestion() : text.suggestion() + " " + ruleset.famousName().instead();
             }
             case RuleIds.GEO_SPORT_COMBINATION ->
                     message ? ruleset.geoSport().message() : ruleset.geoSport().suggestion();

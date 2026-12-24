@@ -136,7 +136,7 @@ public class TrademarkCheckService {
     public TrademarkCheckResult check(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
         // the last TSDR status is added to the answer only (ADR-009, "TSDR status check"): never stored, never cached, and
         // nothing when the deployment has not turned it on
-        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null));
+        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null, null));
     }
 
     /**
@@ -145,14 +145,16 @@ public class TrademarkCheckService {
      * ruleset this is the check above with no product type.
      *
      * @param projectDefault the project's default Nice classes; empty when it has none
+     * @param designText     the text the seller typed as printed on the product, or null: not checked here, but the words in it that say whose name a
+     *                       character's or a team's in the fields is count (ADR-129), and they are part of the analysis version
      */
-    public TrademarkCheckResult checkListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
-        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault));
+    public TrademarkCheckResult checkListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
+        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault, designText));
     }
 
-    /** {@link #evaluate} of a stored listing, with its Nice classes determined as {@link #checkListing} determines them. */
-    public TrademarkResult evaluateListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
-        return scanOnly(clientId, projectId, request, projectDefault);
+    /** {@link #evaluate} of a stored listing, with its Nice classes and the words of its printed text taken as {@link #checkListing} takes them. */
+    public TrademarkResult evaluateListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
+        return scanOnly(clientId, projectId, request, projectDefault, designText);
     }
 
     /**
@@ -189,7 +191,7 @@ public class TrademarkCheckService {
     }
 
     private TrademarkCheckResult checkStored(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType,
-                                             Set<Integer> projectDefault) {
+                                             Set<Integer> projectDefault, String designText) {
         PlanService.Admission admission = plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
@@ -201,13 +203,15 @@ public class TrademarkCheckService {
         // absent the map is empty and the fingerprint is the one a check always had
         ListingClasses classes = listingClasses(marketplace, listing, projectDefault).orElse(null);
         var watchlistComponents = withClasses(watchlist.watchlist().fingerprintComponents(), classes);
-        var demo = runtime.demoServing(clientId, marketplace, watchlistComponents);
-        Prepared prepared = demo.map(serving -> new Prepared(serving.scanner(), serving.fingerprint().value(), serving.catalogVersionId()))
-                .orElseGet(() -> {
-                    Map<String, String> components = new java.util.TreeMap<>(watchlistComponents);
-                    components.putAll(judge.fingerprintComponents(new JudgeContext(clientId, marketplace, null)));
-                    return prepare(marketplace, watchlist, components);
-                });
+        Prepared prepared = prepareFor(clientId, marketplace, watchlist, watchlistComponents);
+        // the words of the printed text that can change what the fields say, as the scanner's own lists write them; a text without one asks for the
+        // check of the same fields without it, which may be stored already
+        Set<String> cues = prepared.scanner().cuesIn(designText);
+        if (!cues.isEmpty()) {
+            Map<String, String> components = new java.util.TreeMap<>(watchlistComponents);
+            components.put("name_cues", String.join("|", cues));
+            prepared = prepareFor(clientId, marketplace, watchlist, components);
+        }
         TrademarkScanner scanner = prepared.scanner();
         String fingerprint = prepared.fingerprint();
         Long catalogVersionId = prepared.catalogVersionId();
@@ -228,8 +232,8 @@ public class TrademarkCheckService {
         // the judge may be given an evidence pack (ADR-051): the Nice classes of the declared product type come from the ruleset's own
         // mapping, and the client's id lets it read this client's verified decisions and no other's
         Set<Integer> productClasses = productType == null ? null : scanner.ruleset().productClasses().classesOf(productType);
-        TrademarkResult scanned = scanner.scan(input, watchlist.watchlist(), classes);
-        TrademarkResult result = demo.isPresent() ? scanned : judge.judge(input, scanned, scanner.catalog(),
+        TrademarkResult scanned = scanner.scan(input, watchlist.watchlist(), classes, cues);
+        TrademarkResult result = prepared.demo() ? scanned : judge.judge(input, scanned, scanner.catalog(),
                 new JudgeContext(clientId, marketplace, productClasses));
         try {
             return transactions.execute(status -> {
@@ -250,7 +254,18 @@ public class TrademarkCheckService {
     }
 
     /** The scanner a check of one marketplace uses, with the fingerprint that identifies it and the catalog version it serves. */
-    private record Prepared(TrademarkScanner scanner, String fingerprint, Long catalogVersionId) {
+    private record Prepared(TrademarkScanner scanner, String fingerprint, Long catalogVersionId, boolean demo) {
+    }
+
+    /** The scanner of a stored check of this client, which the judge may follow unless the catalog is the client's own demo one. */
+    private Prepared prepareFor(UUID clientId, String marketplace, WatchlistService.Active watchlist, Map<String, String> watchlistComponents) {
+        return runtime.demoServing(clientId, marketplace, watchlistComponents)
+                .map(serving -> new Prepared(serving.scanner(), serving.fingerprint().value(), serving.catalogVersionId(), true))
+                .orElseGet(() -> {
+                    Map<String, String> components = new java.util.TreeMap<>(watchlistComponents);
+                    components.putAll(judge.fingerprintComponents(new JudgeContext(clientId, marketplace, null)));
+                    return prepare(marketplace, watchlist, components);
+                });
     }
 
     private Prepared prepare(String marketplace, WatchlistService.Active watchlist, Map<String, String> watchlistComponents) {
@@ -259,10 +274,10 @@ public class TrademarkCheckService {
             // a client without a watchlist asks exactly as before (the one-argument form), so its fingerprint cannot move
             TrademarkCatalogRuntime.Serving serving = watchlistComponents.isEmpty()
                     ? runtime.serving(marketplace) : runtime.serving(marketplace, watchlistComponents);
-            return new Prepared(serving.scanner(), serving.fingerprint().value(), serving.catalogVersionId());
+            return new Prepared(serving.scanner(), serving.fingerprint().value(), serving.catalogVersionId(), false);
         }
         TrademarkCatalogRuntime.Unserved unserved = runtime.withoutCatalog(marketplace, watchlistComponents);
-        return new Prepared(unserved.scanner(), unserved.fingerprint().value(), null);
+        return new Prepared(unserved.scanner(), unserved.fingerprint().value(), null, false);
     }
 
     /**
@@ -294,14 +309,14 @@ public class TrademarkCheckService {
      * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code trademark-risk} pack
      */
     public TrademarkResult evaluate(UUID clientId, UUID projectId, CheckRequest request) {
-        return scanOnly(clientId, projectId, request, null);
+        return scanOnly(clientId, projectId, request, null, null);
     }
 
     /**
      * {@link #evaluate(UUID, UUID, CheckRequest)} of text printed on a product (ADR-114), typed by the seller or read from a picture: with a ruleset that has
      * the section {@code printed_text} one ordinary English word that equals a mark is MEDIUM instead of HIGH. With any other ruleset it is the scan above.
      *
-     * @param beside the other texts of the same listing or design: not scanned, but a phrase may be named there as its owner's (ADR-122)
+     * @param beside the other texts of the same listing or design: not scanned, but a phrase or a name may be named there as its owner's (ADR-122, ADR-129)
      */
     public TrademarkResult evaluatePrinted(UUID clientId, UUID projectId, CheckRequest request, Collection<String> beside) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
@@ -378,7 +393,7 @@ public class TrademarkCheckService {
         }
     }
 
-    private TrademarkResult scanOnly(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault) {
+    private TrademarkResult scanOnly(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
@@ -386,9 +401,9 @@ public class TrademarkCheckService {
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
         ListingClasses classes = listingClasses(marketplace, listing, projectDefault).orElse(null);
         var components = withClasses(watchlist.watchlist().fingerprintComponents(), classes);
-        return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
-                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner())
-                .scan(input(listing, null), watchlist.watchlist(), classes);
+        TrademarkScanner scanner = runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
+                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner());
+        return scanner.scan(input(listing, null), watchlist.watchlist(), classes, scanner.cuesIn(designText));
     }
 
     /**

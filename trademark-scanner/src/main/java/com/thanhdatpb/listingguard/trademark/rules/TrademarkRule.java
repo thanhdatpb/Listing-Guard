@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.trademark.rules;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * One rule of the trademark pack. Rules run in the order the ruleset declares them, each reading what the earlier
@@ -14,4 +15,9 @@ public interface TrademarkRule {
 
     /** The candidates after this rule: {@code soFar} plus what this rule adds or changes. */
     List<Candidate> apply(ScanContext context, List<Candidate> soFar);
+
+    /** The words of other texts of the same listing this rule would read as a cue ({@link ScanContext#beside}), as its lists write them; none for most rules. */
+    default Set<String> cuesIn(List<List<String>> texts) {
+        return Set.of();
+    }
 }

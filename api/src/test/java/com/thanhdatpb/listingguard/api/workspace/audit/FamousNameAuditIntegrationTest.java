@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.thanhdatpb.listingguard.api.check.CheckRequest;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkNoiseProperties;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
@@ -36,7 +38,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * ADR-115 and ADR-122 in the workspace, with noise reduction on and no catalog served in the whole class: the names, slogans and nicknames of the scanner's own lists
+ * ADR-115, ADR-122 and ADR-129 in the workspace, with noise reduction on and no catalog served in the whole class: the names, slogans and nicknames of the scanner's own lists
  * are found in the listing fields, in the text of a design and in the check of a design, and the allowlist of a project applies to them. The reader is a fake.
  */
 @TestPropertySource(properties = {"listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
@@ -191,7 +193,7 @@ class FamousNameAuditIntegrationTest extends ProjectAlertsBase {
                 .extracting(finding -> finding.field() + " " + finding.level().code() + " " + finding.mark()).containsExactly("design_text high Peeps");
     }
 
-    /** The word that says whose phrase it is stands in the title, the phrase on the picture: one listing. The name of a character keeps the levels of ADR-115. */
+    /** The word that says whose phrase it is stands in the title, the phrase on the picture: one listing. */
     @Test
     void aCueInTheListingCountsForAPhraseOnItsPicture() {
         World w = world();
@@ -227,6 +229,81 @@ class FamousNameAuditIntegrationTest extends ProjectAlertsBase {
             String level = cue ? "high" : "medium";
             assertThat(names(listing)).containsExactly("design_text " + level + " Peeps", "image_ocr " + level + " Who Dat");
         }
+    }
+
+    private void type(Listing listing, String text) {
+        jdbc.update("UPDATE workspace_listing SET design_text = ? WHERE id = ?", text, listing.id());
+    }
+
+    /** ADR-129: a character or a team in one text of the listing, what says whose name it is in another one, whichever of the two is the typed text. */
+    @Test
+    void aCueAnywhereInTheListingCountsForACharacterAndATeam() {
+        World w = world();
+        Listing characterTyped = inAlpha(w, "NC-1", "Disney birthday mug", "LIVE");
+        type(characterTyped, "BELLE");
+        Listing cueTyped = inAlpha(w, "NC-2", "Belle birthday mug", "LIVE");
+        type(cueTyped, "DISNEY PRINCESS PARTY");
+        Listing nameOnly = inAlpha(w, "NC-3", "Belle birthday mug", "LIVE");
+        type(nameOnly, "BELLE");
+        Listing teamTyped = inAlpha(w, "NC-4", "Mug for a football dad", "LIVE");
+        type(teamTyped, "GIANTS");
+        Listing sportTyped = inAlpha(w, "NC-5", "Giants mug for dad", "LIVE");
+        type(sportTyped, "FOOTBALL SEASON");
+        audit();
+
+        // the owner is a well-known name too, and to look at
+        assertThat(names(characterTyped)).contains("design_text high Belle").allMatch(name -> name.endsWith("Belle") || name.startsWith("title medium "));
+        assertThat(names(cueTyped)).contains("title high Belle");
+        assertThat(blocks(w, cueTyped)).contains(ListingStatusService.Block.HIGH);
+        assertThat(names(nameOnly)).isEmpty();
+        assertThat(names(teamTyped)).containsExactly("design_text high New York Giants");
+        assertThat(names(sportTyped)).containsExactly("title high New York Giants");
+    }
+
+    /** The typed text is part of what a check of the fields is only as far as it can change it: the words of the lists, never the text. */
+    @Test
+    void theAnalysisOfTheFieldsChangesWithTheCuesOfTheTypedTextOnly() {
+        World w = world();
+        CheckRequest fields = new CheckRequest("ETSY", JsonNodeFactory.instance.objectNode().put("title", "Belle birthday mug"));
+        var none = trademarks.checkListing(w.client(), w.alpha().id(), fields, Set.of(), null);
+        var plain = trademarks.checkListing(w.client(), w.alpha().id(), fields, Set.of(), "Best grandma ever, says Belle");
+        var disney = trademarks.checkListing(w.client(), w.alpha().id(), fields, Set.of(), "Disney princess party");
+        var reworded = trademarks.checkListing(w.client(), w.alpha().id(), fields, Set.of(), "A DISNEY PRINCESS turns six");
+
+        assertThat(none.findings()).isEmpty();
+        assertThat(plain.analysisVersion()).isEqualTo(none.analysisVersion());
+        assertThat(disney.analysisVersion()).isNotEqualTo(none.analysisVersion());
+        assertThat(disney.findings()).singleElement().satisfies(finding -> assertThat(finding.mark()).isEqualTo("Belle"));
+        assertThat(reworded.analysisVersion()).isEqualTo(disney.analysisVersion());
+        assertThat(trademarks.evaluateListing(w.client(), w.alpha().id(), fields, Set.of(), "Disney princess party").findings()).hasSize(1);
+        assertThat(trademarks.evaluateListing(w.client(), w.alpha().id(), fields, Set.of(), "Best grandma ever").findings()).isEmpty();
+    }
+
+    /** The typed text and the text read on the picture belong to one design. */
+    @Test
+    void aCueAnywhereOnADesignCountsForACharacterAndATeam() {
+        World w = world();
+        ListingAuditor.Env env = auditor.designEnv(w.client(), Marketplace.ETSY, contexts.of(w.client(), "ETSY", null));
+
+        assertThat(auditor.checkDesign(env, "Belle", UUID.randomUUID(), "DONE", "DISNEY\nPRINCESS").findings())
+                .extracting(finding -> finding.field() + " " + finding.level().code() + " " + finding.mark()).contains("design_text high Belle");
+        assertThat(auditor.checkDesign(env, "Football Sunday", UUID.randomUUID(), "DONE", "GIANTS").findings())
+                .extracting(finding -> finding.field() + " " + finding.level().code() + " " + finding.mark()).containsExactly("image_ocr high New York Giants");
+        assertThat(auditor.checkDesign(env, "Belle", UUID.randomUUID(), "DONE", "BELLE").findings()).isEmpty();
+    }
+
+    /** ADR-129: "barca" is a boat in Spanish, so the word alone no longer holds a listing back. */
+    @Test
+    void aWordWithAnotherSenseDoesNotHoldTheListingBack() {
+        World w = world();
+        Listing boat = inAlpha(w, "NC-6", "Taza paseo en barca", "LIVE");
+        Listing club = inAlpha(w, "NC-7", "Barca soccer mug", "LIVE");
+        audit();
+
+        assertThat(names(boat)).containsExactly("title medium Barça");
+        assertThat(blocks(w, boat)).doesNotContain(ListingStatusService.Block.HIGH);
+        assertThat(names(club)).containsExactly("title high Barça");
+        assertThat(blocks(w, club)).contains(ListingStatusService.Block.HIGH);
     }
 
     @Test

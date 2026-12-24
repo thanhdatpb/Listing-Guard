@@ -883,7 +883,7 @@ class GoldenHarnessTest {
         Set<String> newPassingGaps = new LinkedHashSet<>();
         Set<String> oldPassNewFails = new LinkedHashSet<>();
         Set<String> listPassingGaps = new LinkedHashSet<>();
-        TrademarkScanner lists = new TrademarkScanner(GoldenSets.ruleset(PhraseListTest.SHIPPED), new InMemoryTrademarkCatalog("empty", List.of()));
+        TrademarkScanner lists = new TrademarkScanner(GoldenSets.ruleset(NameCueTest.SHIPPED), new InMemoryTrademarkCatalog("empty", List.of()));
 
         try {
             for (JsonNode node : readJsonl(MUST_CATCH)) {

@@ -56,6 +56,11 @@ final class LevelComparison {
 
     /** @param before the resource of the older ruleset */
     LevelComparison(String before, String after) {
+        this(before, after, false);
+    }
+
+    /** @param together also reads the fields and the printed text of a row as one listing, as the workspace does (ADR-129): each stands beside the other */
+    LevelComparison(String before, String after, boolean together) {
         this.before = before;
         this.after = after;
         Map<String, TrademarkCatalog> registers = new LinkedHashMap<>();
@@ -72,9 +77,18 @@ final class LevelComparison {
                 List<Row> printed = rows.stream().filter(row -> !row.imageText().isBlank()).toList();
                 if (!printed.isEmpty()) {
                     compare(register, file, "printed", printed, row -> older.scanPrinted(row.printed(), Watchlist.EMPTY), row -> newer.scanPrinted(row.printed(), Watchlist.EMPTY));
+                    if (together) {
+                        compare(register, file, "fields, with the printed text", printed, row -> fields(older, row), row -> fields(newer, row));
+                        compare(register, file, "printed, with the fields", printed, row -> older.scanPrinted(row.printed(), Watchlist.EMPTY, row.texts()),
+                                row -> newer.scanPrinted(row.printed(), Watchlist.EMPTY, row.texts()));
+                    }
                 }
             }
         });
+    }
+
+    private static TrademarkResult fields(TrademarkScanner scanner, Row row) {
+        return scanner.scan(row.listing(), Watchlist.EMPTY, null, scanner.cuesIn(row.imageText()));
     }
 
     List<Block> blocks() {
@@ -97,7 +111,12 @@ final class LevelComparison {
     }
 
     void write(Path out) throws IOException {
-        StringBuilder report = new StringBuilder();
+        write(out, "");
+    }
+
+    /** @param first what stands before the tables of the levels */
+    void write(Path out, String first) throws IOException {
+        StringBuilder report = new StringBuilder(first);
         String register = "";
         for (Block block : blocks) {
             if (!block.register().equals(register)) {

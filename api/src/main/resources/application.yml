@@ -376,9 +376,10 @@ listing-guard:
       enabled: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:false}
       # 2026-12e also finds marks of four to eight words and shows one ordinary word printed on a product as "Nên xem" (ADR-114); 2026-12f
       # adds the rule famous_name, names of the scanner's own lists, which needs no catalog (ADR-115); 2026-12g adds slogans, product names, fan names
-      # and catchphrases to it (ADR-122). classpath:rulesets/trademark-risk-2026-12f.yaml goes back to the version without those, ...-12e.yaml to the one
-      # without any name, ...-12c.yaml to the one before ADR-114; all name the same word list.
-      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12g.yaml}
+      # and catchphrases to it (ADR-122); 2026-12h lets the words that say whose name a character's or a team's is stand anywhere in the listing or
+      # design (ADR-129). classpath:rulesets/trademark-risk-2026-12g.yaml goes back to the version before that, ...-12f.yaml to the one without slogans,
+      # ...-12e.yaml to the one without any name, ...-12c.yaml to the one before ADR-114; all name the same word list.
+      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12h.yaml}
     watchlist:
       # Each client's own list of marks (ADR-031), scanned by every trademark check next to the catalog. The settings file holds
       # the minimum level of a watchlist finding (HIGH) and its messages; it is versioned and immutable like a ruleset. Point this
