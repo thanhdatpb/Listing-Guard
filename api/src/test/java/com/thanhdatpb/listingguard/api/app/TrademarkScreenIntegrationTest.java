@@ -193,7 +193,7 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
         assertThat(lead.path("empty").path("code").asText()).isIn("NO_CATALOG", "TAB");
         if (lead.path("empty").path("code").asText().equals("NO_CATALOG")) {
             assertThat(lead.path("empty").path("action").isObject()).isFalse();
-            assertThat(view("adminlead", "").path("empty").path("action").path("code").asText()).isEqualTo("/console/readiness");
+            assertThat(view("adminlead", "").path("empty").path("action").path("code").asText()).isEqualTo("/app/admin/trademark-data");
         }
         assertThat(lead.toString().toLowerCase()).doesNotContain("an toàn").doesNotContain("safe");
     }

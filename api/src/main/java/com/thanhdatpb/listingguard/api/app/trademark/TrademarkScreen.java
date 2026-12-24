@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.trademark;
 
 import com.thanhdatpb.listingguard.api.app.Coded;
+import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkStore.Entry;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkStore.Line;
@@ -253,7 +254,7 @@ public class TrademarkScreen {
                 !viewer.trademarkReviewer() && audits.emailEnabled(viewer.clientId(), viewer.accountId()));
         Empty empty = !marks.isEmpty() ? null : !ready
                 ? new Empty("NO_CATALOG", messages.get(locale, "app.trademark.nocatalog"), messages.get(locale, "app.trademark.nocatalog.detail"),
-                        viewer.admin() ? new Coded("/console/readiness", messages.get(locale, "app.trademark.nocatalog.action")) : null)
+                        ScreenAccess.administers(viewer) ? new Coded("/app/admin/trademark-data", messages.get(locale, "app.trademark.nocatalog.action")) : null)
                 : new Empty("TAB", messages.get(locale, "app.trademark.empty." + tab.toLowerCase(Locale.ROOT)), messages.get(locale, "app.trademark.empty.detail"), null);
         return new Data(project == null || project.isBlank() ? "all" : project, tab, header, ready, tabs, marks, Math.max(0, ordered.size() - MAX_MARKS), empty,
                 new Can(lead, !viewer.trademarkReviewer()), new Links("/app-api/trademark/export", "/app-api/listings/assign", "/app-api/trademark/report", "/app-api/trademark/email"));

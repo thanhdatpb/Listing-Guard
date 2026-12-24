@@ -108,7 +108,8 @@ public class TsdrRecheck {
         return requests.known(serials.stream().filter(TsdrRecheck::isSerial).toList());
     }
 
-    boolean paused() {
+    /** Whether the USPTO refused or asked us to wait a short while ago, so that nothing is asked now. */
+    public boolean paused() {
         return pausedUntil.isAfter(clock.instant());
     }
 

@@ -1,33 +1,58 @@
 package com.thanhdatpb.listingguard.api.app.settings;
 
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.ScreenAccess;
+import com.thanhdatpb.listingguard.api.app.ScreenId;
+import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Block;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Page;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Tab;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Cell;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Column;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Table;
 import com.thanhdatpb.listingguard.api.trademark.CatalogHealth;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectsEnabled;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-/** Renders the existing settings view model with aggregate-only operations data. */
+/** "Quản trị · Dữ liệu trademark" (ADR-126): which trademark data is served and how far the listings were checked again with it, as aggregate numbers only. */
 @Component
+@AppNavEnabled
 @ProjectsEnabled
-class SettingsCatalogOperations {
+public class SettingsCatalogOperations {
 
     private final CatalogHealth health;
     private final ConsoleMessages messages;
+    private final ScreenAccess screens;
+    private final ProjectAccess rules;
+    private final AdminMenu menu;
 
-    SettingsCatalogOperations(CatalogHealth health, ConsoleMessages messages) {
+    SettingsCatalogOperations(CatalogHealth health, ConsoleMessages messages, ScreenAccess screens, ProjectAccess rules, AdminMenu menu) {
         this.health = health;
         this.messages = messages;
+        this.screens = screens;
+        this.rules = rules;
+        this.menu = menu;
     }
 
-    Block block(UUID clientId, Collection<UUID> visibleProjects, boolean canOpenAudit) {
+    /** Empty: this person may not open the page. */
+    public Optional<Page> page(Viewer viewer) {
+        if (!screens.open(viewer, ScreenId.TRADEMARK_DATA)) {
+            return Optional.empty();
+        }
+        List<UUID> projects = rules.visibleProjects(viewer.actor()).stream().map(Project::id).toList();
+        return Optional.of(new Page(messages.get("admin.nav.trademark"), messages.get("admin.trademark.intro"), menu.tabs(viewer, ScreenId.TRADEMARK_DATA), null,
+                List.of(), List.of(), List.of(block(viewer.clientId(), projects, screens.open(viewer, ScreenId.AUDIT)))));
+    }
+
+    private Block block(UUID clientId, Collection<UUID> visibleProjects, boolean canOpenAudit) {
         var summary = health.read(clientId, visibleProjects);
         var runtime = summary.runtime();
         var imported = summary.servingImport();
@@ -59,7 +84,7 @@ class SettingsCatalogOperations {
         Block block = Block.of("catalog-operations", message("title"), message("recovery"))
                 .tables(List.of(new Table("catalog-operations", message("statusTable"),
                         List.of(new Column(message("metric"), false), new Column(message("value"), false)), rows, null)));
-        return canOpenAudit ? block.links(List.of(new Tab(message("auditLink"), "/projects/audit", false))) : block;
+        return canOpenAudit ? block.links(List.of(new Tab(message("auditLink"), "/app/projects/audit", false))) : block;
     }
 
     private void row(List<List<Cell>> rows, String key, Object value) {

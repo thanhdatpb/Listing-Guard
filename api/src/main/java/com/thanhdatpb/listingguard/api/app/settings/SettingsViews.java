@@ -13,8 +13,13 @@ public final class SettingsViews {
     private SettingsViews() {
     }
 
+    /** One thing a select offers. {@code hint} says in one line what choosing it means, and is shown under the select while it is chosen; null for most. */
     @Schema(name = "SettingsChoice")
-    public record Choice(String value, String label) {
+    public record Choice(String value, String label, @Schema(nullable = true) String hint) {
+
+        public Choice(String value, String label) {
+            this(value, label, null);
+        }
     }
 
     /**
@@ -106,9 +111,16 @@ public final class SettingsViews {
         }
     }
 
-    /** A page of the settings, or a link to one: where it is, and whether it is the page the reader is on. */
+    /**
+     * A page of the settings, or a link to one: where it is, and whether it is the page the reader is on. {@code group} is the heading it stands under in the menu
+     * "Quản trị" (ADR-126); null everywhere else.
+     */
     @Schema(name = "SettingsTab")
-    public record Tab(String label, String href, boolean current) {
+    public record Tab(String label, String href, boolean current, @Schema(nullable = true) String group) {
+
+        public Tab(String label, String href, boolean current) {
+            this(label, href, current, null);
+        }
     }
 
     /**

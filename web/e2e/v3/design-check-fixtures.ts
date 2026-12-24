@@ -10,12 +10,18 @@ export type Who = 'designer' | 'lead' | 'seller';
 type Axe = { run: (context: Document, options: object) => Promise<{ violations: { id: string; impact: string }[] }> };
 const resources = new URL('../../../api/src/main/resources/', import.meta.url);
 
-export async function messages(locale: Locale) {
+/** Every text of the server, to make up its answers with the real words. */
+export async function bundle(locale: Locale): Promise<Record<string, string>> {
   const text = await readFile(new URL(locale === 'vi' ? 'messages_vi.properties' : 'messages.properties', resources), 'utf8');
-  return Object.fromEntries(text.split(/\r?\n/).filter(line => line.startsWith('app.')).map(line => {
+  return Object.fromEntries(text.split(/\r?\n/).filter(line => /^[a-z]/.test(line)).map(line => {
     const at = line.indexOf('=');
     return [line.slice(0, at), line.slice(at + 1)];
   }));
+}
+
+/** The texts the browser is given. */
+export async function messages(locale: Locale) {
+  return Object.fromEntries(Object.entries(await bundle(locale)).filter(([key]) => key.startsWith('app.')));
 }
 
 export const coded = (code: string, label: string) => ({ code, label });

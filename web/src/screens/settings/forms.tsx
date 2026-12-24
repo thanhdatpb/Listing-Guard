@@ -64,7 +64,9 @@ function Secret({ item, id, t, hint }: { item: SettingsField; id: string; t: Tra
 
 function Control({ item, id, value, change, t }: { item: SettingsField; id: string; value: string; change: (value: string) => void; t: Translate }) {
   if (item.type === 'hidden') return null;
-  const hint = item.hint ? id + '-hint' : undefined;
+  // what the chosen option means, where the options say so; else the line of the field
+  const said = item.options.find(option => option.value === value)?.hint ?? item.hint;
+  const hint = said ? id + '-hint' : undefined;
   if (item.type === 'checkbox') {
     return <div className="settings-field">
       <label><input type="checkbox" checked={value === 'true'} aria-describedby={hint} onChange={event => change(String(event.target.checked))} /> {item.label}</label>
@@ -78,12 +80,12 @@ function Control({ item, id, value, change, t }: { item: SettingsField; id: stri
   return <div className="settings-field">
     <label htmlFor={id}>{item.label}</label>
     {item.type === 'select'
-      ? <select id={id} className={field} value={value} aria-describedby={hint} onChange={event => change(event.target.value)}>
+      ? <select id={id} className={field} value={value} required={item.required} aria-describedby={hint} onChange={event => change(event.target.value)}>
         {item.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       : <input id={id} className={field} type="text" value={value} maxLength={item.max || undefined} required={item.required} aria-describedby={hint}
         autoComplete="off" onChange={event => change(event.target.value)} />}
-    {item.hint && <p id={hint} className="files-note">{item.hint}</p>}
+    {said && <p id={hint} className="files-note" aria-live={said === item.hint ? undefined : 'polite'}>{said}</p>}
   </div>;
 }
 
@@ -99,7 +101,7 @@ export function SettingsFormView({ form, busy, send, t }: { form: SettingsForm; 
     if (form.confirm) setAsking(true);
     else send(form, values);
   };
-  return <form className="settings-form" onSubmit={submit} aria-label={form.title ?? (form.submit || form.fields[0]?.label)}>
+  return <form className="settings-form" data-form={form.id} onSubmit={submit} aria-label={form.title ?? (form.submit || form.fields[0]?.label)}>
     {form.title && form.fields.some(item => item.type !== 'hidden') && <h3>{form.title}</h3>}
     {form.fields.map(item => <Control key={item.name} item={item} id={form.id + '-' + item.name} value={values[item.name] ?? ''}
       change={value => setValues(current => ({ ...current, [item.name]: value }))} t={t} />)}

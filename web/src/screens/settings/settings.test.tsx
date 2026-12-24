@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -15,11 +15,11 @@ const page = (blocks: object[], extra: object = {}) => ({ title: 'Projects', int
 const block = (id: string, extra: object = {}) => ({ id, title: 'Block ' + id, note: null, figures: [], tables: [], forms: [], items: [], links: [], ...extra });
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data, csrfToken: 'tok' }), { status, headers: { 'Content-Type': 'application/json' } });
 
-function show(answer: (path: string, init?: RequestInit) => Response, path = '/projects?id=p1') {
+function show(answer: (path: string, init?: RequestInit) => Response, path = '/projects?id=p1', title?: string) {
   const fetcher = vi.fn(async (input: string, init?: RequestInit) => answer(String(input), init));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Settings t={t} csrf="tok" /></MemoryRouter></QueryClientProvider>) };
+  return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Settings t={t} csrf="tok" title={title} /></MemoryRouter></QueryClientProvider>) };
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -96,6 +96,94 @@ it('asks the server for the accounts and for the requirements of the template in
 const importForm = () => form({ id: 'import', action: 'watchlist/preview', title: null, submit: 'Preview', fields: [
   { name: 'project', type: 'hidden', label: '', value: 'client', hint: null, max: 0, required: false, options: [] },
   { name: 'data', type: 'textfile', label: 'Cells', value: '', hint: null, max: 200000, required: true, options: [] }] });
+
+const tab = (label: string, href: string, group: string | null = null, current = false) => ({ label, href, current, group });
+
+it('draws the menu of the administration under its headings, and names the page by its entry of the row', async () => {
+  const tabs = [tab('Home', '/app/admin'), tab('Everybody', '/app/admin/people', 'People', true), tab('Members', '/app/projects/members', 'People'),
+    tab('Keys', '/app/projects/keys', 'System')];
+  const { container } = show(() => json(page([block('people')], { title: 'Everybody', tabs, project: null, projects: [] })), '/admin/people', 'Administration');
+  const menu = await screen.findByRole('navigation', { name: 'app.settings.nav' });
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Administration');
+  expect(within(menu).getAllByRole('group').map(group => group.querySelector('strong')?.textContent)).toEqual(['People', 'System']);
+  const people = within(menu).getByRole('group', { name: 'People' });
+  // the page the person is on is no link to itself
+  expect(within(people).getAllByRole('link').map(link => link.textContent)).toEqual(['Members']);
+  expect(within(people).getByText('Everybody').getAttribute('aria-current')).toBe('page');
+  expect(within(menu).getByRole('link', { name: 'Home' }).closest('[role="group"]')).toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('keeps the menu of a lead plain, and its title without an entry', async () => {
+  show(() => json(page([block('members')], { tabs: [tab('Members', '/app/projects/members', null, true), tab('Brands', '/app/projects/brands')] })), '/projects/members');
+  const menu = await screen.findByRole('navigation', { name: 'app.settings.nav' });
+  expect(within(menu).queryByRole('group')).toBeNull();
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('app.settings.title · Alpha');
+});
+
+const cell = (text: string, extra: object = {}) => ({ text, href: null, number: false, chip: null, ...extra });
+const select = (name: string, value: string, options: [string, string, string | null][], extra: object = {}) => ({ name, type: 'select', label: name, value, hint: null, max: 0,
+  required: true, options: options.map(([id, label, hint]) => ({ value: id, label, hint })), ...extra });
+const addPerson = (email = '') => form({ id: 'person-add', action: 'people/add', title: null, submit: 'Add', fields: [
+  { name: 'show', type: 'hidden', label: '', value: 'none', hint: null, max: 0, required: false, options: [] },
+  select('email', email, [['', 'Choose a person', null], ['a@example.test', 'A', null]]),
+  select('project', '', [['', 'Choose a project', null], ['p1', 'Alpha', null]], { hint: 'Somebody in it changes roles.' }),
+  select('role', 'SELLER', [['SELLER', 'Seller', 'Writes listings.'], ['LEAD', 'Lead', 'Runs the project.']])] });
+const people = (email = '') => page([block('add', { forms: [addPerson(email)] }), block('people', {
+  tables: [{ id: 'people', caption: 'Block people', empty: null, columns: ['Person', 'Project', 'State', 'Listings'].map((label, at) => ({ label, number: at === 3 })),
+    rows: [[cell('A'), cell('Add to a project', { href: '/app/admin/people?show=none&person=a1' }), cell('No project', { chip: 'warning' }), cell('0', { number: true })]] }],
+  links: [tab('Next', '/app/admin/people?show=none&page=1')] })],
+{ title: 'Everybody', project: null, projects: [], links: [tab('All (2)', '/app/admin/people'), tab('No project (1)', '/app/admin/people?show=none', null, true)] });
+
+it('asks for the people of the address, says which filter is in use, and draws a row as a card for a narrow screen', async () => {
+  const { container, fetcher } = show(() => json(people()), '/admin/people?show=none&page=2&other=x');
+  const filters = await screen.findByRole('navigation', { name: 'Everybody' });
+  expect(String(fetcher.mock.calls[0][0])).toBe('/app-api/settings/people?show=none&page=2');
+  expect(within(filters).getAllByRole('link').map(link => [link.textContent, link.getAttribute('aria-current')])).toEqual([['All (2)', null], ['No project (1)', 'page']]);
+  const row = screen.getByRole('rowheader', { name: 'A' }).closest('tr')!;
+  expect(row.closest('table')?.className).toContain('files-cards');
+  expect([...row.querySelectorAll('td')].map(value => value.dataset.label)).toEqual(['Project', 'State', 'Listings']);
+  expect(within(row).getByText('No project').dataset.kind).toBe('warning');
+  // the caption would say the heading of the block a second time
+  expect(screen.getByRole('table', { name: 'Block people' }).querySelector('caption')?.className).toBe('sr-only');
+  expect(document.activeElement).toBe(document.body);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('starts the form with the person of the link: the project is what is left to choose, and the role says what it means', async () => {
+  const { fetcher } = show((path, init) => init?.method === 'POST' ? json({ status: 'refused', notice: null, error: 'Not possible.', next: null, blocks: [] })
+    : json(people(path.includes('person=a1') ? 'a@example.test' : '')), '/admin/people?show=none');
+  fireEvent.click(await screen.findByRole('link', { name: 'Add to a project' }));
+  await waitFor(() => expect((screen.getByLabelText('email') as HTMLSelectElement).value).toBe('a@example.test'));
+  const project = screen.getByLabelText('project') as HTMLSelectElement;
+  await waitFor(() => expect(document.activeElement).toBe(project));
+  expect(project.required).toBe(true);
+  const role = screen.getByLabelText('role');
+  const meaning = () => document.getElementById(role.getAttribute('aria-describedby') ?? '')?.textContent;
+  expect(meaning()).toBe('Writes listings.');
+  fireEvent.change(role, { target: { value: 'LEAD' } });
+  expect(meaning()).toBe('Runs the project.');
+  // a choice whose options say nothing keeps the line of the field
+  expect(document.getElementById(project.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Somebody in it changes roles.');
+  fireEvent.change(project, { target: { value: 'p1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Not possible.');
+  const sent = fetcher.mock.calls.find(call => call[1]?.method === 'POST')!;
+  expect(String(sent[0])).toContain('/app-api/settings/people/add');
+  expect(JSON.parse(String(sent[1]?.body))).toEqual({ values: { show: 'none', email: 'a@example.test', project: 'p1', role: 'LEAD' } });
+  // what was chosen stays after a refusal
+  expect((screen.getByLabelText('project') as HTMLSelectElement).value).toBe('p1');
+});
+
+it('asks the server for what waits and for the trademark data by their own addresses', async () => {
+  const home = show(() => json(page([block('waiting')], { projects: [] })), '/admin?person=x');
+  await screen.findByRole('heading', { level: 2, name: 'Projects' });
+  expect(String(home.fetcher.mock.calls[0][0])).toBe('/app-api/settings/admin');
+  cleanup();
+  const trademarks = show(() => json(page([block('catalog')], { projects: [] })), '/admin/trademark-data');
+  await screen.findByRole('heading', { level: 2, name: 'Projects' });
+  expect(String(trademarks.fetcher.mock.calls[0][0])).toBe('/app-api/settings/trademark-data');
+});
 
 it('fills a text area from a file read as UTF-8, and says so when the file is not UTF-8', async () => {
   const { fetcher } = show((path, init) => init?.method === 'POST'

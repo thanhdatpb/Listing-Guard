@@ -99,6 +99,17 @@ public class WorkspaceAccounts {
         return jdbc.query("SELECT * FROM workspace_account WHERE client_id = ? ORDER BY marketplace, lower(name)", MAPPER, clientId);
     }
 
+    /**
+     * The names of the Amazon accounts that are in use and have no template file yet, so nothing can be written for them in the columns Amazon asks for: the
+     * account is on, and so is its project (ADR-126).
+     */
+    public List<String> withoutTemplate(UUID clientId) {
+        return jdbc.queryForList("SELECT a.name FROM workspace_account a LEFT JOIN workspace_project p ON p.id = a.project_id AND p.client_id = a.client_id "
+                + "WHERE a.client_id = ? AND a.marketplace = 'AMAZON' AND a.enabled AND coalesce(p.enabled, TRUE) AND NOT EXISTS (SELECT 1 FROM workspace_template t "
+                + "WHERE t.client_id = a.client_id AND t.account_id = a.id AND t.kind = 'AMAZON_BULK' AND t.source_format <> 'BUILTIN') ORDER BY lower(a.name)",
+                String.class, clientId);
+    }
+
     private static String cleanName(String name) {
         String clean = name == null ? "" : name.strip();
         if (clean.isEmpty()) {

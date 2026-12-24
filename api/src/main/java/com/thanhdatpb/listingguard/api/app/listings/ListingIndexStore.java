@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -186,6 +187,24 @@ public class ListingIndexStore {
                 (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(ListingStatus.valueOf(rs.getString("status")),
                         new long[] {rs.getLong("n"), rs.getLong("attention")}), args.toArray());
         return new Counts(found);
+    }
+
+    /**
+     * How many sets each person is responsible for, by person and then by project (ADR-126): what the list counts under "all" with that person and that project
+     * chosen and no other filter.
+     */
+    public Map<UUID, Map<UUID, Long>> inCharge(UUID clientId, Collection<UUID> projectIds) {
+        Map<UUID, Map<UUID, Long>> found = new HashMap<>();
+        if (projectIds.isEmpty()) {
+            return found;
+        }
+        List<Object> args = new ArrayList<>();
+        String where = where(new Scope(clientId, projectIds, null, null, false, null, null, null), args);
+        jdbc.query("SELECT l.owner_account_id AS person, a.project_id AS project, count(*) AS n" + FROM + where
+                        + " AND l.owner_account_id IS NOT NULL GROUP BY l.owner_account_id, a.project_id",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.computeIfAbsent(rs.getObject("person", UUID.class), id -> new HashMap<>())
+                        .put(rs.getObject("project", UUID.class), rs.getLong("n")), args.toArray());
+        return found;
     }
 
     /** Which of {@code among} the scope and the statuses of a tab keep: the sets the list by cause counts (ADR-125). */

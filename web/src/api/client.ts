@@ -124,6 +124,7 @@ export type OverviewChart = components['schemas']['OverviewChart'];
 export type OverviewReport = components['schemas']['OverviewReport'];
 export type OverviewReportSection = components['schemas']['OverviewReportSection'];
 export type SettingsPage = components['schemas']['SettingsPage'];
+export type SettingsTab = components['schemas']['SettingsTab'];
 export type SettingsBlock = components['schemas']['SettingsBlock'];
 export type SettingsForm = components['schemas']['SettingsForm'];
 export type SettingsField = components['schemas']['SettingsField'];

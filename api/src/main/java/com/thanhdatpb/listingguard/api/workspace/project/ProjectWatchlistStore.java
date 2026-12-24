@@ -33,6 +33,12 @@ public class ProjectWatchlistStore implements WatchlistBacking.Projects {
         this.jdbc = jdbc;
     }
 
+    /** Whether the client's own list or the one of any of its projects holds a mark that is looked for. */
+    public boolean inUse(UUID clientId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM trademark_watchlist_entry WHERE client_id = ? AND enabled) "
+                + "OR EXISTS (SELECT 1 FROM workspace_project_watchlist_entry WHERE client_id = ? AND enabled)", Boolean.class, clientId, clientId));
+    }
+
     @Override
     public WatchlistBacking of(UUID clientId, UUID projectId) {
         return new WatchlistBacking() {

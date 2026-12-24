@@ -9,6 +9,7 @@ import com.thanhdatpb.listingguard.api.app.api.MeView;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignHandoffScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPreviewScreen;
+import com.thanhdatpb.listingguard.api.app.settings.AdminMenu;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkScreen;
 import com.thanhdatpb.listingguard.api.app.nav.AppNav;
 import com.thanhdatpb.listingguard.api.app.nav.AppNavService.NavQuery;
@@ -71,10 +72,8 @@ public class AppWebNav {
     private static final String AUDIT = "AUDIT";
     private static final String ADS = "ADS";
     private static final String DESIGN_CHECK = "DESIGN_CHECK";
-    /** The screens of the admin group that are pages of "Cài đặt", by code. */
-    private static final Map<String, String> SETTINGS_PAGES = Map.of("WATCHLIST", "/watchlist", "AUDIT", "/audit", "API_KEYS", "/keys",
-            "ERROR_HINTS", "/hints");
     private static final String REPORT = "REPORT";
+    private static final String ADMIN = "ADMIN";
 
     private final MeScreen me;
     private final ClientRepository clients;
@@ -89,11 +88,14 @@ public class AppWebNav {
     private final ObjectProvider<TrademarkScreen> trademarks;
     private final ObjectProvider<ListingPreviewScreen> previews;
     private final ObjectProvider<DesignHandoffScreen> designs;
+    private final AdminMenu administration;
 
     public AppWebNav(MeScreen me, Environment environment, MessageSource messages, ObjectProvider<QueueService> queue,
                      ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients,
                      ObjectProvider<ListingIndexScreen> listings, ScreenAccess screens, WorkspaceAccess access,
-                     ObjectProvider<TrademarkScreen> trademarks, ObjectProvider<ListingPreviewScreen> previews, ObjectProvider<DesignHandoffScreen> designs) {
+                     ObjectProvider<TrademarkScreen> trademarks, ObjectProvider<ListingPreviewScreen> previews, ObjectProvider<DesignHandoffScreen> designs,
+                     AdminMenu administration) {
+        this.administration = administration;
         this.trademarks = trademarks;
         this.previews = previews;
         this.designs = designs;
@@ -121,6 +123,8 @@ public class AppWebNav {
                         ? AppWebRoutes.REVIEW : AppWebRoutes.LISTINGS;
         String firstCode = viewer.trademarkReviewer() ? TRADEMARK : viewer.designerOnly() ? DESIGN_CHECK : first.screen().name();
         String home = links.stream().filter(link -> link.item().code().equals(firstCode)).findFirst()
+                // an ADMIN with no work of their own in a project and an OWNER without a project start with what waits for them (ADR-126)
+                .or(() -> links.stream().filter(link -> link.item().code().equals(ScreenId.ADMIN_HOME.name())).findFirst())
                 .or(() -> links.stream().filter(link -> link.href().startsWith("/app/")).findFirst())
                 .map(Link::href).orElse(view.nav().home());
         String roleLabel = viewer.owner() || viewer.admin() || viewer.trademarkReviewer() ? view.viewer().clientRole().label()
@@ -184,7 +188,9 @@ public class AppWebNav {
             return List.of(PROJECT_STATUS, TRADEMARK, DESIGN_CHECK, ADS, REPORT);
         }
         if (viewer.has(ProjectRole.LEAD)) {
-            return List.of(PROJECT_STATUS, REVIEW, LISTINGS, DESIGN_CHECK, ADS, TRADEMARK, SETTINGS);
+            // an ADMIN has the settings in their menu "Quản trị"
+            return viewer.admin() ? List.of(PROJECT_STATUS, REVIEW, LISTINGS, DESIGN_CHECK, ADS, TRADEMARK)
+                    : List.of(PROJECT_STATUS, REVIEW, LISTINGS, DESIGN_CHECK, ADS, TRADEMARK, SETTINGS);
         }
         if (viewer.has(ProjectRole.SELLER)) {
             // a seller who also reviews somewhere keeps the way to that work
@@ -207,8 +213,8 @@ public class AppWebNav {
                 menu.add(group);
             }
         }
-        if (viewer.admin()) {
-            view.nav().groups().stream().filter(group -> group.item().code().equals("ADMIN")).findFirst().ifPresent(group -> menu.add(group(viewer, group, project)));
+        if (ScreenAccess.administers(viewer)) {
+            menu.add(administration(viewer));
         }
         return placed(menu);
     }
@@ -230,7 +236,6 @@ public class AppWebNav {
                 if (viewer.owner()) {
                     pages.add(AppWebRoutes.LISTINGS.path());
                     pages.addAll(files(viewer));
-                    pages.add(AppWebRoutes.PROJECTS.path());
                 }
                 yield pages;
             }
@@ -258,7 +263,7 @@ public class AppWebNav {
     /** One entry of the menu: a page of the viewer's menu of the console, or a page of the console the entry leads to until it has a screen of its own. */
     private Group entry(Viewer viewer, String entry, Map<String, AppNav.Tab> tabs, MeView view, String project) {
         Link link = switch (entry) {
-            case PROJECT_STATUS -> link(viewer, tabs.get(ScreenId.PROJECT_STATUS.name()), project, "app.web.nav.project_status");
+            case PROJECT_STATUS -> link(viewer, tabs.get(ScreenId.PROJECT_STATUS.name()), project, "app.web.nav.overview");
             case REVIEW -> link(viewer, tabs.get(ScreenId.REVIEW_QUEUE.name()), project, "app.web.nav.review");
             case LISTINGS -> link(viewer, tabs.get(ScreenId.LISTINGS.name()), project, "app.web.nav.listings");
             case EXPORT -> link(viewer, tabs.get(ScreenId.EXPORT.name()), project, "app.web.nav.export");
@@ -359,30 +364,17 @@ public class AppWebNav {
         return counts;
     }
 
-    private Group group(Viewer viewer, AppNav.Group group, String project) {
-        List<Link> tabs = group.tabs().stream().map(tab -> {
-            AppWebRoutes route = AppWebRoutes.forScreen(tab.item().code());
-            String href = tab.href();
-            Coded item = label(viewer, tab.item());
-            if (route != null) {
-                href = route.path() + ("all".equals(project) ? "" : "?project=" + project);
-            } else if (SETTINGS_PAGES.containsKey(tab.item().code())) {
-                // the watchlist, the background audit and the API keys are pages of "Cài đặt"; each has its own scope, so the menu's project is not put on them
-                href = AppWebRoutes.PROJECTS.path() + SETTINGS_PAGES.get(tab.item().code());
-            }
-            return new Link(item, href);
-        }).toList();
-        List<Long> counts = group.badges().stream().map(badge -> count(viewer, badge)).filter(Objects::nonNull).toList();
+    /** "Quản trị" (ADR-126): one entry of the row. Its pages have a menu of their own beside them, and each keeps its own project, so the menu's is not put on them. */
+    private Group administration(Viewer viewer) {
+        Coded entry = new Coded(ADMIN, messages.getMessage("app.nav.admin", null, viewer.locale()));
+        List<Link> pages = administration.pages(viewer).stream().map(page -> new Link(new Coded(page.screen().name(),
+                // the search shows the pages of every entry in one list, where the overview of the projects has the word "Tổng quan" already
+                page.screen() == ScreenId.ADMIN_HOME ? entry.label() : page.label()), page.href())).toList();
         // an ADMIN who is in no project has no entry for the listings and the board: the pages of administration lead to them
         List<String> under = new ArrayList<>(List.of(AppWebRoutes.LISTINGS.path()));
         under.addAll(files(viewer));
         under.add(AppWebRoutes.OVERVIEW.path());
-        return new Group(label(viewer, group.item()), tabs, counts, under);
-    }
-
-    private Coded label(Viewer viewer, Coded item) {
-        String key = "app.web.nav." + item.code().toLowerCase(Locale.ROOT);
-        return new Coded(item.code(), messages.getMessage(key, null, item.label(), viewer.locale()));
+        return new Group(entry, pages, List.of(), under);
     }
 
     private Long count(Viewer viewer, AppNav.Badge badge) {

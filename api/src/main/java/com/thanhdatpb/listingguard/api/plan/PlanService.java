@@ -96,6 +96,11 @@ public class PlanService {
         return new Admission(clientId, true, entitlement.plan(), entitlement.monthlyQuota());
     }
 
+    /** Whether the client may use the pack at all, for a page that says what is checked: nothing is refused and nothing is counted. */
+    public boolean includes(UUID clientId, Pack pack) {
+        return !enabled() || entitlement(clientId).packs().contains(pack.id());
+    }
+
     /**
      * Step 3: refuses before the analysis when the month is already at the quota. Only an optimization to skip work that
      * would be refused; {@link #charge} is the guarantee.

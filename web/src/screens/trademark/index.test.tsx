@@ -124,10 +124,10 @@ test('"Báo nhầm" sends the alerts of the mark with a reason and the token, an
 
 test('without a catalog it says there is no data, offers the admin the way to see why, and never says safe', async () => {
   serve(() => view({ marks: [], catalogReady: false, tabs: [{ code: 'NOW', label: 'Cần sửa ngay', count: 0 }],
-    empty: { code: 'NO_CATALOG', title: 'Chưa có dữ liệu trademark', detail: 'Chưa có catalog.', action: { code: '/console/readiness', label: 'Xem tình trạng dữ liệu' } } }));
+    empty: { code: 'NO_CATALOG', title: 'Chưa có dữ liệu trademark', detail: 'Chưa có catalog.', action: { code: '/app/admin/trademark-data', label: 'Xem tình trạng dữ liệu' } } }));
   const { container } = show();
   expect(await screen.findByText('Chưa có dữ liệu trademark')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Xem tình trạng dữ liệu' }).getAttribute('href')).toBe('/console/readiness');
+  expect(screen.getByRole('link', { name: 'Xem tình trạng dữ liệu' }).getAttribute('href')).toMatch(/\/admin\/trademark-data$/);
   expect(container.textContent?.toLowerCase()).not.toMatch(/an toàn|safe/);
 });
 

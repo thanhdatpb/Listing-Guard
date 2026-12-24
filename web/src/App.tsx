@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleHelp, LockKeyhole } from 'lucide-react';
-import { Component, lazy, Suspense, useEffect } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { ApiError, request, translator } from './api/client';
@@ -51,6 +51,7 @@ const SCREENS = {
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,
   '/projects/accounts': Settings, '/projects/requirements': Settings, '/projects/audit': Settings, '/projects/watchlist': Settings, '/projects/keys': Settings, '/projects/hints': Settings,
+  '/admin': Settings, '/admin/people': Settings, '/admin/trademark-data': Settings,
   '/ads': Ads, '/design-check': DesignCheck,
 } as const;
 
@@ -152,6 +153,12 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   // the entry this page belongs to: the row has one link an entry, and the server names the other addresses that are the entry's; of several the closest holds the page
   const reach = (group: (typeof groups)[number]) => Math.max(0, ...(group.tabs ?? []).map(tab => covers(tab.href)), ...(group.under ?? []).map(covers));
   const entry = groups.filter(reach).sort((one, other) => reach(other) - reach(one))[0];
+  // on a narrow screen the row scrolls: the entry of the page is brought into it, and the page itself stays where it is
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const active = row.current?.querySelector<HTMLElement>('.active');
+    if (row.current && active) row.current.scrollLeft = active.offsetLeft - row.current.offsetLeft - (row.current.clientWidth - active.offsetWidth) / 2;
+  }, [entry?.item?.code]);
   const Screen = pathname in SCREENS ? SCREENS[pathname as keyof typeof SCREENS] : null;
   // "Duyệt" is open to whoever may review, with or without a tab for it, and the notices have no tab: the server refuses who may not read them
   const set = /^\/review\/([^/]+)$/.exec(pathname)?.[1];
@@ -202,9 +209,8 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
           <option value="all">{[nav.clientDisplayName, t('app.web.all')].filter(Boolean).join(' · ')}</option>
           {projects.filter(project => project.enabled).map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
         </select>}
-        <nav className="nav" aria-label={t('app.web.navigation')}>
-          {/* the pages of administration stand in the personal menu: the sketches have one row and no chevron */}
-          {groups.filter(group => group.item?.code !== 'ADMIN').map(group => {
+        <nav className="nav" ref={row} aria-label={t('app.web.navigation')}>
+          {groups.map(group => {
             const first = group.tabs?.[0];
             if (!first?.href) return null;
             return (
@@ -224,10 +230,6 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             {nav.displayName && <span>{email}</span>}
             <span>{nav.roleLabel}</span>
             {nav.screens?.NOTIFICATIONS && <Link to="/notifications">{t('app.review.notices.title')}</Link>}
-            {groups.filter(group => group.item?.code === 'ADMIN').map(group => <nav key={group.item?.code} aria-label={group.item?.label}>
-              <strong>{group.item?.label}</strong>
-              <ul className="personal-menu">{group.tabs?.map(tab => tab.href && <li key={tab.item?.code}><Address href={tab.href} current={covers(tab.href) > 0}>{tab.item?.label}</Address></li>)}</ul>
-            </nav>)}
             <label>{t('app.web.language')}
               <select value={nav.locale} onChange={event => {
                 const next = new URL(window.location.href);
@@ -250,7 +252,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               {pathname === '/' && (nav.home?.startsWith('/app/')
                 ? <Navigate replace to={nav.home.slice('/app'.length)} />
                 : <ClassicLanding href={nav.home ?? '/console'} />)}
-              {Screen && entry && <Screen t={t} csrf={frame.csrfToken} designs={!!nav.screens?.DESIGNS_GIVEN} />}
+              {Screen && entry && <Screen t={t} csrf={frame.csrfToken} designs={!!nav.screens?.DESIGNS_GIVEN} title={entry.item?.label} />}
               {reviewing && (set
                 ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />} /></Routes>
                 : <ReviewQueue t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />)}

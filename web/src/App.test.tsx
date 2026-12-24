@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -11,7 +11,7 @@ import type { Frame } from './api/client';
 // the shell only has to choose the screen here: what a screen shows has its own tests
 vi.mock('./screens/import', () => ({ default: () => <p>the import</p> }));
 vi.mock('./screens/export/sets', () => ({ default: () => <p>the export of sets</p> }));
-vi.mock('./screens/settings', () => ({ default: () => <p>the settings</p> }));
+vi.mock('./screens/settings', () => ({ default: ({ title }: { title?: string }) => <><p>the settings</p><p>named {title}</p></> }));
 vi.mock('./screens/overview/report', () => ({ default: () => <p>the report</p> }));
 
 afterEach(() => {
@@ -99,6 +99,24 @@ test('a page of the row says it is the current one', async () => {
   expect(active()).toEqual(['SETTINGS']);
   expect(current()).toEqual(['SETTINGS']);
 });
+
+const page = (code: string, href: string) => ({ item: { code, label: code }, href });
+const owner = [entry('PROJECT_STATUS', '/app/overview', ['/app/listings', '/app/export']), { ...entry('ADMIN', '/app/admin'), tabs: [
+  page('ADMIN_HOME', '/app/admin'), page('PEOPLE', '/app/admin/people'), page('PROJECT_MEMBERS', '/app/projects/members'), page('PROJECTS', '/app/projects'),
+  page('TRADEMARK_DATA', '/app/admin/trademark-data')] }];
+
+test.each(['/admin', '/admin/people', '/admin/trademark-data', '/projects', '/projects/members', '/projects/requirements'])(
+  '%s is a page of the administration, which is one entry of the row and names the page', async path => {
+    shell(path, owner);
+    expect(await screen.findByText('the settings')).toBeTruthy();
+    expect(screen.getByText('named ADMIN')).toBeTruthy();
+    expect(active()).toEqual(['ADMIN']);
+    // one link an entry: the menu beside the page leads to the others, and the personal menu holds none of them
+    const row = screen.getByRole('navigation', { name: 'app.web.navigation' });
+    expect(within(row).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['PROJECT_STATUS', '/app/overview'], ['ADMIN', '/app/admin']]);
+    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+  });
 
 test('an address that belongs to no entry is not found', async () => {
   shell('/export/sets', [entry('LISTINGS', '/app/listings')]);
