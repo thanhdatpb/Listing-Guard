@@ -89,6 +89,8 @@ Measured on 2026-12-24 with the October 2026 USPTO catalog (1,040,779 marks), th
 **The gate is not met** (clean rows "Cần sửa ngay" at most 20 of 301 and "Nên xem" at most 135): 30 and 269. So the server keeps serving `2026-12h` and `12i` is
 not served yet. Of the "Nên xem" findings on those rows, 1,663 of 2,079 are fuzzy hits, which the next change cuts.
 
+[ADR-131](ADR-131-faster-similar-search-and-misspelled-brands.md) meets the gate and serves `12i`.
+
 ## Consequences
 
 - A live mark that is one ordinary word ("Love" for apparel) no longer asks for work unless it is famous, watched or the whole brand. The watchlist and the project's rule profile are the tools for a mark

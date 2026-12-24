@@ -1,6 +1,6 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129, ADR-130, ADR-131)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12h` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12i` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -73,7 +73,7 @@ vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong pa
 - **Quay về 12g:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12g.yaml` rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
 - Số đo: [báo cáo 2026-12-24](eval/name-cues-2026-12-24.md).
 
-## Từ thường trong catalog thật (ADR-130, pack 12i, **chưa phục vụ mặc định**)
+## Từ thường trong catalog thật (ADR-130, pack 12i)
 
 Với catalog USPTO thật (hơn một triệu nhãn) gần như listing nào cũng "Cần sửa ngay", vì THE, TO, WASH, 20... đều là nhãn một từ còn hiệu lực. Pack 12i hạ theo **từ**:
 
@@ -84,9 +84,15 @@ Với catalog USPTO thật (hơn một triệu nhãn) gần như listing nào c�
 | cụm toàn từ thường, ít nhất hai từ mang nghĩa, cùng Nice Class | Nên xem; bốn từ trở lên: Cần sửa ngay | chỉ ghi nhận |
 | cụm toàn từ thường, trường hợp khác; khớp gần giống nhãn toàn từ thường | chỉ ghi nhận | chỉ ghi nhận |
 
-Từ thường là: từ tiếng Anh (SCOWL), từ viết hoa thường gặp (thứ, tháng, lễ, dân tộc), từ ngữ pháp, từ viết tắt, đơn vị, từ tả hàng POD, tên người phổ biến, mọi từ một hai chữ cái và mọi con số. **Không bao giờ** là từ thường: `protected_words`, `famous-marks`, watchlist; brand hay tên shop mà cả trường là nhãn thì giữ mức như trước. Mỗi listing giữ mười ví dụ "Chỉ ghi nhận" và một dòng nói còn bao nhiêu.
+Từ thường là: từ tiếng Anh (SCOWL), từ viết hoa thường gặp (thứ, tháng, lễ, dân tộc), từ ngữ pháp, từ viết tắt, đơn vị, từ tả hàng POD (cả `eco`, `usa`), tên tiểu bang Mỹ, tên người phổ biến, mọi từ một hai chữ cái và mọi con số. **Không bao giờ** là từ thường: `protected_words`, `famous-marks`, watchlist; brand hay tên shop mà cả trường là nhãn thì giữ mức như trước. Mỗi listing giữ mười ví dụ "Chỉ ghi nhận" và một dòng nói còn bao nhiêu.
 
-Thử: `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12i.yaml` rồi khởi động lại api; bỏ biến để quay về. Chưa phục vụ mặc định vì riêng thay đổi này còn để 30/301 listing sạch ở "Cần sửa ngay" và 269 ở "Nên xem" (mục tiêu 20 và 135) ([ADR-130](adr/ADR-130-a-mark-made-of-ordinary-words.md)).
+## Tìm gần giống nhanh hơn, và thương hiệu viết sai (ADR-131, pack 12i)
+
+- Chỉ cụm có ít nhất một từ **bốn chữ trở lên không phải từ thường** mới được tìm gần giống. Cụm nằm trong brand hay tên shop của chính listing thì không. Kết quả tìm được giữ trong bộ nhớ (tối đa 100.000 cụm, không ghi log).
+- Thương hiệu nổi tiếng viết sai (N I K E, Nik3, Vanz, Nkie, Pumma, Samsumg; danh sách `misspelled-brands.v1`, 57 tên, `unverified`) là **Cần sửa ngay**, bất kể loại hàng; câu cảnh báo nói viết gần giống tên nào. Từ thường không bao giờ bị coi là viết sai ("Channel" không phải Chanel). Allowlist của project áp dụng.
+- Đo với catalog thật: 20/301 listing sạch "Cần sửa ngay" (trước 301), 312/339 listing rủi ro còn được báo; p95 mỗi listing 0,38 giây (trước 6,9) ([ADR-131](adr/ADR-131-faster-similar-search-and-misspelled-brands.md)).
+- Brand của chính người bán mà là nhãn còn hiệu lực vẫn "Cần sửa ngay" ở trường brand: thêm vào allowlist của project.
+- **Quay về 12h:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12h.yaml` rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
 
 ## Nice Class của listing
 
