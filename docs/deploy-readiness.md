@@ -1016,7 +1016,8 @@ Dò dòng chữ chạy trên bản thu nhỏ có cạnh dài tối đa 2048 px (
 Chưa đo: arm64; máy 8 GB chạy cùng API và PostgreSQL; nhiều người gọi cùng lúc; thời gian build image trên VPS (trên máy này pip tải
 khoảng hai phút, xuất lớp khoảng ba phút rưỡi, với kho image nằm trên ổ ngoài hệ thống).
 
-Bật trên VPS: `scripts/vps/trademark-setup.sh pictures on` ([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)); từ đó `lg-update.sh` dựng lại sidecar
+Bật trên VPS: `scripts/vps/trademark-setup.sh pictures on` ([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)), cần 12 GB RAM; máy nhỏ hơn dùng `designs on`, không có
+sidecar ([ADR-128](adr/ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md)). Khi có sidecar, `lg-update.sh` dựng lại sidecar
 ở mỗi lần cập nhật. Làm tay: thêm `LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000` vào `.env`, rồi
 `docker compose --profile prod --profile ai up -d --build ai-sidecar api`. Tắt: bỏ biến và dừng dịch vụ; không có dữ liệu để xoá
 (sidecar không lưu gì). Sidecar tắt, chết, chậm hay trả sai thì tính năng dùng nó báo "Chưa bật" hoặc "Chưa sẵn sàng"; chưa có

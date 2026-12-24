@@ -22,8 +22,14 @@ menu has no entry and every path under `/app/design-check` and `/app-api/design-
 Giving a design to a seller ([below](#giving-a-design-to-a-seller)) needs no flag of its own. "Tạo listing" of a design also needs
 `LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED` and `LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED`; without them a design is only attached to a listing that exists.
 
-On a server with Docker Compose, `scripts/vps/trademark-setup.sh pictures on` sets these and starts the sidecar
-([the server guide](deploy-vps.md#9-catalog-trademark), [ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)). It needs 12 GB of RAM.
+On a server with Docker Compose ([the server guide](deploy-vps.md#9-catalog-trademark)):
+
+| Command of `scripts/vps/trademark-setup.sh` | What it turns on | RAM |
+| --- | --- | --- |
+| `designs on` | The design check and the picture store. Nothing reads the pictures: the designer types the text and confirms it ([ADR-128](adr/ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md)) | No rule |
+| `pictures on` | The same, and the sidecar that reads the text and looks for objects ([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)) | 12 GB |
+
+`pictures off` turns the reading off and leaves the design check on; `designs off` turns the design check off.
 
 ## Who sees what
 
@@ -56,7 +62,8 @@ who is only a designer has no project picker and no search; `/app` opens the des
    product names, fan names and catchphrases ([ADR-122](adr/ADR-122-slogans-and-nicknames.md)).
 3. A picture that is not read yet, whose reading failed or was cut is never "Ổn", and the page says why: "Máy đang đọc chữ trên ảnh" while it waits, "Chưa bật
    đọc chữ trên ảnh" when nothing reads pictures, and "Chưa đọc hết chữ trên ảnh" after a reading that failed or was cut. "Đọc lại" asks the reading job to
-   try again. A check without a served trademark catalog is never "Ổn" either.
+   try again. After ten minutes without an answer a design is not "Đang kiểm" any more: it stands under "Cần trả lời" with "Xác nhận chữ trên ảnh", and a reading that
+   comes later still counts. Where nothing reads pictures it stands there from the start. A check without a served trademark catalog is never "Ổn" either.
    A picture that was read before the frames existed has none on its text; the page says so, and "Đọc lại" adds them.
 4. The text is always checked: what was typed, and what the AI sidecar read on the picture. The rest of the picture is checked only with the flags
    below, each off by default, and every page says what is not checked:
@@ -74,7 +81,8 @@ who is only a designer has no project picker and no search; `/app` opens the des
    open, something is to look at, or a part of the check could not run), "Đang kiểm", "Ổn" and "Tất cả", each with its count. "Trước" and "Tiếp" on a result go
    through the chosen ones. Only the newest two hundred designs are shown and counted.
 7. "Gắn vào listing": a lead, an owner or the seller who has the design finds a listing of the same project by its SKU and attaches the design. The picture and
-   its reading are copied to the listing as a design picture; the listing is then checked on its own.
+   its reading are copied to the listing as a design picture; the listing is then checked on its own. A text that a person typed **and confirmed** goes into an empty
+   "Chữ in trên thiết kế", and the listing says who confirmed it and when. A text that is there is never changed. A listing that was "Sẵn sàng xuất" is a draft again.
 
 ## Giving a design to a seller
 

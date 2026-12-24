@@ -14,7 +14,7 @@ Status: proposed, 2026-12-22.
 
 ### 1. `scripts/vps/trademark-setup.sh`
 
-Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `takedowns on|off`, `logos on|off`, `preview on|off`, `check`. A step that is done is
+Commands `status`, `words`, `catalog`, `noise on|off`, `pictures on|off`, `takedowns on|off`, `logos on|off`, `preview on|off`, `designs on|off`, `check`. A step that is done is
 skipped, so each line can be pasted again.
 
 - **`.env`.** The script says which variables it will set, asks (`--yes` skips the question; without a terminal and without `--yes` it stops), copies `.env` to
@@ -28,11 +28,13 @@ skipped, so each line can be pasted again.
   switches the API only when the sidecar is healthy.
 - **`takedowns on`** ([ADR-119](ADR-119-designs-that-were-taken-down.md), added 2026-12-23) refuses while the asset store is off. **`logos on`**
   ([ADR-118](ADR-118-gallery-of-logos.md)) refuses while the asset store, the object search or the sidecar is off, and warns when the gallery is empty.
-  **`pictures off`** turns both off in the same change of `.env`: the API does not start with the takedowns on and the asset store off, and the gallery has no
-  picture to compare. `pictures on` does not turn them on again.
+  **`pictures off`** turned both off in the same change of `.env`. Since [ADR-128](ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md) it turns off only
+  what needs the sidecar: the text of pictures, the objects, the logos and the sidecar. `pictures on` does not turn the logos on again.
+- **`designs on`** ([ADR-128](ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md), added 2026-12-24) turns on the design check and the asset store, without
+  the sidecar and without the rule of 12 GB. `check` reports the design check.
 - **`preview on`** ([ADR-121](ADR-121-listing-preview.md), added 2026-12-23) turns on the tab "Xem trước" and the asset store, without the sidecar and so without the
-  rule of 12 GB. It refuses while the page of a listing is not served and names the lines of `.env` that are missing. The asset store is shared: `pictures off` leaves it
-  on while the preview is on, and `preview off` leaves it on while a part of the pictures is on. The one that goes last turns it off, and both say which it is.
+  rule of 12 GB. It refuses while the page of a listing is not served and names the lines of `.env` that are missing. The asset store is shared: `preview off`
+  and `designs off` leave it on while another part uses it and say which. The one that goes last turns it off.
 - The jobs of `trademark-import` may not end by themselves. The script reads the result line and stops only the container it named itself.
 
 ### 2. `lg-update.sh` and the sidecar
