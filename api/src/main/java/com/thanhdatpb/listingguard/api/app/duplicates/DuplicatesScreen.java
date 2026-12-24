@@ -25,6 +25,17 @@ public class DuplicatesScreen {
         this.properties = properties;
     }
 
+    /** Whether near duplicates are looked for at all. */
+    public boolean available() {
+        return finder.getIfAvailable() != null;
+    }
+
+    /** Whether they are looked for by content too: that needs the AI sidecar, which this does not ask. */
+    public boolean comparesContents() {
+        DuplicateFinder found = finder.getIfAvailable();
+        return found != null && found.comparesContents();
+    }
+
     public Optional<DuplicatesView> of(Viewer viewer, UUID listingId) {
         DuplicateFinder found = finder.getIfAvailable();
         if (found == null || listingId == null) {

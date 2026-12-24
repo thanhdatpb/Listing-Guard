@@ -436,3 +436,4 @@ Keep business state and permissions in Java, and regenerate the internal contrac
 A new check that can find something on a listing, a design or a file gets a row in `AdminChecks` (ADR-126), with one sentence for staff for every state it can have;
 a new page of administration gets a line in `AdminMenu`.
 See [the frontend guide](../frontend.md) for commands and rollout.
+`AdminChecks` asks the read-only class of a part, never a class that also writes: near duplicates through `DuplicatesScreen`, because `DuplicateDecouplingTest` names the only files that may refer to the vector code.

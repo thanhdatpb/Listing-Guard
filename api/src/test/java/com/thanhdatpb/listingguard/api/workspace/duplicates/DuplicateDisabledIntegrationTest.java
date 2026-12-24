@@ -4,6 +4,7 @@ import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedI
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import com.thanhdatpb.listingguard.api.app.duplicates.DuplicatesScreen;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -21,6 +22,8 @@ class DuplicateDisabledIntegrationTest extends DuplicateTestBase {
     @Autowired
     ObjectProvider<DuplicateWorker> worker;
     @Autowired
+    DuplicatesScreen screen;
+    @Autowired
     MockMvc mvc;
 
     @Test
@@ -28,6 +31,8 @@ class DuplicateDisabledIntegrationTest extends DuplicateTestBase {
         assertThat(finder.getIfAvailable()).isNull();
         assertThat(index.getIfAvailable()).isNull();
         assertThat(worker.getIfAvailable()).isNull();
+        assertThat(screen.available()).isFalse();
+        assertThat(screen.comparesContents()).isFalse();
         World w = world();
         UUID x = w.listing(w.alphaShop, "X", "angle=0 ruby mug");
 

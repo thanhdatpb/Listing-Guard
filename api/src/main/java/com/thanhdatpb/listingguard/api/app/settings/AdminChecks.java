@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.ScreenAccess;
 import com.thanhdatpb.listingguard.api.app.ScreenId;
 import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.duplicates.DuplicatesScreen;
 import com.thanhdatpb.listingguard.api.plan.Pack;
 import com.thanhdatpb.listingguard.api.plan.PlanService;
 import com.thanhdatpb.listingguard.api.trademark.CatalogHealth;
@@ -14,8 +15,6 @@ import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditProperties;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditWorker;
-import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder;
-import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateIndex;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks.LogoSearch;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectWatchlistStore;
@@ -104,15 +103,14 @@ class AdminChecks {
     private final ObjectProvider<ImageTextReader> texts;
     private final ObjectProvider<PictureLooks> looks;
     private final ObjectProvider<TakenDownDesigns> takedowns;
-    private final ObjectProvider<DuplicateFinder> duplicates;
-    private final ObjectProvider<DuplicateIndex> contents;
+    private final DuplicatesScreen duplicates;
     private final ObjectProvider<SidecarEmbeddingProvider> embeddings;
     private final ObjectProvider<TsdrRecheck> uspto;
 
     AdminChecks(ScreenAccess screens, PlanService plans, TrademarkCatalogRuntime catalog, CatalogHealth health, TrademarkRulesets rulesets,
                 ProjectWatchlistStore watchlists, OcrReader ocr, PictureLooker looker, ObjectProvider<AuditWorker> worker, ObjectProvider<AuditProperties> audit,
                 ObjectProvider<TemplateRequirementService> templates, ObjectProvider<ImageTextReader> texts, ObjectProvider<PictureLooks> looks,
-                ObjectProvider<TakenDownDesigns> takedowns, ObjectProvider<DuplicateFinder> duplicates, ObjectProvider<DuplicateIndex> contents,
+                ObjectProvider<TakenDownDesigns> takedowns, DuplicatesScreen duplicates,
                 @Qualifier("sidecarEmbeddingProvider") ObjectProvider<SidecarEmbeddingProvider> embeddings, ObjectProvider<TsdrRecheck> uspto) {
         this.screens = screens;
         this.plans = plans;
@@ -129,7 +127,6 @@ class AdminChecks {
         this.looks = looks;
         this.takedowns = takedowns;
         this.duplicates = duplicates;
-        this.contents = contents;
         this.embeddings = embeddings;
         this.uspto = uspto;
     }
@@ -144,12 +141,12 @@ class AdminChecks {
         // each question waits for an answer as long as a connection may take: asked one after the other they could hold the page
         CompletableFuture<Part> text = ask(texts.getIfAvailable() != null, ocr::state);
         CompletableFuture<Part> objects = ask(look != null, () -> look.configured() ? looker.state() : SidecarState.NOT_ENABLED);
-        CompletableFuture<Part> content = ask(contents.getIfAvailable() != null && embedding != null, () -> embedding.state());
+        CompletableFuture<Part> content = ask(duplicates.comparesContents() && embedding != null, () -> embedding.state());
         var famous = rulesets.ruleset().famousName();
         TsdrRecheck recheck = uspto.getIfAvailable();
         return new Running(listings, plans.includes(viewer.clientId(), Pack.TRADEMARK_RISK), register(viewer), famous != null, famous != null && famous.phrases(),
                 watchlists.inUse(viewer.clientId()), templates.getIfAvailable() != null, running != null && audit.getObject().cloneLeftover(), text.join(),
-                objects.join(), look == null ? LogoSearch.OFF : look.logoSearch(), takedowns.getIfAvailable() != null, duplicates.getIfAvailable() != null,
+                objects.join(), look == null ? LogoSearch.OFF : look.logoSearch(), takedowns.getIfAvailable() != null, duplicates.available(),
                 content.join(), screens.designCheck(), screens.open(viewer, ScreenId.PHRASES),
                 recheck == null ? Part.OFF : recheck.paused() ? Part.FAILING : Part.READY, screens.open(viewer, ScreenId.ADS));
     }
