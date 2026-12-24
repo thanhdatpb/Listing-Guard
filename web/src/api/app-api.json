@@ -4787,6 +4787,46 @@
         }
       }
     },
+    "/app-api/settings/quality" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsQuality",
+        "parameters" : [ {
+          "name" : "project",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cause",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "view",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/projects" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],

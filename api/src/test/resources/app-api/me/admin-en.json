@@ -72,6 +72,16 @@
           }
         }, {
           "item" : {
+            "code" : "QUALITY",
+            "label" : "Check quality"
+          },
+          "href" : "/app/projects/quality",
+          "section" : {
+            "code" : "SETTINGS",
+            "label" : "Settings"
+          }
+        }, {
+          "item" : {
             "code" : "ERROR_HINTS",
             "label" : "Error hints"
           },

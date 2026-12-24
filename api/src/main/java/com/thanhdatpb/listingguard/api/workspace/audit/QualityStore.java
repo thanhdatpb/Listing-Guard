@@ -1,0 +1,207 @@
+package com.thanhdatpb.listingguard.api.workspace.audit;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * What "Chất lượng kiểm" reads (ADR-132): how the audited listings stand, what holds them back, how long the last check took and what people said about the findings.
+ * Everything is read, nothing is stored. Discontinued and deleted listings are not counted, as in the work queue.
+ */
+@Component
+@AuditEnabled
+public class QualityStore {
+
+    /** Whose listings are counted: every listing of the client, or those of the accounts of these projects. */
+    public record Scope(UUID clientId, boolean everything, Set<UUID> projects) {
+
+        private Object ids() {
+            return projects.toArray(UUID[]::new);
+        }
+    }
+
+    /**
+     * @param p50 milliseconds of the check of one listing in the last run that timed any, null when no run did
+     * @param wrong findings whose last answer is "Báo nhầm", of {@code answered}
+     */
+    public record Totals(long fix, long watch, long ok, long unchecked, Long p50, Long p95, long answered, long wrong) {
+
+        /** The listings with a whole answer: what the shares are of. */
+        public long judged() {
+            return fix + watch + ok;
+        }
+    }
+
+    /**
+     * One cause that holds listings back: a mark, or a rule when the finding names none. {@code key} is {@code m:<mark>} or {@code r:<pack>:<rule>}.
+     *
+     * @param watched every finding of it comes from the watchlist
+     */
+    public record Cause(String key, String mark, String pack, String ruleId, boolean watched, long listings) {
+    }
+
+    /** A listing held back by one cause. */
+    public record Held(UUID listingId, String sku, String title, String account, long total) {
+    }
+
+    /**
+     * How many listings of one project one cause holds back, and the mark as its findings write it.
+     *
+     * @param watched every finding of it comes from the watchlist
+     * @param allowable one of them is of the catalog or of the lists of well-known names, which the list of ignored marks of a project silences (ADR-067)
+     */
+    public record InProject(UUID projectId, long listings, String mark, boolean watched, boolean allowable) {
+    }
+
+    /** A mark that a project keeps in its list of ignored marks (ADR-067). */
+    public record Allowed(UUID projectId, String person, Instant at, String reason) {
+    }
+
+    /** A reason somebody wrote when they answered a finding. {@code mark} is null when the finding is not at its place any more. */
+    public record Reason(Instant at, String person, UUID listingId, String sku, String mark, String ruleId, String verdict, String note) {
+    }
+
+    private final JdbcTemplate jdbc;
+
+    public QualityStore(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static final String LISTINGS = """
+             JOIN workspace_listing l ON l.id = f.listing_id AND l.client_id = f.client_id AND l.deleted_at IS NULL AND l.discontinued_at IS NULL
+             JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+             WHERE f.client_id = ? AND f.level IN ('error', 'high') AND (? OR a.project_id = ANY (?))""";
+
+    private static final String TOTALS = """
+            WITH scoped AS (
+                SELECT l.id, l.content_hash, l.readings_hash FROM workspace_listing l
+                JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+                WHERE l.client_id = ? AND l.deleted_at IS NULL AND l.discontinued_at IS NULL AND (? OR a.project_id = ANY (?))),
+            levels AS (
+                SELECT CASE WHEN au.trademark_reason IS NULL OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE')
+                             OR au.content_hash IS DISTINCT FROM s.content_hash OR au.readings_hash IS DISTINCT FROM s.readings_hash THEN 'unchecked'
+                        WHEN au.error_count > 0 THEN 'fix' WHEN au.warning_count > 0 THEN 'watch' ELSE 'ok' END AS level
+                FROM scoped s JOIN workspace_listing_audit au ON au.listing_id = s.id AND au.client_id = ?),
+            last_run AS (
+                SELECT r.id FROM workspace_audit_run r JOIN workspace_account a ON a.id = r.account_id AND a.client_id = r.client_id
+                WHERE r.client_id = ? AND r.status = 'DONE' AND r.done > 0 AND (? OR a.project_id = ANY (?))
+                    AND EXISTS (SELECT 1 FROM workspace_listing_audit t WHERE t.client_id = r.client_id AND t.run_id = r.id AND t.check_millis IS NOT NULL)
+                ORDER BY (r.listing_ids IS NULL) DESC, r.finished_at DESC, r.id LIMIT 1),
+            times AS (
+                SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY au.check_millis))::numeric)::bigint AS p50,
+                    round((percentile_cont(0.95) WITHIN GROUP (ORDER BY au.check_millis))::numeric)::bigint AS p95
+                FROM workspace_listing_audit au WHERE au.client_id = ? AND au.run_id = (SELECT id FROM last_run) AND au.check_millis IS NOT NULL),
+            said AS (
+                SELECT DISTINCT ON (v.listing_id, v.pack_id, v.rule_id, COALESCE(v.fingerprint, v.input_hash || ':' || v.finding_position)) v.verdict
+                FROM workspace_finding_verdict v JOIN scoped s ON s.id = v.listing_id WHERE v.client_id = ?
+                ORDER BY v.listing_id, v.pack_id, v.rule_id, COALESCE(v.fingerprint, v.input_hash || ':' || v.finding_position), v.updated_at DESC, v.id DESC)
+            SELECT count(*) FILTER (WHERE level = 'fix') AS fix, count(*) FILTER (WHERE level = 'watch') AS watch, count(*) FILTER (WHERE level = 'ok') AS ok,
+                count(*) FILTER (WHERE level = 'unchecked') AS unchecked, (SELECT p50 FROM times) AS p50, (SELECT p95 FROM times) AS p95,
+                (SELECT count(*) FROM said) AS answered, (SELECT count(*) FROM said WHERE verdict = 'FALSE_POSITIVE') AS wrong
+            FROM levels""";
+
+    public Totals totals(Scope scope) {
+        UUID client = scope.clientId();
+        return jdbc.queryForObject(TOTALS, (rs, n) -> new Totals(rs.getLong("fix"), rs.getLong("watch"), rs.getLong("ok"), rs.getLong("unchecked"),
+                millis(rs, "p50"), millis(rs, "p95"), rs.getLong("answered"), rs.getLong("wrong")),
+                client, scope.everything(), scope.ids(), client, client, scope.everything(), scope.ids(), client, client);
+    }
+
+    private static final String CAUSES = """
+            SELECT cause, min(mark) AS mark, min(pack) AS pack, min(rule_id) AS rule_id, bool_and(source = 'WATCHLIST') AS watched,
+                count(DISTINCT listing_id) AS listings
+            FROM (SELECT f.listing_id, f.mark, f.pack, f.rule_id, f.source,
+                    CASE WHEN btrim(coalesce(f.mark, '')) <> '' THEN 'm:' || lower(btrim(f.mark)) ELSE 'r:' || f.pack || ':' || f.rule_id END AS cause
+                FROM workspace_listing_finding f
+            """ + LISTINGS + """
+            ) held
+            GROUP BY cause ORDER BY listings DESC, cause LIMIT ?""";
+
+    /** The causes that hold back the most listings, the most first. */
+    public List<Cause> causes(Scope scope, int limit) {
+        return jdbc.query(CAUSES, (rs, n) -> new Cause(rs.getString("cause"), rs.getString("mark"), rs.getString("pack"), rs.getString("rule_id"),
+                rs.getBoolean("watched"), rs.getLong("listings")), scope.clientId(), scope.everything(), scope.ids(), limit);
+    }
+
+    /** The findings of one cause: a mark, or the pack and the rule of one without a mark. */
+    private static String of(String mark) {
+        return mark != null ? " AND lower(btrim(f.mark)) = ?" : " AND btrim(coalesce(f.mark, '')) = '' AND f.pack = ? AND f.rule_id = ?";
+    }
+
+    private static List<Object> arguments(Scope scope, String mark, String pack, String rule) {
+        List<Object> arguments = new ArrayList<>(List.of(scope.clientId(), scope.everything(), scope.ids()));
+        if (mark != null) {
+            arguments.add(mark);
+        } else {
+            arguments.add(pack);
+            arguments.add(rule);
+        }
+        return arguments;
+    }
+
+    /** The first listings a cause holds back, by SKU; each row says how many there are in all. */
+    public List<Held> held(Scope scope, String mark, String pack, String rule, int limit) {
+        String sql = "SELECT id, sku, title, account, count(*) OVER () AS total FROM (SELECT DISTINCT l.id, l.sku, l.title, a.name AS account "
+                + "FROM workspace_listing_finding f " + LISTINGS + of(mark) + ") x ORDER BY sku, id LIMIT ?";
+        List<Object> arguments = arguments(scope, mark, pack, rule);
+        arguments.add(limit);
+        return jdbc.query(sql, (rs, n) -> new Held(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"), rs.getString("account"),
+                rs.getLong("total")), arguments.toArray());
+    }
+
+    /** The projects a cause stands in, the one with the most listings first. */
+    public List<InProject> byProject(Scope scope, String mark, String pack, String rule) {
+        String sql = "SELECT a.project_id, count(DISTINCT f.listing_id) AS listings, min(f.mark) AS mark, bool_and(f.source = 'WATCHLIST') AS watched, "
+                + "bool_or(f.source = 'CATALOG' OR f.rule_id = 'famous_name') AS allowable "
+                + "FROM workspace_listing_finding f " + LISTINGS + of(mark) + " GROUP BY a.project_id ORDER BY listings DESC, a.project_id";
+        return jdbc.query(sql, (rs, n) -> new InProject(rs.getObject("project_id", UUID.class), rs.getLong("listings"), rs.getString("mark"),
+                rs.getBoolean("watched"), rs.getBoolean("allowable")), arguments(scope, mark, pack, rule).toArray());
+    }
+
+    /** The projects of these that keep the mark in their list of ignored marks, by its normalized form. */
+    public List<Allowed> allowed(UUID clientId, Set<UUID> projects, String markNorm) {
+        return jdbc.query("""
+                SELECT w.project_id, w.reason, w.created_at, COALESCE(NULLIF(btrim(p.display_name), ''), p.email) AS person
+                FROM workspace_rule_allow w LEFT JOIN account p ON p.id = w.created_by AND p.client_id = w.client_id
+                WHERE w.client_id = ? AND w.project_id = ANY (?) AND w.mark_norm = ? AND w.removed_at IS NULL""",
+                (rs, n) -> new Allowed(rs.getObject("project_id", UUID.class), rs.getString("person"), instant(rs, "created_at"), rs.getString("reason")),
+                clientId, projects.toArray(UUID[]::new), markNorm);
+    }
+
+    private static final String REASONS = """
+            SELECT v.note, v.verdict, v.updated_at, v.rule_id, COALESCE(NULLIF(btrim(p.display_name), ''), p.email) AS person, l.id AS listing_id, l.sku, f.mark
+            FROM workspace_finding_verdict v
+            JOIN workspace_listing l ON l.id = v.listing_id AND l.client_id = v.client_id AND l.deleted_at IS NULL
+            JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+            JOIN account p ON p.id = v.account_id AND p.client_id = v.client_id
+            LEFT JOIN workspace_listing_audit au ON au.listing_id = v.listing_id AND au.client_id = v.client_id AND au.input_hash = v.input_hash
+                AND au.analysis_version = v.analysis_version
+            LEFT JOIN workspace_listing_finding f ON au.listing_id IS NOT NULL AND f.listing_id = v.listing_id AND f.client_id = v.client_id
+                AND f.position = v.finding_position AND f.pack = v.pack_id AND f.rule_id = v.rule_id
+            WHERE v.client_id = ? AND v.note IS NOT NULL AND (? OR a.project_id = ANY (?))
+            ORDER BY v.updated_at DESC, v.id DESC LIMIT ?""";
+
+    /** The newest reasons people wrote. The mark is named only for a reason given on the check that is stored now, so it is never a guess. */
+    public List<Reason> reasons(Scope scope, int limit) {
+        return jdbc.query(REASONS, (rs, n) -> new Reason(instant(rs, "updated_at"), rs.getString("person"), rs.getObject("listing_id", UUID.class),
+                rs.getString("sku"), rs.getString("mark"), rs.getString("rule_id"), rs.getString("verdict"), rs.getString("note")),
+                scope.clientId(), scope.everything(), scope.ids(), limit);
+    }
+
+    private static Long millis(ResultSet rs, String column) throws SQLException {
+        long value = rs.getLong(column);
+        return rs.wasNull() ? null : value;
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        OffsetDateTime time = rs.getObject(column, OffsetDateTime.class);
+        return time == null ? null : time.toInstant();
+    }
+}

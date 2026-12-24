@@ -1,3 +1,6 @@
+/* a project with a long name does not push the picker past a narrow screen */
+.settings .page-actions, .settings .page-actions label { min-width: 0; max-width: 100%; }
+.settings .page-actions select { max-width: 100%; }
 .settings-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .settings-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: 36rem; }
 .settings-form h3 { margin: 0; }

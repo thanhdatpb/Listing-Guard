@@ -97,6 +97,8 @@ public class ScreenAccess {
             case REVIEW_NOTICES -> when(listingReview() && review.getObject().anyRequired(viewer.actor()));
             case PROJECT_STATUS -> when(dashboards() && viewer.has(ProjectRole.LEAD));
             case ADMIN_HOME, PEOPLE, TRADEMARK_DATA -> allowed(administers(viewer));
+            // ADR-132: the figures come from the background audit, so without it there is nothing to show
+            case QUALITY -> audit.getIfAvailable() == null ? Decision.HIDDEN : allowed(administers(viewer) || viewer.has(ProjectRole.LEAD));
             case PROJECTS -> allowed(ProjectService.mayCreate(viewer.actor()));
             case PROJECT_MEMBERS -> allowed(manages(viewer, Operation.MANAGE_MEMBERS));
             case PROJECT_BRANDS -> allowed(manages(viewer, Operation.MANAGE_BRANDS));

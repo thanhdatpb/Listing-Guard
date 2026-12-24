@@ -23,7 +23,7 @@ export const trademarkProjects = [
 
 /** The pages of the administration in the order of the server (ADR-126): their heading, code, address and the keys of their words. */
 export const adminPages: [string | null, string, string, string][] = [
-  [null, 'ADMIN_HOME', '/app/admin', 'admin.nav.home'],
+  [null, 'ADMIN_HOME', '/app/admin', 'admin.nav.home'], [null, 'QUALITY', '/app/projects/quality', 'admin.nav.quality'],
   ['admin.group.people', 'PEOPLE', '/app/admin/people', 'admin.nav.people'], ['admin.group.people', 'PROJECT_MEMBERS', '/app/projects/members', 'nav.project.members'],
   ['admin.group.project', 'PROJECTS', '/app/projects', 'admin.nav.projects'], ['admin.group.project', 'PROJECT_BRANDS', '/app/projects/brands', 'nav.project.brands'],
   ['admin.group.project', 'ACCOUNTS', '/app/projects/accounts', 'nav.ws.accounts'], ['admin.group.project', 'IMPORT', '/app/import', 'app.nav.import'],

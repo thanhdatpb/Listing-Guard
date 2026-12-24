@@ -14,15 +14,15 @@ const ruleCode = (href: string) => new URLSearchParams(href.split('?')[1] ?? '')
 
 export function Figures({ figures, t }: { figures: OverviewFigure[]; t: Translate }) {
   return <dl className="overview-figures">
-    {figures.map(figure => <div key={figure.code} data-severity={figure.severity || undefined}>
+    {figures.map(figure => { const word = figure.severity && t(figure.severity === 'severe' ? 'app.overview.severe' : 'app.overview.caution'); return <div key={figure.code} data-severity={figure.severity || undefined}>
       <dt>{figure.label}</dt>
       <dd>
         {figure.href ? <Address href={figure.href}>{figure.value}</Address> : figure.value}
-        {/* the word says it too, not the colour alone */}
-        {figure.severity && <span className="overview-chip">{t(figure.severity === 'severe' ? 'app.overview.severe' : 'app.overview.caution')}</span>}
+        {/* the word says it too, not the colour alone; a figure named by that word says it already */}
+        {word && word !== figure.label && <span className="overview-chip">{word}</span>}
       </dd>
       {figure.note && <dd className="overview-note">{figure.note}</dd>}
-    </div>)}
+    </div>; })}
   </dl>;
 }
 

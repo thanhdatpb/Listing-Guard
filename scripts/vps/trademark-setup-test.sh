@@ -28,6 +28,7 @@ case $command in
     sql=$(cat)
     [[ ! -f $FAKE/db-down ]] || exit 1
     case $sql in
+      *check_millis*) cat "$FAKE/quality" ;;
       *common_english_words*) cat "$FAKE/words" ;;
       *logo_gallery*) cat "$FAKE/logos" ;;
       *"ORDER BY id DESC LIMIT 10"*) while read -r v; do echo "$v|3|2026-10-01|2026-12-22"; done < "$FAKE/catalogs" ;;
@@ -118,7 +119,7 @@ LISTING_GUARD_APP_NAV_ENABLED=true
 LISTING_GUARD_CONSOLE_MODE=workspace
 LISTING_GUARD_TSDR_API_KEY=secret-key
 EOF
-  echo 0 > "$FAKE/words"; echo 0 > "$FAKE/logos"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
+  echo 0 > "$FAKE/words"; echo 0 > "$FAKE/logos"; : > "$FAKE/quality"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
   echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"; : > "$FAKE/calls"
 }
 ALL=$TMP/all-output; : > "$ALL"
@@ -219,7 +220,13 @@ keep_env; run pictures on --yes; ok 'pictures on lần hai'; same_env 'pictures 
 run status; ok status; says 'bật, sẵn sàng'
 
 # ---- check ----
-echo 4 > "$FAKE/words"; run check; ok check; says 'KẾT QUẢ: đạt'
+echo 4 > "$FAKE/words"; run check; ok check; says 'KẾT QUẢ: đạt'; says 'chưa có listing nào được kiểm'
+# hai khách bịa: một nửa trở xuống thì đạt, hơn một nửa "Cần sửa ngay" thì cảnh báo; số và cách làm tròn như trang
+printf 'alpha|2|1|1|0|45|210|0|0\nbeta|5|1|1|2|||3|1\n' > "$FAKE/quality"
+run check; ok 'check có số liệu'
+says 'PASS  Chất lượng kiểm (alpha): Cần sửa ngay 50% (2), Nên xem 25% (1), Ổn 25% (1); kiểm một listing: trung vị 45 ms, 95% 210 ms'
+says 'WARN  Chất lượng kiểm (beta): Cần sửa ngay 71% (5), Nên xem 14% (1), Ổn 14% (1), chưa kiểm đủ 2; Báo nhầm 1/3. Hơn một nửa listing đang "Cần sửa ngay"'
+: > "$FAKE/quality"
 echo secret-smoke-key > "$HOME/.lg-smoke-key"; run check; ok 'check có key'; says 'catalog READY'
 echo none > "$FAKE/sidecar"; run check; no 'sidecar chết'; says 'AI sidecar chưa sẵn sàng'
 echo healthy > "$FAKE/sidecar"; echo other > "$FAKE/catalogs"; run check; no 'catalog không có trong database'

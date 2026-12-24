@@ -36,6 +36,8 @@ public enum ScreenId {
     ADMIN_HOME("/app/admin", "admin-home", null, "admin.nav.home"),
     PEOPLE("/app/admin/people", "admin-people", null, "admin.nav.people"),
     TRADEMARK_DATA("/app/admin/trademark-data", "admin-trademark-data", null, "admin.nav.trademark"),
+    /** "Chất lượng kiểm" (ADR-132), of the React app: for an OWNER and an ADMIN over every project, for a lead over theirs. Under the address of the settings, so a lead's entry holds it. */
+    QUALITY("/app/projects/quality", "quality", null, "admin.nav.quality"),
 
     PROJECTS("/console/projects", "projects", null, "nav.project.projects"),
     PROJECT_MEMBERS("/console/project-members", "project-members", null, "nav.project.members"),
