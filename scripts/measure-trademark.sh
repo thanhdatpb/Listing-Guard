@@ -13,6 +13,7 @@
 #   --report=<file>                 also write the totals to this file
 #   --timed=<n>                     listings timed one by one with nothing cached (default 100, 0 = none)
 #   --throughput=<n>                also time one run of n listings (default 0)
+# LG_EVAL_CACHE=false times the similar search without the memory of its answers (a ruleset or server before it)
 #   --memory=<limit>                memory of the database container (default 3g)
 #   --no-build                      use the jars already built
 set -euo pipefail
