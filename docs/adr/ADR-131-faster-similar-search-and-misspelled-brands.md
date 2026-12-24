@@ -93,9 +93,9 @@ off nothing changes.
 | Time | Before | Now |
 |---|---|---|
 | one listing, nothing cached: p50 / p95 | 4.6 s / 6.9 s (100 listings) | 0.10 s / 0.38 s (200 listings) |
-| 1,000 listings in one run | TIME_BEFORE | 63 s |
+| 1,000 listings in one run | 4,623 s (77 min) | 63 s |
 
-The 1,000 listings are the 831 rows of the open sets (must-catch included) and 169 of them again, so the second figure has repeated words to remember, as an audit of one store does.
+The 1,000 listings are the 831 rows of the open sets (must-catch included) and 169 of them again, so the second figure has repeated words to remember, as an audit of one store does. Builds ran beside part of the run before; alone, its first 300 listings took 1,457 s.
 
 ## Consequences
 
