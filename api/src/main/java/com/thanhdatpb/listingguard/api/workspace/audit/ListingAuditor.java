@@ -310,7 +310,8 @@ public class ListingAuditor {
         String watchlistVersion = env.context.watchlistVersion();
         if (trademarks.available(env.clientId, env.context.projectId())) {
             try {
-                TrademarkCheckResult result = trademarks.checkListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses());
+                TrademarkCheckResult result = trademarks.checkListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses(),
+                        listing.designText());
                 trademarkAnalysis = result.analysisVersion();
                 trademarkRan = result.completeness() == Completeness.COMPLETE && result.catalogStatus() == TrademarkCheckResult.CatalogStatus.SERVED;
                 trademarkReason = trademarkRan ? TrademarkReason.RAN
@@ -459,7 +460,7 @@ public class ListingAuditor {
         TrademarkReason reason = unavailableReason(env);
         if (trademarks.available(env.clientId, env.context.projectId())) {
             try {
-                TrademarkResult result = trademarks.evaluateListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses());
+                TrademarkResult result = trademarks.evaluateListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses(), listing.designText());
                 boolean served = result.catalogVersion() != null;
                 trademarkRan = result.completeness() == Completeness.COMPLETE && served;
                 reason = trademarkRan ? TrademarkReason.RAN : served ? TrademarkReason.INCOMPLETE
@@ -525,7 +526,7 @@ public class ListingAuditor {
         if (designText == null) {
             return true;
         }
-        // whose phrase it is may be said in a field of the listing or on a picture (ADR-122)
+        // whose phrase or name it is may be said in a field of the listing or on a picture (ADR-122, ADR-129)
         List<String> beside = Stream.concat(texts.values().stream(), onThePicture.stream()).toList();
         texts.put(DESIGN_TEXT_FIELD, designText);
         if (!scans(env, supplemental)) {
