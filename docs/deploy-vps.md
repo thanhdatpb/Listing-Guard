@@ -363,16 +363,27 @@ M=<yyyy-mm>                                        # SỬA dòng này trước k
 bash $T catalog catalogs/raw/hf-uspto-$M.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
 bash $T catalog catalogs/raw/hf-uspto-$M.jsonl --pin    # dùng bản đó, nhớ bản cũ; về lại: bash $T catalog --back
 bash $T noise on                                   # giảm nhiễu, tên nổi tiếng, nhãn dài (cần words trước)
-bash $T pictures on                                # kho ảnh, AI sidecar, kiểm thiết kế, vật thể (từ 12 GB RAM)
-bash $T takedowns on                               # thiết kế đã bị gỡ (cần pictures on trước)
+bash $T designs on                                 # kiểm thiết kế và kho ảnh; không cần sidecar, không cần 12 GB RAM
+bash $T preview on                                 # tab "Xem trước" của listing và kho ảnh; cũng không cần sidecar
+bash $T takedowns on                               # thiết kế đã bị gỡ (cần designs on hoặc preview on trước, không cần sidecar)
+bash $T pictures on                                # CHỈ khi máy có từ 12 GB RAM: AI sidecar đọc chữ và tìm vật thể trong ảnh, kèm mọi phần của designs on
 bash $T logos on                                   # so ảnh với thư viện logo (cần pictures on trước)
-bash $T preview on                                 # tab "Xem trước" của listing và kho ảnh; không cần sidecar, không cần 12 GB RAM
 bash $T check                                      # kiểm mọi phần đang bật; có lỗi thì trả mã 1
 ```
 
-`pictures off` tắt luôn `takedowns` và `logos`; sau khi bật lại `pictures` thì bật lại từng phần. `pictures` và `preview` dùng chung kho ảnh: tắt phần này thì kho
-ảnh vẫn bật khi phần kia đang bật. Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. `preview on` cần trang listing của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó. Cách dùng hai phần đó:
-[thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
+**Máy dưới 12 GB RAM** thì dừng ở `takedowns on`. Kiểm thiết kế chạy được, nhưng máy không đọc ảnh, nên người gửi thiết kế phải:
+
+1. gõ hết chữ trên ảnh rồi bấm xác nhận "Đây là tất cả chữ trên ảnh";
+2. tự nhìn ảnh tìm logo, nhân vật và sản phẩm của người khác.
+
+`check` nói đúng việc đó ở dòng `WARN  Kiểm thiết kế bật, không có AI sidecar`.
+
+**Tắt từng phần.** `pictures off` chỉ tắt những gì cần sidecar: chữ và vật thể đọc từ ảnh, thư viện logo và chính sidecar; muốn có lại logo thì chạy `logos on` sau khi bật lại
+`pictures`. `designs off`, `preview off` và `takedowns off` tắt đúng phần đó. Các phần dùng chung một kho ảnh: tắt một phần thì kho vẫn bật khi phần khác còn dùng, và script nói phần nào.
+Ảnh và kết quả đã có luôn được giữ, bật lại là thấy. `designs on` và `preview on` cần menu của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó, không đổi gì.
+
+Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. Cách dùng:
+[kiểm thiết kế](design-check.md), [thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
 
 **Catalog mỗi tháng.** Nhập lại tháng đang dùng không đổi gì: cùng file thì script nói "Catalog này đã có sẵn trong database", thêm `--pin` thì
 "Catalog này đang được dùng", `.env` giữ nguyên. File khác mà cùng tên thì bị từ chối. Muốn có dữ liệu mới thì làm trọn các bước dưới đây với tháng
@@ -382,18 +393,29 @@ mới: thư mục mới `catalogs/raw/hf-<yyyy-mm>`, tên file mới, nhập, r�
 cd ~/listing-guard
 T=scripts/vps/trademark-setup.sh
 M=<yyyy-mm>                                        # SỬA: tháng của dữ liệu trong bản mới
-REV=<commit>                                       # SỬA: commit của bản mới, lấy ở trang dataset sau khi đọc card
+D=catalogs/raw/hf-$M
+REV=$(curl -fsSL --retry 3 https://huggingface.co/api/datasets/illeatmyhat/uspto-trademarks | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
+echo "REV=$REV"                                    # commit mới nhất của dataset, ghi lại số này
 B=https://huggingface.co/datasets/illeatmyhat/uspto-trademarks/resolve/$REV
-for f in profile/build_lineage.json lookups/status_codes.csv lookups/_sources.json data/intl_class/data_0.parquet data/case_file/data_0.parquet; do
-  mkdir -p "catalogs/raw/hf-$M/$(dirname $f)" && curl -fL --retry 3 "$B/$f" -o "catalogs/raw/hf-$M/$f" || break
-done
-grep -o '"data_current_through": *"[^"]*"' catalogs/raw/hf-$M/profile/build_lineage.json     # ngày này phải thuộc tháng $M
+mkdir -p $D/profile && curl -fsSL --retry 3 "$B/profile/build_lineage.json" -o $D/profile/build_lineage.json
+DAY=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data_current_through"])' $D/profile/build_lineage.json)
+if [[ -n $REV && $DAY == $M-* ]]; then
+  echo "Dữ liệu tới ngày $DAY, đúng tháng $M. Tải file lớn."
+  for f in lookups/status_codes.csv lookups/_sources.json data/intl_class/data_0.parquet data/case_file/data_0.parquet; do
+    mkdir -p "$D/$(dirname $f)" && curl -fL --retry 3 "$B/$f" -o "$D/$f" || { echo "DỪNG: tải $f lỗi."; break; }
+  done
+else echo "DỪNG: dữ liệu tới ngày '$DAY', không thuộc tháng $M. Chưa tải file lớn. Sửa M rồi làm lại từ đầu, hoặc đợi bản mới."; fi
 docker compose --profile prod --profile tools run --rm --build hf-convert --input=hf-$M --output=hf-uspto-$M.jsonl \
   --distinctiveness=distinctiveness-2026-11        # tên của một bộ ngưỡng, không phải tháng: giữ nguyên
 bash $T catalog catalogs/raw/hf-uspto-$M.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
 bash $T catalog catalogs/raw/hf-uspto-$M.jsonl --pin    # dùng bản mới; về lại bản cũ: bash $T catalog --back
 bash $T check
 ```
+
+- Thấy `DỪNG` thì đừng chạy các dòng sau.
+- `hf-convert` in `the conversion is INCOMPLETE` thì không nhập: đọc các dòng lý do nó in ra, tải lại rồi chuyển đổi lại. Lỡ dán tiếp cũng không sao: `catalog` đọc báo cáo cạnh file,
+  từ chối và nói "Chưa đổi gì"; bản đang dùng giữ nguyên.
+- `REV` là bản mới nhất lúc chạy. Đọc card ở [trang dataset](https://huggingface.co/datasets/illeatmyhat/uspto-trademarks) khi có bản mới: điều khoản có thể đổi.
 
 Bản mới có thể có thêm file hoặc tên file khác: xem danh sách file ở trang dataset và [trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert).
 Script lấy tên nguồn, giấy phép và ngày từ báo cáo mà `hf-convert` ghi cạnh file. File từ nguồn khác thì ghi rõ
