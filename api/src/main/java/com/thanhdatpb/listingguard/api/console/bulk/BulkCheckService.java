@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.api.check.NormalizerRegistry;
 import com.thanhdatpb.listingguard.api.console.ConsoleLlmLabel;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ListingView;
+import com.thanhdatpb.listingguard.api.console.workspace.TrademarkSentences;
 import com.thanhdatpb.listingguard.api.feedback.FeedbackTarget;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkResult.Detail;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkResult.Item;
@@ -31,14 +32,18 @@ import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.api.variation.VariationCheckRequest;
 import com.thanhdatpb.listingguard.api.variation.VariationCheckResult;
 import com.thanhdatpb.listingguard.api.variation.VariationCheckService;
+import com.thanhdatpb.listingguard.api.workspace.audit.InformationFindings;
 import com.thanhdatpb.listingguard.trademark.Completeness;
+import com.thanhdatpb.listingguard.trademark.FindingSource;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -103,10 +108,12 @@ public class BulkCheckService {
     private final PlanService plans;
     private final ConsoleMessages messages;
     private final NormalizerRegistry normalizers;
+    private final TrademarkSentences sentences;
 
     public BulkCheckService(CheckService checks, TrademarkCheckService trademarks, VariationCheckService variations,
                             TrademarkCatalogRuntime trademarkCatalog, TrademarkRulesets trademarkRulesets, PlanService plans,
-                            ConsoleMessages messages, NormalizerRegistry normalizers) {
+                            ConsoleMessages messages, NormalizerRegistry normalizers, TrademarkSentences sentences) {
+        this.sentences = sentences;
         this.normalizers = normalizers;
         this.checks = checks;
         this.trademarks = trademarks;
@@ -367,21 +374,46 @@ public class BulkCheckService {
         }
     }
 
+    /** A finding the catalog gives only as information; a weak calibrated match has its own place and is never counted away. */
+    private static boolean informs(TrademarkCheckResult.FindingView finding) {
+        return finding.risk() == RiskLevel.LOW && finding.source() == FindingSource.CATALOG && finding.mark() != null && !finding.weakCalibrated();
+    }
+
     private BulkResult.Trademark trademark(UUID clientId, EditorMarketplace marketplace, Input input, RunState state,
                                            String productType) {
         try {
             TrademarkCheckResult result = trademarks.check(clientId, new CheckRequest(marketplace.code(), input.listing()),
                     productType);
             List<Item> items = new ArrayList<>();
+            // ADR-130: with a catalog, dozens of ordinary words of a listing are marks. A few stay as examples and one item says how many there are
+            OptionalInt examples = trademarks.informationExamples();
+            Set<String> shown = new HashSet<>();
+            int information = 0;
+            int left = 0;
             for (int index = 0; index < result.findings().size(); index++) {
                 TrademarkCheckResult.FindingView finding = result.findings().get(index);
+                if (examples.isPresent() && informs(finding)) {
+                    information++;
+                    if (shown.size() >= examples.getAsInt() || !shown.add(finding.mark().toLowerCase(Locale.ROOT))) {
+                        left++;
+                        continue;
+                    }
+                }
                 String level = finding.risk().name().toLowerCase(Locale.ROOT);
+                String message = sentences.fresh(finding.mark(), TrademarkSentences.codes(finding.riskAdjustments()), finding.risk())
+                        .orElse(finding.message());
                 items.add(new Item(level, BulkText.level(messages, level), finding.ruleId(), finding.field(),
-                        messages.trademarkOwnerCount(finding.message(), finding.ownerCountSameMark()),
+                        messages.trademarkOwnerCount(message, finding.ownerCountSameMark()),
                         finding.suggestion(), finding.mark() == null ? null : messages.get("bulk.item.catalogmark", finding.mark()),
                         withLlmLabel(messages.ruleExplanation(finding.ruleId()),
                                 ConsoleLlmLabel.sentence(messages, ConsoleLlmLabel.reason(finding.riskAdjustments()))), null, null,
                         FeedbackTarget.trademark(result.checkId(), index), null, finding.start(), finding.end(), finding.weakCalibrated()));
+            }
+            if (left > 0) {
+                String level = RiskLevel.LOW.name().toLowerCase(Locale.ROOT);
+                items.add(new Item(level, BulkText.level(messages, level), InformationFindings.TOTAL_RULE, "",
+                        messages.get("workspace.trademark.information_total", Integer.toString(information)), null, null, null, null, null, null, null,
+                        -1, -1));
             }
             boolean complete = result.completeness() == Completeness.COMPLETE;
             String level = result.riskLevel() == RiskLevel.UNKNOWN || result.riskLevel() == null ? null : result.riskLevel().name();

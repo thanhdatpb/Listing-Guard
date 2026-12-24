@@ -67,10 +67,11 @@ public class DesignChecks implements ReadingQueue {
 
     /**
      * A finding as the check keeps it (JSON in {@code findings}): what the trademark path said, for the text typed or read. {@code start} and {@code end}
-     * (exclusive) are where the mark stands in that text (ADR-123), null when that is not known, as for a check made before.
+     * (exclusive) are where the mark stands in that text (ADR-123), null when that is not known, as for a check made before. {@code about} is the number the row
+     * that counts the information findings speaks of (ADR-130), null for any other.
      */
     public record Finding(String pack, String ruleId, String level, String source, String field, String mark, String serial, String catalogVersion,
-                          UUID watchlistEntry, String tsdrUrl, String message, String suggestion, Integer start, Integer end) {
+                          UUID watchlistEntry, String tsdrUrl, String message, String suggestion, Integer start, Integer end, String about) {
     }
 
     /** Which version of a design a check is: {@code designId} is the id of its first version, that of the check itself for "Bản 1". */
@@ -734,7 +735,7 @@ public class DesignChecks implements ReadingQueue {
 
     private static Finding finding(NewFinding f) {
         return new Finding(f.pack(), f.ruleId(), f.level().code(), f.source().name(), f.field(), f.mark(), f.serial(), f.catalogVersion(), f.watchlistEntry(),
-                f.tsdrUrl(), f.message(), f.suggestion(), f.spanStart(), f.spanEnd());
+                f.tsdrUrl(), f.message(), f.suggestion(), f.spanStart(), f.spanEnd(), f.about());
     }
 
     // ------------------------------------------------------------------ rows

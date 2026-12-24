@@ -2590,7 +2590,7 @@
             "type" : "string"
           },
           "reason" : {
-            "description" : "`outside_product_classes`: the request named a product type and none of the mark's Nice classes is one of the product type's. `common_word`: the mark is an ordinary word of the ruleset's list and the match is not an exact or phrase match in a brand field. `catalog_weak_exact` and `catalog_ordinary_exact`: unverified catalog tier caps for an eligible single-token exact match. `llm_descriptive`: a language model read the sentence around the match and thinks the word describes the product (only when the operator turned the LLM judge on, ADR-036); the finding is kept and its note starts with the label.",
+            "description" : "`outside_product_classes`: the request named a product type and none of the mark's Nice classes is one of the product type's. `common_word`: the mark is an ordinary word of the ruleset's list and the match is not an exact or phrase match in a brand field. `catalog_weak_exact` and `catalog_ordinary_exact`: unverified catalog tier caps for an eligible single-token exact match. `llm_descriptive`: a language model read the sentence around the match and thinks the word describes the product (only when the operator turned the LLM judge on, ADR-036); the finding is kept and its note starts with the label. `ordinary_word`, `brand_word` and `ordinary_phrase` (ADR-130): the level comes from the words of the mark: one ordinary word, one word that is also a well-known brand, or a phrase made of ordinary words.",
             "example" : "outside_product_classes",
             "type" : "string"
           },

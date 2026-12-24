@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -544,6 +545,16 @@ public class AuditStore {
                 SELECT EXISTS (SELECT 1 FROM workspace_listing_audit
                     WHERE client_id = ? AND listing_id = ? AND run_id = ? AND trademark_verification_key = ?)
                 """, Boolean.class, clientId, listingId, runId, key));
+    }
+
+    /**
+     * What an open alert (ADR-077) or an open risk of the dashboards (ADR-074) says about a listing's catalog marks: {@code A:} and the mark as an alert matches it,
+     * or the key of the risk. The information finding of such a mark is kept (ADR-130), so that both can say why it asks for nothing any more.
+     */
+    Set<String> marksSpokenOf(UUID clientId, UUID listingId) {
+        return new HashSet<>(jdbc.queryForList("SELECT 'A:' || subject FROM workspace_alert WHERE client_id = ? AND listing_id = ? AND subject_kind = 'CATALOG' "
+                + "AND status IN ('NEW', 'IN_PROGRESS') UNION SELECT mark_key FROM workspace_dashboard_risk WHERE client_id = ? AND listing_id = ? AND resolved_at IS NULL",
+                String.class, clientId, listingId, clientId, listingId));
     }
 
     /**

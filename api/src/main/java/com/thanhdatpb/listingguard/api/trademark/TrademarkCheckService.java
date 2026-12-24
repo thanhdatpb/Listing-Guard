@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -170,6 +171,15 @@ public class TrademarkCheckService {
     /** Whether the served ruleset lowers findings by ADR-082, so that the workspace keeps what it lowered to LOW. */
     public boolean reducesNoise() {
         return rulesets.ruleset().noise().declared();
+    }
+
+    /**
+     * How many information findings of one listing are kept as examples (ADR-130), empty while the served ruleset does not name ordinary words:
+     * then every one is kept, as before.
+     */
+    public OptionalInt informationExamples() {
+        var words = rulesets.ruleset().ordinaryWords();
+        return words.declared() ? OptionalInt.of(words.informationExamples()) : OptionalInt.empty();
     }
 
     private Optional<ListingClasses> listingClasses(String marketplace, Listing listing, Set<Integer> projectDefault) {

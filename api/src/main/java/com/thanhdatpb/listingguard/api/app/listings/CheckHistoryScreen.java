@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.check.CheckResult;
 import com.thanhdatpb.listingguard.api.check.CheckService;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.TrademarkSentences;
 import com.thanhdatpb.listingguard.api.history.CheckHistoryService;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckResult;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
@@ -45,9 +46,11 @@ public class CheckHistoryScreen {
     private final VariationCheckService variations;
     private final ConsoleMessages messages;
     private final Clock clock;
+    private final TrademarkSentences sentences;
 
     public CheckHistoryScreen(CheckHistoryService history, CheckService checks, TrademarkCheckService trademarks, VariationCheckService variations,
-                              ConsoleMessages messages, Clock clock) {
+                              ConsoleMessages messages, Clock clock, TrademarkSentences sentences) {
+        this.sentences = sentences;
         this.history = history;
         this.checks = checks;
         this.trademarks = trademarks;
@@ -94,7 +97,8 @@ public class CheckHistoryScreen {
             marketplace = result.marketplace();
             status = result.completeness().name();
             for (var f : result.findings()) {
-                findings.add(new Finding(f.ruleId(), f.risk().name().toLowerCase(Locale.ROOT), f.field(), f.message(), f.suggestion(), f.snippet(), f.mark(),
+                String message = sentences.fresh(viewer.locale(), f.mark(), TrademarkSentences.codes(f.riskAdjustments()), f.risk()).orElse(f.message());
+                findings.add(new Finding(f.ruleId(), f.risk().name().toLowerCase(Locale.ROOT), f.field(), message, f.suggestion(), f.snippet(), f.mark(),
                         f.source().name()));
             }
         } else if ("variation-checks".equals(pack)) {

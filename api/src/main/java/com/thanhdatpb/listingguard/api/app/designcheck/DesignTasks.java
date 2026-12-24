@@ -12,11 +12,13 @@ import com.thanhdatpb.listingguard.api.app.takedown.TakedownScreen.Likeness;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.TrademarkSentences;
 import com.thanhdatpb.listingguard.api.trademark.CatalogDates;
 import com.thanhdatpb.listingguard.api.workspace.assets.PictureBoxes;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes;
 import com.thanhdatpb.listingguard.api.workspace.audit.FindingFingerprints;
+import com.thanhdatpb.listingguard.api.workspace.audit.InformationFindings;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
@@ -63,10 +65,12 @@ class DesignTasks {
 
     private final ConsoleMessages messages;
     private final CatalogDates dates;
+    private final TrademarkSentences sentences;
 
-    DesignTasks(ConsoleMessages messages, CatalogDates dates) {
+    DesignTasks(ConsoleMessages messages, CatalogDates dates, TrademarkSentences sentences) {
         this.messages = messages;
         this.dates = dates;
+        this.sentences = sentences;
     }
 
     /**
@@ -478,8 +482,8 @@ class DesignTasks {
     private List<Reason> reasons(Check check, Mark mark, Map<String, UsptoCheckView.Check> filings) {
         Map<String, Reason> reasons = new LinkedHashMap<>();
         for (Finding f : mark.findings()) {
-            reasons.computeIfAbsent(source(f), source -> new Reason(f.message(), source, date(check, f), f.suggestion(), f.tsdrUrl(),
-                    f.serial() == null ? null : filings.get(f.serial())));
+            reasons.computeIfAbsent(source(f), source -> new Reason(sentences.stored(f.ruleId(), f.message(), f.mark(), f.about()).orElse(f.message()), source,
+                    date(check, f), f.suggestion(), f.tsdrUrl(), f.serial() == null ? null : filings.get(f.serial())));
         }
         return List.copyOf(reasons.values());
     }
@@ -511,7 +515,9 @@ class DesignTasks {
             }
         }
         part(parts, "app.designcheck.clear.objects", fine.size());
-        part(parts, "app.designcheck.clear.notes", noted.size());
+        // the row that says how many there are is a note of its own, not one of the marks noted (ADR-130)
+        part(parts, "app.designcheck.clear.notes",
+                (int) noted.stream().filter(mark -> !InformationFindings.TOTAL_RULE.equals(mark.worst().ruleId())).count());
         return new Clear(parts.isEmpty() ? messages.get("app.designcheck.clear.texts") : messages.get("app.designcheck.clear", String.join(", ", parts)),
                 noted.stream().flatMap(mark -> reasons(check, mark, Map.of()).stream()).toList(), fine.stream().map(SeenObject::code).toList());
     }

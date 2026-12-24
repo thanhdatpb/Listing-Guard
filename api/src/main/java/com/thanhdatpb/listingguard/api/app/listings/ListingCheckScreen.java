@@ -36,6 +36,7 @@ import com.thanhdatpb.listingguard.api.plan.QuotaExceededException;
 import com.thanhdatpb.listingguard.api.rewrite.ListingRewriter;
 import com.thanhdatpb.listingguard.api.rewrite.RewriteCandidate;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
+import com.thanhdatpb.listingguard.api.workspace.audit.InformationFindings;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.ruleengine.RuleRun;
 import java.nio.charset.StandardCharsets;
@@ -360,7 +361,9 @@ public class ListingCheckScreen {
             if (resultRow.detail() != null) {
                 for (Item item : allItems(resultRow)) {
                     int position = item.target() == null ? -1 : findingPosition++;
-                    String pack = item.target() == null ? "listing-rules" : item.target().pack();
+                    // the item that says how many information findings there are (ADR-130) has no finding of its own to report
+                    String pack = item.target() != null ? item.target().pack()
+                            : InformationFindings.TOTAL_RULE.equals(item.ruleId()) ? "trademark-risk" : "listing-rules";
                     findings.add(new Finding(position, pack, item.ruleId(), item.level(), item.field(),
                             item.spanStart(), item.spanEnd(), clip(item.message(), 240), clip(item.detail(), 120),
                             clip(item.explanation(), 240), "trademark-risk".equals(pack) ? TRADEMARK_ADR : null));
