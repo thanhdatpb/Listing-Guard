@@ -337,8 +337,8 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         most = Math.max(most, within(designer, sent(LIST + "/" + first + "/give", toSeller)));
         Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "BT-9", "Plain mug", "A plain mug.", "gift");
         most = Math.max(most, within(w.seller(), get(LIST + "/" + first + "/listings").param("sku", "BT-9")));
-        // this one writes a picture of a listing and queues the check of that listing, as the tab "Ảnh" does
-        int attach = within(24, w.seller(), sent(LIST + "/" + first + "/attach", "{\"listingId\":\"" + listing.id() + "\"}"));
+        // this one writes the text a person confirmed and a picture of a listing, and queues the check of that listing, as the tab "Ảnh" does
+        int attach = within(32, w.seller(), sent(LIST + "/" + first + "/attach", "{\"listingId\":\"" + listing.id() + "\"}"));
         most = Math.max(most, within(w.seller(), sent(LIST + "/" + first + "/return", "{\"note\":\"Chữ bị cắt\"}")));
         var version = multipart(LIST + "/" + first + "/versions").file(new MockMultipartFile("file", "design", "image/png", ImageTextFixtures.picture(Color.BLUE)));
         most = Math.max(most, within(designer, version.param("text", "Hello there")));

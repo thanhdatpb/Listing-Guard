@@ -15518,6 +15518,9 @@
           "text" : {
             "type" : [ "string", "null" ]
           },
+          "textConfirmed" : {
+            "type" : [ "string", "null" ]
+          },
           "noText" : {
             "type" : "boolean"
           },

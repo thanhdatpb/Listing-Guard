@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.workspace.designcheck;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetProperties;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
@@ -46,7 +47,7 @@ public class DesignCheckConfig {
     /** Giving a checked design to a seller (ADR-124): part of the design check, with no switch of its own. */
     @Bean
     @ConditionalOnBooleanProperty("listing-guard.workspace.design-check.enabled")
-    DesignHandoffs designHandoffs(DesignChecks checks, ProjectAccess projects, JdbcTemplate jdbc, Clock clock) {
-        return new DesignHandoffs(checks, new DesignSteps(jdbc, clock), projects, jdbc, clock);
+    DesignHandoffs designHandoffs(DesignChecks checks, ProjectAccess projects, ListingEditor listings, JdbcTemplate jdbc, Clock clock) {
+        return new DesignHandoffs(checks, new DesignSteps(jdbc, clock), projects, listings, jdbc, clock);
     }
 }

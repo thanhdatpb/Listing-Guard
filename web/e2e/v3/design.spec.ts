@@ -26,7 +26,7 @@ async function messages(locale: Locale) {
 const coded = (code: string, label: string) => ({ code, label });
 const detail = {
   id: 'jrs', sku: 'JRS-0412', textState: coded('ENTERED', 'Đã nhập chữ in'), state: coded('CHANGED', 'Thiết kế đã thay đổi'),
-  text: 'Morning fuel\nBắt đầu ngày mới', noText: false, approved: true, approvedAt: '01/12 10:00', previousKnown: true, previousText: 'Morning fuel\nEvening rest',
+  text: 'Morning fuel\nBắt đầu ngày mới', noText: false, textConfirmed: 'dung@example.test đã gõ chữ này và xác nhận lúc 01/12 09:00.', approved: true, approvedAt: '01/12 10:00', previousKnown: true, previousText: 'Morning fuel\nEvening rest',
   diff: [{ kind: 'SAME', text: 'Morning fuel' }, { kind: 'REMOVED', text: 'Evening rest' }, { kind: 'ADDED', text: 'Bắt đầu ngày mới' }],
   pictures: { count: 1, addedSinceApproval: ['p1'], removedSinceApproval: 1, addedSinceReview: [], removedSinceReview: 0 },
   warnings: [coded('PICTURE_NO_TEXT', 'Không đọc thấy chữ trong một ảnh. Điều này không có nghĩa thiết kế an toàn.')],
@@ -89,6 +89,7 @@ for (const locale of ['vi', 'en'] as const) {
         const current = panel.locator('h3 + .design-text').first();
         await expect(current).toHaveText('Morning fuel\nBắt đầu ngày mới', { useInnerText: true });
         await expect(current).toHaveCSS('white-space', 'pre-wrap');
+        await expect(panel.getByText('dung@example.test đã gõ chữ này và xác nhận')).toBeVisible();
         await expect(panel.locator('del')).toContainText('Evening rest');
         await expect(panel.locator('ins')).toContainText('Bắt đầu ngày mới');
         await expect(panel.locator('img')).toHaveAttribute('src', '/app-api/listings/jrs/images/p1/file');

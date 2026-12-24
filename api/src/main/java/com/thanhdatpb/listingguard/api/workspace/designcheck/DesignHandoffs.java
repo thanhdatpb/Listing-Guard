@@ -1,7 +1,9 @@
 package com.thanhdatpb.listingguard.api.workspace.designcheck;
 
+import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceException;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignCheckException.Reason;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
@@ -24,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import org.slf4j.Logger;
@@ -42,8 +45,19 @@ import org.springframework.jdbc.core.RowCallbackHandler;
  */
 public class DesignHandoffs {
 
-    /** A design kept in a listing: whether its picture was added or already there, and an older or newer version of the design the listing still has, null for none. */
-    public record Used(boolean added, Integer otherVersion) {
+    /**
+     * A design kept in a listing: whether its picture was added or already there, an older or newer version of the design the listing still has, null for none, and
+     * what became of the text a person confirmed.
+     */
+    public record Used(boolean added, Integer otherVersion, Text text) {
+    }
+
+    /**
+     * What became of the text a person typed and confirmed (ADR-128): there was none, or the listing has the same; it is the listing's now, and a listing that was
+     * ready to export is a draft again; or the listing has another text, which stays.
+     */
+    public enum Text {
+        NONE, COPIED, COPIED_DRAFT, OTHER
     }
 
     private static final Logger log = LoggerFactory.getLogger(DesignHandoffs.class);
@@ -51,13 +65,15 @@ public class DesignHandoffs {
     private final DesignChecks checks;
     private final DesignSteps steps;
     private final ProjectAccess projects;
+    private final ListingEditor listings;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    DesignHandoffs(DesignChecks checks, DesignSteps steps, ProjectAccess projects, JdbcTemplate jdbc, Clock clock) {
+    DesignHandoffs(DesignChecks checks, DesignSteps steps, ProjectAccess projects, ListingEditor listings, JdbcTemplate jdbc, Clock clock) {
         this.checks = checks;
         this.steps = steps;
         this.projects = projects;
+        this.listings = listings;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -338,7 +354,8 @@ public class DesignHandoffs {
     }
 
     /**
-     * Keeps the design as a picture of a listing of its project that the person may edit ({@link DesignChecks#put}); one that is with a seller is then in use.
+     * Keeps the design as a picture of a listing of its project that the person may edit ({@link DesignChecks#put}); one that is with a seller is then in use. The
+     * text a person typed and confirmed ({@link #confirm}) goes with it into the text printed on the product, when the listing has none (ADR-128).
      *
      * @throws DesignCheckException NOT_FOUND for a check or a listing the person does not see, FORBIDDEN for a listing they may not edit, OTHER_PROJECT, and the
      *                              refusals of a picture (LISTING_FULL, BUSY, NOT_A_PICTURE)
@@ -353,10 +370,48 @@ public class DesignHandoffs {
             if (!kept.there() || check.handed() == Handed.GIVEN) {
                 steps.add(check, Kind.USED, actor.accountId(), check.away() ? check.handoff().sellerId() : null, listing.id(), null, null);
             }
+            // before the picture, as everybody who changes a listing holds its account first
+            Text text = text(actor, check, listing, kept.there());
             // last, because it writes a file: whatever fails before it leaves none behind
             ListingAssets.Attached attached = checks.put(actor, check, listing);
-            return new Used(attached.added(), kept.otherVersion());
+            return new Used(attached.added(), kept.otherVersion(), text);
         });
+    }
+
+    /** @param there whether the listing has the picture already: a new picture has the listing checked again, with the text */
+    private Text text(Actor actor, Check check, Listing listing, boolean there) {
+        String typed = check.typedText();
+        if (typed == null || typed.equals(listing.designText())
+                || steps.latest(check.clientId(), List.of(check.id())).stream().noneMatch(step -> step.kind() == Kind.CONFIRMED)) {
+            return Text.NONE;
+        }
+        try {
+            return listings.fillDesignText(actor, listing, typed, there).map(saved -> saved.readyReverted() ? Text.COPIED_DRAFT : Text.COPIED).orElse(Text.OTHER);
+        } catch (WorkspaceException e) {
+            throw new DesignCheckException(e.code().equals("forbidden") ? Reason.FORBIDDEN : Reason.NOT_FOUND);
+        }
+    }
+
+    /** Who vouched that a text is all there is on a picture, and when. */
+    public record Vouched(UUID by, Instant at) {
+    }
+
+    /**
+     * Who typed and confirmed the text printed on this listing as that of one of its pictures (ADR-128): found by the picture and the text, so it is gone as soon as
+     * either is another one. Empty for a text nobody confirmed that way. One statement, none for a listing without a text.
+     *
+     * @param listing one the person was found to see
+     */
+    public Optional<Vouched> vouched(Listing listing) {
+        if (listing.designText() == null) {
+            return Optional.empty();
+        }
+        return jdbc.query("SELECT s.actor_id, s.created_at FROM workspace_listing_asset p JOIN workspace_account a ON a.client_id = p.client_id AND a.id = ? "
+                        + "JOIN workspace_design_check c ON c.client_id = p.client_id AND c.project_id = a.project_id AND c.sha256 = p.sha256 AND c.typed_text = ? "
+                        + "JOIN workspace_design_step s ON s.client_id = c.client_id AND s.check_id = c.id AND s.kind = 'CONFIRMED' "
+                        + "WHERE p.client_id = ? AND p.listing_id = ? AND p.deleted_at IS NULL ORDER BY s.id DESC LIMIT 1",
+                (rs, n) -> new Vouched(rs.getObject("actor_id", UUID.class), rs.getTimestamp("created_at").toInstant()), listing.accountId(),
+                listing.designText(), listing.clientId(), listing.id()).stream().findFirst();
     }
 
     private record Kept(boolean there, Integer otherVersion) {
