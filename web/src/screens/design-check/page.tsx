@@ -184,7 +184,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
           </div>}
         </section>
 
-        {handoff.canConfirm && <ConfirmText key={(handoff.confirmed ?? '') + (page.typedText ?? '')} t={t} typed={page.typedText ?? ''} max={textMax} busy={act.isPending} act={run} />}
+        {handoff.canConfirm && <ConfirmText key={(handoff.confirmed ?? '') + (page.typedText ?? '')} t={t} read={page.readFull} typed={page.typedText ?? ''} max={textMax} busy={act.isPending} act={run} />}
         {handoff.canGive && <Give key={handoff.sellers.length} t={t} handoff={handoff} busy={act.isPending} act={run} />}
         {!handoff.canGive && handoff.left && <p className="files-warn">{handoff.left}</p>}
         {(page.canAttach || handoff.canCreate) && <section className="files-card" aria-labelledby="design-check-attach">

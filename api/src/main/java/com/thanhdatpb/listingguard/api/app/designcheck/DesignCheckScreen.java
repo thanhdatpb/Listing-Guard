@@ -127,7 +127,7 @@ public class DesignCheckScreen {
         return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
                 scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), DesignAnswers.megabytes(),
                 DesignAnswers.megapixels(), DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, standings.readingOn(),
-                standing.values().stream().anyMatch(Standing::awaited), pictureObjects.getIfAvailable() != null, DesignChecks.LIST_LIMIT,
+                standing.values().stream().anyMatch(Standing::awaited), pictureObjects.getIfAvailable() != null && !standings.objectsOff(), DesignChecks.LIST_LIMIT,
                 rows.size() >= DesignChecks.LIST_LIMIT, filters(rows, !scopes.isEmpty(), scopes.isEmpty() || !checks.receiving(actor).isEmpty()), rows);
     }
 
@@ -177,14 +177,18 @@ public class DesignCheckScreen {
         String status = check.ocrStatus();
         PictureObjectsScreen seen = pictureObjects.getIfAvailable();
         PictureObjectsScreen.Shown picture = seen == null ? null : seen.pictures(actor.clientId(), List.of(check.id()), change).get(check.id());
+        // where nothing looks at pictures, one never looked at is not shown as waiting: a note says it was not checked (ADR-133)
+        if (picture != null && standings.objectsOff() && !"DONE".equals(picture.picture().status())) {
+            picture = null;
+        }
         PictureObjects objects = picture == null ? null : picture.picture();
         TakedownScreen down = takedowns.getIfAvailable();
         TakedownScreen.Alike alike = down == null ? null : down.ofDesignCheck(actor, check.id());
         DesignHandoffScreen.Story story = handoffs.story(actor, check);
         boolean late = standings.late(check);
-        Standing standing = tasks.standing(check, on, late, story.kept().confirmed() != null, objects == null ? null : DesignObjects.Level.valueOf(objects.level()),
-                picture == null || picture.finished(), objects != null && objects.pending(), objects == null ? List.of() : objects.objects(),
-                alike == null ? null : alike.likeness());
+        Standing standing = tasks.standing(check, on, late, story.kept().confirmed() != null, standings.readNeedsPerson(),
+                objects == null ? null : DesignObjects.Level.valueOf(objects.level()), picture == null || picture.finished(), objects != null && objects.pending(),
+                objects == null ? List.of() : objects.objects(), alike == null ? null : alike.likeness());
         // what the USPTO says of a filing moves no level
         UsptoChecks known = uspto.getIfAvailable();
         Map<String, UsptoCheckView.Check> filings = known == null ? Map.of() : known.of(check.findings().stream().map(DesignChecks.Finding::serial).toList());
@@ -194,7 +198,7 @@ public class DesignCheckScreen {
                 .map(ProjectModels.Project::name).findFirst().orElse("—");
         return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), project, check.marketplace().name(),
                 standing.level().name(), tasks.label(standing.level()), check.complete(), tasks.heading(standing.todo(), DesignTasks.step(standing)),
-                numbered.tasks(), numbered.marks(), notes(check, on, late, change && !standing.confirmed(), picture, alike, numbered),
+                numbered.tasks(), numbered.marks(), notes(check, standing, on, late, change && !standing.confirmed(), picture, alike, numbered),
                 tasks.clear(check, standing.todo(), standing.full()),
                 status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), check.readFull(),
                 ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(),
@@ -212,8 +216,8 @@ public class DesignCheckScreen {
      * @param late  whether the picture has waited too long for the machine
      * @param types whether it is this person who types the text no machine reads, and did not yet
      */
-    private List<String> notes(Check check, boolean on, boolean late, boolean types, PictureObjectsScreen.Shown picture, TakedownScreen.Alike alike,
-                               DesignTasks.Numbered numbered) {
+    private List<String> notes(Check check, Standing standing, boolean on, boolean late, boolean types, PictureObjectsScreen.Shown picture,
+                               TakedownScreen.Alike alike, DesignTasks.Numbered numbered) {
         List<String> notes = new ArrayList<>();
         if (check.ocrStatus() == null) {
             notes.add(on && !late ? tasks.missing(Missing.READING) : on ? waited(types) : messages.get(types ? "app.designcheck.note.off" : "app.designcheck.note.nobody"));
@@ -221,6 +225,13 @@ public class DesignCheckScreen {
             notes.add(messages.get("app.designcheck.note.unread"));
         } else if (!check.complete()) {
             notes.add(messages.get("app.designcheck.note.trademark"));
+        }
+        if (standing.missing().contains(Missing.CONFIRM)) {
+            notes.add(messages.get("app.designcheck.note.confirm"));
+        }
+        // where only the text is read, nothing looked at what is drawn (ADR-133)
+        if (picture == null && standings.readNeedsPerson()) {
+            notes.add(messages.get("app.designcheck.note.objects_off"));
         }
         if (picture != null && picture.picture().pending() && !late) {
             notes.add(tasks.missing(Missing.LOOKING));

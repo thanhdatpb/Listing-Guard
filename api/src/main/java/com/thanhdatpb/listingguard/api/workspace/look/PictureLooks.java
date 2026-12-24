@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -96,6 +97,8 @@ public class PictureLooks {
     private final AssetStore store;
     private final PictureLooker looker;
     private final boolean configured;
+    /** Whether the sidecar says it does not load the object search (ADR-133): nothing is looked at then, and nothing waits for it. */
+    private final BooleanSupplier off;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final Clock clock;
@@ -103,12 +106,14 @@ public class PictureLooks {
     /** The pictures a ready sidecar failed on, and how often; used only by the thread that holds {@link #one}. */
     private final Map<UUID, Integer> failures = new HashMap<>();
 
-    PictureLooks(PictureThresholds thresholds, LogoGallery gallery, AssetStore store, PictureLooker looker, boolean configured, JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+    PictureLooks(PictureThresholds thresholds, LogoGallery gallery, AssetStore store, PictureLooker looker, boolean configured, BooleanSupplier off, JdbcTemplate jdbc,
+                 ObjectMapper mapper, Clock clock) {
         this.thresholds = thresholds;
         this.gallery = gallery;
         this.store = store;
         this.looker = looker;
         this.configured = configured;
+        this.off = off;
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.clock = clock;
@@ -138,8 +143,13 @@ public class PictureLooks {
         return logoSearch() == LogoSearch.ON ? LogoGallery.shown(look.logos(), thresholds) : List.of();
     }
 
-    /** Whether a picture not looked at yet will be: a sidecar is configured. */
+    /** Whether a picture not looked at yet will be: a sidecar is configured and does not say that it leaves out the object search. */
     public boolean configured() {
+        return configured && !off.getAsBoolean();
+    }
+
+    /** Whether a sidecar is configured at all, whatever it loads. */
+    public boolean sidecar() {
         return configured;
     }
 
@@ -229,7 +239,7 @@ public class PictureLooks {
 
     /** Looks at the oldest picture nobody has looked at; false when there is none, or nothing can be looked at now, so the job waits. */
     public boolean lookNext() {
-        if (!configured || !one.tryAcquire()) {
+        if (!configured() || !one.tryAcquire()) {
             return false;
         }
         try {

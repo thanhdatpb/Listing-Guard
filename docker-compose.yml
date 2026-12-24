@@ -42,6 +42,8 @@ services:
     mem_limit: ${AI_SIDECAR_MEM_LIMIT:-3g}
     environment:
       AI_SIDECAR_THREADS: ${AI_SIDECAR_THREADS:-2}
+      # the engines to load (ADR-133): all, or for example ocr to only read the text of pictures
+      AI_SIDECAR_ENGINES: ${AI_SIDECAR_ENGINES:-all}
       # the parts of a picture compared with the gallery of logos (ADR-118): standard (14) or fine (55, about four times as slow)
       AI_SIDECAR_LOGO_GRID: ${AI_SIDECAR_LOGO_GRID:-standard}
 
@@ -90,6 +92,7 @@ services:
       LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS: ${LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS:-false}
       # "Kiểm thiết kế" (ADR-111): a project DESIGNER checks a design picture before any listing exists; off. Needs the asset store above.
       LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED:-false}
+      LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT:-false}
       # ADR-112: listed objects drawn in pictures; off. Needs the asset store above; looking needs the AI sidecar.
       LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED: ${LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED:-false}
       # the operator's thresholds for what is seen in pictures (ADR-117), for example /operator/picture-thresholds.yaml; empty: the starting values

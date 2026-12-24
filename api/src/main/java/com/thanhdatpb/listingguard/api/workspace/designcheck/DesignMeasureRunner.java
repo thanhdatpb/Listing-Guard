@@ -97,7 +97,8 @@ public class DesignMeasureRunner implements ApplicationRunner {
         }
         Path folder = Path.of(option(args, "dir").orElseThrow(() -> new IllegalArgumentException("Pass the folder of designs as --dir=<folder>.")));
         Marketplace marketplace = Marketplace.valueOf(option(args, "marketplace").orElse("ETSY").toUpperCase(Locale.ROOT));
-        boolean look = !"false".equals(option(args, "objects").orElse("true"));
+        // a sidecar told to leave out the object search measures the text alone (ADR-133)
+        boolean look = !"false".equals(option(args, "objects").orElse("true")) && looker.state() != SidecarState.OFF;
         Optional<String> labels = option(args, "labels");
         Map<String, Level> labelled = labels.isEmpty() ? Map.of() : labels(Path.of(labels.get()));
         if (ocr.state() != SidecarState.READY || look && looker.state() != SidecarState.READY) {

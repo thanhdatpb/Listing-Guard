@@ -83,8 +83,11 @@ export function Reason({ t, keep, about, may, busy, max, act }: {
   </form>;
 }
 
-/** A person vouches for the text of a picture the machine did not read: what they type is checked, and is then all the text the design is known to have. */
-export function ConfirmText({ t, typed, max, busy, act }: { t: Translate; typed: string; max: number; busy: boolean; act: Act }) {
+/**
+ * A person vouches for the text of a picture. Of one the machine did not read, what they type is checked and is then all the text the design is known to have; where
+ * only the text is read (ADR-133) a person confirms what the machine read too, and types what it missed.
+ */
+export function ConfirmText({ t, read, typed, max, busy, act }: { t: Translate; read: boolean; typed: string; max: number; busy: boolean; act: Act }) {
   const [text, setText] = useState(typed);
   const [sure, setSure] = useState(false);
   const send = (event: FormEvent<HTMLFormElement>) => {
@@ -92,12 +95,12 @@ export function ConfirmText({ t, typed, max, busy, act }: { t: Translate; typed:
     act('/confirm', { text });
   };
   return <form className="files-card" aria-labelledby="design-confirm" onSubmit={send}>
-    <h2 id="design-confirm">{t('app.designcheck.confirm.heading')}</h2>
-    <p>{t('app.designcheck.confirm.text')}</p>
+    <h2 id="design-confirm">{t(read ? 'app.designcheck.confirm.read.heading' : 'app.designcheck.confirm.heading')}</h2>
+    <p>{t(read ? 'app.designcheck.confirm.read.text' : 'app.designcheck.confirm.text')}</p>
     <label className="files-field">{t('app.designcheck.upload.text')}
       <textarea rows={4} maxLength={max} value={text} onChange={event => { setText(event.target.value); setSure(false); }} />
     </label>
-    <label className="design-sure"><input type="checkbox" checked={sure} onChange={event => setSure(event.target.checked)} /> {t('app.designcheck.confirm.sure')}</label>
+    <label className="design-sure"><input type="checkbox" checked={sure} onChange={event => setSure(event.target.checked)} /> {t(read ? 'app.designcheck.confirm.read.sure' : 'app.designcheck.confirm.sure')}</label>
     <div className="files-actions"><button type="submit" className="btn" disabled={busy || !sure}>{t('app.designcheck.confirm.submit')}</button></div>
   </form>;
 }

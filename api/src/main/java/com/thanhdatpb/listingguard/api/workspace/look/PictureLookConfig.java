@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.workspace.look;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.ai.SidecarEngines;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
@@ -39,15 +40,15 @@ public class PictureLookConfig {
 
     @Bean
     @ConditionalOnBooleanProperty("listing-guard.workspace.design-objects.enabled")
-    PictureLooks pictureLooks(PictureThresholds thresholds, ObjectProvider<LogoGallery> gallery, ObjectProvider<AssetStore> store, PictureLooker looker, Environment environment, JdbcTemplate jdbc, ObjectMapper mapper,
-                              Clock clock) {
+    PictureLooks pictureLooks(PictureThresholds thresholds, ObjectProvider<LogoGallery> gallery, ObjectProvider<AssetStore> store, PictureLooker looker, SidecarEngines engines,
+                              Environment environment, JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
         AssetStore pictures = store.getIfAvailable();
         if (pictures == null) {
             throw new IllegalStateException("listing-guard.workspace.design-objects.enabled needs the pictures of listings "
                     + "(listing-guard.workspace.assets.enabled and a folder).");
         }
         boolean sidecar = !environment.getProperty("listing-guard.ai.sidecar.base-url", "").isBlank();
-        return new PictureLooks(thresholds, gallery.getIfAvailable(), pictures, looker, sidecar, jdbc, mapper, clock);
+        return new PictureLooks(thresholds, gallery.getIfAvailable(), pictures, looker, sidecar, engines::looksOff, jdbc, mapper, clock);
     }
 
     @Bean

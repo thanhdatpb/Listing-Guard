@@ -542,6 +542,17 @@ it('asks a person to look before they vouch for the text, and again when they ch
   await waitFor(() => expect(sentTo(fetcher, '/design-checks/c1/confirm')).toEqual([{ text: 'HAPPY DAYS' }]));
 });
 
+it('asks a person to add what the machine missed where only the text is read', async () => {
+  const { fetcher } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null })
+      : path.endsWith('/design-checks') ? json(list()) : json(page({ readFull: true, readStatus: 'DONE', handoff: handed({ canConfirm: true }) })));
+  expect(await screen.findByRole('heading', { name: 'app.designcheck.confirm.read.heading' })).toBeDefined();
+  expect(screen.getByText('app.designcheck.confirm.read.text')).toBeDefined();
+  fireEvent.click(screen.getByLabelText('app.designcheck.confirm.read.sure'));
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.confirm.submit' }));
+  await waitFor(() => expect(sentTo(fetcher, '/design-checks/c1/confirm')).toEqual([{ text: '' }]));
+});
+
 it('keeps the text a person types about an unread picture when the check changes meanwhile', async () => {
   let late = false;
   show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) => {

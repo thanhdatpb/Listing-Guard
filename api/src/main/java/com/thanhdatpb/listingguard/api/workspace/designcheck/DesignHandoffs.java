@@ -232,16 +232,18 @@ public class DesignHandoffs {
     }
 
     /**
-     * Keeps a person's word that this text is all there is on the picture (none: that there is no text on it), when the machine did not read the picture in full, and
-     * checks the design with it. The check stays not complete: a person vouched, no machine read.
+     * Keeps a person's word that this text is all there is on the picture (none: that there is no text on it), when the machine did not read the picture in full or
+     * where a person confirms what it read (ADR-133), and checks the design with it. A check of a picture that was not read in full stays not complete: a person
+     * vouched, no machine read.
      *
-     * @throws DesignCheckException NOT_FOUND, FORBIDDEN as {@link DesignChecks#recheck}, TEXT_TOO_LONG, NOTHING_TO_CONFIRM for a picture that was read in full,
-     *                              CHANGED when it was read while the person wrote
+     * @param person whether a person confirms even text the machine read in full
+     * @throws DesignCheckException NOT_FOUND, FORBIDDEN as {@link DesignChecks#recheck}, TEXT_TOO_LONG, NOTHING_TO_CONFIRM for a picture that was read in full where
+     *                              nobody confirms that, CHANGED when it was read while the person wrote
      */
-    public void confirm(Actor actor, Check seen, String typedText) {
+    public void confirm(Actor actor, Check seen, String typedText, boolean person) {
         String typed = DesignChecks.typed(typedText);
         checks.change(actor, seen, check -> {
-            if (check.readFull()) {
+            if (check.readFull() && !person) {
                 throw new DesignCheckException(Reason.NOTHING_TO_CONFIRM);
             }
             if (!checks.checkAgain(check, typed)) {

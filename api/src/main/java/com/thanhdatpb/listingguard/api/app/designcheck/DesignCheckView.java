@@ -75,7 +75,7 @@ public final class DesignCheckView {
      * Where a version of a design stands between the people who work on it and a seller (ADR-124). {@code label} is its name ("Bản 2") and {@code versions} are the
      * ones the person sees, the newest first; {@code newest} is false for an older one, which is only read. {@code state} is null while no seller had it, else GIVEN,
      * USED, RETURNED or TAKEN_BACK, said in {@code line} with the person and the time; {@code note} is what the seller wrote when giving it back. {@code confirmed}
-     * says who vouched for the text of a picture the machine did not read, and when.
+     * says who vouched for the text of a picture the machine did not read, or read where a person confirms that (ADR-133), and when.
      *
      * <p>{@code canKeep} lets the person write why something to look at stays: beside the tasks that have a {@link Keep}, and for the {@code parts} of the check that
      * did not run. {@code canGive} is true for whoever may give this version; it is possible once {@code left}, what is still to do, is null, and {@code sellers}

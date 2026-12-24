@@ -156,7 +156,7 @@ class DesignTasks {
 
     /** What did not run in full, in the order it is said: a part the machine is still at before one it cannot do. */
     enum Missing {
-        READING, LOOKING, COMPARING, READ, LOOKED, COMPARED, TRADEMARK;
+        READING, LOOKING, COMPARING, READ, CONFIRM, LOOKED, COMPARED, TRADEMARK;
 
         boolean working() {
             return this == READING || this == LOOKING || this == COMPARING;
@@ -165,8 +165,8 @@ class DesignTasks {
 
     /**
      * What is known of a design at this moment (ADR-124): the level a person sees, which is never OK while a part of the check did not run in full, what is to do and
-     * which parts are missing. {@code confirmed} is true when a person vouched for the text of a picture the machine did not read in full: the reading is then not
-     * missing any more, and the level stays what it was.
+     * which parts are missing. {@code confirmed} is true when a person vouched for the text of a picture the machine did not read in full, or read where a person
+     * confirms what it read (ADR-133): the reading is then not missing any more, and the level stays what it was.
      */
     record Standing(Check check, DesignChecks.Level level, Todo todo, List<Missing> missing, boolean confirmed, boolean awaited) {
 
@@ -174,9 +174,9 @@ class DesignTasks {
             return missing.stream().anyMatch(Missing::working);
         }
 
-        /** Whether the machine did every part of the check in full. */
+        /** Whether the machine did every part of the check in full: a person who vouched for what it did not read does not make it so. */
         boolean full() {
-            return missing.isEmpty() && !confirmed;
+            return missing.isEmpty() && (!confirmed || check.readFull());
         }
 
         Missing first() {
@@ -189,16 +189,17 @@ class DesignTasks {
      * @param late      whether the picture has waited so long that nothing seems to read or to look at it (ADR-128): what did not run is then missing, and no
      *                  design stays at "Đang kiểm" because a server that should do it is gone
      * @param vouched   whether a person confirmed the text on the picture
+     * @param person    whether a person confirms even text the machine read in full, where only the text is read (ADR-133)
      * @param picture   the level of what is drawn in the picture (ADR-112), null when objects are not looked for; the design has the worse of the levels
      * @param looked    whether the picture was looked at in full, and {@code looking} whether the machine still will
      * @param alike     what it came to against the designs that were taken down (ADR-119), null when there is nothing to say
      */
-    Standing standing(Check check, boolean reading, boolean late, boolean vouched, DesignObjects.Level picture, boolean looked, boolean looking,
+    Standing standing(Check check, boolean reading, boolean late, boolean vouched, boolean person, DesignObjects.Level picture, boolean looked, boolean looking,
                       List<SeenObject> objects, Likeness alike) {
         State state = alike == null ? null : alike.state();
         DesignObjects.Level likeness = state == null ? null : DesignObjects.Level.valueOf(TakedownScreen.level(state).name());
         DesignChecks.Level level = DesignChecks.Level.valueOf(DesignObjects.Level.valueOf(check.level().name()).worse(picture).worse(likeness).name());
-        boolean confirmed = vouched && !check.readFull();
+        boolean confirmed = vouched && (!check.readFull() || person);
         boolean unread = check.ocrStatus() == null && reading;
         boolean waits = unread && !late;
         boolean looks = looking && !late;
@@ -207,10 +208,15 @@ class DesignTasks {
         add(missing, looks, Missing.LOOKING);
         add(missing, state == State.WAITING, Missing.COMPARING);
         add(missing, !check.readFull() && !waits && !confirmed, Missing.READ);
+        add(missing, check.readFull() && person && !confirmed, Missing.CONFIRM);
         add(missing, !looked && !looks, Missing.LOOKED);
         add(missing, state == State.FAILED, Missing.COMPARED);
         // of a check made before it was kept whether the trademark part ran, only the reading is known to be missing
         add(missing, check.readFull() ? !check.complete() : Boolean.FALSE.equals(check.trademarkRan()), Missing.TRADEMARK);
+        // what only a machine read is not "Ổn" until a person has vouched for it (ADR-133)
+        if (level == DesignChecks.Level.OK && missing.contains(Missing.CONFIRM)) {
+            level = DesignChecks.Level.WATCH;
+        }
         return new Standing(check, level, todo(check, objects, alike), List.copyOf(missing), confirmed, unread && !confirmed || looking || state == State.WAITING);
     }
 
@@ -247,8 +253,9 @@ class DesignTasks {
         }
         if (step == Step.ANSWER && todo.asked() == 0) {
             boolean explainedAll = unexplained(standing, explained) == 0;
-            if (explainedAll && !standing.missing().contains(Missing.READ)) {
-                return messages.get(standing.confirmed() && asks(standing).isEmpty() ? "app.designcheck.why.confirmed" : "app.designcheck.why.reasons");
+            if (explainedAll && !standing.missing().contains(Missing.READ) && !standing.missing().contains(Missing.CONFIRM)) {
+                return messages.get(!standing.confirmed() || !asks(standing).isEmpty() ? "app.designcheck.why.reasons"
+                        : standing.check().readFull() ? "app.designcheck.why.confirmed.read" : "app.designcheck.why.confirmed");
             }
             if (explainedAll || todo.count(DesignChecks.Level.WATCH) == 0) {
                 return missing(standing.first());
@@ -293,7 +300,8 @@ class DesignTasks {
                 int look = unexplained(standing, explained) - (int) parts(standing).stream().filter(part -> !has(explained, part.subject())).count();
                 yield asked > 0 ? messages.get("app.designcheck.do.answer", Integer.toString(asked))
                         : look > 0 ? messages.get("app.designcheck.do.look", Integer.toString(look))
-                        : messages.get(mayConfirm && standing.missing().contains(Missing.READ) ? "app.designcheck.do.confirm" : "app.designcheck.do.self");
+                        : messages.get(mayConfirm && (standing.missing().contains(Missing.READ) || standing.missing().contains(Missing.CONFIRM))
+                                ? "app.designcheck.do.confirm" : "app.designcheck.do.self");
             }
         };
     }
@@ -318,7 +326,7 @@ class DesignTasks {
 
     /** The parts of the check that did not run and wait for a reason, which are no numbered thing to do. */
     List<Ask> parts(Standing standing) {
-        return standing.missing().stream().filter(part -> !part.working() && part != Missing.READ)
+        return standing.missing().stream().filter(part -> !part.working() && part != Missing.READ && part != Missing.CONFIRM)
                 .map(part -> new Ask("part:" + part.name().toLowerCase(Locale.ROOT), missing(part))).toList();
     }
 
@@ -378,7 +386,7 @@ class DesignTasks {
         part(left, "app.designcheck.todo.fix", fix == 0 && standing.level() == DesignChecks.Level.FIX ? 1 : fix);
         part(left, "app.designcheck.todo.answer", standing.todo().asked());
         part(left, "app.designcheck.left.reason", unexplained(standing, explained));
-        boolean unread = standing.missing().contains(Missing.READING) || standing.missing().contains(Missing.READ);
+        boolean unread = standing.missing().contains(Missing.READING) || standing.missing().contains(Missing.READ) || standing.missing().contains(Missing.CONFIRM);
         if (unread && mayConfirm) {
             left.add(messages.get("app.designcheck.left.confirm"));
         }

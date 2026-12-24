@@ -48,7 +48,7 @@ public class PictureObjectsScreen {
      * What a list says of a picture: its level, whether it was looked at and compared with everything there is (until then it is never "Ổn"), whether the job is
      * still to do so, and what was seen, without the name of whoever answered.
      */
-    public record Summary(Level level, boolean finished, boolean pending, List<SeenObject> objects) {
+    public record Summary(Level level, boolean finished, boolean pending, List<SeenObject> objects, boolean done) {
     }
 
     /** What each picture came to, for a list: two statements for all of them. */
@@ -60,8 +60,8 @@ public class PictureObjectsScreen {
         pictureIds.forEach(id -> {
             Look look = seen.get(id);
             Map<String, Answered> given = answers.getOrDefault(id, Map.of());
-            summaries.put(id, new Summary(level(look, given), look != null && look.done() && !waitsForLogos(look), pending(look),
-                    objects(look, given, Map.of(), locale, false)));
+            boolean done = look != null && look.done();
+            summaries.put(id, new Summary(level(look, given), done && !waitsForLogos(look), pending(look), objects(look, given, Map.of(), locale, false), done));
         });
         return summaries;
     }
