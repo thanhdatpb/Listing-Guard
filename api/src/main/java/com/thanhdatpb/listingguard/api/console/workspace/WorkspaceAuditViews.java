@@ -222,7 +222,7 @@ public class WorkspaceAuditViews {
     /** A finding the test of unsaved text found, in the shape of a stored one (no id; the position is its place in the test's list). */
     public static StoredFinding stored(int position, com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding f) {
         return new StoredFinding(0, position, f.pack(), f.ruleId(), f.level(), f.source(), f.field(), f.spanStart(), f.spanEnd(), f.mark(), f.serial(),
-                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew(), f.assetId());
+                f.catalogVersion(), f.watchlistEntry(), f.tsdrUrl(), f.message(), f.suggestion(), f.isNew(), f.assetId(), f.about());
     }
 
     /**

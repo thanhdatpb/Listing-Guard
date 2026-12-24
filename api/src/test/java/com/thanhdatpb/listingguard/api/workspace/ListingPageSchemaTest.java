@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.api.feedback.FeedbackVerdict;
 import com.thanhdatpb.listingguard.api.feedback.FindingFeedbackService;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source;
+import com.thanhdatpb.listingguard.api.workspace.audit.FindingFingerprints;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -62,9 +63,17 @@ class ListingPageSchemaTest {
     void theChecksOfTheTableAreTheListsOfTheJavaCode() throws IOException {
         String sql = sql();
         assertThat(valuesOf(sql, "ck_workspace_finding_verdict_verdict")).containsExactlyElementsOf(Arrays.stream(FeedbackVerdict.values()).map(Enum::name).toList());
-        assertThat(valuesOf(sql, "ck_workspace_finding_verdict_pack")).containsExactlyElementsOf(FeedbackTarget.WORKSPACE_PACKS);
+        // V116 (ADR-127) widens the list by the packs of the template and of the designs that were taken down, and by what is drawn on a picture, no finding of an audit
+        String later = Files.readString(Path.of("src/main/resources/db/migration/V116__verdict_fingerprint.sql"), StandardCharsets.UTF_8);
+        List<String> packs = new ArrayList<>(FeedbackTarget.WORKSPACE_PACKS);
+        packs.add(FindingFingerprints.OBJECTS_PACK);
+        assertThat(valuesOf(later, "ck_workspace_finding_verdict_pack")).containsExactlyElementsOf(packs).containsAll(valuesOf(sql, "ck_workspace_finding_verdict_pack"));
         assertThat(valuesOf(sql, "ck_workspace_finding_verdict_source")).containsExactlyElementsOf(Arrays.stream(Source.values()).map(Enum::name).toList());
         assertThat(valuesOf(sql, "ck_workspace_finding_verdict_level")).containsExactlyInAnyOrderElementsOf(Arrays.stream(Level.values()).map(Level::code).toList());
+        // what a verdict is about is kept as a hash, and the key an older version writes by is not touched
+        assertThat(later).contains("fingerprint CHAR(64)").contains("CHECK (fingerprint ~ '^[0-9a-f]{64}$')").doesNotContain("uq_workspace_finding_verdict")
+                .doesNotContain("DROP TABLE").doesNotContain("DROP COLUMN").doesNotContain("DROP INDEX").doesNotContainIgnoringCase("TRUNCATE")
+                .doesNotContainIgnoringCase("DELETE FROM").doesNotContainIgnoringCase("UPDATE ");
         // the note is the one of ADR-034
         assertThat(sql).contains("char_length(note) BETWEEN 1 AND " + FindingFeedbackService.MAX_NOTE_CHARS);
     }

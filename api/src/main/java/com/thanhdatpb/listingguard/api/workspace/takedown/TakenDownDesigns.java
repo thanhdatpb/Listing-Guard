@@ -107,6 +107,11 @@ public class TakenDownDesigns {
         public boolean alike() {
             return state == State.SAME || state == State.NEAR;
         }
+
+        /** Which takedown it is like, told from any other: what a person wrote about one counts for no other. Null when it is like none. */
+        public String entry() {
+            return !alike() ? null : (listingId != null ? listingId : designCheckId) + " " + takenDownOn;
+        }
     }
 
     private static final Logger log = LoggerFactory.getLogger(TakenDownDesigns.class);

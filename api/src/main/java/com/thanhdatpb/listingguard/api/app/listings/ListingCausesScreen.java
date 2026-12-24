@@ -42,6 +42,7 @@ import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets.SetPicture
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
+import com.thanhdatpb.listingguard.api.workspace.audit.FindingFingerprints;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignHandoffs;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignHandoffs.Behind;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignHandoffs.Stand;
@@ -49,13 +50,14 @@ import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignSteps;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyModels.Family;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyOps;
 import com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback;
-import com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback.Judged;
 import com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback.Reason;
+import com.thanhdatpb.listingguard.api.workspace.page.WorkspaceFindingFeedback.Subject;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
 import com.thanhdatpb.listingguard.image.look.DesignObjects;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -139,17 +141,10 @@ public class ListingCausesScreen {
         Shown shown = views.shown(actor, found.family(), found.account());
         List<Row> rows = rows(found, shown, store);
         Map<UUID, List<SetPicture>> pictures = pictures(actor, members);
-        List<UUID> ids = pictures.values().stream().flatMap(List::stream).map(SetPicture::id).toList();
-        PictureObjectsScreen looked = ids.isEmpty() ? null : objects.getIfAvailable();
-        Map<UUID, Summary> summaries = looked == null ? Map.of() : looked.summaries(actor.clientId(), ids);
-        List<Seen> seen = new ArrayList<>();
-        for (int i = 0; i < members.size(); i++) {
-            int row = i;
-            pictures.getOrDefault(members.get(i).id(), List.of()).forEach(picture -> Optional.ofNullable(summaries.get(picture.id()))
-                    .ifPresent(summary -> summary.objects().forEach(object -> seen.add(new Seen(row, picture.id(), object)))));
-        }
-        List<Cause> causes = ListingCauses.of(rows, shown.choices(), seen);
-        Page page = new Page(found, shown, rows, pictures, reasons(actor, rows, causes), behind(actor, found, causes, pictures), words);
+        Map<UUID, Summary> summaries = summaries(actor, pictures);
+        List<Cause> causes = ListingCauses.of(rows, shown.choices(), seen(members, pictures, summaries));
+        Subjects subjects = new Subjects(members, rows, pictures);
+        Page page = new Page(found, shown, rows, pictures, subjects, reasons(actor, subjects, causes), behind(actor, found, causes, pictures), words);
         List<ListingCausesView.Cause> cards = causes.stream().map(page::card).sorted(Comparator.comparing(ListingCausesView.Cause::done)).toList();
 
         int unchecked = members.size() - rows.size();
@@ -212,7 +207,7 @@ public class ListingCausesScreen {
             StoredAudit audit = read.audits().get(member.id());
             if (audit != null && !audit.picturesChanged() && audit.inputHash().equals(statusService.inputHash(client, member))) {
                 rows.add(new Row(i, member, audit, read.findings().getOrDefault(member.id(), List.of()), sameTemplate(member, shown)
-                        ? FamilyPageViews.bindingsFor(i, member, shown.choices(), Map.of(), shown.template()) : field -> null));
+                        ? FamilyPageViews.bindingsFor(i, member, shown.choices(), Map.of(), shown.template()) : field -> null, FindingFingerprints.of(member)));
             }
         }
         return rows;
@@ -227,20 +222,70 @@ public class ListingCausesScreen {
         return kept == null ? Map.of() : kept.ofListings(actor, members).stream().collect(Collectors.groupingBy(SetPicture::listingId));
     }
 
-    /** Whether the reason a person gives for leaving a cause has a place to be kept: a warning of a pack that takes verdicts (V65). */
-    private static boolean keepable(Cause cause) {
-        return cause.weight() == 2 && cause.found().stream().allMatch(place -> place.finding() != null && FeedbackTarget.WORKSPACE_PACKS.contains(place.finding().pack()));
+    private Map<UUID, Summary> summaries(Actor actor, Map<UUID, List<SetPicture>> pictures) {
+        List<UUID> ids = pictures.values().stream().flatMap(List::stream).map(SetPicture::id).toList();
+        PictureObjectsScreen looked = ids.isEmpty() ? null : objects.getIfAvailable();
+        return looked == null ? Map.of() : looked.summaries(actor.clientId(), ids);
     }
 
-    private record Told(UUID listingId, String pack, String rule, int position) {
+    private static List<Seen> seen(List<Listing> members, Map<UUID, List<SetPicture>> pictures, Map<UUID, Summary> summaries) {
+        List<Seen> seen = new ArrayList<>();
+        for (int i = 0; i < members.size(); i++) {
+            int row = i;
+            pictures.getOrDefault(members.get(i).id(), List.of()).forEach(picture -> Optional.ofNullable(summaries.get(picture.id()))
+                    .ifPresent(summary -> summary.objects().forEach(object -> seen.add(new Seen(row, picture.id(), object)))));
+        }
+        return seen;
     }
 
-    private Map<Told, List<Reason>> reasons(Actor actor, List<Row> rows, List<Cause> causes) {
+    /** What a reason for leaving a cause is about, place by place (ADR-127). */
+    private static final class Subjects {
+
+        private final List<Listing> members;
+        private final Map<Integer, Row> rows = new HashMap<>();
+        private final Map<UUID, String> pictures;
+        /** By the very place: a cause is asked for its subjects more than once. */
+        private final Map<Place, Optional<Subject>> known = new IdentityHashMap<>();
+
+        Subjects(List<Listing> members, List<Row> rows, Map<UUID, List<SetPicture>> pictures) {
+            this.members = members;
+            rows.forEach(row -> this.rows.put(row.index(), row));
+            this.pictures = pictures.values().stream().flatMap(List::stream).collect(Collectors.toMap(SetPicture::id, SetPicture::sha256, (one, other) -> one));
+        }
+
+        /**
+         * The subject of a place; empty for one a reason has no place for: a finding of another pack, one nobody can tell from another like it, and something drawn
+         * whose questions are not answered, because the answer can make it something to fix.
+         */
+        Optional<Subject> of(Place place) {
+            return known.computeIfAbsent(place, this::read);
+        }
+
+        private Optional<Subject> read(Place place) {
+            StoredFinding finding = place.finding();
+            if (finding == null) {
+                String sha256 = place.object().answered() ? pictures.get(place.picture()) : null;
+                return Optional.ofNullable(sha256).map(sha -> Subject.ofObject(members.get(place.row()).id(), place.picture(), sha, place.object().code()));
+            }
+            Row row = rows.get(place.row());
+            return !FeedbackTarget.WORKSPACE_PACKS.contains(finding.pack()) ? Optional.empty()
+                    : Optional.of(Subject.of(row.audit(), finding, row.fingerprints())).filter(subject -> subject.fingerprint() != null);
+        }
+
+        /** Whether a person may leave a cause as it is with a reason: a "Nên xem", never more than that, with a subject in every place. */
+        boolean keepable(Cause cause) {
+            return cause.weight() == 2 && cause.found().stream().allMatch(place -> of(place).isPresent());
+        }
+
+        List<Subject> of(Cause cause) {
+            return cause.found().stream().map(this::of).flatMap(Optional::stream).distinct().toList();
+        }
+    }
+
+    private Map<Subject, List<Reason>> reasons(Actor actor, Subjects subjects, List<Cause> causes) {
         WorkspaceFindingFeedback given = feedback.getIfAvailable();
-        Set<Integer> of = causes.stream().filter(ListingCausesScreen::keepable).flatMap(cause -> cause.rows().stream()).collect(Collectors.toSet());
-        return given == null || of.isEmpty() ? Map.of()
-                : given.reasons(actor.clientId(), rows.stream().filter(row -> of.contains(row.index())).map(row -> row.listing().id()).toList()).stream()
-                .collect(Collectors.groupingBy(reason -> new Told(reason.listingId(), reason.pack(), reason.rule(), reason.position())));
+        return given == null ? Map.of()
+                : given.reasons(actor.clientId(), causes.stream().filter(subjects::keepable).flatMap(cause -> subjects.of(cause).stream()).toList());
     }
 
     /** The designs behind the pictures of the set, asked for only when something stands on a product. */
@@ -260,19 +305,21 @@ public class ListingCausesScreen {
         private final List<Listing> members;
         private final Map<Integer, Row> rows = new HashMap<>();
         private final Map<UUID, List<SetPicture>> pictures;
-        private final Map<Told, List<Reason>> reasons;
+        private final Subjects subjects;
+        private final Map<Subject, List<Reason>> reasons;
         private final Map<String, Behind> behind;
         private final WorkspaceAuditViews words;
         private final Map<UUID, String> names;
         private final Set<Integer> editable = new LinkedHashSet<>();
 
-        Page(Found found, Shown shown, List<Row> rows, Map<UUID, List<SetPicture>> pictures, Map<Told, List<Reason>> reasons, Map<String, Behind> behind,
-             WorkspaceAuditViews words) {
+        Page(Found found, Shown shown, List<Row> rows, Map<UUID, List<SetPicture>> pictures, Subjects subjects, Map<Subject, List<Reason>> reasons,
+             Map<String, Behind> behind, WorkspaceAuditViews words) {
             this.found = found;
             this.shown = shown;
             this.members = found.family().members();
             rows.forEach(row -> this.rows.put(row.index(), row));
             this.pictures = pictures;
+            this.subjects = subjects;
             this.reasons = reasons;
             this.behind = behind;
             this.words = words;
@@ -290,7 +337,7 @@ public class ListingCausesScreen {
             List<CauseReason> why = why(cause);
             boolean fix = cause.weight() >= 3;
             List<List<Reason>> given = cause.found().stream().map(this::given).toList();
-            boolean kept = keepable(cause) && given.stream().noneMatch(List::isEmpty);
+            boolean kept = subjects.keepable(cause) && given.stream().noneMatch(List::isEmpty);
             boolean answered = cause.kind() == Kind.OBJECT && places.stream().allMatch(place -> place.object().answered());
             Behind design = places.stream().anyMatch(Place::print) ? design(places) : null;
             String state = kept ? messages.get("app.causes.state.kept") : design != null && design.stand() == Stand.ASKED
@@ -376,9 +423,7 @@ public class ListingCausesScreen {
         // -------------------------------------------------------------- reasons for what stays
 
         private List<Reason> given(Place place) {
-            StoredFinding finding = place.finding();
-            return finding == null ? List.of()
-                    : reasons.getOrDefault(new Told(members.get(place.row()).id(), finding.pack(), finding.ruleId(), finding.position()), List.of());
+            return subjects.of(place).map(reasons::get).orElse(List.of());
         }
 
         /** Each reason once, however many places it was given for. */
@@ -413,7 +458,7 @@ public class ListingCausesScreen {
         private List<CauseAction> actions(Cause cause, List<Place> places, Behind design, boolean kept, boolean answered) {
             List<CauseAction> actions = new ArrayList<>();
             List<Place> cells = places.stream().filter(place -> place.cell() && editable.contains(place.row())).toList();
-            if (keepable(cause) && feedback.getIfAvailable() != null && cause.rows().stream().anyMatch(editable::contains)) {
+            if (subjects.keepable(cause) && feedback.getIfAvailable() != null && cause.rows().stream().anyMatch(editable::contains)) {
                 actions.add(new CauseAction("KEEP", messages.get(kept ? "app.causes.do.keep.again" : "app.causes.do.keep"), messages.get("app.causes.keep.hint"), null,
                         FindingFeedbackService.MAX_NOTE_CHARS, null));
             }
@@ -517,15 +562,18 @@ public class ListingCausesScreen {
             return Optional.of(new Answer("REJECTED", messages.get("app.causes.keep.note", FindingFeedbackService.MAX_NOTE_CHARS)));
         }
         Shown shown = views.shown(actor, found.family(), found.account());
+        List<Listing> members = found.family().members();
         List<Row> rows = rows(found, shown, store).stream().filter(row -> access.canEdit(actor, row.listing().accountId(), row.listing().ownerAccountId())).toList();
-        Cause cause = ListingCauses.of(rows, shown.choices(), List.of()).stream().filter(one -> one.id().equals(given.cause())).findFirst()
-                .filter(ListingCausesScreen::keepable).orElse(null);
+        // what is drawn is read only for a cause of that kind
+        Map<UUID, List<SetPicture>> pictures = given.cause() == null || !given.cause().startsWith(ListingCauses.DRAWN) ? Map.of()
+                : pictures(actor, members.stream().filter(member -> access.canEdit(actor, member.accountId(), member.ownerAccountId())).toList());
+        Subjects subjects = new Subjects(members, rows, pictures);
+        Cause cause = ListingCauses.of(rows, shown.choices(), seen(members, pictures, summaries(actor, pictures))).stream()
+                .filter(one -> one.id().equals(given.cause())).findFirst().filter(subjects::keepable).orElse(null);
         if (cause == null) {
             return Optional.of(new Answer("CONFLICT", messages.get("app.causes.gone")));
         }
-        Map<Integer, Row> byIndex = rows.stream().collect(Collectors.toMap(Row::index, row -> row));
-        verdicts.recordAll(actor, found.account(), cause.found().stream().map(place -> new Judged(byIndex.get(place.row()).listing(), byIndex.get(place.row()).audit(),
-                place.finding())).toList(), verdict, note);
+        verdicts.recordAll(actor, found.account(), subjects.of(cause), verdict, note);
         return Optional.of(new Answer("DONE", messages.get("app.causes.keep.done")));
     }
 }

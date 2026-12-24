@@ -286,7 +286,7 @@ class AppListingCausesIntegrationTest extends VariationsBase {
     private static final String TOO_LONG = "r:listing-rules:title_length";
 
     @Test
-    void aWarningIsLeftWithAReasonThatCountsUntilTheTextChanges() throws Exception {
+    void aWarningIsLeftWithAReasonThatCountsUntilItsWordsChange() throws Exception {
         List<Listing> set = family(w, shop, "MUG-P", 3);
         edit(w, set.get(1), Map.of("item_name", LONG + " in red"));
         edit(w, set.get(2), Map.of("item_name", LONG + " in blue"));
@@ -327,11 +327,17 @@ class AppListingCausesIntegrationTest extends VariationsBase {
         assertThat(kept.findValuesAsText("text")).containsExactly("The name of the series", "Only a guideline");
         assertThat(kept.get(1).path("line").asText()).startsWith(w.lead().getEmail()).endsWith("the finding is wrong");
 
-        // the reason is one for the text it was given for
+        // the reason is one for the title it was given for: not for the other fields, and not for one version of the catalog (ADR-127)
         edit(w, set.get(1), Map.of("bullet_point2", "Easy to clean"));
+        serve("listing-causes-later", "quorra vale", "aardlo quem");
+        audit();
+        JsonNode still = cause(causes(w.seller(), set.get(0)), TOO_LONG);
+        assertThat(still.path("done").asBoolean()).as("another field, another catalog").isTrue();
+        assertThat(still.path("kept").get(0).path("line").asText()).as("by whom and when").isEqualTo(kept.get(0).path("line").asText());
+        edit(w, set.get(1), Map.of("item_name", LONG + " in green"));
         audit();
         JsonNode again = cause(causes(w.seller(), set.get(0)), TOO_LONG);
-        assertThat(again.path("done").asBoolean()).as("one of the two rows has another text now").isFalse();
+        assertThat(again.path("done").asBoolean()).as("one of the two rows has another title now").isFalse();
         assertThat(again.path("state").isNull()).isTrue();
         assertThat(again.path("kept").findValuesAsText("text")).containsExactly("The name of the series", "Only a guideline");
 
@@ -468,7 +474,7 @@ class AppListingCausesIntegrationTest extends VariationsBase {
         audit();
         JsonNode asked = cause(causes(w.seller(), set.get(0)), "o:smartphone");
         assertThat(asked.path("level").asText()).isEqualTo("WATCH");
-        assertThat(codes(asked)).containsExactly("PICTURE");
+        assertThat(codes(asked)).as("a question wants an answer, not a reason").containsExactly("PICTURE");
         assertThat(asked.path("actions").get(0).path("label").asText()).isEqualTo("Answer on the picture");
         assertThat(asked.path("places").get(0).path("label").asText()).isEqualTo("Red / S1 · Picture 1");
         assertThat(asked.path("places").get(0).path("picture").asText()).isEqualTo(asset);
@@ -481,10 +487,21 @@ class AppListingCausesIntegrationTest extends VariationsBase {
         assertThat(seen.path("level").asText()).isEqualTo("WATCH");
         assertThat(seen.path("done").asBoolean()).as("a person looked and answered").isTrue();
         assertThat(seen.path("state").asText()).isEqualTo("The questions on the picture are answered");
+        // and may say why it stays, which counts as long as the picture is there
+        assertThat(codes(seen)).contains("KEEP");
+        assertThat(keep(w.seller(), set.get(0), "o:smartphone", "CORRECT", "Our own drawing of a phone").path("outcome").asText()).isEqualTo("DONE");
+        edit(w, set.get(1), Map.of("bullet_point2", "Easy to clean"));
+        audit();
+        seen = cause(causes(w.lead(), set.get(0)), "o:smartphone");
+        assertThat(seen.path("state").asText()).isEqualTo("Left as it is, with a reason");
+        assertThat(seen.path("kept").findValuesAsText("text")).containsExactly("Our own drawing of a phone");
+        assertThat(seen.path("level").asText()).as("a reason repairs nothing").isEqualTo("WATCH");
         done(w.seller(), answers, Map.of("answers", phone("apple_logo")));
         JsonNode logo = cause(causes(w.seller(), set.get(0)), "o:smartphone");
         assertThat(logo.path("level").asText()).isEqualTo("FIX");
-        assertThat(logo.path("done").asBoolean()).isFalse();
+        assertThat(logo.path("done").asBoolean()).as("the reason was for something to look at").isFalse();
+        assertThat(codes(logo)).doesNotContain("KEEP");
+        assertThat(keep(w.seller(), set.get(0), "o:smartphone", "CORRECT", "x").path("outcome").asText()).isEqualTo("CONFLICT");
         assertThat(logo.path("actions").get(0).path("label").asText()).as("no designer stands behind this picture").isEqualTo("Open the picture");
         done(w.seller(), answers, Map.of("answers", phone("none")));
         assertThat(ids(causes(w.seller(), set.get(0)))).doesNotContain("o:smartphone");
@@ -505,6 +522,87 @@ class AppListingCausesIntegrationTest extends VariationsBase {
         assertThat(like.path("where").asText()).isEqualTo("1 place in 1 row");
         assertThat(like.path("reasons").get(0).path("message").asText()).isNotBlank();
         assertThat(codes(like)).doesNotContain("KEEP", "REPLACE").isNotEmpty();
+    }
+
+    /** A picture of the same drawing at another size: like one that was taken down, not the same. */
+    private static byte[] drawing(int seed, double scale) {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage((int) (300 * scale), (int) (360 * scale), java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = image.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, image.getWidth(), image.getHeight());
+        g.scale(scale, scale);
+        java.util.Random random = new java.util.Random(seed * 7919L);
+        for (int i = 0; i < 12; i++) {
+            g.setColor(new Color(random.nextInt(140), random.nextInt(140), random.nextInt(140)));
+            g.fillRect(20 + random.nextInt(180), 20 + random.nextInt(240), 20 + random.nextInt(80), 15 + random.nextInt(70));
+        }
+        g.dispose();
+        try (var out = new java.io.ByteArrayOutputStream()) {
+            javax.imageio.ImageIO.write(image, "png", out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private void send(ConsoleAccount who, Listing listing, byte[] picture) throws Exception {
+        assertThat(body(call(who, multipart(at(listing, "images")).file(new MockMultipartFile("file", "a.png", "image/png", picture)).param("kind", "DESIGN")))
+                .path("outcome").asText()).isEqualTo("DONE");
+    }
+
+    @Test
+    void aPictureLikeOneThatWasTakenDownStaysWithAReasonForThatVeryLikeness() throws Exception {
+        List<Listing> gone = family(w, shop, "OLD-P", 1);
+        List<Listing> set = family(w, shop, "MUG-P", 1);
+        send(w.lead(), gone.get(0), drawing(5, 1));
+        send(w.seller(), set.get(0), drawing(5, 0.5));
+        work();
+        done(w.lead(), at(gone.get(0), "takedowns"), Map.of("reason", "COPYRIGHT", "date", "2026-12-01"));
+        work();
+        audit();
+        JsonNode near = cause(causes(w.seller(), set.get(0)), "d:taken_down_near");
+        assertThat(near.path("level").asText()).isEqualTo("WATCH");
+        assertThat(codes(near)).contains("KEEP");
+        assertThat(keep(w.seller(), set.get(0), "d:taken_down_near", "FALSE_POSITIVE", "Another drawing, compared by hand").path("outcome").asText()).isEqualTo("DONE");
+        serve("listing-causes-near", "aardlo quem");
+        edit(w, set.get(0), Map.of("bullet_point2", "Easy to clean"));
+        audit();
+        near = cause(causes(w.seller(), set.get(0)), "d:taken_down_near");
+        assertThat(near.path("done").asBoolean()).isTrue();
+        assertThat(near.path("kept").findValuesAsText("text")).containsExactly("Another drawing, compared by hand");
+
+        // like a second design that was taken down, and not like the first any more: nobody wrote about that one
+        send(w.lead(), gone.get(1), drawing(5, 0.8));
+        work();
+        body(call(w.lead(), post(at(gone.get(0), "takedowns/" + body(call(w.lead(), get(at(gone.get(0), "images")))).path("takedowns").path("entries").get(0).path("id")
+                .asText() + "/undo"))));
+        done(w.lead(), at(gone.get(1), "takedowns"), Map.of("reason", "COPYRIGHT", "date", "2026-12-02"));
+        work();
+        audit();
+        near = cause(causes(w.seller(), set.get(0)), "d:taken_down_near");
+        assertThat(near.path("done").asBoolean()).isFalse();
+        assertThat(near.path("kept")).isEmpty();
+    }
+
+    @Test
+    void aCellTheTemplateAsksToLookAtStaysWithAReason() throws Exception {
+        String cell = "r:template-requirements:template_conditional_review:generic_keywords";
+        List<Listing> set = family(w, shop, "MUG-P", 2);
+        requirements.mark(actorOf(w.lead()), set.get(0).templateId(), "generic_keywords", TemplateRequirements.Level.CONDITIONAL, false, "synthetic");
+        profileService.setLevel(actorOf(w.lead()), w.alpha().id(), "template-requirements:AMAZON:template_conditional_review", "WARNING", "synthetic");
+        edit(w, set.get(1), Map.of("generic_keywords", ""));
+        audit();
+        JsonNode asked = cause(causes(w.seller(), set.get(0)), cell);
+        assertThat(asked.path("level").asText()).isEqualTo("WATCH");
+        assertThat(codes(asked)).contains("KEEP");
+        assertThat(keep(w.seller(), set.get(0), cell, "CORRECT", "This row sells without them").path("outcome").asText()).isEqualTo("DONE");
+        serve("listing-causes-cell", "aardlo quem");
+        edit(w, set.get(1), Map.of("item_name", "Plain red mug"));
+        audit();
+        JsonNode kept = cause(causes(w.lead(), set.get(0)), cell);
+        assertThat(kept.path("done").asBoolean()).isTrue();
+        assertThat(kept.path("kept").findValuesAsText("text")).containsExactly("This row sells without them");
     }
 
     // ------------------------------------------------------------------ the budget

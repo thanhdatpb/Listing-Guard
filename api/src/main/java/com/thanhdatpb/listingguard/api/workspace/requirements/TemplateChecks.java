@@ -117,6 +117,6 @@ public final class TemplateChecks {
         TemplateFinding facts = new TemplateFinding(rule, header, template.sourceFileName(), template.version(),
                 invalidRule ? row.valuesSheet() : row.definitionSheet(), invalidRule ? null : row.rawText(),
                 manual ? snapshot.people().getOrDefault(row.updatedBy(), "?") : null, manual ? row.reason() : null, listFrom);
-        return new NewFinding(TemplateFinding.PACK, rule, level, Source.RULE, field, null, null, null, null, null, null, null, facts.encode(), null, false);
+        return new NewFinding(TemplateFinding.PACK, rule, level, Source.RULE, field, null, null, null, null, null, null, null, facts.encode(), null, false).about(column.key());
     }
 }

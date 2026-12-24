@@ -163,8 +163,7 @@ public class TakedownScreen {
     public record Likeness(State state, String entry) {
 
         private static Likeness of(Compared compared) {
-            return new Likeness(compared.state(), !compared.alike() ? null
-                    : (compared.listingId() != null ? compared.listingId() : compared.designCheckId()) + " " + compared.takenDownOn());
+            return new Likeness(compared.state(), compared.entry());
         }
     }
 
