@@ -362,6 +362,77 @@ class DesignHandoffIntegrationTest extends VariationsBase {
                 .as("a seller reads the answers").isEqualTo(403);
     }
 
+    private String reasonFor(String id, String mark) throws Exception {
+        for (JsonNode task : design(designer, id).path("tasks")) {
+            if (task.path("title").asText().equalsIgnoreCase(mark)) {
+                return task.path("keep").path("reason").textValue();
+            }
+        }
+        throw new AssertionError("nothing to do about " + mark + " in " + design(designer, id).path("tasks"));
+    }
+
+    private void again(String id) throws Exception {
+        done(designer, at(id, "check"), Map.of());
+    }
+
+    /** ADR-127, as for the reasons of a listing: another catalog, ruleset or watchlist asks nobody again; other words, another mark or a higher level do. */
+    @Test
+    void aReasonOfADesignIsForItsWordsAndItsMarkAndNotForOneVersionOfTheCheck() throws Exception {
+        serve("design-reasons", "quorra vale", "zorvex lumen");
+        when(ocr.state()).thenReturn(SidecarState.NOT_READY);
+        String id = send(designer, "Street mug", "Quorra Valle", Color.ORANGE);
+        assertThat(design(designer, id).path("tasks").get(0).path("level").asText()).isEqualTo("WATCH");
+        String subject = design(designer, id).path("tasks").get(0).path("keep").path("subject").asText();
+        assertThat(subject).startsWith("words:quorra vale").as("the words of the design are never stored").doesNotContainIgnoringCase("valle");
+        done(designer, at(id, "reasons"), Map.of("subject", subject, "reason", "The street of the studio"));
+        assertThat(reasonFor(id, "quorra vale")).isEqualTo("The street of the studio");
+        String wrote = design(designer, id).path("tasks").get(0).path("keep").path("by").asText();
+        assertThat(wrote).startsWith(designer.getEmail());
+
+        serve("design-reasons-later", "aardlo quem", "quorra vale", "zorvex lumen");
+        again(id);
+        assertThat(reasonFor(id, "quorra vale")).as("a new catalog").isEqualTo("The street of the studio");
+        watch(w.team(), "Teld Brin");
+        again(id);
+        assertThat(reasonFor(id, "quorra vale")).as("a new entry of the watchlist").isEqualTo("The street of the studio");
+        assertThat(design(designer, id).path("tasks").get(0).path("keep").path("by").asText()).isEqualTo(wrote);
+
+        // more text around the words, and two findings that swap places; the picture has waited so long that a person may say what is on it
+        jdbc.update("UPDATE workspace_design_check SET checked_at = now() - interval '11 minutes' WHERE id = ?", UUID.fromString(id));
+        done(designer, at(id, "confirm"), Map.of("text", "Zorvex Lumenn\nof QUORRA VALLE"));
+        assertThat(reasonFor(id, "quorra vale")).isEqualTo("The street of the studio");
+        assertThat(reasonFor(id, "zorvex lumen")).as("another mark").isNull();
+        // other words near the same mark: asked again, with what was written before to begin with
+        done(designer, at(id, "confirm"), Map.of("text", "Quorra Valley"));
+        assertThat(reasonFor(id, "quorra vale")).isNull();
+        assertThat(design(designer, id).path("tasks").get(0).path("keep").path("earlier").asText()).isEqualTo("The street of the studio");
+
+        // the level rises: no reason counts, and it counts again when the level is what it was
+        done(designer, at(id, "confirm"), Map.of("text", "Quorra Valle"));
+        assertThat(reasonFor(id, "quorra vale")).isEqualTo("The street of the studio");
+        watch(w.team(), "Quorra Valle");
+        again(id);
+        assertThat(design(designer, id).path("level").asText()).isEqualTo("FIX");
+        assertThat(refused(designer, at(id, "give"), Map.of("sellerId", w.seller().getId()))).contains("to fix: 1");
+        watch(w.team(), "Teld Brin");
+        again(id);
+        assertThat(design(designer, id).path("level").asText()).isEqualTo("WATCH");
+        assertThat(reasonFor(id, "quorra vale")).isEqualTo("The street of the studio");
+
+        // a reason written before the words were part of its address counts for the mark, as it did
+        jdbc.update("UPDATE workspace_design_step SET subject = 'words:quorra vale' WHERE check_id = ? AND kind = 'REASON'", UUID.fromString(id));
+        assertThat(reasonFor(id, "quorra vale")).isEqualTo("The street of the studio");
+
+        // another design has none, in this project, in another one and at another client, who does not see this one either
+        String other = send(designer, "Street mug again", "Quorra Valle", Color.PINK);
+        assertThat(reasonFor(other, "quorra vale")).isNull();
+        String beta = made(call(w.owner(), picture(LIST, "Quorra Valle", Color.GRAY, Map.of("project", w.beta().id().toString(), "name", "Beta", "marketplace", "ETSY"))));
+        assertThat(design(w.owner(), beta).path("tasks").get(0).path("keep").path("reason").isNull()).isTrue();
+        World stranger = world();
+        assertThat(call(stranger.owner(), get(LIST + "/" + id)).getStatus()).isEqualTo(404);
+        assertThat(status(stranger.owner(), at(id, "reasons"), Map.of("subject", subject, "reason", "x"))).isEqualTo(404);
+    }
+
     /** A part of the check that did not run is no answer: without a catalog, or when the scan failed, the design needs a reason to go on (never "OK"). */
     @Test
     void aPartOfTheCheckThatDidNotRunWantsAReasonToo() throws Exception {

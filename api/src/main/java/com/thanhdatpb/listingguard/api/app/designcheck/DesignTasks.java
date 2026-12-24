@@ -14,7 +14,9 @@ import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.trademark.CatalogDates;
 import com.thanhdatpb.listingguard.api.workspace.assets.PictureBoxes;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes;
+import com.thanhdatpb.listingguard.api.workspace.audit.FindingFingerprints;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks.Check;
@@ -32,6 +34,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -65,8 +69,11 @@ class DesignTasks {
         this.dates = dates;
     }
 
-    /** One mark, with every finding that names it, the worst first; {@code key} is what the findings of one mark have in common. */
-    record Mark(String key, DesignChecks.Level level, List<Finding> findings) {
+    /**
+     * One mark, with every finding that names it, the worst first; {@code key} is what the findings of one mark have in common, and {@code said} the words they stand
+     * on, each once, empty when a check of before did not keep where that is.
+     */
+    record Mark(String key, DesignChecks.Level level, List<Finding> findings, List<String> said) {
 
         Finding worst() {
             return findings.get(0);
@@ -125,8 +132,15 @@ class DesignTasks {
             }
         }
         // the findings of a check are kept the worst first, so the first of each group is its worst and the groups are in that order too
-        return new Todo(by.entrySet().stream().map(mark -> new Mark(mark.getKey(), level(mark.getValue().get(0)), List.copyOf(mark.getValue()))).toList(), objects,
-                alike);
+        return new Todo(by.entrySet().stream().map(mark -> new Mark(mark.getKey(), level(mark.getValue().get(0)), List.copyOf(mark.getValue()),
+                mark.getValue().stream().map(f -> said(check, f)).filter(words -> !words.isEmpty()).distinct().sorted().toList())).toList(), objects, alike);
+    }
+
+    /** The words a finding stands on, in the text that was read or in the one that was typed; empty when that is not known. */
+    private static String said(Check check, Finding f) {
+        String text = ListingAuditor.IMAGE_OCR_FIELD.equals(f.field()) ? check.ocrText() : check.typedText();
+        return text == null || f.start() == null || f.end() == null || f.start() < 0 || f.end() > text.length() || f.start() >= f.end() ? ""
+                : FindingFingerprints.normalized(text.substring(f.start(), f.end()));
     }
 
     private static DesignChecks.Level level(Finding f) {
@@ -268,7 +282,7 @@ class DesignTasks {
             case OK -> messages.get("app.designcheck.do.self");
             case ANSWER -> {
                 int asked = standing.todo().asked();
-                int look = unexplained(standing, explained) - (int) parts(standing).stream().filter(part -> !explained.contains(part.subject())).count();
+                int look = unexplained(standing, explained) - (int) parts(standing).stream().filter(part -> !has(explained, part.subject())).count();
                 yield asked > 0 ? messages.get("app.designcheck.do.answer", Integer.toString(asked))
                         : look > 0 ? messages.get("app.designcheck.do.look", Integer.toString(look))
                         : messages.get(mayConfirm && standing.missing().contains(Missing.READ) ? "app.designcheck.do.confirm" : "app.designcheck.do.self");
@@ -300,7 +314,31 @@ class DesignTasks {
                 .map(part -> new Ask("part:" + part.name().toLowerCase(Locale.ROOT), missing(part))).toList();
     }
 
+    /** What tells the words of a mark apart at the end of its subject (ADR-127): a number made from them, never the words. */
+    private static final Pattern SAID = Pattern.compile("^(words:.+) ~[0-9a-f]{16}$", Pattern.DOTALL);
+
+    /**
+     * The subject of a mark: the mark and the words on the design, so that a reason is asked for again when either is another one, and not when only the version of the
+     * check is. Reasons written before the words were a part of it have {@link #plain} subjects, and so has a mark whose words are not known.
+     */
     static String subject(Mark mark) {
+        String plain = plain(mark);
+        String subject = mark.said().isEmpty() ? plain : plain + " ~" + AuditHasher.analysis(mark.said()).substring(0, 16);
+        return subject.length() <= DesignSteps.SUBJECT_MAX ? subject : plain;
+    }
+
+    /** A subject without what tells its words apart: that of the same mark, whatever the words. */
+    static String plain(String subject) {
+        Matcher said = SAID.matcher(subject);
+        return said.matches() ? said.group(1) : subject;
+    }
+
+    /** Whether there is a reason for this subject; one written before the words were a part of it counts for the mark, as it did. */
+    private static boolean has(Set<String> explained, String subject) {
+        return explained.contains(subject) || explained.contains(plain(subject));
+    }
+
+    private static String plain(Mark mark) {
         String subject = "words:" + mark.key();
         if (subject.length() <= DesignSteps.SUBJECT_MAX) {
             return subject;
@@ -343,7 +381,7 @@ class DesignTasks {
     }
 
     int unexplained(Standing standing, Set<String> explained) {
-        return (int) asks(standing).stream().filter(ask -> !explained.contains(ask.subject())).count();
+        return (int) asks(standing).stream().filter(ask -> !has(explained, ask.subject())).count();
     }
 
     // ------------------------------------------------------------------ the page
