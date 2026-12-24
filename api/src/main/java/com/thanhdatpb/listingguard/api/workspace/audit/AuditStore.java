@@ -670,6 +670,12 @@ public class AuditStore {
         return text.substring(0, text.offsetByCodePoints(0, Math.min(max, text.codePointCount(0, text.length()))));
     }
 
+    /** How long the check of the listing took in this run (ADR-132); "Chất lượng kiểm" reads it. */
+    public void timed(UUID clientId, UUID listingId, UUID runId, long millis) {
+        jdbc.update("UPDATE workspace_listing_audit SET check_millis = ? WHERE listing_id = ? AND client_id = ? AND run_id = ?",
+                (int) Math.min(millis, Integer.MAX_VALUE), listingId, clientId, runId);
+    }
+
     /** The person has seen the new risks of this listing: they stop being new, and the listing goes back to its error or warning state. */
     public boolean acknowledge(UUID clientId, UUID listingId) {
         return Boolean.TRUE.equals(transactions.execute(status -> {
