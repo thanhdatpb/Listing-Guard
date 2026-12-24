@@ -117,6 +117,7 @@ public final class TrademarkRulesetLoader {
         }
         TrademarkRuleset.RiskScorerConfig riskScorer = parseRiskScorer(root.optionalSection("risk_scorer"));
         PrintedText printed = parsePrintedText(root.optionalSection("printed_text"), normalizer);
+        OrdinaryWords ordinary = parseOrdinaryWords(root.optionalSection("ordinary_words"), noise, printed);
         Section rules = root.section("rules");
         List<String> order = ruleOrder(rules);
         TrademarkRuleset.CatalogRule exact = parseCatalogRule(rules.section(RuleIds.CATALOG_EXACT), CATALOG_PLACEHOLDERS);
@@ -132,7 +133,70 @@ public final class TrademarkRulesetLoader {
 
         return new TrademarkRuleset(packId, version, checkedAt, sha256(text), disclaimer, normalization, matching,
                 lexicon, order, exact, phrase, fuzzy, geo, colorContains, pureColor, productClasses, genericWords,
-                sourceLinks, caps, noise, riskScorer, printed, famousName);
+                sourceLinks, caps, noise, riskScorer, printed, famousName, ordinary);
+    }
+
+    /**
+     * ADR-130: optional, so a ruleset published before it keeps its behaviour. Every list is in the scanner's jar and is named with its
+     * SHA-256; the protected words of the ruleset and the famous marks are never ordinary.
+     */
+    private static OrdinaryWords parseOrdinaryWords(Section section, NoiseReduction noise, PrintedText printed) {
+        if (section == null) {
+            return OrdinaryWords.NONE;
+        }
+        if (!noise.declared()) {
+            throw new TrademarkRulesetException(section.path() + " needs the section noise_reduction: it is read only with it");
+        }
+        parseSource(section.section("source"));
+        Map<String, Set<String>> lists = new LinkedHashMap<>();
+        section.stringMap("lists").forEach((name, sha) -> lists.put(listName(section, name), OrdinaryWords.list(name, sha)));
+        if (lists.isEmpty()) {
+            throw new TrademarkRulesetException(section.path() + ".lists must name at least one list");
+        }
+        Set<String> words = new LinkedHashSet<>();
+        lists.values().forEach(words::addAll);
+        Set<String> grammar = new LinkedHashSet<>();
+        for (String name : section.strings("no_meaning_lists", false)) {
+            grammar.addAll(named(section, "no_meaning_lists", lists, name));
+        }
+        Set<String> english = named(section, "english_list", lists, section.text("english_list"));
+        Set<String> brands = new LinkedHashSet<>(noise.protectedWords());
+        brands.addAll(printed.protectedWords());
+        String brandList = section.text("brand_list");
+        brands.addAll(OrdinaryWords.list(listName(section, brandList), section.text("brand_list_sha256")));
+        int maxShort = section.integer("max_short_letters", 0, 4);
+        int minMeaning = section.integer("min_meaning_words", 1, 8);
+        int highFrom = section.integer("high_from_words", 2, 12);
+        List<String> prominent = section.strings("prominent_fields", true);
+        for (String field : prominent) {
+            if (!TrademarkRuleset.SCANNABLE_FIELDS.contains(field)) {
+                throw new TrademarkRulesetException(section.path() + ".prominent_fields has unknown field '" + field + "'");
+            }
+        }
+        int examples = section.integer("information_examples", 0, 100);
+        Section notes = section.section("notes");
+        Set<String> placeholders = Set.of("mark");
+        OrdinaryWords.Notes texts = new OrdinaryWords.Notes(template(notes, "word", placeholders),
+                template(notes, "word_alone", placeholders), template(notes, "brand_word", placeholders),
+                template(notes, "phrase", placeholders), template(notes, "phrase_information", placeholders));
+        notes.finish();
+        section.finish();
+        return new OrdinaryWords(words, grammar, brands, english, maxShort, minMeaning, highFrom, Set.copyOf(prominent), examples, texts);
+    }
+
+    private static String listName(Section section, String name) {
+        if (!name.matches("[a-z0-9][a-z0-9.-]{0,63}")) {
+            throw new TrademarkRulesetException(section.path() + " names a list '" + name + "' that is not [a-z0-9][a-z0-9.-]{0,63}");
+        }
+        return name;
+    }
+
+    private static Set<String> named(Section section, String key, Map<String, Set<String>> lists, String name) {
+        Set<String> words = lists.get(name);
+        if (words == null) {
+            throw new TrademarkRulesetException(section.path() + "." + key + " names '" + name + "', which is not in lists");
+        }
+        return words;
     }
 
     /** ADR-114: optional, so a ruleset published before it keeps its behaviour. The words are the scanner's own list, named with its SHA-256. */

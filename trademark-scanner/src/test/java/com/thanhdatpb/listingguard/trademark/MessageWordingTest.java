@@ -50,6 +50,10 @@ class MessageWordingTest {
             ruleset.famousName().groups().values().forEach(text -> texts.addAll(List.of(text.message(), text.suggestion())));
             Optional.ofNullable(ruleset.famousName().instead()).ifPresent(texts::add);
         }
+        if (ruleset.ordinaryWords().declared()) {
+            var notes = ruleset.ordinaryWords().notes();
+            texts.addAll(List.of(notes.word(), notes.wordAlone(), notes.brandWord(), notes.phrase(), notes.phraseInformation()));
+        }
         return texts;
     }
 
@@ -76,7 +80,8 @@ class MessageWordingTest {
     void everyConfiguredTextOfTheRulesetsIsFreeOfForbiddenWording() {
         for (TrademarkRuleset ruleset : List.of(TestRulesets.test(), TestRulesets.shipped(),
                 TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED),
-                TrademarkRulesetLoader.loadClasspath(PhraseListTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(NameCueTest.SHIPPED))) {
+                TrademarkRulesetLoader.loadClasspath(PhraseListTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(NameCueTest.SHIPPED),
+                TrademarkRulesetLoader.loadClasspath(OrdinaryWordsTest.SHIPPED))) {
             for (String text : allTexts(ruleset)) {
                 assertThat(forbiddenIn(text)).as(ruleset.version() + ": " + text).isEmpty();
             }

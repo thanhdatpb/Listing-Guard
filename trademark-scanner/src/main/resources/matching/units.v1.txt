@@ -1,0 +1,44 @@
+# Units of measure and size codes (ADR-130). One word a line, in the match form of the normalizer (lower case, apostrophes dropped). Lines that start with # are not words.
+# Source: written for Listing Guard from general knowledge of English; no outside data. Not checked against any marketplace or legal source.
+# Licence: part of Listing Guard, under the licence of this repository (see LICENSE).
+# The ruleset names this list with the SHA-256 of its words (sorted, one a line, each line ended by LF). A change is a new file (v2) and a
+# new ruleset version.
+cl
+cm
+ct
+doz
+dpi
+dz
+floz
+gsm
+hz
+kg
+kmh
+lb
+lbs
+liter
+liters
+litre
+litres
+mah
+mg
+milliliter
+milliliters
+millilitre
+millilitres
+ml
+mm
+mph
+ounce
+ounces
+oz
+pc
+pcs
+pk
+ppi
+qty
+xl
+xs
+xxl
+xxxl
+yd

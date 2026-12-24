@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.trademark.rules;
 import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import com.thanhdatpb.listingguard.trademark.config.NoiseReduction;
+import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
 import com.thanhdatpb.listingguard.trademark.config.PrintedText;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
@@ -11,6 +12,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.config.Templates;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +38,11 @@ import java.util.stream.Collectors;
  *
  * <p>Each reason is computed from the level the rule assigned, never from the other reason's result, so the order of the
  * checks changes nothing, and each adjustment states the original level. The finding takes the lowest level.
+ *
+ * <p>A ruleset with the section {@code ordinary_words} (ADR-130) decides a hit made only of ordinary words, and a one-word
+ * hit of a word that is also a brand, by itself: the reasons of common words above do not apply to such a hit. A mark on
+ * the watchlist and a mark that is the whole brand or shop name keep the rules above. {@code outside_product_classes} is
+ * still stated when such a hit ends as information.
  */
 final class RiskAdjustments {
 
@@ -46,8 +53,10 @@ final class RiskAdjustments {
     private RiskAdjustments() {
     }
 
-    static Outcome of(ScanContext context, CatalogMark mark, MatchType type, String fieldName, RiskLevel base) {
+    static Outcome of(ScanContext context, CatalogMark mark, MatchType type, CatalogHits.Gram gram, RiskLevel base) {
         TrademarkRuleset ruleset = context.ruleset();
+        String fieldName = gram.field().name();
+        Verdict verdict = ordinaryWords(context, mark, type, gram);
         List<RiskAdjustment> adjustments = new ArrayList<>();
         RiskLevel risk = base;
 
@@ -57,7 +66,8 @@ final class RiskAdjustments {
         boolean exempt = noise.declared() && noise.exempts(fieldName);
         boolean outside = productClasses != null && !mark.niceClasses().isEmpty()
                 && mark.niceClasses().stream().noneMatch(productClasses::contains);
-        if (outside && !exempt) {
+        // a hit of ordinary words that ends above "information" says nothing about classes: its level comes from the words
+        if (outside && !exempt && (verdict == null || verdict.level() == RiskLevel.LOW)) {
             TrademarkRuleset.ProductClasses settings = ruleset.productClasses();
             RiskLevel to = RiskLevel.values()[Math.max(0, base.ordinal() - settings.downgradeLevels())];
             if (to != base) {
@@ -72,6 +82,15 @@ final class RiskAdjustments {
                 adjustments.add(new RiskAdjustment(AdjustmentReason.OUTSIDE_PRODUCT_CLASSES, base, to, note));
                 risk = lowest(risk, to);
             }
+        }
+
+        if (verdict != null) {
+            if (verdict.level().ordinal() < base.ordinal()) {
+                adjustments.add(new RiskAdjustment(verdict.reason(), base, verdict.level(),
+                        Templates.fill(verdict.note(), Map.of("mark", mark.display()))));
+                risk = lowest(risk, verdict.level());
+            }
+            return new Outcome(risk, adjustments);
         }
 
         // ADR-082 §1.2, all of: an exact match of one word; a common word that is not protected; the listing's classes
@@ -122,6 +141,57 @@ final class RiskAdjustments {
             }
         }
         return new Outcome(risk, adjustments);
+    }
+
+    /** The level the words of a hit give it (ADR-130). */
+    private record Verdict(RiskLevel level, AdjustmentReason reason, String note) {
+    }
+
+    /**
+     * ADR-130. One ordinary word is information ("Nên xem" when it is the whole text printed on the product). One word that
+     * is also a brand is "Nên xem". A phrase of ordinary words reads as a brand only in the title, the tags, the brand, the
+     * shop name or a printed text, with at least two words that carry meaning and a shared product class: then it is "Nên xem",
+     * and from four words "Cần sửa ngay"; anywhere else it is information. A fuzzy hit on a mark of ordinary words is
+     * information. Null when the words do not decide: a word that is not ordinary, a watched mark, a mark that is the whole
+     * brand or shop name, or a ruleset without the section.
+     */
+    private static Verdict ordinaryWords(ScanContext context, CatalogMark mark, MatchType type, CatalogHits.Gram gram) {
+        TrademarkRuleset ruleset = context.ruleset();
+        OrdinaryWords ordinary = ruleset.ordinaryWords();
+        boolean wholeText = gram.from() == 0 && gram.to() == gram.field().tokens().size() - 1;
+        if (!ordinary.declared() || context.watched(mark.normalized()) || wholeText && ruleset.noise().exempts(gram.field().name())) {
+            return null;
+        }
+        OrdinaryWords.Notes notes = ordinary.notes();
+        String[] words = mark.normalized().split(" ");
+        boolean fuzzy = type == MatchType.FUZZY;
+        if (words.length == 1) {
+            if (!fuzzy && ordinary.isBrandWord(words[0])) {
+                return new Verdict(RiskLevel.MEDIUM, AdjustmentReason.BRAND_WORD, notes.brandWord());
+            }
+            if (!ordinary.isOrdinary(words[0])) {
+                return null;
+            }
+            return !fuzzy && wholeText && context.printed()
+                    ? new Verdict(RiskLevel.MEDIUM, AdjustmentReason.ORDINARY_WORD, notes.wordAlone())
+                    : new Verdict(RiskLevel.LOW, AdjustmentReason.ORDINARY_WORD, notes.word());
+        }
+        if (!Arrays.stream(words).allMatch(ordinary::isOrdinary)) {
+            return null;
+        }
+        boolean readsAsBrand = !fuzzy && (context.printed() || ordinary.prominent(gram.field().name()))
+                && Arrays.stream(words).filter(ordinary::carriesMeaning).count() >= ordinary.minMeaningWords()
+                && sharesClass(context.productClasses(), mark);
+        if (!readsAsBrand) {
+            return new Verdict(RiskLevel.LOW, AdjustmentReason.ORDINARY_PHRASE, notes.phraseInformation());
+        }
+        return new Verdict(words.length >= ordinary.highFromWords() ? RiskLevel.HIGH : RiskLevel.MEDIUM,
+                AdjustmentReason.ORDINARY_PHRASE, notes.phrase());
+    }
+
+    /** Unknown classes of the listing or of the mark count as shared: nothing is lowered for what nobody knows. */
+    private static boolean sharesClass(Set<Integer> productClasses, CatalogMark mark) {
+        return productClasses == null || mark.niceClasses().isEmpty() || mark.niceClasses().stream().anyMatch(productClasses::contains);
     }
 
     /** @param listing null when the classes are those of a request's product type */
