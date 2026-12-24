@@ -15,6 +15,7 @@ The text read on the picture and the text the designer types go through the same
 | The background audit (`LISTING_GUARD_WORKSPACE_AUDIT_ENABLED`) | on: the check uses its trademark path |
 | The asset store (`listing-guard.workspace.assets.enabled` and its directory) | on: the pictures are kept there |
 | The AI sidecar for reading text (`listing-guard.ai.sidecar.base-url`, ADR-081/104) | optional; without it no picture is read and every check stays "Nên xem" |
+| `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT` (`listing-guard.workspace.design-check.confirm-read-text`) | `false`; `true` on a server that only reads text, where a person confirms what was read ([ADR-133](adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)) |
 
 The application refuses to start when the flag is on and the asset store, the workspace, the projects or the background audit are missing. Off, the
 menu has no entry and every path under `/app/design-check` and `/app-api/design-checks` answers 404.
@@ -27,6 +28,7 @@ On a server with Docker Compose ([the server guide](deploy-vps.md#9-catalog-trad
 | Command of `scripts/vps/trademark-setup.sh` | What it turns on | RAM |
 | --- | --- | --- |
 | `designs on` | The design check and the picture store. Nothing reads the pictures: the designer types the text and confirms it ([ADR-128](adr/ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md)) | No rule |
+| `pictures text` | The same, and the sidecar that only reads the text: a person confirms what was read, and objects and logos are not checked ([ADR-133](adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)) | 8 GB |
 | `pictures on` | The same, and the sidecar that reads the text and looks for objects ([ADR-116](adr/ADR-116-server-setup-of-the-trademark-check.md)) | 12 GB |
 
 `pictures off` turns the reading off and leaves the design check on; `designs off` turns the design check off.
@@ -65,6 +67,9 @@ who is only a designer has no project picker and no search; `/app` opens the des
    đọc chữ trên ảnh" when nothing reads pictures, and "Chưa đọc hết chữ trên ảnh" after a reading that failed or was cut. "Đọc lại" asks the reading job to
    try again. After ten minutes without an answer a design is not "Đang kiểm" any more: it stands under "Cần trả lời" with "Xác nhận chữ trên ảnh", and a reading that
    comes later still counts. Where nothing reads pictures it stands there from the start. A check without a served trademark catalog is never "Ổn" either.
+   Where only the text is read ([ADR-133](adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md): the sidecar loads no object search, or the setting above is
+   `true`), a picture read in full is not "Ổn" until a person confirms the text: the designer looks at the picture, types what the machine missed or read wrong and
+   confirms. The page says that drawings and logos on the picture were not checked.
    A picture that was read before the frames existed has none on its text; the page says so, and "Đọc lại" adds them.
 4. The text is always checked: what was typed, and what the AI sidecar read on the picture. The rest of the picture is checked only with the flags
    below, each off by default, and every page says what is not checked:
@@ -96,7 +101,8 @@ who is only a designer has no project picker and no search; `/app` opens the des
    offered. All of it is asked again when the design is given. A reason for a likeness with a design that was taken down counts for that one design only. A reason for a word counts for that word and
    that mark: a new catalog or a new watchlist entry does not ask for it again, another word or a higher level does ([ADR-127](adr/ADR-127-a-reason-belongs-to-what-it-is-about.md)).
 3. **When no machine reads the picture** (reading is off, failed, was cut, or the picture has waited for more than ten minutes) the designer types all the text of the
-   picture and confirms it. The text is checked, the design stays "Nên xem", and everybody sees "Người xác nhận, máy chưa đọc" with the name and the time.
+   picture and confirms it. The text is checked, the design stays "Nên xem", and everybody sees "Người xác nhận, máy chưa đọc" with the name and the time. Where only
+   the text is read, the designer confirms what the machine read too, and everybody sees "Máy đọc, người đã xác nhận".
 4. **The seller** finds the design in the menu under "Thiết kế được giao" and in the row "Thiết kế mới được giao" on "Listing", with the picture and the result. "Tạo listing"
    makes a listing with the design attached; "Gắn vào listing có sẵn" finds one by its SKU.
 5. **"Gửi trả"** gives it back with a note: it stands under "Cần sửa" of the designer, who sends a new version. **"Lấy lại"** takes it back while no listing of the project

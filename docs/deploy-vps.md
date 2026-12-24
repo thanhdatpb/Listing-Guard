@@ -366,12 +366,16 @@ bash $T noise on                                   # giảm nhiễu, tên nổi 
 bash $T designs on                                 # kiểm thiết kế và kho ảnh; không cần sidecar, không cần 12 GB RAM
 bash $T preview on                                 # tab "Xem trước" của listing và kho ảnh; cũng không cần sidecar
 bash $T takedowns on                               # thiết kế đã bị gỡ (cần designs on hoặc preview on trước, không cần sidecar)
+bash $T pictures text                              # từ 8 GB RAM: AI sidecar chỉ đọc chữ trên ảnh, người gửi xác nhận chữ máy đọc; kèm mọi phần của designs on
 bash $T pictures on                                # CHỈ khi máy có từ 12 GB RAM: AI sidecar đọc chữ và tìm vật thể trong ảnh, kèm mọi phần của designs on
 bash $T logos on                                   # so ảnh với thư viện logo (cần pictures on trước)
 bash $T check                                      # kiểm mọi phần đang bật; có lỗi thì trả mã 1
 ```
 
-**Máy dưới 12 GB RAM** thì dừng ở `takedowns on`. Kiểm thiết kế chạy được, nhưng máy không đọc ảnh, nên người gửi thiết kế phải:
+**Máy từ 8 đến dưới 12 GB RAM** không chạy được `pictures on`, nhưng chạy được `pictures text`: sidecar chỉ đọc chữ (trần 2 GB). Máy đọc chữ trên ảnh, người gửi thiết kế xem ảnh, gõ thêm chữ máy bỏ
+sót hoặc đọc sai rồi xác nhận; vật thể, nhân vật và logo không được kiểm ([ADR-133](adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)). Máy 8 GB nên đặt `POSTGRES_MEM_LIMIT=3g` như bảng ở mục 1.
+
+**Máy dưới 8 GB RAM** thì dừng ở `takedowns on`. Kiểm thiết kế chạy được, nhưng máy không đọc ảnh, nên người gửi thiết kế phải:
 
 1. gõ hết chữ trên ảnh rồi bấm xác nhận "Đây là tất cả chữ trên ảnh";
 2. tự nhìn ảnh tìm logo, nhân vật và sản phẩm của người khác.
@@ -381,6 +385,8 @@ bash $T check                                      # kiểm mọi phần đang b
 **Tắt từng phần.** `pictures off` chỉ tắt những gì cần sidecar: chữ và vật thể đọc từ ảnh, thư viện logo và chính sidecar; muốn có lại logo thì chạy `logos on` sau khi bật lại
 `pictures`. `designs off`, `preview off` và `takedowns off` tắt đúng phần đó. Các phần dùng chung một kho ảnh: tắt một phần thì kho vẫn bật khi phần khác còn dùng, và script nói phần nào.
 Ảnh và kết quả đã có luôn được giữ, bật lại là thấy. `designs on` và `preview on` cần menu của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó, không đổi gì.
+
+**Quay về bản cũ.** Trước khi quay về một bản chưa có `pictures text` (`lg-update.sh rollback`), chạy `pictures off`: bản cũ nạp mọi mô hình của sidecar, dưới trần 2 GB thì hết RAM.
 
 Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. Khối **Chất lượng kiểm** ở đó nói tỉ lệ listing ở mỗi
 mức, thời gian kiểm một listing, tỉ lệ "Báo nhầm" và nguyên nhân giữ lại nhiều listing nhất; `bash $T check` in cùng các tổng đó cho từng công ty, hơn một nửa "Cần sửa ngay" là dòng `WARN`

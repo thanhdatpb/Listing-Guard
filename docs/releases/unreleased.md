@@ -26,6 +26,12 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
 - No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
+## Reading the text of designs on an 8 GB server (ADR-133)
+
+- `scripts/vps/trademark-setup.sh pictures text` runs the AI sidecar for reading text only, from 8 GB of RAM; `pictures on` still needs 12 GB. New setting of the sidecar: `AI_SIDECAR_ENGINES` (default all).
+- Where only the text is read, a designer confirms what the machine read before a design can be "Ổn" or given to a seller; the page says that drawings and logos were not checked.
+- No migration, no change to `/api/v1`. [ADR-133](../adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)
+
 ## The server shows how well the check does (ADR-132)
 
 - "Quản trị · Tổng quan" has a block "Chất lượng kiểm": the share of listings at each level (a warning when more than half are "Cần sửa ngay"), how long one check took in the last background run, how often people answered "Báo nhầm" and what holds back the most listings.
