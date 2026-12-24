@@ -84,7 +84,8 @@ who is only a designer has no project picker and no search; `/app` opens the des
    newest version; the older ones stay readable from the page.
 2. **"Giao cho seller" opens when nothing is left to do.** Until then the page says what is left. "Cần sửa ngay" needs a new version, a question needs its answer, and
    everything that stays "Nên xem" needs a written reason (at most 500 characters), also a part of the check that did not run. The words of the version before are
-   offered. All of it is asked again when the design is given. A reason for a likeness with a design that was taken down counts for that one design only.
+   offered. All of it is asked again when the design is given. A reason for a likeness with a design that was taken down counts for that one design only. A reason for a word counts for that word and
+   that mark: a new catalog or a new watchlist entry does not ask for it again, another word or a higher level does ([ADR-127](adr/ADR-127-a-reason-belongs-to-what-it-is-about.md)).
 3. **When no machine reads the picture** (reading is off, failed, was cut, or the picture has waited for more than ten minutes) the designer types all the text of the
    picture and confirms it. The text is checked, the design stays "Nên xem", and everybody sees "Người xác nhận, máy chưa đọc" with the name and the time.
 4. **The seller** finds the design in the menu under "Thiết kế được giao" and in the row "Thiết kế mới được giao" on "Listing", with the picture and the result. "Tạo listing"

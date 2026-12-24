@@ -384,6 +384,10 @@ public class ListingAuditor {
                 fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
                 env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version(), pictures.readingsHash(), false);
         List<NewFinding> kept = findings.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+        if (prior.isPresent() && prior.get().inputHash().equals(inputHash)) {
+            // the last moment at which the check an old verdict was given on is there to say what the verdict is about (ADR-127)
+            store.fingerprintVerdicts(env.clientId, listing.id());
+        }
         String verificationKey = rulesComplete && primaryVerified && requiredInputsComplete && trademarkReason == TrademarkReason.RAN
                 ? verification.key(env.verification.context(), listing, env.template, custom) : null;
         boolean saved = store.save(audit, kept, verificationKey);
@@ -713,7 +717,7 @@ public class ListingAuditor {
     }
 
     private static String signature(List<TakenDownDesigns.Compared> alike) {
-        return String.join(",", alike.stream().map(one -> one.pictureId() + " " + one.state() + " " + one.takenDownOn()).toList());
+        return String.join(",", alike.stream().map(one -> one.pictureId() + " " + one.state() + " " + one.entry()).toList());
     }
 
     /** The same picture is to be fixed first, and blocks "ready to export" like any finding of that level; one that looks like it is only shown. */
@@ -722,7 +726,7 @@ public class ListingAuditor {
             boolean same = one.state() == TakenDownDesigns.State.SAME;
             found.add(new NewFinding(TAKEDOWN_PACK, same ? TAKEN_DOWN_SAME : TAKEN_DOWN_NEAR, same ? Level.ERROR : Level.WARNING, Source.RULE, PICTURE_FIELD, null,
                     null, null, null, null, null, null, (same ? "Giống thiết kế đã bị gỡ ngày " : "Gần giống thiết kế đã bị gỡ ngày ")
-                    + TAKEN_DOWN_DAY.format(one.takenDownOn()), null, false, one.pictureId()));
+                    + TAKEN_DOWN_DAY.format(one.takenDownOn()), null, false, one.pictureId(), one.entry()));
         }
     }
 

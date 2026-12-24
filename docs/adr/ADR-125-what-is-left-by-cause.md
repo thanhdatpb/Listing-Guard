@@ -56,7 +56,8 @@ The panel folds to its title. It is open at first where there is room for it (1,
   before and after of every cell; the person puts it into the grid as typed text, and saves, tests or drops it like any other text. When the results changed meanwhile it answers
   that the cause is not there any more and changes nothing.
 - **A reason** goes through the verdicts that exist (ADR-034, V65): one for each finding of the cause in the rows the person may change (`POST …/causes/keep`). It lowers no
-  level and does not open the gate. The card moves to "Đã xử lý" with the reason, the name and the time. After the text is changed the reason is asked for again.
+  level and does not open the gate. The card moves to "Đã xử lý" with the reason, the name and the time. It is asked for again when the words, the mark or the level it was given for
+  change, not after every edit ([ADR-127](ADR-127-a-reason-belongs-to-what-it-is-about.md)).
 - **A mark on the design** goes back to the designer with the note, through the step "Gửi trả" of ADR-124. The card then says that and when the designer was asked, or leads to the
   newer version.
 
@@ -101,9 +102,9 @@ JavaScript, gzip: shell with "Listing" 118.1 KB of 120 KB, the page of a listing
 ## Open questions
 
 1. **Only three packs take a reason** (V65: listing rules, trademark, copied listing). A "Nên xem" of the template, of a design like one that was taken down or of a drawn object cannot be put away
-   with a reason, so its card stays. Recommendation: widen the check of V65 with the next migration.
+   with a reason, so its card stays. Recommendation: widen the check of V65 with the next migration. **Done in [ADR-127](ADR-127-a-reason-belongs-to-what-it-is-about.md).**
 2. **A reason belongs to one version of the text.** After every change it is asked for again; the browser offers the words of last time until the page is loaded again.
-   Recommendation: keep it for the text, and keep the mark with the verdict later, so that the same mark is not asked twice.
+   Recommendation: keep it for the text, and keep the mark with the verdict later, so that the same mark is not asked twice. **Changed by ADR-127:** a reason belongs to the words it is about.
 3. **A reason counts once for each finding** in the statistics of false alarms. Recommendation: accept it, the numbers are read by rule.
 4. **The bulk fix covers the cause in the whole project**, also when the list was narrowed. The row says so. Recommendation: keep it until somebody asks for less.
 5. **A listing that was not checked is not in the list by cause**, and the list says that. Recommendation: keep it, "Chưa kiểm" is a filter of the list by listing.

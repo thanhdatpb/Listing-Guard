@@ -265,6 +265,11 @@ class WorkspaceRulesTest {
         assertThat(handoff).doesNotContain("DROP ").containsOnlyOnce("ALTER TABLE").contains("ALTER TABLE workspace_design_check")
                 .contains("FOREIGN KEY (listing_id, client_id) REFERENCES workspace_listing (id, client_id)")
                 .doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
+        // V116 (ADR-127) adds the hash of what a verdict is about and what a finding of a template or a likeness is about; its one DROP replaces the list of the packs of the
+        // verdicts with one that holds the old ones and three more
+        String reasons = Files.readString(Path.of("src/main/resources/db/migration/V116__verdict_fingerprint.sql"), StandardCharsets.UTF_8);
+        assertThat(reasons).containsOnlyOnce("DROP ").contains("DROP CONSTRAINT ck_workspace_finding_verdict_pack").doesNotContain("CREATE TABLE")
+                .doesNotContainIgnoringCase("TRUNCATE").doesNotContainIgnoringCase("DELETE FROM");
         String all = before + "\n" + alerts + "\n" + pictures + "\n" + ads + "\n" + feed + "\n" + levels + "\n" + screen + "\n"
                 + hints + "\n" + tracking + "\n" + products + "\n" + design + "\n" + catalog + "\n" + designs + "\n" + objects + "\n" + requests + "\n" + logos
                 + "\n" + handoff;

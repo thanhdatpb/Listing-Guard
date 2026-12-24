@@ -107,3 +107,4 @@ V112__logo_gallery.sql
 V113__workspace_takedown.sql
 V114__workspace_picture_boxes.sql
 V115__workspace_design_handoff.sql
+V116__verdict_fingerprint.sql

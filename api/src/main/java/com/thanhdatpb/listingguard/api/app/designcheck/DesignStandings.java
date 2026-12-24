@@ -62,6 +62,17 @@ class DesignStandings {
         Set<String> explained() {
             return reasons.keySet();
         }
+
+        /** The reason for a subject, also one written before the words of a mark were a part of it (ADR-127); null for none. */
+        Step reason(String subject) {
+            return later(reasons.get(subject), reasons.get(DesignTasks.plain(subject)));
+        }
+
+        /** The last reason for the same thing, for a mark whatever its words were: something to begin with, never an answer. */
+        Step alike(String subject) {
+            return reasons.values().stream().filter(step -> DesignTasks.plain(step.subject()).equals(DesignTasks.plain(subject)))
+                    .reduce(null, DesignStandings::later);
+        }
     }
 
     private final DesignTasks tasks;
@@ -81,8 +92,8 @@ class DesignStandings {
         this.clock = clock;
     }
 
-    private static Step later(Step one, Step other) {
-        return one == null || other.id() > one.id() ? other : one;
+    static Step later(Step one, Step other) {
+        return one == null || other != null && other.id() > one.id() ? other : one;
     }
 
     /** Whether this server reads the text on pictures at all. */

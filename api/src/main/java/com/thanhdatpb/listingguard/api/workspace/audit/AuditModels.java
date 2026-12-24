@@ -38,10 +38,21 @@ public final class AuditModels {
         }
     }
 
-    /** One finding of a listing's latest audit. */
+    /**
+     * One finding of a listing's latest audit. {@code about} says what it is about when neither its field nor a mark does (V116): the key of the column of a
+     * template, or the design that was taken down; never a text of the listing, null for every other finding.
+     */
     public record StoredFinding(long id, int position, String pack, String ruleId, Level level, Source source, String field, Integer spanStart,
                                 Integer spanEnd, String mark, String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl,
-                                String message, String suggestion, boolean isNew, UUID assetId) {
+                                String message, String suggestion, boolean isNew, UUID assetId, String about) {
+
+        /** A finding whose field, mark or picture says all there is to say of what it is about. */
+        public StoredFinding(long id, int position, String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd,
+                             String mark, String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl, String message, String suggestion,
+                             boolean isNew, UUID assetId) {
+            this(id, position, pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl, message,
+                    suggestion, isNew, assetId, null);
+        }
 
         /** A finding of the listing's own content: of no picture. */
         public StoredFinding(long id, int position, String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd,
@@ -62,10 +73,18 @@ public final class AuditModels {
         }
     }
 
-    /** A finding as an audit makes it, before it is stored. */
+    /** A finding as an audit makes it, before it is stored; {@code about} as in {@link StoredFinding}. */
     public record NewFinding(String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd,
                              String mark, String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl, String message,
-                             String suggestion, boolean isNew, UUID assetId) {
+                             String suggestion, boolean isNew, UUID assetId, String about) {
+
+        /** A finding whose field, mark or picture says all there is to say of what it is about. */
+        public NewFinding(String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd, String mark,
+                          String serial, String catalogVersion, UUID watchlistEntry, String tsdrUrl, String message, String suggestion, boolean isNew,
+                          UUID assetId) {
+            this(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl, message, suggestion, isNew,
+                    assetId, null);
+        }
 
         /** A finding of the listing's own content: of no picture. */
         public NewFinding(String pack, String ruleId, Level level, Source source, String field, Integer spanStart, Integer spanEnd, String mark,
@@ -76,12 +95,17 @@ public final class AuditModels {
 
         public NewFinding ofPicture(UUID picture) {
             return new NewFinding(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl,
-                    message, suggestion, isNew, picture);
+                    message, suggestion, isNew, picture, about);
+        }
+
+        public NewFinding about(String what) {
+            return new NewFinding(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry, tsdrUrl,
+                    message, suggestion, isNew, assetId, what);
         }
 
         public NewFinding withNew(boolean flag) {
             return new NewFinding(pack, ruleId, level, source, field, spanStart, spanEnd, mark, serial, catalogVersion, watchlistEntry,
-                    tsdrUrl, message, suggestion, flag, assetId);
+                    tsdrUrl, message, suggestion, flag, assetId, about);
         }
 
         public String identity() {

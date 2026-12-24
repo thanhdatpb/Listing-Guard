@@ -25,8 +25,9 @@ public record FeedbackTarget(String pack, UUID checkId, int position,
     public static final List<String> PACKS = List.of(Pack.LISTING_RULES.id(), Pack.TRADEMARK_RISK.id(),
             Pack.VARIATION_CHECKS.id());
 
-    /** The packs whose findings the listing workspace stores (V65 {@code ck_workspace_finding_verdict_pack}). */
-    public static final List<String> WORKSPACE_PACKS = List.of(Pack.LISTING_RULES.id(), Pack.TRADEMARK_RISK.id(), "clone-leftover");
+    /** The packs whose findings the listing workspace stores and a person may answer (V116 {@code ck_workspace_finding_verdict_pack}, which also takes what is drawn). */
+    public static final List<String> WORKSPACE_PACKS = List.of(Pack.LISTING_RULES.id(), Pack.TRADEMARK_RISK.id(), "clone-leftover", "template-requirements",
+            "taken-down-designs");
 
     private static final java.util.regex.Pattern HASH = java.util.regex.Pattern.compile("[0-9a-f]{64}");
 

@@ -7,7 +7,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
-import com.thanhdatpb.listingguard.api.workspace.audit.FieldTexts;
+import com.thanhdatpb.listingguard.api.workspace.audit.FindingFingerprints;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
 import com.thanhdatpb.listingguard.api.workspace.bulk.PhraseEdit;
 import com.thanhdatpb.listingguard.api.workspace.family.FamilyOps;
@@ -53,8 +53,12 @@ final class ListingCauses {
         OBJECT
     }
 
-    /** A row whose stored result is of what is stored now; {@code cells} says which cell of {@code columns} a field of a finding is in. */
-    record Row(int index, Listing listing, StoredAudit audit, List<StoredFinding> findings, Function<String, FindingsPanel.Binding> cells) {
+    /**
+     * A row whose stored result is of what is stored now; {@code cells} says which cell of {@code columns} a field of a finding is in, and {@code fingerprints} what
+     * each of its findings is about (ADR-127).
+     */
+    record Row(int index, Listing listing, StoredAudit audit, List<StoredFinding> findings, Function<String, FindingsPanel.Binding> cells,
+               FindingFingerprints fingerprints) {
     }
 
     /** Something seen on a picture of a row. */
@@ -111,6 +115,8 @@ final class ListingCauses {
         }
     }
 
+    /** How the id of a cause about something drawn begins. */
+    static final String DRAWN = "o:";
     private static final Pattern CELL = Pattern.compile("c-\\d+-(\\d+)");
     /** Columns whose value is each row's own: no value of another row is put forward for them. */
     private static final Pattern OWN = Pattern.compile("sku|upc|ean|gtin|barcode|asin|productid|image|photo|picture|url");
@@ -135,7 +141,7 @@ final class ListingCauses {
         }
         for (Seen one : seen) {
             if (!DesignObjects.Level.OK.name().equals(one.object().level())) {
-                causes.computeIfAbsent("o:" + one.object().code(), id -> new Cause(id, Kind.OBJECT, new ArrayList<>())).found()
+                causes.computeIfAbsent(DRAWN + one.object().code(), id -> new Cause(id, Kind.OBJECT, new ArrayList<>())).found()
                         .add(new Place(one.row(), null, one.object(), one.picture(), null, false));
             }
         }
@@ -176,12 +182,7 @@ final class ListingCauses {
 
     /** The words a finding stands on, as the listing has them; empty for one without a position. */
     static Optional<String> words(Row row, StoredFinding finding) {
-        if (!finding.hasSpan() || finding.field() == null) {
-            return Optional.empty();
-        }
-        String text = ListingAuditor.DESIGN_TEXT_FIELD.equals(finding.field()) ? row.listing().designText() : FieldTexts.of(row.listing().fields()).get(finding.field());
-        return text == null || finding.spanStart() < 0 || finding.spanEnd() > text.length() || finding.spanStart() >= finding.spanEnd() ? Optional.empty()
-                : Optional.of(text.substring(finding.spanStart(), finding.spanEnd())).filter(words -> !words.isBlank());
+        return row.fingerprints().words(finding);
     }
 
     /**

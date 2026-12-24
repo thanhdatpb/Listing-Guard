@@ -104,6 +104,8 @@ chọn qua lần lưu (đọc/ghi `sessionStorage` bọc try/catch, theo id list
 - **Khoá**: `(client_id, listing_id, input_hash, pack_id, rule_id, finding_position, account_id)` duy nhất: **một người một phản hồi mỗi phát hiện, sửa được** (`INSERT … ON CONFLICT DO UPDATE`). `input_hash` là băm nội dung đã rà
   (`workspace_listing_audit.input_hash`): sửa chữ đổi băm nên phản hồi của chữ cũ không hiện cho chữ mới (đúng nghĩa: "phát hiện này trên nội dung này"). Sao chép lúc ghi: `marketplace`, `source`, `finding_level`, `analysis_version`
   (như V37). Giá trị verdict là của ADR-034 (`CORRECT`, `FALSE_POSITIVE`, `NOT_USEFUL`), ghi chú ≤ 280 ký tự, không log.
+- **Bổ sung bởi [ADR-127](ADR-127-a-reason-belongs-to-what-it-is-about.md)**: phản hồi được tìm lại theo **nội dung** (`fingerprint`, băm của listing, pack, rule, ô hoặc ảnh, nhãn và chữ), không theo
+  phiên bản rà hay vị trí. Khoá ở trên giữ nguyên, chỉ còn là khoá ghi. Thêm ba pack `template-requirements`, `taken-down-designs`, `design-objects`.
 - **`FeedbackTarget`** có thêm thành phần `audit` (băm nội dung, `null` cho mọi mục tiêu cũ; hàm tạo ba tham số giữ nguyên). Khác `null` thì `checkId` là **id listing** và `pack` là một trong `listing-rules`, `trademark-risk`,
   `clone-leftover`. `key()` của mục tiêu cũ không đổi. **`feedback.html` và `ConsoleFeedbackSupport` được dùng lại** (một form ẩn thêm `audit`, một phương thức `populateWorkspace`); không có widget thứ hai.
   `ConsoleFeedbackController` thấy `audit` thì giao cho `WorkspaceFindingFeedback` (đọc finding đã lưu của listing, **kiểm `input_hash` hiện hành**, `rule_id`, nguồn và mức lấy từ finding đã lưu chứ không từ form). Client hoặc project khác, listing hay

@@ -14,7 +14,7 @@ Khung **Còn n việc trước khi gửi duyệt** cạnh nội dung gom các v�
 
 - **Thay ở mọi chỗ** và **Điền cho các dòng thiếu** cho xem trước từng ô, rồi đưa vào lưới. Chưa có gì được lưu cho tới khi bạn bấm lưu.
 - **Đến chỗ cần sửa** mở đúng ô.
-- **Giữ lại và ghi lý do** dành cho mục **Nên xem** bạn quyết định giữ. Lý do lưu cùng tên bạn, cho đúng nội dung đang lưu; sửa nội dung thì ghi lại.
+- **Giữ lại và ghi lý do** dành cho mục **Nên xem** bạn quyết định giữ. Lý do lưu cùng tên bạn và ngày ghi. Chỉ phải ghi lại khi chữ hoặc ảnh ở chỗ đó đổi, hoặc khi mức báo tăng lên; sửa ô khác hay dữ liệu trademark mới thì không.
 - **Nhờ designer gửi bản mới** dành cho chữ hoặc hình nằm trên thiết kế.
 
 Khi xong, bấm **Gửi duyệt** ở khung **Duyệt listing này** trên cùng trang, hoặc ở dòng của listing trong danh sách. Danh sách **Listing** nói vì sao từng listing cần xử lý và việc tiếp theo; chọn **Theo nguyên nhân** để sửa một nguyên nhân cho nhiều listing cùng lúc. Máy có thể bỏ sót logo, nhân vật và câu chữ, nên hãy tự xem lại chữ và ảnh.

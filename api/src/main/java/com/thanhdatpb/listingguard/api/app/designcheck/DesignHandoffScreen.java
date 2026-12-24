@@ -173,8 +173,8 @@ public class DesignHandoffScreen {
         }
 
         private Keep keep(String subject, String label) {
-            Step reason = kept.reasons().get(subject);
-            Step earlier = reason != null ? null : before.reasons().get(subject);
+            Step reason = kept.reason(subject);
+            Step earlier = reason != null ? null : DesignStandings.later(before.alike(subject), kept.alike(subject));
             return new Keep(subject, label, reason == null ? null : reason.note(), reason == null ? null : by(reason), earlier == null ? null : earlier.note());
         }
 

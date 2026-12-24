@@ -57,6 +57,7 @@ public class AuditStore {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final VerdictFingerprints verdicts;
     private final RowMapper<Run> runMapper = (rs, n) -> {
         Array ids = rs.getArray("listing_ids");
         List<UUID> listingIds = null;
@@ -91,6 +92,7 @@ public class AuditStore {
 
     public AuditStore(JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock) {
         this.jdbc = jdbc;
+        this.verdicts = new VerdictFingerprints(jdbc);
         this.transactions = transactions;
         this.clock = clock;
     }
@@ -416,7 +418,7 @@ public class AuditStore {
         jdbc.query("SELECT a.*, " + PICTURES_CHANGED + ", f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
                 + "f.field AS f_field, f.span_start AS f_span_start, f.span_end AS f_span_end, f.mark AS f_mark, f.serial AS f_serial, "
                 + "f.catalog_version AS f_catalog_version, f.watchlist_entry AS f_watchlist_entry, f.tsdr_url AS f_tsdr_url, f.message AS f_message, "
-                + "f.suggestion AS f_suggestion, f.is_new AS f_is_new, f.asset_id AS f_asset_id FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
+                + "f.suggestion AS f_suggestion, f.is_new AS f_is_new, f.asset_id AS f_asset_id, f.about AS f_about FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
                 + "ON f.listing_id = a.listing_id AND f.client_id = a.client_id WHERE a.listing_id = ? AND a.client_id = ? ORDER BY f.position",
                 (RowCallbackHandler) rs -> {
                     if (audit[0] == null) {
@@ -428,7 +430,7 @@ public class AuditStore {
                                 (Integer) rs.getObject("f_span_start"), (Integer) rs.getObject("f_span_end"), rs.getString("f_mark"), rs.getString("f_serial"),
                                 rs.getString("f_catalog_version"), rs.getObject("f_watchlist_entry", UUID.class), rs.getString("f_tsdr_url"),
                                 rs.getString("f_message"), rs.getString("f_suggestion"), rs.getBoolean("f_is_new"),
-                                rs.getObject("f_asset_id", UUID.class)));
+                                rs.getObject("f_asset_id", UUID.class), rs.getString("f_about")));
                     }
                 }, listingId, clientId);
         return audit[0] == null ? Optional.empty() : Optional.of(new AuditAndFindings(audit[0], List.copyOf(findings)));
@@ -464,7 +466,8 @@ public class AuditStore {
                         Level.of(rs.getString("level")).orElseThrow(), Source.valueOf(rs.getString("source")), rs.getString("field"),
                         (Integer) rs.getObject("span_start"), (Integer) rs.getObject("span_end"), rs.getString("mark"), rs.getString("serial"),
                         rs.getString("catalog_version"), rs.getObject("watchlist_entry", UUID.class), rs.getString("tsdr_url"),
-                        rs.getString("message"), rs.getString("suggestion"), rs.getBoolean("is_new"), rs.getObject("asset_id", UUID.class)), clientId, listingId);
+                        rs.getString("message"), rs.getString("suggestion"), rs.getBoolean("is_new"), rs.getObject("asset_id", UUID.class),
+                        rs.getString("about")), clientId, listingId);
     }
 
     /** The audits and the findings of many listings, read together. */
@@ -484,7 +487,7 @@ public class AuditStore {
             jdbc.query("SELECT a.*, " + PICTURES_CHANGED + ", f.id AS f_id, f.position AS f_position, f.pack AS f_pack, f.rule_id AS f_rule_id, f.level AS f_level, f.source AS f_source, "
                     + "f.field AS f_field, f.span_start AS f_span_start, f.span_end AS f_span_end, f.mark AS f_mark, f.serial AS f_serial, "
                     + "f.catalog_version AS f_catalog_version, f.watchlist_entry AS f_watchlist_entry, f.tsdr_url AS f_tsdr_url, f.message AS f_message, "
-                    + "f.suggestion AS f_suggestion, f.is_new AS f_is_new, f.asset_id AS f_asset_id FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
+                    + "f.suggestion AS f_suggestion, f.is_new AS f_is_new, f.asset_id AS f_asset_id, f.about AS f_about FROM workspace_listing_audit a LEFT JOIN workspace_listing_finding f "
                     + "ON f.listing_id = a.listing_id AND f.client_id = a.client_id WHERE a.client_id = ? AND a.listing_id = ANY (?) ORDER BY a.listing_id, f.position",
                     (RowCallbackHandler) rs -> {
                         UUID id = rs.getObject("listing_id", UUID.class);
@@ -496,7 +499,7 @@ public class AuditStore {
                                     rs.getString("f_rule_id"), Level.of(rs.getString("f_level")).orElseThrow(), Source.valueOf(rs.getString("f_source")), rs.getString("f_field"),
                                     (Integer) rs.getObject("f_span_start"), (Integer) rs.getObject("f_span_end"), rs.getString("f_mark"), rs.getString("f_serial"),
                                     rs.getString("f_catalog_version"), rs.getObject("f_watchlist_entry", UUID.class), rs.getString("f_tsdr_url"), rs.getString("f_message"),
-                                    rs.getString("f_suggestion"), rs.getBoolean("f_is_new"), rs.getObject("f_asset_id", UUID.class)));
+                                    rs.getString("f_suggestion"), rs.getBoolean("f_is_new"), rs.getObject("f_asset_id", UUID.class), rs.getString("f_about")));
                         }
                     }, clientId, chunk);
         }
@@ -515,9 +518,19 @@ public class AuditStore {
                             Source.valueOf(rs.getString("source")), rs.getString("field"), (Integer) rs.getObject("span_start"),
                             (Integer) rs.getObject("span_end"), rs.getString("mark"), rs.getString("serial"), rs.getString("catalog_version"),
                             rs.getObject("watchlist_entry", UUID.class), rs.getString("tsdr_url"), rs.getString("message"), rs.getString("suggestion"),
-                            rs.getBoolean("is_new"), rs.getObject("asset_id", UUID.class))), clientId, chunk);
+                            rs.getBoolean("is_new"), rs.getObject("asset_id", UUID.class), rs.getString("about"))), clientId, chunk);
         }
         return found;
+    }
+
+    /** Fills the fingerprint of the verdicts of a listing that have none, before the check they were given on is replaced (ADR-127). */
+    void fingerprintVerdicts(UUID clientId, UUID listingId) {
+        verdicts.ofListing(clientId, listingId);
+    }
+
+    /** The same for the next verdicts of all listings, at most {@code limit} after the row {@code after}; answers where to go on, 0 when there is none left. */
+    public long fingerprintVerdicts(long after, int limit) {
+        return verdicts.next(after, limit);
     }
 
     /** A started attempt supersedes old strict evidence, including if a dependency fails before saving. */
@@ -570,8 +583,8 @@ public class AuditStore {
             jdbc.update("DELETE FROM workspace_listing_finding WHERE listing_id = ? AND client_id = ?", audit.listingId(), audit.clientId());
             int[] position = {0};
             jdbc.batchUpdate("INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, span_start, "
-                    + "span_end, mark, serial, catalog_version, watchlist_entry, tsdr_url, message, suggestion, is_new, asset_id) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", findings, 200, (ps, f) -> {
+                    + "span_end, mark, serial, catalog_version, watchlist_entry, tsdr_url, message, suggestion, is_new, asset_id, about) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", findings, 200, (ps, f) -> {
                 ps.setObject(1, audit.clientId());
                 ps.setObject(2, audit.listingId());
                 ps.setInt(3, position[0]++);
@@ -591,6 +604,7 @@ public class AuditStore {
                 ps.setString(17, f.suggestion());
                 ps.setBoolean(18, f.isNew());
                 ps.setObject(19, f.assetId());
+                ps.setString(20, cut(f.about(), 255));
             });
             if (firstSeen != null) {
                 int[] at = {0};
